@@ -43,7 +43,7 @@ final class GatewayConfigStore {
     /// Edits not yet saved (keys).
     @ObservationIgnored private var dirty = false
     /// Loopback `browser.cdp_url` cleared when enabling `browser.use_real_profile` in this session, so turning the
-    /// switch right back off restores HQ's managed Chrome port without leaving it released.
+    /// switch right back off restores InkBot's managed Chrome port without leaving it released.
     @ObservationIgnored private var clearedManagedCDP: String?
     /// The autosave delay (tests shorten it).
     @ObservationIgnored var debounce: Duration = .milliseconds(550)
@@ -120,8 +120,19 @@ final class GatewayConfigStore {
     func field(_ key: String) -> ConfigFieldModel? {
         guard let config else { return nil }
         let value = ConfigPath.get(config, key)
-        guard let schema = schema[key] ?? value.map(ConfigFieldSchema.inferred(from:)) else { return nil }
-        return ConfigRenderer.model(key: key, schema: schema, value: value, config: config, defaults: defaults)
+        // Unset `agent.reasoning_effort` reads as Medium everywhere (the row's word and the editor's
+        // checkmark alike), never as an empty value with nothing checked.
+        let shown = key == "agent.reasoning_effort" && value == nil
+            ? JSONValue.string(ConfigCopy.reasoningEffort(nil)) : value
+        if let schema = schema[key] ?? value.map(ConfigFieldSchema.inferred(from:)) {
+            return ConfigRenderer.model(key: key, schema: schema, value: shown, config: config, defaults: defaults)
+        }
+        // A locally known enum the gateway's schema omits and the record never set (a fresh gateway has
+        // no `agent.reasoning_effort` in either): synthesize the field from the local options instead of
+        // handing the editor nothing and leaving its page blank.
+        guard let options = ConfigCopy.enumOptions[key], !options.isEmpty else { return nil }
+        return ConfigRenderer.model(key: key, schema: ConfigFieldSchema(kind: .select, options: options),
+                                    value: shown, config: config, defaults: defaults)
     }
 
     // MARK: Editing

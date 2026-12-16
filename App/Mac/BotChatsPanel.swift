@@ -243,7 +243,7 @@ private final class BotChatCell: UITableViewCell {
     private static let fillInset: CGFloat = MacIdiom.pt(8)
     private static let pad: CGFloat = MacIdiom.pt(8)
     private static let column: CGFloat = MacIdiom.pt(16)
-    private static var headerFont: UIFont { HQFont.preferred(.caption1).pagesWeight(.semibold) }
+    private static var headerFont: UIFont { InkBotFont.preferred(.caption1).pagesWeight(.semibold) }
 
     static func height(_ row: BotChatsPanel.Row) -> CGFloat {
         if row.kind == .header { return (headerFont.lineHeight + MacIdiom.pt(26)).rounded(.up) }
@@ -277,14 +277,14 @@ private final class BotChatCell: UITableViewCell {
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         timeLabel.font = InspectorLook.detailFont
-        timeLabel.textColor = HQPalette.label3
+        timeLabel.textColor = InkBotPalette.label3
         timeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         timeLabel.setContentHuggingPriority(.required, for: .horizontal)
         detailLabel.font = InspectorLook.detailFont
-        detailLabel.textColor = HQPalette.label2
+        detailLabel.textColor = InkBotPalette.label2
         detailLabel.lineBreakMode = .byTruncatingTail
         headerLabel.font = Self.headerFont
-        headerLabel.textColor = HQPalette.label3
+        headerLabel.textColor = InkBotPalette.label3
         let first = UIStackView(arrangedSubviews: [titleLabel, timeLabel])
         first.axis = .horizontal
         first.spacing = dp(8)
@@ -334,20 +334,20 @@ private final class BotChatCell: UITableViewCell {
         updateFill()
         // The chat on show and a reply not read are the two things said in a heavier face.
         titleLabel.font = row.current || row.unread ? InspectorLook.textFont.pagesWeight(.semibold) : InspectorLook.textFont
-        titleLabel.textColor = HQPalette.label
+        titleLabel.textColor = InkBotPalette.label
         titleLabel.text = row.title
         timeLabel.font = InspectorLook.detailFont
         timeLabel.text = row.time
         timeLabel.isHidden = row.time.isEmpty
         detailLabel.font = InspectorLook.detailFont
-        detailLabel.textColor = row.needsInput ? HQPalette.orange : HQPalette.label2
+        detailLabel.textColor = row.needsInput ? InkBotPalette.orange : InkBotPalette.label2
         detailLabel.text = row.detail
         detailLabel.isHidden = row.detail.isEmpty
         let dotted = !header && (row.needsInput || row.working || row.unread)
         dot.isHidden = !dotted
-        dot.backgroundColor = row.needsInput ? HQPalette.orange : row.working ? SessionStrip.workingColor : SessionStrip.unreadColor
+        dot.backgroundColor = row.needsInput ? InkBotPalette.orange : row.working ? SessionStrip.workingColor : SessionStrip.unreadColor
         glyph.isHidden = header || dotted || row.kind == .chat
-        glyph.tintColor = HQPalette.label2
+        glyph.tintColor = InkBotPalette.label2
         switch row.kind {
         case .botChat: glyph.image = SessionStrip.robot(side: 15)
         case .newChat: glyph.image = UIImage(systemName: "plus", withConfiguration: MacGlyph.accessory(weight: .medium))
@@ -362,7 +362,7 @@ private final class BotChatCell: UITableViewCell {
     }
 
     private func updateFill() {
-        fill.backgroundColor = lit ? HQPalette.cellPressed : (hovers && pointerOver) ? HQPalette.cellPressed.withAlphaComponent(0.56) : .clear
+        fill.backgroundColor = lit ? InkBotPalette.cellPressed : (hovers && pointerOver) ? InkBotPalette.cellPressed.withAlphaComponent(0.56) : .clear
     }
 
     /// The row under the pointer lights a little, as the sidebar's rows do.

@@ -1,7 +1,7 @@
 // iPad background crash (TestFlight feedback 2026-10-23: "When backgrounded on iPad, the app crashes almost every
 // single time"; a tester's logs 2026-10-24, build 337: 46 of 46 trips home with a chat in the right pane ended the
 // app). A real iPad narrows the window for its app-switcher snapshots as the app leaves, which moves the open chat
-// from the right pane onto its list and back; the simulator doesn't, so `-HQDebugSnapshotResize` replays it. Opens a
+// from the right pane onto its list and back; the simulator doesn't, so `-InkBotDebugSnapshotResize` replays it. Opens a
 // chat in the right pane, sends the app home a few times (on its list and with a chat open, in both orientations) and
 // checks the process the test launched is the one still running, with its chat still answering.
 
@@ -10,7 +10,7 @@ import XCTest
 final class IPadBackgroundTests: IPadTestCase {
     @MainActor func testBackgroundingKeepsTheAppRunning() throws {
         guard IPad.isPad else { throw XCTSkip("iPad only") }
-        let app = IPad.launch(try IPad.account(.perf), arguments: ["-HQDebugSnapshotResize", "YES"])
+        let app = IPad.launch(try IPad.account(.perf), arguments: ["-InkBotDebugSnapshotResize", "YES"])
         let pid = IPadTestCase.launchedPid
         func roundTrip(_ label: String, chat: Bool) {
             XCUIDevice.shared.press(.home)

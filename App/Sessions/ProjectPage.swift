@@ -171,7 +171,7 @@ struct ProjectPageHeader: View {
     /// The same, as a colour that follows the look (light, dark, the skin, Increase Contrast). Every project card's too
     /// (`ProjectCard.fill`).
     static let fill: UIColor = {
-        let page = HQPalette.page, card = HQPalette.groupedCard, ink = HQPalette.label   // read here: resolved off the main thread
+        let page = InkBotPalette.page, card = InkBotPalette.groupedCard, ink = InkBotPalette.label   // read here: resolved off the main thread
         return UIColor { @Sendable traits in
             cardColour(page: rgba(page.resolvedColor(with: traits)), card: rgba(card.resolvedColor(with: traits)),
                        ink: rgba(ink.resolvedColor(with: traits))).uiColor
@@ -197,21 +197,21 @@ struct ProjectPageHeader: View {
     @ViewBuilder private var card: some View {
         if carded {
             Color.clear
-                .hqEditorialCard(.card)
+                .inkBotEditorialCard(.card)
                 .accessibilityHidden(true)
         }
     }
 
     /// A count's capsule: on the card, a recessed editorial well; off it, the list's grey.
-    private var chipFill: Color { Color(uiColor: carded ? EditorialCard.wellFill : HQPalette.fill3) }
+    private var chipFill: Color { Color(uiColor: carded ? EditorialCard.wellFill : InkBotPalette.fill3) }
 
     private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     private var controlHeight: CGFloat { DeviceWord.isMac ? dp(30) : 44 }
     private var projectTitle: some View {
         Text(name)
-            .font(Font.hq(.title3, weight: .bold))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.title3, weight: .bold))
+            .foregroundStyle(Color.inkBotLabel)
             .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             .truncationMode(.middle)
             .multilineTextAlignment(.leading)
@@ -220,7 +220,7 @@ struct ProjectPageHeader: View {
 
     private var tile: some View {
         ProjectFolderTile(key: folder, look: look, home: folder == SessionProjects.homeKey,
-                          size: HQFont.scaled(DeviceWord.isMac ? 34 : 40), cornerRadius: dp(10), projectName: name)
+                          size: InkBotFont.scaled(DeviceWord.isMac ? 34 : 40), cornerRadius: dp(10), projectName: name)
             .frame(minWidth: controlHeight, minHeight: controlHeight)
             .contentShape(Rectangle())
     }
@@ -247,8 +247,8 @@ struct ProjectPageHeader: View {
                 if let actions, let onFavorite = actions.onFavorite {
                     Button(action: onFavorite) {
                         Image(systemName: actions.favorite ? "star.fill" : "star")
-                            .font(Font.hq(.body, weight: .medium))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.body, weight: .medium))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .frame(minWidth: controlHeight, minHeight: controlHeight)
                             .contentShape(Rectangle())
                     }
@@ -298,8 +298,8 @@ struct ProjectPageHeader: View {
                     .accessibilityIdentifier("sessions.projectPage.place")
             }
         }
-        .font(Font.hq(.footnote))
-        .foregroundStyle(Color.hqLabel2)
+        .font(Font.inkBot(.footnote))
+        .foregroundStyle(Color.inkBotLabel2)
     }
 
     /// The count doubles as a filter. Only a selected filter needs a label in the header.
@@ -323,9 +323,9 @@ struct ProjectPageHeader: View {
         } label: {
             HStack(spacing: dp(4)) {
                 Text(title)
-                Image(systemName: "chevron.down").font(Font.hq(.caption2))
+                Image(systemName: "chevron.down").font(Font.inkBot(.caption2))
             }
-            .foregroundStyle(selected == nil ? Color.hqLabel2 : Color.hqTintText)
+            .foregroundStyle(selected == nil ? Color.inkBotLabel2 : Color.inkBotTintText)
             .frame(minHeight: controlHeight)
             .contentShape(Rectangle())
         }
@@ -348,8 +348,8 @@ struct ProjectPageHeader: View {
         if let linkedRepository {
             Button(action: actions.onFolder) {
                 Label("Linked repo · \(Self.shortFolder(linkedRepository))", systemImage: "arrow.triangle.branch")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .truncationMode(.middle)
                     .frame(minHeight: controlHeight)
@@ -362,8 +362,8 @@ struct ProjectPageHeader: View {
         if let scope = actions.scope {
             Button(action: actions.onClearScope) {
                 Label("\(scope) only", systemImage: "xmark.circle.fill")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqTintText)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotTintText)
                     .frame(minHeight: controlHeight)
                     .contentShape(Rectangle())
             }
@@ -383,8 +383,8 @@ struct ProjectPageHeader: View {
             }
             if coding, let branch, !branch.isEmpty {
                 Label(branch, systemImage: "arrow.triangle.branch")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .accessibilityLabel("Latest chat branch, \(branch)")
@@ -392,7 +392,7 @@ struct ProjectPageHeader: View {
             if phone, coding, let selectedBucket {
                 Button { onBucketPick(selectedBucket) } label: {
                     Label(selectedBucket.label, systemImage: "xmark.circle.fill")
-                        .font(Font.hq(.footnote))
+                        .font(Font.inkBot(.footnote))
                         .frame(minHeight: controlHeight)
                 }
                 .buttonStyle(.plain)
@@ -408,8 +408,8 @@ struct ProjectPageHeader: View {
             if total == 0, actions?.onRestore == nil {
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(verifiedEmpty ? String(localized: "No chats yet") : String(localized: "No recent chats"))
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     if verifiedEmpty, menu?.canStart == true {
                         if DeviceWord.isMac {
                             Text("Click \(Image(systemName: "square.and.pencil")) at the top right to start a chat.")
@@ -422,8 +422,8 @@ struct ProjectPageHeader: View {
                         Text("Search this project or check Done for older chats.")
                     }
                 }
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, dp(8))
                 .accessibilityElement(children: .combine)
@@ -457,8 +457,8 @@ struct ProjectPageHeader: View {
             HStack(spacing: dp(6)) {
                 projectTitle
                 Image(systemName: "chevron.down")
-                    .font(Font.hq(.caption2, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption2, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             .frame(minHeight: controlHeight)
             .contentShape(Rectangle())
@@ -576,11 +576,11 @@ struct ProjectPageHeader: View {
                         .resizable().frame(width: dp(14), height: dp(14))
                         .foregroundStyle(Color(uiColor: SessionPRGlyph.color(state)))
                     Text(picked ? "\(count) \(Self.prWord(state))" : "\(count)")
-                        .font(Font.hq(.caption, weight: .medium)).monospacedDigit()
+                        .font(Font.inkBot(.caption, weight: .medium)).monospacedDigit()
                         .lineLimit(1).fixedSize()
                 }
                 .padding(.horizontal, picked ? dp(8) : dp(4)).frame(minHeight: dp(32))
-                .overlay { if picked { Capsule().strokeBorder(Color.hqTint, lineWidth: dp(1.5)) } }
+                .overlay { if picked { Capsule().strokeBorder(Color.inkBotTint, lineWidth: dp(1.5)) } }
                 .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -591,14 +591,14 @@ struct ProjectPageHeader: View {
                 .help(label)
             }
         }
-        .animation(HQMotion.swiftUI(.snappy(duration: 0.2)), value: selectedPR)
+        .animation(InkBotMotion.swiftUI(.snappy(duration: 0.2)), value: selectedPR)
     }
 
     /// The four coding stages share filters with the list below.
     private var codingPipelineBar: some View {
         HStack(spacing: dp(4)) {
-            pipelineSegment(.ready, dot: Color.hqGreen)
-            pipelineSegment(.needsYou, dot: Color.hqOrange)
+            pipelineSegment(.ready, dot: Color.inkBotGreen)
+            pipelineSegment(.needsYou, dot: Color.inkBotOrange)
             pipelineSegment(.inFlight, dot: nil)
             pipelineSegment(.shipped, dot: nil)
         }
@@ -608,7 +608,7 @@ struct ProjectPageHeader: View {
         let count = pipelineCounts[bucket, default: 0]
         let picked = selectedBucket == bucket
         let dim = count == 0 && !picked
-        let shape = RoundedRectangle(cornerRadius: HQShape.radius(9, .control), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: InkBotShape.radius(9, .control), style: .continuous)
         let spoken = String(localized: "\(bucket.sectionTitle), \(count) \(count == 1 ? "chat" : "chats")")
 
         return Button { onBucketPick(bucket) } label: {
@@ -621,20 +621,20 @@ struct ProjectPageHeader: View {
                             .accessibilityHidden(true)
                     }
                     Text("\(count)")
-                        .font(Font.hq(.subheadline, weight: .semibold))
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(dim ? Color.hqLabel3 : (bucket == .shipped && !picked ? Color.hqLabel2 : Color.hqLabel))
+                        .foregroundStyle(dim ? Color.inkBotLabel3 : (bucket == .shipped && !picked ? Color.inkBotLabel2 : Color.inkBotLabel))
                 }
                 Text(bucket.label)
-                    .font(Font.hq(.caption2, weight: picked ? .semibold : .regular))
-                    .foregroundStyle(picked ? Color.hqLabel : Color.hqLabel2)
+                    .font(Font.inkBot(.caption2, weight: picked ? .semibold : .regular))
+                    .foregroundStyle(picked ? Color.inkBotLabel : Color.inkBotLabel2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, dp(6))
             .background(shape.fill(picked ? chipFill : Color.clear))
-            .overlay(shape.strokeBorder(picked ? Color.hqLabel.opacity(0.24) : Color.clear, lineWidth: HQShape.hairline))
+            .overlay(shape.strokeBorder(picked ? Color.inkBotLabel.opacity(0.24) : Color.clear, lineWidth: InkBotShape.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -652,28 +652,28 @@ struct ProjectPageHeader: View {
         let tint: Color
         switch health.kind {
         case .needsRepo:
-            icon = "arrow.triangle.branch"; tint = Color.hqOrange
+            icon = "arrow.triangle.branch"; tint = Color.inkBotOrange
         case .unmatched:
-            icon = "questionmark.circle"; tint = Color.hqLabel2
+            icon = "questionmark.circle"; tint = Color.inkBotLabel2
         case .unavailable:
-            icon = "exclamationmark.triangle"; tint = Color.hqOrange
+            icon = "exclamationmark.triangle"; tint = Color.inkBotOrange
         case .unsupported:
-            icon = "info.circle"; tint = Color.hqLabel2
+            icon = "info.circle"; tint = Color.inkBotLabel2
         }
         return HStack(spacing: dp(6)) {
             Image(systemName: icon)
-                .font(Font.hq(.caption))
+                .font(Font.inkBot(.caption))
                 .foregroundStyle(tint)
                 .accessibilityHidden(true)
             Text(health.message)
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(2)
             Spacer(minLength: 4)
             if let title = health.actionTitle, let onHealthAction {
                 Button(title, action: onHealthAction)
-                    .font(Font.hq(.caption, weight: .semibold))
-                    .foregroundStyle(Color.hqTintText)
+                    .font(Font.inkBot(.caption, weight: .semibold))
+                    .foregroundStyle(Color.inkBotTintText)
                     .buttonStyle(.plain)
                     .fixedSize()
                     .accessibilityIdentifier("sessions.projectPage.codingHealth.action")
@@ -681,7 +681,7 @@ struct ProjectPageHeader: View {
         }
         .padding(.horizontal, dp(10))
         .padding(.vertical, dp(6))
-        .background(RoundedRectangle(cornerRadius: HQShape.radius(10, .control), style: .continuous).fill(chipFill))
+        .background(RoundedRectangle(cornerRadius: InkBotShape.radius(10, .control), style: .continuous).fill(chipFill))
         .padding(.top, dp(2))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sessions.projectPage.codingHealth")
@@ -698,7 +698,7 @@ private struct ProjectFolderDetails: View {
 
     private func field(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text(label).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+            Text(label).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             Text(value).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -717,7 +717,7 @@ private struct ProjectFolderDetails: View {
             if !bots.isEmpty { field(String(localized: "Bots in this project"), bots.joined(separator: ", ")) }
         }
         .settingsList()
-        .hqMacSettingsRows()
+        .inkBotMacSettingsRows()
         .accessibilityIdentifier("sessions.projectPage.folderDetails")
     }
 }
@@ -843,7 +843,7 @@ extension SessionsViewController {
         let repository = linked ?? store.prRepo(forProject: key)?.path
         let details = ProjectFolderDetails(folder: key, gateway: store.account.label, linked: repository,
                                            defaultBot: usual.map { projectBotName($0) } ?? String(localized: "Ask Every Time"), bots: bots)
-        let host = UIHostingController(rootView: HQScaledRoot(details))
+        let host = UIHostingController(rootView: InkBotScaledRoot(details))
         presentProjectSheet(ChatSheet.wrap(host, title: name, detents: [.medium(), .large()]))
     }
 
@@ -1027,7 +1027,7 @@ extension SessionsViewController {
     func projectCodingHealth(_ key: String) -> ProjectPageHeader.CodingHealth? {
         guard let store, store.isCodingProject(key) else { return nil }
         if store.isPRRouteUnsupported {
-            return .init(kind: .unsupported, message: String(localized: "Pull request tracking needs the HQ add-on."), actionTitle: nil)
+            return .init(kind: .unsupported, message: String(localized: "Pull request tracking needs the InkBot add-on."), actionTitle: nil)
         }
         let rows = projectCodingRows(key)
         let unavailable = rows.filter { $0.pullRequest?.state == .unknown && $0.pullRequest?.unknownReason == .unavailable }.count
@@ -1058,8 +1058,8 @@ struct ProjectStateMark: View {
 
     var body: some View {
         switch state {
-        case .needsYou: StatusDiamond(size: dp(6.5), color: Color.hqOrange)
-        case .ready: Circle().fill(Color.hqTint).frame(width: dp(7), height: dp(7))
+        case .needsYou: StatusDiamond(size: dp(6.5), color: Color.inkBotOrange)
+        case .ready: Circle().fill(Color.inkBotTint).frame(width: dp(7), height: dp(7))
         case .working: StatusWorkingRing(size: dp(10.5), lineWidth: dp(1.5), neutral: true)
         case .quiet: EmptyView()
         }

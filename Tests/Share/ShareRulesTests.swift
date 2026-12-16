@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ShareRulesTests {
     @Test func sessionAndProfileIds() {
@@ -78,7 +78,7 @@ import Testing
 
     @Test func accountKeyMatchesTheApp() {
         let addresses = [
-            "http://127.0.0.1:9910", "HTTP://127.0.0.1:9910/", "https://HQ.Example", "https://hq.example///", "http://[fd7a:115c:a1e0::1]:8642",
+            "http://127.0.0.1:9910", "HTTP://127.0.0.1:9910/", "https://InkBot.Example", "https://hq.example///", "http://[fd7a:115c:a1e0::1]:8642",
             "https://hq.example:8443/base", "https://hq.example/base/", "http://100.64.0.1:8642", "https://MiXeD.Example.COM:443",
             "http://localhost:8642", "https://xn--bcher-kva.example", "https://bücher.example", "http://host.ts.net", "HTTPS://HOST.TS.NET/",
             "not a url", "", "http://user@host:1", "https://hq.example/?q=1", "http://127.0.0.1:9910/a%20b", "https://hq.example:8443",
@@ -122,7 +122,7 @@ import Testing
     }
 
     @Test func stagedCopyRuleMatchesTheApp() {
-        let folder = "/fixture/uploads/.dispatch-attachments/ABC"
+        let folder = "/fixture/uploads/.inkbot-attachments/ABC"
         let cases: [(Bool?, String?)] = [
             (true, "/fixture-home/attachments/note.txt"), (true, folder + "/note.txt"), (true, folder), (false, "/elsewhere/x"),
             (nil, "/elsewhere/x"), (true, nil), (true, ""), (true, folder + "-other/note.txt"),
@@ -141,11 +141,11 @@ import Testing
         #expect(ShareRules.query(["b": "2", "a": "1"]) == "a=1&b=2")
     }
 
-    @Test func storageNamesStayAsBuild240WroteThem() {
-        // Spec D10: nobody sees them, and files written by build 240 are read after the update.
-        #expect(ShareIdentity.folderPath == "Library/Application Support/Dispatch Share")
-        #expect(ShareIdentity.stagingFolder == ".dispatch-attachments")
-        #expect(ShareIdentity.temporaryPrefix == "dispatch-share-")
+    @Test func storageNamesAreInkBotsOwn() {
+        // Spec D10: nobody sees them.
+        #expect(ShareIdentity.folderPath == "Library/Application Support/InkBot Share")
+        #expect(ShareIdentity.stagingFolder == ".inkbot-attachments")
+        #expect(ShareIdentity.temporaryPrefix == "inkbot-share-")
         #expect(ShareIdentity.keychainAccount == "primary")
         #expect(ShareIdentity.keychainService == AppIdentity.current.keychainService)
         #expect(ShareIdentity.appGroup == AppIdentity.current.appGroup)

@@ -25,7 +25,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
     var onDockedClose: (() -> Void)?
     private var poppingOut = false
     private let addressRow = UIStackView()
-    private let dockedTabsButton = UIButton(type: .system).hqPad()
+    private let dockedTabsButton = UIButton(type: .system).inkBotPad()
     /// [presence] What waits for this viewer to have gone (`closeCurrent`), run once when its dismissal ends.
     private var afterClose: [() -> Void] = []
 
@@ -106,7 +106,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
     private let emptyIcon = UIImageView(image: UIImage(systemName: "safari"))
     private let emptyTitle = UILabel()
     private let emptyBody = UILabel()
-    private let emptyButton = UIButton(configuration: .hqPush()).hqPad()   // [mac] Stress test 2026-10-28 #55 (round 6): the Mac push button; the iPhone keeps glass
+    private let emptyButton = UIButton(configuration: .inkBotPush()).inkBotPad()   // [mac] Stress test 2026-10-28 #55 (round 6): the Mac push button; the iPhone keeps glass
     /// [presence] Why "Ask Hermes to Install It" could not ask, under the button.
     private var emptyAction: (() -> Void)?
     private let blankNote = UIStackView()
@@ -175,7 +175,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
                 viewer.isDocked = false
                 viewer.onDockedClose = nil
                 viewer.poppingOut = false
-                viewer.view.backgroundColor = HQPalette.groupedPage
+                viewer.view.backgroundColor = InkBotPalette.groupedPage
                 chat?.refreshInAppBrowserButton()
                 let opened = ViewerWindow.open(viewer, title: String(localized: "\(viewer.name)’s Browser")) { [weak viewer, weak presenter] in
                     guard let viewer, !viewer.closing else { return }
@@ -243,22 +243,22 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
         AppLog.note("browser", "viewer open")
         // Stress test 2026-10-28 #56, #78: in the Desktop Look, the look's page and bar (it was iOS's neutral grey, its
         // title floating over no bar).
-        view.backgroundColor = HQPalette.plainPage
-        if DeviceWord.isMac { view.backgroundColor = isDocked ? HQPalette.page : HQPalette.groupedPage }   // [mac] docked beside chat matches page background
+        view.backgroundColor = InkBotPalette.plainPage
+        if DeviceWord.isMac { view.backgroundColor = isDocked ? InkBotPalette.page : InkBotPalette.groupedPage }   // [mac] docked beside chat matches page background
         title = String(localized: "\(name)’s Browser")   // [#351] also its Mac window's name (present)
         if let account = service.accountId, let saved = BrowserLastPages.shared.page(account: account, profile: scope.profile),
            saved.fits(scope) {
             lastPage = saved
         }
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak self] _ in self?.closeTapped() })
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak self] _ in self?.closeTapped() })
         close.accessibilityIdentifier = "browser.close"
-        navigationItem.hqPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac, after the tabs
+        navigationItem.inkBotPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac, after the tabs
         navigationItem.largeTitleDisplayMode = .never
         let appearance = Theme.isDesktop ? ThemeChrome.solidBar(solid: true) : UINavigationBarAppearance()
         if !Theme.isDesktop { appearance.configureWithDefaultBackground() }
         if DeviceWord.isMac {   // [mac] Stress test 2026-10-28 round 7: the bar on the grouped page, no rule under it
             if !Theme.isDesktop { appearance.configureWithOpaqueBackground() }
-            appearance.backgroundColor = HQPalette.groupedPage
+            appearance.backgroundColor = InkBotPalette.groupedPage
             appearance.shadowColor = .clear
         }
         // [mac] Stress test 2026-10-28 round 8: the pane title's token (the iOS look's bar drew the system's smaller title).
@@ -278,11 +278,11 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
 
         address.translatesAutoresizingMaskIntoConstraints = false
         address.delegate = self
-        address.backgroundColor = HQPalette.fill3
-        address.textColor = HQPalette.label
-        address.layer.cornerRadius = HQShape.radius(12, .card)
+        address.backgroundColor = InkBotPalette.fill3
+        address.textColor = InkBotPalette.label
+        address.layer.cornerRadius = InkBotShape.radius(12, .card)
         address.layer.cornerCurve = .continuous
-        address.font = HQFont.preferred(.subheadline)
+        address.font = InkBotFont.preferred(.subheadline)
         address.adjustsFontForContentSizeCategory = true
         address.textAlignment = .center
         address.keyboardType = .URL
@@ -298,7 +298,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
         var tabsCfg = UIButton.Configuration.plain()
         tabsCfg.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(6), bottom: dp(4), trailing: dp(6))
         dockedTabsButton.configuration = tabsCfg
-        dockedTabsButton.tintColor = HQPalette.label2
+        dockedTabsButton.tintColor = InkBotPalette.label2
         dockedTabsButton.showsMenuAsPrimaryAction = true
         dockedTabsButton.isHidden = true
         dockedTabsButton.accessibilityIdentifier = "browser.dockedTabs"
@@ -316,18 +316,18 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
         askCard.translatesAutoresizingMaskIntoConstraints = false
         // [mac] round 7: a card on the grouped page. [theme review] `card` is the grouped card made for that page (the
         // raw `groupedCard` token matched the Nous / iOS System light grouped page, so the card vanished).
-        askCard.backgroundColor = HQPalette.card
-        askCard.layer.cornerRadius = HQShape.radius(12, .card)
+        askCard.backgroundColor = InkBotPalette.card
+        askCard.layer.cornerRadius = InkBotShape.radius(12, .card)
         askCard.layer.cornerCurve = .continuous
         let stripe = UIView()
-        stripe.backgroundColor = HQPalette.orange
+        stripe.backgroundColor = InkBotPalette.orange
         stripe.translatesAutoresizingMaskIntoConstraints = false
-        askTitle.font = HQFont.preferred(.headline)
+        askTitle.font = InkBotFont.preferred(.headline)
         askTitle.adjustsFontForContentSizeCategory = true
         askTitle.numberOfLines = 0
-        askBody.font = HQFont.preferred(.subheadline)
+        askBody.font = InkBotFont.preferred(.subheadline)
         askBody.adjustsFontForContentSizeCategory = true
-        askBody.textColor = HQPalette.label2
+        askBody.textColor = InkBotPalette.label2
         askBody.numberOfLines = 0
         let askStack = UIStackView(arrangedSubviews: [askTitle, askBody])
         askStack.axis = .vertical
@@ -342,27 +342,27 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
 
         empty.alignment = .center
         empty.translatesAutoresizingMaskIntoConstraints = false
-        // [design-study step 2] The one empty state's symbol, title, line and gaps (`HQEmptyState`).
-        HQEmptyState.styleSymbol(emptyIcon, symbol: "safari")
-        HQEmptyState.styleTitle(emptyTitle)
+        // [design-study step 2] The one empty state's symbol, title, line and gaps (`InkBotEmptyState`).
+        InkBotEmptyState.styleSymbol(emptyIcon, symbol: "safari")
+        InkBotEmptyState.styleTitle(emptyTitle)
         emptyTitle.accessibilityIdentifier = "browser.empty.title"
-        HQEmptyState.styleText(emptyBody)
+        InkBotEmptyState.styleText(emptyBody)
         emptyButton.addAction(UIAction { [weak self] _ in self?.emptyAction?() }, for: .primaryActionTriggered)
         emptyButton.accessibilityIdentifier = "browser.empty.action"
         for item in [emptySpinner, emptyIcon, emptyTitle, emptyBody, emptyButton] as [UIView] { empty.addArrangedSubview(item) }
-        HQEmptyState.styleStack(empty, symbol: emptyIcon)
-        empty.setCustomSpacing(HQEmptyState.Metrics.buttonGap, after: emptyBody)
+        InkBotEmptyState.styleStack(empty, symbol: emptyIcon)
+        empty.setCustomSpacing(InkBotEmptyState.Metrics.buttonGap, after: emptyBody)
         empty.setCustomSpacing(dp(12), after: emptyButton)
         view.addSubview(empty)
 
         let blankTitle = UILabel()
         blankTitle.text = String(localized: "No Page Open")
-        blankTitle.font = HQFont.preferred(.headline)
+        blankTitle.font = InkBotFont.preferred(.headline)
         blankTitle.adjustsFontForContentSizeCategory = true
         let blankBody = UILabel()
-        blankBody.font = HQFont.preferred(.subheadline)
+        blankBody.font = InkBotFont.preferred(.subheadline)
         blankBody.adjustsFontForContentSizeCategory = true
-        blankBody.textColor = HQPalette.label2
+        blankBody.textColor = InkBotPalette.label2
         blankBody.numberOfLines = 0
         blankBody.textAlignment = .center
         blankBody.tag = 1
@@ -394,9 +394,9 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (viewer: BrowserViewerController, _) in
             viewer.render()
         }
-        caption.font = HQFont.preferred(.footnote)
+        caption.font = InkBotFont.preferred(.footnote)
         caption.adjustsFontForContentSizeCategory = true
-        caption.textColor = HQPalette.label2
+        caption.textColor = InkBotPalette.label2
         caption.numberOfLines = 0
         caption.textAlignment = .center
         caption.accessibilityIdentifier = "browser.caption"
@@ -543,9 +543,9 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
     private func check(preferCache: Bool = true) {
         checkTask?.cancel()
         #if DEBUG
-        // [browser-update] `-HQDebugAddOnUpdate browseroff`: the "Browser Add-on Is Off" page of a 3.7.0 add-on.
+        // [browser-update] `-InkBotDebugAddOnUpdate browseroff`: the "Browser Add-on Is Off" page of an outdated add-on.
         if Self.debugOff {
-            setup = .drift(.addOnOff(.object(["installed": .bool(false), "protocol": .number(3), "version": .string("3.7.0"),
+            setup = .drift(.addOnOff(.object(["installed": .bool(false), "protocol": .number(3), "version": .string("0.0.9"),
                                               "drift": .array([.string("browser tools unavailable (ImportError)")])])))
             render()
             return
@@ -554,7 +554,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
         if preferCache, let cached = service.cachedPlugin {
             plugin = cached
             setup = .ready
-            AppLog.note("browser", "viewer setup ready (cached)\(cached.legacy ? " (old plugin name)" : "")")
+            AppLog.note("browser", "viewer setup ready (cached)")
             updateShown()
             render()
             checkTask = Task { [weak self] in await self?.revalidate() }
@@ -574,7 +574,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
                 case .update: self.setup = .update
                 case .drift: self.setup = .drift(.addOnOff(found.health))
                 }
-                AppLog.note("browser", "viewer setup \(found.setup.rawValue)\(found.legacy ? " (old plugin name)" : "")")
+                AppLog.note("browser", "viewer setup \(found.setup.rawValue)")
             } catch {
                 guard !Task.isCancelled else { return }
                 if BrowserService.isMissing(error) { self.setup = .missing }
@@ -805,7 +805,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
             } else if !live {
                 let stalled = session?.link == .stalled
                 emptyState = EmptyState(true, false, stalled ? String(localized: "\(name)’s Browser Isn’t Responding") : "",
-                              stalled ? String(localized: "It may be busy or restarting. HQ keeps trying.") : (session?.link == .reconnecting ? String(localized: "Reconnecting…") : String(localized: "Connecting…")), nil)
+                              stalled ? String(localized: "It may be busy or restarting. InkBot keeps trying.") : (session?.link == .reconnecting ? String(localized: "Reconnecting…") : String(localized: "Connecting…")), nil)
             }
         }
         showingLast = last
@@ -876,8 +876,8 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
                 item.accessibilityLabel = "\(tabs.count) tabs"
                 item.accessibilityIdentifier = "browser.tabs"
                 // [mac] #55: the page's own item, not the Mac's trailing Done.
-                if navigationItem.hqOwnRightItem?.accessibilityLabel != item.accessibilityLabel { navigationItem.rightBarButtonItem = item }
-                else { navigationItem.hqOwnRightItem?.menu = item.menu }
+                if navigationItem.inkBotOwnRightItem?.accessibilityLabel != item.accessibilityLabel { navigationItem.rightBarButtonItem = item }
+                else { navigationItem.inkBotOwnRightItem?.menu = item.menu }
             }
         } else {
             dockedTabsButton.isHidden = true
@@ -952,7 +952,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
             keyboard.isSelected = typing
             icons.addArrangedSubview(keyboard)
             icons.addArrangedSubview(clipboardButton())
-            let give = UIButton(configuration: .hqGlass()).hqPad()   // plain glass, as on the Screen bar (3x-screen §5.5): Take Control is the prominent one
+            let give = UIButton(configuration: .inkBotGlass()).inkBotPad()   // plain glass, as on the Screen bar (3x-screen §5.5): Take Control is the prominent one
             give.configuration?.title = ControlWords.give
             give.configuration?.titleLineBreakMode = .byWordWrapping
             give.accessibilityIdentifier = "browser.give"
@@ -985,11 +985,11 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
             bar.addArrangedSubview(spinner)
             let label = UILabel()
             label.text = String(localized: "\(name) is finishing a step…")
-            label.font = HQFont.preferred(.footnote)
-            label.textColor = HQPalette.label2
+            label.font = InkBotFont.preferred(.footnote)
+            label.textColor = InkBotPalette.label2
             label.numberOfLines = 0
             bar.addArrangedSubview(label)
-            let cancel = UIButton(configuration: .hqGlass()).hqPad()
+            let cancel = UIButton(configuration: .inkBotGlass()).inkBotPad()
             cancel.configuration?.title = String(localized: "Cancel")
             cancel.accessibilityIdentifier = "browser.cancelTake"
             cancel.addAction(UIAction { [weak self] _ in
@@ -1001,7 +1001,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
             caption.text = ControlWords.browserOther   // Take Control stays hidden until then
             caption.isHidden = false
         } else {
-            let take = UIButton(configuration: .hqProminentGlass()).hqPad()
+            let take = UIButton(configuration: .inkBotProminentGlass()).inkBotPad()
             take.configuration?.title = ControlWords.take
             take.configuration?.buttonSize = .large
             take.accessibilityIdentifier = "browser.take"
@@ -1020,10 +1020,10 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
     }
 
     private func icon(_ symbol: String, _ label: String, _ id: String, _ action: @escaping () -> Void) -> UIButton {
-        var config = UIButton.Configuration.hqGlass()
+        var config = UIButton.Configuration.inkBotGlass()
         config.image = UIImage(systemName: symbol)
         config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .body)
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.accessibilityLabel = label
         button.accessibilityIdentifier = id
         button.showsLargeContentViewer = true
@@ -1139,7 +1139,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
         }
         UIPasteboard.general.string = text
         Haptics.play(.success)
-        HQToast.copied(in: self)   // [toast] the one "Copied"
+        InkBotToast.copied(in: self)   // [toast] the one "Copied"
     }
 
     // MARK: Keyboard
@@ -1193,11 +1193,11 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
     }
 
     /// ⌘W (the menu's Close Chat) closes the viewer, as its ✕ does.
-    @objc func hqCloseChat(_ sender: Any?) { close() }
+    @objc func inkBotCloseChat(_ sender: Any?) { close() }
 
     /// Escape (the menu's Stop or Close) closes it too, or first leaves the address being typed; a page field with the
-    /// keyboard takes Escape itself (`BrowserKeyField.hqEscape`).
-    @objc func hqEscape(_ sender: Any?) {
+    /// keyboard takes Escape itself (`BrowserKeyField.inkBotEscape`).
+    @objc func inkBotEscape(_ sender: Any?) {
         if editingAddress { address.resignFirstResponder() } else { close() }
     }
 
@@ -1273,7 +1273,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
         case .prompt:
             alert = UIAlertController(title: says, message: message, preferredStyle: .alert)
             alert.addTextField { $0.text = dialog.defaultText }
-            alert.addAction(.hqCancel { answer(false, nil, nil) })   // [mac] #17: Escape from the field answers Cancel too
+            alert.addAction(.inkBotCancel { answer(false, nil, nil) })   // [mac] #17: Escape from the field answers Cancel too
             let ok = UIAlertAction(title: String(localized: "OK"), style: .default) { [weak alert] _ in
                 answer(true, alert?.textFields?.first?.text ?? "", nil)
             }
@@ -1311,7 +1311,7 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
         notice.text = text
         notice.isHidden = false
         hint.isHidden = true
-        HQAnnounce.say(text)
+        InkBotAnnounce.say(text)
         if warning { Haptics.play(.warning) }
         guard !keep else { return }
         noticeTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak self] _ in
@@ -1433,7 +1433,7 @@ final class BrowserPill: UIVisualEffectView {
     init() {
         super.init(effect: UIGlassEffect(style: .regular))
         cornerConfiguration = .capsule()
-        label.font = HQFont.preferred(.footnote)
+        label.font = InkBotFont.preferred(.footnote)
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         label.textAlignment = .center

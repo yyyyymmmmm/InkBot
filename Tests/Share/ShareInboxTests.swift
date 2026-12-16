@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ShareInboxTests {
     private func store() -> ShareStore { ShareStore(folder: ShareTemp.folder("inbox")) }
@@ -119,7 +119,7 @@ import Testing
     }
 
     @Test func theHooksAreSafeInABuildWithoutAnAppGroup() {
-        // The native identity: no group, so no store, and every hook returns at once.
+        // No group: no store, and every hook returns at once.
         if AppIdentity.current.appGroup == nil {
             #expect(ShareInbox.store == nil && !ShareRosterWriter.shared.enabled)
         } else {

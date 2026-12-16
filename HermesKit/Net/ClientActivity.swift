@@ -15,10 +15,10 @@ nonisolated struct ClientIdentity: Sendable, Equatable {
     /// ASCII characters without spaces, `kind` is 1..32 characters (`desktop` / `mobile`).
     static func current(bundle: Bundle = .main) -> ClientIdentity {
         #if targetEnvironment(macCatalyst)
-        let name = "hermes-hq-mac"
+        let name = "inkbot-mac"
         let kind = "desktop"
         #else
-        let name = "hermes-hq-ios"
+        let name = "inkbot-ios"
         let kind = "mobile"
         #endif
         let short = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String

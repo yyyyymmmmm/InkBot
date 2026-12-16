@@ -24,7 +24,7 @@ import UIKit
     private var gate: LaunchGate?
     private var readinessGate: LaunchReadinessGate?
     private var preparingChat: RememberedChat?
-    private var preparingListTab: HQTab?
+    private var preparingListTab: InkBotTab?
     private weak var launchScreen: LaunchViewController?
     private weak var offlineScreen: OfflineViewController?
     private var screenModel: OfflineScreenModel?
@@ -49,7 +49,7 @@ import UIKit
     #endif
 
     /// The launch hand-over: 120 ms, 100 ms with Reduce Motion (§3.1).
-    static var fade: TimeInterval { HQMotion.reduced ? 0.1 : LaunchGate.Timing.standard.leave }
+    static var fade: TimeInterval { InkBotMotion.reduced ? 0.1 : LaunchGate.Timing.standard.leave }
 
     init(model: AppModel, host: any LaunchHost) {
         self.model = model
@@ -58,7 +58,7 @@ import UIKit
         model.onLaunchReadinessChange = { [weak self] in self?.readinessChanged() }
         observers.append(NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification,
                                                                 object: nil, queue: .main) { [weak self] _ in
-            // "Hermes HQ reconnects as soon as it is": the phone was unlocked.
+            // "InkBot reconnects as soon as it is": the phone was unlocked.
             MainActor.assumeIsolated { self?.readSavedSignInAgain(forced: true) }
         })
     }
@@ -387,10 +387,10 @@ import UIKit
         return memory.recall(account: account.id)
     }
 
-    private static func openingList(_ account: GatewayAccount) -> HQTab? {
-        let tag = PagesTabs.savedTabTag(for: account) ?? HQTab.bots.rawValue
-        if tag == HQTab.bots.rawValue { return account.isOpenClaw ? .sessions : .bots }
-        return tag == HQTab.sessions.rawValue ? .sessions : nil
+    private static func openingList(_ account: GatewayAccount) -> InkBotTab? {
+        let tag = PagesTabs.savedTabTag(for: account) ?? InkBotTab.bots.rawValue
+        if tag == InkBotTab.bots.rawValue { return account.isOpenClaw ? .sessions : .bots }
+        return tag == InkBotTab.sessions.rawValue ? .sessions : nil
     }
 
     private func beginPreparing(_ account: GatewayAccount, run: Int, remembered: RememberedChat?) {

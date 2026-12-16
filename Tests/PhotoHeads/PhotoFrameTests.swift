@@ -4,7 +4,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct PhotoFrameTests {
     private let wide = CGSize(width: 400, height: 200)

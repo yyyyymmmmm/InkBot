@@ -87,10 +87,10 @@ final class MacCommandNumberBadge: UILabel {
     init(number: Int) {
         super.init(frame: .zero)
         text = String(number)
-        font = HQFont.face(ofSize: dp(11), weight: .semibold)
+        font = InkBotFont.face(ofSize: dp(11), weight: .semibold)
         textAlignment = .center
-        textColor = HQPalette.page
-        backgroundColor = HQPalette.label.withAlphaComponent(0.80)   // the ink, a touch soft
+        textColor = InkBotPalette.page
+        backgroundColor = InkBotPalette.label.withAlphaComponent(0.80)   // the ink, a touch soft
         layer.cornerCurve = .continuous
         clipsToBounds = true
         isUserInteractionEnabled = false
@@ -102,8 +102,8 @@ final class MacCommandNumberBadge: UILabel {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override var intrinsicContentSize: CGSize {
-        let line = ceil(font.lineHeight) + 2 * dp(HQSpace.s1)
-        let width = ceil(super.intrinsicContentSize.width) + 2 * dp(HQSpace.s4)
+        let line = ceil(font.lineHeight) + 2 * dp(InkBotSpace.s1)
+        let width = ceil(super.intrinsicContentSize.width) + 2 * dp(InkBotSpace.s4)
         return CGSize(width: max(line, width), height: line)
     }
 
@@ -112,15 +112,15 @@ final class MacCommandNumberBadge: UILabel {
         layer.cornerRadius = bounds.height / 2
     }
 
-    /// Fades in or out over HQMotion.quick (at once under Reduce Motion).
+    /// Fades in or out over InkBotMotion.quick (at once under Reduce Motion).
     func show(_ on: Bool) {
         guard on != (alpha > 0 && !isHidden) else { return }
         if on {
             isHidden = false
             alpha = 1
-            hqFadeIn(HQMotion.quick)
+            inkBotFadeIn(InkBotMotion.quick)
         } else {
-            hqFadeOut(HQMotion.quick) { [weak self] in
+            inkBotFadeOut(InkBotMotion.quick) { [weak self] in
                 guard let self, self.alpha == 0 else { return }
                 self.isHidden = true
             }

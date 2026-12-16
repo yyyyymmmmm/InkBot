@@ -823,8 +823,8 @@ struct OpenClawChannelStateWord: View {
         HStack(spacing: dp(6)) {
             OCDot(tone)
             Text(word)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
         }
         .fixedSize()
@@ -842,10 +842,10 @@ struct OpenClawChannelTile: View {
     var body: some View {
         if plus {
             Image(systemName: "plus")
-                .font(Font.hq(.body, weight: .medium))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.body, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(width: dp(size), height: dp(size))
-                .background(Color.hqFill3, in: RoundedRectangle(cornerRadius: OCLook.radius(.small)))
+                .background(Color.inkBotFill3, in: RoundedRectangle(cornerRadius: OCLook.radius(.small)))
                 .accessibilityHidden(true)
         } else {
             MessagingChannelMark(id: id, symbol: systemImage, size: size)
@@ -861,11 +861,11 @@ private struct OpenClawChannelsRoundIconStyle: ButtonStyle {
         let side = dp(DeviceWord.isMac ? 26 : 30)
         let reach = dp(DeviceWord.isMac ? 28 : 44)
         configuration.label
-            .font(Font.hq(.footnote, weight: .semibold))
-            .foregroundStyle(OCLook.on ? Color.hqLabel : OCColor.accentText)
+            .font(Font.inkBot(.footnote, weight: .semibold))
+            .foregroundStyle(OCLook.on ? Color.inkBotLabel : OCColor.accentText)
             .frame(width: side, height: side)
             .background(OCColor.inset, in: Circle())
-            .overlay { if OCLook.on { Circle().strokeBorder(OCColor.strongEdge, lineWidth: HQShape.hairline) } }
+            .overlay { if OCLook.on { Circle().strokeBorder(OCColor.strongEdge, lineWidth: InkBotShape.hairline) } }
             .frame(width: reach, height: reach)
             .contentShape(Rectangle())
             .opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
@@ -926,11 +926,11 @@ private struct OpenClawChannelRowWords: View {
                 HStack(alignment: .firstTextBaseline, spacing: dp(4)) {
                     Text(title)
                         .font(OCLook.rowTitle)
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                     if let titleNote, !titleNote.isEmpty {
                         Text("· \(titleNote)")
                             .font(OCLook.rowNote)
-                            .foregroundStyle(Color.hqLabel2)
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(1)
                     }
                     if let state {
@@ -941,7 +941,7 @@ private struct OpenClawChannelRowWords: View {
                 if let note, !note.isEmpty {
                     Text(note)
                         .font(OCLook.rowNote)
-                        .foregroundStyle(noteTone == .neutral ? Color.hqLabel2 : noteTone.color)
+                        .foregroundStyle(noteTone == .neutral ? Color.inkBotLabel2 : noteTone.color)
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -966,8 +966,8 @@ private extension View {
 private struct OpenClawChannelChevron: View {
     var body: some View {
         Image(systemName: "chevron.right")
-            .font(Font.hq(.footnote, weight: .semibold))
-            .foregroundStyle(Color.hqLabel3)
+            .font(Font.inkBot(.footnote, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel3)
             .accessibilityHidden(true)
     }
 }
@@ -1049,7 +1049,7 @@ struct OpenClawChannelsView: View {
     }
 
     private func showPairing(_ proxy: ScrollViewProxy) {
-        if HQMotion.reduced { proxy.scrollTo(Self.pairingAnchor, anchor: .top) } else { withAnimation(.easeOut(duration: HQMotion.move)) { proxy.scrollTo(Self.pairingAnchor, anchor: .top) } }
+        if InkBotMotion.reduced { proxy.scrollTo(Self.pairingAnchor, anchor: .top) } else { withAnimation(.easeOut(duration: InkBotMotion.move)) { proxy.scrollTo(Self.pairingAnchor, anchor: .top) } }
     }
 
     private var page: some View {
@@ -1129,7 +1129,7 @@ struct OpenClawChannelsView: View {
             OCNotice(pendingLine, tone: .accent, systemImage: "exclamationmark.triangle") {
                 Button("Review requests") { model.reviewPairing() }
                     .buttonStyle(.plain)
-                    .font(Font.hq(.footnote, weight: .semibold))
+                    .font(Font.inkBot(.footnote, weight: .semibold))
                     .foregroundStyle(OCColor.accentText)
             }
             .accessibilityIdentifier("openclaw.channels.pendingBanner")
@@ -1211,8 +1211,8 @@ struct OpenClawChannelsView: View {
             } else if model.connectedChannels.isEmpty {
                 OCCard {
                     Text("No channels added yet.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                     Button("Add a channel") { model.tab = .available }
@@ -1259,8 +1259,8 @@ struct OpenClawChannelsView: View {
     private var loadingCard: some View {
         OCRows {
             Text("Loading OpenClaw channels…")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .padding(.horizontal, dp(16))
                 .padding(.vertical, dp(12))
             placeholderRow(nameWidth: 120, noteWidth: 210)
@@ -1438,8 +1438,8 @@ struct OpenClawChannelsView: View {
             } else {
                 OCCard {
                     Text("This connection does not have operator.pairing access, so DM requests cannot be reviewed.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -1455,8 +1455,8 @@ struct OpenClawChannelsView: View {
 
     private func pairingLine(_ text: String, centred: Bool) -> some View {
         Text(text)
-            .font(Font.hq(centred ? .footnote : .caption))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(centred ? .footnote : .caption))
+            .foregroundStyle(Color.inkBotLabel2)
             .multilineTextAlignment(centred ? .center : .leading)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: centred ? .center : .leading)
@@ -1514,8 +1514,8 @@ struct OpenClawChannelsView: View {
             Text(text).lineLimit(1)
             Spacer(minLength: dp(4))
             Image(systemName: "chevron.down")
-                .font(Font.hq(.caption2, weight: .semibold))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
         .ocField()
@@ -1530,20 +1530,20 @@ struct OpenClawChannelsView: View {
         return VStack(alignment: .leading, spacing: dp(6)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Text(req.senderId)
-                    .font(Font.hqSystem(.headline, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBotSystem(.headline, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                 Spacer(minLength: 0)
                 OCChip(req.channelLabel, tone: .accent)
             }
             Text("\(req.senderLabel) · account \(account)")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             if let when = OpenClawPairingTime.line(for: req) {
                 Text(when)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             if !req.metadata.isEmpty {
                 senderDetails(req)
@@ -1573,16 +1573,16 @@ struct OpenClawChannelsView: View {
     @ViewBuilder private func senderDetails(_ req: OpenClawChannelsSupport.PairingRequest) -> some View {
         let open = openDetails.contains(req.id)
         Button {
-            if HQMotion.reduced { toggleDetails(req.id) } else { withAnimation(.easeOut(duration: HQMotion.fade)) { toggleDetails(req.id) } }
+            if InkBotMotion.reduced { toggleDetails(req.id) } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { toggleDetails(req.id) } }
         } label: {
             HStack(spacing: dp(4)) {
                 Text("Sender details")
                 Image(systemName: "chevron.right")
-                    .font(Font.hq(.caption2, weight: .semibold))
+                    .font(Font.inkBot(.caption2, weight: .semibold))
                     .rotationEffect(.degrees(open ? 90 : 0))
                     .accessibilityHidden(true)
             }
-            .font(Font.hq(.caption))
+            .font(Font.inkBot(.caption))
             .foregroundStyle(OCColor.accentText)
             .contentShape(Rectangle())
         }
@@ -1593,12 +1593,12 @@ struct OpenClawChannelsView: View {
                 ForEach(req.metadata.keys.sorted(), id: \.self) { key in
                     HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                         Text(key)
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                         Spacer(minLength: 0)
                         Text(req.metadata[key] ?? "")
-                            .font(Font.hqSystem(.caption, design: .monospaced))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBotSystem(.caption, design: .monospaced))
+                            .foregroundStyle(Color.inkBotLabel)
                             .multilineTextAlignment(.trailing)
                             .textSelection(.enabled)
                     }
@@ -1668,8 +1668,8 @@ private struct OpenClawPairingApproveSheet: View {
         NavigationStack {
             OCPage {
                 Text("This lets the sender talk to the agent in direct messages. It does not grant group access.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                 if let err = model.errorMessage {
                     OCNotice(err, tone: .bad)
@@ -1745,12 +1745,12 @@ private struct OpenClawWhatsAppQRSheet: View {
                     OpenClawChannelTile(id: "whatsapp", size: 40)
                     VStack(alignment: .leading, spacing: dp(2)) {
                         Text("Set up WhatsApp")
-                            .font(Font.hq(.title3, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.title3, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .accessibilityAddTraits(.isHeader)
                         Text("Guided channel setup")
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 OCCard(spacing: 14) {
@@ -1807,24 +1807,24 @@ private struct OpenClawWhatsAppQRSheet: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             Text("Link WhatsApp by scanning the QR code")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
             Text("On your phone, open WhatsApp → Settings → Linked devices → Link a device, then scan this code.")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
             if let msg = model.qrStatusMessage, !msg.isEmpty {
                 Text(msg)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: dp(6)) {
                 OCDot(stateLine.tone)
                 Text(stateLine.text)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             .accessibilityElement(children: .combine)
             Button {

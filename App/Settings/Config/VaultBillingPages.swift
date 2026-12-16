@@ -175,13 +175,13 @@ struct VaultAddView: View {
     var body: some View {
         Form {
             Section {
-                HQSegmentedPicker(String(localized: "Kind"), options: [(String(localized: "Login"), "login"), (String(localized: "Card"), "payment"), (String(localized: "Address"), "address")],
+                InkBotSegmentedPicker(String(localized: "Kind"), options: [(String(localized: "Login"), "login"), (String(localized: "Card"), "payment"), (String(localized: "Address"), "address")],
                                   selection: $kind)   // [desktoplook3]
                 TextField("Name (e.g. My Bank)", text: $label).accessibilityIdentifier("vault-add.label")
                 TextField("Website", text: $origin)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .accessibilityIdentifier("vault-add.origin")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("It’s filled only on this website.")
             } }
             switch kind {
@@ -192,7 +192,7 @@ struct VaultAddView: View {
                         .accessibilityIdentifier("vault-add.identifier")
                     SecureField("Password", text: $password).textContentType(.password)
                         .accessibilityIdentifier("vault-add.password")
-                } header: { HQSectionLabel { Text("Login") } }
+                } header: { InkBotSectionLabel { Text("Login") } }
             case "payment":
                 Section {
                     TextField("Card Number", text: $cardNumber).keyboardType(.numberPad).numberPadDone()
@@ -202,17 +202,17 @@ struct VaultAddView: View {
                     SecureField("Security Code", text: $cvc).keyboardType(.numberPad).numberPadDone()
                         .accessibilityIdentifier("vault-add.cvc")
                     TextField("Billing Postal Code", text: $postal)
-                } header: { HQSectionLabel { Text("Card") } }
+                } header: { InkBotSectionLabel { Text("Card") } }
             default:
                 Section {
                     TextField("Street", text: $line1)
                     TextField("City", text: $city)
                     TextField("Postal Code", text: $postal)
                     TextField("Country", text: $country)
-                } header: { HQSectionLabel { Text("Address") } }
+                } header: { InkBotSectionLabel { Text("Address") } }
             }
             if let error {
-                Section { Text(error).foregroundStyle(Color.hqRed) }
+                Section { Text(error).foregroundStyle(Color.inkBotRed) }
             }
             Section {
                 Button(saving ? String(localized: "Saving…") : String(localized: "Save")) { save() }
@@ -221,7 +221,7 @@ struct VaultAddView: View {
                     .accessibilityIdentifier("vault-add.save")
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .onDisappear { password = ""; cvc = ""; cardNumber = "" }
     }
 
@@ -302,7 +302,7 @@ struct BillingPageView: View {
             } else {
                 LoadingSection()
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .task { await load() }
         .refreshable { await load() }
@@ -316,13 +316,13 @@ struct BillingPageView: View {
         if state["free_tier_account"]?.bool == true {
             Section {
                 Text(RosterText.trimmed(state["free_tier_model"]).map { String(localized: "This gateway uses Nous’s free tier (\($0)). There’s no account or balance to show.") } ?? String(localized: "This gateway uses Nous’s free tier. There’s no account or balance to show."))
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         } else if state["logged_in"]?.bool != true {
             Section {
                 Text(RosterText.trimmed(state["error"]) ?? String(localized: "Your gateway isn’t signed in to a Nous account, so there’s no billing to show."))
-                    .foregroundStyle(Color.hqLabel2)
-            } footer: { HQSectionFooter {
+                    .foregroundStyle(Color.inkBotLabel2)
+            } footer: { InkBotSectionFooter {
                 Text("Sign in to Nous Portal on \(HostWord.localizedPhrase) to see your balance here.")
             } }
         } else {
@@ -341,7 +341,7 @@ struct BillingPageView: View {
                     InfoRow(String(localized: "Auto Reload"), value: reload["enabled"]?.bool == true
                                    ? BillingText.money(String(localized: "To \(RosterText.trimmed(reload["reload_to_display"]) ?? "")")) : String(localized: "Off"))
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Nous Portal")
             } }
             if let usage, usage["available"]?.bool == true {
@@ -354,7 +354,7 @@ struct BillingPageView: View {
                     if let total = RosterText.trimmed(usage["total_spendable_display"]) {
                         InfoRow(String(localized: "Available"), value: BillingText.money(total))
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text("Usage")
                 } }
             }
@@ -365,14 +365,14 @@ struct BillingPageView: View {
         if let portal = RosterText.trimmed(state["portal_url"]).flatMap(URL.init(string:)), portal.scheme == "https" {
             Section {
                 Button("Manage on Nous Portal") { openURL(portal) }
-                    .hqMacFormButton()   // [mac] Stress test 2026-10-28 #51 (review): a push button, not a link-coloured row
-            } footer: { HQSectionFooter {
+                    .inkBotMacFormButton()   // [mac] Stress test 2026-10-28 #51 (review): a push button, not a link-coloured row
+            } footer: { InkBotSectionFooter {
                 Text("Change your plan, card or top-ups on the web.")
             } }
         }
         #else
         Section {
-            Text("Your plan and credits are managed in your Nous account.").foregroundStyle(Color.hqLabel2)
+            Text("Your plan and credits are managed in your Nous account.").foregroundStyle(Color.inkBotLabel2)
         }
         #endif
     }
@@ -381,14 +381,14 @@ struct BillingPageView: View {
         let fraction = min(1, max(0, bar["fill_fraction"]?.double ?? 0))
         return VStack(alignment: .leading, spacing: dp(6)) {
             HStack {
-                Text(title).foregroundStyle(Color.hqLabel)
+                Text(title).foregroundStyle(Color.inkBotLabel)
                 Spacer()
                 Text(BillingText.money(String(localized: "\(RosterText.trimmed(bar["remaining_display"]) ?? "") of \(RosterText.trimmed(bar["total_display"]) ?? "") left")))
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
             }
-            ProgressView(value: 1 - fraction).tint(Color.hqTint)
+            ProgressView(value: 1 - fraction).tint(Color.inkBotTint)
         }
-        .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
         .accessibilityElement(children: .combine)
     }
 
@@ -436,7 +436,7 @@ struct SessionsSettingsView: View {
                     .accessibilityIdentifier("sessions.auto-archive")
                     if enabled {
                         HStack {
-                            Text("Archive After").foregroundStyle(Color.hqLabel)
+                            Text("Archive After").foregroundStyle(Color.inkBotLabel)
                             Spacer()
                             TextField("30", text: $days)
                                 .keyboardType(.numberPad)
@@ -446,11 +446,11 @@ struct SessionsSettingsView: View {
                                 .onSubmit(commitDays)
                                 .numberPadDone(commitDays)   // [diagnostics] on the field, so only the number pad carries it
                                 .accessibilityIdentifier("sessions.auto-archive-days")
-                            Text("days").foregroundStyle(Color.hqLabel2)
+                            Text("days").foregroundStyle(Color.inkBotLabel2)
                         }
-                        .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text("Pinned chats are never archived, and nothing is deleted.")
                 } }
                 if let account = router.services.account {
@@ -463,24 +463,24 @@ struct SessionsSettingsView: View {
                             router.push(String(localized: "Default Project Folder"), DefaultProjectFolderPage(router: router, account: account.id) { folder = $0 ?? "" })
                         } label: {
                             HStack {
-                                Text("Folder").foregroundStyle(Color.hqLabel)
+                                Text("Folder").foregroundStyle(Color.inkBotLabel)
                                 Spacer(minLength: 12)
-                                Text(folder.isEmpty ? String(localized: "Not Set") : folder).foregroundStyle(Color.hqLabel2)
+                                Text(folder.isEmpty ? String(localized: "Not Set") : folder).foregroundStyle(Color.inkBotLabel2)
                                     .lineLimit(1).truncationMode(.middle)
                                     .accessibilityIdentifier("sessions.default-folder")
                                 SettingsChevron()  // [mac] Stress test 2026-10-28 #51: no › on the Mac
                             }
-                            .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                            .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                         }
                         }
-                    } header: { HQSectionLabel {
+                    } header: { InkBotSectionLabel {
                         Text("Default Project Folder")
-                    } } footer: { HQSectionFooter {
+                    } } footer: { InkBotSectionFooter {
                         Text("New chats start in this folder on \(HostWord.localizedPhrase) unless you pick another. Leave it empty to use the folder set in Settings › Workspace › Projects.")
                     } }
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .task {
@@ -526,7 +526,7 @@ struct DefaultProjectFolderField: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
-                        .hqMacFieldBox()
+                        .inkBotMacFieldBox()
                         .focused($focused)
                         .disabled(checking)
                         .onSubmit { Task { await commit() } }
@@ -535,7 +535,7 @@ struct DefaultProjectFolderField: View {
                     if checking { ProgressView().controlSize(.small) }
                 }
                 if let problem {
-                    Text(problem).font(MacType.footnoteFont).foregroundStyle(Color.hqRed)
+                    Text(problem).font(MacType.footnoteFont).foregroundStyle(Color.inkBotRed)
                         .accessibilityIdentifier("sessions.default-folder.problem")
                 }
             }
@@ -597,13 +597,13 @@ struct DefaultProjectFolderPage: View {
                     .focused($focused)
                     .disabled(checking)
                     .onSubmit { Task { await save() } }
-                    .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                    .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                     .accessibilityIdentifier("sessions.default-folder.field")
                 if let problem {
-                    Text(problem).font(Font.hq(.footnote)).foregroundStyle(Color.hqRed)
+                    Text(problem).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
                         .accessibilityIdentifier("sessions.default-folder.problem")
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("New chats start in this folder on \(HostWord.localizedPhrase) unless you pick another. Leave it empty to use the folder set in Settings › Workspace › Projects.")
             } }
             if saved != nil {
@@ -614,11 +614,11 @@ struct DefaultProjectFolderPage: View {
                         saved = nil; text = ""; problem = nil
                         changed(nil)
                     }
-                    .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                    .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                     .accessibilityIdentifier("sessions.default-folder.clear")
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

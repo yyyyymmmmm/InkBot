@@ -58,8 +58,8 @@ echo "a11y stand-in gateways on 127.0.0.1:$PA (settings) and :$PB (pages) (pids 
 
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
-for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/A11yEndToEndTests/$t); done
-[[ ${#ONLY} -eq 0 ]] && ONLY=(-only-testing:HermesHQNativeUITests/A11yEndToEndTests)
+for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:InkBotUITests/A11yEndToEndTests/$t); done
+[[ ${#ONLY} -eq 0 ]] && ONLY=(-only-testing:InkBotUITests/A11yEndToEndTests)
 STATUS=0
 ACTION=test; [[ -n "$HQN_A11Y_NOBUILD" ]] && ACTION=test-without-building
 LOG=build/last-e2e-$TAG.log
@@ -67,13 +67,13 @@ RESULT=$PWD/build/results/$TAG-$(date +%Y%m%d-%H%M%S).xcresult
 mkdir -p build/results; rm -rf "$RESULT"
 STARTED=$(date "+%Y-%m-%d %H:%M:%S")
 TEST_RUNNER_HQN_A11Y_SETTINGS=$PWD/$FIX/a11y-settings.json TEST_RUNNER_HQN_A11Y_PAGES=$PWD/$FIX/a11y-pages.json TEST_RUNNER_HQN_SHOTS=$SHOTS \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never -resultBundlePath "$RESULT" $ACTION -quiet $ONLY \
   > $LOG 2>&1 || STATUS=$?
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" $LOG | tail -30
 grep -h "\[a11y-soft\]\|\[a11y-visited\]\|\[measure\]" $LOG 2>/dev/null | sort -u | cut -c1-600 | head -60 || true
 # How every instance of the app ended during the tests, from the simulator's own log.
-APPID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' ${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/HermesHQNative.app/Info.plist 2>/dev/null || echo hermeshq)
+APPID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' ${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/InkBot.app/Info.plist 2>/dev/null || echo com.inkbot.app)
 EXITS=build/last-e2e-$TAG-exits.txt
 xcrun simctl spawn $SIM log show --start "$STARTED" --style compact --predicate 'process == "launchd_sim" AND eventMessage CONTAINS "exited due"' 2>/dev/null \
   | grep -F "UIKitApplication:$APPID" | sed -E 's/^([0-9-]+ [0-9:.]+).*(exited due.*)$/\1 \2/' > $EXITS || true
@@ -103,9 +103,9 @@ if [[ -n "$HQN_A11Y_REAL" ]]; then
   REALSTATUS=0
   REALRESULT=$PWD/build/results/$TAG-real-$(date +%Y%m%d-%H%M%S).xcresult; rm -rf "$REALRESULT"
   TEST_RUNNER_HQN_A11Y_REAL=1 TEST_RUNNER_HQN_SHOTS=$SHOTS \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
     -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never -resultBundlePath "$REALRESULT" $ACTION -quiet \
-    -only-testing:HermesHQNativeUITests/A11yEndToEndTests/testC5_realSettingsAreSeenAndBoldIsNotDoubled \
+    -only-testing:InkBotUITests/A11yEndToEndTests/testC5_realSettingsAreSeenAndBoldIsNotDoubled \
     > build/last-e2e-a11y-real.log 2>&1 || REALSTATUS=$?
   real_settings NO; REAL_ON=
   python3 scripts/e2e-summary.py "$REALRESULT" || grep -E "error:|failed" build/last-e2e-a11y-real.log | tail -30
@@ -117,14 +117,14 @@ fi
 if [[ -n "$HQN_A11Y_LIVE" ]]; then
   # Live pass: the app keeps running while the text size and Increase Contrast change under it (the simulator's own
   # settings, not the DEBUG overrides). Fails if the app dies; the screenshots are for looking at.
-  APP=$(ls -d ${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/HermesHQNative.app | head -1)
+  APP=$(ls -d ${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/InkBot.app | head -1)
   BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
   xcrun simctl install $SIM "$APP"
-  for ROOT in "-HQDemoChat 400 -HQDemoAutoOpen" "-HQDemoLists"; do
-    NAME=${${ROOT#-HQDemo}%% *}
+  for ROOT in "-InkBotDemoChat 400 -InkBotDemoAutoOpen" "-InkBotDemoLists"; do
+    NAME=${${ROOT#-InkBotDemo}%% *}
     xcrun simctl terminate $SIM $BUNDLE >/dev/null 2>&1 || true
     xcrun simctl ui $SIM content_size large; xcrun simctl ui $SIM increase_contrast disabled
-    xcrun simctl launch $SIM $BUNDLE ${=ROOT} -HQA11yAudit YES >/dev/null
+    xcrun simctl launch $SIM $BUNDLE ${=ROOT} -InkBotA11yAudit YES >/dev/null
     sleep 6
     LIVEPID=$(xcrun simctl spawn $SIM launchctl list | awk -v b="$BUNDLE" '$3 ~ b {print $1}' | head -1)
     for SIZE in extra-small accessibility-extra-extra-extra-large large accessibility-large extra-extra-extra-large accessibility-extra-large large; do

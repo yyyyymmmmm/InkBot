@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // Chat text audit of build 863 (group "chat text"): links in sentences, hidden thinking, Find, lists, VoiceOver,
 // Try Again on stopped turns, long and right-to-left text, day separators.

@@ -90,7 +90,7 @@ final class OpenClawDiscovery {
                 self.publish()
             }
         }
-        browser.start(queue: DispatchQueue(label: "ai.hermes.openclaw.bonjour", qos: .utility))
+        browser.start(queue: DispatchQueue(label: "com.inkbot.app.openclaw.bonjour", qos: .utility))
         self.browser = browser
     }
 

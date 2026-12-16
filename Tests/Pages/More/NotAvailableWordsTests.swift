@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct NotAvailableWordsTests {
     /// FastAPI's own 404/405 for a route it doesn't know (or no reason at all) is "not available".

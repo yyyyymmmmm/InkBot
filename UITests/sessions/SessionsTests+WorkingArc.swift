@@ -56,7 +56,7 @@ extension SessionsTests {
 
     @MainActor func test24_WorkingArcInTheDesktopLook() throws {
         fixture("/__fixture/mode", ["prompts": "hold"])
-        arcRound(launch(extra: ["-HQDebugDesktopLook", "YES"] + Self.ringOn), "desktop")
+        arcRound(launch(extra: ["-InkBotDebugDesktopLook", "YES"] + Self.ringOn), "desktop")
     }
 
     /// The iOS look: a working row between two others wears a rounded ring with no hairline touching it, on Sessions
@@ -91,7 +91,7 @@ extension SessionsTests {
     /// Reduce Motion: the ring holds still at its start, as the desktop's `animation: none` leaves it.
     @MainActor func test25_WorkingArcStillUnderReduceMotion() throws {
         fixture("/__fixture/mode", ["prompts": "hold"])
-        let app = launch(extra: ["-HQA11yReduceMotion", "YES"] + Self.ringOn)
+        let app = launch(extra: ["-InkBotA11yReduceMotion", "YES"] + Self.ringOn)
         runTrip(app)
         Thread.sleep(forTimeInterval: 0.5)
         shot(app, "arc-reduced-sessions")

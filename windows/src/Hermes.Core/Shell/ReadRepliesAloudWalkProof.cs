@@ -3,7 +3,7 @@ using Hermes.Core.Voice;
 
 namespace Hermes.Core.Shell;
 
-/// [WIN-62] What the read-replies walk (HermesHQ.Windows/Services/ProofWalks.ReadRepliesAloud.cs) checks on the composer
+/// [WIN-62] What the read-replies walk (InkBot.Windows/Services/ProofWalks.ReadRepliesAloud.cs) checks on the composer
 /// stand-in's own bot chat: the ⋯ menu's Read Replies Aloud row (a switch with a tick, between Model and Prompts), the
 /// notice the chat shows as it is switched, the switch kept on this PC, the stand-in's next reply handed to the voice
 /// (the app's own log says so), the header's speaker with its menu, and, once it is off from that menu, nothing read and

@@ -161,7 +161,7 @@ public class PageFreshReadTests
     private static string Source(params string[] parts)
     {
         var dir = AppContext.BaseDirectory;
-        while (dir != null && !File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir);
+        while (dir != null && !File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir);
         return File.ReadAllText(Path.Combine([dir ?? throw new InvalidOperationException("no windows/ folder"), .. parts]))
             .Replace("\r\n", "\n");
     }
@@ -171,11 +171,11 @@ public class PageFreshReadTests
     [Fact]
     public void ThePageWindowAndThePageCardsPictureReadAfresh()
     {
-        var rows = Source("src", "HermesHQ.Windows", "Features", "Attachments", "AttachmentRenderers.cs");
+        var rows = Source("src", "InkBot.Windows", "Features", "Attachments", "AttachmentRenderers.cs");
         Assert.Contains("fresh: PageCards.ReadsFresh(a.Name, opening ?? openIt));", rows);
         Assert.Contains("await DownloadAsync(opening: true) is { } path) await MediaActions.OpenAsync(PageEncoding.DrawableFile(path), _a.Name);", rows);
         Assert.Contains("if (openIt) await MediaActions.OpenAsync(PageEncoding.DrawableFile(file), a.Name);", rows);
-        var pictures = Source("src", "HermesHQ.Windows", "Features", "Transcript", "PagePictures.cs");
+        var pictures = Source("src", "InkBot.Windows", "Features", "Transcript", "PagePictures.cs");
         Assert.Contains("await m.Center.Media.PagePictureFileAsync(path, name, m.Profile, m.SessionId);", pictures);
         Assert.Contains("PageEncoding.DrawableFile(file)", pictures);
         Assert.Contains("WebViewSecurityPolicy.ArtifactPageUri", pictures);

@@ -283,7 +283,7 @@ import UIKit
                 } else if refresh {
                     let words = ModelLoad.savedModelsNotice
                     self.refreshNotice = words
-                    HQAnnounce.say(words)
+                    InkBotAnnounce.say(words)
                     self.clearNotice = Task { [weak self] in
                         try? await Task.sleep(for: .seconds(5))
                         guard let self, !Task.isCancelled else { return }
@@ -299,9 +299,9 @@ import UIKit
     private func rebuild(markFirst: Bool, holding: (section: String, key: String)? = nil) {
         let offline = context.offline
         #if DEBUG
-        // [Mac AAA 2026-11-17] `-HQDebugModelListPad <n>`: n made-up providers of five models each ahead of the real
+        // [Mac AAA 2026-11-17] `-InkBotDebugModelListPad <n>`: n made-up providers of five models each ahead of the real
         // ones, so the current model sits far down a long list (the selector's reveal under its foot).
-        let pad = UserDefaults.standard.integer(forKey: "HQDebugModelListPad")
+        let pad = UserDefaults.standard.integer(forKey: "InkBotDebugModelListPad")
         let models = pad > 0 && !self.models.isEmpty ? (0..<pad).flatMap { p in
             (1...5).map { m in ModelChoice(id: "pad-\(p)-\(m)", name: "Stand-in \(p + 1).\(m)", provider: "pad\(p)", providerName: "Provider \(p + 1)") }
         } + self.models : self.models

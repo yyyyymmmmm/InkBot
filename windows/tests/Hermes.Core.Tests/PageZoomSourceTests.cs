@@ -11,8 +11,8 @@ public class PageZoomSourceTests
     private static string Windows(string relative)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        return File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", relative));
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        return File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", relative));
     }
 
     private static string HtmlView()
@@ -104,7 +104,7 @@ public class PageZoomSourceTests
     private static string WindowsDir()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return dir;
     }
 

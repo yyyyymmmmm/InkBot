@@ -39,10 +39,8 @@ final class MemoMicControl: UIControl {
             setNeedsLayout()
         }
     }
-    /// [portal] In the desktop's card the glyph is the desktop's size (`PortalComposer.micShare`).
-    var portalGlyph = false { didSet { if portalGlyph != oldValue { glyph.image = micImage } } }
     private var micImage: UIImage? {
-        let size = MacIdiom.half(20) * (portalGlyph ? PortalComposer.micShare : 1)
+        let size = MacIdiom.half(20)
         return UIImage(systemName: "mic", withConfiguration: onDisc ? ComposerGlassButton.discConfiguration
                                                                  : UIImage.SymbolConfiguration(pointSize: size, weight: .regular))
     }
@@ -105,7 +103,7 @@ final class MemoMicControl: UIControl {
             }
             let side = min(dp(30), min(box.width, box.height))
             let rect = CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side)
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(side / 2, .control))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(side / 2, .control))
         }
     }
 
@@ -152,7 +150,7 @@ final class MemoMicControl: UIControl {
             pressedCircle.alpha = 0
             return
         }
-        UIView.animate(withDuration: HQMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { // motion-ok: opacity only, no swell
+        UIView.animate(withDuration: InkBotMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { // motion-ok: opacity only, no swell
             self.pressedCircle.alpha = on ? 1 : 0
         }
     }

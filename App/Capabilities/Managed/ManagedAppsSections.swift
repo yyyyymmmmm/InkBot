@@ -31,7 +31,7 @@ struct ManagedAppsSection: View {
             case .signedOut, .tooOld, .unavailable:
                 if scope == .available {
                     if Self.isQuiet(model) {
-                        Section {} footer: { HQSectionFooter { nousBox(managed) } }
+                        Section {} footer: { InkBotSectionFooter { nousBox(managed) } }
                     } else {
                         section(managed)
                     }
@@ -68,10 +68,10 @@ struct ManagedAppsSection: View {
                 ManagedEmptyRow(title: String(localized: "Managed Apps Need a Newer Hermes"), detail: ConnectorFailure.tooOldWords, id: "managed.too-old")
             case .failed(let reason):
                 VStack(alignment: .leading, spacing: dp(8)) {
-                    Text("Couldn’t reach the managed apps.").font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel)
-                    Text("\(reason) Your other connectors are unaffected; nothing was turned off.").font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
-                    Button("Try Again") { managed.load(force: true) }.hqBorderedButtonStyle().padding(.top, dp(2))
+                    Text("Couldn’t reach the managed apps.").font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                    Text("\(reason) Your other connectors are unaffected; nothing was turned off.").font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
+                    Button("Try Again") { managed.load(force: true) }.inkBotBorderedButtonStyle().padding(.top, dp(2))
                         .accessibilityIdentifier("managed.retry")
                 }
                 .padding(.vertical, dp(6))
@@ -80,7 +80,7 @@ struct ManagedAppsSection: View {
             case .ready:
                 EmptyView()
             }
-        } header: { HQSectionLabel { Text("Managed Apps") } }
+        } header: { InkBotSectionLabel { Text("Managed Apps") } }
     }
 
     @ViewBuilder private func ready(_ managed: ManagedAppsModel) -> some View {
@@ -110,8 +110,8 @@ struct ManagedAppsSection: View {
             } header: {
                 HStack(spacing: dp(8)) {
                     Text("Connect via Nous")
-                        .font(Font.hq(.title3, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title3, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
                     if !stale && scope == .available {
@@ -120,25 +120,25 @@ struct ManagedAppsSection: View {
                         } label: {
                             HStack(spacing: dp(4)) {
                                 Text("All \(managed.apps.count)")
-                                Image(systemName: "chevron.forward").font(Font.hq(.caption, weight: .semibold))
+                                Image(systemName: "chevron.forward").font(Font.inkBot(.caption, weight: .semibold))
                             }
-                            .font(Font.hq(.subheadline, weight: .medium))
-                            .foregroundStyle(Color.hqTintText)
+                            .font(Font.inkBot(.subheadline, weight: .medium))
+                            .foregroundStyle(Color.inkBotTintText)
                             .frame(minHeight: dp(44))
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(HQPressStyle.tile)
+                        .buttonStyle(InkBotPressStyle.tile)
                         .accessibilityLabel("See all \(managed.apps.count) apps")
                         .accessibilityIdentifier("managed.browse")
                     }
                 }
                 .textCase(nil)
                 .listRowInsets(EdgeInsets(top: 0, leading: dp(4), bottom: dp(4), trailing: dp(4)))
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("Agents using the same Nous account share these connections.")
             } }
         } else if scope == .available, managed.catalogLoading, !showingCatalogSkeleton {
-            Section { SkeletonLine() } header: { HQSectionLabel { Text("Managed Apps") } }
+            Section { SkeletonLine() } header: { InkBotSectionLabel { Text("Managed Apps") } }
         }
     }
 }
@@ -185,8 +185,8 @@ struct ManagedEmptyRow: View {
     let id: String
 
     var body: some View {
-        // [design-study step 2] The one empty state (`HQEmptyStateView`), as a row in the list.
-        HQEmptyStateView(symbol: "puzzlepiece.extension", title: title, text: detail, placement: .inline)
+        // [design-study step 2] The one empty state (`InkBotEmptyStateView`), as a row in the list.
+        InkBotEmptyStateView(symbol: "puzzlepiece.extension", title: title, text: detail, placement: .inline)
         .padding(.vertical, dp(12))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
@@ -219,7 +219,7 @@ struct ManagedAppRow: View {
                     ManagedLogo(app: app, size: Theme.isDesktop ? 34 : 42)
                 }
             }
-            .buttonStyle(HQPressStyle.card)
+            .buttonStyle(InkBotPressStyle.card)
             .accessibilityElement(children: .combine)
             .accessibilityValue(fromCache || subtitle == app.stateWord ? "" : app.stateWord)
             .accessibilityIdentifier("managed-row-\(app.slug)")

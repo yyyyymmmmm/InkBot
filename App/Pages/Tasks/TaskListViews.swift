@@ -55,10 +55,10 @@ struct TaskListPillMark: View {
     var inColour = false
 
     var body: some View {
-        let ink = picked ? Color.hqOnTint : (inColour ? (color?.ink ?? Color.hqLabel2) : Color.hqLabel2)
+        let ink = picked ? Color.inkBotOnTint : (inColour ? (color?.ink ?? Color.inkBotLabel2) : Color.inkBotLabel2)
         if let icon = icon ?? (inColour ? nil : TodoListIcons.fallback) {
             Image(systemName: icon)
-                .font(Font.hq(Theme.isDesktop ? .caption : .footnote, weight: .medium))
+                .font(Font.inkBot(Theme.isDesktop ? .caption : .footnote, weight: .medium))
                 .foregroundStyle(ink)
                 .accessibilityHidden(true)
         } else {
@@ -77,8 +77,8 @@ struct TaskKeeperRow: View {
             Image(systemName: "checkmark.shield").accessibilityHidden(true)
             Text(text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
-        .font(Font.hq(.footnote))
-        .foregroundStyle(Color.hqLabel2)
+        .font(Font.inkBot(.footnote))
+        .foregroundStyle(Color.inkBotLabel2)
         .padding(.horizontal, ListGutter.side)
         .padding(.top, dp(10))
         .padding(.bottom, dp(2))
@@ -95,10 +95,10 @@ struct TaskMoreRow: View {
     var body: some View {
         HStack(spacing: dp(4)) {
             Text(text)
-            Image(systemName: "chevron.right").font(DeviceWord.isMac ? MacGlyph.closeFont(weight: .semibold) : Font.hq(.caption2, weight: .semibold)).accessibilityHidden(true)
+            Image(systemName: "chevron.right").font(DeviceWord.isMac ? MacGlyph.closeFont(weight: .semibold) : Font.inkBot(.caption2, weight: .semibold)).accessibilityHidden(true)
         }
-        .font(Font.hq(.footnote))
-        .foregroundStyle(Color.hqTintText)
+        .font(Font.inkBot(.footnote))
+        .foregroundStyle(Color.inkBotTintText)
         // In line with the tasks' names (the circle's 22 pt and its 12 pt gap).
         .padding(.leading, ListGutter.side + dp(24) + dp(12))
         .padding(.trailing, ListGutter.side)
@@ -113,13 +113,13 @@ struct TaskMoreRow: View {
 
 /// A card's two kinds of button: the filled one, and the quiet ones beside it (the button family's small ones).
 enum TaskCardButtons {
-    static func style(main: Bool) -> HQButtonStyle { HQButtonStyle(main ? .primary : .secondary, size: .small) }
+    static func style(main: Bool) -> InkBotButtonStyle { InkBotButtonStyle(main ? .primary : .secondary, size: .small) }
 }
 
 /// A card's fill and crisp border on the Tasks & Goal pages (offer cards): always stands out from the page.
 struct TaskCardBackground: ViewModifier {
     func body(content: Content) -> some View {
-        content.hqEditorialCard(.card, softOverBackdrop: true)
+        content.inkBotEditorialCard(.card, softOverBackdrop: true)
     }
 }
 
@@ -151,41 +151,41 @@ struct TaskOfferCard: View {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 if let color = model.color {
                     TaskListDot(color: color, size: 8)
-                        .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + HQFont.preferred(.subheadline).capHeight / 2 }
+                        .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + InkBotFont.preferred(.subheadline).capHeight / 2 }
                 } else {
                     Image(systemName: "tray.and.arrow.down")
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqTintText)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotTintText)
                         .accessibilityHidden(true)
                 }
                 Text(model.title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
             if !offer.why.isEmpty, !offer.asksMove {
                 Text(offer.why)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: dp(6)) {
                 ForEach(Array(lines.prefix(TaskOfferCardModel.shown).enumerated()), id: \.offset) { _, line in
                     HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                         Image(systemName: "circle")
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel3)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel3)
                             .accessibilityHidden(true)
                         Text(line.0)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if let due = line.1, let day = TodoDates.due(due) {
                             Text(TodoWords.day(day.date, now: Date()))
-                                .font(Font.hq(.caption)).monospacedDigit()
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.caption)).monospacedDigit()
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(1)
                                 .fixedSize()
                         }
@@ -193,8 +193,8 @@ struct TaskOfferCard: View {
                 }
                 if lines.count > TaskOfferCardModel.shown {
                     Text("+\(lines.count - TaskOfferCardModel.shown) more")
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.leading, dp(24))
                 }
             }
@@ -239,12 +239,12 @@ struct TaskCloseOfferCard: View {
         VStack(alignment: .leading, spacing: dp(10)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Image(systemName: "checkmark.circle")
-                    .font(Font.hq(.footnote, weight: .semibold))
+                    .font(Font.inkBot(.footnote, weight: .semibold))
                     .foregroundStyle(TodoInk.color(.ready))
                     .accessibilityHidden(true)
                 Text(line)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: dp(8)) {
@@ -315,7 +315,7 @@ enum TaskListEditSheet {
     static func make(store: TasksStore, section: TodoUserSection, bots: [Bot], onDelete: @escaping () -> Void) -> UIViewController {
         let model = TaskListEditModel(store: store, section: section, bots: bots.map { ($0.id, PagesNames.botName($0.id, bots: bots)) })
         model.onDelete = onDelete
-        let host = UIHostingController(rootView: HQScaledRoot(TaskListEditView(model: model)))
+        let host = UIHostingController(rootView: InkBotScaledRoot(TaskListEditView(model: model)))
         model.controller = host
         let nav = ChatSheet.wrap(host, title: String(localized: "Edit List"))
         nav.sheetPresentationController?.selectedDetentIdentifier = .large
@@ -344,20 +344,20 @@ struct TaskListEditView: View {
                         .accessibilityIdentifier("tasks.list-edit.name")
                 }
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
 
             if model.store.listsSupported {
                 Section {
                     swatches
-                } header: { HQSectionLabel { Text("Colour") } } footer: { HQSectionFooter {
+                } header: { InkBotSectionLabel { Text("Colour") } } footer: { InkBotSectionFooter {
                     Text("Sets the colour of this list’s icon.")
                 } }
-                .hqSheetRows()
+                .inkBotSheetRows()
 
                 Section {
                     icons
-                } header: { HQSectionLabel { Text("Icon") } }
-                .hqSheetRows()
+                } header: { InkBotSectionLabel { Text("Icon") } }
+                .inkBotSheetRows()
 
                 Section {
                     Picker("Kept By", selection: Binding(get: { model.draft.bot ?? "" }, set: {
@@ -376,7 +376,7 @@ struct TaskListEditView: View {
                         }
                         .accessibilityIdentifier("tasks.list-edit.adds")
                     }
-                } header: { HQSectionLabel { Text("Bot") } } footer: { HQSectionFooter {
+                } header: { InkBotSectionLabel { Text("Bot") } } footer: { InkBotSectionFooter {
                     if let bot = model.draft.bot {
                         let name = model.botName(bot)
                         Text(model.draft.asksFirst
@@ -386,28 +386,28 @@ struct TaskListEditView: View {
                         Text("A bot that keeps a list files what belongs there and tells you when a task looks settled.")
                     }
                 } }
-                .hqSheetRows()
+                .inkBotSheetRows()
 
                 Section {
                     Toggle(isOn: Binding(get: { model.draft.inToday }, set: { model.draft.inToday = $0; model.save() })) {
                         Text("Show in Today")
                     }
                     .accessibilityIdentifier("tasks.list-edit.today")
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text("Today shows this list’s next \(TodoViews.nextCount) tasks under the ones that are due, in the order you keep them.")
                 } }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
 
             Section {
                 Button(role: .destructive) { model.onDelete?() } label: {
-                    Label("Delete List…", systemImage: "trash").foregroundStyle(Color.hqRed)
+                    Label("Delete List…", systemImage: "trash").foregroundStyle(Color.inkBotRed)
                 }
                 .accessibilityIdentifier("tasks.list-edit.delete")
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .onDisappear { model.commitName() }
     }
 
@@ -428,10 +428,10 @@ struct TaskListEditView: View {
                     model.save()
                 } label: {
                     Image(systemName: icon)
-                        .font(.system(size: HQFont.scaled(16), weight: .medium))   // a11y-font-ok, scale-ok: an icon inside its tile; both follow UI Scale
-                        .foregroundStyle(picked ? Color.hqOnTintFill : Color.hqLabel)
-                        .frame(width: HQFont.scaled(36), height: HQFont.scaled(36))
-                        .background(Circle().fill(picked ? (color?.ink ?? Color.hqTintFill) : Color.hqFill3))
+                        .font(.system(size: InkBotFont.scaled(16), weight: .medium))   // a11y-font-ok, scale-ok: an icon inside its tile; both follow UI Scale
+                        .foregroundStyle(picked ? Color.inkBotOnTintFill : Color.inkBotLabel)
+                        .frame(width: InkBotFont.scaled(36), height: InkBotFont.scaled(36))
+                        .background(Circle().fill(picked ? (color?.ink ?? Color.inkBotTintFill) : Color.inkBotFill3))
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -461,9 +461,9 @@ struct TaskColorSwatches: View {
                     if isPicked { if clears { pick(nil) } } else { pick(choice) }
                 } label: {
                     Circle().fill(choice.ink)
-                        .frame(width: HQFont.scaled(28), height: HQFont.scaled(28))
+                        .frame(width: InkBotFont.scaled(28), height: InkBotFont.scaled(28))
                         .overlay {
-                            if isPicked { Image(systemName: "checkmark").font(.system(size: HQFont.scaled(13), weight: .bold)).foregroundStyle(.white) }   // a11y-font-ok: a tick inside its swatch; both follow UI Scale
+                            if isPicked { Image(systemName: "checkmark").font(.system(size: InkBotFont.scaled(13), weight: .bold)).foregroundStyle(.white) }   // a11y-font-ok: a tick inside its swatch; both follow UI Scale
                         }
                         .padding(dp(4))
                         .overlay { if isPicked { Circle().strokeBorder(choice.ink, lineWidth: dp(2)) } }

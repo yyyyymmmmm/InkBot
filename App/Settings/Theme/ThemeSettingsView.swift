@@ -4,15 +4,15 @@
 import SwiftUI
 import UIKit
 
-final class ThemeSettingsController: UIHostingController<HQScaledRoot<ThemeSettingsView>> {
+final class ThemeSettingsController: UIHostingController<InkBotScaledRoot<ThemeSettingsView>> {
     init(services: (any AppServices)?) {
-        super.init(rootView: HQScaledRoot(ThemeSettingsView(
+        super.init(rootView: InkBotScaledRoot(ThemeSettingsView(
             openClawThemeSync: OpenClawThemeSyncViewModel(services: services)
         )))
         title = String(localized: "Theme")
         navigationItem.largeTitleDisplayMode = .never
         view.accessibilityIdentifier = "settings.theme"
-        view.backgroundColor = HQPalette.page
+        view.backgroundColor = InkBotPalette.page
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -46,14 +46,14 @@ struct ThemeSettingsView: View {
     /// [mac] The Mac has no text size setting for this app, so UI Scale is its text size, in both looks.
     static var macScaleNote: String { String(localized: "Makes text, faces and rows larger or smaller, in both looks. View › Make Text Bigger (⌘+) and Make Text Smaller (⌘−) change it too. Set on this Mac only.") }
     static func gridNote(_ side: ThemeSide) -> String {
-        let source = side == .hermes ? String(localized: "Hermes desktop and HQ themes") : String(localized: "OpenClaw Control UI themes")
-        return String(localized: "Choose from \(source). Set Light or Dark in Appearance for themes that support both. HQ remembers a separate theme for each service.")
+        let source = side == .hermes ? String(localized: "Hermes desktop and InkBot themes") : String(localized: "OpenClaw Control UI themes")
+        return String(localized: "Choose from \(source). Set Light or Dark in Appearance for themes that support both. InkBot remembers a separate theme for each service.")
     }
 
     var body: some View {
         page(theme.state)
             #if DEBUG
-            .onReceive(NotificationCenter.default.publisher(for: .init("HQDebugFlipLook"))) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .init("InkBotDebugFlipLook"))) { _ in
                 theme.setDesktopLook(!theme.state.desktopLook)
             }
             #endif
@@ -69,20 +69,20 @@ struct ThemeSettingsView: View {
                     VStack(alignment: .leading, spacing: dp(24)) {
                         VStack(alignment: .leading, spacing: dp(8)) {
                             grid(state)
-                            gridFooter(state).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                            gridFooter(state).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                         }
                         if state.side == .openClaw {
                             OpenClawThemeSyncSection(model: openClawThemeSync)
                         }
                     }
-                    // [mac] Stress test 2026-10-28 round 6: the Mac form's readable width and inset (`hqMacForm`), as on
+                    // [mac] Stress test 2026-10-28 round 6: the Mac form's readable width and inset (`inkBotMacForm`), as on
                     // every other Settings page; the grid spanned the whole pane.
-                    .padding(.horizontal, DeviceWord.isMac ? 0 : HQShape.gutter(16))
+                    .padding(.horizontal, DeviceWord.isMac ? 0 : InkBotShape.gutter(16))
                     .padding(.top, DeviceWord.isMac ? 0 : dp(InkBotSpacing.itemGap))
                     .padding(.bottom, dp(16))
                 }
-                .hqMacForm(settings: true)
-                .font(Font.hq(.body))
+                .inkBotMacForm(settings: true)
+                .font(Font.inkBot(.body))
             } else {
                 List { Group {
                     Section {
@@ -90,63 +90,49 @@ struct ThemeSettingsView: View {
                             .padding(.bottom, dp(4))
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
-                            .hqDesktopBareRow()
-                    } footer: { HQSectionFooter {
+                            .inkBotDesktopBareRow()
+                    } footer: { InkBotSectionFooter {
                         gridFooter(state)
                     } }
                     if state.side == .openClaw {
                         OpenClawThemeSyncSection(model: openClawThemeSync)
                     }
-                }.hqMacSettingsRowInsets() }
+                }.inkBotMacSettingsRowInsets() }
                 .inkBotSettingsList()
             }
         }
         // The look's page is drawn by hand on the page colour; the iOS look is an ordinary grouped Settings page
         // (iOS's cards on the grouped page, which follows the skin like every other Settings page).
-        .background(state.desktopLook ? Color.hqPage : Color.clear)
+        .background(state.desktopLook ? Color.inkBotPage : Color.clear)
         // [compact] The body font is the look's page only: on the List it also made iOS's footers and headers body-sized.
         .task(id: openClawThemeSync.connectionID) { await openClawThemeSync.observe() }
     }
 
-    /// Appearance › Look's note on Corners. [portal] As Portal the default is not one radius everywhere: it keeps the
-    /// desktop app's own corners (`ThemeState.portalOwnShape`), and any other value is the look's scale again.
+    /// Appearance › Look's note on Corners.
     static func cornersNote(_ state: ThemeState) -> String {
         let look = state.side == .openClaw ? String(localized: "OpenClaw Look") : String(localized: "Hermes Look")   // [openclaw-themes]
         let standard = ThemeState.defaultDesktopRadius
-        guard state.isPortalDesktop else { return String(localized: "Corners sets the border radius across \(look) (\(standard) pt is the default).") }
-        return String(localized: "Corners adjusts roundness (\(standard) pt uses the Hermes desktop app’s defaults).")
+        return String(localized: "Corners sets the border radius across \(look) (\(standard) pt is the default).")
     }
 
     static func desktopChatsNote(_ state: ThemeState) -> String {
         let look = state.side == .openClaw ? String(localized: "OpenClaw Look") : String(localized: "Hermes Look")   // [openclaw-themes]
-        // [portal] With Corners left alone, messages and the text box keep the desktop app's own two corners. Keyed
-        // as the text box is drawn (`ThemeState.portalOwnCorners`, `appliedComposerCorners`): a corner picked here,
-        // the desktop's own 6 pt included, rounds both alike until Reset.
-        let own = String(localized: "the Hermes desktop app’s own \(ThemeState.portalSurfaceRadius) pt for messages and \(ThemeState.portalComposerRadius) pt for the text box")
-        let follows = state.portalOwnCorners ? String(localized: "Uses \(own) unless changed here.")
-            : state.portalOwnShape ? String(localized: "Set here to \(state.appliedDesktopCorners) pt for messages and the text box alike. Reset goes back to \(own).")
-            : String(localized: "Follows \(look)’s Corners (\(state.desktopRadius) pt) unless changed here.")
+        let follows = String(localized: "Follows \(look)’s Corners (\(state.desktopRadius) pt) unless changed here.")
         let base = String(localized: "How round your messages and the text box are. \(follows)")
         let flat = state.side == .openClaw ? String(localized: "OpenClaw is the Control UI’s flat box") : String(localized: "Hermes is the desktop app’s flat box")
         return ThemeState.textBoxIsFixed ? base
             : String(localized: "\(base) Liquid Glass is the \(DeviceWord.name)’s own text box, rounded to match; \(flat).")
     }
 
-    /// [portal] What Chat Bubbles › Corners shows in the Hermes Look with its slider at `points`: the text box's corner
-    /// in the preview, and whether Reset is offered. The same test the text box is drawn by
-    /// (`ThemeState.appliedComposerCorners`): the desktop app's own 12 pt only while no corner is picked here. A stored
-    /// pick that equals the desktop's own 6 pt (kept from before Portal, or synced from an older build) is still a
-    /// pick: the text box is 6 pt in the chat and in the preview, and Reset is offered so it can be cleared. A drag
-    /// that lands on 6 pt from another pick is let go as "nothing picked", so it previews the 12 pt it will draw.
+    /// What Chat Bubbles › Corners shows in the Hermes Look with its slider at `points`: the text box's corner
+    /// in the preview, and whether Reset is offered.
     static func chatCorners(_ state: ThemeState, points: Int) -> (composer: Int, reset: Bool) {
         let standard = state.desktopCornersStandard
-        let pickedAtStandard = state.portalOwnShape && state.cornersChosen && state.appliedDesktopCorners == standard
-        let own = state.portalOwnShape && points == standard && !pickedAtStandard
-        return (own ? ThemeState.portalComposerRadius : points, points != standard || pickedAtStandard)
+        return (points, points != standard)
     }
 
     /// [a11y] iOS Increase Contrast (the debug override too) turns High Contrast on: the switch shows it, and is held.
-    private var increaseContrast: Bool { systemContrast == .increased || HQAccessibility.overrides.contrast }
+    private var increaseContrast: Bool { systemContrast == .increased || InkBotAccessibility.overrides.contrast }
 
     private func grid(_ state: ThemeState) -> some View {
         InkBotThemeGrid(state: state, identifierPrefix: "theme.skin.") { id in
@@ -212,13 +198,13 @@ struct ChatGroundPanel<Content: View>: View {
                 .frame(maxWidth: .infinity)
                 .background {
                     ZStack {
-                        Color.hqPage
+                        Color.inkBotPage
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFill()
                             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                             .clipped()
-                        Color.hqPage.opacity(Double(Backdrop.chats.dim) / 100)
+                        Color.inkBotPage.opacity(Double(Backdrop.chats.dim) / 100)
                     }
                     .accessibilityHidden(true)
                 }
@@ -255,7 +241,7 @@ struct BubbleCornersPreview: View {
     /// Resolved user bubble & ink colors for the preview (showing Otto's real face color when `previewBotFace` is true).
     private var meColors: (uiFill: UIColor, fill: Color, uiInk: UIColor, ink: Color) {
         guard previewBotFace else {
-            return (ChatPalette.meBubble, Color.hqMeBubble, ChatPalette.meText, Color.hqMeText)
+            return (ChatPalette.meBubble, Color.inkBotMeBubble, ChatPalette.meText, Color.inkBotMeText)
         }
         var probe = Theme.shared.state
         probe.desktopLook = false
@@ -272,12 +258,12 @@ struct BubbleCornersPreview: View {
                 HStack(spacing: dp(6)) {
                     HeadImage(head: Self.sampleHead, size: dp(18))
                     Text("Previewing Otto’s face color")
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 .padding(.horizontal, dp(10))
                 .padding(.vertical, dp(4))
-                .background(Color.hqFill3, in: Capsule())
+                .background(Color.inkBotFill3, in: Capsule())
                 .frame(maxWidth: .infinity, alignment: .center)
             }
             if compactSample {
@@ -297,11 +283,11 @@ struct BubbleCornersPreview: View {
         if plainReply && !mine {
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(text)
-                    .font(Font.hq(.body))
+                    .font(Font.inkBot(.body))
                     .foregroundStyle(Color(uiColor: ChatPalette.replyText))
                 Text(time)
-                    .font(Font.hq(.caption2))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption2))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             .padding(.vertical, ChatMetrics.bubblePadV)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -316,9 +302,9 @@ struct BubbleCornersPreview: View {
         let cardy = style == .card && !mine && !Theme.isDesktop && ground != nil
         let outline = BubbleOutline(radius: radius, mine: mine, joinsAbove: joinsAbove, joinsBelow: joinsBelow, tail: false)
         let me = meColors
-        let colour = mine ? me.fill : Color.hqBotBubble
+        let colour = mine ? me.fill : Color.inkBotBotBubble
         let ink = mine ? me.ink : Color(uiColor: ChatPalette.replyText)
-        let timeInk = mine ? me.ink.opacity(0.8) : Color.hqLabel2
+        let timeInk = mine ? me.ink.opacity(0.8) : Color.inkBotLabel2
         let uiBubble = mine ? me.uiFill : ChatPalette.botBubble
         let uiInk = mine ? me.uiInk : ChatPalette.replyText
         let increased = contrast == .increased, overPicture = ground != nil
@@ -326,15 +312,15 @@ struct BubbleCornersPreview: View {
             GlassBubbles.tint(uiBubble.resolvedColor(with: traits), mine: mine,
                               increaseContrast: increased,
                               ink: uiInk.resolvedColor(with: traits),
-                              page: HQPalette.page.resolvedColor(with: traits), overPicture: overPicture)
+                              page: InkBotPalette.page.resolvedColor(with: traits), overPicture: overPicture)
         })
         let shift = ChatMetrics.timeShift(corner: radius)
-        return Text("\(Text(text).font(Font.hq(.body)).foregroundStyle(ink))  \(Text(time).font(Font.hq(.caption2)).foregroundStyle(timeInk))")
+        return Text("\(Text(text).font(Font.inkBot(.body)).foregroundStyle(ink))  \(Text(time).font(Font.inkBot(.caption2)).foregroundStyle(timeInk))")
             .padding(.leading, ChatMetrics.bubblePadH)
             .padding(.trailing, ChatMetrics.bubblePadH + shift)
             .padding(.vertical, ChatMetrics.bubblePadV)
             .background { if cardy { SoftCardBackground(bubbleRadius: radius) } else { tinted(mine: mine, uiBubble: uiBubble, in: outline) } }
-            .hqChatBubble(glassy ? glassColour : nil, solid: cardy || tint(mine: mine, uiBubble: uiBubble) != nil ? .clear : colour, in: outline)
+            .inkBotChatBubble(glassy ? glassColour : nil, solid: cardy || tint(mine: mine, uiBubble: uiBubble) != nil ? .clear : colour, in: outline)
             // As wide as the chat lets each side go (`TextLayout.maxBubbleWidth`): a reply the row, yours a short column.
             .frame(maxWidth: mine ? ChatMetrics.userMaxWidth : ChatMetrics.replyMaxWidth, alignment: mine ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
@@ -394,16 +380,16 @@ struct DesktopLabel: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(Font.hqSystem(size: HQFont.legibleLiteral(12 * HQFont.dynamicRatio(nil)), weight: .semibold))
+            .font(Font.inkBotSystem(size: InkBotFont.legibleLiteral(12 * InkBotFont.dynamicRatio(nil)), weight: .semibold))
             .tracking(12 * 0.08)
-            .foregroundStyle(Color.hqLabel2)
+            .foregroundStyle(Color.inkBotLabel2)
             .accessibilityLabel(text)
             .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// One group of the Desktop Look: rows on the page inside an outlined box (`DesktopRows.groupRadius`: 4 pt, [portal]
-/// the desktop's 15 pt settings card in Portal), its note under it.
+/// One group of the Desktop Look: rows on the page inside an outlined box (`DesktopRows.groupRadius`: 4 pt),
+/// its note under it.
 struct DesktopGroup<Content: View>: View {
     var footer: String?
     @ViewBuilder var content: Content
@@ -416,11 +402,10 @@ struct DesktopGroup<Content: View>: View {
                 .padding(.horizontal, DeviceWord.isMac ? MacInset.side : 14)
                 .padding(.vertical, dp(12))
                 .frame(maxWidth: .infinity, minHeight: DeviceWord.isMac ? MacForm.settingsRowHeight : nil, alignment: .leading)
-                // [portal] A Portal card is its fill with no line round it, so it takes the card's fill, not the page's.
-                .background(ThemeTable.portalDesktop ? Color.hqGroupedCard : Color.hqPage, in: RoundedRectangle(cornerRadius: DesktopRows.groupRadius))
-                .overlay(RoundedRectangle(cornerRadius: DesktopRows.groupRadius).strokeBorder(Color.hqGroupStroke, lineWidth: HQShape.hairline))
+                .background(Color.inkBotPage, in: RoundedRectangle(cornerRadius: DesktopRows.groupRadius))
+                .overlay(RoundedRectangle(cornerRadius: DesktopRows.groupRadius).strokeBorder(Color.inkBotGroupStroke, lineWidth: InkBotShape.hairline))
             if let footer {
-                Text(footer).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                Text(footer).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, DeviceWord.isMac ? MacInset.side : 0)
             }
@@ -455,9 +440,9 @@ struct InkBotThemeGrid: View {
         let colors = skin.seeds(dark: scheme == .dark)
         let bubble = colors.userBubble ?? colors.secondary
         // The miniature uses half the chat bubble radius for both its inset and corners.
-        let inset = dp(HQRadius.bubble / 2)
+        let inset = dp(InkBotRadius.bubble / 2)
         let shape = RoundedRectangle(cornerRadius: inset, style: .continuous)
-        let bubbleHeight = HQSpace.s10
+        let bubbleHeight = InkBotSpace.s10
         return Button {
             guard !selected, state.side == Theme.shared.state.side else { return }
             Haptics.play(.selection)
@@ -475,19 +460,19 @@ struct InkBotThemeGrid: View {
                 .padding(inset)
                 .background(Color(uiColor: colors.background.uiColor), in: shape)
                 .overlay {
-                    shape.strokeBorder(selected ? Color.hqTint : Color(uiColor: .separator),
+                    shape.strokeBorder(selected ? Color.inkBotTint : Color(uiColor: .separator),
                                        lineWidth: selected ? 2 : 0.5)
                 }
                 HStack(spacing: dp(InkBotSpacing.fieldGap / 2)) {
                     Text(title)
-                        .font(Font.hq(.footnote, weight: selected ? .semibold : .regular))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.footnote, weight: selected ? .semibold : .regular))
+                        .foregroundStyle(Color.inkBotLabel)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if selected {
                         Image(systemName: "checkmark")
-                            .font(Font.hq(.caption, weight: .bold))
-                            .foregroundStyle(Color.hqTint)
+                            .font(Font.inkBot(.caption, weight: .bold))
+                            .foregroundStyle(Color.inkBotTint)
                             .accessibilityHidden(true)
                     }
                 }

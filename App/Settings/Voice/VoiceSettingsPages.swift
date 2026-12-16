@@ -107,9 +107,9 @@ struct VoiceSectionView: View {
                         router.push(String(localized: "Phone Calls (Beta)"), PhoneSettingsView(accountID: client.account.id))
                     }
                     .accessibilityIdentifier("settings.phone-calls")
-                } header: { HQSectionLabel { Text("Calls") } }
+                } header: { InkBotSectionLabel { Text("Calls") } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)
@@ -137,13 +137,13 @@ struct VoiceHintRow: View {
         Button(action: action) {
             HStack(alignment: .center, spacing: dp(16)) {
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(title).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
-                    Text(hint).font(Font.hqDetail).foregroundStyle(Color.hqDetail).fixedSize(horizontal: false, vertical: true)
+                    Text(title).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
+                    Text(hint).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 SettingsChevron()  // [mac] Stress test 2026-10-28 #51: no › on the Mac
             }
-            .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+            .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
             .contentShape(Rectangle())
         }
         .accessibilityElement(children: .combine)
@@ -220,26 +220,26 @@ struct VoiceConversationPage: View {
                         TalkController.chosenEngine = choice
                     } label: {
                         HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 16) {   // [mac] Stress test 2026-10-28 #51 (round 6): the radio on the first line, not centred on the hint; round 7: the one radio gap
-                            HQRadioMark(selected: shownEngine == choice)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
+                            InkBotRadioMark(selected: shownEngine == choice)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
                             VStack(alignment: .leading, spacing: dp(4)) {
-                                Text(VoiceSettingsCatalog.engineTitle(choice)).foregroundStyle(Color.hqLabel)
-                                Text(VoiceSettingsCatalog.engineHint(choice)).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                                Text(VoiceSettingsCatalog.engineTitle(choice)).foregroundStyle(Color.inkBotLabel)
+                                Text(VoiceSettingsCatalog.engineHint(choice)).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 0)
-                            HQCheckMark(selected: shownEngine == choice)
+                            InkBotCheckMark(selected: shownEngine == choice)
                         }
-                        .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                         .contentShape(Rectangle())
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(shownEngine == choice ? [.isButton, .isSelected] : .isButton)
                     .accessibilityIdentifier("voice.settings.engine.\(choice.rawValue)")
-                    .hqRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
+                    .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Voice Model")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(VoiceSettingsCatalog.engineNote)
             } }
             LiveVoiceSection(engine: shownEngine, router: router)   // [voice picker]
@@ -251,10 +251,10 @@ struct VoiceConversationPage: View {
                 .accessibilityHint(VoiceSettingsCatalog.howHint)
                 .help(VoiceSettingsCatalog.howHint)
                 .accessibilityIdentifier("voice.settings.how")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 // Stress test 2026-10-28 #98, round 2 (both): every section on the page is named, not only the first.
                 Text("Help")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 // UX study #112: one line under the row, not a paragraph above it; How Voice Works explains the rest.
                 Text(VoiceSettingsCatalog.conversationNote).accessibilityIdentifier("voice.settings.note")
             } }
@@ -284,7 +284,7 @@ struct VoiceConversationPage: View {
                         Picker(VoiceSettingsCatalog.wordsFromTitle, selection: wordsFromBinding) {
                             ForEach(LiveWordsSource.allCases, id: \.self) { Text(VoiceSettingsCatalog.wordsFromChoice($0)).tag($0) }
                         }
-                        .hqMenuPicker()
+                        .inkBotMenuPicker()
                         .accessibilityIdentifier("voice.settings.words-from")
                     }
                 }
@@ -303,7 +303,7 @@ struct VoiceConversationPage: View {
                         Picker(VoiceSettingsCatalog.wordsLanguageTitle, selection: wordsLanguageBinding) {
                             ForEach(wordsLanguageTags, id: \.self) { Text(wordsLanguageName($0)).tag($0) }
                         }
-                        .hqMenuPicker()
+                        .inkBotMenuPicker()
                         .accessibilityIdentifier("voice.settings.words-language")
                     }
                 }
@@ -323,9 +323,9 @@ struct VoiceConversationPage: View {
                     router.push(VoiceSettingsCatalog.wordFixesTitle, WordFixesPage(router: router))
                 }
                 .accessibilityIdentifier("voice.settings.word-fixes")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Live Words")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 // With the larger model listening, Apple's engine (and whether it can run here) no longer matters.
                 Text(liveWords && wordsFrom == .hermes ? VoiceSettingsCatalog.wordsFromHermesNote(offered: hermesWordsOffered)
                      : [VoiceSettingsCatalog.liveWordsNote(on: liveWords, readiness: betterWords && betterWordsReadiness == .ready ? .unknown : liveWordsReadiness),
@@ -355,9 +355,9 @@ struct VoiceConversationPage: View {
                     .accessibilityHint(sendHint)
                     .help(sendHint)
                     .accessibilityIdentifier("voice.settings.send-on-release")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Microphone")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(VoiceSettingsCatalog.micNote(mode: .dictate, sendOnRelease: sendOnRelease))
                     .accessibilityIdentifier("voice.settings.memo-note")
             } }
@@ -368,12 +368,12 @@ struct VoiceConversationPage: View {
                 .accessibilityHint(VoiceSettingsCatalog.diagnosticsHint)
                 .help(VoiceSettingsCatalog.diagnosticsHint)
                 .accessibilityIdentifier("voice.settings.diagnostics")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Diagnostics")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(VoiceSettingsCatalog.diagnosticsHint)
             } }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)
@@ -423,10 +423,10 @@ struct VoiceFieldsPage: View {
                             TalkController.readsRepliesAloud = on
                         }))
                         .accessibilityIdentifier("voice.settings.read-replies")
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     // Stress test 2026-10-28 #98, round 2 (both): named like the Voice section under it.
                     Text("Read Aloud")
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     Text(VoiceSettingsCatalog.readRepliesHint)
                 } }
                 // This iPhone: which voice reads replies (§7.7). Never written to the gateway's tts.provider.
@@ -437,17 +437,17 @@ struct VoiceFieldsPage: View {
                             replyVoice = choice
                             PhoneVoiceChoice.set(choice)
                         } label: {
-                            HQOptionRowLabel(title: choice.title, selected: replyVoice == choice)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
-                            .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                            InkBotOptionRowLabel(title: choice.title, selected: replyVoice == choice)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
+                            .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                             .contentShape(Rectangle())
                         }
                         .accessibilityAddTraits(replyVoice == choice ? .isSelected : [])
                         .accessibilityIdentifier("voice.settings.reply-voice.\(choice.rawValue)")
-                        .hqRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
+                        .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text(String(localized: "Voice"))
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     // Stress test 2026-10-28 #96, round 2 (both): one paragraph, not two.
                     Text(PhoneVoiceChoice.footer(providerBelow: hasProvider,
                                                  betterVoiceHint: suggestsBetterVoice ? PhoneVoiceWords.enhancedHint : nil))
@@ -459,15 +459,15 @@ struct VoiceFieldsPage: View {
                         router.push(PhoneVoicePage.title, PhoneVoicePage())
                     }
                     .accessibilityIdentifier("voice.settings.phone-voice")
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text(PhoneVoiceChoice.phone.title)
                 } }
             }
             if let botName, !botName.isEmpty {
                 Section {
                     Text("These Text to Speech settings are \(SettingsWords.possessive(botName)) own.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.vertical, dp(2))
                         .accessibilityIdentifier("voice.settings.bot-scope")
                 }
@@ -478,14 +478,14 @@ struct VoiceFieldsPage: View {
             } else {
                 Section {
                     Text("Connect to your gateway to change these settings.")
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.vertical, dp(6))
                         .accessibilityIdentifier("voice.settings.no-gateway")
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
-        .hqMacListHeight()   // [mac] Stress test 2026-10-31 (#9 again): Speech to Text's empty state centred, not near the top
+        .inkBotMacListHeight()   // [mac] Stress test 2026-10-31 (#9 again): Speech to Text's empty state centred, not near the top
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)
         #endif
@@ -539,13 +539,13 @@ struct VoiceGatewayFields: View {
             // the page has content, and the Voice footer already says where the voice comes from.
             if fields.isEmpty, alone {
                 Section {
-                    HQEmptyStateView(symbol: "waveform", title: String(localized: "Nothing to Change"), text: String(localized: "Hermes has no \(page.title) settings to change."), placement: .row)
+                    InkBotEmptyStateView(symbol: "waveform", title: String(localized: "Nothing to Change"), text: String(localized: "Hermes has no \(page.title) settings to change."), placement: .row)
                     .listRowBackground(Color.clear)
                     // [mac] Stress test 2026-10-28 round 6: the page's empty state as every other, in both looks:
                     // centred a little above the middle with no card (a bordered card near the top in the Desktop
                     // Look, floating in the iOS look).
-                    .hqMacEmptyPlacement()
-                    .hqMacListedEmptyState(above: 40)
+                    .inkBotMacEmptyPlacement()
+                    .inkBotMacListedEmptyState(above: 40)
                     .accessibilityIdentifier("voice.settings.empty")
                 }
             }
@@ -556,8 +556,8 @@ struct VoiceGatewayFields: View {
                 Section {
                     ForEach(section) { field in row(field) }
                 } header: {
-                    if let firstHeader, section.first?.key == sections.first?.first?.key { HQSectionLabel { Text(firstHeader) } }
-                } footer: { HQSectionFooter {
+                    if let firstHeader, section.first?.key == sections.first?.first?.key { InkBotSectionLabel { Text(firstHeader) } }
+                } footer: { InkBotSectionFooter {
                     let notes = section.compactMap(\.description).filter { !$0.isEmpty }
                     if !notes.isEmpty { Text(notes.joined(separator: " ")) }
                 } }
@@ -643,13 +643,13 @@ struct ElevenLabsVoicePage: View {
                             store.set(Self.key, .string(voice.id))
                             text = voice.id
                         } label: {
-                            HQOptionRowLabel(title: voice.label, selected: voice.id == current)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
-                            .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                            InkBotOptionRowLabel(title: voice.label, selected: voice.id == current)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
+                            .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                             .contentShape(Rectangle())
                         }
                         .accessibilityAddTraits(voice.id == current ? .isSelected : [])
                         .accessibilityIdentifier("config-option.\(voice.id)")
-                        .hqRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
+                        .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
                     }
                 }
             }
@@ -660,16 +660,16 @@ struct ElevenLabsVoicePage: View {
                     .onSubmit(commit)
                     .submitLabel(.done)
                     .accessibilityIdentifier("config-editor.field")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Custom Voice ID")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 switch voices.phase {
                 case .unavailable: Text("Your gateway couldn’t list your ElevenLabs voices. Type a voice ID.")
                 case .loaded where voices.voices.isEmpty: Text("Your ElevenLabs account has no voices yet. Type a voice ID.")
                 default: Text("Pick one of your voices above, or type the ID of another ElevenLabs voice.")
                 }
             } }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .onAppear {
@@ -706,14 +706,14 @@ struct WordFixesPage: View {
                 ForEach(fixes, id: \.heard) { fix in
                     HStack(alignment: .center, spacing: dp(12)) {
                         VStack(alignment: .leading, spacing: dp(4)) {
-                            Text(fix.meant).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
-                            Text(VoiceSettingsCatalog.wordFixHeard(fix.heard)).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                            Text(fix.meant).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
+                            Text(VoiceSettingsCatalog.wordFixHeard(fix.heard)).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
                         MacRemoveButton(identifier: "voice.word-fixes.remove.\(fix.heard)") { remove(fix) }
                     }
-                    .hqRowPadding(4)
+                    .inkBotRowPadding(4)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("voice.word-fixes.\(fix.heard)")
                     // A mouse has no swipe: the same Delete on a right-click (and a touch and hold).
@@ -729,7 +729,7 @@ struct WordFixesPage: View {
                     MacAddRowLabel(title: VoiceSettingsCatalog.addWordFixTitle + "…")
                 }
                 .accessibilityIdentifier("voice.word-fixes.add")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(fixes.isEmpty ? VoiceSettingsCatalog.wordFixesEmpty : VoiceSettingsCatalog.wordFixesNote)
                     .accessibilityIdentifier("voice.word-fixes.note")
             } }
@@ -739,7 +739,7 @@ struct WordFixesPage: View {
                         .accessibilityIdentifier("voice.word-fixes.remove-all")
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)
@@ -785,7 +785,7 @@ struct AddWordFixPage: View {
                     .autocorrectionDisabled()
                     .onSubmit { if canSave { save() } }
                     .accessibilityIdentifier("voice.word-fix.meant")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(VoiceSettingsCatalog.addWordFixNote)
             } }
             Section {
@@ -796,7 +796,7 @@ struct AddWordFixPage: View {
             }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .onAppear { focused = true }
     }
 

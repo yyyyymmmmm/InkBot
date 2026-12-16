@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The integration layer's own pieces: the sign-in driver's error mapping, the chat warmer's choice of tails, and the
 /// live fold's scoping of tool ids to the running turn.

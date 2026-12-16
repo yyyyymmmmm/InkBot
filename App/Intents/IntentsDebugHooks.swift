@@ -3,33 +3,33 @@
 // write what happened where a test can read it. Compiled out of Release.
 //
 // Launch arguments (cold launch; each also works as the last part of `<scheme>://debug-intent/<word>` on a running app,
-// e.g. `xcrun simctl openurl <udid> "hermeshq-native://debug-intent/voice-note:ivy"`):
-// - `-HQDebugIntent voice-note:<profile>`           perform `RecordVoiceNoteIntent` with an entity MADE for that profile
+// e.g. `xcrun simctl openurl <udid> "inkbot://debug-intent/voice-note:ivy"`):
+// - `-InkBotDebugIntent voice-note:<profile>`           perform `RecordVoiceNoteIntent` with an entity MADE for that profile
 //                                                   (its own catalog lookup is what runs)
-// - `-HQDebugIntent legacy-memo:<profile>`          `DispatchMemoIntent`, entity id `epoch + ":bot:" + key`
+// - `-InkBotDebugIntent legacy-memo:<profile>`          `DispatchMemoIntent`, entity id `epoch + ":bot:" + key`
 //   `legacy-memo-stale:<profile>`                   the same with an epoch from an earlier sign-in
-// - `-HQDebugIntent open-bot:<profile>`             `DispatchOpenBotIntent`
-// - `-HQDebugIntent voice-note-foreign:<profile>`   a request whose account is "http://other.invalid\nsomeone"
-// - `-HQDebugIntent voice-note-request:<profile>`   a request for the signed-in account without consulting the catalog
-// - `-HQDebugQuickAction memo | open:<0|1> | search | actions | stale`   the matching current Home Screen item through
+// - `-InkBotDebugIntent open-bot:<profile>`             `DispatchOpenBotIntent`
+// - `-InkBotDebugIntent voice-note-foreign:<profile>`   a request whose account is "http://other.invalid\nsomeone"
+// - `-InkBotDebugIntent voice-note-request:<profile>`   a request for the signed-in account without consulting the catalog
+// - `-InkBotDebugQuickAction memo | open:<0|1> | search | actions | stale`   the matching current Home Screen item through
 //                                                   `QuickActions.perform` (`stale`: the first item with an id, wrong
 //                                                   epoch; `actions`: Quick Actions); URL form `quick:<word>`
-// - [quick-actions] `-HQDebugIntent quick-actions-intent`   perform `OpenQuickActionsIntent`
+// - [quick-actions] `-InkBotDebugIntent quick-actions-intent`   perform `OpenQuickActionsIntent`
 // - [quick-actions] URL only: `quick-tile-add:<kind>:<value>`   a tile added to the page's stored list: `new-chat:<profile>`,
 //                                                   `run-job:<owner|id>`, `send:<profile>`, `page:<row id>`
-// - [quick-actions] `-HQDebugResetQuickActions YES`  clear the Quick Actions list (and its seeded flag) before launch
-// - `-HQDebugVoiceNote seed-pending:<profile>`      a 4 s synthetic WAV under Application Support/HermesAttachments and
+// - [quick-actions] `-InkBotDebugResetQuickActions YES`  clear the Quick Actions list (and its seeded flag) before launch
+// - `-InkBotDebugVoiceNote seed-pending:<profile>`      a 4 s synthetic WAV under Application Support/HermesAttachments and
 //   `seed-pending-foreign:` / `seed-pending-missing:`  a matching saved older-build note (another account / no file)
-// - `-HQDebugContinueChat <stored id>`              `continueConversation(id)`; URL form `continue:<id>`
+// - `-InkBotDebugContinueChat <stored id>`              `continueConversation(id)`; URL form `continue:<id>`
 // - URL only: `local-alert:<profile>`               the real `NotificationHub.post` for that bot's chat (the donation)
 // - URL only: `sign-out`                            `AppModel.signOut()`, as the Account screen's button
 // - URL only: `look:dark | light | system`          every window in that appearance now (screenshots; no event)
 // - URL only: `burst:<count>:<gap ms>:<word>[,<word>…]`   the words in turn, `count` runs in all, `gap` apart: a
 //                                                   shortcut pressed over and over (ends with the event "burst done")
-// - `-HQDebugResetIntents YES`                      clear the six stored values and the Home Screen items before launch
-// - `-HQDebugQuietShortcutParameters YES`           count parameter refreshes ("parameters refreshed") without calling
+// - `-InkBotDebugResetIntents YES`                      clear the six stored values and the Home Screen items before launch
+// - `-InkBotDebugQuietShortcutParameters YES`           count parameter refreshes ("parameters refreshed") without calling
 //                                                   the system, which rations them (read in `IntentsCatalogSync`)
-// - `-HQDebugIntentsOut <folder>`                   rewrite `<folder>/intents-state.json` on every change (`events`
+// - `-InkBotDebugIntentsOut <folder>`                   rewrite `<folder>/intents-state.json` on every change (`events`
 //                                                   in order, `times` beside them in ms since 1970)
 
 #if DEBUG
@@ -38,7 +38,7 @@ import UIKit
 
 @MainActor enum IntentsDebugHooks {
     private static var defaults: UserDefaults { .standard }
-    private static var folder: String? { defaults.string(forKey: "HQDebugIntentsOut").flatMap { $0.isEmpty ? nil : $0 } }
+    private static var folder: String? { defaults.string(forKey: "InkBotDebugIntentsOut").flatMap { $0.isEmpty ? nil : $0 } }
     private static var events: [String] = []
     /// When each event was recorded (ms since 1970), in step with `events`: the tests time a flow by them.
     private static var times: [Double] = []
@@ -52,21 +52,21 @@ import UIKit
 
     /// A launch that was asked to open something through a hook does not reopen the last chat over it.
     static var claimsLaunch: Bool {
-        ["HQDebugIntent", "HQDebugQuickAction", "HQDebugVoiceNote", "HQDebugContinueChat"].contains { argument($0) != nil }
+        ["InkBotDebugIntent", "InkBotDebugQuickAction", "InkBotDebugVoiceNote", "InkBotDebugContinueChat"].contains { argument($0) != nil }
     }
 
     /// What `persist-hooks` keeps for a launch without arguments.
-    private static let persisted = ["HQDebugIntentsOut", "HQDebugMemoFixture", "HQDebugQuietShortcutParameters"]
+    private static let persisted = ["InkBotDebugIntentsOut", "InkBotDebugMemoFixture", "InkBotDebugQuietShortcutParameters"]
 
     /// Before the scene builds anything.
     static func applyBeforeLaunch() {
-        if defaults.bool(forKey: "HQDebugResetIntents") {
+        if defaults.bool(forKey: "InkBotDebugResetIntents") {
             for key in persisted { UserDefaults.standard.removeObject(forKey: key) }   // (an argument still applies)
             for key in [VoiceBotCatalog.botsKey, VoiceNoteRequestStore.storageKey, VoiceBotCatalog.pendingKey, ShortcutPolicy.catalogKey,
                         ShortcutPolicy.accountKey, ShortcutPolicy.epochKey, IntentsRuntime.foreignNoteSaidKey] { defaults.removeObject(forKey: key) }
             UIApplication.shared.shortcutItems = []
         }
-        if defaults.bool(forKey: "HQDebugResetQuickActions") {   // [quick-actions]
+        if defaults.bool(forKey: "InkBotDebugResetQuickActions") {   // [quick-actions]
             defaults.removeObject(forKey: QuickTileStore.key)
             defaults.removeObject(forKey: QuickTileStore.unreadableKey)
         }
@@ -81,15 +81,15 @@ import UIKit
     /// As the scene connects (before the saved sign-in is restored).
     static func sceneConnected(model: AppModel) {
         self.model = model
-        if let word = argument("HQDebugVoiceNote") { run(word) }
-        if let word = argument("HQDebugIntent") { run(word) }
-        if let word = argument("HQDebugQuickAction") { run("quick:" + word) }
-        if let id = argument("HQDebugContinueChat") { run("continue:" + id) }
+        if let word = argument("InkBotDebugVoiceNote") { run(word) }
+        if let word = argument("InkBotDebugIntent") { run(word) }
+        if let word = argument("InkBotDebugQuickAction") { run("quick:" + word) }
+        if let id = argument("InkBotDebugContinueChat") { run("continue:" + id) }
         // The order a real cold launch can take: the system performs the intent after the scene connected, so nothing
-        // told the scene (this argument does not claim the launch). `-HQDebugLateIntentDelay <seconds>` (default 0:
+        // told the scene (this argument does not claim the launch). `-InkBotDebugLateIntentDelay <seconds>` (default 0:
         // the next turn of the main thread, before the saved sign-in is back).
-        if let word = argument("HQDebugLateIntent") {
-            let delay = Double(argument("HQDebugLateIntentDelay") ?? "") ?? 0
+        if let word = argument("InkBotDebugLateIntent") {
+            let delay = Double(argument("InkBotDebugLateIntentDelay") ?? "") ?? 0
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { run(word) }
         }
     }

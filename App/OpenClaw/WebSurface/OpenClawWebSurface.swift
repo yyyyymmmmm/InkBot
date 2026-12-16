@@ -299,26 +299,26 @@ struct OpenClawWidgetSurfaceView: View {
         VStack(alignment: .leading, spacing: 8) {
             if let note = sandboxUnreachableNote {
                 HStack(spacing: 6) {
-                    Image(systemName: "info.circle").foregroundStyle(Color.hqOrange)
-                    Text(note).font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2)
+                    Image(systemName: "info.circle").foregroundStyle(Color.inkBotOrange)
+                    Text(note).font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
 
             if loading && htmlDocument == nil {
-                HQDelayedProgressView(label: String(localized: "Loading \(descriptor.title)…"))
+                InkBotDelayedProgressView(label: String(localized: "Loading \(descriptor.title)…"))
                     .frame(maxWidth: .infinity, minHeight: dp(96))
             } else if let err = errorMessage, htmlDocument == nil {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Interactive widget unavailable", systemImage: "exclamationmark.triangle")
-                        .font(Font.hq(.subheadline, weight: .medium))
-                        .foregroundStyle(Color.hqOrange)
+                        .font(Font.inkBot(.subheadline, weight: .medium))
+                        .foregroundStyle(Color.inkBotOrange)
                     Text(err)
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                     if !descriptor.declaredSummary.isEmpty {
                         Text("Declared capabilities: \(descriptor.declaredSummary.joined(separator: " · "))")
-                            .font(Font.hq(.caption2))
-                            .foregroundStyle(Color.hqLabel3)
+                            .font(Font.inkBot(.caption2))
+                            .foregroundStyle(Color.inkBotLabel3)
                     }
                     HStack(spacing: 10) {
                         Button("Try again") { reloadNonce += 1 }
@@ -334,7 +334,7 @@ struct OpenClawWidgetSurfaceView: View {
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.hqFill3, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Color.inkBotFill3, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             } else if let html = htmlDocument {
                 OpenClawWidgetWKRepresentable(
                     client: client,
@@ -991,14 +991,14 @@ struct OpenClawAuthenticatedWebSurface: View {
             if let err = loadError {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Couldn’t load \(title)", systemImage: "wifi.exclamationmark")
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqOrange)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotOrange)
                     Text(err)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                     Text(displayURL.absoluteString)
-                        .font(Font.hqSystem(.caption2, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel3)
                     OCChipFlow {
                         Button("Try again") {
                             loading = true
@@ -1016,7 +1016,7 @@ struct OpenClawAuthenticatedWebSurface: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(Color.hqGroupedPage)
+                .background(Color.inkBotGroupedPage)
             } else {
                 ZStack {
                     OpenClawAuthURLWKRepresentable(
@@ -1028,7 +1028,7 @@ struct OpenClawAuthenticatedWebSurface: View {
                         onError: { loadError = $0 }
                     )
                     if loading {
-                        HQDelayedProgressView(label: String(localized: "Loading \(title)…"))
+                        InkBotDelayedProgressView(label: String(localized: "Loading \(title)…"))
                             .padding(dp(16))
                             .allowsHitTesting(false)
                     }

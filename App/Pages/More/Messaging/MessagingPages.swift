@@ -104,10 +104,10 @@ enum MessagingPages {
     }
 
     /// The app's key page (Settings › Keys) over this platform's keys.
-    /// `-HQPagesReadOnly YES` (DEBUG): these pages show no write control, as on a read-only gateway.
+    /// `-InkBotPagesReadOnly YES` (DEBUG): these pages show no write control, as on a read-only gateway.
     static var debugReadOnly: Bool {
         #if DEBUG
-        return UserDefaults.standard.bool(forKey: "HQPagesReadOnly")
+        return UserDefaults.standard.bool(forKey: "InkBotPagesReadOnly")
         #else
         return false
         #endif
@@ -210,7 +210,7 @@ struct MessagingChannelMark: View {
 
     var body: some View {
         let key = MessagingChannelIdentity.key(id)
-        let side = HQFont.scaled(size)
+        let side = InkBotFont.scaled(size)
         let shape = RoundedRectangle(cornerRadius: side * 0.24, style: .continuous)
         Group {
             if let name = MessagingChannelIdentity.artwork(id) {
@@ -227,9 +227,9 @@ struct MessagingChannelMark: View {
                     .frame(width: side, height: side).background(ink, in: shape)
             } else {
                 Image(systemName: fallback(key))
-                    .font(Font.hqSystem(size: size * 0.49, weight: .medium))
-                    .foregroundStyle(Color.hqTint)
-                    .frame(width: side, height: side).background(Color.hqAccentSoft, in: shape)
+                    .font(Font.inkBotSystem(size: size * 0.49, weight: .medium))
+                    .foregroundStyle(Color.inkBotTint)
+                    .frame(width: side, height: side).background(Color.inkBotAccentSoft, in: shape)
             }
         }
         .accessibilityHidden(true)
@@ -260,7 +260,7 @@ private struct MessagingDirectory: View {
         case .loaded:
             VStack(spacing: 0) {
                 if model.hasAny, !model.searching {
-                    HQSegmentedTabs(tabs: [MessagingModel.Tab.added, .available],
+                    InkBotSegmentedTabs(tabs: [MessagingModel.Tab.added, .available],
                                     title: { $0 == .added ? String(localized: "Added") : String(localized: "Available to Add") },
                                     selection: $model.tab, identifier: "messaging.tabs")
                         .padding(.horizontal, dp(20))
@@ -281,19 +281,19 @@ private struct MessagingDirectory: View {
         return List {
             if model.refreshFailed {
                 Section {
-                    Text("Couldn’t refresh. Showing the last list.").foregroundStyle(Color.hqLabel2)
+                    Text("Couldn’t refresh. Showing the last list.").foregroundStyle(Color.inkBotLabel2)
                     Button("Try Again") { model.reload() }
                 }
             } else if !model.online {
-                Section { Text(MorePages.offlineFooter).foregroundStyle(Color.hqLabel2) }
+                Section { Text(MorePages.offlineFooter).foregroundStyle(Color.inkBotLabel2) }
             }
             if !model.hasAny {
                 Section {
                     MoreEmptyState(symbol: "bubble.left.and.bubble.right", title: String(localized: "No Messaging Apps"),
                                    text: String(localized: "This gateway has no messaging apps to set up.")) {
-                        Button("Refresh") { model.reload() }.hqBorderedButtonStyle()
+                        Button("Refresh") { model.reload() }.inkBotBorderedButtonStyle()
                     }
-                    .hqListedEmptyState(minHeight: dp(320))
+                    .inkBotListedEmptyState(minHeight: dp(320))
                     .listRowBackground(Color.clear)
                 }
             } else if shown.isEmpty, catalog.isEmpty {
@@ -310,7 +310,7 @@ private struct MessagingDirectory: View {
                     } header: {
                         heading(String(localized: "Available to Install"), catalog.count)
                     } footer: {
-                        HQSectionFooter { Text("Catalog messaging plugins install directly into \(model.botName).") }
+                        InkBotSectionFooter { Text("Catalog messaging plugins install directly into \(model.botName).") }
                     }
                 }
                 if !model.searching, model.tab == .added, !model.readOnly, !others.isEmpty || !model.available.isEmpty {
@@ -325,7 +325,7 @@ private struct MessagingDirectory: View {
         .contentMargins(.horizontal, dp(20), for: .scrollContent)
         .contentMargins(.top, dp(10), for: .scrollContent)
         #endif
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .refreshable { await model.refresh() }
         .accessibilityIdentifier("messaging.list")
     }
@@ -333,18 +333,18 @@ private struct MessagingDirectory: View {
     private var empty: some View {
         Section {
             if model.searching {
-                HQEmptyState.searchView(model.query, placement: .inline)
-                    .hqListedEmptyState(minHeight: dp(280))
+                InkBotEmptyState.searchView(model.query, placement: .inline)
+                    .inkBotListedEmptyState(minHeight: dp(280))
                     .listRowBackground(Color.clear)
             } else {
                 let added = model.tab == .added
-                HQEmptyStateView(symbol: "bubble.left.and.bubble.right", title: added
+                InkBotEmptyStateView(symbol: "bubble.left.and.bubble.right", title: added
                                  ? String(localized: "No channels added yet.") : String(localized: "No channels available to add."),
                                  text: nil, placement: .row) {
                     Button(added ? String(localized: "Available to Add") : String(localized: "Added")) {
                         model.tab = added ? .available : .added
                     }
-                    .hqBorderedButtonStyle()
+                    .inkBotBorderedButtonStyle()
                     .accessibilityIdentifier("messaging.switch-tabs")
                 }
                 .listRowBackground(Color.clear)
@@ -388,13 +388,13 @@ private struct MessagingDirectory: View {
                     HStack(spacing: dp(14)) {
                         MessagingChannelMark(id: platform.id, symbol: platform.symbol)
                         VStack(alignment: .leading, spacing: dp(4)) {
-                            Text(platform.name).font(Font.hq(.callout, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                            Text(platform.name).font(Font.inkBot(.callout, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                             if added {
                                 MessagingStatusLine(status: status, lines: typeSize.isAccessibilitySize ? 6 : 2)
                             } else {
                                 Text(model.purpose(platform))
-                                    .font(Font.hq(.footnote))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(.footnote))
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                             }
                             if pending > 0, typeSize.isAccessibilitySize { pendingWord(pending) }
@@ -403,17 +403,17 @@ private struct MessagingDirectory: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         if pending > 0, !typeSize.isAccessibilitySize { pendingWord(pending) }
                         if !added, model.canWrite, !typeSize.isAccessibilitySize {
-                            Text("Set up").font(Font.hq(.footnote, weight: .semibold))
-                                .foregroundStyle(Color.hqTint)
+                            Text("Set up").font(Font.inkBot(.footnote, weight: .semibold))
+                                .foregroundStyle(Color.inkBotTint)
                                 .padding(.horizontal, dp(14)).frame(minHeight: dp(34))
-                                .background(Color.hqAccentSoft, in: Capsule())
+                                .background(Color.inkBotAccentSoft, in: Capsule())
                         } else { SettingsChevron() }
                     }
                     .padding(.vertical, dp(8))
                     .frame(minHeight: dp(76))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(HQPressStyle.card)
+                .buttonStyle(InkBotPressStyle.card)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(platform.name), \(status.text)")
                 .accessibilityValue(pending > 0 ? String(localized: "\(pending) pending") : "")
@@ -426,8 +426,8 @@ private struct MessagingDirectory: View {
 
     private func pendingWord(_ count: Int) -> some View {
         Text("\(count) pending")
-            .font(Font.hq(.footnote, weight: .medium))
-            .foregroundStyle(Color.hqTint)
+            .font(Font.inkBot(.footnote, weight: .medium))
+            .foregroundStyle(Color.inkBotTint)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -438,17 +438,17 @@ private struct MessagingDirectory: View {
                 VStack(alignment: .leading, spacing: dp(10)) {
                     HStack(spacing: dp(6)) {
                         MessagingChannelMark(id: telegram.id, size: 23)
-                        Text(telegram.name).font(Font.hq(.footnote, weight: .semibold))
+                        Text(telegram.name).font(Font.inkBot(.footnote, weight: .semibold))
                     }
                     Text("Chat with \(model.botName) in Telegram")
-                        .font(Font.hq(.title3, weight: .bold))
+                        .font(Font.inkBot(.title3, weight: .bold))
                         .fixedSize(horizontal: false, vertical: true)
                     Label("See how to set it up", systemImage: "arrow.right")
                         .labelStyle(.titleAndIcon)
-                        .font(Font.hq(.footnote, weight: .medium))
+                        .font(Font.inkBot(.footnote, weight: .medium))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.leading)
                 if !typeSize.isAccessibilitySize, let bot = model.context.botChoices.first(where: { $0.id == model.profile }) {
                     ZStack {
@@ -458,7 +458,7 @@ private struct MessagingDirectory: View {
                             .padding(dp(4))
                             .background(Color.white, in: Circle())
                         Image(systemName: "ellipsis.bubble.fill")
-                            .font(Font.hq(.largeTitle))
+                            .font(Font.inkBot(.largeTitle))
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(Color.white, Color.blue)
                             .offset(x: dp(31), y: -dp(28))
@@ -468,11 +468,11 @@ private struct MessagingDirectory: View {
                 }
             }
             .padding(dp(20))
-            .background(LinearGradient(colors: [Color.hqAccentSoft, Color.cyan.opacity(scheme == .dark ? 0.22 : 0.18)],
+            .background(LinearGradient(colors: [Color.inkBotAccentSoft, Color.cyan.opacity(scheme == .dark ? 0.22 : 0.18)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing))
             .contentShape(Rectangle())
         }
-        .buttonStyle(HQPressStyle.card)
+        .buttonStyle(InkBotPressStyle.card)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(telegram.name), \(model.status(telegram).text)")
         .accessibilityHint("Chat with \(model.botName) in Telegram")
@@ -497,18 +497,18 @@ private struct MessagingDirectory: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text("Add a channel").font(Font.hq(.callout, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                        Text("Add a channel").font(Font.inkBot(.callout, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                         Text("Chat with \(model.botName) in other apps")
-                            .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     SettingsChevron()
                 }
-                .padding(dp(16)).background(Color.hqAccentSoft.opacity(0.68))
+                .padding(dp(16)).background(Color.inkBotAccentSoft.opacity(0.68))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(HQPressStyle.card)
+            .buttonStyle(InkBotPressStyle.card)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("messaging.explore")
             .listRowInsets(EdgeInsets())
@@ -541,10 +541,10 @@ struct MessagingListView: View {
                     picker
                     Section {
                         MoreErrorState(title: String(localized: "Couldn’t Load Messaging"), reason: reason) { model.reload() }
-                            .hqListedEmptyState(minHeight: dp(380))   // [mac] Stress test 2026-10-28 #9
+                            .inkBotListedEmptyState(minHeight: dp(380))   // [mac] Stress test 2026-10-28 #9
                             .listRowBackground(Color.clear)
                     }
-                }.hqMacSettingsRowInsets() }
+                }.inkBotMacSettingsRowInsets() }
                 .inkBotSettingsSpacing()
                 .settingsList()
                 #if targetEnvironment(macCatalyst)
@@ -592,7 +592,7 @@ struct MessagingListView: View {
                 }
                 if model.refreshFailed {
                     Section {
-                        Text("Couldn’t refresh. Showing the last list.").foregroundStyle(Color.hqLabel2)
+                        Text("Couldn’t refresh. Showing the last list.").foregroundStyle(Color.inkBotLabel2)
                         Button("Try Again") { model.reload() }
                     }
                 }
@@ -600,19 +600,19 @@ struct MessagingListView: View {
                     Section {
                         MoreEmptyState(symbol: "bubble.left.and.bubble.right", title: String(localized: "No Messaging Apps"),
                                        text: String(localized: "This gateway has no messaging apps to set up."))
-                            .hqListedEmptyState(minHeight: dp(320))   // [mac] Stress test 2026-10-28 #9
+                            .inkBotListedEmptyState(minHeight: dp(320))   // [mac] Stress test 2026-10-28 #9
                             .listRowBackground(Color.clear)
                     }
                 } else if rows.isEmpty, catalogRows.isEmpty, !model.searching {
                     Section {
                         Text(model.tab == .added ? String(localized: "No channels added yet.") : String(localized: "No channels available to add."))
-                            .foregroundStyle(Color.hqLabel2)
+                            .foregroundStyle(Color.inkBotLabel2)
                             .padding(.vertical, dp(8))
                     }
                 } else if rows.isEmpty, catalogRows.isEmpty {
                     Section {
-                        HQEmptyState.searchView(model.query, placement: .inline)
-                            .hqListedEmptyState(minHeight: dp(280))   // [mac] Stress test 2026-10-28 #9
+                        InkBotEmptyState.searchView(model.query, placement: .inline)
+                            .inkBotListedEmptyState(minHeight: dp(280))   // [mac] Stress test 2026-10-28 #9
                             .listRowBackground(Color.clear)
                     }
                 } else {
@@ -624,10 +624,10 @@ struct MessagingListView: View {
                                 }
                                 .accessibilityIdentifier("messaging.row.\(platform.id)")
                             }
-                        } header: { HQSectionLabel {
+                        } header: { InkBotSectionLabel {
                             // The scope: these are this bot's apps (Status & Maintenance lists the whole gateway's).
                             if !model.showsBotPicker { Text("For \(model.botName)") }
-                        } } footer: { HQSectionFooter {
+                        } } footer: { InkBotSectionFooter {
                             if !model.online, !model.readOnly { Text(MorePages.offlineFooter) }
                         } }
                     }
@@ -642,14 +642,14 @@ struct MessagingListView: View {
                                     model.askInstallCatalog(item)
                                 }
                             }
-                        } header: { HQSectionLabel {
+                        } header: { InkBotSectionLabel {
                             Text("Available to Install")
-                        } } footer: { HQSectionFooter {
+                        } } footer: { InkBotSectionFooter {
                             Text("Catalog messaging plugins install directly into \(model.botName).")
                         } }
                     }
                 }
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsSpacing()
             .settingsList()
             #if targetEnvironment(macCatalyst)
@@ -673,27 +673,27 @@ struct MessagingCatalogRow: View {
             VStack(alignment: .leading, spacing: dp(4)) {
                 HStack(spacing: dp(6)) {
                     Text(item.title)
-                        .font(Font.hq(.body))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body))
+                        .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(item.badgeWord)
-                        .font(Font.hq(.caption2, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption2, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.horizontal, dp(6))
                         .padding(.vertical, dp(2))
-                        .background(Color.hqFill3, in: Capsule())
+                        .background(Color.inkBotFill3, in: Capsule())
                 }
                 if !item.summary.isEmpty {
                     Text(item.summary)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if item.isBlocked, !item.blockedReason.isEmpty {
                     Text(item.blockedReason)
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqOrange)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotOrange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -705,7 +705,7 @@ struct MessagingCatalogRow: View {
                     .accessibilityLabel("Installing \(item.title)")
             } else {
                 Button(item.isBlocked ? String(localized: "Details") : String(localized: "Install"), action: install)
-                    .hqRowActionButtonStyle()
+                    .inkBotRowActionButtonStyle()
                     .disabled(!canWrite)
                     .accessibilityLabel(item.isBlocked ? String(localized: "Details for \(item.title)") : String(localized: "Install \(item.title)"))
                     .accessibilityIdentifier("messaging.catalog.\(item.name)")
@@ -720,10 +720,10 @@ struct MessagingCatalogRow: View {
 extension MessagingStatus.Tone {
     var color: Color {
         switch self {
-        case .good: return Color.hqGreen
-        case .muted: return Color.hqLabel2
-        case .warn: return Color.hqOrange
-        case .bad: return Color.hqRed
+        case .good: return Color.inkBotGreen
+        case .muted: return Color.inkBotLabel2
+        case .warn: return Color.inkBotOrange
+        case .bad: return Color.inkBotRed
         }
     }
 }
@@ -738,8 +738,8 @@ struct MessagingStatusLine: View {
             Circle().fill(status.tone.color).frame(width: dp(8), height: dp(8)).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                 .accessibilityHidden(true)
             Text(status.text)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(status.tone == .bad ? Color.hqRed : Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(status.tone == .bad ? Color.inkBotRed : Color.inkBotLabel2)
                 .lineLimit(lines)
                 .multilineTextAlignment(.leading)
         }
@@ -755,13 +755,13 @@ struct MessagingRow: View {
         HStack(spacing: dp(12)) {
             MessagingChannelMark(id: platform.id, symbol: platform.symbol, size: 30)
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(platform.name).font(Font.hq(.body)).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                Text(platform.name).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                 if added {
                     MessagingStatusLine(status: status)
                 } else if !platform.description.isEmpty {
                     Text(platform.description)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                 }
@@ -796,7 +796,7 @@ struct MessagingPlatformView: View {
                     Section {
                         if DeviceWord.isMac, !platform.description.isEmpty { Text(platform.description) }
                         if model.refreshFailed {
-                            Text("Couldn’t Refresh").foregroundStyle(Color.hqLabel2)
+                            Text("Couldn’t Refresh").foregroundStyle(Color.inkBotLabel2)
                             Button("Try Again") { model.reload() }
                         } else {
                             ProgressView("Loading…")
@@ -823,18 +823,18 @@ struct MessagingPlatformView: View {
                     MessagingChannelMark(id: platform.id, symbol: platform.symbol, size: 62)
                     VStack(alignment: .leading, spacing: dp(6)) {
                         Text(platform.name)
-                            .font(Font.hq(.title, weight: .bold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.title, weight: .bold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .accessibilityAddTraits(.isHeader)
                         Text("For \(model.botName)")
-                            .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 MessagingStatusLine(status: model.status(platform), lines: 8)
                     .accessibilityIdentifier("messaging.platform.status")
                 if model.status(platform).tone != .bad {
                     Text(model.purpose(platform))
-                        .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -850,20 +850,20 @@ struct MessagingPlatformView: View {
                 summary(platform)
                 if model.refreshFailed {
                     Section {
-                        Text("Couldn’t refresh. Showing the last list.").foregroundStyle(Color.hqLabel2)
+                        Text("Couldn’t refresh. Showing the last list.").foregroundStyle(Color.inkBotLabel2)
                         Button("Try Again") { model.reload() }
                     }
                 }
                 if model.pendingCount(platform) > 0 {
                     Section {
                         Button {
-                            if HQMotion.reduced { proxy.scrollTo("messaging.people", anchor: .top) }
+                            if InkBotMotion.reduced { proxy.scrollTo("messaging.people", anchor: .top) }
                             else { withAnimation { proxy.scrollTo("messaging.people", anchor: .top) } }
                         } label: {
                             HStack {
                                 Label("Review requests", systemImage: "person.2.badge.gearshape")
                                 Spacer()
-                                Text("\(model.pendingCount(platform)) pending").font(Font.hq(.footnote))
+                                Text("\(model.pendingCount(platform)) pending").font(Font.inkBot(.footnote))
                                 Image(systemName: "arrow.down").accessibilityHidden(true)
                             }
                             .frame(minHeight: dp(44))
@@ -875,7 +875,7 @@ struct MessagingPlatformView: View {
                 Section {
                 VStack(alignment: .leading, spacing: dp(8)) {
                     if !platform.description.isEmpty {
-                        Text(platform.description).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text(platform.description).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     MessagingStatusLine(status: model.status(platform), lines: 6)
@@ -901,21 +901,21 @@ struct MessagingPlatformView: View {
                             Label("Set Up with Telegram", systemImage: "paperplane.fill")
                                 .frame(maxWidth: .infinity, minHeight: dp(44))
                         }
-                        .hqGlassProminentButtonStyle()
+                        .inkBotGlassProminentButtonStyle()
                         .disabled(!model.canWrite)
                         .accessibilityIdentifier("messaging.telegram.setup")
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text("Hermes creates the bot and finds your Telegram user ID for you. You confirm it in Telegram.")
                 } }
             }
             if let hint = model.credentialsHint(for: platform.id), !model.readOnly {
                 Section {
                     Label(hint, systemImage: "key.fill")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqOrange)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotOrange)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("messaging.platform.credentials-hint")
                 }
@@ -947,28 +947,28 @@ struct MessagingPlatformView: View {
                         .disabled(!model.canWrite || model.isBusy("platform:\(platform.id)"))
                         .accessibilityIdentifier("messaging.platform.on")
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 if !model.online, !model.readOnly { Text(MorePages.offlineFooter) }
             } }
             Section {
                 if platform.envVars.isEmpty {
                     Text(model.readOnly ? String(localized: "This messaging app has no keys.") : String(localized: "Nothing to paste for this messaging app. Turn it on with the switch above."))
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.vertical, dp(6))
                 } else if platform.keys.isEmpty {
-                    Text("Every key of this messaging app is under Advanced.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(6))
+                    Text("Every key of this messaging app is under Advanced.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(6))
                 }
                 ForEach(platform.keys) { key in keyRow(key, platform) }
-            } header: { HQSectionLabel { Text("Keys") } }
-            .hqFormGroup(platform.keys.map { ($0.label, Self.value($0)) })
+            } header: { InkBotSectionLabel { Text("Keys") } }
+            .inkBotFormGroup(platform.keys.map { ($0.label, Self.value($0)) })
             if !platform.advancedKeys.isEmpty {
                 Section {
                     DisclosureGroup(isExpanded: $advancedOpen) {
                         ForEach(platform.advancedKeys) { key in keyRow(key, platform) }
                     } label: {
-                        Text("Advanced").foregroundStyle(Color.hqLabel)
+                        Text("Advanced").foregroundStyle(Color.inkBotLabel)
                     }
-                    .hqFormGroup(platform.advancedKeys.map { ($0.label, Self.value($0)) })
+                    .inkBotFormGroup(platform.advancedKeys.map { ($0.label, Self.value($0)) })
                     .accessibilityIdentifier("messaging.advanced")
                 }
             }
@@ -988,7 +988,7 @@ struct MessagingPlatformView: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 0, leading: MacInset.side, bottom: 0, trailing: MacInset.side))
-                        .hqDesktopBareRow()
+                        .inkBotDesktopBareRow()
                     } else {
                     Button {
                         model.test(platform.id)
@@ -1004,13 +1004,13 @@ struct MessagingPlatformView: View {
                     }
                     if case .done(let result) = model.tests[platform.id] {
                         Label {
-                            Text(result.message).foregroundStyle(result.ok ? Color.green : Color.hqRed)
+                            Text(result.message).foregroundStyle(result.ok ? Color.green : Color.inkBotRed)
                                 .fixedSize(horizontal: false, vertical: true)
                         } icon: {
                             Image(systemName: result.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                                .foregroundStyle(result.ok ? Color.green : Color.hqRed)
+                                .foregroundStyle(result.ok ? Color.green : Color.inkBotRed)
                         }
-                        .font(Font.hq(.subheadline))
+                        .font(Font.inkBot(.subheadline))
                         .padding(.vertical, dp(6))
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("messaging.test.result")
@@ -1022,7 +1022,7 @@ struct MessagingPlatformView: View {
             if DeviceWord.isMac || platform.configured, let url = platform.guide {
                 guide(url)
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .settingsList()
         .refreshable { await model.refresh() }
@@ -1047,11 +1047,11 @@ struct MessagingPlatformView: View {
     private func keyRow(_ key: MessagingEnvVar, _ platform: MessagingPlatform) -> some View {
         let content = HStack(spacing: dp(8)) {
             VStack(alignment: .leading, spacing: dp(4)) {
-                HQFormRow(value: Self.value(key), valueFont: Font.hq(.subheadline)) {
-                    Text(key.label).foregroundStyle(Color.hqLabel)
+                InkBotFormRow(value: Self.value(key), valueFont: Font.inkBot(.subheadline)) {
+                    Text(key.label).foregroundStyle(Color.inkBotLabel)
                 }
                 if !key.description.isEmpty {
-                    Text(key.description).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text(key.description).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -1084,22 +1084,22 @@ struct MessagingPlatformView: View {
             if model.pairingLoading {
                 ProgressView("Loading…")
             } else if model.pairingFailed {
-                Text("Couldn’t Refresh").foregroundStyle(Color.hqLabel2)
+                Text("Couldn’t Refresh").foregroundStyle(Color.inkBotLabel2)
                 Button("Try Again") { model.reload() }
             } else if waiting.isEmpty, approved.isEmpty {
-                Text("No one has asked to message this bot here.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(6))
+                Text("No one has asked to message this bot here.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(6))
             }
             ForEach(waiting) { person in
                 HStack(spacing: dp(12)) {
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(person.name).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                        Text(person.name).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                         Text([String(localized: "Waiting"), person.age].compactMap { $0 }.joined(separator: " · "))
-                            .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                     Spacer(minLength: 8)
                     if !model.readOnly {
                         Button(model.isBusy("person:\(person.id)") ? String(localized: "Approving…") : String(localized: "Approve")) { model.approve(person) }
-                            .hqRowActionButtonStyle()
+                            .inkBotRowActionButtonStyle()
                             .disabled(!model.canWrite || model.isBusy("person:\(person.id)"))
                             .accessibilityIdentifier("messaging.approve.\(person.userId)")
                     }
@@ -1111,8 +1111,8 @@ struct MessagingPlatformView: View {
             ForEach(approved) { person in
                 HStack(spacing: dp(12)) {
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(person.name).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
-                        Text("Approved").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text(person.name).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
+                        Text("Approved").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                     Spacer(minLength: 8)
                     if model.isBusy("person:\(person.id)") { ProgressView().controlSize(.small) }
@@ -1134,9 +1134,9 @@ struct MessagingPlatformView: View {
                     }
                 }
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Who Can Message This Bot")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if !approved.isEmpty, model.canWrite { Text(DeviceWord.isMac ? String(localized: "Control\u{2011}click a person to remove them.") : String(localized: "Swipe a person to remove them.")) }
         } }
     }
@@ -1150,7 +1150,7 @@ private extension View {
             listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: MacInset.side, bottom: 0, trailing: MacInset.side))
-                .hqDesktopBareRow()
+                .inkBotDesktopBareRow()
         } else {
             self
         }

@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
-    <ForegroundSource Condition="'$(ForegroundSource)' == ''">../../src/HermesHQ.Windows/Services/ReplyQuietReadback.Foreground.cs</ForegroundSource>
+    <ForegroundSource Condition="'$(ForegroundSource)' == ''">../../src/InkBot.Windows/Services/ReplyQuietReadback.Foreground.cs</ForegroundSource>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(ForegroundSource)" Link="ReplyQuietReadback.Foreground.cs" />

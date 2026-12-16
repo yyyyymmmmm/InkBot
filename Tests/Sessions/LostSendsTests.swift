@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [sessions-m9] Sends that may never have arrived, kept for the Sessions row (docs/spec/3x-sessions.md §9.4).
 @MainActor @Suite(.serialized) struct LostSendsTests {

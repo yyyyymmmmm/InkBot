@@ -879,7 +879,7 @@ struct OpenClawDreamingView: View {
         }
         if diaryIsEmpty {
             if model.diaryLoading || model.loading {
-                HQDelayedProgressView(label: String(localized: "Loading dream diary…"))
+                InkBotDelayedProgressView(label: String(localized: "Loading dream diary…"))
             } else if model.diaryError == nil {
                 diaryEmpty
             }
@@ -906,13 +906,13 @@ struct OpenClawDreamingView: View {
         VStack(alignment: .leading, spacing: dp(6)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Text("Dream Diary")
-                    .font(Font.hq(.headline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.headline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Text(diaryMeta)
-                    .font(Font.hqSystem(.caption2, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -1018,14 +1018,14 @@ struct OpenClawDreamingView: View {
         VStack(alignment: .leading, spacing: dp(4)) {
             DreamEyebrow(text: String(localized: "Review"))
             Text("Daily Log Review")
-                .font(Font.hq(.headline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.headline))
+                .foregroundStyle(Color.inkBotLabel)
                 .accessibilityAddTraits(.isHeader)
             OCHint(String(localized: "Review what came from the daily log, what is waiting for promotion, and what was promoted recently."))
             if let d = model.dreaming {
                 Text("\(model.stagedDailyEntries.count) from daily log · \(d.shortTermCount) waiting · \(d.promotedToday) promoted today")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .padding(.top, dp(4))
             }
         }
@@ -1055,11 +1055,11 @@ struct OpenClawDreamingView: View {
         VStack(alignment: .leading, spacing: dp(2)) {
             Text("Maintenance for \(model.selectedAgentLabel)")
                 .font(OCLook.rowTitle)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1)
             Text("Needs write access. Each action asks before it runs.")
                 .font(OCLook.rowNote)
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
         }
     }
@@ -1193,13 +1193,13 @@ private struct DreamStatePill: View {
                 .tracking(look ? 0.9 : 0)
                 .lineLimit(1)
         }
-        .font(Font.hq(look ? .caption : .subheadline, weight: .semibold))
+        .font(Font.inkBot(look ? .caption : .subheadline, weight: .semibold))
         .foregroundStyle(ink(look))
         .padding(.horizontal, dp(14))
         .frame(minHeight: dp(DeviceWord.isMac ? 28 : 34))
-        .background(look ? Color.clear : (on ? Color.hqGreen.opacity(0.12) : OCColor.inset), in: Capsule())
+        .background(look ? Color.clear : (on ? Color.inkBotGreen.opacity(0.12) : OCColor.inset), in: Capsule())
         .overlay {
-            if look { Capsule().strokeBorder(on ? Color.hqGreen.opacity(0.4) : OCColor.strongEdge, lineWidth: HQShape.hairline) }
+            if look { Capsule().strokeBorder(on ? Color.inkBotGreen.opacity(0.4) : OCColor.strongEdge, lineWidth: InkBotShape.hairline) }
         }
         .contentShape(Capsule())
         .opacity(enabled ? 1 : 0.6)
@@ -1207,8 +1207,8 @@ private struct DreamStatePill: View {
     }
 
     private func ink(_ look: Bool) -> Color {
-        guard on else { return Color.hqLabel2 }
-        return look ? Color.hqLabel : Color.hqGreen
+        guard on else { return Color.inkBotLabel2 }
+        return look ? Color.inkBotLabel : Color.inkBotGreen
     }
 }
 
@@ -1219,7 +1219,7 @@ private struct DreamEyebrow: View {
     var body: some View {
         let look = OCLook.on
         Text(look ? text.uppercased() : text)
-            .font(Font.hq(look ? .caption2 : .footnote, weight: .semibold))
+            .font(Font.inkBot(look ? .caption2 : .footnote, weight: .semibold))
             .tracking(look ? 0.9 : 0)
             .foregroundStyle(OCColor.accentText)
     }
@@ -1270,25 +1270,25 @@ private struct DreamSceneView: View {
         VStack(spacing: dp(10)) {
             if active {
                 Text(thought)
-                    .font(Font.hq(.footnote).italic())
+                    .font(Font.inkBot(.footnote).italic())
                     .foregroundStyle(sceneInk)
                     .padding(.horizontal, dp(14))
                     .padding(.vertical, dp(8))
                     .background(sceneTint.opacity(look ? 0.08 : 0.14), in: Capsule())
-                    .overlay { if look { Capsule().strokeBorder(sceneTint.opacity(0.32), lineWidth: HQShape.hairline) } }
+                    .overlay { if look { Capsule().strokeBorder(sceneTint.opacity(0.32), lineWidth: InkBotShape.hairline) } }
                     .accessibilityHidden(true)
             }
             sleeper
             Text(look ? stateWords.uppercased() : stateWords)
-                .font(look ? Font.hq(.caption) : Font.hq(.headline))
+                .font(look ? Font.inkBot(.caption) : Font.inkBot(.headline))
                 .tracking(look ? 1.6 : 0)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .padding(.top, dp(6))
             HStack(spacing: dp(6)) {
                 OCDot(active ? .ok : .neutral)
                 Text(line)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .multilineTextAlignment(.center)
             }
             if !phases.isEmpty { phasePills.padding(.top, dp(8)) }
@@ -1298,10 +1298,10 @@ private struct DreamSceneView: View {
         .frame(maxWidth: .infinity, minHeight: dp(wide ? 410 : 372))
         .background { sky }
         .clipShape(shape)
-        .overlay { if look { shape.strokeBorder(OCColor.edge, lineWidth: HQShape.hairline) } }
+        .overlay { if look { shape.strokeBorder(OCColor.edge, lineWidth: InkBotShape.hairline) } }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("openclaw.dreaming.scene")
-        .onAppear { twinkle = !HQMotion.reduced }
+        .onAppear { twinkle = !InkBotMotion.reduced }
     }
 
     private var stateWords: String { active ? "Dreaming active" : "Dreaming idle" }
@@ -1334,7 +1334,7 @@ private struct DreamSceneView: View {
             .overlay(alignment: .topTrailing) {
                 if active {
                     Text("z  Z")
-                        .font(Font.hq(.subheadline, weight: .bold))
+                        .font(Font.inkBot(.subheadline, weight: .bold))
                         .foregroundStyle(sceneInk)
                         .fixedSize()
                         .offset(x: dp(30), y: -dp(12))
@@ -1384,13 +1384,13 @@ private struct DreamSceneView: View {
                 ForEach(Array(Self.stars.enumerated()), id: \.offset) { index, star in
                     // Grey dots read as dirt on a light card: there the stars take the sky's own colour, fainter.
                     Circle()
-                        .fill(light ? sceneGlow : Color.hqLabel2)
+                        .fill(light ? sceneGlow : Color.inkBotLabel2)
                         .frame(width: dp(2), height: dp(2))
                         .opacity((twinkle && index % 3 == 0 ? 0.2 : 0.7) * (light ? 0.6 : 1))
                         .position(x: star.x * geo.size.width, y: star.y * geo.size.height)
                 }
                 // A slow twinkle only; still under Reduce Motion.
-                .animation(HQMotion.reduced ? nil : .easeInOut(duration: HQMotion.move * 8).repeatForever(autoreverses: true), value: twinkle)
+                .animation(InkBotMotion.reduced ? nil : .easeInOut(duration: InkBotMotion.move * 8).repeatForever(autoreverses: true), value: twinkle)
             }
             // A pale yellow moon: the highlight (top left) is lighter than the rim, never darker.
             Circle()
@@ -1441,17 +1441,17 @@ private struct DreamAgentPickerLabel: View {
                     .clipShape(Circle())
                     .accessibilityHidden(true)
             } else {
-                Image(systemName: "person.crop.circle").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+                Image(systemName: "person.crop.circle").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
             }
             Text(name).lineLimit(1)
             if fills { Spacer(minLength: 0) }
             Image(systemName: "chevron.down")
-                .font(Font.hq(.caption2, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .accessibilityHidden(true)
         }
-        .font(Font.hq(.subheadline))
-        .foregroundStyle(Color.hqLabel)
+        .font(Font.inkBot(.subheadline))
+        .foregroundStyle(Color.inkBotLabel)
         .padding(.horizontal, dp(12))
         .frame(maxWidth: fills ? .infinity : nil, minHeight: dp(DeviceWord.isMac ? 28 : 34), alignment: .leading)
         .ocFieldBack()
@@ -1468,18 +1468,18 @@ private struct DreamPhasePill: View {
         HStack(spacing: dp(8)) {
             OCDot(phase.on ? (phase.scheduled ? .ok : .warn) : .neutral)
             Text(look ? phase.title.uppercased() : phase.title)
-                .font(Font.hq(.caption, weight: .semibold))
+                .font(Font.inkBot(.caption, weight: .semibold))
                 .tracking(look ? 0.9 : 0)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
             Text(phase.value)
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
         }
         .lineLimit(1)
         .padding(.horizontal, dp(12))
         .padding(.vertical, dp(6))
         .background(OCColor.inset.opacity(look ? 0.5 : 1), in: Capsule())
-        .overlay { if look { Capsule().strokeBorder(OCColor.strongEdge, lineWidth: HQShape.hairline) } }
+        .overlay { if look { Capsule().strokeBorder(OCColor.strongEdge, lineWidth: InkBotShape.hairline) } }
         .fixedSize()
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(phase.title) phase, \(phase.value)")
@@ -1496,14 +1496,14 @@ private struct DreamDiaryDayRow: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: OCLook.radius(.control), style: .continuous)
         Text(title)
-            .font(Font.hq(.subheadline, weight: chosen ? .semibold : .regular))
-            .foregroundStyle(chosen ? Color.hqLabel : Color.hqLabel2)
+            .font(Font.inkBot(.subheadline, weight: chosen ? .semibold : .regular))
+            .foregroundStyle(chosen ? Color.inkBotLabel : Color.inkBotLabel2)
             .lineLimit(2)
             .padding(.horizontal, dp(12))
             .padding(.vertical, dp(10))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(chosen ? OCColor.accent.opacity(0.12) : Color.clear, in: shape)
-            .overlay { if chosen && OCLook.on { shape.strokeBorder(OCColor.accent.opacity(0.32), lineWidth: HQShape.hairline) } }
+            .overlay { if chosen && OCLook.on { shape.strokeBorder(OCColor.accent.opacity(0.32), lineWidth: InkBotShape.hairline) } }
             .contentShape(shape)
     }
 }
@@ -1558,15 +1558,15 @@ private struct DreamDiaryEntryCard: View {
                     OCLabel(name).padding(.top, dp(6))
                 case .bullet(let text):
                     HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
-                        Text("•").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+                        Text("•").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
                         Text(inline(text)).fixedSize(horizontal: false, vertical: true)
                     }
                 case .text(let text):
                     Text(inline(text)).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .font(Font.hq(.subheadline))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.subheadline))
+            .foregroundStyle(Color.inkBotLabel)
             .textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1631,19 +1631,19 @@ private struct DreamEntryRow: View {
         VStack(alignment: .leading, spacing: dp(4)) {
             HStack(alignment: .top, spacing: dp(8)) {
                 Text(entry.snippet.isEmpty ? entry.path : entry.snippet)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(4)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 OCChip(String(localized: "\(entry.totalSignalCount) signals"))
             }
             Text(place)
-                .font(Font.hqSystem(.caption2, design: .monospaced))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(2)
             Text(counts)
-                .font(Font.hqSystem(.caption2, design: .monospaced))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                .foregroundStyle(Color.inkBotLabel3)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -1867,8 +1867,8 @@ private struct DreamSettingWords: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: dp(2)) {
-            Text(title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
-            Text(help).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
+            Text(help).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

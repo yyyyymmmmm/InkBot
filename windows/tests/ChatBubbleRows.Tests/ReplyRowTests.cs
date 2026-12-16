@@ -3,16 +3,16 @@ using Hermes.Core.Groups;
 using Hermes.Core.Model;
 using Hermes.Core.Settings;
 using Hermes.Core.Transcripts;
-using HermesHQ.Controls;
-using HermesHQ.Features.Settings;
-using HermesHQ.ViewModels;
+using InkBot.Controls;
+using InkBot.Features.Settings;
+using InkBot.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Foundation;
 using Xunit;
 using Tail = Microsoft.UI.Xaml.Shapes.Path;
 
-namespace HermesHQ.ChatBubbleRows.Tests;
+namespace InkBot.ChatBubbleRows.Tests;
 
 // Nothing launches the app: real ReplyLayout, MessageRuns, MessageView drawing methods, ChatBubbleLane and palette picks.
 public class ReplyRowTests
@@ -215,10 +215,10 @@ public class ReplyRowTests
     }
 
     [Theory]
-    [InlineData("nous", false)]
+    [InlineData("featherBlue", false)]
     [InlineData("paper", true)]
-    [InlineData("rose-pine", false)]
-    [InlineData("rose-pine", true)]
+    [InlineData("notion", false)]
+    [InlineData("notion", true)]
     public void BoxAndTailUseTheSkinsOwnPaintWithoutRetintingTheSender(string skin, bool dark)
     {
         ThemeService.Dark = dark;
@@ -230,11 +230,11 @@ public class ReplyRowTests
         var colors = GroupRoomChrome.NameColor(sender.ColorHex)!.Value;
         var c = dark ? colors.Dark : colors.Light;
         Assert.Equal(Rgba.C((byte)c.R, (byte)c.G, (byte)c.B), name.Foreground?.Color);
-        var expectedFill = skin is SkinCatalog.OldDefaultId or SkinCatalog.IosId
-            ? (dark ? Rgba.Hex(0x1B1B1B).Alpha(0.80) : Rgba.Hex(0xF7F7F7).Alpha(0.92)) : t.BotBubble;
+        var expectedFill = skin == SkinCatalog.IosId
+            ? (dark ? Rgba.Hex(0x1B1B1B).Alpha(0.80) : Rgba.Hex(0xF7F7F7).Alpha(0.92)) : t.ReplyFill;
         foreach (var row in rows) {
             var b = Box(row); Assert.Equal(expectedFill, b.Background?.Color);
-            Assert.Equal(t.OwnLook?.ReplyEdge ?? Rgba.Clear, b.BorderBrush?.Color ?? Rgba.Clear);
+            Assert.Equal(t.ReplyEdge, b.BorderBrush?.Color ?? Rgba.Clear);
             Assert.Equal(21 * Dip, b.CornerRadius.TopLeft, 6);
         }
         var tail = Assert.Single(rows[1].Tree().OfType<Tail>());
@@ -255,10 +255,10 @@ public class ReplyRowTests
     }
 
     [Theory]
-    [InlineData(false, "nous")]
-    [InlineData(true, "nous")]
-    [InlineData(false, "rose-pine")]
-    [InlineData(true, "rose-pine")]
+    [InlineData(false, "featherBlue")]
+    [InlineData(true, "featherBlue")]
+    [InlineData(false, "notion")]
+    [InlineData(true, "notion")]
     public void DesktopContrastBoxesTheReplyWithTheResolvedSoftPaint(bool dark, string skin)
     {
         ThemeService.Dark = dark;
@@ -292,11 +292,11 @@ public class ReplyRowTests
     public void SystemContrastUsesOpaqueWindowInkEvenOverAppContrast(bool dark, bool desktop)
     {
         ThemeService.SystemHighContrast = true; ThemeService.Dark = dark;
-        ThemeService.State = ThemeState.Default with { DesktopLook = desktop, HighContrast = true, SkinId = "rose-pine" };
+        ThemeService.State = ThemeState.Default with { DesktopLook = desktop, HighContrast = true, SkinId = "notion" };
         var rows = Draw([Parts("w") with { Sender = Sender("ivy") }], group: true);
         var b = Box(rows.Last());
         Assert.Equal("Window", b.Background?.SystemElement);
-        Assert.Equal(ThemeService.Resolve("HQPageBrush").Color, b.Background?.Color);
+        Assert.Equal(ThemeService.Resolve("InkBotPageBrush").Color, b.Background?.Color);
         Assert.Equal("WindowText", b.BorderBrush?.SystemElement);
         Assert.NotEqual(b.Background!.Color, b.BorderBrush!.Color);
         Assert.Equal(1, b.BorderBrush.Color.A);

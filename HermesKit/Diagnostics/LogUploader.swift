@@ -1,5 +1,5 @@
-// Sends the diagnostic log home by itself: to the owner's own computer through the gateway's hermes-hq-push plugin
-// (POST /api/plugins/hermes-hq-push/logs, the route the web app's performance log already uses), which writes
+// Sends the diagnostic log home by itself: to the owner's own computer through the gateway's inkbot-bridge plugin
+// (POST /api/plugins/inkbot-bridge/logs, the route the web app's performance log already uses), which writes
 // ~/.hermes/hq-logs/HQN_<model>-<id>/<day>.jsonl. Nothing goes anywhere else.
 //
 // The plugin keeps only short fields (strings ≤ 120 characters, ≤ 16 fields, names like "message", "name", "url",
@@ -44,7 +44,7 @@ import UIKit
 
 nonisolated final class LogUploader: @unchecked Sendable {
     static let shared = LogUploader()
-    static let route = "/api/plugins/hermes-hq-push/logs"
+    static let route = "/api/plugins/inkbot-bridge/logs"
     static let maxOutboxBytes = 16 << 20
     static let batchLines = 800
     /// A request also ends at this many bytes of lines, well under any gateway or tunnel body limit.
@@ -53,7 +53,7 @@ nonisolated final class LogUploader: @unchecked Sendable {
     static let maxBatchFailures = 8
     static let maxString = 120
 
-    private let queue = DispatchQueue(label: "ai.hermes.hqnative.logupload", qos: .utility)
+    private let queue = DispatchQueue(label: "com.inkbot.app.logupload", qos: .utility)
     /// The outbox files (see the top). Never taken on the main thread.
     private let files = NSLock()
     /// The fields below; never held across file work, and taken after `files` when both are.
@@ -405,7 +405,7 @@ nonisolated final class LogUploader: @unchecked Sendable {
             lines += [event("crash.why", at: date, [("rec", rec), ("lib", library), ("why", AppLog.scrub(text))])].compactMap { $0 }
         }
         // Stack lines: "N  Binary  0xADDR symbol + off" (exception) or backtrace_symbols_fd lines (signal). [mac] The
-        // binary's name may have a space in it ("Hermes HQ"): the app's own frames were dropped from every Mac record.
+        // binary's name may have a space in it ("InkBot"): the app's own frames were dropped from every Mac record.
         let stack = rows.filter { $0.range(of: #"^\d+\s+\S.*?\s+0x[0-9a-f]{8,}\b"#, options: .regularExpression) != nil }
         for (i, row) in stack.prefix(80).enumerated() {
             let compact = row.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)

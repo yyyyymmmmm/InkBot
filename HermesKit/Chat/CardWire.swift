@@ -1,5 +1,5 @@
 // [cards] A tap on a card (Pay, Send, Yes, Start, Buy, Book, an alert's Reply) goes out as a message of yours led by
-// the card's wire mark ("[Hermes HQ order o-…: pay]"). The card reads its answer from this chat only, and the bot and
+// the card's wire mark ("[InkBot order o-…: pay]"). The card reads its answer from this chat only, and the bot and
 // the add-on read the mark, so such a message stays in the chat that holds the card: it never goes on in a thread,
 // never comes back to the field as wire text, and is copied and found as its bubble reads ("Pay $140.39").
 

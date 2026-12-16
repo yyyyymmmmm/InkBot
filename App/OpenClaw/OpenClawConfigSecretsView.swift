@@ -887,7 +887,7 @@ struct OpenClawConfigView: View {
                     ForEach(model.warnings) { warning in
                         VStack(alignment: .leading, spacing: dp(2)) {
                             if !warning.path.isEmpty {
-                                Text(warning.path).font(OCLook.mono).foregroundStyle(Color.hqOrange)
+                                Text(warning.path).font(OCLook.mono).foregroundStyle(Color.inkBotOrange)
                             }
                             OCHint(warning.message)
                         }
@@ -903,11 +903,11 @@ struct OpenClawConfigView: View {
     private func issueBlock(_ issue: OpenClawConfigModel.ValidationIssue) -> some View {
         VStack(alignment: .leading, spacing: dp(2)) {
             if !issue.path.isEmpty {
-                Text(issue.path).font(OCLook.mono).foregroundStyle(Color.hqRed).textSelection(.enabled)
+                Text(issue.path).font(OCLook.mono).foregroundStyle(Color.inkBotRed).textSelection(.enabled)
             }
             Text(issue.message)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
             if !issue.allowedValues.isEmpty {
                 OCHint(String(localized: "Allowed: \(issue.allowedValues.joined(separator: ", "))"))
@@ -925,8 +925,8 @@ struct OpenClawConfigView: View {
                 }
             }
             TextEditor(text: $model.rawText)
-                .font(Font.hqSystem(.footnote, design: .monospaced))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBotSystem(.footnote, design: .monospaced))
+                .foregroundStyle(Color.inkBotLabel)
                 .scrollContentBackground(.hidden)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
@@ -945,12 +945,12 @@ struct OpenClawConfigView: View {
     private var pendingChangesFold: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             Button {
-                if HQMotion.reduced { pendingOpen.toggle() } else { withAnimation(.easeOut(duration: HQMotion.fade)) { pendingOpen.toggle() } }
+                if InkBotMotion.reduced { pendingOpen.toggle() } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { pendingOpen.toggle() } }
             } label: {
                 HStack(spacing: dp(6)) {
                     Image(systemName: "chevron.right")
-                        .font(Font.hq(.caption2, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.caption2, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .rotationEffect(.degrees(pendingOpen ? 90 : 0))
                         .accessibilityHidden(true)
                     OCLabel(String(localized: "View pending changes"))
@@ -977,12 +977,12 @@ struct OpenClawConfigView: View {
                 VStack(alignment: .leading, spacing: dp(8)) {
                     ForEach(changes.prefix(100)) { change in
                         VStack(alignment: .leading, spacing: dp(2)) {
-                            Text(change.path).foregroundStyle(Color.hqLabel2)
-                            Text("\(Text(change.old ?? String(localized: "not set")).foregroundStyle(Color.hqRed)) → \(Text(change.new ?? "removed").foregroundStyle(Color.hqGreen))")
-                                .foregroundStyle(Color.hqLabel2)
+                            Text(change.path).foregroundStyle(Color.inkBotLabel2)
+                            Text("\(Text(change.old ?? String(localized: "not set")).foregroundStyle(Color.inkBotRed)) → \(Text(change.new ?? "removed").foregroundStyle(Color.inkBotGreen))")
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .font(Font.hqSystem(.caption, design: .monospaced))
+                        .font(Font.inkBotSystem(.caption, design: .monospaced))
                         .accessibilityElement(children: .combine)
                     }
                     if changes.count > 100 { OCHint(String(localized: "And \(changes.count - 100) more.")) }

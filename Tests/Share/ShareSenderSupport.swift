@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated final class ShareStubProtocol: URLProtocol, @unchecked Sendable {
     nonisolated struct Seen: Sendable {

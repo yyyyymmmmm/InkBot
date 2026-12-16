@@ -7,9 +7,9 @@ nonisolated enum TileChats {
         "Change my InkBot Dashboard tile",
         "I rolled my InkBot tile",
         // Earlier clients used the upstream name.
-        "Make me a live tile for my Hermes HQ Dashboard",
-        "Change my Hermes HQ Dashboard tile",
-        "I rolled my Hermes HQ tile",
+        "Make me a live tile for my InkBot Dashboard",
+        "Change my InkBot Dashboard tile",
+        "I rolled my InkBot tile",
     ]
 
     /// A chat's first message (the gateway's `preview`) is one of the app's asks for a tile.

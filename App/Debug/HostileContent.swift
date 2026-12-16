@@ -1,14 +1,14 @@
-// [Mac glass 2026-11-17] DEBUG: `-HQDebugHostile YES` puts the content the owner lives with under every frosted, blurred
+// [Mac glass 2026-11-17] DEBUG: `-InkBotDebugHostile YES` puts the content the owner lives with under every frosted, blurred
 // and Liquid Glass surface, so a tour shows what his own chats do to them (owner 2026-11-17: "the bottom backdrop filter
 // thing picks up ALL of the color from a text bubble"): the stand-in chats' own messages become long (eight to twelve
 // lines), so a bubble is wide and tall enough to pass under a bar, a pill or a pop-over whole. Pair it with the message
-// colour he uses, `-HQDebugMessageColour '#000000'` in a light look and `'#FFFFFF'` in a dark one (ThemeDebugHooks),
-// and for pictures `-HQDemoPhotos generated`. Display only: nothing is sent, the stand-in gateway is untouched.
+// colour he uses, `-InkBotDebugMessageColour '#000000'` in a light look and `'#FFFFFF'` in a dark one (ThemeDebugHooks),
+// and for pictures `-InkBotDemoPhotos generated`. Display only: nothing is sent, the stand-in gateway is untouched.
 #if DEBUG
 import Foundation
 
 enum HostileContent {
-    static let on = UserDefaults.standard.bool(forKey: "HQDebugHostile")
+    static let on = UserDefaults.standard.bool(forKey: "InkBotDebugHostile")
 
     private static let long = """
     Here is everything I need you to look at before the end of the week, all of it in one place so nothing slips: the \

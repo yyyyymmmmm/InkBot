@@ -1,6 +1,6 @@
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct ScreenChatMenuTests {
     private func actions(_ elements: [UIMenuElement]) -> [UIAction] {

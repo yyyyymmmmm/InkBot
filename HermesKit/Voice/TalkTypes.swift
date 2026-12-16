@@ -106,7 +106,7 @@ nonisolated struct TalkConfig: Equatable, Sendable {
     }
 }
 
-/// The windows of §4.1. `scale` divides the long ones for tests (`-HQDebugTalkClock`).
+/// The windows of §4.1. `scale` divides the long ones for tests (`-InkBotDebugTalkClock`).
 nonisolated struct TalkClock: Equatable, Sendable {
     var scale: Double = 1
     var idleTakeMs: Double { 12_000 / scale }

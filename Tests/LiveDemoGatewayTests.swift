@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A minimal password-cookie GatewayClient for loopback fixtures (the real one is the Net module's).
 nonisolated final class BotsMiniLiveClient: GatewayClient, @unchecked Sendable {

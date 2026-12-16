@@ -4,7 +4,7 @@ namespace Hermes.Core.Transcripts;
 // App/Chat/Render/MarkdownRenderer.swift `inlineFormula` and `appendDisplayFormula`/`appendTypesetFormula`, with
 // MathTypeset.swift's `attachment` and MathStyle.swift's readable drawing, at 93f984bb1). A formula is a picture when the
 // typesetter can set it (MathTypeset.Fit), else its readable text (MathText.Readable), else its TeX source; every one of
-// them copies as its source when selected whole (`.chatCopy`), unless it sits inside a link. HermesHQ.Windows draws the
+// them copies as its source when selected whole (`.chatCopy`), unless it sits inside a link. InkBot.Windows draws the
 // plan (Controls/MarkdownRenderer.cs, MathPictures.cs); nothing here touches WinUI.
 
 /// How a formula is drawn.

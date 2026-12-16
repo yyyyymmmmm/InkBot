@@ -1,8 +1,8 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
-/// [pr-multi] A chat with more than one pull request or branch (add-on 0.9.75): the list is read, kept, counted and
+/// [pr-multi] A chat with more than one pull request or branch (add-on 0.1.75): the list is read, kept, counted and
 /// worded; a chat being opened asks fresh.
 @Suite(.serialized) struct SessionPRMultiTests {
     private func makeStore(_ client: BotsFakeGatewayClient, dir: URL = BotsTest.tempDirectory()) -> SessionStore {
@@ -37,7 +37,7 @@ import Testing
         #expect(two.summary == "Open #12, 1 more not merged")
         #expect(items[1].label == "Draft · feat/b" && items[0].label == "Open #12")
         let old = try #require(store.pullRequest(profile: "ivy", id: "old"))
-        #expect(old.items == nil && old.waitingCount == 1 && old.summary == "Draft")   // an add-on before 0.9.75
+        #expect(old.items == nil && old.waitingCount == 1 && old.summary == "Draft")   // an add-on before 0.1.75
         store.stop()
         RosterDiskWriter.shared.flush()
 
@@ -101,7 +101,7 @@ import Testing
                 == [.unknown, .merged])
         // The same number twice (a PR and its branch both listed) is one.
         #expect(SessionPRStatus(state: .open, number: 3, items: [item(.open, 3), item(.open, 3)]).tags().shown.count == 1)
-        // The owner's own Closed mark, an add-on before 0.9.75, nothing listed: the one answer.
+        // The owner's own Closed mark, an add-on before 0.1.75, nothing listed: the one answer.
         var marked = pair; marked.manual = true; marked.state = .closed
         #expect(marked.tags().shown == [Tag(state: .closed, number: 44)])
         #expect(SessionPRStatus(state: .draft, branch: "feat/a").tags().shown == [Tag(state: .draft)])

@@ -13,7 +13,7 @@ final class MemoDraftChip: UIView {
         view.cornerConfiguration = .capsule()
         return view
     }()
-    private let playButton = UIButton(type: .system).hqPad()
+    private let playButton = UIButton(type: .system).inkBotPad()
     private let title = UILabel()
     private let status = UILabel()
     private let removeButton = UIControl()
@@ -34,15 +34,15 @@ final class MemoDraftChip: UIView {
             guard box.width > 0, box.height > 0 else { return nil }
             let side = min(32, min(box.width, box.height))
             let rect = CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side)
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(side / 2, .control))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(side / 2, .control))
         }
         glass.contentView.addSubview(playButton)
-        title.font = HQFont.preferred(.subheadline)
+        title.font = InkBotFont.preferred(.subheadline)
         title.adjustsFontForContentSizeCategory = true
         title.textColor = ChatPalette.label
         title.accessibilityIdentifier = "memo.chip.title"
         glass.contentView.addSubview(title)
-        status.font = HQFont.preferred(.caption1)
+        status.font = InkBotFont.preferred(.caption1)
         status.textColor = ChatPalette.label2
         glass.contentView.addSubview(status)
         removeCircle.backgroundColor = ChatPalette.fill2

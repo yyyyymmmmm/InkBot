@@ -68,7 +68,7 @@ public static class ShellKeys
     public static KeyChord Place(int n) => new(n.ToString(System.Globalization.CultureInfo.InvariantCulture), Ctrl: true);
 }
 
-/// A key the app really registers: what it is, the file under `src/HermesHQ.Windows` that registers it, and the text of
+/// A key the app really registers: what it is, the file under `src/InkBot.Windows` that registers it, and the text of
 /// that registration (ShortcutsSheetTests reads the file, so the table can't drift from the code).
 public sealed record RegisteredKey(KeyChord Chord, string Source, string Needle);
 
@@ -205,7 +205,7 @@ public static class KeyShortcuts
         public static readonly KeyChord FindPreviousAlt = new("F3", Shift: true);
     }
 
-    /// Every accelerator the sheet may list, with where the app registers it (paths under src/HermesHQ.Windows).
+    /// Every accelerator the sheet may list, with where the app registers it (paths under src/InkBot.Windows).
     public static readonly IReadOnlyList<RegisteredKey> Registered =
     [
         new(ShellKeys.Settings, "Pages/ShellPage.xaml.cs", "AddShortcut(ShellKeys.Settings,"),

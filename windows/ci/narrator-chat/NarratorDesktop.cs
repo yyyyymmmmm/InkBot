@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace HermesHQ;
+namespace InkBot;
 
 internal sealed class NarratorStop(string code) : Exception(code) { internal string Code => Message; }
 internal enum ChatKey { Previous, Next, Draft, CopyPhrase }

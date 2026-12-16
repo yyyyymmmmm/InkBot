@@ -611,9 +611,9 @@ extension SessionsTests {
             ["role": "user", "content": "Can you call the restaurant and book a table for two at 7?"],
             ["role": "assistant", "content": "[Call +12125550142](hermes://\(link))"],
         ]]])
-        let app = try phoneChat(samplehost, scenario: "busy", extra: ["-HQNDebugOpenLink", "hermeshq-native://" + link])
+        let app = try phoneChat(samplehost, scenario: "busy", extra: ["-HQNDebugOpenLink", "inkbot://" + link])
         // The debug hook opened the link through the system, as another app would: refused.
-        let notice = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Open this call suggestion in your HQ chat.")).firstMatch
+        let notice = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Open this call suggestion in your InkBot chat.")).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 10), "a call link from outside the app is refused")
         XCTAssertFalse(app.textFields["phone.to"].exists, "no sheet from outside")
         XCTAssertTrue(try samplehostRequests(samplehost).allSatisfy { ($0["path"] as? String) != "/v2/calls" })
@@ -698,7 +698,7 @@ extension SessionsTests {
             ["role": "user", "content": "Call Corner Bistro and book a table for two at 7"],
             ["role": "assistant", "content": "[Call +12125550142](\(link))"],
         ]]])
-        let app = try phoneChat(samplehost, scenario: "ringing", extra: ["-HQDebugAppearance", mode])
+        let app = try phoneChat(samplehost, scenario: "ringing", extra: ["-InkBotDebugAppearance", mode])
         try placeSimulatedCall(app, samplehost, goal: "Book a table for two at 7 tonight", name: "Corner Bistro")
         XCTAssertTrue(app.buttons["Cancel Call"].waitForExistence(timeout: 10))
         shot(app, "phone-1-ringing-\(mode)")
@@ -834,7 +834,7 @@ extension SessionsTests {
         try samplehost.control("/__fixture/texml_trap", [:])
         try account.control("/__fixture/mode", ["prompts": "reply"])
 
-        let app = launch(fresh: true, extra: ["-HQDebugAppearance", "dark"],
+        let app = launch(fresh: true, extra: ["-InkBotDebugAppearance", "dark"],
                          environment: ["HQ_SAMPLEHOST_BASE_URL": samplehost.url + "/v2"])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 20))
         openPhoneSettings(app)

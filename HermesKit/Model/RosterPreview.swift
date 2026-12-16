@@ -120,12 +120,12 @@ nonisolated enum RosterPreview {
     }
 
     private static let note = JSRegex(#"\[\s*(?:system(?: note)?|runtime note|note to self|context|internal)\s*:[^\]]*(?:\]|\z)"#, "i")
-    private static let cardWireTag = JSRegex(#"^\s*\[Hermes HQ\s+[a-z]+(?:\s+[^\]]*)?(?:\]|\z)\s*"#, "i")
+    private static let cardWireTag = JSRegex(#"^\s*\[InkBot\s+[a-z]+(?:\s+[^\]]*)?(?:\]|\z)\s*"#, "i")
     private static let sentinel = JSRegex(#"\[\s*(?:SILENT|CRON_FAILURE|NO_REPLY|SYSTEM)\s*\]"#, "i")
     private static let scheduler = JSRegex(#"\n?#{1,3}\s*Run Context[\s\S]*\z"#, "i")
     private static let silentOnly = JSRegex(#"^\s*\[\s*SILENT\s*\]\s*\z"#, "i")
 
-    /// Human-readable bubble wording for any synthetic rich-card wire answer (`[Hermes HQ ...]`).
+    /// Human-readable bubble wording for any synthetic rich-card wire answer (`[InkBot ...]`).
     static func cardBubbleWords(_ raw: String) -> String? {
         DraftCards.bubbleWords(raw)
             ?? ShoppingCards.bubbleWords(raw)

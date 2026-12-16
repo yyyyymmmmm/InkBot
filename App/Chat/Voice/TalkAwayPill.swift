@@ -87,7 +87,7 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
     private let glyph = UIImageView()
     private let label = UILabel()
     private let open = UIControl()
-    private let endButton = UIButton(type: .system).hqPad()
+    private let endButton = UIButton(type: .system).inkBotPad()
     private let row = UIStackView()
     private var shown: TalkPillContent?
     private var wanted: TalkPillContent?
@@ -112,7 +112,7 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
         glyph.contentMode = .center
         glyph.setContentHuggingPriority(.required, for: .horizontal)
         glyph.setContentCompressionResistancePriority(.required, for: .horizontal)
-        label.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.monoDigit(ofSize: 15, weight: .semibold), maximumPointSize: 22)
+        label.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.monoDigit(ofSize: 15, weight: .semibold), maximumPointSize: 22)
         label.adjustsFontForContentSizeCategory = true
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -146,7 +146,7 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
             guard let open else { return nil }
             let box = open.bounds
             guard box.width > 0, box.height > 0 else { return nil }
-            let radius = HQShape.radius(box.height / 2, .capsule)
+            let radius = InkBotShape.radius(box.height / 2, .capsule)
             let rtl = open.effectiveUserInterfaceLayoutDirection == .rightToLeft
             let corners: CACornerMask = rtl
                 ? [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
@@ -166,7 +166,7 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
         end.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(10), bottom: 0, trailing: dp(16))
         end.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming
-            outgoing.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.system(ofSize: 15, weight: .semibold), maximumPointSize: 22)
+            outgoing.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 15, weight: .semibold), maximumPointSize: 22)
             return outgoing
         }
         endButton.configuration = end
@@ -263,7 +263,7 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
             glyph.isHidden = !problem
             // The glyphs grow with the words (Subheadline, capped at 22) up to the same cap.
             glyph.image = UIImage(systemName: "exclamationmark.triangle.fill",
-                                  withConfiguration: UIImage.SymbolConfiguration(pointSize: HQFont.symbolSize(15, like: .subheadline, cap: 22), weight: .semibold))
+                                  withConfiguration: UIImage.SymbolConfiguration(pointSize: InkBotFont.symbolSize(15, like: .subheadline, cap: 22), weight: .semibold))
             glyph.tintColor = .systemOrange
             label.textColor = .label   // system-ink-ok: words on the pill's system glass
         case .notice(let kind, _):
@@ -271,7 +271,7 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
             glyph.isHidden = false
             let paused = kind == .paused
             glyph.image = UIImage(systemName: paused ? "pause.circle.fill" : "exclamationmark.triangle.fill",
-                                  withConfiguration: UIImage.SymbolConfiguration(pointSize: HQFont.symbolSize(17, like: .subheadline, cap: 24), weight: .semibold))
+                                  withConfiguration: UIImage.SymbolConfiguration(pointSize: InkBotFont.symbolSize(17, like: .subheadline, cap: 24), weight: .semibold))
             glyph.tintColor = paused ? .systemOrange : .systemRed
             // The glyph carries the warning colour; orange or red words on light glass are too faint to read.
             label.textColor = .label   // system-ink-ok: words on the pill's system glass
@@ -280,10 +280,10 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
         if first {
             capsule.isHidden = false
             place(animated: false)
-            let reduce = HQMotion.reduced
+            let reduce = InkBotMotion.reduced
             capsule.alpha = 0
             capsule.transform = reduce ? .identity : CGAffineTransform(translationX: 0, y: 18)
-            UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) {
+            UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) {
                 self.capsule.alpha = 1
                 self.capsule.transform = .identity
             }
@@ -300,8 +300,8 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
         shown = nil
         watch?.invalidate()
         watch = nil
-        let reduce = HQMotion.reduced
-        UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.curveEaseIn, .beginFromCurrentState]) {
+        let reduce = InkBotMotion.reduced
+        UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.curveEaseIn, .beginFromCurrentState]) {
             self.capsule.alpha = 0
             if !reduce { self.capsule.transform = CGAffineTransform(translationX: 0, y: 18) }
         } completion: { _ in
@@ -372,8 +372,8 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
             self.capsule.frame = frame
             self.capsule.transform = transform
         }
-        if animated, !HQMotion.reduced {
-            UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.curveEaseInOut, .allowUserInteraction, .beginFromCurrentState], animations: apply)
+        if animated, !InkBotMotion.reduced {
+            UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.curveEaseInOut, .allowUserInteraction, .beginFromCurrentState], animations: apply)
         } else {
             apply()
         }

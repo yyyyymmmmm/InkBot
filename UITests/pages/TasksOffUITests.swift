@@ -1,5 +1,5 @@
 // [tasks] Owner 2026-11-04: "We need a way for users to be able to turn off the tasks feature entirely." Settings ›
-// Tasks off: the gateway is told (every bot loses the tools, the note and the prep jobs: hermes-hq-push 0.9.36), and
+// Tasks off: the gateway is told (every bot loses the tools, the note and the prep jobs: inkbot-bridge 0.1.36), and
 // the page leaves More, staying gone after a relaunch; on brings it back. Run with scripts/e2e-pages.sh
 // (HQN_PAGES_ONLY=testTasks_TurnOffEntirely); every look: TEST_RUNNER_HQN_TASKS_LOOK=dark | desktop | desktop-dark.
 
@@ -15,7 +15,7 @@ extension PagesTests {
         case "desktop-dark": ["-hqn.appearance", "dark", "-hqn.theme.desktopLook", "<true/>"]
         default: ["-hqn.appearance", "light"]
         }
-        app = launchSignedIn(arguments + ["-HQPagesTab", "4"])
+        app = launchSignedIn(arguments + ["-InkBotPagesTab", "4"])
         let row = app.cells["more-row-tasks"]
         XCTAssertTrue(row.waitForExistence(timeout: 20), "Tasks is in More")
 
@@ -35,7 +35,7 @@ extension PagesTests {
         XCTAssertTrue(waitUntil(5) { !app.cells["more-row-tasks"].exists }, "Tasks left More")
         shot("tasks-off-more" + name)
         app.terminate()
-        app = launchSignedIn(arguments + ["-HQPagesTab", "4"])
+        app = launchSignedIn(arguments + ["-InkBotPagesTab", "4"])
         XCTAssertTrue(app.cells["more-row-settings"].waitForExistence(timeout: 20))
         sleep(2)
         XCTAssertFalse(app.cells["more-row-tasks"].exists, "still gone after a relaunch")

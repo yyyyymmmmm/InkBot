@@ -17,22 +17,22 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <!-- Exercise the Find walk's actual geometry checks without pretending to run XAML on this host. -->
-    <Compile Include="../../src/HermesHQ.Windows/Services/ProofWalks.FindReflow.cs" Link="Proof/FindPaneEvidence.cs" />
+    <Compile Include="../../src/InkBot.Windows/Services/ProofWalks.FindReflow.cs" Link="Proof/FindPaneEvidence.cs" />
     <!-- Exercise the shipping quit registrations and lifetime hooks without starting WinUI or OS services.
          The historical WalkShutdownReceipt is only a temp-file sink in this test assembly, never in the app. -->
-    <Compile Include="../../src/HermesHQ.Windows/Services/AppShutdown.cs" Link="Shutdown/Production/AppShutdown.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/Services/WindowShutdown.cs" Link="Shutdown/Production/WindowShutdown.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/Services/AppState.Switch.cs" Link="Shutdown/Production/AppState.Switch.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/Features/Settings/CompletionCue.cs" Link="Shutdown/Production/CompletionCue.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/Features/Jobs/JobsSidebarBadge.cs" Link="Shutdown/Production/JobsSidebarBadge.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/Features/Gateways/GatewaysFeature.News.cs" Link="Shutdown/Production/GatewaysFeature.News.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/Features/Gateways/LaunchFlow.cs" Link="Shutdown/Production/LaunchFlow.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/Features/Gateways/OfflineView.Countdown.cs" Link="Shutdown/Production/OfflineView.Countdown.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/Pages/ChatPage.Lifetime.cs" Link="Shutdown/Production/ChatPage.Lifetime.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/ViewModels/ChatViewModel.Lifetime.cs" Link="Shutdown/Production/ChatViewModel.Lifetime.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/Shell/ChatExtensions.cs" Link="Shutdown/Production/ChatExtensions.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/Features/Artifacts/ArtifactFileWindow.Lifetime.cs" Link="Shutdown/Production/ArtifactFileWindow.Lifetime.cs" />
-    <Compile Include="../../src/HermesHQ.Windows/Features/Attachments/MediaViewerWindow.Lifetime.cs" Link="Shutdown/Production/MediaViewerWindow.Lifetime.cs" />
+    <Compile Include="../../src/InkBot.Windows/Services/AppShutdown.cs" Link="Shutdown/Production/AppShutdown.cs" />
+    <Compile Include="../../src/InkBot.Windows/Services/WindowShutdown.cs" Link="Shutdown/Production/WindowShutdown.cs" />
+    <Compile Include="../../src/InkBot.Windows/Services/AppState.Switch.cs" Link="Shutdown/Production/AppState.Switch.cs" />
+    <Compile Include="../../src/InkBot.Windows/Features/Settings/CompletionCue.cs" Link="Shutdown/Production/CompletionCue.cs" />
+    <Compile Include="../../src/InkBot.Windows/Features/Jobs/JobsSidebarBadge.cs" Link="Shutdown/Production/JobsSidebarBadge.cs" />
+    <Compile Include="../../src/InkBot.Windows/Features/Gateways/GatewaysFeature.News.cs" Link="Shutdown/Production/GatewaysFeature.News.cs" />
+    <Compile Include="../../src/InkBot.Windows/Features/Gateways/LaunchFlow.cs" Link="Shutdown/Production/LaunchFlow.cs" />
+    <Compile Include="../../src/InkBot.Windows/Features/Gateways/OfflineView.Countdown.cs" Link="Shutdown/Production/OfflineView.Countdown.cs" />
+    <Compile Include="../../src/InkBot.Windows/Pages/ChatPage.Lifetime.cs" Link="Shutdown/Production/ChatPage.Lifetime.cs" />
+    <Compile Include="../../src/InkBot.Windows/ViewModels/ChatViewModel.Lifetime.cs" Link="Shutdown/Production/ChatViewModel.Lifetime.cs" />
+    <Compile Include="../../src/InkBot.Windows/Shell/ChatExtensions.cs" Link="Shutdown/Production/ChatExtensions.cs" />
+    <Compile Include="../../src/InkBot.Windows/Features/Artifacts/ArtifactFileWindow.Lifetime.cs" Link="Shutdown/Production/ArtifactFileWindow.Lifetime.cs" />
+    <Compile Include="../../src/InkBot.Windows/Features/Attachments/MediaViewerWindow.Lifetime.cs" Link="Shutdown/Production/MediaViewerWindow.Lifetime.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -57,7 +57,7 @@ import UIKit
     private let chip = PromptChipView()
     private var chipShown = false
     private var installed = false
-    /// DEBUG `-HQDebugTuckPrompts YES`: sheets start tucked (chip screenshots).
+    /// DEBUG `-InkBotDebugTuckPrompts YES`: sheets start tucked (chip screenshots).
     var startTucked = false
 
     /// Which screen's controller listens to a chat's prompts (a chat reopened before its old screen went keeps the
@@ -72,7 +72,7 @@ import UIKit
         ownsSheets = sheets == nil
         dictation = QuestionDictation(screen: chat)
         #if DEBUG
-        startTucked = UserDefaults.standard.bool(forKey: "HQDebugTuckPrompts")
+        startTucked = UserDefaults.standard.bool(forKey: "InkBotDebugTuckPrompts")
         #endif
     }
 
@@ -95,11 +95,11 @@ import UIKit
     }
 
     #if DEBUG
-    /// [receipts] `-HQDemoApprovalAnswer once,deny`: the demo's approval cards are answered in turn, a second apart,
+    /// [receipts] `-InkBotDemoApprovalAnswer once,deny`: the demo's approval cards are answered in turn, a second apart,
     /// with these choices (once, session, always, deny; `expire` lets the first run out as its countdown would), so
     /// their receipts can be looked at.
     private func answerForDemo() {
-        guard let words = ChatDemo.argument("-HQDemoApprovalAnswer")?.split(separator: ","), !words.isEmpty else { return }
+        guard let words = ChatDemo.argument("-InkBotDemoApprovalAnswer")?.split(separator: ","), !words.isEmpty else { return }
         for (n, word) in words.enumerated() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5 + Double(n) * 1.2) { [weak self] in
                 guard let self, let first = self.prompts.approvals.first(where: { !$0.leaving }) else { return }
@@ -242,7 +242,7 @@ import UIKit
                 prompting.approvalDisplayed(first.id)
                 // VoiceOver hears a new card in the transcript (the docked one moves focus itself).
                 if chat?.docksLiveApprovals != true, let words = approvalAnnouncement(first) {
-                    HQAnnounce.say(words)
+                    InkBotAnnounce.say(words)
                 }
             }
         } else {
@@ -544,7 +544,7 @@ import UIKit
         // Mid-typing, the keyboard stays up on the same question.
         showQuestionDock(view, animated: false)
         if typing, !gone.draft.minimized { view.focusShownField() }
-        HQAnnounce.say(note)
+        InkBotAnnounce.say(note)
         return true
     }
 
@@ -795,7 +795,7 @@ import UIKit
         guard show != chipShown else { return }
         chipShown = show
         if show { chip.isHidden = false }
-        let animate = chat?.view.window != nil && !HQMotion.reduced
+        let animate = chat?.view.window != nil && !InkBotMotion.reduced
         let change = {
             self.chip.alpha = show ? 1 : 0
             self.chat?.promptChipChanged()
@@ -804,7 +804,7 @@ import UIKit
             if !self.chipShown { self.chip.isHidden = true }
             self.chat?.promptChipChanged()
         }
-        if animate { UIView.animate(withDuration: HQMotion.fade, animations: change, completion: done) } else { change(); done(true) }   // motion-ok: `animate` is false under Reduce Motion
+        if animate { UIView.animate(withDuration: InkBotMotion.fade, animations: change, completion: done) } else { change(); done(true) }   // motion-ok: `animate` is false under Reduce Motion
     }
 
     private func chipTapped() {

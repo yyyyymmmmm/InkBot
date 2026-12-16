@@ -56,7 +56,7 @@ private extension Optional where Wrapped == [UIGestureRecognizer] {
 
 extension View {
     /// Installs `SideWheel` on the nearest enclosing horizontal `UIScrollView` (no-op off Mac).
-    func hqSideWheel() -> some View {
+    func inkBotSideWheel() -> some View {
         #if targetEnvironment(macCatalyst)
         background(SideWheelBridge())
         #else

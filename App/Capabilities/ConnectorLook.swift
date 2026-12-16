@@ -12,26 +12,26 @@ enum ConnectorTone {
 
     var dot: Color {
         switch self {
-        case .good: Color.hqGreen
-        case .quiet: Color.hqLabel3
-        case .busy: Color.hqLabel2
-        case .warn: Color.hqOrange
-        case .bad: Color.hqRed
+        case .good: Color.inkBotGreen
+        case .quiet: Color.inkBotLabel3
+        case .busy: Color.inkBotLabel2
+        case .warn: Color.inkBotOrange
+        case .bad: Color.inkBotRed
         }
     }
 
     /// Trouble is said in its colour; everything else in the row's second ink.
     var words: Color {
         switch self {
-        case .warn: Color.hqOrange
-        case .bad: Color.hqRed
-        default: Color.hqLabel2
+        case .warn: Color.inkBotOrange
+        case .bad: Color.inkBotRed
+        default: Color.inkBotLabel2
         }
     }
 
     var isTrouble: Bool { self == .warn || self == .bad }
 
-    var hqTone: HQTone {
+    var inkBotTone: InkBotTone {
         switch self {
         case .good: .success
         case .warn: .warning
@@ -76,7 +76,7 @@ struct ConnectorStatusLine: View {
                 // centred on the first line's lowercase letters, not sitting on its baseline
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] + dot * 0.32 }
                 .accessibilityHidden(true)
-            Text(words).font(Font.hq(.subheadline)).foregroundStyle(tone.words)
+            Text(words).font(Font.inkBot(.subheadline)).foregroundStyle(tone.words)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -88,7 +88,7 @@ struct ConnectorStateBadge: View {
     var tone: ConnectorTone
 
     var body: some View {
-        HQBadge(text: words, tone: tone.hqTone, style: .soft, showsDot: true)
+        InkBotBadge(text: words, tone: tone.inkBotTone, style: .soft, showsDot: true)
     }
 }
 
@@ -111,7 +111,7 @@ struct ConnectorHeader<Logo: View>: View {
                 HStack(alignment: .center, spacing: dp(14)) {
                     logo()
                     VStack(alignment: .leading, spacing: dp(6)) {
-                        Text(title).font(Font.hq(.title3, weight: .hqBold)).foregroundStyle(Color.hqLabel)
+                        Text(title).font(Font.inkBot(.title3, weight: .inkBotBold)).foregroundStyle(Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                         if state != nil || kind != nil {
                             // A long kind goes under the badge rather than squeezing it.
@@ -124,7 +124,7 @@ struct ConnectorHeader<Logo: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if !description.isEmpty {
-                    Text(description).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text(description).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -137,7 +137,7 @@ struct ConnectorHeader<Logo: View>: View {
     }
 
     @ViewBuilder private var kindText: some View {
-        if let kind { Text(kind).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1) }
+        if let kind { Text(kind).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1) }
     }
 }
 
@@ -156,7 +156,7 @@ struct ConnectorSymbolTile: View {
     }
 
     var body: some View {
-        let side = HQFont.scaled(size)
+        let side = InkBotFont.scaled(size)
         Group {
             if symbol == nil, let glyph = Self.builtIn(name) {
                 let web = glyph == "globe"
@@ -164,17 +164,17 @@ struct ConnectorSymbolTile: View {
                     ? [Color(red: 0.13, green: 0.76, blue: 0.94), Color(red: 0.06, green: 0.28, blue: 0.90)]
                     : [Color(red: 0.46, green: 0.57, blue: 1), Color(red: 0.29, green: 0.25, blue: 0.84)]
                 Image(systemName: glyph)
-                    .font(Font.hqSystem(size: size * (web ? 0.64 : 0.51), weight: .medium))
+                    .font(Font.inkBotSystem(size: size * (web ? 0.64 : 0.51), weight: .medium))
                     .foregroundStyle(.white)
                     .frame(width: side, height: side)
                     .background(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom),
                                 in: RoundedRectangle(cornerRadius: side * 0.24))
             } else {
                 Image(systemName: symbol ?? ConnectorSymbol.of(name))
-                    .font(Font.hqSystem(size: size * 0.46, weight: .regular))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(size: size * 0.46, weight: .regular))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(width: side, height: side)
-                    .background(Color.hqFill3, in: RoundedRectangle(cornerRadius: side * 0.24))
+                    .background(Color.inkBotFill3, in: RoundedRectangle(cornerRadius: side * 0.24))
             }
         }
         .accessibilityHidden(true)
@@ -227,9 +227,9 @@ struct BrowseRowLabel: View {
 
     var body: some View {
         HStack {
-            Text(title).foregroundStyle(Color.hqTint)
+            Text(title).foregroundStyle(Color.inkBotTint)
             Spacer()
-            Text("\(count)").foregroundStyle(Color.hqLabel2)
+            Text("\(count)").foregroundStyle(Color.inkBotLabel2)
             SettingsChevron()
                 .accessibilityHidden(true)
         }

@@ -22,11 +22,11 @@ nonisolated enum OnboardingGate {
         set { if newValue { UserDefaults.standard.set(true, forKey: signedInBeforeKey) } else { UserDefaults.standard.removeObject(forKey: signedInBeforeKey) } }
     }
 
-    /// DECISION D2: Release builds never start a first run on the form. DEBUG builds do unless `-HQDebugWelcome YES`,
+    /// DECISION D2: Release builds never start a first run on the form. DEBUG builds do unless `-InkBotDebugWelcome YES`,
     /// so every UI suite that launches a clean simulator and waits for the address field keeps working.
     static var startAtForm: Bool {
         #if DEBUG
-        return !UserDefaults.standard.bool(forKey: "HQDebugWelcome")
+        return !UserDefaults.standard.bool(forKey: "InkBotDebugWelcome")
         #else
         return false
         #endif

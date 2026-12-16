@@ -76,17 +76,17 @@ def check(lines, stamp, sha):
 def current_lines(log_dir):
     # Fresh LOCALAPPDATA was required before the normal launch. Never glob, use automation.log as a
     # substitute, or search another run. The current file is required even when an older segment exists.
-    rotated = log_dir / 'hermes-hq.log.1'
+    rotated = log_dir / 'inkbot.log.1'
     if rotated.exists():
         with rotated.open(encoding='utf-8-sig') as f:
             yield from f
-    with (log_dir / 'hermes-hq.log').open(encoding='utf-8-sig') as f:
+    with (log_dir / 'inkbot.log').open(encoding='utf-8-sig') as f:
         yield from f
 
 
 def main():
     try:
-        logs = Path(os.environ['LOCALAPPDATA']) / 'HermesHQ' / 'logs'
+        logs = Path(os.environ['LOCALAPPDATA']) / 'InkBot' / 'logs'
         check(current_lines(logs), os.environ['GITHUB_RUN_ID'] + '.' + os.environ['GITHUB_RUN_ATTEMPT'], os.environ['GITHUB_SHA'])
     except Gap as gap:
         print(f'quiet readback: {gap}; remaining proof not attempted')

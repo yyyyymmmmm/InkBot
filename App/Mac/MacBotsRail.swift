@@ -43,7 +43,7 @@ enum MacBotsRail {
     static var sidebarRowHeight: CGFloat {
         MacSidebar.tidy ? MacSidebar.half((Density.compact ? MacSidebar.scheme.botRowCompact : MacSidebar.scheme.botRow) * MacSidebar.chrome) : ((Density.compact ? 32 : 40) * MacSidebar.chrome).rounded()
     }
-    /// Bot names in the open sidebar: 15 pt on screen (`SidebarType.shipping`), honored in Portal too.
+    /// Bot names in the open sidebar: 15 pt on screen (`SidebarType.shipping`).
     static var nameSize: CGFloat {
         MacSidebar.tidy ? (Density.compact ? MacSidebar.scheme.rowCompact : MacSidebar.scheme.row) : (Density.compact ? 15.5 : 17)
     }
@@ -405,10 +405,10 @@ final class MacRailHead: UIControl {
                 }
                 // [mac-polish-1209] The badge's ring cut out of the face (`BadgeCutout`), not painted in the panel's
                 // colour, which showed as a sticker on a chosen or hovered row.
-                .environment(\.hqBadgeRing, Color.clear))
+                .environment(\.inkBotBadgeRing, Color.clear))
         }
         // Mac polish #55: the badges ringed in the sidebar panel's colour, not the page's.
-        return UIHostingConfiguration { view.frame(maxWidth: .infinity, maxHeight: .infinity).environment(\.hqBadgeRing, Color(uiColor: MacSidebar.panelColor)) }.hqMargins()
+        return UIHostingConfiguration { view.frame(maxWidth: .infinity, maxHeight: .infinity).environment(\.inkBotBadgeRing, Color(uiColor: MacSidebar.panelColor)) }.inkBotMargins()
         .margins(.all, 0)
     }
 
@@ -457,8 +457,8 @@ final class MacRailHead: UIControl {
                 nameCentre?.constant = working ? -Self.workingLine / 2 : 0
                 rowHeight?.constant = MacBotsRail.sidebarRowHeight + (working ? Self.workingLine - dp(4) : 0)
                 setNeedsLayout()
-                if window != nil, !HQMotion.reduced {
-                    UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                if window != nil, !InkBotMotion.reduced {
+                    UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
                         self.superview?.layoutIfNeeded()
                     }
                 }
@@ -563,7 +563,7 @@ final class MacRailHead: UIControl {
 
     func recolor() {
         accessibilityTraits = isMarked ? [.button, .selected] : .button
-        name.textColor = inRow ? MacSidebar.nameInk(marked: isMarked) : HQPalette.label   // [portal] the rail's ink in Portal
+        name.textColor = inRow ? MacSidebar.nameInk(marked: isMarked) : InkBotPalette.label
         if inRow {
             // [bot-colour] A bot's row is chosen in the colour its chat paints your messages with (owner 2026-11-11:
             // the chosen row follows the colour): the trait `MacSelection.accent` resolves with.
@@ -577,7 +577,7 @@ final class MacRailHead: UIControl {
             name.font = MacSidebar.font(MacBotsRail.nameSize, weight: (unread || isMarked) ? MacSidebar.scheme.markedWeight : .regular)
             status.font = MacSidebar.font(MacSidebar.tidy ? MacSidebar.scheme.status : 13)
             // Mac polish #52: the accent word on the open row's accent mark read at about 3:1; there it takes the label's.
-            status.textColor = isMarked ? HQPalette.label : waits ? HQPalette.orange : HQPalette.tint
+            status.textColor = isMarked ? InkBotPalette.label : waits ? InkBotPalette.orange : InkBotPalette.tint
             return
         }
         tile.backgroundColor = isMarked ? Self.tileFill : isHighlighted ? MacSelection.grey : hovered ? Self.hoverFill : .clear
@@ -616,7 +616,7 @@ final class MacRailAdd: UIButton {
     init(titled: Bool = false, label: String, menu: @escaping () -> [UIMenuElement]) {
         self.titled = titled
         super.init(frame: .zero)
-        hqPad()   // [mac-idiom] the app draws this button itself
+        inkBotPad()   // [mac-idiom] the app draws this button itself
         accessibilityIdentifier = "mac-rail.add"
         accessibilityLabel = label
         toolTip = titled ? nil : label
@@ -687,15 +687,15 @@ final class MacRailAdd: UIButton {
     func recolor() {
         if titled {
             plus.image = UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacSidebar.glyphPoints(14 * MacSidebar.chrome), weight: .regular))   // [mac-polish-1209] whole point
-            plus.tintColor = HQPalette.label2
+            plus.tintColor = InkBotPalette.label2
             words.font = MacSidebar.font(MacSidebar.placeSize)
-            words.textColor = HQPalette.label2
+            words.textColor = InkBotPalette.label2
             fill()
             return
         }
         var config = UIButton.Configuration.plain()
         config.image = UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacSidebar.glyphPoints(17 * MacSidebar.chrome), weight: .regular))   // [mac-polish-1209] whole point
-        config.baseForegroundColor = HQPalette.label2
+        config.baseForegroundColor = InkBotPalette.label2
         configuration = config
         fill()
     }
@@ -718,7 +718,7 @@ final class MacRailLine: UIView {
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: dp(9)),
             line.centerYAnchor.constraint(equalTo: centerYAnchor),
-            line.heightAnchor.constraint(equalToConstant: HQShape.hairline),
+            line.heightAnchor.constraint(equalToConstant: InkBotShape.hairline),
         ])
         // [sidebar-feel] Wide: from the faces' left edge to where the chevrons end, the lines the headings keep.
         NSLayoutConstraint.activate(wide
@@ -730,16 +730,16 @@ final class MacRailLine: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func recolor() { line.backgroundColor = HQPalette.paneLine }
+    func recolor() { line.backgroundColor = InkBotPalette.paneLine }
 }
 /// [mac-layout] A heading over a group of bots in the open sidebar (Pinned, a section's name, Bots): small and grey,
 /// as Mail's and Slack's are; a click folds the group away or opens it (kept on this device).
 final class MacSidebarHeading: UIControl {
     /// [Mac UI check 2026-11-13] The folded groups by a key that stays (`key(for:)`, "tools"), not by the heading's
     /// words: a renamed section opened again, and a section named "Pinned" or "Tools" folded with the built-in one.
-    static let foldedKey = "HQMacSidebarFoldedGroupKeys"
+    static let foldedKey = "InkBotMacSidebarFoldedGroupKeys"
     /// The old store, by title: each heading takes its fold from it once (`carryOver`).
-    static let legacyFoldedKey = "HQMacSidebarFoldedGroups"
+    static let legacyFoldedKey = "InkBotMacSidebarFoldedGroups"
     /// [macpass-sidebar] Read once a launch and held (as `MacSidebar`'s own state): another copy of the app sharing the
     /// defaults file could fold a group under this one, its chevron and rows then disagreeing.
     static var folded: Set<String> {
@@ -870,7 +870,7 @@ final class MacSidebarHeading: UIControl {
         if let note {
             statusWord.text = note
             statusWord.font = MacSidebar.font(MacSidebar.scheme.heading)
-            statusWord.textColor = tone == .pending ? HQPalette.orange : MacSidebar.quietInk
+            statusWord.textColor = tone == .pending ? InkBotPalette.orange : MacSidebar.quietInk
             statusWord.isHidden = false
         } else {
             statusWord.isHidden = true
@@ -896,15 +896,15 @@ final class MacSidebarHeading: UIControl {
         let next = recognizer.state == .began || recognizer.state == .changed
         guard next != hovered else { return }
         hovered = next
-        HQMotion.ease(HQMotion.micro, snap: false) { self.tint() }
+        InkBotMotion.ease(InkBotMotion.micro, snap: false) { self.tint() }
     }
 
     override var isHighlighted: Bool { didSet { tint() } }
 
     private func tint() {
-        label.textColor = hovered ? HQPalette.label : MacSidebar.headingInk
-        chevron.tintColor = hovered ? HQPalette.label2 : MacSidebar.quietInk   // [Mac AAA 2026-11-16] label 3 was 2.1:1
-        addButton?.tintColor = hovered ? HQPalette.label : HQPalette.label2
+        label.textColor = hovered ? InkBotPalette.label : MacSidebar.headingInk
+        chevron.tintColor = hovered ? InkBotPalette.label2 : MacSidebar.quietInk   // [Mac AAA 2026-11-16] label 3 was 2.1:1
+        addButton?.tintColor = hovered ? InkBotPalette.label : InkBotPalette.label2
         let dim: CGFloat = isHighlighted ? 0.55 : 1
         label.alpha = dim
         // Sand progressive disclosure (`--sand-section-chevron-opacity`): open section chevrons stay quiet at rest
@@ -927,13 +927,13 @@ final class MacSidebarHeading: UIControl {
         if let existing = addButton {
             button = existing
         } else {
-            let made = UIButton(type: .system).hqPad()
+            let made = UIButton(type: .system).inkBotPad()
             made.translatesAutoresizingMaskIntoConstraints = false
             made.isPointerInteractionEnabled = true
             made.showsMenuAsPrimaryAction = true
             PointerEffects.outline(made) { [weak made] in
                 guard let made, made.bounds.width > 0, made.bounds.height > 0 else { return nil }
-                return PointerEffects.Outline(rect: made.bounds, radius: HQShape.radius(dp(6), .control), strong: false)
+                return PointerEffects.Outline(rect: made.bounds, radius: InkBotShape.radius(dp(6), .control), strong: false)
             }
             addSubview(made)
             let toAdd = label.trailingAnchor.constraint(lessThanOrEqualTo: made.leadingAnchor, constant: -dp(4))
@@ -954,7 +954,7 @@ final class MacSidebarHeading: UIControl {
         button.toolTip = actionLabel
         button.menu = UIMenu(children: [UIDeferredMenuElement.uncached { done in done(menu()) }])
         button.setImage(UIImage(systemName: "plus", withConfiguration: MacGlyph.close(weight: .medium)), for: .normal)
-        button.tintColor = hovered ? HQPalette.label : HQPalette.label2
+        button.tintColor = hovered ? InkBotPalette.label : InkBotPalette.label2
     }
 
     func recolor() {
@@ -975,7 +975,7 @@ final class MacSidebarHeading: UIControl {
         let rightToLeft = effectiveUserInterfaceLayoutDirection == .rightToLeft
         let turn: CGAffineTransform = folded ? CGAffineTransform(rotationAngle: rightToLeft ? .pi / 2 : -.pi / 2) : .identity
         guard chevron.transform != turn else { return }
-        guard animated, window != nil, !HQMotion.reduced else { chevron.transform = turn; return }
+        guard animated, window != nil, !InkBotMotion.reduced else { chevron.transform = turn; return }
         UIView.animate(withDuration: MacSidebar.glide, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]) {
             self.chevron.transform = turn
         }
@@ -1115,7 +1115,7 @@ final class MacSidebarChat: UIControl {
     private static func height(_ look: Look) -> CGFloat { rowHeight + (look.last ? BotChatsMetrics.tail : 0) }
 
     private static func configuration(_ look: Look, highlight: Highlight) -> UIHostingConfiguration<some View, EmptyView> {
-        UIHostingConfiguration { MacSidebarChatContent(look: look, highlight: highlight) }.hqMargins().margins(.all, 0)
+        UIHostingConfiguration { MacSidebarChatContent(look: look, highlight: highlight) }.inkBotMargins().margins(.all, 0)
     }
 
     private func describe() {
@@ -1171,11 +1171,11 @@ private struct MacSidebarChatContent: View {
             switch look.kind {
             case .chat(let session):
                 if look.showsPin {
-                    Image(systemName: "pin.fill").font(Font(MacSidebar.font(MacSidebar.tidy ? 12 : 10.5) as CTFont)).foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "pin.fill").font(Font(MacSidebar.font(MacSidebar.tidy ? 12 : 10.5) as CTFont)).foregroundStyle(Color.inkBotLabel3)
                 }
                 Text(SessionRowView.title(session))   // [Mac AAA 2026-11-16] never a blank title
                     .font(Font(MacSidebar.font(MacSidebarChat.titleSize, weight: session.unread ? .medium : .regular) as CTFont))   // [mac-polish-1209] unread medium, not semibold
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // A chat that waits for you is in the middle of its turn: the orange dot outranks the spinner, which
@@ -1184,13 +1184,13 @@ private struct MacSidebarChatContent: View {
                     ProgressView().controlSize(.mini)
                 } else if session.unread || session.status == .needsInput {
                     // Orange when it waits for an answer, as the Sessions page marks it.
-                    Circle().fill(session.status == .needsInput ? Color.hqOrange : Color.hqTint)
+                    Circle().fill(session.status == .needsInput ? Color.inkBotOrange : Color.inkBotTint)
                         .frame(width: 7 * MacSidebar.chrome, height: 7 * MacSidebar.chrome)
                 }
                 Text(ListTime.string(session.lastActive))
                     .font(Font(MacSidebar.font(MacSidebarChat.timeSize) as CTFont))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .fixedSize()
             case .more(let count):
@@ -1199,13 +1199,13 @@ private struct MacSidebarChatContent: View {
                 Spacer(minLength: 0)
             }
         }
-        .foregroundStyle(Color.hqTintText)
+        .foregroundStyle(Color.inkBotTintText)
         .padding(.leading, MacBotsRail.nameLeading)
         .padding(.trailing, dp(10))
         .frame(maxWidth: .infinity, minHeight: MacSidebarChat.rowHeight, maxHeight: MacSidebarChat.rowHeight)
         .overlay(alignment: .bottom) {
             if look.style == .dividers, !look.last, case .chat = look.kind {
-                Rectangle().fill(Color.hqStroke).frame(height: HQShape.line(0.5)).padding(.leading, MacBotsRail.nameLeading)
+                Rectangle().fill(Color.inkBotStroke).frame(height: InkBotShape.line(0.5)).padding(.leading, MacBotsRail.nameLeading)
             }
         }
         .padding(.bottom, look.last ? BotChatsMetrics.tail : 0)
@@ -1286,7 +1286,7 @@ final class MacSidebarEmptyHint: UIView {
             // Head to head down the rail it stays up and glides to the next one, its words already swapped.
             let to = card.center
             card.center = from
-            HQMotion.spring(duration: 0.3, damping: 0.86, changes: { card.center = to; card.alpha = 1; card.transform = .identity },
+            InkBotMotion.spring(duration: 0.3, damping: 0.86, changes: { card.center = to; card.alpha = 1; card.transform = .identity },
                             reduced: { card.center = to; card.alpha = 1; card.transform = .identity })
             return
         }
@@ -1295,9 +1295,9 @@ final class MacSidebarEmptyHint: UIView {
             // a few points in and a touch small, as a macOS popover settles. Reduce Motion: a fade alone.
             card.isHidden = false
             card.alpha = 0
-            card.transform = HQMotion.reduced ? .identity : CGAffineTransform(translationX: -6, y: 0).scaledBy(x: 0.97, y: 0.97)
+            card.transform = InkBotMotion.reduced ? .identity : CGAffineTransform(translationX: -6, y: 0).scaledBy(x: 0.97, y: 0.97)
         }
-        HQMotion.spring(duration: 0.32, damping: 0.84, changes: {
+        InkBotMotion.spring(duration: 0.32, damping: 0.84, changes: {
             card.alpha = 1
             card.transform = .identity
         }, reduced: { card.alpha = 1 })
@@ -1315,7 +1315,7 @@ final class MacSidebarEmptyHint: UIView {
     func hide() {
         anchor = nil
         guard let card, !card.isHidden else { return }
-        UIView.animate(withDuration: HQMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseIn]) {   // motion-ok: opacity only
+        UIView.animate(withDuration: InkBotMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseIn]) {   // motion-ok: opacity only
             card.alpha = 0
         } completion: { _ in
             if self.anchor == nil {
@@ -1394,7 +1394,7 @@ final class MacSidebarEmptyHint: UIView {
             layer.shadowOffset = CGSize(width: 0, height: dp(10))
             layer.shadowRadius = dp(24)
             panel.layer.cornerCurve = .continuous
-            panel.layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
+            panel.layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
             panel.clipsToBounds = true
             addSubview(panel)
             name.numberOfLines = 1
@@ -1412,13 +1412,10 @@ final class MacSidebarEmptyHint: UIView {
 
         /// Skin-derived elevated popover fill and hairline edge (keeps neutral raised grey on default skins and
         /// inherits warm/tinted hues on custom skins such as Rosé Pine or Sepia).
-        /// [portal] In Portal the card is the desktop app's popover, under Nous and Hermes Portal alike: its floating
-        /// surface, line and shadow (`PortalChrome`).
         private nonisolated static let fill = UIColor { @Sendable traits in
             let dark = traits.userInterfaceStyle == .dark
             let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
-            if set.isPortalDesktop { return set.tokens(dark: dark, increaseContrast: high).elevated.uiColor }
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             if !set.isDefaultSkin {
                 return set.tokens(dark: dark, increaseContrast: high).lifted.uiColor
             }
@@ -1427,8 +1424,7 @@ final class MacSidebarEmptyHint: UIView {
         private nonisolated static let edge = UIColor { @Sendable traits in
             let dark = traits.userInterfaceStyle == .dark
             let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
-            if set.isPortalDesktop { return PortalChrome.popoverEdge(set.tokens(dark: dark, increaseContrast: high), dark: dark).uiColor }
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             if !set.isDefaultSkin {
                 return set.tokens(dark: dark, increaseContrast: high).strokeSecondary.uiColor
             }
@@ -1439,17 +1435,10 @@ final class MacSidebarEmptyHint: UIView {
             let dark = traitCollection.userInterfaceStyle == .dark
             panel.backgroundColor = Self.fill
             panel.layer.borderColor = Self.edge.resolvedColor(with: traitCollection).cgColor
-            if ThemeTable.set(generation: traitCollection[ThemeGenerationTrait.self]).isPortalDesktop {
-                let shadow = PortalChrome.popoverShadow(dark: dark)   // [portal] `--portal-shadow-floating`
-                layer.shadowOpacity = shadow.opacity
-                layer.shadowOffset = CGSize(width: shadow.offset.width, height: dp(shadow.offset.height))
-                layer.shadowRadius = dp(shadow.radius)
-            } else {
-                layer.shadowOpacity = dark ? 0.45 : 0.14
-                layer.shadowOffset = CGSize(width: 0, height: dp(10))
-                layer.shadowRadius = dp(24)
-            }
-            time.textColor = HQPalette.label3
+            layer.shadowOpacity = dark ? 0.45 : 0.14
+            layer.shadowOffset = CGSize(width: 0, height: dp(10))
+            layer.shadowRadius = dp(24)
+            time.textColor = InkBotPalette.label3
         }
 
         private var tone: BotList.Tone = .secondary
@@ -1457,7 +1446,7 @@ final class MacSidebarEmptyHint: UIView {
         func fill(name text: String, time stamp: String, line words: (text: String, tone: BotList.Tone), face view: AnyView) {
             name.text = text
             name.font = MacSidebar.font(18, weight: .semibold)
-            name.textColor = HQPalette.label
+            name.textColor = InkBotPalette.label
             time.text = stamp
             time.font = MacSidebar.font(14)
             time.isHidden = stamp.isEmpty
@@ -1467,15 +1456,15 @@ final class MacSidebarEmptyHint: UIView {
             style.lineBreakMode = .byTruncatingTail
             tone = words.tone
             let colour: UIColor = switch words.tone {
-            case .secondary: HQPalette.label2
-            case .tint: HQPalette.tint
-            case .attention: HQPalette.orange
+            case .secondary: InkBotPalette.label2
+            case .tint: InkBotPalette.tint
+            case .attention: InkBotPalette.orange
             }
             line.attributedText = NSAttributedString(string: words.text.replacingOccurrences(of: "\n", with: " "), attributes: [
                 .font: MacSidebar.font(17), .foregroundColor: colour, .paragraphStyle: style,
             ])
             let configuration = UIHostingConfiguration { view.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .environment(\.hqBadgeRing, Color(uiColor: Self.fill)) }.hqMargins().margins(.all, 0)
+                .environment(\.inkBotBadgeRing, Color(uiColor: Self.fill)) }.inkBotMargins().margins(.all, 0)
             if let faceHost {
                 faceHost.configuration = configuration
             } else {

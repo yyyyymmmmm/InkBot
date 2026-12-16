@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [pinned-only] Owner 2026-11-22: "I'd like to have the ability to pin only certain bots to the sidebar on Mac". The
 /// Mac sidebar's Pinned Bots Only (`BotList.pinnedOnly`): the pins, and any other bot or group chat only while it

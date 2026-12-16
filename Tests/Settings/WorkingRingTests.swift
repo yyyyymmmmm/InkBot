@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Inline progress replaces the old working ring.
 @Suite(.serialized) struct WorkingRingTests {

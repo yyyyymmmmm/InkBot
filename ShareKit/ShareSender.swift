@@ -381,7 +381,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
         }
     }
 
-    /// A share that failed before its prompt went leaves its uploads in `<files root>/.dispatch-attachments/<UUID>/`,
+    /// A share that failed before its prompt went leaves its uploads in `<files root>/.inkbot-attachments/<UUID>/`,
     /// and every Try Again uploads them again into new folders (up to ten files of the attachment limit each time).
     /// They are removed here, best effort: one short request per folder, given up at the first one the gateway does
     /// not answer, so the failure itself is never held back for long. Never after prompt.submit was written (the bot
@@ -654,7 +654,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
     private func json(_ path: String, method: String = "GET", body: [String: Any]? = nil) async throws -> [String: Any] {
         let data = try await http(path, method: method, body: try body.map { try JSONSerialization.data(withJSONObject: $0) })
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            throw ShareFailure.refused(String(localized: "Your gateway answered in a way HQ doesn’t understand."))
+            throw ShareFailure.refused(String(localized: "Your gateway answered in a way InkBot doesn’t understand."))
         }
         return object
     }

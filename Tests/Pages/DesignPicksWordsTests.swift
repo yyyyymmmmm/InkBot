@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct DesignPicksWordsTests {
     /// [terminal-points] The risk leads; the unlock line is there only when an unlock is asked.

@@ -73,8 +73,8 @@ final class AttachmentTrayView: UIView {
         for id in removed {
             guard let tile = tiles.removeValue(forKey: id) else { continue }
             tile.cancelThumbnail()
-            if animated && !HQMotion.reduced {
-                UIView.animate(withDuration: HQMotion.pane, animations: { tile.alpha = 0; tile.transform = CGAffineTransform(scaleX: 0.6, y: 0.6) },
+            if animated && !InkBotMotion.reduced {
+                UIView.animate(withDuration: InkBotMotion.pane, animations: { tile.alpha = 0; tile.transform = CGAffineTransform(scaleX: 0.6, y: 0.6) },
                                completion: { _ in tile.removeFromSuperview() })
             } else {
                 tile.removeFromSuperview()
@@ -96,10 +96,10 @@ final class AttachmentTrayView: UIView {
         }
         order = ids
         for (i, id) in order.enumerated() { tiles[id]?.index = i }
-        if animated && !HQMotion.reduced {
+        if animated && !InkBotMotion.reduced {
             layoutTiles(placing: inserted)
             for t in inserted { t.alpha = 0; t.transform = CGAffineTransform(scaleX: 0.6, y: 0.6) }
-            UIView.animate(withDuration: HQMotion.move, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0,
+            UIView.animate(withDuration: InkBotMotion.move, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0,
                            options: [.allowUserInteraction, .beginFromCurrentState]) {
                 for t in inserted { t.alpha = 1; t.transform = .identity }
                 self.layoutTiles(placing: [])
@@ -108,7 +108,7 @@ final class AttachmentTrayView: UIView {
             layoutTiles(placing: [])
         }
         if animated, let last = inserted.last {
-            scroll.scrollRectToVisible(last.frame.insetBy(dx: -dp(16), dy: 0), animated: !HQMotion.reduced)
+            scroll.scrollRectToVisible(last.frame.insetBy(dx: -dp(16), dy: 0), animated: !InkBotMotion.reduced)
         }
     }
 
@@ -173,13 +173,13 @@ final class TrayTileView: UIView {
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let failedBadge = UIImageView()
     private let waitingBadge = UIImageView()
-    private let removeButton = UIButton(type: .custom).hqPad()
+    private let removeButton = UIButton(type: .custom).inkBotPad()
     #if !targetEnvironment(macCatalyst)
     private let removeTip = UIToolTipInteraction()
     #endif
     /// The ✕ sits on the page colour: an opaque disc behind the symbol, never the photo showing through it.
     private let removeDisc = UIView()
-    private let tapControl = UIButton(type: .custom).hqPad()
+    private let tapControl = UIButton(type: .custom).inkBotPad()
     private var progressToken: TransferProgressCenter.Token?
     private var thumbTask: Task<Void, Never>?
 
@@ -188,7 +188,7 @@ final class TrayTileView: UIView {
         clipsToBounds = false
         card.clipsToBounds = true
         card.backgroundColor = ChatPalette.page
-        card.layer.borderWidth = HQShape.line(0.5)
+        card.layer.borderWidth = InkBotShape.line(0.5)
         card.layer.cornerCurve = .continuous
         addSubview(card)
         thumb.contentMode = .scaleAspectFill
@@ -196,23 +196,23 @@ final class TrayTileView: UIView {
         thumb.backgroundColor = ChatPalette.fill3
         card.addSubview(thumb)
         iconBox.backgroundColor = ChatPalette.fill3
-        iconBox.layer.cornerRadius = HQShape.radius(10, .tile)
+        iconBox.layer.cornerRadius = InkBotShape.radius(10, .tile)
         iconBox.layer.cornerCurve = .continuous
         card.addSubview(iconBox)
         icon.contentMode = .center
         icon.tintColor = ChatPalette.label2
         iconBox.addSubview(icon)
-        name.font = HQFont.scaled(15, weight: .semibold, like: .subheadline, cap: 22)
+        name.font = InkBotFont.scaled(15, weight: .semibold, like: .subheadline, cap: 22)
         name.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
         name.textColor = ChatPalette.label
         name.lineBreakMode = .byTruncatingMiddle
         card.addSubview(name)
         // Capped as the name is, so the two lines stay inside the 64 pt tile at every text size.
-        detail.font = HQFont.scaled(12, like: .caption1, cap: 18)
+        detail.font = InkBotFont.scaled(12, like: .caption1, cap: 18)
         detail.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change, as the name does
         detail.textColor = ChatPalette.label2
         card.addSubview(detail)
-        scrim.backgroundColor = HQPalette.attachmentScrim
+        scrim.backgroundColor = InkBotPalette.attachmentScrim
         scrim.isUserInteractionEnabled = false
         card.addSubview(scrim)
         card.addSubview(ring)
@@ -243,9 +243,9 @@ final class TrayTileView: UIView {
         removeButton.setImage(x, for: .normal)
         removeButton.tintColor = .white
         removeButton.addTarget(self, action: #selector(removeTapped), for: .touchUpInside)
-        removeDisc.backgroundColor = HQPalette.attachmentBadge
-        removeDisc.layer.borderWidth = HQShape.line(0.5)
-        removeDisc.layer.borderColor = UIColor.white.withAlphaComponent(HQAlpha.borderStrong).cgColor
+        removeDisc.backgroundColor = InkBotPalette.attachmentBadge
+        removeDisc.layer.borderWidth = InkBotShape.line(0.5)
+        removeDisc.layer.borderColor = UIColor.white.withAlphaComponent(InkBotAlpha.borderStrong).cgColor
         removeDisc.isUserInteractionEnabled = false
         removeButton.insertSubview(removeDisc, at: 0)
         PointerEffects.outline(removeButton) { [weak self] in

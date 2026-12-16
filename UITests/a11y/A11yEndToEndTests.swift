@@ -15,10 +15,10 @@ final class A11yEndToEndTests: XCTestCase {
 
     /// The clean-quit hook itself: the app is gone within seconds of being asked, and a new launch starts fresh.
     @MainActor func testA0_appQuitsCleanlyWhenTheTestAsks() {
-        let app = a11yLaunch(["-HQDemoLists"])
+        let app = a11yLaunch(["-InkBotDemoLists"])
         XCTAssertTrue(a11yWait(30) { app.state == .runningForeground }, "the app is up")
         XCTAssertTrue(a11yQuit(app), "the app ended itself when asked")
-        let again = a11yLaunch(["-HQDemoLists"])
+        let again = a11yLaunch(["-InkBotDemoLists"])
         XCTAssertTrue(a11yWait(30) { again.state == .runningForeground }, "the app starts again after a clean quit")
     }
 
@@ -70,7 +70,7 @@ final class A11yEndToEndTests: XCTestCase {
     // MARK: D4 — field validity
 
     @MainActor func testD4_signInFieldValidity() throws {
-        let app = a11yLaunch(["-HQDemoSignIn"], overrides: [.voiceOver])
+        let app = a11yLaunch(["-InkBotDemoSignIn"], overrides: [.voiceOver])
         let address = app.textFields["sign-in-address"]
         XCTAssertTrue(address.waitForExistence(timeout: 30))
         XCTAssertEqual(address.placeholderValue, "studio.example.com")
@@ -120,7 +120,7 @@ final class A11yEndToEndTests: XCTestCase {
 
     /// The same for an address the gateway check turns down: marked, then corrected without losing the keyboard.
     @MainActor func testD4c_invalidAddressKeepsTheKeyboardWhileCorrecting() throws {
-        let app = a11yLaunch(["-HQDemoSignIn"], overrides: [.voiceOver])
+        let app = a11yLaunch(["-InkBotDemoSignIn"], overrides: [.voiceOver])
         let address = app.textFields["sign-in-address"]
         XCTAssertTrue(address.waitForExistence(timeout: 30))
         address.tap()
@@ -154,7 +154,7 @@ final class A11yEndToEndTests: XCTestCase {
     }
 
     @MainActor func testD4b_signInAtAX5ScrollsAndKeepsEverythingReachable() throws {
-        let app = a11yLaunch(["-HQDemoSignIn", "-HQDemoAddress", "fleet.example"], size: .ax5, dark: true)
+        let app = a11yLaunch(["-InkBotDemoSignIn", "-InkBotDemoAddress", "fleet.example"], size: .ax5, dark: true)
         let username = app.textFields["sign-in-username"]
         XCTAssertTrue(username.waitForExistence(timeout: 30))
         a11yShot(app, "signin-ax5-dark")
@@ -185,7 +185,7 @@ final class A11yEndToEndTests: XCTestCase {
         // App/Root/LaunchViewController) was replaced by the offline stream's launch and offline screens, which scroll
         // at the largest text size themselves; that is checked by UITests/offline testO24 (launch, AX5) and testO27.
         throw XCTSkip("the old launch problem screen is gone; see OfflineEndToEndTests testO24 / testO27")
-        let app = a11yLaunch(["-HQA11yLaunchProblem", "YES"], size: .ax5)
+        let app = a11yLaunch(["-InkBotA11yLaunchProblem", "YES"], size: .ax5)
         let retry = app.buttons["Try Again"]
         XCTAssertTrue(retry.waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["Can’t Open Your Sign-In"].exists)
@@ -196,7 +196,7 @@ final class A11yEndToEndTests: XCTestCase {
         a11yShot(app, "launch-problem-ax5-light-scrolled")
         assertClean(app, "launch problem AX5")
 
-        let standard = a11yLaunch(["-HQA11yLaunchProblem", "YES"], size: .large, dark: true)
+        let standard = a11yLaunch(["-InkBotA11yLaunchProblem", "YES"], size: .large, dark: true)
         let button = standard.buttons["Try Again"]
         XCTAssertTrue(button.waitForExistence(timeout: 30))
         XCTAssertTrue(button.isHittable, "at the standard size it fits without scrolling")
@@ -208,7 +208,7 @@ final class A11yEndToEndTests: XCTestCase {
     // MARK: D1 / A2 — lists (demo data, no gateway)
 
     @MainActor func testD1_demoListsLabelsTraitsAndAudit() throws {
-        let app = a11yLaunch(["-HQDemoLists"])
+        let app = a11yLaunch(["-InkBotDemoLists"])
         let bots = app.tabBars.buttons["Bots"]
         XCTAssertTrue(bots.waitForExistence(timeout: 30))
         XCTAssertTrue(bots.isSelected, "the chosen tab carries the selected trait")
@@ -233,7 +233,7 @@ final class A11yEndToEndTests: XCTestCase {
 
     @MainActor func testA2_demoListsFollowTheTextSize() throws {
         func rowHeight(_ size: A11ySize, dark: Bool, name: String) -> CGFloat {
-            let app = a11yLaunch(["-HQDemoLists", "-HQDemoTab", "1"], size: size, dark: dark)
+            let app = a11yLaunch(["-InkBotDemoLists", "-InkBotDemoTab", "1"], size: size, dark: dark)
             let list = app.collectionViews["sessions.list"]
             XCTAssertTrue(list.waitForExistence(timeout: 30))
             let row = list.cells.element(boundBy: 0)
@@ -263,11 +263,11 @@ final class A11yEndToEndTests: XCTestCase {
 
     /// Rendered facts, not the launch flags read back: the font the lowest visible message is really drawn with, its
     /// natural width, and the bubbles' edges. Bold Text here is the DEBUG switch (the simulator's command line cannot
-    /// set the real one); the real setting is covered by `HQAccessibility.stepsDrawnWeights` and its unit test.
+    /// set the real one); the real setting is covered by `InkBotAccessibility.stepsDrawnWeights` and its unit test.
     /// Reduce Transparency is NOT asserted: at rest the chat's bars are the system's glass, which only the real
     /// setting changes.
     @MainActor func testC3_chatBoldTextAndContrast() throws {
-        let plain = a11yLaunch(["-HQDemoChat", "40", "-HQDemoAutoOpen"])
+        let plain = a11yLaunch(["-InkBotDemoChat", "40", "-InkBotDemoAutoOpen"])
         XCTAssertTrue(plain.textViews["composer.text"].waitForExistence(timeout: 40) || plain.otherElements["chat.title"].waitForExistence(timeout: 5))
         XCTAssertTrue(a11yWait(10) { (Int(self.a11yAudit(plain).settings["bubbles"] ?? "0") ?? 0) > 0 }, "bubbles are on screen")
         var report = a11yAudit(plain)
@@ -279,7 +279,7 @@ final class A11yEndToEndTests: XCTestCase {
         a11yShot(plain, "chat-plain-light")
         assertClean(plain, "chat (demo)")
 
-        let bold = a11yLaunch(["-HQDemoChat", "40", "-HQDemoAutoOpen"], overrides: [.boldText, .contrast, .buttonShapes])
+        let bold = a11yLaunch(["-InkBotDemoChat", "40", "-InkBotDemoAutoOpen"], overrides: [.boldText, .contrast, .buttonShapes])
         XCTAssertTrue(bold.textViews["composer.text"].waitForExistence(timeout: 40) || bold.otherElements["chat.title"].waitForExistence(timeout: 5))
         XCTAssertTrue(a11yWait(10) { (Int(self.a11yAudit(bold).settings["bubbles"] ?? "0") ?? 0) > 0 }, "bubbles are on screen")
         report = a11yAudit(bold)
@@ -295,7 +295,7 @@ final class A11yEndToEndTests: XCTestCase {
     }
 
     @MainActor func testC3b_chatAtAX5DarkWithEverythingOn() throws {
-        let app = a11yLaunch(["-HQDemoChat", "40", "-HQDemoAutoOpen"], size: .ax5, overrides: Set(A11yOverride.allCases), dark: true)
+        let app = a11yLaunch(["-InkBotDemoChat", "40", "-InkBotDemoAutoOpen"], size: .ax5, overrides: Set(A11yOverride.allCases), dark: true)
         XCTAssertTrue(app.textViews["composer.text"].waitForExistence(timeout: 40) || app.otherElements["chat.title"].waitForExistence(timeout: 5))
         XCTAssertTrue(a11yWait(10) { (Int(self.a11yAudit(app).settings["bubbles"] ?? "0") ?? 0) > 0 }, "bubbles are on screen")
         let report = a11yAudit(app)
@@ -319,7 +319,7 @@ final class A11yEndToEndTests: XCTestCase {
         guard ProcessInfo.processInfo.environment["HQN_A11Y_REAL"] == "1" else {
             throw XCTSkip("Run HQN_A11Y_REAL=1 scripts/e2e-a11y.sh: it switches the simulator's own settings on first.")
         }
-        let app = a11yLaunch(["-HQDemoChat", "40", "-HQDemoAutoOpen"])
+        let app = a11yLaunch(["-InkBotDemoChat", "40", "-InkBotDemoAutoOpen"])
         XCTAssertTrue(app.textViews["composer.text"].waitForExistence(timeout: 40) || app.otherElements["chat.title"].waitForExistence(timeout: 5))
         XCTAssertTrue(a11yWait(10) { (Int(self.a11yAudit(app).settings["bubbles"] ?? "0") ?? 0) > 0 }, "bubbles are on screen")
         let settings = a11yAudit(app).settings
@@ -334,7 +334,7 @@ final class A11yEndToEndTests: XCTestCase {
         XCTAssertLessThan(weight, 0.36, "but only one step (semibold at most), not doubled: system-bold=\(settings["systemBoldsFonts"] ?? "?") app-step=\(settings["chatBold"] ?? "?")")
         if settings["systemBoldsFonts"] == "1" { XCTAssertEqual(settings["chatBold"], "0", "the app does not step the weights when the system already has") }
         assertClean(app, "chat (real settings)")
-        let dark = a11yLaunch(["-HQDemoChat", "40", "-HQDemoAutoOpen"], size: .ax3, dark: true)
+        let dark = a11yLaunch(["-InkBotDemoChat", "40", "-InkBotDemoAutoOpen"], size: .ax3, dark: true)
         XCTAssertTrue(dark.textViews["composer.text"].waitForExistence(timeout: 40) || dark.otherElements["chat.title"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 2)
         a11yShot(dark, "chat-real-settings-ax3-dark")
@@ -344,7 +344,7 @@ final class A11yEndToEndTests: XCTestCase {
 
     @MainActor func testE1_jumpLandsAtOnceUnderReduceMotion() throws {
         func run(reduced: Bool) -> TimeInterval {
-            let app = a11yLaunch(["-HQDemoChat", "400", "-HQDemoAutoOpen"], overrides: reduced ? [.reduceMotion] : [])
+            let app = a11yLaunch(["-InkBotDemoChat", "400", "-InkBotDemoAutoOpen"], overrides: reduced ? [.reduceMotion] : [])
             let composer = app.textViews["composer.text"]
             XCTAssertTrue(composer.waitForExistence(timeout: 40))
             let report = a11yAudit(app)
@@ -378,7 +378,7 @@ final class A11yEndToEndTests: XCTestCase {
 
     @MainActor private func tour(size: A11ySize, dark: Bool, overrides: Set<A11yOverride>, tag: String) throws {
         let gateway = try A11yGateway.load("HQN_A11Y_SETTINGS")
-        let app = a11yLaunch(["-HQDebugResetAccounts", "YES"], size: size, overrides: overrides, dark: dark)
+        let app = a11yLaunch(["-InkBotDebugResetAccounts", "YES"], size: size, overrides: overrides, dark: dark)
         a11ySignIn(app, gateway)
         let bots = app.tabBars.buttons["Bots"]
         XCTAssertTrue(bots.waitForExistence(timeout: 40), "signed in")
@@ -434,7 +434,7 @@ final class A11yEndToEndTests: XCTestCase {
 
     @MainActor private func pagesTour(size: A11ySize, dark: Bool, overrides: Set<A11yOverride>, tag: String) throws {
         let gateway = try A11yGateway.load("HQN_A11Y_PAGES")
-        let app = a11yLaunch(["-HQDebugResetAccounts", "YES"], size: size, overrides: overrides, dark: dark)
+        let app = a11yLaunch(["-InkBotDebugResetAccounts", "YES"], size: size, overrides: overrides, dark: dark)
         a11ySignIn(app, gateway)
         let bots = app.tabBars.buttons["Bots"]
         XCTAssertTrue(bots.waitForExistence(timeout: 40), "signed in")

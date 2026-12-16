@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [threads] §9: typed words a bot's own chat cannot take now go on in a thread instead of coming back.
 @Suite("Threads: a busy chat's words go on in a thread (3x-threads §9)", .serialized)

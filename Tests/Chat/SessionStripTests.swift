@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // [session-strip] Which of a bot's chats the strip under a chat's bar shows, in what order, and what each pill says.
 
@@ -10,7 +10,7 @@ struct SessionStripTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     func bot(working: Bool = false, unread: Bool = false, canonical: String? = "bc") -> Bot {
-        Bot(id: "hermes-hq", name: "Hermes HQ", role: nil, preview: nil, lastActive: now, isWorking: working, unread: unread,
+        Bot(id: "hermes-hq", name: "InkBot", role: nil, preview: nil, lastActive: now, isWorking: working, unread: unread,
             pinned: false, pinOrder: nil, sectionName: nil, hidden: false, canonicalSessionId: canonical, head: nil)
     }
 
@@ -32,7 +32,7 @@ struct SessionStripTests {
     func order() {
         let shown = entries([chat("old", ago: 3600), chat("new", ago: 60), chat("mid", ago: 600)], current: "mid")
         #expect(shown.map(\.id) == ["bc", "new", "mid", "old"])
-        #expect(shown[0].isBotChat && shown[0].title == "Hermes HQ")
+        #expect(shown[0].isBotChat && shown[0].title == "InkBot")
         #expect(shown.filter(\.current).map(\.id) == ["mid"])
     }
 
@@ -175,7 +175,7 @@ struct SessionStripTests {
 
     @Test("The Mac strip draws whenever the bot has other chats or live tabs, or on a child session so Bot Chat stays reachable")
     func macDrawsStripRules() {
-        let botEntry = SessionStripEntry(id: "bc", title: "Hermes HQ", isBotChat: true, working: false, unread: false, current: true)
+        let botEntry = SessionStripEntry(id: "bc", title: "InkBot", isBotChat: true, working: false, unread: false, current: true)
         let session = SessionStripEntry(id: "a", title: "Chat a", isBotChat: false, working: false, unread: false, current: false)
         #expect(!SessionStripRules.macDrawsStrip(bot: botEntry, sessions: [], otherCount: 0, onBotChat: true))
         #expect(SessionStripRules.macDrawsStrip(bot: botEntry, sessions: [], otherCount: 2, onBotChat: true))
@@ -386,16 +386,16 @@ struct SessionStripTests {
         }
 
         let defaults = UserDefaults.standard
-        let priorPanes = defaults.object(forKey: "HQMacInspectorOpenPanes")
-        let priorTab = defaults.object(forKey: "HQMacInspectorTab")
-        let priorShown = defaults.object(forKey: "HQMacInspectorShown")
+        let priorPanes = defaults.object(forKey: "InkBotMacInspectorOpenPanes")
+        let priorTab = defaults.object(forKey: "InkBotMacInspectorTab")
+        let priorShown = defaults.object(forKey: "InkBotMacInspectorShown")
         defer {
-            if let priorPanes { defaults.set(priorPanes, forKey: "HQMacInspectorOpenPanes") } else { defaults.removeObject(forKey: "HQMacInspectorOpenPanes") }
-            if let priorTab { defaults.set(priorTab, forKey: "HQMacInspectorTab") } else { defaults.removeObject(forKey: "HQMacInspectorTab") }
-            if let priorShown { defaults.set(priorShown, forKey: "HQMacInspectorShown") } else { defaults.removeObject(forKey: "HQMacInspectorShown") }
+            if let priorPanes { defaults.set(priorPanes, forKey: "InkBotMacInspectorOpenPanes") } else { defaults.removeObject(forKey: "InkBotMacInspectorOpenPanes") }
+            if let priorTab { defaults.set(priorTab, forKey: "InkBotMacInspectorTab") } else { defaults.removeObject(forKey: "InkBotMacInspectorTab") }
+            if let priorShown { defaults.set(priorShown, forKey: "InkBotMacInspectorShown") } else { defaults.removeObject(forKey: "InkBotMacInspectorShown") }
         }
         defaults.set([MacInspector.Tab.steps.rawValue, MacInspector.Tab.files.rawValue, MacInspector.Tab.info.rawValue, MacInspector.Tab.chats.rawValue],
-                     forKey: "HQMacInspectorOpenPanes")
+                     forKey: "InkBotMacInspectorOpenPanes")
 
         let inspector = MacInspector()
         inspector.loadViewIfNeeded()

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [macpass-popups] Show Details is offered only when it shows more than the alert's own sentence.
 @Suite struct FailureDetailsTests {

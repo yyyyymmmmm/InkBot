@@ -1,4 +1,4 @@
-// [perf] DEBUG audit: `-HQDebugAnimationWatch YES` walks every window's layers every 3 s and appends each layer that is
+// [perf] DEBUG audit: `-InkBotDebugAnimationWatch YES` walks every window's layers every 3 s and appends each layer that is
 // animating to <tmp>/animation-watch.jsonl (one JSON object per sweep): its view's class, accessibility identifier,
 // view chain and animation keys. For a UI test that keeps logging "App animations complete notification not
 // received": the layer that shows up in sweep after sweep is the one that never stops.
@@ -11,7 +11,7 @@ import UIKit
     static var url: URL { FileManager.default.temporaryDirectory.appendingPathComponent("animation-watch.jsonl") }
 
     static func start() {
-        guard UserDefaults.standard.bool(forKey: "HQDebugAnimationWatch"), timer == nil else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugAnimationWatch"), timer == nil else { return }
         try? FileManager.default.removeItem(at: url)
         FileManager.default.createFile(atPath: url.path, contents: nil)
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in MainActor.assumeIsolated { sweep() } }

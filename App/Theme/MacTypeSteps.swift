@@ -1,5 +1,5 @@
 // The Mac snaps text styles to whole screen points after the look and UI Scale are applied.
-// Only Debug builds can opt out with -HQTypeSteps off. A screen point is a window point with the
+// Only Debug builds can opt out with -InkBotTypeSteps off. A screen point is a window point with the
 // Mac idiom and 1 / 0.77 window points with the older iPad idiom.
 
 import UIKit
@@ -9,12 +9,12 @@ nonisolated enum MacTypeSteps {
     /// at 100 %.
     static let catalyst: CGFloat = ThemeState.macIdiom ? 1 : 0.77
 
-    /// Whole-point type snapping is active on Mac Catalyst by default (`-HQTypeSteps off` disables it in Debug).
+    /// Whole-point type snapping is active on Mac Catalyst by default (`-InkBotTypeSteps off` disables it in Debug).
     static let on: Bool = {
         #if targetEnvironment(macCatalyst)
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
-        if let at = arguments.firstIndex(of: "-HQTypeSteps"), at + 1 < arguments.count {
+        if let at = arguments.firstIndex(of: "-InkBotTypeSteps"), at + 1 < arguments.count {
             return arguments[at + 1] != "off"
         }
         #endif
@@ -61,7 +61,7 @@ nonisolated enum MacTypeSteps {
         return points / catalyst
     }
 
-    /// A font made elsewhere in HQFont, on a whole point.
+    /// A font made elsewhere in InkBotFont, on a whole point.
     static func font(_ font: UIFont) -> UIFont {
         guard on else { return font }
         let size = whole(font.pointSize)

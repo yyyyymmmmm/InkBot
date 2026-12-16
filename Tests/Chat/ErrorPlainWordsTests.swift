@@ -1,7 +1,7 @@
 // [error-words] Owner 2026-11-10 (design pick 7): Error Details says what happened in plain words.
 
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ErrorPlainWordsTests {
     @Test func theWordsFollowWhatTheErrorSays() {

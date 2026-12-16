@@ -10,7 +10,7 @@
 //   * `preview.read {start, count}` reads visible page text in Hermes Desktop's windowed JSON shape.
 //   * `preview.act {action, ref, selector, text, ...}` drives and annotates the page (`drive_preview` /
 //     `annotate_preview`) with live visual highlight cues so you watch Hermes work alongside you.
-// - When a bot also runs its own Chromium via Watch Browser (`hermes-hq-browser`), a quick button lets you jump straight
+// - When a bot also runs its own Chromium via Watch Browser (`inkbot-browser`), a quick button lets you jump straight
 //   into that live Chromium stream.
 
 import SwiftUI
@@ -563,9 +563,9 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
     }
     private static var chromeLine: UIColor {
         #if targetEnvironment(macCatalyst)
-        HQPalette.paneLine
+        InkBotPalette.paneLine
         #else
-        HQPalette.separator
+        InkBotPalette.separator
         #endif
     }
 
@@ -631,20 +631,20 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
 
     private let navBar = UIView()
     private let navStack = UIStackView()
-    private let backButton = UIButton(type: .system).hqPad()
-    private let forwardButton = UIButton(type: .system).hqPad()
-    private let reloadButton = UIButton(type: .system).hqPad()
+    private let backButton = UIButton(type: .system).inkBotPad()
+    private let forwardButton = UIButton(type: .system).inkBotPad()
+    private let reloadButton = UIButton(type: .system).inkBotPad()
     private let addressField = BrowserAddressField()
-    private let vaultButton = UIButton(type: .system).hqPad()
-    private let askBotButton = UIButton(type: .system).hqPad()
-    private let watchChromeButton = UIButton(type: .system).hqPad()
-    private let moreButton = UIButton(type: .system).hqPad()
+    private let vaultButton = UIButton(type: .system).inkBotPad()
+    private let askBotButton = UIButton(type: .system).inkBotPad()
+    private let watchChromeButton = UIButton(type: .system).inkBotPad()
+    private let moreButton = UIButton(type: .system).inkBotPad()
     private let navDivider = UIView()
 
     private let agentBanner = UIView()
     private let agentDot = UIView()
     private let agentLabel = UILabel()
-    private let agentClearButton = UIButton(type: .system).hqPad()
+    private let agentClearButton = UIButton(type: .system).inkBotPad()
     private var agentBannerHeight: NSLayoutConstraint!
     private var agentBannerTimer: Timer?
     private var hasPinnedMarks = false
@@ -1126,7 +1126,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.page
+        view.backgroundColor = InkBotPalette.page
         view.accessibilityIdentifier = "preview-tab.root"
         navigationItem.largeTitleDisplayMode = .never
 
@@ -1145,7 +1145,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
             tabStripDivider.topAnchor.constraint(equalTo: tabStripScroll.bottomAnchor),
             tabStripDivider.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tabStripDivider.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            tabStripDivider.heightAnchor.constraint(equalToConstant: HQShape.hairline),
+            tabStripDivider.heightAnchor.constraint(equalToConstant: InkBotShape.hairline),
 
             navBar.topAnchor.constraint(equalTo: tabStripDivider.bottomAnchor),
             navBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -1154,7 +1154,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
             navDivider.topAnchor.constraint(equalTo: navBar.bottomAnchor),
             navDivider.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             navDivider.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            navDivider.heightAnchor.constraint(equalToConstant: HQShape.hairline),
+            navDivider.heightAnchor.constraint(equalToConstant: InkBotShape.hairline),
 
             agentBanner.topAnchor.constraint(equalTo: navDivider.bottomAnchor),
             agentBanner.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -1196,7 +1196,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
         tabStripScroll.translatesAutoresizingMaskIntoConstraints = false
         tabStripScroll.showsHorizontalScrollIndicator = false
         tabStripScroll.alwaysBounceHorizontal = false
-        tabStripScroll.backgroundColor = HQPalette.groupedPage
+        tabStripScroll.backgroundColor = InkBotPalette.groupedPage
 
         tabStripStack.axis = .horizontal
         tabStripStack.alignment = .center
@@ -1219,7 +1219,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
 
     private func buildNavBar() {
         navBar.translatesAutoresizingMaskIntoConstraints = false
-        navBar.backgroundColor = HQPalette.groupedPage
+        navBar.backgroundColor = InkBotPalette.groupedPage
         navDivider.translatesAutoresizingMaskIntoConstraints = false
         navDivider.backgroundColor = Self.chromeLine
 
@@ -1245,10 +1245,10 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
 
         addressField.translatesAutoresizingMaskIntoConstraints = false
         addressField.delegate = self
-        addressField.backgroundColor = HQPalette.fill3
+        addressField.backgroundColor = InkBotPalette.fill3
         addressField.layer.cornerRadius = dp(8)
         addressField.layer.cornerCurve = .continuous
-        addressField.font = HQFont.preferred(.footnote)
+        addressField.font = InkBotFont.preferred(.footnote)
         addressField.adjustsFontForContentSizeCategory = true
         addressField.textAlignment = .left
         addressField.keyboardType = .URL
@@ -1266,7 +1266,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
         vaultButton.translatesAutoresizingMaskIntoConstraints = false
         var vaultConfig = UIButton.Configuration.plain()
         vaultConfig.image = UIImage(systemName: "key.fill", withConfiguration: Self.toolGlyph(.medium))
-        vaultConfig.baseForegroundColor = HQPalette.label2
+        vaultConfig.baseForegroundColor = InkBotPalette.label2
         vaultConfig.contentInsets = DeviceWord.isMac ? .zero : NSDirectionalEdgeInsets(top: dp(6), leading: dp(6), bottom: dp(6), trailing: dp(6))
         vaultButton.configuration = vaultConfig
         Self.macTarget(vaultButton)
@@ -1288,7 +1288,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
         moreButton.translatesAutoresizingMaskIntoConstraints = false
         var moreConfig = UIButton.Configuration.plain()
         moreConfig.image = UIImage(systemName: "ellipsis", withConfiguration: Self.toolGlyph(.semibold))
-        moreConfig.baseForegroundColor = HQPalette.label2
+        moreConfig.baseForegroundColor = InkBotPalette.label2
         moreConfig.contentInsets = DeviceWord.isMac ? .zero : NSDirectionalEdgeInsets(top: dp(6), leading: dp(6), bottom: dp(6), trailing: dp(6))
         moreButton.configuration = moreConfig
         Self.macTarget(moreButton)
@@ -1333,7 +1333,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
         button.translatesAutoresizingMaskIntoConstraints = false
         var config = UIButton.Configuration.plain()
         config.image = UIImage(systemName: symbol, withConfiguration: Self.toolGlyph(.medium))
-        config.baseForegroundColor = HQPalette.label2
+        config.baseForegroundColor = InkBotPalette.label2
         config.contentInsets = DeviceWord.isMac ? .zero : NSDirectionalEdgeInsets(top: dp(6), leading: dp(6), bottom: dp(6), trailing: dp(6))
         button.configuration = config
         Self.macTarget(button)
@@ -1356,8 +1356,8 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
         agentDot.layer.cornerRadius = dp(4)
 
         agentLabel.translatesAutoresizingMaskIntoConstraints = false
-        agentLabel.font = HQFont.preferred(.caption1).pagesWeight(.semibold)
-        agentLabel.textColor = HQPalette.label
+        agentLabel.font = InkBotFont.preferred(.caption1).pagesWeight(.semibold)
+        agentLabel.textColor = InkBotPalette.label
         agentLabel.lineBreakMode = .byTruncatingTail
         agentLabel.accessibilityIdentifier = "preview-tab.agent-status"
 
@@ -1367,7 +1367,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
         clearConfig.contentInsets = NSDirectionalEdgeInsets(top: dp(2), leading: dp(6), bottom: dp(2), trailing: dp(6))
         clearConfig.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
             var out = attrs
-            out.font = HQFont.preferred(.caption1).pagesWeight(.semibold)
+            out.font = InkBotFont.preferred(.caption1).pagesWeight(.semibold)
             return out
         }
         agentClearButton.configuration = clearConfig
@@ -1396,7 +1396,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
 
     private func buildWebArea() {
         webContainer.translatesAutoresizingMaskIntoConstraints = false
-        webContainer.backgroundColor = HQPalette.page
+        webContainer.backgroundColor = InkBotPalette.page
         view.addSubview(webContainer)
 
         progress.translatesAutoresizingMaskIntoConstraints = false
@@ -1407,22 +1407,22 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
 
     private func buildStartPage() {
         startPage.translatesAutoresizingMaskIntoConstraints = false
-        startPage.backgroundColor = HQPalette.page
+        startPage.backgroundColor = InkBotPalette.page
         webContainer.addSubview(startPage)
 
         let icon = UIImageView(image: UIImage(systemName: "globe", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(34), weight: .light)))
-        icon.tintColor = HQPalette.label2
+        icon.tintColor = InkBotPalette.label2
 
         let heading = UILabel()
         heading.text = String(localized: "Browser")
-        heading.font = HQFont.preferred(.title3).pagesWeight(.semibold)
-        heading.textColor = HQPalette.label
+        heading.font = InkBotFont.preferred(.title3).pagesWeight(.semibold)
+        heading.textColor = InkBotPalette.label
         heading.textAlignment = .center
 
         let subtitle = UILabel()
         subtitle.text = String(localized: "Browse right beside your chat. Your sign-ins stay saved, and \(botName) can read, click, type, and highlight elements on this page with you.")
-        subtitle.font = HQFont.preferred(.subheadline)
-        subtitle.textColor = HQPalette.label2
+        subtitle.font = InkBotFont.preferred(.subheadline)
+        subtitle.textColor = InkBotPalette.label2
         subtitle.textAlignment = .center
         subtitle.numberOfLines = 0
 
@@ -1443,13 +1443,13 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
             cfg.contentInsets = NSDirectionalEdgeInsets(top: dp(6), leading: dp(12), bottom: dp(6), trailing: dp(12))
             cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
                 var out = attrs
-                out.font = HQFont.preferred(.footnote).pagesWeight(.medium)
+                out.font = InkBotFont.preferred(.footnote).pagesWeight(.medium)
                 return out
             }
             let btn = UIButton(configuration: cfg, primaryAction: UIAction { [weak self] _ in
                 guard let url = URL(string: urlStr) else { return }
                 self?.navigateActiveTab(to: url)
-            }).hqPad()
+            }).inkBotPad()
             pills.addArrangedSubview(btn)
         }
 
@@ -1471,21 +1471,21 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
 
     private func buildErrorPage() {
         errorPage.translatesAutoresizingMaskIntoConstraints = false
-        errorPage.backgroundColor = HQPalette.page
+        errorPage.backgroundColor = InkBotPalette.page
         errorPage.isHidden = true
         webContainer.addSubview(errorPage)
 
         let icon = UIImageView(image: UIImage(systemName: "wifi.exclamationmark",
                                               withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(32), weight: .light)))
-        icon.tintColor = HQPalette.label2
+        icon.tintColor = InkBotPalette.label2
 
-        errorTitle.font = HQFont.preferred(.headline)
-        errorTitle.textColor = HQPalette.label
+        errorTitle.font = InkBotFont.preferred(.headline)
+        errorTitle.textColor = InkBotPalette.label
         errorTitle.textAlignment = .center
         errorTitle.numberOfLines = 0
 
-        errorBody.font = HQFont.preferred(.subheadline)
-        errorBody.textColor = HQPalette.label2
+        errorBody.font = InkBotFont.preferred(.subheadline)
+        errorBody.textColor = InkBotPalette.label2
         errorBody.textAlignment = .center
         errorBody.numberOfLines = 0
 
@@ -1497,7 +1497,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
             tab.loadError = nil
             if let url = tab.currentURL { self.load(url, in: tab) } else { tab.webView?.reload() }
             self.syncChrome()
-        }).hqPad()
+        }).inkBotPad()
 
         let stack = UIStackView(arrangedSubviews: [icon, errorTitle, errorBody, retryBtn])
         stack.axis = .vertical
@@ -1619,14 +1619,14 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
     }
 
     private func applyTheme() {
-        view.backgroundColor = HQPalette.page
-        tabStripScroll.backgroundColor = HQPalette.groupedPage
-        navBar.backgroundColor = HQPalette.groupedPage
+        view.backgroundColor = InkBotPalette.page
+        tabStripScroll.backgroundColor = InkBotPalette.groupedPage
+        navBar.backgroundColor = InkBotPalette.groupedPage
         tabStripDivider.backgroundColor = Self.chromeLine
         navDivider.backgroundColor = Self.chromeLine
-        webContainer.backgroundColor = HQPalette.page
-        startPage.backgroundColor = HQPalette.page
-        errorPage.backgroundColor = HQPalette.page
+        webContainer.backgroundColor = InkBotPalette.page
+        startPage.backgroundColor = InkBotPalette.page
+        errorPage.backgroundColor = InkBotPalette.page
         rebuildTabStrip()
     }
 
@@ -1650,30 +1650,30 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
             pill.translatesAutoresizingMaskIntoConstraints = false
             pill.layer.cornerRadius = dp(8)
             pill.layer.cornerCurve = .continuous
-            pill.backgroundColor = active ? HQPalette.card : .clear
-            pill.layer.borderWidth = active ? HQShape.hairline : 0
+            pill.backgroundColor = active ? InkBotPalette.card : .clear
+            pill.layer.borderWidth = active ? InkBotShape.hairline : 0
             pill.layer.borderColor = Self.chromeLine.cgColor
 
-            let titleBtn = UIButton(type: .system).hqPad()
+            let titleBtn = UIButton(type: .system).inkBotPad()
             var cfg = UIButton.Configuration.plain()
             cfg.title = tab.displayTitle
             if tab.pin != nil { cfg.image = UIImage(systemName: "pin.fill"); cfg.imagePadding = dp(4) }
-            cfg.baseForegroundColor = active ? HQPalette.label : HQPalette.label2
+            cfg.baseForegroundColor = active ? InkBotPalette.label : InkBotPalette.label2
             cfg.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(8), bottom: dp(4), trailing: dp(2))
             cfg.titleLineBreakMode = .byTruncatingTail
             cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
                 var out = attrs
-                out.font = HQFont.preferred(.caption1).pagesWeight(active ? .semibold : .regular)
+                out.font = InkBotFont.preferred(.caption1).pagesWeight(active ? .semibold : .regular)
                 return out
             }
             titleBtn.configuration = cfg
             titleBtn.translatesAutoresizingMaskIntoConstraints = false
             titleBtn.addAction(UIAction { [weak self] _ in self?.selectTab(at: idx) }, for: .primaryActionTriggered)
 
-            let closeBtn = UIButton(type: .system).hqPad()
+            let closeBtn = UIButton(type: .system).inkBotPad()
             var xCfg = UIButton.Configuration.plain()
             xCfg.image = UIImage(systemName: "xmark", withConfiguration: DeviceWord.isMac ? MacGlyph.close() : UIImage.SymbolConfiguration(pointSize: MacIdiom.half(9), weight: .bold))
-            xCfg.baseForegroundColor = HQPalette.label2
+            xCfg.baseForegroundColor = InkBotPalette.label2
             xCfg.contentInsets = DeviceWord.isMac ? .zero : NSDirectionalEdgeInsets(top: dp(4), leading: dp(4), bottom: dp(4), trailing: dp(6))
             closeBtn.configuration = xCfg
             closeBtn.translatesAutoresizingMaskIntoConstraints = false
@@ -1703,10 +1703,10 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
             tabStripStack.addArrangedSubview(pill)
         }
 
-        let plusBtn = UIButton(type: .system).hqPad()
+        let plusBtn = UIButton(type: .system).inkBotPad()
         var pCfg = UIButton.Configuration.plain()
         pCfg.image = UIImage(systemName: "plus", withConfiguration: DeviceWord.isMac ? MacGlyph.accessory() : UIImage.SymbolConfiguration(pointSize: MacIdiom.half(11), weight: .semibold))
-        pCfg.baseForegroundColor = HQPalette.label2
+        pCfg.baseForegroundColor = InkBotPalette.label2
         pCfg.contentInsets = DeviceWord.isMac ? .zero : NSDirectionalEdgeInsets(top: dp(4), leading: dp(6), bottom: dp(4), trailing: dp(6))
         plusBtn.configuration = pCfg
         Self.macTarget(plusBtn)
@@ -1747,17 +1747,17 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
         reloadButton.isEnabled = url != nil
 
         askBotButton.isEnabled = url != nil
-        askBotButton.configuration?.baseForegroundColor = url != nil ? ChatPalette.tint : HQPalette.label2
+        askBotButton.configuration?.baseForegroundColor = url != nil ? ChatPalette.tint : InkBotPalette.label2
 
         let hasOrigin = tab?.isLiveForVault == true && url.flatMap(PreviewVaultOrigin.origin(of:)) != nil
         let hasVault = vaultService != nil || onOpenPasswordsSettings != nil
         vaultButton.isHidden = !hasVault
         vaultButton.isEnabled = hasOrigin
-        vaultButton.configuration?.baseForegroundColor = hasOrigin ? HQPalette.label : HQPalette.label2
+        vaultButton.configuration?.baseForegroundColor = hasOrigin ? InkBotPalette.label : InkBotPalette.label2
 
         watchChromeButton.isHidden = onOpenWatchBrowser == nil
         let liveChrome = watchBrowserLiveCheck?() ?? false
-        watchChromeButton.configuration?.baseForegroundColor = liveChrome ? .systemGreen : HQPalette.label2
+        watchChromeButton.configuration?.baseForegroundColor = liveChrome ? .systemGreen : InkBotPalette.label2
         watchChromeButton.toolTip = liveChrome ? String(localized: "\(botName)’s Chromium is live — click to watch") : String(localized: "Watch \(botName)’s Chromium")
 
         if !editingAddress {
@@ -1786,7 +1786,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
 
     private func showProgress(_ value: Double, loading: Bool) {
         progress.setProgress(Float(value), animated: loading)
-        HQMotion.animate(loading ? 0 : 0.25, changes: { self.progress.alpha = loading ? 1 : 0 })
+        InkBotMotion.animate(loading ? 0 : 0.25, changes: { self.progress.alpha = loading ? 1 : 0 })
     }
 
     private func showChromeNotice(_ message: String, below anchor: UIView) {
@@ -1796,16 +1796,16 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
         config.titleLineBreakMode = .byWordWrapping
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var attributes = attributes
-            attributes.font = HQFont.preferred(.caption1)
+            attributes.font = InkBotFont.preferred(.caption1)
             return attributes
         }
-        config.baseForegroundColor = HQPalette.label
-        config.background.backgroundColor = HQPalette.card
+        config.baseForegroundColor = InkBotPalette.label
+        config.background.backgroundColor = InkBotPalette.card
         config.background.strokeColor = Self.chromeLine
-        config.background.strokeWidth = HQShape.hairline
+        config.background.strokeWidth = InkBotShape.hairline
         config.cornerStyle = .medium
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(6), leading: dp(10), bottom: dp(6), trailing: dp(10))
-        let notice = UIButton(configuration: config).hqPad()
+        let notice = UIButton(configuration: config).inkBotPad()
         notice.accessibilityTraits = .staticText
         notice.isUserInteractionEnabled = false
         notice.translatesAutoresizingMaskIntoConstraints = false
@@ -1819,7 +1819,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
             notice.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -dp(4)),
         ])
         chromeNotice = notice
-        HQAnnounce.say(message)
+        InkBotAnnounce.say(message)
         DispatchQueue.main.asyncAfter(deadline: .now() + (anchor === addressField ? 4 : 2)) { [weak notice] in
             notice?.removeFromSuperview()
         }
@@ -1848,13 +1848,13 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
         agentLabel.text = text
         agentClearButton.isHidden = !hasPinnedMarks
         agentBannerHeight.constant = 28
-        HQMotion.animate(0.18, changes: { self.view.layoutIfNeeded() })
+        InkBotMotion.animate(0.18, changes: { self.view.layoutIfNeeded() })
         guard !sticky && !hasPinnedMarks else { return }
         agentBannerTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: false) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, !self.hasPinnedMarks else { return }
                 self.agentBannerHeight.constant = 0
-                HQMotion.animate(0.2, changes: { self.view.layoutIfNeeded() })
+                InkBotMotion.animate(0.2, changes: { self.view.layoutIfNeeded() })
             }
         }
     }
@@ -2013,7 +2013,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
                 box.vc?.dismiss(animated: true)
             }
         )
-        let host = UIHostingController(rootView: HQScaledRoot(view))
+        let host = UIHostingController(rootView: InkBotScaledRoot(view))
         host.title = String(localized: "Move from 1Password")
         let nav = UINavigationController(rootViewController: host)
         host.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak nav] _ in
@@ -2317,7 +2317,7 @@ final class PreviewTabController: UIViewController, WKNavigationDelegate, WKUIDe
         guard navigationType == .linkActivated, isMainFrame,
               let scheme = url.scheme?.lowercased(),
               allowedExternalSchemes.contains(scheme) else { return false }
-        let blocked: Set<String> = [AppIdentity.current.urlScheme.lowercased(), "hermes", "hermeshq-native", "file", "javascript", "shortcuts"]
+        let blocked: Set<String> = [AppIdentity.current.urlScheme.lowercased(), "hermes", "file", "javascript", "shortcuts"]
         return !blocked.contains(scheme)
     }
 

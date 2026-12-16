@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Bot unread dots: device-local baselines and markers (spec 02 §6.6–6.7).
 @Suite struct RosterUnreadTests {

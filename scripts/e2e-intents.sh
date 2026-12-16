@@ -13,8 +13,8 @@
 #   hook; the Home Screen's menu and the Shortcuts app are the system's, so after the runs the simulator itself is set
 #   to dark (xcrun simctl ui … appearance), the three tests that show them run once more, and it is set back to light
 #   (HQN_INTENTS_NO_DARK_PASS=1 skips that; it is also skipped with HQN_INTENTS_ONLY; HQN_INTENTS_DARK_ONLY=1 runs
-#   that dark pass alone, on the app as it is installed). HQ_IDENTITY=original runs the shipping identity (scheme
-#   "hermes", name "InkBot"). DerivedData: ${HQN_DD:-build/dd}. Stops the fixtures it started, and only those.
+#   that dark pass alone, on the app as it is installed). DerivedData: ${HQN_DD:-build/dd}. Stops the fixtures
+#   it started, and only those.
 #   Use your own simulator, never one signed in to a real gateway.
 #   Logs: build/last-e2e-intents-<run>.log, build/last-e2e-intents-dark.log, build/fixtures/intents-<port>.log,
 #   build/fixtures/intents-pages-<port>.log.
@@ -35,11 +35,7 @@ for p in $PORT $PAGES_PORT; do
 done
 [[ $PORT != $PAGES_PORT ]] || { echo "the two fixtures need two ports"; exit 1; }
 
-if [[ ${HQ_IDENTITY:-native} == original ]]; then
-  export HQ_ORIGINAL=YES; BUNDLE=com.charlesmcdowell.dispatch; URL_SCHEME=hermes; APP_NAME="InkBot"
-else
-  unset HQ_ORIGINAL; BUNDLE=com.charlesmcdowell.hermeshq.native; URL_SCHEME=hermeshq-native; APP_NAME="InkBot"
-fi
+BUNDLE=com.inkbot.app; URL_SCHEME=inkbot; APP_NAME="InkBot"
 
 CRED=$FIX/intents-e2e.json
 PAGES_CRED=$FIX/intents-pages-e2e.json
@@ -67,9 +63,9 @@ echo "intents fixture on 127.0.0.1:$PORT (pid $FIXTURE_PID); pages fixture on 12
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
 if [[ -n "$HQN_INTENTS_ONLY" ]]; then
-  for t in ${(s:,:)HQN_INTENTS_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/IntentsEndToEndTests/$t); done
+  for t in ${(s:,:)HQN_INTENTS_ONLY}; do ONLY+=(-only-testing:InkBotUITests/IntentsEndToEndTests/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/IntentsEndToEndTests)
+  ONLY=(-only-testing:InkBotUITests/IntentsEndToEndTests)
 fi
 mkdir -p build/intents-ui
 FAILED=0
@@ -99,10 +95,10 @@ for run in $RUN_LIST; do
   RUN_START=$(date '+%Y-%m-%d %H:%M:%S'); NOTES_BEFORE=$(wc -l < build/intents-ui/notes.txt)
   TEST_RUNNER_HQN_UI_INTENTS=1 TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$CRED TEST_RUNNER_HQN_UI_CREDENTIALS_PAGES=$PWD/$PAGES_CRED \
     TEST_RUNNER_HQN_UI_SHOTS=$SHOTS TEST_RUNNER_HQN_UI_SCHEME=$URL_SCHEME TEST_RUNNER_HQN_UI_APP_NAME="$APP_NAME" \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $DD -parallel-testing-enabled NO test -quiet $ONLY \
     > build/last-e2e-intents-$run.log 2>&1 && STATUS=0 || STATUS=$?
-  RESULT=$(ls -td $DD/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td $DD/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-intents-$run.log | tail -20
   echo "intents e2e run $run/$RUNS: xcodebuild exit $STATUS"
   [[ $STATUS -eq 0 ]] || FAILED=1
@@ -117,17 +113,17 @@ if [[ -z "$HQN_INTENTS_ONLY" && -z "$HQN_INTENTS_NO_DARK_PASS" ]]; then
   DARK=()
   for t in testA11_TheShortcutsAppListsTheAction testA37_TheHomeScreenMenuShowsTheItemsAndSearchChatsOpensSearch \
            testA40_AStaleItemIsRefusedAndSigningOutEndsTheSignIn; do
-    DARK+=(-only-testing:HermesHQNativeUITests/IntentsEndToEndTests/$t)
+    DARK+=(-only-testing:InkBotUITests/IntentsEndToEndTests/$t)
   done
   TEST_RUNNER_HQN_UI_INTENTS=1 TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$CRED TEST_RUNNER_HQN_UI_CREDENTIALS_PAGES=$PWD/$PAGES_CRED \
     TEST_RUNNER_HQN_UI_SHOTS=$SHOTS TEST_RUNNER_HQN_UI_SCHEME=$URL_SCHEME TEST_RUNNER_HQN_UI_APP_NAME="$APP_NAME" \
     TEST_RUNNER_HQN_UI_DEVICE_LOOK=dark \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $DD -parallel-testing-enabled NO test -quiet $DARK \
     > build/last-e2e-intents-dark.log 2>&1 && STATUS=0 || STATUS=$?
   xcrun simctl ui $SIM appearance light
   DARK_PASS=0
-  RESULT=$(ls -td $DD/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td $DD/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-intents-dark.log | tail -20
   echo "intents e2e dark pass (the system's screens): xcodebuild exit $STATUS"
   [[ $STATUS -eq 0 ]] || FAILED=1

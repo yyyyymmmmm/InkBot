@@ -232,7 +232,7 @@ public interface IPhoneHistoryProtector
 /// When a protector is provided, new saves are sealed with a magic header while legacy plaintext JSON remains readable.
 public sealed class FilePhoneHistoryStore(string rootDirectory, IPhoneHistoryProtector? protector = null) : IPhoneHistoryStore
 {
-    private static readonly byte[] SealedHeader = "HQPH1\0"u8.ToArray();
+    private static readonly byte[] SealedHeader = "InkBotPH1\0"u8.ToArray();
     private readonly object _gate = new();
 
     public string FilePathFor(string accountId)

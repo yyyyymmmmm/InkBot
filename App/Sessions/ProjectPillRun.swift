@@ -163,7 +163,7 @@ struct ProjectPillRun: View {
         }
         // Carried, the pill is not read through: the pills it passes over don't show in its glass.
         .background {
-            Capsule().fill(Color(uiColor: HQPalette.card)).frame(height: SessionPill<EmptyView>.height)
+            Capsule().fill(Color(uiColor: InkBotPalette.card)).frame(height: SessionPill<EmptyView>.height)
                 .opacity(lifted && !Theme.isDesktop ? 1 : 0)
         }
         .scaleEffect(lifted && !reduceMotion ? 1.08 : 1)
@@ -181,8 +181,8 @@ struct ProjectPillRun: View {
     private func popoverItem(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
-                .font(Font.hq(.body))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.body))
+                .foregroundStyle(Color.inkBotLabel)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, dp(20))
                 .padding(.vertical, dp(12))

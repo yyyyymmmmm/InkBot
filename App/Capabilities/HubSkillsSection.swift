@@ -14,12 +14,12 @@ struct HubSection: View {
             let results = model.shownHub
             Section {
                 if model.hubSearching {
-                    HQDelayedProgressView(label: String(localized: "Searching the Skills Hub…"), labelFont: Font.hq(.body))
-                        .padding(.vertical, dp(HQSpace.s4))
+                    InkBotDelayedProgressView(label: String(localized: "Searching the Skills Hub…"), labelFont: Font.inkBot(.body))
+                        .padding(.vertical, dp(InkBotSpace.s4))
                         .accessibilityIdentifier("skills.hub.searching")
                 } else if let results {
                     if results.isEmpty {
-                        Text("No matching skills found in the hub.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(4))
+                        Text("No matching skills found in the hub.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(4))
                             .accessibilityIdentifier("skills.hub.none")
                     }
                     ForEach(results) { skill in
@@ -30,7 +30,7 @@ struct HubSection: View {
                     }
                 } else {
                     if let error = model.hubError {
-                        Text(error).font(Font.hq(.subheadline)).foregroundStyle(Color.hqOrange).fixedSize(horizontal: false, vertical: true)
+                        Text(error).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotOrange).fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("skills.hub.error")
                     }
                     Button {
@@ -40,9 +40,9 @@ struct HubSection: View {
                     }
                     .accessibilityIdentifier("skills.hub.search")
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Skills Hub")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if model.hubSearching {
                     Text("This can take a while. Hermes asks every hub it knows.")
                 } else if results == nil {
@@ -70,15 +70,15 @@ struct HubSkillRow: View {
                 HStack(spacing: dp(12)) {
                     SkillIcon(name: skill.name, category: nil, size: DeviceWord.isMac ? 34 : 42)
                     VStack(alignment: .leading, spacing: Theme.isDesktop ? dp(4) : dp(1)) {
-                        Text(SkillPresentation.title(skill.name)).font(Font.hq(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.hqLabel)
+                        Text(SkillPresentation.title(skill.name)).font(Font.inkBot(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.inkBotLabel)
                         if !skill.description.isEmpty {
-                            Text(SkillPresentation.purpose(skill.name, description: skill.description)).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            Text(SkillPresentation.purpose(skill.name, description: skill.description)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : Density.compact ? 1 : 2)   // [ui-sizing] Compact: one line
                         }
-                        HStack(spacing: dp(HQSpace.s6)) {
-                            HQBadge(text: skill.trustWord, tone: trustTone, style: .soft)
+                        HStack(spacing: dp(InkBotSpace.s6)) {
+                            InkBotBadge(text: skill.trustWord, tone: trustTone, style: .soft)
                             Text(([skill.sourceWord] + (skill.repo.map { [$0] } ?? [])).joined(separator: " · "))
-                                .font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                                .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(skill.provenance)
@@ -87,10 +87,10 @@ struct HubSkillRow: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(HQPressStyle.card)
+            .buttonStyle(InkBotPressStyle.card)
             .accessibilityIdentifier("skill-hub-preview-\(skill.name)")
             if installed {
-                Label("Installed", systemImage: "checkmark").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Label("Installed", systemImage: "checkmark").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     .accessibilityIdentifier("skill-hub-installed-\(skill.name)")
             } else if installing {
                 ProgressView().frame(minWidth: dp(52))
@@ -104,5 +104,5 @@ struct HubSkillRow: View {
     }
 
     /// Community stands out (warning); trusted and built-in read as neutral.
-    private var trustTone: HQTone { skill.isCommunity ? .warning : .neutral }
+    private var trustTone: InkBotTone { skill.isCommunity ? .warning : .neutral }
 }

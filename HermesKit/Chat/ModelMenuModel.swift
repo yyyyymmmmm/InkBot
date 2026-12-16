@@ -124,7 +124,7 @@ nonisolated struct MenusError: LocalizedError, Sendable, Equatable {
         if let failure = error as? GatewayFailure { return failure.message }
         if error is CancellationError { return String(localized: "Cancelled.") }
         if let transport = PagesREST.transportReason(error) { return transport }
-        if error is DecodingError { return String(localized: "\(HostWord.sentence) sent an answer HQ couldn’t read.") }
+        if error is DecodingError { return String(localized: "\(HostWord.sentence) sent an answer InkBot couldn’t read.") }
         if let local = error as? LocalizedError, let text = local.errorDescription, !text.trimmingCharacters(in: .whitespaces).isEmpty {
             return text
         }

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [botsaid] A Bots row previews the newest thing the bot itself said, never your message, a run or a delivery.
 @Suite(.serialized) struct BotSaidTests {

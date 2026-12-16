@@ -82,9 +82,9 @@ struct TabOrderPage: View {
                             save(next)
                         }
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text(Self.barName)
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     Text(barFooter)
                 } }
                 #if targetEnvironment(macCatalyst)
@@ -106,9 +106,9 @@ struct TabOrderPage: View {
                         }
                         // [sidebar-separators] Always one more to add: it joins the end of the sidebar's list.
                         if DeviceWord.isMac { separatorRow(nil) }
-                    } header: { HQSectionLabel {
+                    } header: { InkBotSectionLabel {
                         Text(DeviceWord.isMac ? String(localized: "Add to Sidebar") : String(localized: "Add a Tab"))
-                    } } footer: { HQSectionFooter {
+                    } } footer: { InkBotSectionFooter {
                         Text(addFooter(full: full))
                     } }
                 }
@@ -124,11 +124,11 @@ struct TabOrderPage: View {
                         .accessibilityIdentifier("tab-order.default")
                     }
                 }
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsList()
             .environment(\.editMode, .constant(.active))
-            .onReceive(NotificationCenter.default.publisher(for: .hqGatewayDidSwitch)
-                .merge(with: NotificationCenter.default.publisher(for: .hqGatewayDidFocus))) { note in
+            .onReceive(NotificationCenter.default.publisher(for: .inkBotGatewayDidSwitch)
+                .merge(with: NotificationCenter.default.publisher(for: .inkBotGatewayDidFocus))) { note in
                 let next = (note.object as? GatewayAccount) ?? MainTabController.current?.services.account
                 currentAccount = next
                 shown = TabOrder.tabs(for: next?.id)
@@ -144,7 +144,7 @@ struct TabOrderPage: View {
                 // [kanban-tab-one] A beat for the push to land before the list scrolls, then the mark for a moment.
                 guard revealKanban, kanban != nil else { return }
                 try? await Task.sleep(for: .milliseconds(350))
-                HQMotion.withAnimation { proxy.scrollTo(Self.kanbanRowID, anchor: .center) }
+                InkBotMotion.withAnimation { proxy.scrollTo(Self.kanbanRowID, anchor: .center) }
                 revealed = Self.kanbanRowID
                 try? await Task.sleep(for: .seconds(1.4))
                 revealed = nil
@@ -231,13 +231,13 @@ struct TabOrderPage: View {
                 HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
                     VStack(alignment: .leading, spacing: dp(2)) {
                         Label {
-                            Text(Self.kanbanName).foregroundStyle(Color.hqLabel)
+                            Text(Self.kanbanName).foregroundStyle(Color.inkBotLabel)
                         } icon: {
-                            iconBox(Image(uiImage: kanbanGlyph).foregroundStyle(Color.hqLabel))
+                            iconBox(Image(uiImage: kanbanGlyph).foregroundStyle(Color.inkBotLabel))
                         }
                         Text(kanbanFooter(kanban, account: account))
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.leading, iconWidth + dp(8))
                             .accessibilityIdentifier("tab-order.kanban-footer")
@@ -245,7 +245,7 @@ struct TabOrderPage: View {
                     Spacer(minLength: 16)
                     MacPopUp(label: Self.kanbanName, selection: choice, options: KanbanTabOverride.allCases) { $0.title }
                         .accessibilityIdentifier("settings.kanban")
-                        .hqMacSettingsControl()
+                        .inkBotMacSettingsControl()
                 }
                 .revealRow(Self.kanbanRowID, revealed)
             }
@@ -265,9 +265,9 @@ struct TabOrderPage: View {
                 Spacer(minLength: 16)
                 MacPopUp(label: String(localized: "Jobs Badge"), selection: jobsChoice, options: JobsBadgeClear.allCases) { $0.title }
                     .accessibilityIdentifier("settings.jobs-badge")
-                    .hqMacSettingsControl()
+                    .inkBotMacSettingsControl()
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Sidebar Options")
         } }
     }
@@ -284,11 +284,11 @@ struct TabOrderPage: View {
                 self.kanban = value
             })
             let label = Label {
-                HQFormRow(value: DeviceWord.isMac ? nil : kanban.title) {
-                    Text(Self.kanbanName).foregroundStyle(Color.hqLabel)
+                InkBotFormRow(value: DeviceWord.isMac ? nil : kanban.title) {
+                    Text(Self.kanbanName).foregroundStyle(Color.inkBotLabel)
                 }
             } icon: {
-                iconBox(Image(uiImage: kanbanGlyph).foregroundStyle(Color.hqLabel))
+                iconBox(Image(uiImage: kanbanGlyph).foregroundStyle(Color.inkBotLabel))
             }
             Section {
                 Group {
@@ -298,7 +298,7 @@ struct TabOrderPage: View {
                             Spacer(minLength: 16)
                             MacPopUp(label: Self.kanbanName, selection: choice, options: KanbanTabOverride.allCases) { $0.title }
                                 .accessibilityIdentifier("settings.kanban")
-                                .hqMacSettingsControl()
+                                .inkBotMacSettingsControl()
                         }
                     } else {
                         SettingsMenuRowFace(label: label)
@@ -317,9 +317,9 @@ struct TabOrderPage: View {
                     }
                 }
                 .revealRow(Self.kanbanRowID, revealed)
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Kanban")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(kanbanFooter(kanban, account: account)).accessibilityIdentifier("tab-order.kanban-footer")
             } }
         }
@@ -335,11 +335,11 @@ struct TabOrderPage: View {
             jobsBadge = value
         })
         let label = Label {
-            HQFormRow(value: DeviceWord.isMac ? nil : jobsBadge.title) {
-                Text("Jobs Badge").foregroundStyle(Color.hqLabel)
+            InkBotFormRow(value: DeviceWord.isMac ? nil : jobsBadge.title) {
+                Text("Jobs Badge").foregroundStyle(Color.inkBotLabel)
             }
         } icon: {
-            iconBox(symbol("calendar.badge.clock").foregroundStyle(Color.hqLabel))
+            iconBox(symbol("calendar.badge.clock").foregroundStyle(Color.inkBotLabel))
         }
         Section {
             if DeviceWord.isMac {
@@ -348,7 +348,7 @@ struct TabOrderPage: View {
                     Spacer(minLength: 16)
                     MacPopUp(label: String(localized: "Jobs Badge"), selection: choice, options: JobsBadgeClear.allCases) { $0.title }
                         .accessibilityIdentifier("settings.jobs-badge")
-                        .hqMacSettingsControl()
+                        .inkBotMacSettingsControl()
                 }
             } else {
                 SettingsMenuRowFace(label: label)
@@ -365,7 +365,7 @@ struct TabOrderPage: View {
                         .accessibilityIdentifier("settings.jobs-badge")
                     }
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             Text(SettingsWords.jobsBadgeFooter(jobsBadge)).accessibilityIdentifier("tab-order.jobs-badge-footer")
         } }
     }
@@ -434,9 +434,9 @@ struct TabOrderPage: View {
     private func separatorRow(_ entry: SidebarEntry?) -> some View {
         HStack {
             Label {
-                Text(SidebarLayout.separatorTitle).foregroundStyle(Color.hqLabel)
+                Text(SidebarLayout.separatorTitle).foregroundStyle(Color.inkBotLabel)
             } icon: {
-                iconBox(symbol(SidebarLayout.separatorSymbol).foregroundStyle(Color.hqLabel2))
+                iconBox(symbol(SidebarLayout.separatorSymbol).foregroundStyle(Color.inkBotLabel2))
             }
             Spacer()
             Button {
@@ -444,7 +444,7 @@ struct TabOrderPage: View {
                 else { saveLayout(SidebarLayout.addingSeparator(to: visibleLayout)) }
             } label: {
                 Image(systemName: entry == nil ? "plus.circle.fill" : "minus.circle.fill")
-                    .font(Font.hq(.title2))
+                    .font(Font.inkBot(.title2))
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, entry == nil ? Color.green : Color.red)
             }
@@ -470,9 +470,9 @@ struct TabOrderPage: View {
         let accountID = currentAccount?.id
         let page: PageChoice? = if case .page(let id) = tab { pages.first { $0.id == id } } else { nil }
         let label = Label {
-            HQFormRow(value: String(localized: "Replace…")) { Text(title).foregroundStyle(Color.hqLabel) }
+            InkBotFormRow(value: String(localized: "Replace…")) { Text(title).foregroundStyle(Color.inkBotLabel) }
         } icon: {
-            iconBox(icon(tab, page: page).foregroundStyle(Color.hqLabel))
+            iconBox(icon(tab, page: page).foregroundStyle(Color.inkBotLabel))
         }
         return SettingsMenuRowFace(label: label)
             .overlay {
@@ -505,16 +505,16 @@ struct TabOrderPage: View {
         })) {
             Label {
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(name(tab, pages: pages)).foregroundStyle(Color.hqLabel)
+                    Text(name(tab, pages: pages)).foregroundStyle(Color.inkBotLabel)
                     if case .page(let id) = tab, isOn, !pages.contains(where: { $0.id == id }) {
-                        Text("Not on this gateway").font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                        Text("Not on this gateway").font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                     }
                 }
             } icon: {
-                iconBox(icon(tab, page: page).foregroundStyle(Color.hqLabel))
+                iconBox(icon(tab, page: page).foregroundStyle(Color.inkBotLabel))
             }
         }
-        .tint(Color.hqTint)
+        .tint(Color.inkBotTint)
         .disabled(!enabled)
         .accessibilityIdentifier("tab-order.\(tab.key)")
     }
@@ -526,7 +526,7 @@ struct TabOrderPage: View {
     @ViewBuilder
     private func iconBox(_ glyph: some View) -> some View {
         if DeviceWord.isMac {
-            let capHalf = HQFont.preferred(.body).capHeight / 2
+            let capHalf = InkBotFont.preferred(.body).capHeight / 2
             Color.clear.frame(width: iconColumn, height: iconColumn)
                 .overlay { glyph }
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + capHalf }

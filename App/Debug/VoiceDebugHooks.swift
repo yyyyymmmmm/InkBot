@@ -1,25 +1,25 @@
 // DEBUG-only launch hooks for voice memos (spec 1x-voice §8.3; compiled out of Release). The simulator's microphone is
 // not reliable, so UI tests record with a fixture recorder that writes a synthetic 16 kHz WAV:
 //
-// - `-HQDebugMemoFixture granted|undetermined|denied`  use the fixture recorder (simulator only); `undetermined` becomes
+// - `-InkBotDebugMemoFixture granted|undetermined|denied`  use the fixture recorder (simulator only); `undetermined` becomes
 //                                                     granted 0.3 s after the "prompt"
-// - `-HQDebugMemoStartDelay <s>`                      time before a take starts recording (default 0.08)
-// - `-HQDebugMemoLimit <s>`                           the take's length limit (fixture only)
-// - `-HQDebugMemoInterruptAfter <s>`                  stop the take that long after it starts recording…
-// - `-HQDebugMemoInterruptReason interrupted|route-lost|reset`   …for this reason (default interrupted)
-// - `-HQDebugSendOnRelease NO`                        a held memo stops into review instead of sending (this launch)
-// - `-HQDebugResetVoice YES`                          forget the memo speed, the tips, drafts, shapes, played memos and
+// - `-InkBotDebugMemoStartDelay <s>`                      time before a take starts recording (default 0.08)
+// - `-InkBotDebugMemoLimit <s>`                           the take's length limit (fixture only)
+// - `-InkBotDebugMemoInterruptAfter <s>`                  stop the take that long after it starts recording…
+// - `-InkBotDebugMemoInterruptReason interrupted|route-lost|reset`   …for this reason (default interrupted)
+// - `-InkBotDebugSendOnRelease NO`                        a held memo stops into review instead of sending (this launch)
+// - `-InkBotDebugResetVoice YES`                          forget the memo speed, the tips, drafts, shapes, played memos and
 //                                                     word fixes
-// - `-HQDebugLiveWords "<words>"`                     [live words] every memo and Talk take "hears" these words (Apple's
+// - `-InkBotDebugLiveWords "<words>"`                     [live words] every memo and Talk take "hears" these words (Apple's
 //                                                     engine doesn't run in simulators); `-hq.voice.liveWords NO` turns
 //                                                     Live Words off
-// - `-HQDebugLiveWordsFile <wav>`                     [live words] a memo's words come from this recording through the
+// - `-InkBotDebugLiveWordsFile <wav>`                     [live words] a memo's words come from this recording through the
 //                                                     real engine instead of the microphone (the Mac, with no microphone)
 // Screenshots only (synthetic recorder inputs through the real reducer and views, once the chat opened with
-// -HQDebugOpenBot): `-HQDebugMemoShot pressing|holding|armed|lockNear|locked|review|playing|confirm|send|bubblePlaying`
-// (after `-HQDebugMemoShotDelay <s>`, default 1.2; `-HQDebugMemoShotReply YES` swipe-replies to the latest bot message first),
-// `-HQDebugMemoShotNotice denied|stopped|transcript|draft|save|record`, `-HQDebugMemoShotTip nowHold|holdToRecord`;
-// `-HQDebugMemoScrollProbe <pt/s>` runs the chat scroll probe (A-P3); `-HQDebugMemoProbe YES` exposes the locked
+// -InkBotDebugOpenBot): `-InkBotDebugMemoShot pressing|holding|armed|lockNear|locked|review|playing|confirm|send|bubblePlaying`
+// (after `-InkBotDebugMemoShotDelay <s>`, default 1.2; `-InkBotDebugMemoShotReply YES` swipe-replies to the latest bot message first),
+// `-InkBotDebugMemoShotNotice denied|stopped|transcript|draft|save|record`, `-InkBotDebugMemoShotTip nowHold|holdToRecord`;
+// `-InkBotDebugMemoScrollProbe <pt/s>` runs the chat scroll probe (A-P3); `-InkBotDebugMemoProbe YES` exposes the locked
 // recorder's live waveform to UI tests (`memo.live`).
 
 #if DEBUG
@@ -28,34 +28,34 @@ import UIKit
 enum VoiceDebugHooks {
     private static var defaults: UserDefaults { .standard }
 
-    /// `-HQDebugMemoProbe YES`: the locked recorder's live waveform is readable by UI tests (`memo.live`, its value
+    /// `-InkBotDebugMemoProbe YES`: the locked recorder's live waveform is readable by UI tests (`memo.live`, its value
     /// "bars=<n>;distinct=<heights>").
-    static let probe = UserDefaults.standard.bool(forKey: "HQDebugMemoProbe")
+    static let probe = UserDefaults.standard.bool(forKey: "InkBotDebugMemoProbe")
 
     static func applyBeforeLaunch() {
-        if defaults.bool(forKey: "HQDebugResetVoice") {
+        if defaults.bool(forKey: "InkBotDebugResetVoice") {
             for key in [MemoPlayer.speedKey, MemoTips.key(.nowHold), MemoTips.key(.holdToRecord), MemoController.sendOnReleaseKey,
                         MicButtonMode.settingKey, WordFixes.key] {   // [live words]
                 defaults.removeObject(forKey: key)
             }
             MemoPaths.purgeAll()
         }
-        if let words = defaults.string(forKey: "HQDebugLiveWords"), !words.isEmpty { LiveWords.debugScript = words }   // [live words]
-        if let path = defaults.string(forKey: "HQDebugLiveWordsFile"), !path.isEmpty { LiveWords.debugFile = URL(fileURLWithPath: path) }
-        if defaults.object(forKey: "HQDebugSendOnRelease") != nil {
-            MemoController.debugSendOnRelease = defaults.bool(forKey: "HQDebugSendOnRelease")
+        if let words = defaults.string(forKey: "InkBotDebugLiveWords"), !words.isEmpty { LiveWords.debugScript = words }   // [live words]
+        if let path = defaults.string(forKey: "InkBotDebugLiveWordsFile"), !path.isEmpty { LiveWords.debugFile = URL(fileURLWithPath: path) }
+        if defaults.object(forKey: "InkBotDebugSendOnRelease") != nil {
+            MemoController.debugSendOnRelease = defaults.bool(forKey: "InkBotDebugSendOnRelease")
         }
-        if let mode = defaults.string(forKey: "HQDebugMicButtonMode").flatMap(MicButtonMode.init(rawValue:)) {
+        if let mode = defaults.string(forKey: "InkBotDebugMicButtonMode").flatMap(MicButtonMode.init(rawValue:)) {
             MicButtonMode.debugOverride = mode
         }
         #if targetEnvironment(simulator)
-        if let permission = defaults.string(forKey: "HQDebugMemoFixture"), ["granted", "undetermined", "denied"].contains(permission) {
+        if let permission = defaults.string(forKey: "InkBotDebugMemoFixture"), ["granted", "undetermined", "denied"].contains(permission) {
             var fixture = MemoRecorder.Fixture(permission: permission)
-            if defaults.object(forKey: "HQDebugMemoStartDelay") != nil { fixture.startDelay = defaults.double(forKey: "HQDebugMemoStartDelay") }
-            if defaults.object(forKey: "HQDebugMemoLimit") != nil { fixture.limit = defaults.double(forKey: "HQDebugMemoLimit") }
-            if defaults.object(forKey: "HQDebugMemoInterruptAfter") != nil {
-                fixture.interruptAfter = defaults.double(forKey: "HQDebugMemoInterruptAfter")
-                fixture.interruptReason = MemoStopReason(rawValue: defaults.string(forKey: "HQDebugMemoInterruptReason") ?? "") ?? .interrupted
+            if defaults.object(forKey: "InkBotDebugMemoStartDelay") != nil { fixture.startDelay = defaults.double(forKey: "InkBotDebugMemoStartDelay") }
+            if defaults.object(forKey: "InkBotDebugMemoLimit") != nil { fixture.limit = defaults.double(forKey: "InkBotDebugMemoLimit") }
+            if defaults.object(forKey: "InkBotDebugMemoInterruptAfter") != nil {
+                fixture.interruptAfter = defaults.double(forKey: "InkBotDebugMemoInterruptAfter")
+                fixture.interruptReason = MemoStopReason(rawValue: defaults.string(forKey: "InkBotDebugMemoInterruptReason") ?? "") ?? .interrupted
             }
             MemoRecorder.shared.fixture = fixture
         }
@@ -67,8 +67,8 @@ enum VoiceDebugHooks {
         func after(_ seconds: Double, _ work: @escaping @MainActor () -> Void) {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { work() } }
         }
-        let delay = defaults.object(forKey: "HQDebugMemoShotDelay") != nil ? defaults.double(forKey: "HQDebugMemoShotDelay") : 1.2
-        if defaults.bool(forKey: "HQDebugMemoShotReply") {
+        let delay = defaults.object(forKey: "InkBotDebugMemoShotDelay") != nil ? defaults.double(forKey: "InkBotDebugMemoShotDelay") : 1.2
+        if defaults.bool(forKey: "InkBotDebugMemoShotReply") {
             // Swipe to Reply on the latest bot message first, so the memo records (and sends) under its quote.
             after(max(0.3, delay - 0.6)) {
                 guard let last = chat.session.messages.last(where: { $0.role == .assistant }) else { return }
@@ -76,7 +76,7 @@ enum VoiceDebugHooks {
                 chat.view.endEditing(true)
             }
         }
-        if let shot = defaults.string(forKey: "HQDebugMemoShot"), shot == "bubblePlaying" {
+        if let shot = defaults.string(forKey: "InkBotDebugMemoShot"), shot == "bubblePlaying" {
             // The newest memo in the chat plays at 1.5×.
             after(delay) {
                 guard let memo = chat.session.messages.compactMap({ VoiceMemo.parse($0.plainText) })
@@ -84,7 +84,7 @@ enum VoiceDebugHooks {
                 if MemoPlayer.shared.speed == 1 { MemoPlayer.shared.cycleSpeed() }
                 MemoPlayer.shared.play(memo.path, resolve: MemoPlaybackContexts.resolver(path: memo.path, scope: chat.voice.scope))
             }
-        } else if let shot = defaults.string(forKey: "HQDebugMemoShot") {
+        } else if let shot = defaults.string(forKey: "InkBotDebugMemoShot") {
             after(delay) {
                 chat.voice.debugDown()
                 switch shot {
@@ -101,7 +101,7 @@ enum VoiceDebugHooks {
                 }
             }
         }
-        if let kind = defaults.string(forKey: "HQDebugMemoShotNotice") {
+        if let kind = defaults.string(forKey: "InkBotDebugMemoShotNotice") {
             after(1.2) {
                 let scope = chat.voice.scope
                 let notice: MemoNotice
@@ -118,12 +118,12 @@ enum VoiceDebugHooks {
                 controller.post(notice, scope: scope)
             }
         }
-        if defaults.object(forKey: "HQDebugMemoScrollProbe") != nil {
+        if defaults.object(forKey: "InkBotDebugMemoScrollProbe") != nil {
             // A-P3: the scroll probe over a chat of memos (speed in pt/s), 3 s after it opens.
-            let speed = defaults.double(forKey: "HQDebugMemoScrollProbe")
+            let speed = defaults.double(forKey: "InkBotDebugMemoScrollProbe")
             after(3) { ChatScrollProbe(chat: chat, speed: CGFloat(speed > 0 ? speed : 3000), legSeconds: 6).start() }
         }
-        if let tip = defaults.string(forKey: "HQDebugMemoShotTip") {
+        if let tip = defaults.string(forKey: "InkBotDebugMemoShotTip") {
             after(1.4) { chat.voice.memoShowTip(tip == "holdToRecord" ? .holdToRecord : .nowHold) }
         }
     }

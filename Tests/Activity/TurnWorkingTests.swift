@@ -1,7 +1,7 @@
 // A turn sent before its chat's stored id came back ends under the id: the bot stops saying "Working…" (2026-11-03).
 
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct TurnWorkingTests {
     @Test func aTurnThatStartedUnstoredEndsUnderItsId() {

@@ -60,7 +60,7 @@ import ObjectiveC
                 Self.bringForward()
                 // A closed window comes back first: the key waits for its tabs (up to 3 s).
                 @MainActor func run(_ tries: Int) {
-                    if KeyCommands.root != nil || tries == 0 { app.hqNewChat(nil); return }
+                    if KeyCommands.root != nil || tries == 0 { app.inkBotNewChat(nil); return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { MainActor.assumeIsolated { run(tries - 1) } }
                 }
                 run(12)
@@ -131,7 +131,7 @@ import ObjectiveC
             UIApplication.shared.requestSceneSessionActivation(main, userActivity: nil, options: nil)
         }
         if let mainWindow = MainTabController.current?.view.window {
-            mainWindow.hqMacOrderFront(activating: true)
+            mainWindow.inkBotMacOrderFront(activating: true)
             return
         }
         guard let app = application else { return }

@@ -21,7 +21,7 @@ Apple 客户端使用 Swift 6、UIKit 与 SwiftUI。用根目录的 `project.yml
 
 ## 通信与数据
 
-`HermesKit/Net`、`Gateways`、`OpenClaw` 包含不同网关的连接和适配逻辑。`HermesKit/Store`、`Drafts`、`Offline` 分别涉及状态、草稿和离线恢复。变更协议或本地持久化时，应验证账户隔离、已有记录回读、断线重连和切换网关。旧插件的识别表见 `HermesKit/Plugins/HQPlugins.swift`。过滤退役的推荐项不应卸载服务器上的插件。
+`HermesKit/Net`、`Gateways`、`OpenClaw` 包含不同网关的连接和适配逻辑。`HermesKit/Store`、`Drafts`、`Offline` 分别涉及状态、草稿和离线恢复。变更协议或本地持久化时，应验证账户隔离、已有记录回读、断线重连和切换网关。旧插件的识别表见 `HermesKit/Plugins/InkBotPlugins.swift`。过滤退役的推荐项不应卸载服务器上的插件。
 
 [协议参考](spec/)保留上游数据格式、版本差异、测试场景和兼容依据。文中的旧产品名、历史目录、里程碑和验收数字只描述对应版本。当前入口及构建以本仓库代码、工程配置和[开发与验收](../InkBot-开发与验收.md)为准。网关能力对照见 [Hermes 兼容清单](hermes-upstream-parity.md)。
 
@@ -40,13 +40,13 @@ Apple 客户端使用 Swift 6、UIKit 与 SwiftUI。用根目录的 `project.yml
 
 ## 构建身份和扩展
 
-默认使用 `native`。`HQ_ORIGINAL=YES` 生成的配置引入 `project-original.yml`，为旧身份嵌入相关扩展。核对 `App/Identity`、Keychain、App Group、URL Scheme 和关联域名后再改变分发身份。保留工程及模块名 `HermesHQNative`、历史偏好键和协议字段。
+默认使用 `native`。`HQ_ORIGINAL=YES` 生成的配置引入 `project-original.yml`，为旧身份嵌入相关扩展。核对 `App/Identity`、Keychain、App Group、URL Scheme 和关联域名后再改变分发身份。保留工程及模块名 `InkBot`、历史偏好键和协议字段。
 
 通知与分享涉及 `Shared`、`ShareKit`、`ShareExtension`、`App/Share` 和对应权限配置。系统快捷指令见 `App/Intents` 和 `HermesKit/Intents`。验证无前台窗口时的路由、账户选择及重复提交。Windows 是独立工程，Apple 目标也会读取 `windows/src/Hermes.Core/Chat/ConversationGuidance.txt`。
 
 ## 任务小组件与资料库固定
 
-旧身份构建在 `HermesHQTalkActivity` 中包含 `TalkActivityWidget/TasksWidget.swift`。默认构建和 Mac 使用应用内任务列表。由 `TasksWidgetWriter.enabled` 判断可用性。小组件通过 `HomeWidgetsKit/WidgetVault.swift` 和共享钥匙串读取任务索引及视图。应用负责完成任务、处理 `WidgetRouter` 路由并通过 `WidgetRefresh` 刷新数据。小组件不直接连接网关。
+旧身份构建在 `InkBotTalkActivity` 中包含 `TalkActivityWidget/TasksWidget.swift`。默认构建和 Mac 使用应用内任务列表。由 `TasksWidgetWriter.enabled` 判断可用性。小组件通过 `HomeWidgetsKit/WidgetVault.swift` 和共享钥匙串读取任务索引及视图。应用负责完成任务、处理 `WidgetRouter` 路由并通过 `WidgetRefresh` 刷新数据。小组件不直接连接网关。
 
 `ArtifactPins` 按账号、智能体和路径同步固定的文件、图片或链接。资料库在匹配的分类中优先显示固定项，即使来源会话已不在最近列表中。取消固定只移除引用，保留源文件和会话。
 

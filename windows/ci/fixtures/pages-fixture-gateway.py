@@ -2036,7 +2036,7 @@ def seed_sessions():
     ]
     # Its own chat too, below the dentist one (testTasks_AskToHelp).
     add_session('s-help', 'default', 'Job applications', copy.deepcopy(helped), base - 1800)
-    if TASKS_CHAT:   # --tasks-chat: Hermes's own Bot Chat ends with it too (-HQDebugOpenBot default opens it)
+    if TASKS_CHAT:   # --tasks-chat: Hermes's own Bot Chat ends with it too (-InkBotDebugOpenBot default opens it)
         chat = SESSIONS[bot_chat_id('default')]
         chat['messages'] += [dict(m, id=len(chat['messages']) + i + 1) for i, m in enumerate(copy.deepcopy(exchange + helped))]
         for i, m in enumerate(chat['messages']): m['timestamp'] = base - 60 - (len(chat['messages']) - i) * 5

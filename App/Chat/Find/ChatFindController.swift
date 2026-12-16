@@ -241,15 +241,15 @@ final class ChatFindBar: UIView {
     /// drew its ⓧ in the empty focused field whatever `clearButtonMode` said (setting `.never` while empty, round 1,
     /// changed nothing on screen), so the Mac's ⓧ is a right view this bar shows only over words.
     let field: UITextField = UITextField()
-    private let clearButton = UIButton(type: .system).hqPad()
+    private let clearButton = UIButton(type: .system).inkBotPad()
     #else
     let field: UITextField = UISearchTextField()
     #endif
     private let countLabel = UILabel()
-    private let previousButton = UIButton(type: .system).hqPad()
-    private let nextButton = UIButton(type: .system).hqPad()
-    private let doneButton = UIButton(type: .system).hqPad()
-    private let earlierButton = UIButton(type: .system).hqPad()
+    private let previousButton = UIButton(type: .system).inkBotPad()
+    private let nextButton = UIButton(type: .system).inkBotPad()
+    private let doneButton = UIButton(type: .system).inkBotPad()
+    private let earlierButton = UIButton(type: .system).inkBotPad()
     var onPrevious: (() -> Void)?
     var onNext: (() -> Void)?
     var onDone: (() -> Void)?
@@ -306,10 +306,10 @@ final class ChatFindBar: UIView {
         // [mac] Stress test 2026-10-28 #70: the ⓧ shows only over words (`macField`).
         macField()
         #endif
-        field.font = HQFont.preferred(.body)
+        field.font = InkBotFont.preferred(.body)
         field.adjustsFontForContentSizeCategory = true
         field.accessibilityIdentifier = "chat.find.field"
-        countLabel.font = HQFont.preferred(.footnote)
+        countLabel.font = InkBotFont.preferred(.footnote)
         countLabel.adjustsFontForContentSizeCategory = true
         countLabel.textColor = ChatPalette.label2
         countLabel.accessibilityIdentifier = "chat.find.count"
@@ -330,7 +330,7 @@ final class ChatFindBar: UIView {
         }
         done.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(6), bottom: 0, trailing: dp(6))
         // [mac] Stress test 2026-10-28 #55: Done is the label colour, semibold, in both looks (was blue in one, black in the other).
-        if DeviceWord.isMac { done.baseForegroundColor = HQPalette.label }
+        if DeviceWord.isMac { done.baseForegroundColor = InkBotPalette.label }
         doneButton.configuration = done
         doneButton.accessibilityIdentifier = "chat.find.done"
         doneButton.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -406,7 +406,7 @@ final class ChatFindBar: UIView {
     private func wantsStacked(width: CGFloat) -> Bool {
         if traitCollection.preferredContentSizeCategory.isAccessibilityCategory { return true }
         guard width > 0 else { return stacked }
-        let font = countLabel.font ?? HQFont.preferred(.footnote)
+        let font = countLabel.font ?? InkBotFont.preferred(.footnote)
         let count = ceil((String(localized: "No Results Yet") as NSString).size(withAttributes: [.font: font]).width)
         let controls = 4 + count + 10 + Self.arrowWidth * 2 + 4 + doneButton.intrinsicContentSize.width
         return width - dp(22) - controls < Self.minimumFieldWidth
@@ -454,15 +454,15 @@ final class ChatFindBar: UIView {
         field.clearButtonMode = .never
         // [mac] Mac polish #69: "Find in Chat" in the look's label 2, as the bars' search fields have it; the system's
         // placeholder grey read at about 2:1.
-        field.attributedPlaceholder = NSAttributedString(string: field.placeholder ?? "", attributes: [.foregroundColor: HQPalette.label2])
+        field.attributedPlaceholder = NSAttributedString(string: field.placeholder ?? "", attributes: [.foregroundColor: InkBotPalette.label2])
         // [mac] Stress test 2026-10-28 #70 (round 6): the magnifier was the system's footnote size (about 10 px beside
         // 20 pt words) with the caret against it. Now a search field's: about the words' cap height (the field's body
         // font, with UI Scale), 8 pt in from the edge and 6 pt clear of the text.
-        let font = HQFont.preferred(.body)
+        let font = InkBotFont.preferred(.body)
         let glassSymbol = UIImage(systemName: "magnifyingglass",
                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: (font.pointSize * 0.82).rounded(), weight: .medium))
         let magnifier = UIImageView(image: glassSymbol)
-        magnifier.tintColor = HQPalette.label2
+        magnifier.tintColor = InkBotPalette.label2
         magnifier.contentMode = .center
         let glyph = magnifier.intrinsicContentSize
         let lead: CGFloat = 8, gap: CGFloat = 6
@@ -474,7 +474,7 @@ final class ChatFindBar: UIView {
         field.leftViewMode = .always
         var clear = UIButton.Configuration.plain()
         clear.image = UIImage(systemName: "xmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote))
-        clear.baseForegroundColor = HQPalette.label3
+        clear.baseForegroundColor = InkBotPalette.label3
         clear.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(4), bottom: 0, trailing: dp(6))
         clearButton.configuration = clear
         clearButton.accessibilityLabel = String(localized: "Clear Text")
@@ -501,7 +501,7 @@ final class ChatFindBar: UIView {
         nextButton.isEnabled = canStep
         if !text.isEmpty, text != announced {
             announced = text
-            HQAnnounce.say(text)
+            InkBotAnnounce.say(text)
         }
     }
 

@@ -22,8 +22,8 @@ fi
 xcodegen generate -q
 TEST_RUNNER_HQN_CHATS_UNDER=1 TEST_RUNNER_HQN_CHATS_CRED=$PWD/$FIX/chats.json TEST_RUNNER_HQN_SHOTS=$SHOTS \
 TEST_RUNNER_HQN_SHOTS_DARK=${HQN_SHOTS_DARK:-0} \
-xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
-  -derivedDataPath ${HQN_DD:-build/dd} test -only-testing:HermesHQNativeUITests/ChatsUnderBotsTests${HQN_E2E_ONLY:+/$HQN_E2E_ONLY} -quiet \
+xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
+  -derivedDataPath ${HQN_DD:-build/dd} test -only-testing:InkBotUITests/ChatsUnderBotsTests${HQN_E2E_ONLY:+/$HQN_E2E_ONLY} -quiet \
   > build/last-chats-under.log 2>&1 && STATUS=0 || STATUS=$?
 grep -E "error:|failed|passed|XCTAssert|Executed" build/last-chats-under.log | tail -30
 echo "chats-under exit $STATUS (pictures in $SHOTS)"; exit $STATUS

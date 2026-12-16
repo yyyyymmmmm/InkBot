@@ -31,13 +31,13 @@ enum DesktopEdges {
         on = true                      // installed only as the look is turned on
         guard !installed else { return }
         installed = true
-        exchange(UIScrollView.self, #selector(UIView.didMoveToWindow), #selector(UIScrollView.hqDesktopDidMoveToWindow))
-        exchange(UIScrollView.self, #selector(UIView.layoutSubviews), #selector(UIScrollView.hqDesktopLayoutSubviews))
-        exchange(UIScrollEdgeEffect.self, #selector(setter: UIScrollEdgeEffect.isHidden), #selector(UIScrollEdgeEffect.hqDesktopSetHidden(_:)))
+        exchange(UIScrollView.self, #selector(UIView.didMoveToWindow), #selector(UIScrollView.inkBotDesktopDidMoveToWindow))
+        exchange(UIScrollView.self, #selector(UIView.layoutSubviews), #selector(UIScrollView.inkBotDesktopLayoutSubviews))
+        exchange(UIScrollEdgeEffect.self, #selector(setter: UIScrollEdgeEffect.isHidden), #selector(UIScrollEdgeEffect.inkBotDesktopSetHidden(_:)))
         exchange(UISheetPresentationController.self, #selector(UIPresentationController.presentationTransitionWillBegin),
-                 #selector(UISheetPresentationController.hqDesktopPresentationTransitionWillBegin))
+                 #selector(UISheetPresentationController.inkBotDesktopPresentationTransitionWillBegin))
         exchange(UISheetPresentationController.self, #selector(UIPresentationController.containerViewDidLayoutSubviews),
-                 #selector(UISheetPresentationController.hqDesktopContainerViewDidLayoutSubviews))
+                 #selector(UISheetPresentationController.inkBotDesktopContainerViewDidLayoutSubviews))
     }
 
     private static func exchange(_ type: AnyClass, _ selector: Selector, _ hook: Selector) {
@@ -123,34 +123,34 @@ enum DesktopEdges {
 }
 
 extension UIScrollView {
-    @objc dynamic func hqDesktopDidMoveToWindow() {
-        hqDesktopDidMoveToWindow()        // the original (the implementations were exchanged)
+    @objc dynamic func inkBotDesktopDidMoveToWindow() {
+        inkBotDesktopDidMoveToWindow()        // the original (the implementations were exchanged)
         guard window != nil, DesktopEdges.on else { return }
         DesktopEdges.joined(self)
     }
 
-    @objc dynamic func hqDesktopLayoutSubviews() {
-        hqDesktopLayoutSubviews()         // the original (the implementations were exchanged)
+    @objc dynamic func inkBotDesktopLayoutSubviews() {
+        inkBotDesktopLayoutSubviews()         // the original (the implementations were exchanged)
         if DesktopEdges.on { DesktopEdges.laidOut(self) }
     }
 }
 
 extension UIScrollEdgeEffect {
-    @objc dynamic func hqDesktopSetHidden(_ hidden: Bool) {
+    @objc dynamic func inkBotDesktopSetHidden(_ hidden: Bool) {
         // An edge this file hid stays hidden while the look is on, whoever shows it again.
         let held = !hidden && DesktopEdges.on && objc_getAssociatedObject(self, DesktopEdges.heldKey) != nil
-        hqDesktopSetHidden(held ? true : hidden)     // the original (the implementations were exchanged)
+        inkBotDesktopSetHidden(held ? true : hidden)     // the original (the implementations were exchanged)
     }
 }
 
 extension UISheetPresentationController {
-    @objc dynamic func hqDesktopPresentationTransitionWillBegin() {
+    @objc dynamic func inkBotDesktopPresentationTransitionWillBegin() {
         if Theme.isDesktop { ThemeChrome.styleSheet(self, of: presentedViewController, desktop: true) }
-        hqDesktopPresentationTransitionWillBegin()   // the original (the implementations were exchanged)
+        inkBotDesktopPresentationTransitionWillBegin()   // the original (the implementations were exchanged)
     }
 
-    @objc dynamic func hqDesktopContainerViewDidLayoutSubviews() {
-        hqDesktopContainerViewDidLayoutSubviews()    // the original (the implementations were exchanged)
+    @objc dynamic func inkBotDesktopContainerViewDidLayoutSubviews() {
+        inkBotDesktopContainerViewDidLayoutSubviews()    // the original (the implementations were exchanged)
         if Theme.isDesktop { ThemeChrome.roundSheetBottom(self) }
     }
 }

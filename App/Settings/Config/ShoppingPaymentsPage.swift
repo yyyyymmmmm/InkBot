@@ -209,7 +209,7 @@ nonisolated enum ShoppingVaultSummary {
     }
 }
 
-final class ShoppingPaymentsPageController: UIHostingController<HQScaledRoot<ShoppingPaymentsPageView>> {
+final class ShoppingPaymentsPageController: UIHostingController<InkBotScaledRoot<ShoppingPaymentsPageView>> {
     let router: SettingsRouter
     private let model: ShoppingPaymentsModel
 
@@ -218,7 +218,7 @@ final class ShoppingPaymentsPageController: UIHostingController<HQScaledRoot<Sho
         let vault = VaultModel(api: router.gatewaySettings?.settingsAPI, readOnly: router.gatewaySettings?.isReadOnlyGateway ?? false)
         let model = ShoppingPaymentsModel(services: router.services, vault: vault)
         self.model = model
-        super.init(rootView: HQScaledRoot(ShoppingPaymentsPageView(router: router, model: model)))
+        super.init(rootView: InkBotScaledRoot(ShoppingPaymentsPageView(router: router, model: model)))
         title = String(localized: "Shopping & Payments")
         navigationItem.largeTitleDisplayMode = .never
     }
@@ -245,7 +245,7 @@ struct ShoppingPaymentsPageView: View {
             stripeLinkSection
             shopPaySection
             browserVaultSection
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .task { await model.load() }
         .refreshable { await model.load() }
@@ -263,13 +263,13 @@ struct ShoppingPaymentsPageView: View {
                         .layoutPriority(1)
                     Spacer(minLength: 8)
                     Text(linkBadgeTitle)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(status.supported && status.authenticated ? Color.hqGreen : Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(status.supported && status.authenticated ? Color.inkBotGreen : Color.inkBotLabel2)
                         .lineLimit(1)
                 }
                 Text(linkDescription)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                 if status.supported {
                     if status.authenticated {
                         HStack(spacing: 16) {
@@ -298,9 +298,9 @@ struct ShoppingPaymentsPageView: View {
             }
             .padding(.vertical, 2)
             .accessibilityIdentifier("shopping.link")
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Stripe Link")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text("Works on any checkout page. When a bot buys something, it sends a one-tap Link approval before anything is charged. Card numbers never enter chat.")
         } }
     }
@@ -316,7 +316,7 @@ struct ShoppingPaymentsPageView: View {
             return String(localized: "Checking Stripe Link on your gateway…")
         }
         if !model.linkWallet.supported {
-            return String(localized: "Update the Hermes HQ Push plugin on your Hermes computer to connect Stripe Link here.")
+            return String(localized: "Update the InkBot Push plugin on your Hermes computer to connect Stripe Link here.")
         }
         return Self.localizedLinkSummary(model.linkWallet)
     }
@@ -335,26 +335,26 @@ struct ShoppingPaymentsPageView: View {
                         ProgressView().controlSize(.small)
                     } else {
                         Text(model.shopPay.badgeTitle)
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(model.shopPay.isConnected ? Color.hqGreen : Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(model.shopPay.isConnected ? Color.inkBotGreen : Color.inkBotLabel2)
                             .lineLimit(1)
                     }
                 }
                 Text(model.shopPay.summaryLine)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                 if let error = model.shopPayError {
                     Text(error)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqRed)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotRed)
                 }
                 shopPayActions
             }
             .padding(.vertical, 2)
             .accessibilityIdentifier("shopping.shop-pay")
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Shop Pay")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text("Direct Shopify integration for product search, order tracking, and Shop Pay checkout using your Shop account.")
         } }
     }
@@ -439,9 +439,9 @@ struct ShoppingPaymentsPageView: View {
                 SettingsNavigator.openRoot("vault", router: router)
             }
             .accessibilityIdentifier("shopping.vault")
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Browser Vault")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text("Fallback cards and shipping addresses saved on your gateway for sites without Stripe Link or Shop Pay.")
         } }
     }

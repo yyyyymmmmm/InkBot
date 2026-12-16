@@ -132,7 +132,7 @@ public sealed class ScreenWireWalkProofTests
     private static string Read(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "HermesHQ.Windows"))) dir = dir.Parent;
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "InkBot.Windows"))) dir = dir.Parent;
         Assert.NotNull(dir);
         return File.ReadAllText(Path.Combine([dir!.FullName, .. parts])).ReplaceLineEndings("\n");
     }
@@ -140,14 +140,14 @@ public sealed class ScreenWireWalkProofTests
     [Fact]
     public void TheWalkIsWiredInTheFourPlaces()
     {
-        var walk = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.Screen.cs");
+        var walk = Read("src", "InkBot.Windows", "Services", "ProofWalks.Screen.cs");
         Assert.Contains($"Automation.NamedWalks[\"{Proof.Walk}\"] = BotScreenWireAsync;", walk);
         foreach (var shot in Proof.Shots.Append(Proof.FinalShot)) Assert.Contains($"shot(\"{shot}\")", walk);
         Assert.Contains("new ScreenStageInput(viewer.Stage)", walk);
         Assert.Contains("viewer.KeyInput.CharacterReceived(", walk);
         Assert.DoesNotContain("Keys.Press", walk);     // no OS input: the stage and the key field's Core entry points only
         Assert.DoesNotContain("SendInput", walk);
-        Assert.Contains("RegisterScreenWalks();", Read("src", "HermesHQ.Windows", "Services", "ProofWalks.cs"));
+        Assert.Contains("RegisterScreenWalks();", Read("src", "InkBot.Windows", "Services", "ProofWalks.cs"));
 
         var e2e = Read("scripts", "e2e.sh");
         Assert.Contains("SCRPORT=${HQW_E2E_SCREEN_PORT:-9880}", e2e);

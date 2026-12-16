@@ -325,7 +325,7 @@ final class BrowserEndToEndTests: XCTestCase {
     @MainActor func test3d_BrowserUseCloudOnHermesCloud() throws {
         // No browser add-on yet (Hermes Cloud's first setup leaves it out): the page offers to set it up.
         try account.control("/__fixture/browser", ["plugin": "missing"])
-        launch(extra: ["-HQDebugCloudHost", "YES", "-HQDebugPushAnyTopic", "YES", "-HQDebugNoPushOffer", "YES"])   // the test build may install add-ons; no launch offer over the page
+        launch(extra: ["-InkBotDebugCloudHost", "YES", "-InkBotDebugPushAnyTopic", "YES", "-InkBotDebugNoPushOffer", "YES"])   // the test build may install add-ons; no launch offer over the page
         openCloudSettings(shot: nil)
         XCTAssertTrue(app.buttons["settings.cloud.setup"].waitForExistence(timeout: 10), "Set Up the Browser Add-on shows")
         XCTAssertTrue(app.staticTexts["settings.cloud.unavailable"].exists)
@@ -334,7 +334,7 @@ final class BrowserEndToEndTests: XCTestCase {
 
         // The add-on is in: the app tells it the gateway is hosted, and the page speaks of Hermes Cloud's browser.
         try account.control("/__fixture/browser", ["plugin": "ready"])
-        launch(extra: ["-HQDebugCloudHost", "YES"])
+        launch(extra: ["-InkBotDebugCloudHost", "YES"])
         openCloudSettings(shot: nil)
         let all = app.switches["settings.cloud.all"]
         XCTAssertTrue(all.waitForExistence(timeout: 10), "the page offers Use for All Bots")
@@ -359,7 +359,7 @@ final class BrowserEndToEndTests: XCTestCase {
         app.terminate()
 
         // One bot: Hermes Cloud's Browser or Browser Use Cloud, and no Chrome profile or window choices.
-        launch(extra: ["-HQDebugCloudHost", "YES"])
+        launch(extra: ["-InkBotDebugCloudHost", "YES"])
         openBotInfo()
         let row = app.buttons["bot-info.browser.choice"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Bot Info offers the browser page")
@@ -436,7 +436,7 @@ final class BrowserEndToEndTests: XCTestCase {
     /// add-on is explained, with nothing to install.
     @MainActor func test4b_CloudGatewayExplains() throws {
         try account.control("/__fixture/browser", ["plugin": "missing"])
-        launch(extra: ["-HQDebugCloudHost", "YES"])
+        launch(extra: ["-InkBotDebugCloudHost", "YES"])
         openChat()
         app.buttons["chat.more"].firstMatch.tap()
         app.buttons["Watch Browser"].tap()
@@ -462,13 +462,13 @@ final class BrowserEndToEndTests: XCTestCase {
         XCTAssertTrue(why.label.contains("real Chrome profile"), "real_profile is explained: \(why.label)")
         let work = app.buttons["browser.choice.profile.Profile 2"]
         XCTAssertTrue(work.waitForExistence(timeout: 10))
-        XCTAssertFalse(work.isEnabled, "the profile rows are off until HQ runs the browser")
+        XCTAssertFalse(work.isEnabled, "the profile rows are off until InkBot runs the browser")
         let takeOver = app.buttons["browser.choice.takeOver"]
         XCTAssertTrue(takeOver.exists, "the take-over button shows")
-        XCTAssertTrue(takeOver.label.contains("Let HQ Run"), takeOver.label)
+        XCTAssertTrue(takeOver.label.contains("Let InkBot Run"), takeOver.label)
         attach("blocked-real-profile")
         takeOver.tap()
-        let confirm = app.alerts.buttons["Let HQ Run It"]
+        let confirm = app.alerts.buttons["Let InkBot Run It"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "taking over is confirmed first")
         XCTAssertTrue(app.alerts.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "use real Chrome profile")).firstMatch.exists,
                       "the alert says what changes")
@@ -618,7 +618,7 @@ final class BrowserEndToEndTests: XCTestCase {
         let app = XCUIApplication()
         // HQN_UI_DESKTOPLOOK=1: the same run with Desktop Look on, for this launch only (nothing is saved).
         let look = ProcessInfo.processInfo.environment["HQN_UI_DESKTOPLOOK"] == "1" ? ["-hqn.theme.desktopLook", "<true/>"] : []
-        app.launchArguments = ["-HQDebugResetAccounts", "YES"] + look + extra
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES"] + look + extra
         app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username,
                                  "HQN_SIGNIN_PASSWORD": account.password]
         app.launch()

@@ -1,6 +1,6 @@
 namespace Hermes.Core.Shell;
 
-/// [WIN-39] What the CI walk's pointer would hit (HermesHQ.Windows/Services/ProofWalks.cs `Mouse.Click`, the WIN-30A aim
+/// [WIN-39] What the CI walk's pointer would hit (InkBot.Windows/Services/ProofWalks.cs `Mouse.Click`, the WIN-30A aim
 /// guard): the top-level window under the point, its process, its owner chain and its style. A menu or submenu that
 /// WinUI draws in a window of its own (Move To › Work) is the app's: same process, owned by the main window, or a
 /// captionless popup window holding the element clicked. Anything else is refused rather than clicked: another

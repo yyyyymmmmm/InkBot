@@ -65,13 +65,13 @@ public sealed class ComposerNoticesTests
     [Fact]
     public void TheCouldntSendCardAndItsWalksUseTheMacsIdentifier()
     {
-        var feature = Read("src", "HermesHQ.Windows", "Features", "Transcript", "TranscriptFeature.cs");
+        var feature = Read("src", "InkBot.Windows", "Features", "Transcript", "TranscriptFeature.cs");
         Assert.Contains("SetAutomationId(card, ComposerNotices.SendFailureId)", feature);
         foreach (var part in new[] { "TitlePart", "BodyPart", "ActionPart", "CopyPart", "ClosePart" })
             Assert.Contains($"ComposerNotices.Part(ComposerNotices.SendFailureId, ComposerNotices.{part})", feature);
         foreach (var walk in new[] { "ProofWalks.Transcript.cs", "ProofWalks.KeyboardOnly.cs", "ProofWalks.Delivery.cs" })
         {
-            var text = Read("src", "HermesHQ.Windows", "Services", walk);
+            var text = Read("src", "InkBot.Windows", "Services", walk);
             Assert.Contains("ComposerNotices.SendFailureId", text);
             Assert.DoesNotContain("chat.send-failure", text);
         }
@@ -83,11 +83,11 @@ public sealed class ComposerNoticesTests
     {
         // ChatViewController `problemCard.onPrimary`: `.chooseModel` → `presentModelSheet()` (the error card's Choose a
         // Model, the chat's own chooser), `.tryAgain` → `retryAfterProblem()`, `.newChat` → the same bot's new chat.
-        var feature = Read("src", "HermesHQ.Windows", "Features", "Transcript", "TranscriptFeature.cs");
+        var feature = Read("src", "InkBot.Windows", "Features", "Transcript", "TranscriptFeature.cs");
         Assert.Contains("SessionProblemPrimary.ChooseModel => () => MessageView.RequestChooseModel(session)", feature);
         Assert.Contains("SessionProblemPrimary.NewChat => () => ContinueInNewChat(ctx, problemCard)", feature);
         Assert.Contains("_ => () => _ = session.RetryAfterProblemAsync()", feature);
-        var bubbles = Read("src", "HermesHQ.Windows", "Controls", "MessageView.cs");
+        var bubbles = Read("src", "InkBot.Windows", "Controls", "MessageView.cs");
         Assert.Contains("public static void RequestChooseModel(Hermes.Core.Chat.ChatSession? session) => ChooseModelRequested?.Invoke(session);", bubbles);
         // Every problem now has its action, then Copy.
         Assert.Equal(["Try Again", "Copy"], ComposerNotices.Buttons(SessionProblem.Make("Disk is full", "Ivy")!));
@@ -138,7 +138,7 @@ public sealed class ComposerNoticesTests
     [Fact]
     public void TheCardWiresItsActionThroughNavigatorNotAnotherFeature()
     {
-        var feature = Read("src", "HermesHQ.Windows", "Features", "Transcript", "TranscriptFeature.cs");
+        var feature = Read("src", "InkBot.Windows", "Features", "Transcript", "TranscriptFeature.cs");
         Assert.Contains("ComposerNotices.ProblemId", feature);
         Assert.Contains("ComposerNotices.OwnerWaitId", feature);
         Assert.Contains("ComposerNotices.ContinueInNewChat(", feature);
@@ -153,7 +153,7 @@ public sealed class ComposerNoticesTests
     private static string Read(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "HermesHQ.Windows"))) dir = dir.Parent;
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "InkBot.Windows"))) dir = dir.Parent;
         Assert.NotNull(dir);
         return File.ReadAllText(Path.Combine([dir!.FullName, .. parts])).ReplaceLineEndings("\n");
     }

@@ -12,8 +12,8 @@ struct RosterNoticeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             Text(text)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("bots.notice.text")
@@ -25,8 +25,8 @@ struct RosterNoticeCard: View {
             } else {
                 Button(RosterStateCopy.tryAgain, action: retry)
                     .buttonStyle(.plain)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqTint)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotTint)
                     .frame(minHeight: dp(22))
                     // [ui-sizing] A 44 pt touch, 11 pt over and under the line, the card's height as it was.
                     .padding(.vertical, dp(12))
@@ -37,7 +37,7 @@ struct RosterNoticeCard: View {
         }
         .padding(.vertical, dp(14))
         .padding(.horizontal, dp(16))
-        .background(Color(uiColor: HQPalette.groupedCard), in: RoundedRectangle(cornerRadius: HQShape.radius(16, .card), style: .continuous))
+        .background(Color(uiColor: InkBotPalette.groupedCard), in: RoundedRectangle(cornerRadius: InkBotShape.radius(16, .card), style: .continuous))
         .padding(.horizontal, ListGutter.side)
         .padding(.vertical, dp(8))
     }

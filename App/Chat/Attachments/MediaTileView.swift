@@ -43,8 +43,8 @@ final class MediaTileView: UIView {
     private let scrim = UIView()
     private let ring = ProgressRingView()
     private let stageLabel = UILabel()
-    /// "Rendering image": the whole tile as one placeholder bar, with the one light (`HQSkeleton`).
-    private let shimmer = HQSkeletonView()
+    /// "Rendering image": the whole tile as one placeholder bar, with the one light (`InkBotSkeleton`).
+    private let shimmer = InkBotSkeletonView()
     private lazy var shimmerBar = shimmer.addBar(radius: 0)
     private let glyph = UIImageView()
     private var loadTask: Task<Void, Never>?
@@ -89,15 +89,15 @@ final class MediaTileView: UIView {
         failure.isHidden = true
         failure.isUserInteractionEnabled = false
         addSubview(failure)
-        scrim.backgroundColor = HQPalette.attachmentScrim
+        scrim.backgroundColor = InkBotPalette.attachmentScrim
         scrim.isHidden = true
         scrim.isUserInteractionEnabled = false
         addSubview(scrim)
         ring.isHidden = true
         addSubview(ring)
-        stageLabel.font = HQFont.scaled(12, weight: .semibold, like: .caption1, cap: 20)
+        stageLabel.font = InkBotFont.scaled(12, weight: .semibold, like: .caption1, cap: 20)
         stageLabel.textColor = .white
-        stageLabel.backgroundColor = HQPalette.attachmentBadge
+        stageLabel.backgroundColor = InkBotPalette.attachmentBadge
         stageLabel.textAlignment = .center
         stageLabel.numberOfLines = 2
         stageLabel.adjustsFontForContentSizeCategory = true
@@ -195,7 +195,7 @@ final class MediaTileView: UIView {
         card = radius
         layer.cornerRadius = radius ?? 0
         layer.cornerCurve = .continuous
-        layer.borderWidth = radius == nil ? 0 : HQShape.pixel(traitCollection.displayScale)
+        layer.borderWidth = radius == nil ? 0 : InkBotShape.pixel(traitCollection.displayScale)
         recolorCard()
         setNeedsLayout()
     }
@@ -239,7 +239,7 @@ final class MediaTileView: UIView {
         }
         moreScrim?.isHidden = false
         moreLabel?.isHidden = false
-        moreLabel?.font = HQFont.digits(24, weight: .medium, like: .title2, cap: 30)
+        moreLabel?.font = InkBotFont.digits(24, weight: .medium, like: .title2, cap: 30)
         moreLabel?.text = "+\(count)"
         setNeedsLayout()
     }
@@ -315,9 +315,9 @@ final class MediaTileView: UIView {
                 let hadImage = self.imageView.image != nil
                 self.imageView.image = loaded.image
                 self.phase = .loaded
-                if fade && !hadImage && CACurrentMediaTime() - started > 0.1 && !HQMotion.reduced {
+                if fade && !hadImage && CACurrentMediaTime() - started > 0.1 && !InkBotMotion.reduced {
                     self.imageView.alpha = 0
-                    UIView.animate(withDuration: HQMotion.fade) { self.imageView.alpha = 1 }
+                    UIView.animate(withDuration: InkBotMotion.fade) { self.imageView.alpha = 1 }
                 }
                 if item.attachment.pixelWidth == nil || item.attachment.pixelHeight == nil {
                     self.host?.tileLearnedSize(self, width: loaded.pixelWidth, height: loaded.pixelHeight)
@@ -517,22 +517,22 @@ final class PhotoRetryTile: UIView {
         super.init(frame: frame)
         backgroundColor = ChatPalette.label.withAlphaComponent(0.06)
         border.fillColor = nil
-        border.lineWidth = HQShape.hairline
+        border.lineWidth = InkBotShape.hairline
         border.lineDashPattern = [4, 3]
         layer.addSublayer(border)
         glyph.contentMode = .center
         glyph.tintColor = ChatPalette.label2
         addSubview(glyph)
-        title.font = HQFont.scaled(15, weight: .medium, like: .subheadline, cap: 30)
+        title.font = InkBotFont.scaled(15, weight: .medium, like: .subheadline, cap: 30)
         title.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
         title.textColor = ChatPalette.label
         title.textAlignment = .center
-        action.font = HQFont.scaled(13, like: .footnote, cap: 20)
+        action.font = InkBotFont.scaled(13, like: .footnote, cap: 20)
         action.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
         action.textColor = ChatPalette.tintText
         action.textAlignment = .center
         action.lineBreakMode = .byTruncatingMiddle
-        nameLabel.font = HQFont.scaled(12, like: .caption1, cap: 20)
+        nameLabel.font = InkBotFont.scaled(12, like: .caption1, cap: 20)
         nameLabel.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
         nameLabel.textColor = ChatPalette.label2   // [a11y] a name to read: secondary ink, not the 36 % tertiary
         nameLabel.textAlignment = .center
@@ -575,10 +575,10 @@ final class PhotoRetryTile: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        layer.cornerRadius = HQShape.radius(14, .tile)
+        layer.cornerRadius = InkBotShape.radius(14, .tile)
         layer.cornerCurve = .continuous
         border.frame = bounds
-        border.path = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerRadius: HQShape.radius(14, .tile)).cgPath
+        border.path = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerRadius: InkBotShape.radius(14, .tile)).cgPath
         if compact {
             glyph.frame = bounds
             return

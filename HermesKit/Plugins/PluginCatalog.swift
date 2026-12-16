@@ -278,7 +278,7 @@ nonisolated enum PluginCatalogCategory: String, Sendable, Hashable, CaseIterable
         case .platform: String(localized: "Reach your bots from more chat apps.")
         case .automation: String(localized: "Hooks, wake-ups and work that runs on its own.")
         case .general: String(localized: "Plugins that do a bit of everything.")
-        case .desktop: String(localized: "Panes and views for the Hermes desktop app. They show only in Hermes on a computer, not in HQ.")
+        case .desktop: String(localized: "Panes and views for the Hermes desktop app. They show only in Hermes on a computer, not in InkBot.")
         }
     }
 

@@ -17,7 +17,7 @@ extension PagesTests {
         for (index, (goal, shotName, value)) in pages.enumerated() {
             try account.control("/__fixture/reset", [:])
             try account.control("/__fixture/tasks-mode", ["goals": true])
-            app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", goal])
+            app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", goal])
             let title = app.descendants(matching: .any)["goal.title"].firstMatch
             XCTAssertTrue(title.waitForExistence(timeout: 20), "\(goal)'s page")
             XCTAssertEqual(title.label, goal)
@@ -33,14 +33,14 @@ extension PagesTests {
 
         // Update and Edit Goal over the first goal's page; New Goal over the list.
         for (sheet, id, shotName) in [("update", "goal.update.field", "goals-sheet-update"), ("edit", "goal.edit.name", "goals-sheet-edit")] {
-            app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "1,000 public testers",
-                                              "-HQPagesGoalSheet", sheet])
+            app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "1,000 public testers",
+                                              "-InkBotPagesGoalSheet", sheet])
             let field = app.textFields[id].firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 25), "\(sheet) opens over the page")
             settleGoal(); shot(shotName + name)
             app.terminate()
         }
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesNewGoal", "YES"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesNewGoal", "YES"])
         let line = app.descendants(matching: .any)["goals.new.title"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 20), "New Goal")
         settleGoal(); shot("goals-sheet-new" + name)

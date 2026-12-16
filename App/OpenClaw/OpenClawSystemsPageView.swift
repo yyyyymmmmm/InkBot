@@ -52,11 +52,11 @@ struct OCSystemsPage: View {
                 HStack(spacing: dp(8)) {
                     OCDot(machine.online ? .ok : .neutral)
                     Text(machine.name).lineLimit(1)
-                    Text(machine.kindWord).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                    Text(machine.kindWord).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.down")
-                        .font(Font.hq(.caption, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.caption, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .accessibilityHidden(true)
                 }
                 .ocField()
@@ -184,11 +184,11 @@ private struct OCSystemsMachineColumn: View {
         } label: {
             HStack(spacing: dp(8)) {
                 OCDot(machine.online ? (machine.status == "Starting" ? .warn : .ok) : .neutral)
-                Text(machine.name).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel).lineLimit(1)
+                Text(machine.name).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                 Spacer(minLength: dp(4))
                 Text(machine.kind == .host && !machine.platform.isEmpty ? machine.platform : machine.status)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
             }
             .padding(.horizontal, dp(10))
@@ -224,7 +224,7 @@ struct OCSystemsMachineBody: View {
         } else if machine.hasDesktop && machine.online {
             OCCard {
                 HStack(spacing: dp(8)) {
-                    Text("Desktop").font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                    Text("Desktop").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                     Spacer(minLength: 0)
                     OCChip(String(localized: "A desktop is available"), tone: .ok, dot: true)
                 }
@@ -291,26 +291,26 @@ private struct OCSystemsVital: View {
         let look = OCLook.on
         VStack(alignment: .leading, spacing: dp(4)) {
             Text(look ? label.uppercased() : label)
-                .font(look ? Font.hqSystem(.caption2, design: .monospaced) : Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(look ? Font.inkBotSystem(.caption2, design: .monospaced) : Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(value)
-                .font(look ? Font.hqSystem(.title3, design: .monospaced) : Font.hq(.title3, weight: .semibold))
-                .foregroundStyle(stale ? Color.hqLabel2 : Color.hqLabel)
+                .font(look ? Font.inkBotSystem(.title3, design: .monospaced) : Font.inkBot(.title3, weight: .semibold))
+                .foregroundStyle(stale ? Color.inkBotLabel2 : Color.inkBotLabel)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             if let note {
                 // The code face for figures in the look; the system font for counts with it off.
                 Text(note)
-                    .font(look ? Font.hqSystem(.caption2, design: .monospaced) : Font.hq(.caption2))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(look ? Font.inkBotSystem(.caption2, design: .monospaced) : Font.inkBot(.caption2))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             if samples.count >= 2 {
                 OCSystemsSparkline(values: samples)
-                    .stroke(stale ? Color.hqLabel3 : OCColor.accent, lineWidth: dp(1))
+                    .stroke(stale ? Color.inkBotLabel3 : OCColor.accent, lineWidth: dp(1))
                     .frame(height: dp(24))
                     .accessibilityHidden(true)
             }
@@ -373,18 +373,18 @@ private struct OCSystemsBackups: View {
         HStack(alignment: .top, spacing: dp(10)) {
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(backup.target)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text(facts(backup)).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                Text(facts(backup)).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 if let schedule = scheduleLine(backup) {
-                    Text(schedule).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                    Text(schedule).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let error = backup.error, !error.isEmpty {
-                    Text(error).font(Font.hq(.caption)).foregroundStyle(Color.hqRed)
+                    Text(error).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotRed)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -397,11 +397,11 @@ private struct OCSystemsBackups: View {
     @ViewBuilder
     private func status(_ backup: OpenClawSystemsSupport.BackupTarget) -> some View {
         if backup.pushFailed {
-            Text("Push failed").font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqOrange)
+            Text("Push failed").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotOrange)
         } else if backup.status == "ok" {
-            Text("OK").font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqGreen)
+            Text("OK").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotGreen)
         } else {
-            Text(backup.status.capitalized).font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqRed)
+            Text(backup.status.capitalized).font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotRed)
         }
     }
 
@@ -483,8 +483,8 @@ private struct OCSystemsHeading: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.subheadline, weight: .semibold))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.subheadline, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel)
             .padding(.top, dp(4))
             .accessibilityAddTraits(.isHeader)
     }
@@ -508,14 +508,14 @@ private struct OCSystemsHostDesktop: View {
         let state = chip
         OCCard {
             HStack(spacing: dp(8)) {
-                Text("Desktop").font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                Text("Desktop").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: 0)
                 OCChip(state.text, tone: state.tone, dot: true)
             }
             if model.desktopSetupEnabled {
                 OCHint(String(localized: "Sign in with a macOS account allowed in System Settings → General → Sharing. Open Live Workspace to connect."))
             } else {
-                OCHint(String(localized: "Turn on desktop access to open this Mac's screen from HQ."))
+                OCHint(String(localized: "Turn on desktop access to open this Mac's screen from InkBot."))
                 if model.isAdmin {
                     Button("Enable Host Desktop") { Task { await model.enableHostDesktop() } }
                         .ocButton(.outline, fullWidth: true)
@@ -529,7 +529,7 @@ private struct OCSystemsHostDesktop: View {
 
 // MARK: - Machine details
 
-/// Status, Platform, Identifier, Capabilities; for the gateway host also HQ's extra facts, the disks and the backup
+/// Status, Platform, Identifier, Capabilities; for the gateway host also InkBot's extra facts, the disks and the backup
 /// schedules. A sheet on the iPhone, a side panel on the Mac.
 struct OCSystemsMachineDetails: View {
     @Bindable var model: OpenClawSystemsWorktreesModel
@@ -539,7 +539,7 @@ struct OCSystemsMachineDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dp(14)) {
             if titled {
-                Text("Machine details").font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                Text("Machine details").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                     .accessibilityAddTraits(.isHeader)
             }
             facts
@@ -556,7 +556,7 @@ struct OCSystemsMachineDetails: View {
         }
     }
 
-    /// A paired node's CPU and memory line ("CPU 12% · RAM 40%"), as HQ's Companion Nodes list showed it.
+    /// A paired node's CPU and memory line ("CPU 12% · RAM 40%"), as InkBot's Companion Nodes list showed it.
     private var nodeStatsText: String? {
         model.companionNodes.first { "node:\($0.id)" == machine.id }?.statsText
     }
@@ -593,16 +593,16 @@ struct OCSystemsMachineDetails: View {
                     let full = disk.usedPercent > 90
                     VStack(alignment: .leading, spacing: dp(4)) {
                         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                            Text(disk.mount).font(OCLook.mono).foregroundStyle(Color.hqLabel).lineLimit(1)
+                            Text(disk.mount).font(OCLook.mono).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer(minLength: 0)
                             Text(String(format: "%.0f%% used", disk.usedPercent))
-                                .font(Font.hq(.caption))
-                                .foregroundStyle(full ? Color.hqRed : Color.hqLabel2)
+                                .font(Font.inkBot(.caption))
+                                .foregroundStyle(full ? Color.inkBotRed : Color.inkBotLabel2)
                         }
                         ProgressView(value: min(100, max(0, disk.usedPercent)), total: 100)
-                            .tint(full ? Color.hqRed : OCColor.accent)
-                        Text(disk.summary).font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2)
+                            .tint(full ? Color.inkBotRed : OCColor.accent)
+                        Text(disk.summary).font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2)
                     }
                     .accessibilityElement(children: .combine)
                 }

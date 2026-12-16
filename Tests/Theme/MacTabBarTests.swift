@@ -4,7 +4,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct MacTabBarTests {
     @Test func whichBarEachPlatformAndLookUses() {

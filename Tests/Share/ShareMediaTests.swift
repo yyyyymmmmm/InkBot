@@ -6,7 +6,7 @@ import ImageIO
 import Testing
 import UniformTypeIdentifiers
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite(.serialized) struct ShareMediaTests {
     @MainActor @Test func confirmedShareCompletesOnlyOnceAfterPresentation() {

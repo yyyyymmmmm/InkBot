@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [bots-groupby] Tester 2026-11-05: bots and group chats share sections, the unfiled ones sit under Unassigned, and
 /// Group By › None is one list by activity.

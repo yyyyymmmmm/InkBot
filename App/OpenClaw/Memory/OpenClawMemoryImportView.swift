@@ -634,9 +634,9 @@ struct OpenClawMemoryImportView: View {
 
     private func rowTitles(_ title: String, _ subtitle: String?) -> some View {
         VStack(alignment: .leading, spacing: dp(2)) {
-            Text(title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+            Text(title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
             if let subtitle {
-                Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -644,7 +644,7 @@ struct OpenClawMemoryImportView: View {
 
     private func greyRow(_ text: String, tone: OCTone = .neutral) -> some View {
         Text(text)
-            .font(Font.hq(.caption))
+            .font(Font.inkBot(.caption))
             .foregroundStyle(tone.color)
             .fixedSize(horizontal: false, vertical: true)
             .ocMemoryRowRoom()
@@ -665,7 +665,7 @@ struct OpenClawMemoryImportView: View {
                 } label: {
                     // The web's field: the grey label, the bot's round face, its name as stored and a down chevron.
                     HStack(spacing: dp(8)) {
-                        Text("Destination agent").foregroundStyle(Color.hqLabel2)
+                        Text("Destination agent").foregroundStyle(Color.inkBotLabel2)
                         if let bot = model.bots.first(where: { $0.id == model.selectedAgentId }) {
                             HeadImage(raw: bot.head, profile: bot.id, size: dp(20))
                                 .clipShape(Circle())
@@ -674,8 +674,8 @@ struct OpenClawMemoryImportView: View {
                         Text(agentLabel).lineLimit(1)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.down")
-                            .font(Font.hq(.caption2, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption2, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityHidden(true)
                     }
                     .ocField()
@@ -693,8 +693,8 @@ struct OpenClawMemoryImportView: View {
                     .disabled(model.loading || model.busy)
                 if let workspace = model.workspacePath {
                     Text(workspace)
-                        .font(Font.hqSystem(.caption, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBotSystem(.caption, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .textSelection(.enabled)
                         .ocMemoryRowRoom()
                 }
@@ -764,7 +764,7 @@ struct OpenClawMemoryImportView: View {
                     Button {
                         isSet.wrappedValue = false
                     } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(Color.hqLabel3)
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Color.inkBotLabel3)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear the \(name.lowercased()) date")
@@ -774,8 +774,8 @@ struct OpenClawMemoryImportView: View {
                     isSet.wrappedValue = true
                 } label: {
                     HStack(spacing: dp(8)) {
-                        Text("Set date").foregroundStyle(Color.hqLabel2)
-                        Image(systemName: "calendar").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+                        Text("Set date").foregroundStyle(Color.inkBotLabel2)
+                        Image(systemName: "calendar").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
                     }
                     .ocField()
                 }
@@ -807,7 +807,7 @@ struct OpenClawMemoryImportView: View {
             .background {
                 if OCLook.on {
                     RoundedRectangle(cornerRadius: OCLook.radius(.control), style: .continuous)
-                        .fill(Color.hqRed.opacity(0.12))
+                        .fill(Color.inkBotRed.opacity(0.12))
                 }
             }
         }
@@ -864,17 +864,17 @@ struct OpenClawMemoryImportView: View {
                         VStack(alignment: .leading, spacing: dp(2)) {
                             HStack {
                                 Text(day.day)
-                                    .font(Font.hqSystem(.caption, design: .monospaced))
-                                    .foregroundStyle(Color.hqLabel)
+                                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                                    .foregroundStyle(Color.inkBotLabel)
                                 Spacer(minLength: 0)
                                 Text(OCMemoryText.count(day.candidateCount, "candidate", "candidates"))
-                                    .font(Font.hq(.caption))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(.caption))
+                                    .foregroundStyle(Color.inkBotLabel2)
                             }
                             ForEach(Array(day.samples.prefix(3).enumerated()), id: \.offset) { _, sample in
                                 Text("• \(sample)")
-                                    .font(Font.hq(.caption))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(.caption))
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .lineLimit(2)
                             }
                         }
@@ -891,7 +891,7 @@ struct OpenClawMemoryImportView: View {
         if !model.supportsMigrations {
             EmptyView()
         } else if model.loading && model.providers.isEmpty {
-            HQDelayedProgressView(label: String(localized: "Looking for memory from other assistants…"))
+            InkBotDelayedProgressView(label: String(localized: "Looking for memory from other assistants…"))
         } else if model.providers.isEmpty {
             if model.errorMessage == nil {
                 OCCard { OCHint(String(localized: "No importable memory found on the gateway computer.")) }
@@ -911,8 +911,8 @@ struct OpenClawMemoryImportView: View {
 
     private func tile(_ name: String) -> some View {
         Text(initials(name))
-            .font(Font.hq(.caption, weight: .bold))
-            .foregroundStyle(Color.hqOnTint)
+            .font(Font.inkBot(.caption, weight: .bold))
+            .foregroundStyle(Color.inkBotOnTint)
             .frame(width: dp(36), height: dp(36))
             .background(OCColor.accent, in: RoundedRectangle(cornerRadius: OCLook.radius(.small), style: .continuous))
             .accessibilityHidden(true)
@@ -953,8 +953,8 @@ struct OpenClawMemoryImportView: View {
                 OCChip(filesChip(provider))
                 if provider.found {
                     Image(systemName: "chevron.right")
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .rotationEffect(.degrees(open ? 90 : 0))
                         .accessibilityHidden(true)
                 }
@@ -985,10 +985,10 @@ struct OpenClawMemoryImportView: View {
 
     private func pathLine(_ name: String, _ path: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
-            Text(name).foregroundStyle(Color.hqLabel3)
-            Text(path).foregroundStyle(Color.hqLabel2).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+            Text(name).foregroundStyle(Color.inkBotLabel3)
+            Text(path).foregroundStyle(Color.inkBotLabel2).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
         }
-        .font(Font.hqSystem(.caption, design: .monospaced))
+        .font(Font.inkBotSystem(.caption, design: .monospaced))
     }
 
     /// The files: straight under "Review files" when the assistant has one group, under a folding group row
@@ -1024,8 +1024,8 @@ struct OpenClawMemoryImportView: View {
                 model.toggleCollection(collection, in: provider)
             } label: {
                 Image(systemName: all ? "checkmark.square.fill" : "square")
-                    .font(Font.hq(.body))
-                    .foregroundStyle(ready > 0 ? OCColor.accentText : Color.hqLabel3)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(ready > 0 ? OCColor.accentText : Color.inkBotLabel3)
             }
             .buttonStyle(.plain)
             .disabled(ready == 0 || model.busy)
@@ -1039,8 +1039,8 @@ struct OpenClawMemoryImportView: View {
                     rowTitles(collection.label, facts)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .rotationEffect(.degrees(open ? 90 : 0))
                         .accessibilityHidden(true)
                 }
@@ -1052,7 +1052,7 @@ struct OpenClawMemoryImportView: View {
         .ocMemoryRowRoom()
     }
 
-    /// The web's two words (Ready, Existing), and plain words for the states only HQ shows.
+    /// The web's two words (Ready, Existing), and plain words for the states only InkBot shows.
     private func statusChip(_ status: String) -> (text: String, tone: OCTone) {
         switch status {
         case "planned": return ("Ready", .ok)
@@ -1074,14 +1074,14 @@ struct OpenClawMemoryImportView: View {
         } label: {
             HStack(alignment: .top, spacing: dp(10)) {
                 Image(systemName: picked ? "checkmark.square.fill" : (canPick ? "square" : "minus.square"))
-                    .font(Font.hq(.body))
-                    .foregroundStyle(picked ? OCColor.accentText : Color.hqLabel3)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(picked ? OCColor.accentText : Color.inkBotLabel3)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(4)) {
                     HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                         Text(item.label)
                             .font(OCLook.mono)
-                            .foregroundStyle(canPick ? Color.hqLabel : Color.hqLabel2)
+                            .foregroundStyle(canPick ? Color.inkBotLabel : Color.inkBotLabel2)
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                         OCChip(chip.text, tone: chip.tone)
@@ -1089,7 +1089,7 @@ struct OpenClawMemoryImportView: View {
                     if let source = item.source { pathLine("Source", source) }
                     if let target = item.target { pathLine("Destination", target) }
                     if let note = item.reason ?? item.message {
-                        Text(note).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                        Text(note).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                             .multilineTextAlignment(.leading)
                     }
                 }
@@ -1151,8 +1151,8 @@ struct OpenClawMemoryImportView: View {
                 HStack(spacing: dp(12)) {
                     tile(provider.label)
                     Text("Import from \(provider.label)?")
-                        .font(Font.hq(.title3, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title3, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .accessibilityAddTraits(.isHeader)
                 }
                 OCHint(lines[0])
@@ -1196,21 +1196,21 @@ struct OpenClawMemoryImportView: View {
         return OCRows {
             HStack(alignment: .top, spacing: dp(10)) {
                 Image(systemName: report.isIncomplete ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                    .font(Font.hq(.body))
-                    .foregroundStyle(report.isIncomplete ? Color.hqOrange : Color.hqGreen)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(report.isIncomplete ? Color.inkBotOrange : Color.inkBotGreen)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text(report.isIncomplete ? String(localized: "Import incomplete") : String(localized: "Import complete"))
                         .font(OCLook.rowTitle.weight(.semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                     Text(line)
                         .font(OCLook.rowNote)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(report.providerLabel)
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel3)
                 }
             }
             .ocMemoryRowRoom()
@@ -1234,9 +1234,9 @@ struct OpenClawMemoryImportView: View {
         if let message = item.message {
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text("\(item.label) (\(item.status))")
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel)
-                Text(message).font(Font.hq(.caption)).foregroundStyle(Color.hqOrange)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel)
+                Text(message).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotOrange)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .ocMemoryRowRoom()
@@ -1250,13 +1250,13 @@ struct OpenClawMemoryImportView: View {
         VStack(alignment: .leading, spacing: dp(2)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Text(name)
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel)
                 OCHint(kind)
             }
             Text(path)
-                .font(Font.hqSystem(.caption, design: .monospaced))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(.caption, design: .monospaced))
+                .foregroundStyle(Color.inkBotLabel2)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }

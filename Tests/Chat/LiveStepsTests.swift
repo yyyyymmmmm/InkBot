@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [toolnow] The Bots and Sessions rows name the running step instead of "Working…" (owner, 2026-10-30).
 @Suite struct LiveStepsTests {

@@ -22,7 +22,7 @@ namespace Hermes.Core.Settings;
 public static class ProactivityBeta
 {
     public const string PluginName = "hermes-hq-proactive";
-    public const string PluginSource = "mrcharlesiv/hermes-hq-plugins/hermes-hq-proactive";
+    public const string PluginSource = "yyyyymmmmm/hermes-plugins/InkBot/inkbot-proactive";
     public const string PageLabel = "Proactivity (Beta)";
     public const string Route = "/api/plugins/hermes-hq-proactive";
 

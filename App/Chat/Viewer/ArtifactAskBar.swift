@@ -10,7 +10,7 @@ final class ArtifactAskBar: UIView, UITextViewDelegate {
     private let desktopPlate = UIView()
     private let field = UITextView()
     private let placeholder = UILabel()
-    private let sendButton = UIButton(type: .system).hqPad()
+    private let sendButton = UIButton(type: .system).inkBotPad()
     private var fieldHeight: NSLayoutConstraint!
     private var themeObserver: NSObjectProtocol?
 
@@ -43,12 +43,12 @@ final class ArtifactAskBar: UIView, UITextViewDelegate {
 
         desktopPlate.translatesAutoresizingMaskIntoConstraints = false
         desktopPlate.layer.cornerCurve = .continuous
-        desktopPlate.layer.cornerRadius = HQShape.radius(14, .card)
-        desktopPlate.layer.borderWidth = HQShape.hairline
+        desktopPlate.layer.cornerRadius = InkBotShape.radius(14, .card)
+        desktopPlate.layer.borderWidth = InkBotShape.hairline
         addSubview(desktopPlate)
 
         field.translatesAutoresizingMaskIntoConstraints = false
-        field.font = HQFont.preferred(.body)
+        field.font = InkBotFont.preferred(.body)
         field.adjustsFontForContentSizeCategory = true
         field.backgroundColor = .clear
         field.textColor = ChatPalette.label
@@ -155,7 +155,7 @@ final class ArtifactAskBar: UIView, UITextViewDelegate {
         desktopPlate.isHidden = !desktop
         if desktop {
             desktopPlate.backgroundColor = ChatPalette.editor
-            desktopPlate.layer.borderColor = HQPalette.separator.resolvedColor(with: traitCollection).cgColor
+            desktopPlate.layer.borderColor = InkBotPalette.separator.resolvedColor(with: traitCollection).cgColor
         } else {
             let effect = UIGlassEffect(style: .regular)
             if traitCollection.userInterfaceStyle == .dark {

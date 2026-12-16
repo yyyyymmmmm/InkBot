@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-// [proactive-deck] `-HQDemoDeck`: a reply that holds the swipeable "Tasks I could help with:" deck (three cards the
+// [proactive-deck] `-InkBotDemoDeck`: a reply that holds the swipeable "Tasks I could help with:" deck (three cards the
 // plugin admitted, one with a source caption). Made-up stand-ins only.
 
 extension FakeChatSession {

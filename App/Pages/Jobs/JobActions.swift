@@ -20,7 +20,7 @@ final class JobActions {
     var makeChat: ((any ChatSessionModel) -> UIViewController)?
     var canEdit: Bool {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQPagesReadOnly") { return false }
+        if UserDefaults.standard.bool(forKey: "InkBotPagesReadOnly") { return false }
         #endif
         return !store.readOnlyGateway && services?.readOnlyGateway != true && (!store.client.account.isOpenClaw || store.client.openClawHandshakeInfo?.isAdmin == true)
     }

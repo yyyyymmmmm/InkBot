@@ -7,14 +7,14 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Every string a screen shows, as plain words, by the web's step name.
 enum NativeGuideStrings {
     /// Only change the brand in the web fixture. Compare the actual app messages verbatim, including
     /// commands, case-sensitive repository URLs, whitespace and punctuation.
     static func branded(_ web: String) -> String {
-        web.replacingOccurrences(of: "HQ", with: "InkBot")
+        web.replacingOccurrences(of: "InkBot", with: "InkBot")
     }
 
     static func normalized(_ text: String) -> String {
@@ -78,7 +78,6 @@ struct OnboardingCopyTests {
 
     @Test func commandsAndMessagesAreByteForByte() {
         #expect(OnboardingCopy.connectCommand == WebGuideStrings.connectCommand)
-        #expect(OnboardingCopy.connectPage == WebGuideStrings.connectPage)
         #expect(OnboardingCopy.hermesConnectPrompt == NativeGuideStrings.branded(WebGuideStrings.hermesConnectPrompt))
         #expect(OnboardingCopy.setupStepsText == NativeGuideStrings.branded(WebGuideStrings.setupStepsText))
         #expect(OnboardingCopy.setupStepsText.hasSuffix("web-dashboard\n"), "the trailing newline is the web's")
@@ -91,7 +90,8 @@ struct OnboardingCopyTests {
         #expect(OnboardingCopy.Links.dashboard == WebGuideStrings.links["dashboard"])
         #expect(OnboardingCopy.Links.tailscaleServe == WebGuideStrings.links["tailscale"])
         #expect(OnboardingCopy.Links.tailscaleApp == WebGuideStrings.links["tailscaleApp"])
-        #expect(OnboardingCopy.hermesConnectPrompt.contains(OnboardingCopy.connectCommand + " -s -- --agent"))
+        #expect(OnboardingCopy.hermesConnectPrompt.contains("no public one-command setup source"))
+        #expect(!OnboardingCopy.connectCommand.contains("http"))
     }
 
     /// The four `.env` lines appear in the same order in the manual page, the copied steps and the message for Hermes.
@@ -200,11 +200,11 @@ struct TailscaleCopyTests {
     /// doesn't need Tailscale.
     @Test func tailnetOnlyCopy() {
         let t = OnboardingCopy.Tailnet.self
-        #expect(t.command == "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh -s -- --private")
-        #expect(t.prompt.contains(OnboardingCopy.connectCommand + " -s -- --agent --private\n"))
+        #expect(t.command == OnboardingCopy.connectCommand)
+        #expect(t.prompt.contains("no public one-command setup source"))
         #expect(t.prompt.contains("only devices on my Tailscale network can reach it. My phone already runs Tailscale, so sign this computer in to the same Tailscale account."))
         #expect(t.prompt.contains("so I can reach you from my phone over Tailscale"))
-        #expect(!t.prompt.contains("doesn't need Tailscale") && t.prompt.hasSuffix("If it says it can't run on this computer, tell me why."))
+        #expect(!t.prompt.contains("doesn't need Tailscale") && t.prompt.hasSuffix("If it can't run on this computer, tell me why."))
         #expect(t.letHermesSteps.count == OnboardingCopy.LetHermes.steps.count && t.letHermesSteps[1].contains("same account as this \(DeviceWord.name)"))
         for kind in OnboardingCopy.QuickKind.allCases {
             let plain = OnboardingCopy.quick(kind), same = OnboardingCopy.quick(kind, tailnetOnly: false), priv = OnboardingCopy.quick(kind, tailnetOnly: true)
@@ -246,7 +246,7 @@ struct MacOnboardingCopyTests {
             let mac = OnboardingCopy.quick(kind, onMac: true)
             let words = ([mac.heading3, mac.lead3, mac.note3, mac.typeAddress] + mac.steps3).map { GuideText.plain($0) }
             for line in words {
-                #expect(!line.contains("Camera") && !line.contains("Scan") && !line.contains("iPhone") && !line.contains("Open in HQ") && !line.contains("Open in InkBot"), "\(kind): \(line)")
+                #expect(!line.contains("Camera") && !line.contains("Scan") && !line.contains("iPhone") && !line.contains("Open in InkBot") && !line.contains("Open in InkBot"), "\(kind): \(line)")
             }
             #expect(mac.typeAddress == "Next: Sign In" && mac.steps3.contains { $0.contains("**Next: Sign In**") }, "\(kind)")
             #expect(GuideText.plain(mac.lead3).contains("Can’t scan it?"), "the setup's own line under its QR code")
@@ -342,7 +342,7 @@ struct SimpleStartCopyTests {
     @Test func aPastedMessageGivesUpItsAddress() {
         #expect(SignInAddress.pasted("  https://my-mac.tail1234.ts.net \n") == "https://my-mac.tail1234.ts.net")
         #expect(SignInAddress.pasted("my-mac.tail1234.ts.net") == "my-mac.tail1234.ts.net")
-        for appName in ["InkBot", "HQ"] {
+        for appName in ["InkBot", "InkBot"] {
             #expect(SignInAddress.pasted("DONE. Here it is: https://my-mac.tail1234.ts.net. Paste it into \(appName) and tap Sign in with Nous.")
                     == "https://my-mac.tail1234.ts.net")
         }

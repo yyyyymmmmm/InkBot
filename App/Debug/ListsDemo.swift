@@ -1,9 +1,9 @@
 // DEBUG harness for the lists module: fake services with a realistic roster, a fake sign-in driver, and a
-// placeholder chat. Launch with -HQDemoLists (Bots/Sessions) or -HQDemoSignIn (sign-in screen).
-// Options: -HQDemoAddress <text> prefills the address; -HQDemoStill YES turns the scripted live updates off;
-// -HQDemoEmpty YES starts with no bots (skeleton, then the empty state); -HQDemoMatrixHeads YES drops every saved head, so
-// each bot wears the dot-matrix head its name picks (screenshots of the new default); -HQDemoComposerControls YES (with
-// -HQDemoRealChat) fills the message box with a live chat's controls; -HQDemoComposerDraft <text> leaves words in it.
+// placeholder chat. Launch with -InkBotDemoLists (Bots/Sessions) or -InkBotDemoSignIn (sign-in screen).
+// Options: -InkBotDemoAddress <text> prefills the address; -InkBotDemoStill YES turns the scripted live updates off;
+// -InkBotDemoEmpty YES starts with no bots (skeleton, then the empty state); -InkBotDemoMatrixHeads YES drops every saved head, so
+// each bot wears the dot-matrix head its name picks (screenshots of the new default); -InkBotDemoComposerControls YES (with
+// -InkBotDemoRealChat) fills the message box with a live chat's controls; -InkBotDemoComposerDraft <text> leaves words in it.
 
 #if DEBUG
 import SwiftUI
@@ -11,12 +11,12 @@ import UIKit
 
 enum ListsDemo {
     private static func installComposerControls(on chat: ChatViewController) {
-        guard UserDefaults.standard.bool(forKey: "HQDemoComposerControls") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDemoComposerControls") else { return }
         chat.loadViewIfNeeded()
         chat.composer.leadingAccessories = [ComposerPlusButton()]
         chat.composer.modelChipTitle = {
-            ModelChip.Title(name: UserDefaults.standard.string(forKey: "HQDebugModelChipName") ?? "Claude Opus",
-                            effort: ModelNames.effortLabel(UserDefaults.standard.string(forKey: "HQDebugModelChipEffort") ?? "medium"))
+            ModelChip.Title(name: UserDefaults.standard.string(forKey: "InkBotDebugModelChipName") ?? "Claude Opus",
+                            effort: ModelNames.effortLabel(UserDefaults.standard.string(forKey: "InkBotDebugModelChipEffort") ?? "medium"))
         }
         chat.composer.micAvailable = true
         chat.composer.onDictate = {}
@@ -31,38 +31,38 @@ enum ListsDemo {
         var shownBefore: [String: Set<String>] = [:]
         #endif
         makeChat = { model in
-            // [mac-layout] `-HQDemoRealChat`: a real chat screen (generated messages, the bot's face in the title) in
+            // [mac-layout] `-InkBotDemoRealChat`: a real chat screen (generated messages, the bot's face in the title) in
             // place of the placeholder, so the chat's bar can be judged in the Mac's root.
-            guard UserDefaults.standard.bool(forKey: "HQDemoRealChat") else { return DemoChatViewController(model: model) }
-            let session = UserDefaults.standard.bool(forKey: "HQDemoHelpers")
+            guard UserDefaults.standard.bool(forKey: "InkBotDemoRealChat") else { return DemoChatViewController(model: model) }
+            let session = UserDefaults.standard.bool(forKey: "InkBotDemoHelpers")
                 ? DemoHelpersSession(count: 24, title: model.title) : FakeChatSession(count: 24, title: model.title)
             session.openedHead = model.head
             let chat = ChatViewController(session: session)
-            // `-HQDemoSend <text>` (with -HQDemoHoldStep): a turn running, so the bar's Working… shows.
-            if let text = UserDefaults.standard.string(forKey: "HQDemoSend") {
+            // `-InkBotDemoSend <text>` (with -InkBotDemoHoldStep): a turn running, so the bar's Working… shows.
+            if let text = UserDefaults.standard.string(forKey: "InkBotDemoSend") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { session.send(text) }
             }
             let head = HeadView(side: 34)
             head.configure(raw: model.head, profile: model.profile)
             chat.titleAccessoryView = head
             ChatMenus.install(on: chat, account: nil) {}
-            // [portal] `-HQDemoComposerControls YES`: the message box holds what a live chat's does (+, the model's
+            // `-InkBotDemoComposerControls YES`: the message box holds what a live chat's does (+, the model's
             // name and effort, the mic, Talk in the circle), so a capture shows the whole card. Nothing is behind them.
             installComposerControls(on: chat)
-            // [portal] `-HQDemoComposerDraft <text>`: words left unsent in the message box (captures of Send).
-            if let draft = UserDefaults.standard.string(forKey: "HQDemoComposerDraft") {
+            // `-InkBotDemoComposerDraft <text>`: words left unsent in the message box (captures of Send).
+            if let draft = UserDefaults.standard.string(forKey: "InkBotDemoComposerDraft") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { chat.composer.text = draft }
             }
-            ChatDemo.installThreads(on: chat)   // [threads] -HQDemoThreads: its threads open in the Mac's pane
+            ChatDemo.installThreads(on: chat)   // [threads] -InkBotDemoThreads: its threads open in the Mac's pane
             #if targetEnvironment(macCatalyst)
             // [chat-header-capsule] The header's Browser button, so Mac captures show the whole capsule.
-            if UserDefaults.standard.bool(forKey: "HQDemoBrowserButton") { chat.onToggleInAppBrowser = {} }
+            if UserDefaults.standard.bool(forKey: "InkBotDemoBrowserButton") { chat.onToggleInAppBrowser = {} }
             #endif
             chat.makeInfoContent = { [weak session] in
                 session.map { ChatInfoSheet.makeContent(model: $0, account: nil, modelName: "claude-opus-4-5") }
             }
             #if targetEnvironment(macCatalyst)
-            if UserDefaults.standard.bool(forKey: "HQDemoSessionTabs") {
+            if UserDefaults.standard.bool(forKey: "InkBotDemoSessionTabs") {
                 let profile = model.profile.isEmpty ? "default" : model.profile
                 let currentId = (model as? FakeChatModel)?.sessionId
                 let onBotChat = currentId == nil
@@ -110,23 +110,23 @@ enum ListsDemo {
         }
         #if targetEnvironment(macCatalyst)
         // Register the same tools before PagesTabs builds the sidebar as in a signed-in window.
-        if UserDefaults.standard.bool(forKey: "HQDemoPages") { MorePages.install() }
+        if UserDefaults.standard.bool(forKey: "InkBotDemoPages") { MorePages.install() }
         #endif
         let root = MainTabController(services: services, makeChat: makeChat)
         DesignCatalogDebugHook.presentIfAsked(over: root)
-        // Screenshot controls (the simulator can't be tapped from scripts): -HQDemoTab 1, -HQDemoShowHidden YES,
-        // -HQDemoSearch <text>, -HQDemoOpen <bot id>, -HQDemoAccount YES, -HQDemoScrollEnd YES,
-        // -HQDemoScrollBy <points> (both lists), -HQDemoOfflineAfter <s> / -HQDemoReconnectingAfter <s> (the link drops).
+        // Screenshot controls (the simulator can't be tapped from scripts): -InkBotDemoTab 1, -InkBotDemoShowHidden YES,
+        // -InkBotDemoSearch <text>, -InkBotDemoOpen <bot id>, -InkBotDemoAccount YES, -InkBotDemoScrollEnd YES,
+        // -InkBotDemoScrollBy <points> (both lists), -InkBotDemoOfflineAfter <s> / -InkBotDemoReconnectingAfter <s> (the link drops).
         let defaults = UserDefaults.standard
-        for (key, state) in [("HQDemoOfflineAfter", ConnectionState.offline(reason: "")), ("HQDemoReconnectingAfter", .reconnecting(attempt: 1))]
+        for (key, state) in [("InkBotDemoOfflineAfter", ConnectionState.offline(reason: "")), ("InkBotDemoReconnectingAfter", .reconnecting(attempt: 1))]
         where defaults.object(forKey: key) != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + defaults.double(forKey: key)) {
                 services.connection = state
                 services.onConnectionChange?()
             }
         }
-        if defaults.object(forKey: "HQDemoScrollBy") != nil {
-            let points = CGFloat(defaults.double(forKey: "HQDemoScrollBy"))
+        if defaults.object(forKey: "InkBotDemoScrollBy") != nil {
+            let points = CGFloat(defaults.double(forKey: "InkBotDemoScrollBy"))
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                 for list in [root.botsViewController.collectionView!, root.sessionsViewController.collectionView!] {
                     list.setContentOffset(CGPoint(x: 0, y: list.contentOffset.y + points), animated: true)
@@ -135,36 +135,36 @@ enum ListsDemo {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             let bots = root.botsViewController
-            if let gw = defaults.string(forKey: "HQDemoGatewaySubtitle"), !gw.isEmpty {
+            if let gw = defaults.string(forKey: "InkBotDemoGatewaySubtitle"), !gw.isEmpty {
                 for vc in [bots as UIViewController, root.sessionsViewController] {
                     var config = UIButton.Configuration.plain()
                     config.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
                     var words = AttributedString(gw)
-                    words.foregroundColor = HQPalette.label2
-                    words.font = HQFont.preferred(.footnote)
+                    words.foregroundColor = InkBotPalette.label2
+                    words.font = InkBotFont.preferred(.footnote)
                     config.attributedTitle = words
                     config.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(textStyle: .caption2, scale: .small)
                         .applying(UIImage.SymbolConfiguration(weight: .semibold)))
                     config.imagePlacement = .trailing
                     config.imagePadding = 4
-                    config.baseForegroundColor = HQPalette.label2
-                    let btn = UIButton(configuration: config).hqPad()
+                    config.baseForegroundColor = InkBotPalette.label2
+                    let btn = UIButton(configuration: config).inkBotPad()
                     btn.sizeToFit()
                     vc.navigationItem.largeSubtitleView = btn
                     vc.navigationController?.navigationBar.setNeedsLayout()
                 }
             }
-            if defaults.integer(forKey: "HQDemoTab") == 1 { root.select(.sessions) }
-            if defaults.bool(forKey: "HQDemoShowHidden") { bots.setSection(.hidden, collapsed: false) }
-            if let text = defaults.string(forKey: "HQDemoSearch") { bots.search(text) }
-            if let id = defaults.string(forKey: "HQDemoOpen") {
-                let keepSessions = defaults.integer(forKey: "HQDemoTab") == 1
+            if defaults.integer(forKey: "InkBotDemoTab") == 1 { root.select(.sessions) }
+            if defaults.bool(forKey: "InkBotDemoShowHidden") { bots.setSection(.hidden, collapsed: false) }
+            if let text = defaults.string(forKey: "InkBotDemoSearch") { bots.search(text) }
+            if let id = defaults.string(forKey: "InkBotDemoOpen") {
+                let keepSessions = defaults.integer(forKey: "InkBotDemoTab") == 1
                 root.select(.bots); bots.open(id)
                 if keepSessions { root.select(.sessions) }
             }   // as a click on its sidebar head
-            // [start-page] `-HQDemoStartPage YES`: the Mac's start page over the Bots place, as a launch shows it
-            // (`-HQDemoStartSend <text>`: its first message 2 s later, so the box is seen at the foot).
-            if defaults.bool(forKey: "HQDemoStartPage"), let bot = services.bots.first(where: { $0.id == "default" }) ?? services.bots.first {
+            // [start-page] `-InkBotDemoStartPage YES`: the Mac's start page over the Bots place, as a launch shows it
+            // (`-InkBotDemoStartSend <text>`: its first message 2 s later, so the box is seen at the foot).
+            if defaults.bool(forKey: "InkBotDemoStartPage"), let bot = services.bots.first(where: { $0.id == "default" }) ?? services.bots.first {
                 root.select(.bots)
                 let session = FakeChatSession(count: 0, title: bot.name)
                 session.openedHead = bot.head
@@ -174,12 +174,12 @@ enum ListsDemo {
                 ChatMenus.install(on: chat, account: nil) {}
                 installComposerControls(on: chat)
                 bots.navigationController?.pushViewController(chat, animated: false)
-                if let text = defaults.string(forKey: "HQDemoStartSend") {
+                if let text = defaults.string(forKey: "InkBotDemoStartSend") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { session.send(text) }
                 }
             }
-            if defaults.bool(forKey: "HQDemoAccount") { bots.showAccount() }
-            if defaults.bool(forKey: "HQDemoScrollEnd") {
+            if defaults.bool(forKey: "InkBotDemoAccount") { bots.showAccount() }
+            if defaults.bool(forKey: "InkBotDemoScrollEnd") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                     for list in [bots.collectionView!, root.sessionsViewController.collectionView!] {
                         let section = list.numberOfSections - 1
@@ -193,21 +193,21 @@ enum ListsDemo {
             }
         }
         // Exercise the real Undo clock and batching against inert writes on the demo list.
-        if defaults.bool(forKey: "HQDemoUndoCopy") {
+        if defaults.bool(forKey: "InkBotDemoUndoCopy") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak root] in
                 guard let root else { return }
                 for _ in 0..<2 {
                     DeferredDelete.run(in: root, hide: {}, restore: {}, commit: {}, failed: { _ in })
                 }
-                HQToast.copied(in: root)
+                InkBotToast.copied(in: root)
             }
         }
-        // [toast] `-HQDemoToast Copied` (a plain toast) or `-HQDemoToast "Chat Deleted"` with `-HQDemoToastUndo YES`: the
+        // [toast] `-InkBotDemoToast Copied` (a plain toast) or `-InkBotDemoToast "Chat Deleted"` with `-InkBotDemoToastUndo YES`: the
         // app's one toast over the lists, held until dismissed, for screenshots of its look in either Look.
-        if let text = UserDefaults.standard.string(forKey: "HQDemoToast") {
-            let undo = UserDefaults.standard.bool(forKey: "HQDemoToastUndo")
+        if let text = UserDefaults.standard.string(forKey: "InkBotDemoToast") {
+            let undo = UserDefaults.standard.bool(forKey: "InkBotDemoToastUndo")
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak root] in
-                HQToast.show(text, symbol: undo ? nil : "checkmark", action: undo ? ("Undo", {}) : nil,
+                InkBotToast.show(text, symbol: undo ? nil : "checkmark", action: undo ? ("Undo", {}) : nil,
                              duration: .untilDismissed, in: root)
             }
         }
@@ -219,7 +219,7 @@ enum ListsDemo {
     }
 
     static func makeSignIn() -> UIViewController {
-        let address = UserDefaults.standard.string(forKey: "HQDemoAddress") ?? ""
+        let address = UserDefaults.standard.string(forKey: "InkBotDemoAddress") ?? ""
         return SignInScreen.make(driver: FakeSignInDriver(), initialAddress: address) {
             swapRoot(to: makeRoot())
         }
@@ -236,15 +236,15 @@ enum ListsDemo {
 
 // MARK: - Fake services
 
-/// [mac] `-HQDemoPages YES`: the demo also gets the real Jobs, Kanban or Artifacts and More tabs, on a gateway nobody
+/// [mac] `-InkBotDemoPages YES`: the demo also gets the real Jobs, Kanban or Artifacts and More tabs, on a gateway nobody
 /// answers (their pages show "Can't reach your gateway"), so the whole tab set can be looked at without a fixture.
 extension FakeAppServices: PagesServices {
     var gateway: (any GatewayClient)? {
-        guard UserDefaults.standard.bool(forKey: "HQDemoPages") else { return nil }
+        guard UserDefaults.standard.bool(forKey: "InkBotDemoPages") else { return nil }
         if let demoGateway { return demoGateway }
         let stored = StoredAccount(url: "http://127.0.0.1:9", username: "demo")
         let client = LiveGatewayClient(stored: stored, transport: HTTPTransport(cookies: true),
-                                       vault: AccountVault(service: "ai.hermes.hqnative.demo", signedOutKey: "hqn.demo.signedOut"),
+                                       vault: AccountVault(service: "com.inkbot.app.demo", signedOutKey: "hqn.demo.signedOut"),
                                        verified: true)
         demoGateway = client
         return client
@@ -269,12 +269,12 @@ final class FakeAppServices: AppServices {
     fileprivate var demoGateway: LiveGatewayClient?
 
     init(now: Date = Date()) {
-        let empty = UserDefaults.standard.bool(forKey: "HQDemoEmpty")
+        let empty = UserDefaults.standard.bool(forKey: "InkBotDemoEmpty")
         bots = empty ? [] : Self.roster(now: now)
-        if UserDefaults.standard.bool(forKey: "HQDemoMatrixHeads") { bots = bots.map { var bot = $0; bot.head = nil; return bot } }
+        if UserDefaults.standard.bool(forKey: "InkBotDemoMatrixHeads") { bots = bots.map { var bot = $0; bot.head = nil; return bot } }
         sessions = empty ? [] : Self.sessionList(now: now)
-        // [moods] `-HQDemoMoods YES`: every bot's face acts out a mood of its own, in BotMood's order down the list.
-        if UserDefaults.standard.bool(forKey: "HQDemoMoods") {
+        // [moods] `-InkBotDemoMoods YES`: every bot's face acts out a mood of its own, in BotMood's order down the list.
+        if UserDefaults.standard.bool(forKey: "InkBotDemoMoods") {
             for (index, bot) in bots.enumerated() { BotMoods.shared.show(BotMood.allCases[index % BotMood.allCases.count], for: bot.id) }
         }
         if empty {
@@ -285,7 +285,7 @@ final class FakeAppServices: AppServices {
                 self?.onBotsChange?()
             }
         }
-        if !UserDefaults.standard.bool(forKey: "HQDemoStill") && !empty {
+        if !UserDefaults.standard.bool(forKey: "InkBotDemoStill") && !empty {
             timer = Timer.scheduledTimer(withTimeInterval: 6, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.liveStep() }
             }
@@ -355,11 +355,11 @@ final class FakeAppServices: AppServices {
         func bot(_ id: String, _ name: String, preview: String? = nil, role: String? = nil, minutes: Double?,
                  working: Bool = false, unread: Bool = false, pinned: Bool = false, pinOrder: Int? = nil,
                  section: String? = nil, hidden: Bool = false, head: JSONValue? = nil) -> Bot {
-            // `-HQDemoNeutralNames YES`: made-up names only, for pictures shared outside (no names like the owner's bots).
+            // `-InkBotDemoNeutralNames YES`: made-up names only, for pictures shared outside (no names like the owner's bots).
             let neutral = ["Inbox": "Mail", "Ivy": "Ava", "Otto": "Writer", "Book Club": "Designer", "App": "Builder",
                            "Wren": "Travel", "Northwind": "Website", "Finance": "Budget", "Bike Shop": "Quotes",
                            "Maple Revenue Operator": "Sales"]
-            let name = UserDefaults.standard.bool(forKey: "HQDemoNeutralNames") ? (neutral[name] ?? name) : name
+            let name = UserDefaults.standard.bool(forKey: "InkBotDemoNeutralNames") ? (neutral[name] ?? name) : name
             return Bot(id: id, name: name, role: role, preview: preview, lastActive: minutes.map(ago), isWorking: working,
                 unread: unread, pinned: pinned, pinOrder: pinOrder, sectionName: section, hidden: hidden,
                 canonicalSessionId: "bot-chat-\(id)", head: head)
@@ -385,9 +385,9 @@ final class FakeAppServices: AppServices {
             bot("maple-revenue-operator", "Maple Revenue Operator", preview: "Q3 pipeline review is done.", minutes: 60 * 24 * 40,
                 hidden: true),
         ]
-        // [Mac AAA 2026-11-16] `-HQDemoManyBots <n>`: the roster padded to n bots (some with long names, some working
+        // [Mac AAA 2026-11-16] `-InkBotDemoManyBots <n>`: the roster padded to n bots (some with long names, some working
         // or unread, across three sections), for the sidebar and rail at many bots.
-        let many = UserDefaults.standard.integer(forKey: "HQDemoManyBots")
+        let many = UserDefaults.standard.integer(forKey: "InkBotDemoManyBots")
         let words = ["Research", "Quarterly Revenue Reconciliation Assistant", "Notes", "Calendar", "Recipes",
                      "Customer Support Escalations and Follow-Ups", "Garden", "Photos", "Reading List", "Travel Desk"]
         let extra: [Bot] = many > 12 ? (0..<(many - 12)).map { i in
@@ -414,7 +414,7 @@ final class FakeAppServices: AppServices {
                                     60 * 190, 60 * 200, 60 * 230, 60 * 260, 60 * 280, 60 * 300, 60 * 330, 60 * 360,
                                     60 * 380, 60 * 400, 60 * 420, 60 * 440, 60 * 460, 60 * 480, 60 * 500, 60 * 520,
                                     60 * 540, 60 * 560, 60 * 600, 60 * 700]
-        let sessionTabsDemo = UserDefaults.standard.bool(forKey: "HQDemoSessionTabs")
+        let sessionTabsDemo = UserDefaults.standard.bool(forKey: "InkBotDemoSessionTabs")
         let chats = minutesAgo.enumerated().map { i, minutes -> SessionSummary in
             let title = (sessionTabsDemo && i == 16) ? "Quarterly budget" : (i == 7 ? "" : titles[i % titles.count])
             var row = SessionSummary(id: "session-\(i)", profile: profiles[i % profiles.count],
@@ -472,16 +472,16 @@ final class DemoChatViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.page
+        view.backgroundColor = InkBotPalette.page
         let head = HeadView(side: 96)
         head.configure(raw: model.head, profile: model.profile)
         let label = UILabel()
         label.text = "The chat opens here.\n(Placeholder in the lists demo.)"
         label.numberOfLines = 0
         label.textAlignment = .center
-        label.font = HQFont.preferred(.subheadline)
+        label.font = InkBotFont.preferred(.subheadline)
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = HQPalette.label2
+        label.textColor = InkBotPalette.label2
         let stack = UIStackView(arrangedSubviews: [head, label])
         stack.axis = .vertical
         stack.alignment = .center

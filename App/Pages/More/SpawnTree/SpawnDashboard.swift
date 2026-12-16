@@ -26,7 +26,7 @@ struct SpawnDashboard: View {
                 tiles
                 if model.tree.isEmpty {
                     MacDashCard(title: String(localized: "Subagents")) {
-                        Text("No live subagents.").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text("No live subagents.").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 ForEach(model.tree.bots) { bot in botCard(bot) }
@@ -38,7 +38,7 @@ struct SpawnDashboard: View {
             .padding(.trailing, DeviceWord.isMac ? MacInset.side + ScrollBarLane.listTrailing : 24)
             .padding(.top, MacInset.top(otherwise: 18)).padding(.bottom, dp(28))
         }
-        .background(Color.hqGroupedPage)
+        .background(Color.inkBotGroupedPage)
         .accessibilityIdentifier("spawn-tree.dashboard")
     }
 
@@ -51,27 +51,27 @@ struct SpawnDashboard: View {
         let detail = tree.isEmpty ? String(localized: "Helpers a bot starts show up here while they run.")
             : "\(tree.total) listed, for \(tree.bots.count) \(tree.bots.count == 1 ? "bot" : "bots") in \(chats) \(chats == 1 ? "chat" : "chats")."
         return HStack(alignment: .center, spacing: dp(14)) {
-            Image(systemName: "arrow.triangle.branch").font(Font.hq(.largeTitle))
-                .foregroundStyle(tree.active > 0 ? Color.hqTint : Color.hqLabel2).accessibilityHidden(true)
+            Image(systemName: "arrow.triangle.branch").font(Font.inkBot(.largeTitle))
+                .foregroundStyle(tree.active > 0 ? Color.inkBotTint : Color.inkBotLabel2).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(words).font(Font.hq(.title2, weight: .hqBold)).foregroundStyle(Color.hqLabel)
+                Text(words).font(Font.inkBot(.title2, weight: .inkBotBold)).foregroundStyle(Color.inkBotLabel)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("spawn-tree.header")
-                Text(detail).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text(detail).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 if model.refreshFailed {
-                    Text("Couldn’t refresh. Showing the last list.").font(Font.hq(.footnote)).foregroundStyle(Color.hqOrange)
+                    Text("Couldn’t refresh. Showing the last list.").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotOrange)
                         .accessibilityIdentifier("spawn-tree.refresh-failed")
                 }
             }
             Spacer(minLength: 12)
             if tree.paused {
                 HStack(spacing: dp(8)) {
-                    Image(systemName: "pause.circle.fill").foregroundStyle(Color.hqOrange).accessibilityHidden(true)
-                    Text("New subagents are paused on this gateway.").foregroundStyle(Color.hqLabel)
+                    Image(systemName: "pause.circle.fill").foregroundStyle(Color.inkBotOrange).accessibilityHidden(true)
+                    Text("New subagents are paused on this gateway.").foregroundStyle(Color.inkBotLabel)
                 }
-                .font(Font.hq(.subheadline))
+                .font(Font.inkBot(.subheadline))
                 .padding(.horizontal, dp(12)).padding(.vertical, dp(8))
-                .background(Color.hqOrange.opacity(0.18), in: HQPill())   // [Mac AAA 2026-11-16] the Desktop Look's 4 pt box
+                .background(Color.inkBotOrange.opacity(0.18), in: InkBotPill())   // [Mac AAA 2026-11-16] the Desktop Look's 4 pt box
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("spawn-tree.paused")
             }
@@ -92,7 +92,7 @@ struct SpawnDashboard: View {
             MacDashTile(title: String(localized: "Queued"), value: "\(count(.queued))", note: String(localized: "waiting to start"))
             MacDashTile(title: String(localized: "Done"), value: "\(count(.done))", note: "finished, still listed")
             MacDashTile(title: String(localized: "Failed"), value: "\(failed)", note: failed > 0 ? "stopped with an error" : "none",
-                        noteColor: failed > 0 ? .hqRed : .hqLabel2)
+                        noteColor: failed > 0 ? .inkBotRed : .inkBotLabel2)
         }
     }
 
@@ -103,10 +103,10 @@ struct SpawnDashboard: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: dp(10)) {
                 HeadImage(raw: model.head(bot.id), profile: bot.id, size: dp(30))
-                Text(model.botName(bot.id)).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                Text(model.botName(bot.id)).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: 8)
                 Text("\(bot.count) \(bot.count == 1 ? "subagent" : "subagents") · \(running) running")
-                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
             .padding(.horizontal, dp(20)).padding(.vertical, dp(14))
             .accessibilityElement(children: .combine)
@@ -123,11 +123,11 @@ struct SpawnDashboard: View {
             }
         }
         .padding(.bottom, dp(6))
-        .background(Color(uiColor: HQPalette.card), in: RoundedRectangle(cornerRadius: dp(14), style: .continuous))
+        .background(Color(uiColor: InkBotPalette.card), in: RoundedRectangle(cornerRadius: dp(14), style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: dp(14), style: .continuous).strokeBorder(Color(uiColor: MacDash.edge)) }
     }
 
-    private var line: some View { HQHairline() }
+    private var line: some View { InkBotHairline() }
 
     private var headings: some View {
         HStack(spacing: dp(12)) {
@@ -138,7 +138,7 @@ struct SpawnDashboard: View {
             Text("STATUS").frame(width: Column.status, alignment: .leading).padding(.leading, Column.gap)
             Text("TIME").frame(width: Column.time, alignment: .trailing)
         }
-        .font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+        .font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
         .padding(.horizontal, dp(20)).padding(.bottom, dp(8))
         .accessibilityHidden(true)
     }
@@ -146,21 +146,21 @@ struct SpawnDashboard: View {
     /// The chat a group of subagents works for, with the button that opens it.
     private func chatBand(_ chat: SpawnTree.Chat, profile: String) -> some View {
         HStack(spacing: dp(10)) {
-            Image(systemName: "bubble.left").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
-            Text(chat.title).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel).lineLimit(1)
+            Image(systemName: "bubble.left").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
+            Text(chat.title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
-            Text("\(chat.rows.count)").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).monospacedDigit()
+            Text("\(chat.rows.count)").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).monospacedDigit()
                 .accessibilityLabel("\(chat.rows.count) \(chat.rows.count == 1 ? "subagent" : "subagents")")
             Spacer(minLength: 8)
             if chat.sessionId != nil {
                 Button("Open Chat") { model.open(chat, profile: profile, fromDashboard: true) }
-                    .hqMacBordered().fixedSize()
+                    .inkBotMacBordered().fixedSize()
                     .accessibilityIdentifier("spawn-tree.chat.\(chat.sessionId ?? "none")")
             }
         }
         .padding(.horizontal, dp(20)).padding(.vertical, dp(8))
         .frame(minHeight: dp(44))
-        .background(Color(uiColor: HQPalette.groupedPage).opacity(0.56))
+        .background(Color(uiColor: InkBotPalette.groupedPage).opacity(0.56))
     }
 
     private func taskRow(_ row: SpawnTree.Row, chat: SpawnTree.Chat, profile: String) -> some View {
@@ -169,11 +169,11 @@ struct SpawnDashboard: View {
         return HStack(alignment: .center, spacing: dp(12)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 if row.indent > 0 {
-                    Image(systemName: "arrow.turn.down.right").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "arrow.turn.down.right").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
                         .padding(.leading, CGFloat(row.indent - 1) * 22)
                         .accessibilityHidden(true)
                 }
-                Text(record.goal ?? String(localized: "Subagent")).font(Font.hq(.body)).foregroundStyle(Color.hqLabel).lineLimit(2)
+                Text(record.goal ?? String(localized: "Subagent")).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -185,7 +185,7 @@ struct SpawnDashboard: View {
             Text(time ?? "—").monospacedDigit()
                 .frame(width: Column.time, alignment: .trailing)
         }
-        .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
         .padding(.horizontal, dp(20)).padding(.vertical, dp(10))
         .frame(minHeight: dp(46))
         .contentShape(Rectangle())
@@ -208,10 +208,10 @@ struct SpawnDashboard: View {
 
     private func statusPill(_ status: SpawnStatus) -> some View {
         let color: Color = switch status {
-        case .running: .hqTint
-        case .queued: .hqLabel2
+        case .running: .inkBotTint
+        case .queued: .inkBotLabel2
         case .done: .green
-        case .failed: .hqRed
+        case .failed: .inkBotRed
         }
         return HStack(spacing: dp(6)) {
             switch status {
@@ -222,8 +222,8 @@ struct SpawnDashboard: View {
             }
             Text(status.word)
         }
-        .font(Font.hq(.footnote, weight: .medium)).foregroundStyle(color)
+        .font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(color)
         .padding(.horizontal, dp(10)).padding(.vertical, dp(4))
-        .background(color.opacity(0.18), in: HQPill())   // [Mac AAA 2026-11-16] the Desktop Look's 4 pt box
+        .background(color.opacity(0.18), in: InkBotPill())   // [Mac AAA 2026-11-16] the Desktop Look's 4 pt box
     }
 }

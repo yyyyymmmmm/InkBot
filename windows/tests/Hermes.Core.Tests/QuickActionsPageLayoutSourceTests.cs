@@ -12,11 +12,11 @@ public class QuickActionsPageLayoutSourceTests
     private static string Source(params string[] parts)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return File.ReadAllText(Path.Combine([dir, "src", .. parts]));
     }
 
-    private static string Page() => Source("HermesHQ.Windows", "Features", "QuickActions", "QuickActionsPage.cs");
+    private static string Page() => Source("InkBot.Windows", "Features", "QuickActions", "QuickActionsPage.cs");
 
     private static string Method(string source, string signature)
     {

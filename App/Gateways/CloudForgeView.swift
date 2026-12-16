@@ -12,7 +12,7 @@ struct CloudForge: View {
         case gathering(since: Date)
         /// Nous builds and starts it: LEDs keep landing and warm up.
         case building(since: Date)
-        /// It answers: every LED lights, bottom to top, and the eyes open while HQ signs in.
+        /// It answers: every LED lights, bottom to top, and the eyes open while InkBot signs in.
         case waking(since: Date)
         /// Signed in: a hop, a blink, a burst.
         case done(at: Date)
@@ -31,7 +31,7 @@ struct CloudForge: View {
     static let room: CGFloat = MacIdiom.half(1.6)
 
     var body: some View {
-        let still = HQMotion.decorativeStill
+        let still = InkBotMotion.decorativeStill
         let paused = !isVisible || doneSettled
         TimelineView(.animation(minimumInterval: still ? 1 : 1.0 / 30, paused: paused)) { context in
             Canvas { ctx, size in

@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("OpenClaw Wave 6 Domain 4 (Skills, Workshop, Plugins, MCP, Channels)")
 struct OpenClawWave6Tests {

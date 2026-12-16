@@ -274,7 +274,7 @@ struct OnePasswordAllowView: View {
             case .done(let bots, let vaults): finished(bots: bots, vaults: vaults)
             case .failed(let why, _): failed(why)
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .onAppear { model.resume() }
         .onDisappear { model.stop() }
@@ -302,11 +302,11 @@ struct OnePasswordAllowView: View {
                 .onSubmit(sendPassword)
                 .accessibilityIdentifier("onepassword.password")
             if let why {
-                Text(why).font(Font.hq(.subheadline)).foregroundStyle(Color.hqRed).accessibilityIdentifier("onepassword.password-error")
+                Text(why).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("onepassword.password-error")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Sign In to 1Password, Once")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             #if targetEnvironment(macCatalyst)
             Text("Fill your 1Password password here. It’s used once on \(HostWord.localizedPhrase) to give your bots a read-only key, then dropped. After this, nothing is asked again.")
             #else
@@ -315,7 +315,7 @@ struct OnePasswordAllowView: View {
         } }
         Section {
             Button("Continue", action: sendPassword)
-                .font(Font.hq(.body, weight: .semibold))
+                .font(Font.inkBot(.body, weight: .semibold))
                 .disabled(password.isEmpty)
                 .accessibilityIdentifier("onepassword.continue")
         }
@@ -335,15 +335,15 @@ struct OnePasswordAllowView: View {
             HStack(spacing: dp(12)) {
                 ProgressView()
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text("Click Allow in 1Password").font(Font.hq(.body, weight: .semibold))
+                    Text("Click Allow in 1Password").font(Font.inkBot(.body, weight: .semibold))
                     Text("1Password is asking on \(HostWord.localizedPhrase). Allow it there with a click or Touch ID.")
-                        .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
             .padding(.vertical, dp(4))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("onepassword.waiting")
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             Text("No master password is typed or sent. 1Password itself checks it’s you.")
         } }
     }
@@ -359,15 +359,15 @@ struct OnePasswordAllowView: View {
                     model.movePrivate = on
                 })) {
                     VStack(alignment: .leading, spacing: dp(2)) {
-                        Text(OnePasswordAllowWire.moveTitle(own.name)).foregroundStyle(Color.hqLabel)
-                        Text(OnePasswordAllowWire.logins(own.logins)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text(OnePasswordAllowWire.moveTitle(own.name)).foregroundStyle(Color.inkBotLabel)
+                        Text(OnePasswordAllowWire.logins(own.logins)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
-                .hqMacFormRowHeight()
+                .inkBotMacFormRowHeight()
                 .accessibilityIdentifier("onepassword.vault.private")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Every Login You Have")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(OnePasswordAllowWire.moveWords(name: own.name, logins: own.logins))
             } }
         }
@@ -393,9 +393,9 @@ struct OnePasswordAllowView: View {
                 .accessibilityIdentifier("onepassword.vault.new")
                 .accessibilityAddTraits(model.makeNew ? .isSelected : [])
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Vaults Your Bots May Fill From")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             // Owner 2026-11-16: "I thought it was just going to let you move one password at a time when the agent
             // needed one." That stays the way of it while the switch above is off.
             if model.movePrivate, let own = model.privateVault {
@@ -406,7 +406,7 @@ struct OnePasswordAllowView: View {
         } }
         Section {
             Button(OnePasswordAllowWire.giveTitle(moving: model.movePrivate ? model.privateVault?.logins : nil)) { model.give() }
-                .font(Font.hq(.body, weight: .semibold))
+                .font(Font.inkBot(.body, weight: .semibold))
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!model.canGive)
                 .accessibilityIdentifier("onepassword.give")
@@ -415,19 +415,19 @@ struct OnePasswordAllowView: View {
 
     private func row(_ title: String, detail: String?, on: Bool) -> some View {
         HStack(spacing: dp(10)) {
-            Text(title).foregroundStyle(Color.hqLabel).lineLimit(1)
+            Text(title).foregroundStyle(Color.inkBotLabel).lineLimit(1)
             Spacer(minLength: 8)
-            if let detail { Text(detail).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(1) }
-            Image(systemName: "checkmark").font(Font.hq(.body, weight: .semibold)).opacity(on ? 1 : 0).accessibilityHidden(true)
+            if let detail { Text(detail).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1) }
+            Image(systemName: "checkmark").font(Font.inkBot(.body, weight: .semibold)).opacity(on ? 1 : 0).accessibilityHidden(true)
         }
-        .hqMacFormRowHeight()
+        .inkBotMacFormRowHeight()
         .contentShape(Rectangle())
     }
 
     private func finished(bots: Int, vaults: [String]) -> some View {
         Section {
-            Label("1Password Is Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(Color.hqLabel)
-        } footer: { HQSectionFooter {
+            Label("1Password Is Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(Color.inkBotLabel)
+        } footer: { InkBotSectionFooter {
             Text(OnePasswordAllowWire.doneLine(bots: bots, vaults: vaults)
                  + (model.unmoved > 0 ? OnePasswordAllowWire.unmovedLine(model.unmoved, name: model.privateVault?.name ?? "Private") : ""))
         } }
@@ -435,12 +435,12 @@ struct OnePasswordAllowView: View {
 
     @ViewBuilder private func failed(_ why: String) -> some View {
         Section {
-            Text(why).foregroundStyle(Color.hqLabel).accessibilityIdentifier("onepassword.failure")
+            Text(why).foregroundStyle(Color.inkBotLabel).accessibilityIdentifier("onepassword.failure")
             Button("Try Again") { if model.byPassword { model.again() } else { model.start() } }.accessibilityIdentifier("onepassword.retry")
             if let useMasterPassword {
                 Button("Use Master Password Instead…") { useMasterPassword() }.accessibilityIdentifier("onepassword.master")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("1Password Wasn’t Allowed")
         } }
     }

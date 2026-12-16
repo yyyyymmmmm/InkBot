@@ -5,7 +5,7 @@
 import EventKit
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor struct DeviceAccessRemindersTests {
     private let id = String(repeating: "a", count: 32)
@@ -96,7 +96,7 @@ import Testing
 
     @Test func liveCreateListUpdateAndCleanUpARealReminder() async throws {
         guard RemindersAccess.permission == .allowed else { return }   // no grant on this Simulator: nothing to verify
-        let title = "HQ test \(UUID().uuidString.prefix(8))"
+        let title = "InkBot test \(UUID().uuidString.prefix(8))"
 
         let create = await RemindersAccess.answer(request("reminders.create", ["title": .string(title), "priority": "low"]), scopes: ["write"])
         #expect(create.status == .done)

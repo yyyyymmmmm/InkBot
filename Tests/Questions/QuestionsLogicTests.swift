@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Questions: frames and interception")
 struct QuestionsFrameTests {
@@ -265,14 +265,14 @@ struct ClarifyLateTests {
         #expect(key == ClarifyLate.key(["May I spend more credits?", "Which cut?"]))   // one line or two, the same card
         #expect(key != ClarifyLate.key(["May I spend more credits?"]))
         let text = ClarifyLate.message(key: key, answers: [("May I spend\nmore credits?", "Yes, go ahead"), ("Which cut?", "The short one")])
-        #expect(text.hasPrefix("[Hermes HQ question \(key): answer]\nMy answers to the questions you asked earlier"))
+        #expect(text.hasPrefix("[InkBot question \(key): answer]\nMy answers to the questions you asked earlier"))
         #expect(text.contains("Q: May I spend more credits?\nA: Yes, go ahead\n\nQ: Which cut?\nA: The short one"))
         let found = try #require(ClarifyLate.answer(in: text))
         #expect(found.key == key)
         #expect(found.answers == ["May I spend more credits?": "Yes, go ahead", "Which cut?": "The short one"])
         #expect(ClarifyLate.bubbleWords(text) == "Yes, go ahead\nThe short one")
         #expect(ClarifyLate.answer(in: "Yes you can proceed.") == nil)
-        #expect(ClarifyLate.bubbleWords("[Hermes HQ question nope: answer]") == nil)
+        #expect(ClarifyLate.bubbleWords("[InkBot question nope: answer]") == nil)
         let one = ClarifyLate.message(key: key, answers: [("Proceed?", "Yes\nbut slowly")])
         #expect(one.contains("My answer to the question you asked earlier, which went unanswered:"))
         #expect(ClarifyLate.bubbleWords(one) == "Yes\nbut slowly")

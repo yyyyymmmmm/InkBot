@@ -1,12 +1,12 @@
-// [goals steps 3-5] Bots on a goal (docs/goals.md "Step 3/4/5 in the app"; hermes-hq-push 0.9.66): each goal offer kind
-// and a 0.9.65 goal decoded, the offer card's place, words, buttons and foot, the stall rule from each side, the who
+// [goals steps 3-5] Bots on a goal (docs/goals.md "Step 3/4/5 in the app"; inkbot-bridge 0.1.66): each goal offer kind
+// and a 0.1.65 goal decoded, the offer card's place, words, buttons and foot, the stall rule from each side, the who
 // row, the number's source, the check-in's slot, looks-done, the push that opens a goal, the card's spoken words, a new
 // goal's lead sent after it is made, and the store's answers to a goal offer (accept, decline, undo, answered on another
 // device, a 409).
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct GoalBotsTests {
     private static let calendar: Calendar = {
@@ -309,7 +309,7 @@ struct GoalBotsTests {
                 "another goal's tick doesn't count")
         var kept = goal; kept.keptAt = Self.ago(days: 2)
         #expect(GoalViews.stalled(kept, tasks: [open], now: Self.now) == nil, "Keep Going on the gateway")
-        #expect(GoalViews.stalled(goal, tasks: [open], now: Self.now, keptHere: Self.now.addingTimeInterval(-3_600)) == nil, "Keep Going on this device (0.9.65)")
+        #expect(GoalViews.stalled(goal, tasks: [open], now: Self.now, keptHere: Self.now.addingTimeInterval(-3_600)) == nil, "Keep Going on this device (0.1.65)")
         var moved = goal; moved.measure = GoalMeasure(unit: "", target: 10, now: 3, at: Self.ago(days: 4))
         #expect(GoalViews.stalled(moved, tasks: [open], now: Self.now) == nil, "the number moved")
         let ticked = Self.goal(milestones: [GoalMilestone(id: "ms", title: "x", done: true, doneAt: Self.ago(days: 5))])
@@ -381,7 +381,7 @@ struct GoalBotsTests {
 
 @MainActor
 struct GoalOfferStoreTests {
-    private nonisolated static let route = "/api/plugins/hermes-hq-push"
+    private nonisolated static let route = "/api/plugins/inkbot-bridge"
 
     private nonisolated static func wire<T: Encodable>(_ value: T) -> JSONValue { try! JSONValue.parse(JSONEncoder().encode(value)) }
 
@@ -416,7 +416,7 @@ struct GoalOfferStoreTests {
         let old = PagesFakeClient { _ in Self.list(offers: [], bots: false) }
         let s = store(old)
         await s.refresh()
-        #expect(s.goalsSupported && !s.goalBotsSupported && !s.goalPagesSupported, "0.9.65: goals, no bots")
+        #expect(s.goalsSupported && !s.goalBotsSupported && !s.goalPagesSupported, "0.1.65: goals, no bots")
         #expect(await s.keepGoing("g_1") == false, "Keep Going stays on this device")
         #expect(!old.log.contains { $0.method == "PATCH" })
         let new = PagesFakeClient { _ in Self.list(offers: []) }

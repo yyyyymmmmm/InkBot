@@ -6,7 +6,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("A turn's frames for a reply already on screen don't draw it again", .serialized)
 @MainActor

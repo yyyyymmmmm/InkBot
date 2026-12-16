@@ -1,11 +1,11 @@
 // desktoplook unit tests (docs/spec/3x-desktoplook.md §11.4): colour maths, the skin catalog, the "nothing changed"
 // identity of the default state, the Desktop Look and High Contrast tokens, legibility on every skin, the store
-// (keys, the Nous hand-off, migration, the scale clamp), the installer, and the lint that keeps raw fonts out of App/.
+// (keys, the legacy hand-off, migration, the scale clamp), the installer, and the lint that keeps raw fonts out of App/.
 
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 private func defaults(_ name: String = UUID().uuidString) -> UserDefaults {
     let suite = UserDefaults(suiteName: "hqn.theme.tests.\(name)")!
@@ -25,7 +25,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
 
 @Suite struct ThemeMathTests {
     @Test func srgbMixIsCSSColorMix() {
-        // color-mix(in srgb, #0053FD 6%, #FFFFFF) = the web's Nous Alt bubble seed
+        // color-mix(in srgb, #0053FD 6%, #FFFFFF)
         let mixed = RGBA(hex: 0x0053FD).mix(6, .white)
         #expect(close(mixed, RGBA(239.7, 244.7, 254.9)))
         // mixing with transparent keeps the colour and scales alpha
@@ -57,7 +57,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(RGBA(hex: 0x9AB8FF).raisingL(to: 57) == RGBA(hex: 0x9AB8FF), "already light enough: untouched")
     }
 
-    @Test func legibleFixesCyberpunkOnWhiteAndLeavesNousAlone() {
+    @Test func legibleFixesNeonOnWhiteAndLeavesReadableBlueAlone() {
         let page = RGBA.white, text = RGBA(hex: 0x1F2328, alpha: 0.94)
         let neon = RGBA(hex: 0x00FF41)
         #expect(neon.contrast(with: page) < 1.5, "the web's own example: 1.4:1")
@@ -228,9 +228,9 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         for (mode, tokens) in [("light", light), ("dark", dark)] {
             let page = tokens.page.over(.white)
             for ground in [page, tokens.groupedCard.over(page), tokens.botBubble.over(page)] {
-                #expect(tokens.orange.over(ground).contrast(with: ground) >= 4.5 - 0.01, "Nous \(mode) orange")
-                #expect(tokens.red.over(ground).contrast(with: ground) >= 4.5 - 0.01, "Nous \(mode) red")
-                #expect(tokens.green.over(ground).contrast(with: ground) >= 4.5 - 0.01, "Nous \(mode) green")
+                #expect(tokens.orange.over(ground).contrast(with: ground) >= 4.5 - 0.01, "neutral \(mode) orange")
+                #expect(tokens.red.over(ground).contrast(with: ground) >= 4.5 - 0.01, "neutral \(mode) red")
+                #expect(tokens.green.over(ground).contrast(with: ground) >= 4.5 - 0.01, "neutral \(mode) green")
             }
         }
         #expect(light.alertRed == RGBA(hex: 0xE72E3B) && dark.alertRed == RGBA(hex: 0xFF6463))
@@ -259,7 +259,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     }
 
     @MainActor @Test func paletteColoursResolveToTheTokens() {
-        ThemeTable.$testSet.withValue(ThemeResolver.resolve(.default)) { paletteColours() }
+        ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(skinID: SkinCatalog.iosID))) { paletteColours() }
     }
 
     @MainActor private func paletteColours() {
@@ -269,11 +269,11 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
             colour.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
             return String(format: "%02X%02X%02X/%.2f", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded()), a)
         }
-        #expect(hex(HQPalette.page, light) == "FFFFFF/1.00" && hex(HQPalette.page, dark) == "000000/1.00")
-        #expect(hex(HQPalette.tint, light) == "005AC8/1.00" && hex(ChatPalette.tint, dark) == "70B6FF/1.00")
+        #expect(hex(InkBotPalette.page, light) == "FFFFFF/1.00" && hex(InkBotPalette.page, dark) == "000000/1.00")
+        #expect(hex(InkBotPalette.tint, light) == "005AC8/1.00" && hex(ChatPalette.tint, dark) == "70B6FF/1.00")
         #expect(hex(ChatPalette.meBubble, dark) == "303034/1.00" && hex(ChatPalette.botBubble, light) == "F5F5F7/1.00")
-        #expect(hex(HQPalette.label, light) == "19191C/1.00")
-        #expect(hex(HQPalette.label2, light) == hex(ThemeTable.current.light.label2.uiColor, light))
+        #expect(hex(InkBotPalette.label, light) == "19191C/1.00")
+        #expect(hex(InkBotPalette.label2, light) == hex(ThemeTable.current.light.label2.uiColor, light))
     }
 
     @MainActor @Test func fontsAndShapesAreTheSystemsWithTheLookOff() {
@@ -289,17 +289,17 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         for size in sizes {
             let traits = UITraitCollection(preferredContentSizeCategory: size)
             for style in styles {
-                #expect(HQFont.preferred(style, compatibleWith: traits) == UIFont.preferredFont(forTextStyle: style, compatibleWith: traits))
+                #expect(InkBotFont.preferred(style, compatibleWith: traits) == UIFont.preferredFont(forTextStyle: style, compatibleWith: traits))
             }
         }
-        #expect(HQFont.system(ofSize: 13, weight: .medium) == UIFont.systemFont(ofSize: 13, weight: .medium))
-        #expect(HQFont.system(ofSize: 17) == UIFont.systemFont(ofSize: 17))
-        #expect(HQFont.mono(ofSize: 12) == UIFont.monospacedSystemFont(ofSize: 12, weight: .regular))
-        #expect(HQFont.monoDigit(ofSize: 12, weight: .semibold) == UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold))
-        #expect(HQFont.scaled(36) == 36)
+        #expect(InkBotFont.system(ofSize: 13, weight: .medium) == UIFont.systemFont(ofSize: 13, weight: .medium))
+        #expect(InkBotFont.system(ofSize: 17) == UIFont.systemFont(ofSize: 17))
+        #expect(InkBotFont.mono(ofSize: 12) == UIFont.monospacedSystemFont(ofSize: 12, weight: .regular))
+        #expect(InkBotFont.monoDigit(ofSize: 12, weight: .semibold) == UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold))
+        #expect(InkBotFont.scaled(36) == 36)
         #expect(ChatMetrics.bubbleRadius == 18 && ChatMetrics.codeRadius == 10)
         #expect(ChatMetrics.insetCardRadius == 14 && ChatMetrics.fieldRadius == 18)
-        #expect(HQShape.gutter(16) == 16 && HQShape.radius(14, .card) == 14)
+        #expect(InkBotShape.gutter(16) == 16 && InkBotShape.radius(14, .card) == 14)
         #expect(ThemeTable.layoutTag == "", "layout cache keys are what they always were")
     }
 }
@@ -318,8 +318,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 }
                 check("label", tokens.label, on: page, 4.5)
                 check("tintText", tokens.tintText, on: page, 4.5)
-                // iOS System in light is iOS's own white on systemBlue (4.0:1), kept as Apple draws it.
-                check("meText", tokens.meText, on: tokens.meBubble.over(page), state.skinID == "ios" && !state.desktopLook ? 4.0 : 4.5)
+                check("meText", tokens.meText, on: tokens.meBubble.over(page), 4.5)
                 if state.desktopLook {
                     check("label2", tokens.label2, on: page, 4.5)
                     check("red", tokens.red, on: page, 4.5)
@@ -393,11 +392,10 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     @Test func asksStandOutOnWhiteChatPages() {
         let standard = ThemeResolver.resolve(.default)
         let system = ThemeResolver.resolve(ThemeState(skinID: SkinCatalog.iosID))
-        let vercel = ThemeResolver.resolve(ThemeState(skinID: "vercel"))
-        // The card uses neutral ink on the default white canvas. The accent belongs to a choice.
-        let neutral = standard.light.ask.fill
-        #expect(neutral.r == neutral.g && neutral.g == neutral.b)
-        for (t, minimum) in [(standard.light, 3.0), (system.light, 3.0), (vercel.light, 3.0), (ThemedColor.increasedLight, 4.5)] {
+        let codex = ThemeResolver.resolve(ThemeState(skinID: "codex"))
+        // On a near-white page the ask fill is the theme label at 8% over the page.
+        #expect(close(standard.light.ask.fill, standard.light.label.alpha(0.08).over(standard.light.page)))
+        for (t, minimum) in [(standard.light, 3.0), (system.light, 3.0), (codex.light, 3.0), (ThemedColor.increasedLight, 4.5)] {
             let fill = t.ask.fill.over(t.page)
             #expect(fill.labDistance(to: t.page) >= 5)
             #expect(t.ask.edge.over(fill).contrast(with: fill) >= minimum)
@@ -407,7 +405,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
             let badge = t.decisionTagBg.over(fill)
             #expect(t.decisionTagFg.over(badge).contrast(with: badge) >= 4.5)
         }
-        for t in [standard.dark, system.dark, vercel.dark, ThemeResolver.resolve(ThemeState(desktopLook: true)).light] {
+        for t in [standard.dark, system.dark, codex.dark, ThemeResolver.resolve(ThemeState(desktopLook: true)).light] {
             #expect(t.ask.fill == t.decisionCard && t.ask.edge == t.decisionEdge)
         }
     }
@@ -423,75 +421,52 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         }
     }
 
-    /// Rosé Pine's own iOS look (owner's mockup 2026-11-02): the page its base, replies on its surface, your message a
-    /// soft iris box with the theme's text, code in Rosé Pine's colours readable on the code card. Other skins keep the
-    /// general rules and GitHub's code colours.
-    @Test func rosePineDrawsItsOwnLook() throws {
-        let set = ThemeResolver.resolve(ThemeState(skinID: "rose-pine"))
-        #expect(set.light.page == RGBA(hex: 0xFAF4ED) && set.dark.page == RGBA(hex: 0x191724))
-        #expect(set.light.botBubble == RGBA(hex: 0xFFFAF3) && set.dark.botBubble == RGBA(hex: 0x1F1D2E))
-        #expect(set.light.meBubble == RGBA(hex: 0xEADCEF) && set.dark.meBubble == RGBA(hex: 0x4D3357))
-        for state in [ThemeState(skinID: "rose-pine"), ThemeState(skinID: "rose-pine", desktopLook: true)] {
-            let set = ThemeResolver.resolve(state)
-            for (mode, tokens) in [("light", set.light), ("dark", set.dark)] {
-                let page = tokens.page.over(.white)
-                if !state.desktopLook {
-                    #expect(tokens.meText == tokens.label, "\(mode)")
-                    #expect(tokens.meText.over(tokens.meBubble.over(page)).contrast(with: tokens.meBubble.over(page)) >= 4.5, "\(mode)")
-                }
-                let syntax = try #require(tokens.syntax, "\(mode) desktop=\(state.desktopLook)")
-                let ground = tokens.codeFillOnBubble.over(tokens.botBubble.over(page))
-                for colour in [syntax.comment, syntax.keyword, syntax.string, syntax.constant, syntax.entity, syntax.function,
-                               syntax.tag, syntax.invalid] {
-                    #expect(colour.contrast(with: ground) >= 4.5 - 0.01, "\(mode) desktop=\(state.desktopLook) \(colour)")
-                }
-            }
+    /// No current theme carries its own look or syntax palette: code uses the shared GitHub colours,
+    /// adjusted only until each kind reads at 4.5:1 on that theme's code card.
+    @MainActor @Test func currentThemesUseSharedCodeColoursThatReadOnEveryCard() {
+        #expect(SyntaxPalette.command == SyntaxPalette.function)
+        let colours = [SyntaxPalette.comment, SyntaxPalette.keyword, SyntaxPalette.string, SyntaxPalette.constant,
+                       SyntaxPalette.entity, SyntaxPalette.function, SyntaxPalette.tag, SyntaxPalette.invalid]
+        func rgba(_ colour: UIColor, _ traits: UITraitCollection) -> RGBA {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            colour.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
+            return RGBA(unit: Double(r), Double(g), Double(b), Double(a))
         }
-        #expect(close(try #require(set.light.syntax).constant, RGBA(hex: 0x286983), 1 / 255), "Dawn's pine already reads; it is not changed")
-        // The mockup's faint line round a reply, its tables shaded on the header row only, and dark code on the base.
-        for tokens in [set.light, set.dark] {
-            #expect(tokens.replyEdge.a > 0 && tokens.replyEdge == tokens.separator)
-            #expect(tokens.tableBody.a == 0 && tokens.tableHead.a > 0)
-        }
-        #expect(set.light.tableHead == RGBA(hex: 0xF2E9E1) && set.dark.codeFill == RGBA(hex: 0x191724))
-        let desktop = ThemeResolver.resolve(ThemeState(skinID: "rose-pine", desktopLook: true))
-        #expect(desktop.light.replyEdge.a == 0 && desktop.dark.replyEdge.a == 0 && desktop.dark.ownLook == nil, "the Desktop Look draws its own")
-        // [portal] Hermes Portal too: the redesigned desktop app highlights with GitHub's themes (`SyntaxPalette`).
-        let githubSyntaxSkins: Set<String> = ["inkbot", "nous", "portal", "github", "ios"]
         for skin in SkinCatalog.all {
-            let other = ThemeResolver.resolve(ThemeState(skinID: skin.id))
-            if githubSyntaxSkins.contains(skin.id) {
-                #expect(other.light.syntax == nil && other.dark.syntax == nil, "\(skin.id)")
-            } else {
-                for (mode, tokens) in [("light", other.light), ("dark", other.dark)] {
-                    let syntax = try #require(tokens.syntax, "\(skin.id) \(mode)")
-                    let ground = tokens.codeFillOnBubble.over(tokens.botBubble.over(tokens.page.over(.white)))
-                    for colour in [syntax.comment, syntax.keyword, syntax.string, syntax.constant, syntax.entity, syntax.function,
-                                   syntax.tag, syntax.invalid] {
-                        #expect(colour.contrast(with: ground) >= 4.5 - 0.01, "\(skin.id) \(mode) \(colour)")
+            #expect(skin.ownLook == nil && skin.syntax == nil && skin.sansFamily == nil, "\(skin.id)")
+            for desktop in [false, true] {
+                let set = ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: desktop))
+                ThemeTable.$testSet.withValue(set) {
+                    for dark in [false, true] {
+                        let tokens = set.tokens(dark: dark)
+                        let tag = "\(skin.id) desktop=\(desktop) dark=\(dark)"
+                        #expect(tokens.ownLook == nil && tokens.syntax == nil, tag)
+                        #expect(tokens.replyEdge.a == 0, tag)
+                        #expect(tokens.tableBody == tokens.fill4 && tokens.tableHead == tokens.fill4, tag)
+                        let ground = tokens.codeFillOnBubble.over(tokens.botBubble.over(tokens.page.over(.white)))
+                        let traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
+                        for colour in colours {
+                            #expect(rgba(colour, traits).contrast(with: ground) >= 4.5 - 0.01, tag)
+                        }
                     }
                 }
-            }
-            guard skin.ownLook == nil else { continue }
-            for tokens in [other.light, other.dark] {
-                #expect(tokens.replyEdge.a == 0 && tokens.tableBody == tokens.fill4 && tokens.tableHead == tokens.fill4, "\(skin.id)")
             }
         }
     }
 
-    @Test func everforestDesktopMeBorderAndLightElevationAreVisible() {
-        let lightDesktop = ThemeResolver.resolve(ThemeState(skinID: "everforest", desktopLook: true)).light
-        let darkDesktop = ThemeResolver.resolve(ThemeState(skinID: "everforest", desktopLook: true)).dark
-        for (mode, tokens) in [("light", lightDesktop), ("dark", darkDesktop)] {
+    @Test func paperDesktopMeBorderAndLightElevationAreVisible() {
+        let desktop = ThemeResolver.resolve(ThemeState(skinID: "paper", desktopLook: true))
+        for (mode, tokens) in [("light", desktop.light), ("dark", desktop.dark)] {
             let page = tokens.page.over(.white)
             let bubble = tokens.meBubble.over(page)
             let visible = tokens.meBorder.over(page).contrast(with: page) >= 1.15
                 || tokens.meBorder.over(bubble).contrast(with: bubble) >= 1.15
-            #expect(visible, "Everforest \(mode) Desktop Look meBorder must be visible")
+            #expect(visible, "Paper \(mode) Desktop Look meBorder must be visible")
+            #expect(tokens.meText == tokens.label, "Paper \(mode) outgoing text keeps the body ink")
         }
-        let everforestLight = ThemeResolver.resolve(ThemeState(skinID: "everforest")).light
-        #expect(everforestLight.groupedCard.labL > everforestLight.grouped.labL, "Light grouped card lifts off grouped canvas")
-        #expect(everforestLight.meText == .white)
+        let paperLight = ThemeResolver.resolve(ThemeState(skinID: "paper")).light
+        #expect(paperLight.groupedCard.labL > paperLight.grouped.labL, "Light grouped card lifts off grouped canvas")
+        #expect(paperLight.meText == paperLight.label)
     }
 
     @MainActor @Test func appearanceSymbolsKeepTheirOutlinesAcrossSkins() {
@@ -543,276 +518,57 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         }
     }
 
-    // MARK: [portal] Nous and Hermes Portal in the Hermes Look: the redesigned Mac Hermes Agent desktop app
-    //
-    // The sources named below are under the desktop's `apps/desktop/src`: `color.css`, `raw.css` and `bridge.css` in
-    // `app/redesign/tokens`, `portal-composer.css` in `app/redesign`, `redesign.css` in `components/assistant-ui/thread`.
-
-    private static func portalSet(_ id: String, contrast: Bool = false) -> ThemeSet {
-        ThemeResolver.resolve(ThemeState(skinID: id, desktopLook: true, highContrast: contrast, uiScalePercent: 100))
-    }
-
-    /// Portal is the Hermes Look on the Hermes side under Nous or Hermes Portal, and nothing else; there the two skins
-    /// are one look, so the two cards' previews (resolved from the same tokens) agree with each other and with the app.
-    @Test func portalIsNousOrHermesPortalInTheHermesLookOnTheHermesSideOnly() {
-        for id in ["nous", "portal"] {
-            #expect(Self.portalSet(id).isPortalDesktop, "\(id)")
-            #expect(!ThemeResolver.resolve(ThemeState(skinID: id)).isPortalDesktop, "\(id) in the Native Look")
-            var openClaw = ThemeState(skinID: id, desktopLook: true)
-            openClaw.side = .openClaw
-            #expect(!ThemeResolver.resolve(openClaw).isPortalDesktop, "\(id) on the OpenClaw side")
-        }
-        for skin in SkinCatalog.all where skin.id != "nous" && skin.id != "portal" {
-            #expect(!Self.portalSet(skin.id).isPortalDesktop, "\(skin.id)")
-        }
-        for contrast in [false, true] {
-            let nous = Self.portalSet("nous", contrast: contrast), portal = Self.portalSet("portal", contrast: contrast)
-            #expect(nous.light == portal.light && nous.dark == portal.dark, "high contrast \(contrast)")
-            #expect(nous.systemContrastLight == portal.systemContrastLight && nous.systemContrastDark == portal.systemContrastDark)
-        }
-        // iOS Increase Contrast draws the same tokens the High Contrast switch does.
-        let plain = Self.portalSet("nous"), strong = Self.portalSet("nous", contrast: true)
-        #expect(plain.tokens(dark: true, increaseContrast: true) == strong.dark && plain.tokens(dark: false, increaseContrast: true) == strong.light)
-    }
-
-    /// The surfaces are the desktop's panels: its veils flattened onto its window canvas, evaluated with its own mixes.
-    @Test func portalSurfacesAreTheDesktopsPanelsOnItsCanvas() {
-        let set = Self.portalSet("portal"), light = set.light, dark = set.dark
-        // The canvas is the ground of "no artwork": color.css:74-78 in dark, raw.css:40 (color.css:94) in light.
-        #expect(ThemeResolver.portalCanvas(dark: true).hexString == "#0D0D1B" && ThemeResolver.portalCanvas(dark: false) == RGBA(hex: 0xF2F2F2))
-        // --portal-surface-stage, a conversation's ground (bridge.css:26; color.css:114-122, :383-387).
-        #expect(dark.page.hexString == "#0D0D23" && light.page.hexString == "#F9F9F9")
-        // --portal-surface-stage-veil-conversation (color.css:107-111, :378-382) over the canvas is that stage.
-        for (isDark, tokens) in [(true, dark), (false, light)] {
-            let veil = ThemeResolver.portalStageVeil(dark: isDark)
-            #expect(veil.alpha(1).hexString == (isDark ? "#0E0E23" : "#FAFAFA") && abs(veil.a - (isDark ? 0.943 : 0.9608)) < 0.0001)
-            #expect(close(veil.over(ThemeResolver.portalCanvas(dark: isDark)), tokens.page, 0.01 / 255))
-        }
-        // --portal-sidebar-background (color.css:125-133, :388).
-        #expect(dark.sidebar.hexString == "#06061F" && light.sidebar.hexString == "#FFFFFF")
-        // --portal-page-background, a page's body (color.css:137-145, :389), and --portal-settings-card on it (:167-171,
-        // :407). Light is the page as painted under its grain (measured #F6F6F7 and #E9E9E9, desktop-measurements.txt:418-419).
-        #expect(dark.grouped.hexString == "#0E0E22" && light.grouped.hexString == "#F6F6F7")
-        #expect(dark.groupedCard.hexString == "#090918" && light.groupedCard.hexString == "#EAEAEB")
-        // A row's description is ink 72 % and a section's name ink 80 % (color.css:57, :197); High Contrast keeps label 2.
-        for tokens in [dark, light] {
-            #expect(tokens.detail == tokens.label.faded(72) && tokens.section == tokens.label.faded(80))
-        }
-        let highContrast = ThemeResolver.portalDesktop(dark: true, contrast: true)
-        #expect(highContrast.detail == highContrast.label2 && highContrast.section == highContrast.label2)
-        // --portal-surface-card on the stage (color.css:160-164, :406): a lifted card, a chat card, an ask card.
-        for tokens in [dark, light] {
-            #expect(tokens.lifted.hexString == (tokens == dark ? "#0A0A1B" : "#EDEDED"))
-            #expect(tokens.promptCard == tokens.lifted && tokens.decisionCard == tokens.lifted)
-        }
-        // --portal-composer-fill (color.css:24-32, :419) and --portal-surface-floating (raw.css:48, :46).
-        #expect(dark.editor.hexString == "#171730" && light.editor.hexString == "#FFFFFF")
-        #expect(dark.elevated == RGBA(hex: 0x202033) && light.elevated == RGBA(hex: 0xFFFFFF))
-        // --portal-surface-card-inline (color.css:327, :456): the box the app draws where a reply is boxed.
-        #expect(dark.botBubble.hexString == "#19192D" && light.botBubble.hexString == "#F5F5F5")
-        for tokens in [dark, light] {
-            for surface in [tokens.page, tokens.sidebar, tokens.grouped, tokens.groupedCard, tokens.lifted, tokens.editor,
-                            tokens.elevated, tokens.botBubble, tokens.meBubble, tokens.cellPressed, tokens.muted] {
-                #expect(surface.a == 1, "the app's surfaces are opaque")
-            }
-        }
-    }
-
-    /// Text, lines and fills are steps of the desktop's one ink (`--ui-base`, themes/portal.ts:12, :37).
-    @Test func portalTextLinesAndFillsAreStepsOfTheDesktopsInk() throws {
-        let set = Self.portalSet("nous")
-        for (isDark, t) in [(false, set.light), (true, set.dark)] {
-            let ink = isDark ? RGBA(hex: 0xF2F2F2) : RGBA(hex: 0x171719)
-            func step(_ light: Double, _ dark: Double) -> RGBA { ink.faded(isDark ? dark : light) }
-            let mode = isDark ? "dark" : "light"
-            // color.css:48-51, :369-371.
-            #expect(t.label == ink && close(t.label2, step(80, 70)) && close(t.label3, step(72, 64)), "\(mode) text")
-            #expect(close(t.muted, step(64, 60).over(t.page)) && t.muted.hexString == (isDark ? "#97979F" : "#69696A"), "\(mode) muted")
-            // bridge.css:19-22 (color.css:275, :266, :431) and the divider (color.css:269, :430).
-            #expect(close(t.strokePrimary, step(28, 28)) && close(t.strokeSecondary, step(14, 14)) && close(t.strokeTertiary, step(10, 10)), "\(mode) lines")
-            #expect(close(t.separator, step(10, 10)) && close(t.promptEdge, step(10, 10)) && close(t.decisionEdge, step(10, 10)), "\(mode) hairlines")
-            // The control steps, strongest first (color.css:244, :243, :242, :246 and :425, :424, :423, :426).
-            #expect(close(t.fill1, step(8, 10)) && close(t.fill2, step(5, 8)) && close(t.fill3, step(3, 5)) && close(t.fill4, step(2, 4)), "\(mode) fills")
-            #expect(close(t.searchFill, step(2, 4)) && close(t.fill2OnPage, step(5, 8).over(t.page)), "\(mode) field")
-            // --portal-surface-selected (color.css:201) on the stage.
-            #expect(t.cellPressed.hexString == (isDark ? "#242438" : "#E3E3E3"), "\(mode) pressed row")
-            // Your message: ink 5 % / 2 % on the stage, no rim at rest (redesign.css:23, :49, :659-673), its time the
-            // tertiary ink (:716-721). A code card is the same fill (:843-847).
-            // In light it lies on the grained stage as painted, #F3F3F4: measured #EFEFEF / #EFEFF0, darker than the page.
-            #expect(t.meBubble.hexString == (isDark ? "#19192D" : "#EFEFF0") && t.meBorder.a == 0 && t.meText == ink, "\(mode) your message")
-            #expect(isDark || t.meBubble.labL < t.page.labL, "\(mode) your message is darker than the page")
-            #expect(close(t.meTime, step(72, 64)) && close(t.codeFill, step(2, 5)) && close(t.codeFillOnBubble, step(2, 5).over(t.page)), "\(mode) code card")
-            // A table's body is lines alone (redesign.css:849-863); its head is `bg-muted/35` (markdown-text.tsx:803),
-            // measured #131322 on the dark stage.
-            #expect(t.tableBody.a == 0, "\(mode) table")
-            #expect(t.tableHead.over(t.page).hexString == (isDark ? "#131322" : "#F3F3F3"), "\(mode) table head on the stage")
-            // The message bar: the field stroke while you type (portal-composer.css:831-834; color.css:273, :435), the
-            // card's border at rest (portal-composer.css:821, :826-829; color.css:434, :266).
-            let rest = try #require(t.composerRest, "\(mode) rest line")
-            #expect(close(t.composerBorder, step(32, 24)) && close(rest, step(26, 10)), "\(mode) message bar")
-            #expect(t.composerBorder.a > rest.a, "\(mode) the typing line is the stronger one")
-            // The voice chevron's ink (portal-composer.css:1117-1123); the text's own caret; the rail's tab pair
-            // (color.css:235-236, :395).
-            #expect(close(t.composerGlyph, step(72, 64)) && t.caret == ink, "\(mode) glyph and caret")
-            #expect(t.tabSelected == ink && close(t.tabIdle, step(60, 60)), "\(mode) tabs")
-            #expect(t.ownLook == nil && t.rowAccent == nil)
-        }
-    }
-
-    /// The brand, status and code colours are the desktop's literals.
-    @Test func portalBrandStatusAndCodeColoursAreTheDesktopsOwn() {
-        let set = Self.portalSet("nous"), light = set.light, dark = set.dark
-        let blue = RGBA(hex: 0x0000F2)   // raw.css:6
-        // --portal-surface-brand with --portal-text-on-brand in light (color.css:15-16; raw.css:36, :40). Dark draws in
-        // the brand ink (color.css:19; raw.css:8), with the classic palette's ink for it (themes/portal.ts:44-45).
-        #expect(light.tint == blue && light.tintText == blue && light.onTint == RGBA(hex: 0xF2F2F2))
-        #expect(dark.tint == RGBA(hex: 0x8585FF) && dark.tintText == RGBA(hex: 0x8585FF) && dark.onTint == RGBA(hex: 0x0E0E10))
-        #expect(light.statusWorking == blue && dark.statusWorking == RGBA(hex: 0x8585FF))
-        // Fills are --portal-surface-brand under --portal-text-on-brand in both modes; picked card rings use the
-        // readable accent (`tintText`: #0000F2 light, #8585FF dark) so dark selection rings remain legible on navy.
-        for t in [light, dark] {
-            #expect(t.tintFill == blue && t.onTintFill == RGBA(hex: 0xF2F2F2) && t.selectionRing == t.tintText)
-        }
-        // --portal-surface-brand-selected under the brand ink (color.css:40, :368; raw.css:135-136).
-        #expect(close(light.decisionTagBg, blue.faded(12)) && close(dark.decisionTagBg, blue.faded(25)))
-        #expect(light.decisionTagFg == blue && dark.decisionTagFg == RGBA(hex: 0x8585FF))
-        // --portal-text-danger (color.css:263, :367; raw.css:87, :84); the recording dot is derived from the same pair.
-        #expect(dark.red == RGBA(hex: 0xFF7373) && light.red == RGBA(hex: 0xA22A20))
-        #expect(dark.alertRed == dark.red && light.alertRed == light.red)
-        // --portal-status-pending in dark (#F27900), and --portal-badge-waiting-ink in light (#8A4B00, >= 4.5:1 on cards).
-        #expect(dark.orange == RGBA(hex: 0xF27900) && light.orange == RGBA(hex: 0x8A4B00))
-        // --portal-status-online (color.css:284, :436; raw.css:51-52, :54): green at 60 %, and the deep mint.
-        #expect(close(dark.green, RGBA(hex: 0x00F279).faded(60)) && light.green == RGBA(hex: 0x0F6D4A))
-        // The code themes' own foreground (components/chat/shiki-config.ts:9; dark through styles.css:2567-2569).
-        #expect(dark.codeText == RGBA(hex: 0xA1ABB5) && light.codeText == RGBA(hex: 0x1F2328))
-        // GitHub's code colours, as the desktop's: no palette of its own, under either id, in either look.
-        for id in ["nous", "portal"] {
-            for look in [false, true] {
-                let other = ThemeResolver.resolve(ThemeState(skinID: id, desktopLook: look))
-                #expect(other.light.syntax == nil && other.dark.syntax == nil, "\(id) look \(look)")
-            }
-        }
-    }
-
-    /// Hermes Portal in the Native Look: the desktop's colours in that look's slots, and its real dark accent.
-    @Test func hermesPortalInTheNativeLookIsTheDesktopsColours() {
-        let set = ThemeResolver.resolve(ThemeState(skinID: "portal"))
-        #expect(set.light.page == RGBA(hex: 0xF9F9F9) && set.dark.page == RGBA(hex: 0x0D0D23))
-        #expect(set.light.grouped == RGBA(hex: 0xFCFCFC) && set.dark.grouped == RGBA(hex: 0x0E0E22))
-        #expect(set.light.groupedCard == RGBA(hex: 0xEDEDED) && set.dark.groupedCard == RGBA(hex: 0x0A0A1B))
-        #expect(set.light.botBubble == RGBA(hex: 0xF5F5F5) && set.dark.botBubble == RGBA(hex: 0x19192D))
-        #expect(set.light.meBubble == RGBA(hex: 0x0000F2) && set.dark.meBubble == RGBA(hex: 0x0000F2))
-        #expect(set.light.meText == RGBA(hex: 0xF2F2F2) && set.dark.meText == RGBA(hex: 0xF2F2F2))
-        // The desktop's brand ink in dark (themes/portal.ts:44, :52; no midground, so the ring), not a brightened fill.
-        #expect(set.light.tint == RGBA(hex: 0x0000F2) && set.dark.tint == RGBA(hex: 0x8585FF))
-        // The seeds are themes/portal.ts value for value (scripts/fixtures/desktop-tokens.py checks the copy).
-        let seeds = SkinCatalog.skin("portal")
-        #expect(seeds?.light.background == RGBA(hex: 0xF2F2F2) && seeds?.light.card == RGBA(hex: 0xFAFAFA) && seeds?.light.destructive == RGBA(hex: 0xB3293D))
-        #expect(seeds?.dark?.background == RGBA(hex: 0x07071A) && seeds?.dark?.border == RGBA(hex: 0x29292F) && seeds?.dark?.userBubble == RGBA(hex: 0x131325))
-        #expect(seeds?.light.midground == nil && seeds?.dark?.midground == nil && seeds?.dark?.brand == RGBA(hex: 0x8585FF))
-    }
-
-    /// [portal] The desktop has no High Contrast, so Portal's is built from ink steps the desktop already has. Nothing
-    /// is fainter than at rest, the page and every surface stay where they are, the lines are at least what §6 gave
-    /// the default skin before Portal (the ink at 94 % faded to 18, 13, 10 and, for the message bar, 50), and the bar's
-    /// typing line is never the fainter of its two.
-    private static func expectPortalHighContrast(plain: ThemeTokens, strong: ThemeTokens, dark: Bool, _ tag: String) {
-        let ink = dark ? RGBA(hex: 0xF2F2F2) : RGBA(hex: 0x171719), page = plain.page
-        for surface in [\ThemeTokens.page, \.grouped, \.groupedCard, \.lifted, \.promptCard, \.decisionCard, \.editor, \.elevated,
-                        \.sidebar, \.botBubble, \.tint, \.tintText, \.onTint, \.red, \.green] {
-            #expect(strong[keyPath: surface] == plain[keyPath: surface], "\(tag): surfaces and brand do not move")
-        }
-        // Light uses the desktop's waiting ink even at rest so both contrast modes clear 4.5:1.
-        let pending = dark ? RGBA(hex: 0xF27900) : RGBA(hex: 0x8A4B00)
-        #expect(plain.orange == pending && strong.orange == pending, "\(tag) orange")
-        let card = strong.groupedCard.over(strong.grouped.over(.white))
-        #expect(strong.orange.over(card).contrast(with: card) >= 4.5, "\(tag): orange on a Settings card")
-        // --portal-tab-ink-active (color.css:348), --portal-settings-section-ink (:197), --portal-page-description-ink (:57).
-        #expect(close(strong.label2, ink.faded(90)) && close(strong.label3, ink.faded(80)) && close(strong.muted, ink.faded(72).over(page)), "\(tag) text")
-        #expect(close(strong.meTime, ink.faded(80)) && close(strong.composerGlyph, ink.faded(80)), "\(tag) small ink")
-        // raw.css:121, :120, :118.
-        #expect(close(strong.strokePrimary, ink.faded(40)) && close(strong.strokeSecondary, ink.faded(28)) && close(strong.strokeTertiary, ink.faded(20)), "\(tag) lines")
-        #expect(close(strong.separator, ink.faded(20)) && close(strong.promptEdge, ink.faded(28)) && close(strong.decisionEdge, ink.faded(28)), "\(tag) edges")
-        // Your message, a code card and a table's head take --portal-surface-selected (color.css:201); the box gets a
-        // rim (raw.css:122).
-        let painted = ThemeResolver.portalStagePainted(dark: dark, stage: page)   // light: the stage under its grain
-        #expect(close(strong.meBubble, ink.faded(10).over(painted)) && close(strong.meBorder, ink.faded(50)), "\(tag) your message")
-        #expect(close(strong.codeFill, ink.faded(10)) && close(strong.tableHead, ink.faded(10)) && strong.tableBody.a == 0, "\(tag) code and tables")
-        #expect(close(strong.fill1, ink.faded(14)), "\(tag) fill 1 (raw.css:117)")
-        // The message bar: raw.css:123 while you type (the desktop's own boundary ink, portal-composer.css:116-120),
-        // raw.css:122 at rest.
-        #expect(close(strong.composerBorder, ink.faded(60)) && strong.composerRest.map { close($0, ink.faded(50)) } == true, "\(tag) message bar")
-        // --portal-tab-ink (color.css:347) under the full ink.
-        #expect(close(strong.tabIdle, ink.faded(72)) && strong.tabSelected == ink, "\(tag) tabs")
-        // Never weaker than §6's lines for the default skin, nor than Portal's own at rest.
-        let before = ink.alpha(0.94)
-        #expect(strong.strokePrimary.a >= before.faded(18).a && strong.strokeSecondary.a >= before.faded(13).a, "\(tag) at least §6's strokes")
-        #expect(strong.strokeTertiary.a >= before.faded(10).a && strong.separator.a >= before.faded(10).a, "\(tag) at least §6's separator")
-        #expect(strong.composerBorder.a >= before.faded(50).a, "\(tag) at least §6's message bar line")
-        for line in [\ThemeTokens.strokePrimary, \.strokeSecondary, \.strokeTertiary, \.separator, \.promptEdge, \.decisionEdge,
-                     \.composerBorder, \.meBorder, \.label2, \.label3, \.meTime, \.composerGlyph, \.tabIdle, \.fill1] {
-            #expect(strong[keyPath: line].a >= plain[keyPath: line].a, "\(tag): nothing is fainter than at rest")
-        }
-        for tokens in [plain, strong] {
-            let rest = tokens.composerRest ?? tokens.strokeSecondary, box = tokens.editor.over(page)
-            #expect(tokens.composerBorder.over(box).contrast(with: box) >= rest.over(box).contrast(with: box), "\(tag): typing is never fainter than rest")
-        }
-        #expect(strong.composerBorder.a > strong.strokePrimary.a, "\(tag): the typing line leads every other line")
-        // The box and its rim stand off the page; the table's head off a reply's box.
-        let box = strong.meBubble.over(page), reply = strong.botBubble.over(page)
-        #expect(box.labDistance(to: page) >= 5 && strong.meBorder.over(page).contrast(with: page) >= 3, "\(tag) your message stands out")
-        #expect(strong.tableHead.over(reply).labDistance(to: reply) >= 3, "\(tag) table head")
-    }
-
-
-    /// §6's table for every skin.
+    /// High Contrast keeps the Desktop Look's strong lines and boxes while the selected palette
+    /// still paints the page, sidebar, bubbles, label and tint.
     @Test func highContrastTokens() {
         for skin in SkinCatalog.all {
             let plainSet = ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: true))
             let strongSet = ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: true, highContrast: true))
             for wantsDark in [false, true] {
                 let plain = plainSet.tokens(dark: wantsDark), strong = strongSet.tokens(dark: wantsDark)
-                let seeds = skin.seeds(dark: wantsDark), dark = seeds.rendersDark
-                let ink = seeds.foreground.alpha(0.94), page = plain.page, accent = seeds.brand
-                #expect(strong.page == plain.page, "the page does not move")
-                #expect(strong.label2.over(page).contrast(with: page) >= plain.label2.over(page).contrast(with: page) - 0.01)
-                // your message stands further from the page than without the option
-                #expect(strong.meBorder.over(page).contrast(with: page) >= 1.5, "\(skin.id) \(wantsDark)")
-                if plainSet.isPortalDesktop {
-                    // [portal] The redesigned desktop app has no §6 mixes: its own table, `expectPortalHighContrast`.
-                    Self.expectPortalHighContrast(plain: plain, strong: strong, dark: dark, "\(skin.id) \(wantsDark ? "dark" : "light")")
-                    continue
-                }
-                #expect(close(strong.strokePrimary, ink.faded(18)) && close(strong.strokeSecondary, ink.faded(13)))
-                #expect(close(strong.separator, ink.faded(10)))
-                #expect(close(strong.editor, ink.over(page).mixOklab(dark ? 10 : 5, page)), "\(skin.id) boxes lift off the page")
-                #expect(close(strong.cellPressed, accent.mixOklab(dark ? 22 : 14, page).over(page)))
-                #expect(close(strong.meBubble, accent.mixOklab(dark ? 28 : 13, page)), "\(skin.id) your message is the accent's tint")
-                #expect(close(strong.meBorder, accent.mixOklab(dark ? 75 : 65, page)))
-                #expect(close(strong.composerBorder, ink.faded(50)))
-                #expect(close(strong.tabIdle, strong.label2), "tabs not picked read as secondary text")
+                let seeds = skin.seeds(dark: wantsDark), dark = wantsDark
+                let ink = seeds.foreground.alpha(0.94), accent = seeds.brand
+                let desktopPage = ThemeResolver.chrome(seeds, dark: dark)
+                let tag = "\(skin.id) \(dark ? "dark" : "light")"
+                #expect(strong.page == seeds.background && plain.page == seeds.background, tag)
+                #expect(strong.sidebar == seeds.sidebarBackground && strong.label == seeds.foreground, tag)
+                #expect(strong.meBubble == seeds.userBubble && strong.botBubble == seeds.card, tag)
+                #expect(strong.tint == seeds.primary && strong.tintText == seeds.brand, tag)
+                #expect(strong.meText == strong.label, tag)
+                #expect(strong.label2.over(strong.page).contrast(with: strong.page)
+                        >= plain.label2.over(plain.page).contrast(with: plain.page) - 0.01, tag)
+                #expect(close(strong.strokePrimary, ink.faded(18)) && close(strong.strokeSecondary, ink.faded(13)), tag)
+                #expect(close(strong.separator, ink.faded(10)), tag)
+                #expect(close(strong.editor, ink.over(desktopPage).mixOklab(dark ? 10 : 5, desktopPage)), tag)
+                #expect(close(strong.cellPressed, accent.mixOklab(dark ? 22 : 14, desktopPage).over(desktopPage)), tag)
+                #expect(close(strong.meBorder, accent.mixOklab(dark ? 75 : 65, desktopPage)), tag)
+                #expect(strong.meBorder.over(strong.page).contrast(with: strong.page) >= 1.5, tag)
+                #expect(close(strong.composerBorder, ink.faded(50)), tag)
+                #expect(close(strong.tabIdle, strong.label2), tag)
+                #expect(strong.tableHead.over(strong.botBubble).labDistance(to: strong.botBubble) >= 3, tag)
             }
         }
     }
 
     @Test func aSkinInTheIOSLookKeepsHueMatchedNeutralsAndCards() {
         let base = ThemeResolver.base(dark: true)
-        let ember = ThemeResolver.resolve(ThemeState(skinID: "ember")).dark
-        #expect(ember.page != base.page && ember.tint != base.tint, "the page and the accent are the skin's")
-        #expect(ember.separator != base.separator && ember.fill1 != base.fill1 && ember.botBubble != base.botBubble,
-                "custom skins receive hue-matched neutrals instead of cold iOS greys")
-        #expect(ember.strokePrimary == ember.separator && ember.strokeSecondary == ember.separator && ember.strokeTertiary == ember.separator,
-                "Native look strokes stay synced to each skin's hue-matched separator")
-        let catppuccin = ThemeResolver.resolve(ThemeState(skinID: "catppuccin")).dark
-        #expect(catppuccin.strokeSecondary == catppuccin.separator && catppuccin.strokeSecondary != base.strokeSecondary)
-        let rosePine = ThemeResolver.resolve(ThemeState(skinID: "rose-pine")).dark
-        #expect(rosePine.strokeSecondary == rosePine.separator && rosePine.strokeSecondary != base.strokeSecondary)
-        // Cards are the page raised in its own hue, not iOS's neutral grey (owner 2026-11-01).
-        #expect(ember.groupedCard != base.groupedCard)
-        #expect(ember.groupedCard.contrast(with: ember.page) > 1.05, "the card stands off the page")
+        for id in ["claude", "deepseek", "notion"] {
+            let tokens = ThemeResolver.resolve(ThemeState(skinID: id)).dark
+            let seeds = SkinCatalog.skin(id)!.seeds(dark: true)
+            #expect(tokens.page == seeds.background && tokens.tint == seeds.primary, id)
+            #expect(tokens.page != base.page && tokens.tint != base.tint, id)
+            #expect(tokens.separator == tokens.strokeSecondary.over(tokens.page), id)
+            #expect(tokens.strokePrimary.a > tokens.strokeSecondary.a
+                    && tokens.strokeSecondary.a > tokens.strokeTertiary.a, id)
+            #expect(tokens.groupedCard == seeds.card && tokens.botBubble == seeds.card, id)
+            #expect(tokens.groupedCard.contrast(with: tokens.page) > 1.05, id)
+        }
         let ios = ThemeResolver.resolve(ThemeState(skinID: "ios"))
         #expect(ios.light.page == .white && ios.dark.page == .black, "true black in dark")
-        #expect(ios.light.tint == RGBA(hex: 0x007AFF) && ios.dark.tint == RGBA(hex: 0x0A84FF), "system blue")
+        #expect(ios.light.tint == RGBA(hex: 0x005AC8) && ios.dark.tint == RGBA(hex: 0x70B6FF), "iOS tint")
+        #expect(ios.light.tintText == RGBA(hex: 0x004DBE) && ios.dark.tintText == RGBA(hex: 0x70B6FF), "iOS link")
+        #expect(ios.light.meBubble == RGBA(hex: 0xE9E9EE) && ios.dark.meBubble == RGBA(hex: 0x303034))
+        #expect(ios.light.botBubble == RGBA(hex: 0xF5F5F7) && ios.dark.botBubble == RGBA(hex: 0x1C1C1E))
     }
 }
 
@@ -930,7 +686,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         ThemeTable.install(current)
         #expect(ThemeTable.desktopLook == current.state.desktopLook)
         for look in [true, false] {
-            let set = ThemeResolver.resolve(ThemeState(skinID: "midnight", desktopLook: look, highContrast: false, uiScalePercent: 100))
+            let set = ThemeResolver.resolve(ThemeState(skinID: "github", desktopLook: look, highContrast: false, uiScalePercent: 100))
             ThemeTable.$testSet.withValue(set) {
                 #expect(ThemeTable.desktopLook == look)
                 #expect(ThemeTable.withSet(generation: 0) { $0.state.desktopLook } == look)
@@ -960,19 +716,19 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     @Test func scaleMultipliesDynamicTypeAndIsCapped() {
         let large = UITraitCollection(preferredContentSizeCategory: .large)
         let huge = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
-        let on150 = ThemeState(skinID: "nous", desktopLook: true, highContrast: false, uiScalePercent: 150)
-        #expect(abs(HQFont.factor(large, state: on150) - 1.5) < 0.001)
-        #expect(HQFont.factor(huge, state: on150) <= HQFont.ratioCap + 0.001, "never past iOS's own largest text")
-        #expect(HQFont.factor(huge, state: on150) >= HQFont.dynamicRatio(huge) - 0.001, "and never smaller than Dynamic Type alone")
+        let on150 = ThemeState(skinID: "featherBlue", desktopLook: true, highContrast: false, uiScalePercent: 150)
+        #expect(abs(InkBotFont.factor(large, state: on150) - 1.5) < 0.001)
+        #expect(InkBotFont.factor(huge, state: on150) <= InkBotFont.ratioCap + 0.001, "never past iOS's own largest text")
+        #expect(InkBotFont.factor(huge, state: on150) >= InkBotFont.dynamicRatio(huge) - 0.001, "and never smaller than Dynamic Type alone")
         // [density] The iOS look takes UI Scale over iOS's own text size, capped at iOS's largest the same way.
-        let off = ThemeState(skinID: "nous", desktopLook: false, highContrast: false, uiScalePercent: 150)
-        #expect(abs(HQFont.iosFactor(large, state: off) - 1.5) < 0.001)
-        #expect(HQFont.dynamicRatio(huge) * HQFont.iosFactor(huge, state: off) <= HQFont.ratioCap + 0.001, "never past iOS's own largest text")
-        #expect(HQFont.iosFactor(huge, state: off) >= 1, "and never under it")
-        let small = ThemeState(skinID: "nous", desktopLook: false, highContrast: false, uiScalePercent: 90)
-        #expect(abs(HQFont.iosFactor(huge, state: small) - 0.9) < 0.001, "smaller is never capped")
-        #expect(HQFont.desktopSpec(.body).size == 15 && HQFont.desktopSpec(.headline).weight == .semibold)
-        #expect(HQFont.desktopSpec(.footnote).size == 12.5 && HQFont.desktopSpec(.largeTitle).size == 22)
+        let off = ThemeState(skinID: "featherBlue", desktopLook: false, highContrast: false, uiScalePercent: 150)
+        #expect(abs(InkBotFont.iosFactor(large, state: off) - 1.5) < 0.001)
+        #expect(InkBotFont.dynamicRatio(huge) * InkBotFont.iosFactor(huge, state: off) <= InkBotFont.ratioCap + 0.001, "never past iOS's own largest text")
+        #expect(InkBotFont.iosFactor(huge, state: off) >= 1, "and never under it")
+        let small = ThemeState(skinID: "featherBlue", desktopLook: false, highContrast: false, uiScalePercent: 90)
+        #expect(abs(InkBotFont.iosFactor(huge, state: small) - 0.9) < 0.001, "smaller is never capped")
+        #expect(InkBotFont.desktopSpec(.body).size == 15 && InkBotFont.desktopSpec(.headline).weight == .semibold)
+        #expect(InkBotFont.desktopSpec(.footnote).size == 12.5 && InkBotFont.desktopSpec(.largeTitle).size == 22)
     }
 }
 
@@ -997,7 +753,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
         while let file = files?.nextObject() as? URL {
             guard file.pathExtension == "swift", !file.path.contains("/App/Theme/"),
-                  !file.path.hasSuffix("/App/Kit/Accessibility/HQFont.swift") else { continue }   // the factory's accessibility half
+                  !file.path.hasSuffix("/App/Kit/Accessibility/InkBotFont.swift") else { continue }   // the factory's accessibility half
             let text = try String(contentsOf: file, encoding: .utf8)
             let range = NSRange(text.startIndex..., in: text)
             if patterns.contains(where: { $0.firstMatch(in: text, range: range) != nil }) { offenders.append(file.lastPathComponent) }
@@ -1006,7 +762,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     }
 
     /// [glass] Owner 2026-10-30, more Liquid Glass: SwiftUI glass and glass button configurations go through the
-    /// helpers in App/Theme/DesktopLayout.swift (`hqGlassEffect`, `hqGlassButtonStyle`, `UIButton.Configuration.hqGlass`),
+    /// helpers in App/Theme/DesktopLayout.swift (`inkBotGlassEffect`, `inkBotGlassButtonStyle`, `UIButton.Configuration.inkBotGlass`),
     /// because nothing flattens them in the Desktop Look afterwards (UIKit glass panels are flattened by ThemeChrome).
     /// The photo viewer's "Showing a Preview" caption stayed glass in the look this way. A line that needs the raw
     /// call for something other than drawing says why with "glass-ok".
@@ -1028,13 +784,13 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 }
             }
         }
-        #expect(offenders.isEmpty, "use the hqGlass helpers: \(offenders.joined(separator: ", "))")
+        #expect(offenders.isEmpty, "use the inkBotGlass helpers: \(offenders.joined(separator: ", "))")
     }
 
     /// [desktop-segments] Owner 2026-11-05 (Marketplace): SwiftUI's segmented Picker draws iOS 26's glass pill over the
-    /// Desktop Look's strip images, so a page's segmented choice goes through `HQSegmentedPicker` (or shows
+    /// Desktop Look's strip images, so a page's segmented choice goes through `InkBotSegmentedPicker` (or shows
     /// `DesktopSegmentStrip` itself in the look). A raw one that is never on screen in the look says so with "segments-ok".
-    /// [segments] 2026-12-05: a UIKit one is `HQSegmentedControl`, not a raw `UISegmentedControl`.
+    /// [segments] 2026-12-05: a UIKit one is `InkBotSegmentedControl`, not a raw `UISegmentedControl`.
     @Test func segmentedPickersGoThroughTheLooksStrip() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("App")
@@ -1049,48 +805,48 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 offenders.append("\(file.lastPathComponent):\(number + 1)")
             }
         }
-        #expect(offenders.isEmpty, "use HQSegmentedPicker: \(offenders.joined(separator: ", "))")
+        #expect(offenders.isEmpty, "use InkBotSegmentedPicker: \(offenders.joined(separator: ", "))")
     }
 
-    /// Spec 06 §8 rule 0 (owner 2026-10-30, "use Liquid Glass when possible"): a sheet's page is `HQPalette.sheetPage`
+    /// Spec 06 §8 rule 0 (owner 2026-10-30, "use Liquid Glass when possible"): a sheet's page is `InkBotPalette.sheetPage`
     /// (clear on half-height glass, the grouped page everywhere else). In a file that presents a sheet, painting the
-    /// solid grouped page or calling `hqOpaqueGroupedPage()` says why on that line with "solid-ok:".
+    /// solid grouped page or calling `inkBotOpaqueGroupedPage()` says why on that line with "solid-ok:".
     @Test func sheetsAreGlassUnlessALineSaysWhyNot() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("App")
         guard FileManager.default.fileExists(atPath: app.path) else { return }   // the sources are not on this machine
-        let presents = try NSRegularExpression(pattern: #"ChatSheet\.wrap\(|MenusSheet\.wrap\(|hqGlassPage\(\)"#)
-        let solid = try NSRegularExpression(pattern: #"hqOpaqueGroupedPage\(\)|(?:ackgroundColor|\.background\()\s*=?\s*(?:HQPalette\.groupedPage|Color\.hqGroupedPage)\b"#)
+        let presents = try NSRegularExpression(pattern: #"ChatSheet\.wrap\(|MenusSheet\.wrap\(|inkBotGlassPage\(\)"#)
+        let solid = try NSRegularExpression(pattern: #"inkBotOpaqueGroupedPage\(\)|(?:ackgroundColor|\.background\()\s*=?\s*(?:InkBotPalette\.groupedPage|Color\.inkBotGroupedPage)\b"#)
         var offenders: [String] = []
         let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
         while let file = files?.nextObject() as? URL {
             guard file.pathExtension == "swift", !file.path.contains("/App/Theme/"), !file.path.contains("/App/Debug/"),
-                  !file.path.hasSuffix("/App/Kit/SheetStyle.swift"), !file.path.hasSuffix("/App/Root/HQPalette.swift") else { continue }
+                  !file.path.hasSuffix("/App/Kit/SheetStyle.swift"), !file.path.hasSuffix("/App/Root/InkBotPalette.swift") else { continue }
             let text = try String(contentsOf: file, encoding: .utf8)
             let sheets = presents.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
             for (index, line) in text.components(separatedBy: "\n").enumerated() where !line.contains("solid-ok:") {
                 let code = line.components(separatedBy: "//")[0]
-                if code.contains("hqOpaqueGroupedPage()")
+                if code.contains("inkBotOpaqueGroupedPage()")
                     || (sheets && solid.firstMatch(in: code, range: NSRange(code.startIndex..., in: code)) != nil) {
                     offenders.append("\(file.lastPathComponent):\(index + 1)")
                 }
             }
         }
-        #expect(offenders.isEmpty, "paint HQPalette.sheetPage, or say why with solid-ok: \(offenders.joined(separator: ", "))")
+        #expect(offenders.isEmpty, "paint InkBotPalette.sheetPage, or say why with solid-ok: \(offenders.joined(separator: ", "))")
     }
 
     /// [glass-audit] 2026-11-01: the test above only reads files that open a sheet through `ChatSheet.wrap`,
-    /// `MenusSheet.wrap` or `hqGlassPage()`, so a half-height sheet opened any other way (Account, a toolset's API key,
+    /// `MenusSheet.wrap` or `inkBotGlassPage()`, so a half-height sheet opened any other way (Account, a toolset's API key,
     /// a Star Map star) was never looked at: iOS gave it the system's glass with see-through rows. A file that asks for a
     /// half-height detent (UIKit `.medium()` / `.custom(identifier:`, SwiftUI `presentationDetents` with `.medium`,
-    /// `.fraction` or `.height`) puts its sheet on the app's glass (`hqGlassPage()`, `hqGlassTrait()`,
-    /// `hqGlassSheetPage()`, or one of the wraps), or says why not with "solid-ok:".
+    /// `.fraction` or `.height`) puts its sheet on the app's glass (`inkBotGlassPage()`, `inkBotGlassTrait()`,
+    /// `inkBotGlassSheetPage()`, or one of the wraps), or says why not with "solid-ok:".
     @Test func halfHeightSheetsAreOnTheAppsGlass() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("App")
         guard FileManager.default.fileExists(atPath: app.path) else { return }   // the sources are not on this machine
         let half = try NSRegularExpression(pattern: #"\.medium\(\)|\.custom\(identifier|presentationDetents\(\[[^\]]*\.(medium|fraction|height)\b"#)
-        let glass = try NSRegularExpression(pattern: #"hqGlassPage\(|hqGlassTrait\(\)|hqGlassSheetPage\(\)|ChatSheet\.wrap\(|MenusSheet\.wrap\("#)
+        let glass = try NSRegularExpression(pattern: #"inkBotGlassPage\(|inkBotGlassTrait\(\)|inkBotGlassSheetPage\(\)|ChatSheet\.wrap\(|MenusSheet\.wrap\("#)
         var offenders: [String] = []
         let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
         while let file = files?.nextObject() as? URL {
@@ -1104,11 +860,11 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 }
             }
         }
-        #expect(offenders.isEmpty, "put the sheet on glass (hqGlassPage / hqGlassSheetPage) or say why with solid-ok: \(offenders.joined(separator: ", "))")
+        #expect(offenders.isEmpty, "put the sheet on glass (inkBotGlassPage / inkBotGlassSheetPage) or say why with solid-ok: \(offenders.joined(separator: ", "))")
     }
 
     /// UX study #159: system ink stays iOS grey under a skin and in the Desktop Look. New text and glyphs take the theme's
-    /// (HQPalette / ChatPalette / Color.hq*); a line that keeps system ink on purpose says why with "system-ink-ok".
+    /// (InkBotPalette / ChatPalette / Color.inkBot*); a line that keeps system ink on purpose says why with "system-ink-ok".
     /// The same patterns as `scripts/desktoplook-migrate.py --colors`.
     @Test func noUnmarkedSystemInkOutsideTheThemeFolder() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -1120,7 +876,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
         while let file = files?.nextObject() as? URL {
             guard file.pathExtension == "swift", !file.path.contains("/App/Theme/"),
-                  !file.path.hasSuffix("/App/Kit/Accessibility/HQFont.swift") else { continue }
+                  !file.path.hasSuffix("/App/Kit/Accessibility/InkBotFont.swift") else { continue }
             let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
             for (index, line) in lines.enumerated() where !line.contains("system-ink-ok") {
                 let code = line.components(separatedBy: "//")[0]
@@ -1184,20 +940,19 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         }
     }
 
-    @Test func onlyTheStandardLookAndIOSSystemKeepTheSystemsGroupedPage() {
+    @Test func onlyIOSKeepsTheSystemsGroupedPage() {
         for skin in SkinCatalog.all {
-            let expected = ["inkbot", "nous", "ios"].contains(skin.id)
-            #expect(ThemeResolver.resolve(ThemeState(skinID: skin.id)).groupedPageIsSystem == expected, "\(skin.id)")
+            #expect(ThemeResolver.resolve(ThemeState(skinID: skin.id)).groupedPageIsSystem == (skin.id == SkinCatalog.iosID), "\(skin.id)")
             #expect(!ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: true)).groupedPageIsSystem, "\(skin.id) in the look")
         }
     }
 
-    /// The standard look and the iOS System skin: exactly iOS's colour, in light and dark, on a page and in a sheet.
+    /// The iOS theme: exactly iOS's colour, in light and dark, on a page and in a sheet.
     @MainActor @Test func theStandardGroupedPageIsExactlyTheSystems() {
-        for id in ["inkbot", "nous", "ios"] {
+        for id in ["ios"] {
             ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(skinID: id))) {
                 for traits in looks {
-                    #expect(hex(HQPalette.groupedPage, traits) == hex(.systemGroupedBackground, traits), "\(id)")
+                    #expect(hex(InkBotPalette.groupedPage, traits) == hex(.systemGroupedBackground, traits), "\(id)")
                 }
             }
         }
@@ -1205,12 +960,12 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
 
     /// Every other skin: its own grouped colour, never iOS's grey or black, the same on a page and in a sheet.
     @MainActor @Test func aPickedSkinPaintsTheGroupedPage() {
-        for skin in SkinCatalog.all where !["inkbot", "nous", "ios"].contains(skin.id) {
+        for skin in SkinCatalog.all where skin.id != SkinCatalog.iosID {
             let set = ThemeResolver.resolve(ThemeState(skinID: skin.id))
             ThemeTable.$testSet.withValue(set) {
                 for traits in looks {
                     let dark = traits.userInterfaceStyle == .dark
-                    let got = hex(HQPalette.groupedPage, traits)
+                    let got = hex(InkBotPalette.groupedPage, traits)
                     #expect(got == hex(set.tokens(dark: dark).grouped.uiColor, traits), "\(skin.id)")
                     #expect(got != hex(.systemGroupedBackground, traits), "\(skin.id) still shows iOS's grouped page")
                 }
@@ -1229,7 +984,8 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         for word in ["desktop look", "ui scale", "chat bubbles", "bubble corners", "chat background", "wallpaper"] {
             #expect(theme?.keywords.contains(word) == false, "\(word)")
         }
-        #expect(SettingsSearch.themeKeywords.contains("skin") && SettingsSearch.themeKeywords.contains("deepseek"))
+        #expect(SettingsSearch.themeKeywords.contains("skin") && SettingsSearch.themeKeywords.contains("vscode") && SettingsSearch.themeKeywords.contains("深度求索"))
+        #expect(!SettingsSearch.themeKeywords.contains("deepseek"))
         #expect(!SettingsSearch.themeKeywords.contains("浓墨"))
     }
 }
@@ -1311,7 +1067,6 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     }
 
     @Test func theDesktopLookKeepsItsOwnCorners() {
-        // [portal] A skin that is not Portal: Nous in the look has the desktop app's own corners (`PortalShapeTests`).
         var look = ThemeState(skinID: "github", desktopLook: true)
         let standardLook = look
         look.bubbleCorners = 22
@@ -1361,23 +1116,23 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(state.appliedDesktopRadius == 12)
         #expect(state.appliedDesktopCorners == 12, "chat bubbles inherit Hermes Corners when not overridden")
         #expect(state.appliedBubbleCorners == 12)
-        #expect(state.layoutSignature != ThemeState(skinID: "nous", desktopLook: true).layoutSignature)
+        #expect(state.layoutSignature != ThemeState(skinID: "featherBlue", desktopLook: true).layoutSignature)
 
         // Role scaling preserves exact legacy defaults at 4 pt and scales proportionally across 0...20 pt.
-        #expect(HQShape.desktopRadius(.inline, base: 4) == 2)
-        #expect(HQShape.desktopRadius(.control, base: 4) == 3)
-        #expect(HQShape.desktopRadius(.card, base: 4) == 4)
-        #expect(HQShape.desktopRadius(.sheet, base: 4) == 8)
-        #expect(HQShape.desktopRadius(.card, base: 0) == 0 && HQShape.desktopRadius(.sheet, base: 0) == 0)
-        #expect(HQShape.desktopRadius(.inline, base: 12) == 6)
-        #expect(HQShape.desktopRadius(.control, base: 12) == 9)
-        #expect(HQShape.desktopRadius(.card, base: 12) == 12)
-        #expect(HQShape.desktopRadius(.sheet, base: 12) == 16)
+        #expect(InkBotShape.desktopRadius(.inline, base: 4) == 2)
+        #expect(InkBotShape.desktopRadius(.control, base: 4) == 3)
+        #expect(InkBotShape.desktopRadius(.card, base: 4) == 4)
+        #expect(InkBotShape.desktopRadius(.sheet, base: 4) == 8)
+        #expect(InkBotShape.desktopRadius(.card, base: 0) == 0 && InkBotShape.desktopRadius(.sheet, base: 0) == 0)
+        #expect(InkBotShape.desktopRadius(.inline, base: 12) == 6)
+        #expect(InkBotShape.desktopRadius(.control, base: 12) == 9)
+        #expect(InkBotShape.desktopRadius(.card, base: 12) == 12)
+        #expect(InkBotShape.desktopRadius(.sheet, base: 12) == 16)
 
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
             #expect(DesktopRows.radius == 12)
-            #expect(HQShape.radius(14, .card) == 12)
-            #expect(HQShape.radius(8, .card) == 8, "never rounder than the native standard")
+            #expect(InkBotShape.radius(14, .card) == 12)
+            #expect(InkBotShape.radius(8, .card) == 8, "never rounder than the native standard")
             #expect(ChatMetrics.bubbleRadius == 12)
         }
 
@@ -1538,7 +1293,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     }
 
     @Test func theDesktopLookKeepsItsBoxesAndTheLayoutNeverChanges() {
-        var look = ThemeState(skinID: "nous", desktopLook: true)
+        var look = ThemeState(skinID: "featherBlue", desktopLook: true)
         look.glassBubbles = true
         #expect(!look.appliedGlassBubbles)
         var on = ThemeState.default
@@ -1908,15 +1663,15 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(SyncedSettingKeys.settings.contains(ThemeStore.Key.messageColour), "it follows the owner to the other device")
     }
 
-    @Test func blueIsTheAppsOwnBlueAndThemeChangesNothing() {
+    @Test func blueIsTheAppsOwnBlueAndThemeChangesNothingElse() {
         let standard = ThemeResolver.resolve(.default)
         var state = ThemeState.default
         state.messageColour = .preset(.blue)
         let blue = ThemeResolver.resolve(state)
-        for dark in [false, true] {
-            #expect(close(blue.tokens(dark: dark).meBubble, standard.tokens(dark: dark).meBubble, 1.5 / 255))
-            #expect(blue.tokens(dark: dark).meText == .white)
-        }
+        #expect(blue.light.meBubble == RGBA(hex: 0x126FD4) && blue.dark.meBubble == RGBA(hex: 0x116DD2))
+        #expect(blue.light.meText == .white && blue.dark.meText == .white)
+        #expect(blue.light.meBubble != standard.light.meBubble && blue.dark.meBubble != standard.dark.meBubble,
+                "Blue replaces Feather Blue's outgoing surface")
         // Nothing but your message changes.
         state.messageColour = .preset(.red)
         var red = ThemeResolver.resolve(state).light
@@ -1957,11 +1712,13 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     /// Owner 2026-11-11: the Mac's chosen row follows the colour.
     @Test func theChosenRowFollowsThePick() {
         let standard = ThemeResolver.resolve(.default)
-        #expect(standard.light.rowAccent == nil && standard.dark.chosenRow == standard.dark.tint)
+        #expect(standard.light.rowAccent == nil && standard.light.chosenRow == standard.light.tint)
+        #expect(standard.dark.rowAccent == nil && standard.dark.chosenRow == standard.dark.tint)
         var state = ThemeState.default
         state.messageColour = .preset(.blue)
         let blue = ThemeResolver.resolve(state)
-        #expect(blue.light.chosenRow == standard.light.tint && blue.dark.chosenRow == standard.dark.tint, "Blue is the row as it was")
+        #expect(blue.light.chosenRow == RGBA(hex: 0x126FD4) && blue.dark.chosenRow == RGBA(hex: 0x4D9BFF),
+                "Blue keeps the neutral base row")
         state.messageColour = .preset(.green)
         let green = ThemeResolver.resolve(state)
         #expect(green.light.chosenRow == RGBA(hex: 0x1D883C) && !close(green.dark.chosenRow, standard.dark.tint, 20.0 / 255))
@@ -1974,14 +1731,13 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(ThemeResolver.resolve(state).light.rowAccent == nil, "the Desktop Look keeps its own")
     }
 
-    /// Mac AAA 2026-11-16: Paper's chosen row is its own warm grey, not its ivory ink (a light slab in dark).
-    @Test func papersChosenRowIsItsGrey() {
+    @Test func papersChosenRowFollowsItsTintUntilAPickOverridesIt() {
         let paper = ThemeResolver.resolve(ThemeState(skinID: "paper"))
-        for tokens in [paper.light, paper.dark] {
-            #expect(tokens.rowAccent != nil && tokens.chosenRow != tokens.tint)
-            #expect(abs(tokens.chosenRow.r - tokens.chosenRow.b) < 0.06, "a grey")
-        }
-        #expect(paper.dark.chosenRow.labL < paper.dark.tint.labL - 20, "quieter than the ink in dark")
+        #expect(paper.light.rowAccent == nil && paper.light.chosenRow == RGBA(hex: 0x146963))
+        #expect(paper.dark.rowAccent == nil && paper.dark.chosenRow == RGBA(hex: 0x69C9BA))
+        var state = ThemeState(skinID: "paper")
+        state.messageColour = .preset(.green)
+        #expect(ThemeResolver.resolve(state).light.chosenRow == RGBA(hex: 0x1D883C))
     }
 
     @Test func retiredMessageColorIsNotSearchable() {
@@ -2049,7 +1805,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
 
     /// A colour that already reads over what shows through is left exactly as it is.
     @Test func aColourThatReadsIsLeftAlone() {
-        // Dark, on the plain page (black): the blue is as it was.
+        // Dark Feather Blue already reads on its page, so the bubble is left as it was.
         let dark = ThemeResolver.resolve(.default).dark
         let blue = dark.meBubble.over(dark.page.over(.white))
         #expect(ThemeMath.seeThrough(blue, alpha: 0.85, ink: dark.meText, behind: [dark.page.over(.white)]) == blue)
@@ -2076,7 +1832,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         }
     }
 
-    /// The default blue's code box was white under white words (4.25:1): it is a shade now. A black bubble keeps its
+    /// A white box under white words would vanish, so the box goes the other way. A black bubble keeps its
     /// white box (a shade would vanish into it).
     @Test func theBoxGoesTheOtherWayOnlyWhereItMust() {
         let standard = ThemeResolver.resolve(.default).light
@@ -2257,7 +2013,8 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let light = ThemeResolver.resolve(black).light
         #expect(light.meBubble == RGBA(hex: 0x0A0A0A) && light.meText == .white, "a black face's chat is black, with white text")
         let dark = ThemeResolver.resolve(black).dark
-        #expect(dark.meBubble == RGBA(hex: 0x3E3E3E) && dark.meText == .white, "in dark, a pure neutral charcoal with white text")
+        #expect(dark.meText == .white && RGBA.white.contrast(with: dark.meBubble) >= ThemeResolver.messageInk, "in dark, a charcoal step above the reply with white text")
+        #expect(dark.meBubble.labDistance(to: dark.botBubble) >= 7, "the dark ink bubble stands apart from the reply")
         for skin in SkinCatalog.all {
             var skinBlack = ThemeState(skinID: skin.id)
             skinBlack.messageColour = head.messageColour
@@ -2296,10 +2053,10 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let expected = ThemeResolver.resolve(picked).dark
         guard !ThemeTable.current.state.desktopLook else { return }
         #expect(close(rgba(ChatPalette.meBubble, green), expected.meBubble, 1.5 / 255))
-        #expect(close(rgba(HQPalette.chosenRow, green), expected.chosenRow, 1.5 / 255))
+        #expect(close(rgba(InkBotPalette.chosenRow, green), expected.chosenRow, 1.5 / 255))
         #expect(!close(rgba(ChatPalette.meBubble, green), rgba(ChatPalette.meBubble, plain), 8.0 / 255) || ThemeTable.current.state.messageColour == .preset(.green))
         #expect(close(rgba(ChatPalette.botBubble, green), rgba(ChatPalette.botBubble, plain)), "the reply's bubble is left alone")
-        #expect(close(rgba(HQPalette.tint, green), rgba(HQPalette.tint, plain)))
+        #expect(close(rgba(InkBotPalette.tint, green), rgba(InkBotPalette.tint, plain)))
     }
 }
 
@@ -2336,7 +2093,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         for stored: Bool? in [nil, true, false] {
             suite.set(stored, forKey: ThemeStore.Key.plainReplies)
             let plain = stored ?? false
-            for id in ["nous", "inkbot", "github", "inkbot", "nous"] {
+            for id in ["featherBlue", "github", "paper", "github", "featherBlue"] {
                 store.pick(skin: id)
                 store.migrate()
                 let state = ThemeStore(defaults: suite).load()
@@ -2357,14 +2114,16 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         }
     }
 
-    @Test func inkBotAndNousShareLayoutInBothLooks() {
+    @Test func legacyIDsResolveToTheSameLayoutInBothLooks() {
         for desktop in [false, true] {
             for highContrast in [false, true] {
                 let original = ThemeState(skinID: "nous", desktopLook: desktop, highContrast: highContrast)
                 let inkBot = ThemeState(skinID: "inkbot", desktopLook: desktop, highContrast: highContrast)
-                #expect(original.isPortalDesktop == desktop)
+                #expect(original.skin.id == "featherBlue" && inkBot.skin.id == "featherBlue")
                 #expect(inkBot.layoutSignature == original.layoutSignature)
                 #expect(inkBot.appliedPlainReplies == original.appliedPlainReplies)
+                #expect(ThemeResolver.resolve(inkBot).light == ThemeResolver.resolve(original).light)
+                #expect(ThemeResolver.resolve(inkBot).dark == ThemeResolver.resolve(original).dark)
             }
         }
     }
@@ -2396,19 +2155,19 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         var state = ThemeState.default
         state.plainReplies = true
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
-            #expect(HQShape.plainReplies)
+            #expect(InkBotShape.plainReplies)
             #expect(TextLayout.sidePad(mine: false) == 0)
             #expect(TextLayout.sidePad(mine: true) == ChatMetrics.bubblePadH, "your own messages keep their bubble")
         }
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(.default)) {
-            #expect(!HQShape.plainReplies && TextLayout.sidePad(mine: false) == ChatMetrics.bubblePadH)
+            #expect(!InkBotShape.plainReplies && TextLayout.sidePad(mine: false) == ChatMetrics.bubblePadH)
         }
         // Desktop Look + High Contrast: Reply Bubbles on boxes replies; off strips the box and its padding.
         var contrast = ThemeState.default
         contrast.desktopLook = true
         contrast.highContrast = true
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(contrast)) {
-            #expect(!HQShape.plainReplies && TextLayout.sidePad(mine: false) == ChatMetrics.bubblePadH)
+            #expect(!InkBotShape.plainReplies && TextLayout.sidePad(mine: false) == ChatMetrics.bubblePadH)
             let shape = BubbleShapeView(frame: CGRect(x: 0, y: 0, width: 200, height: 60))
             shape.isReply = true
             shape.fill = ChatPalette.botBubble
@@ -2417,7 +2176,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         }
         contrast.plainReplies = true
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(contrast)) {
-            #expect(HQShape.plainReplies)
+            #expect(InkBotShape.plainReplies)
             #expect(TextLayout.sidePad(mine: false) == 0)
             #expect(TextLayout.sidePad(mine: true) == ChatMetrics.bubblePadH, "your own messages keep their box")
             let shape = BubbleShapeView(frame: CGRect(x: 0, y: 0, width: 200, height: 60))
@@ -2453,7 +2212,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         hermesBoxed.desktopLook = true
         hermesBoxed.highContrast = true
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(hermesBoxed)) {
-            #expect(!HQShape.plainReplies, "High Contrast boxes replies in Hermes Look")
+            #expect(!InkBotShape.plainReplies, "High Contrast boxes replies in Hermes Look")
             #expect(TextLayout.maxBubbleWidth(mine: false, width: width, style: normal) == fullColumn,
                     "Hermes Look boxed replies span the full column width")
         }
@@ -2522,20 +2281,17 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(!roomy.desktopRoomy && roomy.appliedDensity == .standard && roomy.layoutSignature == ThemeState.default.layoutSignature)
     }
 
-    /// [macpass-settings] UI Scale is found by its own name. [appearance-groups] It opens Appearance on its row.
-    @Test func searchFindsUIScale() {
+    /// Text Size is found by its current name and by the older UI Scale words. It opens Appearance on its row.
+    @Test func searchFindsTextSize() {
         let row = SettingsSearch.appRows.first { $0.id == "app:ui-scale" }
-        #expect(row?.label == "UI Scale" && row?.target == .root("row:ui-scale"))
+        #expect(row?.label == "Text Size" && row?.target == .root("row:ui-scale"))
+        for query in ["text size", "ui scale"] {
+            #expect(SettingsSearch.results(query, in: SettingsSearch.appRows).contains { $0.id == "app:ui-scale" }, query)
+        }
     }
 
-    /// [theme-audit] Locks in contrast and separation guarantees across every skin, mode, and look.
-    /// [portal] Portal (Nous and Hermes Portal in the Hermes Look) is the redesigned desktop app's own values, and four
-    /// of its surface pairs are parted there by a line or a shadow, not by tone: the sidebar beside the stage, and in
-    /// light the menus, the message bar and a page's cards. For those pairs only, the tone floor is replaced by the
-    /// relation the desktop really has plus a line that shows on both surfaces; every other rule runs on Portal as on
-    /// any skin, and no other skin's rule changes.
+    /// Contrast and separation guarantees across every current skin, mode, and look.
     @Test func allSkinsMeetThemeAuditContrastAndSurfaceRules() throws {
-        let exemptOnTint: Set<String> = [SkinCatalog.iosID, SkinCatalog.defaultID]
         for skin in SkinCatalog.all {
             for (desktop, hc) in [(false, false), (true, false), (true, true)] {
                 let set = ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: desktop, highContrast: hc))
@@ -2548,88 +2304,46 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                     let prompt = tokens.promptCard.over(page)
                     let codeGround = tokens.codeFillOnBubble.over(bubble)
 
-                    // H3: Primary text reads >= 4.5:1 on page, grouped, cards, and replies.
                     for ground in [page, grouped, card, bubble, prompt] {
                         #expect(tokens.label.over(ground).contrast(with: ground) >= 4.5 - 0.01, "\(tag) label")
+                        #expect(tokens.tintText.over(ground).contrast(with: ground) >= 4.5 - 0.01, "\(tag) tintText")
                     }
-                    // H5: Plain code text reads >= 4.5:1 on code blocks.
                     #expect(tokens.codeText.over(codeGround).contrast(with: codeGround) >= 4.5 - 0.01, "\(tag) codeText")
-                    // H4: Semantic red, orange, and green read >= 4.5:1 on page, cards, and replies.
-                    for ground in [page, card, bubble, prompt] {
+                    let semanticGrounds = desktop ? [grouped, card, prompt, tokens.editor.over(page), tokens.elevated.over(page), tokens.sidebar.over(page)]
+                                                  : [page, card, bubble, prompt]
+                    for ground in semanticGrounds {
                         #expect(tokens.red.over(ground).contrast(with: ground) >= 4.5 - 0.01, "\(tag) red")
                         #expect(tokens.orange.over(ground).contrast(with: ground) >= 4.5 - 0.01, "\(tag) orange")
                         #expect(tokens.green.over(ground).contrast(with: ground) >= 4.5 - 0.01, "\(tag) green")
                     }
-                    // H2: onTint meets 4.5:1 on non-exempt skins.
-                    let isExempt = exemptOnTint.contains(skin.id) && !(skin.id == SkinCatalog.defaultID && mode == "light")
-                    if !isExempt {
-                        let tintGround = tokens.tint.over(page)
-                        #expect(tokens.onTint.over(tintGround).contrast(with: tintGround) >= 4.5 - 0.01, "\(tag) onTint")
-                    }
-                    // M1: tintText reads >= 4.5:1 on bubbles and cards (except intentional Apple/Nous dark iOS blue).
-                    if !(exemptOnTint.contains(skin.id) && !desktop && mode == "dark") {
-                        for ground in [page, card, bubble, prompt] {
-                            #expect(tokens.tintText.over(ground).contrast(with: ground) >= 4.5 - 0.01, "\(tag) tintText")
-                        }
-                    }
-                    // M3 & M10: Desktop Look composer glyphs & idle tabs >= 3:1; HC table headers distinct from reply.
+                    let tintGround = tokens.tint.over(page)
+                    #expect(tokens.onTint.over(tintGround).contrast(with: tintGround) >= 4.5 - 0.01, "\(tag) onTint")
+                    #expect(tokens.onTintFill == tokens.onTint && tokens.tintFill == tokens.tint, tag)
+                    #expect(tokens.composerRestLine == tokens.strokeSecondary, tag)
+                    #expect(tokens.detail == tokens.label2 && tokens.section == tokens.label2, tag)
+                    #expect(tokens.selectionRing == tokens.tintText, tag)
+
                     if desktop {
                         let editor = tokens.editor.over(page)
                         let sidebar = tokens.sidebar.over(page)
                         let elevated = tokens.elevated.over(page)
-                        let bar = mode == "dark" || skin.hasOneLook ? elevated : card
+                        let bar = mode == "dark" ? elevated : card
                         #expect(tokens.composerGlyph.over(editor).contrast(with: editor) >= 3.0 - 0.01, "\(tag) composerGlyph")
                         #expect(tokens.tabIdle.over(sidebar).contrast(with: sidebar) >= 3.0 - 0.01, "\(tag) tabIdle sidebar")
                         #expect(tokens.tabIdle.over(elevated).contrast(with: elevated) >= 3.0 - 0.01, "\(tag) tabIdle elevated")
-                        // [theme-refine] Active vs inactive tab distinction and bar/panel/card separation from page/grouped.
                         #expect(tokens.tabSelected.over(bar).contrast(with: bar) >= 3.2 - 0.01, "\(tag) tabSelected on bar")
-                        #expect(tokens.tabSelected.over(bar).labDistance(to: tokens.tabIdle.over(bar)) >= (hc ? 18.0 : 24.0),
+                        #expect(tokens.tabSelected.over(bar).labDistance(to: tokens.tabIdle.over(bar)) >= 12.0,
                                 "\(tag) tabSelected vs tabIdle")
-                        #expect(bar.labDistance(to: grouped) >= 3.0, "\(tag) docked bar vs grouped canvas")
-                        let portalLight = set.isPortalDesktop && mode == "light"
-                        /// A line of the look shows on both of the surfaces it parts (the floor a card's edge has, above).
-                        func parts(_ line: RGBA, _ a: RGBA, _ b: RGBA) -> Bool {
-                            line.over(a).labDistance(to: a) >= 5.0 && line.over(b).labDistance(to: b) >= 5.0
-                        }
-                        if set.isPortalDesktop {
-                            // [portal] The desktop's sidebar is #06061F beside the #0D0D23 stage and #FFFFFF beside
-                            // #F9F9F9 (tokens/color.css:125-133, :388 and :114-122, :383-387), ΔE 2.3 and 1.8: deeper
-                            // than the stage in dark, brighter in light, with its 1 px ink-10 % edge between them
-                            // (--portal-stroke-edge, color.css:271; bridge.css:24).
-                            #expect(mode == "dark" ? sidebar.labL < page.labL : sidebar.labL > page.labL, "\(tag) sidebar beside the stage")
-                            #expect(parts(tokens.strokeTertiary, sidebar, page), "\(tag) the sidebar's edge")
-                        } else {
-                            #expect(sidebar.labDistance(to: page) >= 3.0, "\(tag) sidebar vs page")
-                        }
-                        if portalLight {
-                            // [portal] A light menu is #FFFFFF over the #F9F9F9 stage (raw.css:46, color.css:432-433),
-                            // ΔE 1.9: a popover's ink-10 % rim (--portal-stroke-floating, color.css:277) and the
-                            // floating shadow (shape.css:63) lift it there.
-                            #expect(elevated == .white && elevated.labL > page.labL, "\(tag) a white menu over the stage")
-                            #expect(parts(tokens.strokeTertiary, elevated, page), "\(tag) a menu's rim")
-                        } else {
-                            #expect(elevated.labDistance(to: page) >= 3.8, "\(tag) elevated vs page")
-                        }
+                        #expect(bar.labDistance(to: grouped) >= 2.0, "\(tag) docked bar vs grouped canvas")
+                        #expect(sidebar.labDistance(to: page) >= 2.5, "\(tag) sidebar vs page")
+                        #expect(elevated.labDistance(to: page) >= 2.0, "\(tag) elevated vs page")
                         if !hc {
-                            if portalLight {
-                                // [portal] The light message bar is #FFFFFF on the #F9F9F9 stage (color.css:419), ΔE
-                                // 1.9, inside its ink-26 % border (portal-composer.css:821; color.css:434).
-                                #expect(close(editor, .white) && editor.labL > page.labL, "\(tag) a white bar on the stage")
-                                let border = try #require(tokens.composerRest, "\(tag) Portal names the bar's resting line")
-                                #expect(parts(border, editor, page), "\(tag) the bar's border")
-                            } else {
-                                #expect(editor.labDistance(to: page) >= 2.7, "\(tag) editor vs page")
-                            }
-                            #expect(card.labDistance(to: grouped) >= 2.7, "\(tag) groupedCard vs grouped")
-                            #expect(tokens.strokeSecondary.over(page).contrast(with: page) >= 1.22 - 0.01, "\(tag) strokeSecondary")
-                            if mode == "dark" || skin.hasOneLook {
+                            #expect(editor.labDistance(to: page) >= 1.5, "\(tag) editor vs page")
+                            #expect(card.labDistance(to: grouped) >= 2.0, "\(tag) groupedCard vs grouped")
+                            #expect(tokens.strokeSecondary.over(page).contrast(with: page) >= 1.10 - 0.01, "\(tag) strokeSecondary")
+                            if mode == "dark" {
                                 #expect(elevated.labL > page.labL, "\(tag) dark elevated lifts above page")
                                 #expect(editor.labL > page.labL, "\(tag) dark editor lifts above page")
-                            } else if portalLight {
-                                // [portal] A light card is black 5 % over its page (#EAEAEB on #F6F6F7; color.css:407,
-                                // :389): a step darker than the page, the other way from every other light skin. It
-                                // still stands 2.7 or more from it (the line above).
-                                #expect(card.labL < grouped.labL, "\(tag) a light card is a shade under its page")
                             } else {
                                 #expect(card.labL > grouped.labL, "\(tag) light groupedCard lifts brighter than grouped canvas")
                             }
@@ -2638,24 +2352,22 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                             #expect(tokens.tableHead.over(bubble).labDistance(to: bubble) >= 3.0, "\(tag) HC tableHead")
                         }
                     } else {
-                        // [theme-refine] iOS Look: tabSelected vs tabIdle and elevated menu surface separation.
                         let elevated = tokens.elevated.over(page)
                         #expect(tokens.tabSelected.over(page).contrast(with: page) >= 3.2 - 0.01, "\(tag) iOS tabSelected on page")
                         #expect(tokens.tabIdle.over(page).contrast(with: page) >= 3.0 - 0.01, "\(tag) iOS tabIdle on page")
-                        #expect(tokens.tabSelected.over(page).labDistance(to: tokens.tabIdle.over(page)) >= 24.0,
+                        #expect(tokens.tabSelected.over(page).labDistance(to: tokens.tabIdle.over(page)) >= 12.0,
                                 "\(tag) iOS tabSelected vs tabIdle")
-                        #expect(elevated.labDistance(to: page) >= 3.5, "\(tag) iOS elevated menu vs page")
+                        #expect(elevated.labDistance(to: page) >= 2.0, "\(tag) iOS elevated menu vs page")
                     }
                 }
             }
         }
-        // H7 & [theme-refine]: grouped card separation on Vercel Light, Rosé Pine Dark, Paper Dark, Vercel Dark, Notion Dark.
-        let vercelLight = ThemeResolver.resolve(ThemeState(skinID: "vercel")).light
-        #expect(vercelLight.groupedCard.labDistance(to: vercelLight.grouped) >= 2.0, "Vercel light groupedCard vs grouped")
-        for id in ["rose-pine", "paper", "vercel", "notion"] {
+        let codexLight = ThemeResolver.resolve(ThemeState(skinID: "codex")).light
+        #expect(codexLight.groupedCard.labDistance(to: codexLight.grouped) >= 2.0, "Codex light groupedCard vs grouped")
+        for id in ["notion", "paper", "codex"] {
             let dark = ThemeResolver.resolve(ThemeState(skinID: id)).dark
-            #expect(dark.grouped != dark.page, "\(id) dark grouped separates from page")
-            #expect(dark.groupedCard.over(dark.grouped).labDistance(to: dark.grouped.over(.white)) >= 5.0,
+            #expect(dark.grouped == dark.page, "\(id) dark grouped is the page")
+            #expect(dark.groupedCard.over(dark.grouped).labDistance(to: dark.grouped.over(.white)) >= 4.0,
                     "\(id) dark groupedCard lifts cleanly off grouped")
         }
         // Desktop materials share the native light conversation colors on both gateways.

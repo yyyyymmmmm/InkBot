@@ -1,8 +1,8 @@
-// [goals steps 3-5] Bots on a goal (docs/goals.md "Step 3/4/5 in the app"; boards 3, 4 and 5; hermes-hq-push 0.9.66):
+// [goals steps 3-5] Bots on a goal (docs/goals.md "Step 3/4/5 in the app"; boards 3, 4 and 5; inkbot-bridge 0.1.66):
 // Edit Goal's team rows, New Goal's Plan With a bot (the goal's chat, the hidden ask, the plan's card), tasks offered by
 // a bot that isn't on the goal, the weekly check-in on Today and its push, the lead's looks-done, the stall question
-// (with no bot, on 0.9.66 and on 0.9.65), the number read by a bot, where it stands and the Goal Page, and the add-on's
-// word on all of it (0.9.65 draws exactly steps 1 and 2; no goals is exactly today's Tasks).
+// (with no bot, on 0.1.66 and on 0.1.65), the number read by a bot, where it stands and the Goal Page, and the add-on's
+// word on all of it (0.1.65 draws exactly steps 1 and 2; no goals is exactly today's Tasks).
 //
 // Written from what scripts/pages-fixture-gateway.py seeds in goal-bots mode (tasks-mode {"goal_bots": true},
 // seed_goal_bots): "1,000 public testers" led by Hermes with Research helping, its number read by Hermes from
@@ -14,15 +14,15 @@
 import XCTest
 
 extension PagesTests {
-    private static let goalRoute = "/api/plugins/hermes-hq-push/goals"
-    private static let offerRoute = "/api/plugins/hermes-hq-push/tasks/offers/"
+    private static let goalRoute = "/api/plugins/inkbot-bridge/goals"
+    private static let offerRoute = "/api/plugins/inkbot-bridge/tasks/offers/"
 
     // MARK: Edit Goal's team (board 5's left phone)
 
     @MainActor func testTasks_GoalEditTeam() throws {
         try goalMode(["goal_bots": true])
-        app = launchSignedIn(Self.look + ["-HQDebugHapticsProbe", "YES", "-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                                          "-HQPagesOpenGoal", "Run a 10K", "-HQPagesGoalSheet", "team"])
+        app = launchSignedIn(Self.look + ["-InkBotDebugHapticsProbe", "YES", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                                          "-InkBotPagesOpenGoal", "Run a 10K", "-InkBotPagesGoalSheet", "team"])
         let name = Self.lookName
         // [goals step 6] One Bots row (the team sheet) in place of Led By and Helpers.
         let bots = app.buttons["goal.edit.bots"].firstMatch
@@ -94,7 +94,7 @@ extension PagesTests {
 
         // [goals step 6] Unticking the lead hands it on (Finance leads); unticking Finance leaves no lead.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "Run a 10K", "-HQPagesGoalSheet", "team"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "Run a 10K", "-InkBotPagesGoalSheet", "team"])
         let again = app.buttons["goal.edit.bots"].firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 20))
         again.tap()
@@ -115,7 +115,7 @@ extension PagesTests {
 
     @MainActor func testTasks_GoalPlanWithBot() throws {
         try goalMode(["goal_bots": true])
-        app = launchSignedIn(Self.look + ["-HQPagesForgetGoalPlanWith", "YES", "-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesNewGoal", "YES"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesForgetGoalPlanWith", "YES", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesNewGoal", "YES"])
         let name = Self.lookName
         let field = app.descendants(matching: .any)["goals.new.title"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 20), "New Goal")
@@ -167,8 +167,8 @@ extension PagesTests {
 
         // After a relaunch the chat is read from the gateway: your bubble still shows only what you typed.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "Learn to bake bread",
-                                          "-HQPagesGoalSheet", "chat"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "Learn to bake bread",
+                                          "-InkBotPagesGoalSheet", "chat"])
         XCTAssertTrue(app.descendants(matching: .any)["goal.tucked-bar"].firstMatch.waitForExistence(timeout: 20), "the goal's chat again")
         let reply = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Here is a first plan")).firstMatch
         XCTAssertTrue(reply.waitForExistence(timeout: 20), "the chat read again")
@@ -180,7 +180,7 @@ extension PagesTests {
 
         // Board 3 itself: the seeded plan for the tomatoes, its card on the goal's page.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "Grow our own tomatoes"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "Grow our own tomatoes"])
         let pageCard = app.descendants(matching: .any)["goal.offer-card.plan"].firstMatch
         XCTAssertTrue(pageCard.waitForExistence(timeout: 20), "the waiting plan on the goal's page")
         XCTAssertTrue(app.buttons["goal.offer-card.Use This Plan"].exists && app.buttons["goal.offer-card.quiet"].exists)
@@ -195,7 +195,7 @@ extension PagesTests {
 
     @MainActor func testTasks_GoalTasksOfferFromAnotherBot() throws {
         try goalMode(["goal_bots": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "1,000 public testers"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "1,000 public testers"])
         let name = Self.lookName
         let card = app.descendants(matching: .any)["goal.offer-card.tasks"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20), "Finance's tasks on the goal's page")
@@ -223,7 +223,7 @@ extension PagesTests {
 
     @MainActor func testTasks_GoalCheckin() throws {
         try goalMode(["goal_bots": true])
-        app = launchSignedIn(Self.look + ["-HQDebugHapticsProbe", "YES", "-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotDebugHapticsProbe", "YES", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let name = Self.lookName
         let card = app.descendants(matching: .any)["goal.offer-card.checkin"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20), "the check-in leads Today")
@@ -264,7 +264,7 @@ extension PagesTests {
 
         // The check-in's push ("goal:<id>") opens that goal.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesGoalPush", "1,000 public testers"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesGoalPush", "1,000 public testers"])
         let title = app.descendants(matching: .any)["goal.title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 20), "the goal's page")
         XCTAssertEqual(title.label, "1,000 public testers")
@@ -274,7 +274,7 @@ extension PagesTests {
 
     @MainActor func testTasks_GoalLooksDone() throws {
         try goalMode(["goal_bots": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "Family trip to the coast"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "Family trip to the coast"])
         let name = Self.lookName
         let card = app.descendants(matching: .any)["goal.looks-done"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20), "the lead says the goal looks done")
@@ -292,7 +292,7 @@ extension PagesTests {
         // Mark Done on a milestone: the lead says Launch week looks done; the box ticks.
         try account.control("/__fixture/goal-update", ["bot": "default", "goal": "g_testers", "looks_done": "Launch week", "why": "All four posts are up."])
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "1,000 public testers"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "1,000 public testers"])
         let launch = app.descendants(matching: .any)["goal.looks-done"].firstMatch
         XCTAssertTrue(launch.waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["Hermes thinks Launch week looks done: All four posts are up. Mark it done?"].exists)
@@ -311,7 +311,7 @@ extension PagesTests {
     @MainActor func testTasks_GoalStall() throws {
         try goalMode(["goal_bots": true])
         // A Keep Going from an earlier run stays on this device two weeks: start without one.
-        app = launchSignedIn(Self.look + ["-HQPagesForgetGoalKeeps", "YES", "-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesForgetGoalKeeps", "YES", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let name = Self.lookName
         openGoalShelf()
         let shelf = shelfCard("Learn three songs on guitar")
@@ -331,25 +331,25 @@ extension PagesTests {
         XCTAssertTrue(app.buttons["goal.stall.smaller"].exists && app.buttons["goal.stall.pause"].exists && app.buttons["goal.stall.let-go"].exists)
         shot("goals3-14-stall" + name)
         app.buttons["goal.stall.keep"].firstMatch.tap()
-        XCTAssertTrue(waitUntil(10) { self.goalPatches().contains { $0.body?["keep"] as? Bool == true } }, "Keep Going on the gateway (0.9.66)")
+        XCTAssertTrue(waitUntil(10) { self.goalPatches().contains { $0.body?["keep"] as? Bool == true } }, "Keep Going on the gateway (0.1.66)")
         XCTAssertTrue(waitUntil(8) { !stall.exists }, "asked again in two weeks")
 
-        // 0.9.65: the same question; Keep Going is kept on this device, after a relaunch too.
+        // 0.1.65: the same question; Keep Going is kept on this device, after a relaunch too.
         try account.control("/__fixture/reset", [:])
         try goalMode(["goals": true, "stall": true])
         app.terminate()
-        // The 0.9.66 Keep Going above is on this device too: forget it, to ask again on 0.9.65.
-        app = launchSignedIn(Self.look + ["-HQPagesForgetGoalKeeps", "YES", "-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                                          "-HQPagesOpenGoal", "Learn three songs on guitar"])
+        // The 0.1.66 Keep Going above is on this device too: forget it, to ask again on 0.1.65.
+        app = launchSignedIn(Self.look + ["-InkBotPagesForgetGoalKeeps", "YES", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                                          "-InkBotPagesOpenGoal", "Learn three songs on guitar"])
         let old = app.descendants(matching: .any)["goal.stall"].firstMatch
-        XCTAssertTrue(old.waitForExistence(timeout: 20), "the same question on 0.9.65")
-        XCTAssertFalse(app.descendants(matching: .any)["goal.who"].exists, "no bot on 0.9.65")
+        XCTAssertTrue(old.waitForExistence(timeout: 20), "the same question on 0.1.65")
+        XCTAssertFalse(app.descendants(matching: .any)["goal.who"].exists, "no bot on 0.1.65")
         app.buttons["goal.stall.keep"].firstMatch.tap()
         XCTAssertTrue(waitUntil(8) { !old.exists })
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        XCTAssertFalse(goalPatches().contains { $0.body?["keep"] != nil }, "0.9.65 keeps no kept_at: nothing is sent")
+        XCTAssertFalse(goalPatches().contains { $0.body?["keep"] != nil }, "0.1.65 keeps no kept_at: nothing is sent")
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "Learn three songs on guitar"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "Learn three songs on guitar"])
         XCTAssertTrue(app.descendants(matching: .any)["goal.title"].firstMatch.waitForExistence(timeout: 20))
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         XCTAssertFalse(app.descendants(matching: .any)["goal.stall"].exists, "kept on this device")
@@ -359,7 +359,7 @@ extension PagesTests {
 
     @MainActor func testTasks_GoalNumberFromBot() throws {
         try goalMode(["goal_bots": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "1,000 public testers"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "1,000 public testers"])
         let name = Self.lookName
         let source = app.descendants(matching: .any)["goal.number.source"].firstMatch
         XCTAssertTrue(source.waitForExistence(timeout: 20), "where the number comes from")
@@ -369,7 +369,7 @@ extension PagesTests {
 
         // Edit Goal › Number From: Research reads it from the forum.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "1,000 public testers", "-HQPagesGoalSheet", "team"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "1,000 public testers", "-InkBotPagesGoalSheet", "team"])
         let from = app.buttons["goal.edit.source"].firstMatch
         XCTAssertTrue(from.waitForExistence(timeout: 20))
         XCTAssertEqual(from.label, "Number From, TestFlight · Hermes")
@@ -398,7 +398,7 @@ extension PagesTests {
 
     @MainActor func testTasks_GoalPage() throws {
         try goalMode(["goal_bots": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "1,000 public testers"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "1,000 public testers"])
         let name = Self.lookName
         let stands = app.descendants(matching: .any)["goal.stands"].firstMatch
         XCTAssertTrue(stands.waitForExistence(timeout: 20), "where it stands, in the lead's words")
@@ -429,7 +429,7 @@ extension PagesTests {
 
         // Ask for an Update: a hidden turn in the goal's chat.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "1,000 public testers", "-HQPagesGoalSheet", "ask"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "1,000 public testers", "-InkBotPagesGoalSheet", "ask"])
         XCTAssertTrue(waitUntil(20) { self.promptTexts().contains { $0.hasPrefix("Please look at where “1,000 public testers” stands now") } },
                       "the lead is asked: \(promptTexts())")
     }
@@ -437,9 +437,9 @@ extension PagesTests {
     // MARK: The add-on's word
 
     @MainActor func testTasks_GoalBotsNeedTheAddOn() throws {
-        // 0.9.65: goals, and nothing of steps 3 to 5.
+        // 0.1.65: goals, and nothing of steps 3 to 5.
         try goalMode(["goals": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let name = Self.lookName
         XCTAssertTrue(goalShelfHeading().waitForExistence(timeout: 20))
         openGoalShelf()
@@ -449,7 +449,7 @@ extension PagesTests {
         XCTAssertFalse(testers.label.contains("Led by"), "no faces: \(testers.label)")
         shot("goals3-18-older-addon-today" + name)
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenGoal", "1,000 public testers", "-HQPagesGoalSheet", "edit"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenGoal", "1,000 public testers", "-InkBotPagesGoalSheet", "edit"])
         XCTAssertTrue(app.descendants(matching: .any)["goal.edit.sheet"].firstMatch.waitForExistence(timeout: 20) || app.textFields["goal.edit.name"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["goal.edit.lead"].exists, "no Led By")
         XCTAssertFalse(app.buttons["goal.edit.bots"].exists, "no Bots row")
@@ -464,16 +464,16 @@ extension PagesTests {
 
         // New Goal has no Plan With, and no Who's helping? row.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesNewGoal", "YES"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesNewGoal", "YES"])
         XCTAssertTrue(app.buttons["goals.new.add"].firstMatch.waitForExistence(timeout: 20))
-        XCTAssertFalse(app.buttons["goals.new.plan"].exists, "no Plan With on 0.9.65")
-        XCTAssertFalse(app.descendants(matching: .any)["goals.new.who"].exists, "no Who's helping? on 0.9.65")
+        XCTAssertFalse(app.buttons["goals.new.plan"].exists, "no Plan With on 0.1.65")
+        XCTAssertFalse(app.descendants(matching: .any)["goals.new.who"].exists, "no Who's helping? on 0.1.65")
         app.terminate()
 
         // No goals at all: exactly today's Tasks (no shelf, no goal card).
         try account.control("/__fixture/reset", [:])
         try goalMode(["goal_bots": true, "goals": "empty"])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         XCTAssertTrue(app.descendants(matching: .any)["tasks.section.Today"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(goalShelfHeading().exists, "no shelf")
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'goal.offer-card.'")).firstMatch.exists)
@@ -493,7 +493,7 @@ extension PagesTests {
     }
 
     @MainActor func goalPatches() -> [Request] {
-        requests().filter { $0.method == "PATCH" && $0.path.hasPrefix("/api/plugins/hermes-hq-push/goals/") }
+        requests().filter { $0.method == "PATCH" && $0.path.hasPrefix("/api/plugins/inkbot-bridge/goals/") }
     }
 
     /// What was sent to the bots (prompt.submit's text), oldest first.
@@ -503,7 +503,7 @@ extension PagesTests {
             .compactMap { ($0["params"] as? [String: Any])?["text"] as? String }
     }
 
-    /// The DEBUG probe's count of cues that would have played (`-HQDebugHapticsProbe YES`).
+    /// The DEBUG probe's count of cues that would have played (`-InkBotDebugHapticsProbe YES`).
     @MainActor func goalCues() -> Int {
         let probe = app.descendants(matching: .any)["debug.haptics"]
         guard probe.waitForExistence(timeout: 5), let value = probe.value as? String,

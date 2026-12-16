@@ -7,7 +7,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct ArtifactPreviewsTests {
     nonisolated private static let path = "/api/fs/read-data-url"

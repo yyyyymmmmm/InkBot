@@ -34,7 +34,7 @@ import UIKit
     /// Runs `open` once the swiped row has slid back (at once under Reduce Motion): a menu over a row still sliding
     /// lands beside where it ends up.
     static func afterSwipe(_ open: @escaping @MainActor () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + (HQMotion.reduced ? 0 : 0.35)) { open() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (InkBotMotion.reduced ? 0 : 0.35)) { open() }
     }
 
     /// An empty, invisible button that only holds the menu while it's open; the row stays pressed meanwhile, so the
@@ -46,7 +46,7 @@ import UIKit
         init(row: UIView) {
             self.row = row
             super.init(frame: .zero)
-            hqPad()   // [mac-idiom] the app draws this button itself
+            inkBotPad()   // [mac-idiom] the app draws this button itself
             showsMenuAsPrimaryAction = true
             isAccessibilityElement = false
             accessibilityIdentifier = "row-more-anchor"

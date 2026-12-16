@@ -162,7 +162,7 @@ private struct PhoneNewCallView: View {
                                                     callingOwner: callingOwner, greeting: customGreeting,
                                                     chatContext: activeChatContext, sendResult: sendResult && setup.sendsResults,
                                                     setupRevision: controller.setupRevision)
-            HQAnnounce.say(String(localized: "Review Call"))
+            InkBotAnnounce.say(String(localized: "Review Call"))
         } catch { self.error = phoneMessage(error) }
     }
 
@@ -189,37 +189,37 @@ private struct PhoneNewCallView: View {
                             ? String(localized: "The next screen shows the excerpts samplehost will receive.")
                             : String(localized: "No recent chat excerpts will be shared.")
                         Text(String(localized: "\(contextCopy) Calling from \(phoneShown(settings.number)). The assistant stays on until the job is done. Safety stop at 30 minutes. Calls are billed to your samplehost account."))
-                            .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         if !callingOwner, settings.ownerName.isEmpty {
                             Text("Add your name in Phone Calls settings so \(callerBotName) can say who it's calling for.")
-                                .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         }
                         if let fieldProblem {
                             Text(fieldProblem)
-                                .foregroundStyle(Color.hqRed).accessibilityIdentifier("phone.to.hint")
+                                .foregroundStyle(Color.inkBotRed).accessibilityIdentifier("phone.to.hint")
                         }
-                        if let error { Text(error).foregroundStyle(Color.hqRed).accessibilityIdentifier("phone.error") }
+                        if let error { Text(error).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("phone.error") }
                         if controller.hasActiveCall && !busy {
                             Text("A call is already going. Hang it up before placing another.")
-                                .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         }
                         Button("Review Call", action: beginReview)
-                            .buttonStyle(HQButtonStyle(.primary, size: .large, fullWidth: true, ink: Color(uiColor: PhoneCardColors.onAccent)))
+                            .buttonStyle(InkBotButtonStyle(.primary, size: .large, fullWidth: true, ink: Color(uiColor: PhoneCardColors.onAccent)))
                             .disabled(!phoneIsE164(destination) || purpose.isEmpty || fieldProblem != nil || busy || controller.hasActiveCall || controller.changingSetup)
                     } else {
                         VStack(alignment: .leading, spacing: dp(8)) {
                             Text("Connect samplehost in Settings › Voice & Calls › Phone Calls (Beta) to place calls.")
-                                .font(Font.hq(.headline))
+                                .font(Font.inkBot(.headline))
                             Text("Connect your samplehost key, then choose a number, Voice API connection and assistant. You can create missing items during setup.")
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                         }
                         .padding(dp(14))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .phoneCard(radius: 18)
                     }
                     if !recent.isEmpty, !confirming {
-                        Text("Recent").font(Font.hq(.headline)).padding(.top, dp(10)).accessibilityAddTraits(.isHeader)
+                        Text("Recent").font(Font.inkBot(.headline)).padding(.top, dp(10)).accessibilityAddTraits(.isHeader)
                         ForEach(recent) { call in
                             Button { open(call.id) } label: {
                                 PhoneRecentRow(call: call).padding(dp(12)).phoneCard(radius: 18)
@@ -266,22 +266,22 @@ private struct PhoneNewCallView: View {
         return VStack(alignment: .leading, spacing: dp(12)) {
             VStack(spacing: dp(6)) {
                 PhoneMarkView(mark: .proposal, size: dp(54))
-                Text(who.isEmpty ? phoneShown(destination) : who).font(Font.hq(.title2, weight: .bold))
+                Text(who.isEmpty ? phoneShown(destination) : who).font(Font.inkBot(.title2, weight: .bold))
                     .multilineTextAlignment(.center)
-                if !who.isEmpty { Text(phoneShown(destination)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2) }
+                if !who.isEmpty { Text(phoneShown(destination)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2) }
             }
             .frame(maxWidth: .infinity).padding(dp(20)).phoneCard(radius: 22)
             .accessibilityElement(children: .combine).accessibilityIdentifier("phone.review.who")
             VStack(alignment: .leading, spacing: dp(6)) {
-                Text("GOAL").font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+                Text("GOAL").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                 Text(intent.goal).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(dp(14)).phoneCard(radius: 18)
             .accessibilityElement(children: .combine).accessibilityIdentifier("phone.review.goal")
             VStack(alignment: .leading, spacing: dp(6)) {
-                Text("OPENING LINE").font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+                Text("OPENING LINE").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                 Text("“\(intent.openingLine)”").fixedSize(horizontal: false, vertical: true)
-                Text("Your assistant says this when someone answers.").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                Text("Your assistant says this when someone answers.").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(dp(14)).phoneCard(radius: 18)
             .accessibilityElement(children: .combine).accessibilityIdentifier("phone.review.greeting")
@@ -300,8 +300,8 @@ private struct PhoneNewCallView: View {
             .padding(dp(14)).phoneCard(radius: 18)
             if let context = intent.chatContext {
                 VStack(alignment: .leading, spacing: dp(6)) {
-                    Label("Shared with samplehost", systemImage: "text.bubble").font(Font.hq(.headline))
-                    Text(context).font(Font.hq(.subheadline)).fixedSize(horizontal: false, vertical: true)
+                    Label("Shared with samplehost", systemImage: "text.bubble").font(Font.inkBot(.headline))
+                    Text(context).font(Font.inkBot(.subheadline)).fixedSize(horizontal: false, vertical: true)
                     Button("Remove Chat Context") {
                         includeChatContext = false
                         reviewed?.chatContext = nil
@@ -320,17 +320,17 @@ private struct PhoneNewCallView: View {
                 }
                 Text(intent.sendResult
                      ? String(localized: "Your bot will receive the outcome, answers and transcript.")
-                     : String(localized: "HQ won’t send this call’s results to chat. You can find them in Call History."))
-                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                     : String(localized: "InkBot won’t send this call’s results to chat. You can find them in Call History."))
+                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(dp(14)).phoneCard(radius: 18)
             Text("Only call people who expect an AI call. Calls end after 30 minutes.")
-                .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
-            if let error { Text(error).foregroundStyle(Color.hqRed).accessibilityIdentifier("phone.error") }
+                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+            if let error { Text(error).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("phone.error") }
             Button { start(intent) } label: {
                 Label(busy ? String(localized: "Placing Call…") : String(localized: "Place Call"), systemImage: "phone.fill")
             }
-            .buttonStyle(HQButtonStyle(.primary, size: .large, fullWidth: true, fill: .hqGreen,
+            .buttonStyle(InkBotButtonStyle(.primary, size: .large, fullWidth: true, fill: .inkBotGreen,
                                        ink: Color(uiColor: PhoneCardColors.ink(on: PhoneMark.phone.uiColor, minimum: 3))))
             .disabled(busy || controller.hasActiveCall || controller.changingSetup)
             .accessibilityIdentifier("phone.place")
@@ -347,7 +347,7 @@ private struct PhoneNewCallView: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: dp(12)))
         return layout {
             Text(title).frame(maxWidth: .infinity, alignment: .leading)
-            Text(value).foregroundStyle(Color.hqLabel2).multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+            Text(value).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .accessibilityElement(children: .combine)
     }
@@ -363,10 +363,10 @@ private struct PhoneNewCallView: View {
         return VStack(alignment: .leading, spacing: dp(8)) {
             if suggested {
                 Label("Suggested by your agent", systemImage: "sparkles")
-                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     .accessibilityIdentifier("phone.suggested")
             }
-            HQSegmentedPicker(
+            InkBotSegmentedPicker(
                 String(localized: "Who Is Being Called"),
                 options: [(String(localized: "Someone Else"), false), (String(localized: "Myself"), true)],
                 selection: whoBinding
@@ -376,42 +376,42 @@ private struct PhoneNewCallView: View {
                 .keyboardType(.phonePad).textContentType(.telephoneNumber).focused($editing, equals: .number)
                 .accessibilityLabel("Phone number with country code")
                 .accessibilityIdentifier("phone.to")
-                .padding(.horizontal, dp(12)).frame(minHeight: dp(44)).background(Color.hqGroupedPage, in: .rect(cornerRadius: dp(12)))
+                .padding(.horizontal, dp(12)).frame(minHeight: dp(44)).background(Color.inkBotGroupedPage, in: .rect(cornerRadius: dp(12)))
             TextField("Who is this? (optional)", text: $name)
                 .focused($editing, equals: .name).accessibilityIdentifier("phone.name")
-                .padding(.horizontal, dp(12)).frame(minHeight: dp(44)).background(Color.hqGroupedPage, in: .rect(cornerRadius: dp(12)))
+                .padding(.horizontal, dp(12)).frame(minHeight: dp(44)).background(Color.inkBotGroupedPage, in: .rect(cornerRadius: dp(12)))
             TextField("Purpose, context, and what to say or ask", text: $goal, axis: .vertical)
                 .focused($editing, equals: .goal).accessibilityIdentifier("phone.purpose")
-                .padding(dp(12)).frame(minHeight: dp(48)).background(Color.hqGroupedPage, in: .rect(cornerRadius: dp(12)))
+                .padding(dp(12)).frame(minHeight: dp(48)).background(Color.inkBotGroupedPage, in: .rect(cornerRadius: dp(12)))
             if editingGreeting {
                 TextField("Opening line (optional)", text: $customGreeting, axis: .vertical)
                     .focused($editing, equals: .greeting)
                     .accessibilityIdentifier("phone.greeting")
-                    .padding(dp(12)).frame(minHeight: dp(48)).background(Color.hqGroupedPage, in: .rect(cornerRadius: dp(12)))
+                    .padding(dp(12)).frame(minHeight: dp(48)).background(Color.inkBotGroupedPage, in: .rect(cornerRadius: dp(12)))
                 Button("Use Automatic Opening Line") { customGreeting = ""; editingGreeting = false }
-                    .font(Font.hq(.subheadline)).frame(minHeight: dp(44))
+                    .font(Font.inkBot(.subheadline)).frame(minHeight: dp(44))
             } else {
                 Button("Customize Opening Line", systemImage: "pencil") {
                     editingGreeting = true
                     editing = .greeting
                 }
-                .font(Font.hq(.subheadline)).frame(minHeight: dp(44))
+                .font(Font.inkBot(.subheadline)).frame(minHeight: dp(44))
                 .accessibilityIdentifier("phone.greeting.edit")
             }
             if chatContext != nil {
                 Toggle("Share Recent Chat Context", isOn: $includeChatContext)
-                    .font(Font.hq(.subheadline))
+                    .font(Font.inkBot(.subheadline))
                     .padding(.horizontal, dp(12)).frame(minHeight: dp(44))
                     .accessibilityIdentifier("phone.include-context")
                 if includeChatContext {
                     Text("You’ll see the exact excerpts on the review screen.")
-                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
             let voicemailLayout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: dp(8)))
             voicemailLayout {
-                Text("If Voicemail Answers").foregroundStyle(Color.hqLabel2)
+                Text("If Voicemail Answers").foregroundStyle(Color.inkBotLabel2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityHidden(true)
                 Picker("If Voicemail Answers", selection: $voicemail) {
@@ -437,7 +437,7 @@ private struct PhoneNewCallView: View {
             do { open(try await controller.place(intent, suggested: suggested)) }
             catch {
                 self.error = phoneMessage(error)
-                HQAnnounce.say(phoneMessage(error))
+                InkBotAnnounce.say(phoneMessage(error))
             }
         }
     }
@@ -449,15 +449,15 @@ struct PhoneRecentRow: View {
         HStack(spacing: dp(12)) {
             PhoneMarkView(mark: call.active ? .phone : .outcome(call.outcome), size: dp(36))
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(call.name ?? phoneShown(call.to)).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                Text(call.name ?? phoneShown(call.to)).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                 let details = [call.name.map { _ in phoneShown(call.to) }, call.statusText,
                                call.placedAt.formatted(date: .abbreviated, time: .shortened)]
                 Text(details.compactMap { $0 }.joined(separator: " · "))
-                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+            Image(systemName: "chevron.right").font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
         }
         .frame(minHeight: dp(44))
         .contentShape(.rect)
@@ -484,8 +484,8 @@ struct PhoneScreenHeader<Trailing: View>: View {
 
     private var identity: some View {
         VStack(spacing: dp(4)) {
-            Text(title).font(Font.hq(.headline)).accessibilityAddTraits(.isHeader)
-            if let subtitle { Text(subtitle).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2) }
+            Text(title).font(Font.inkBot(.headline)).accessibilityAddTraits(.isHeader)
+            if let subtitle { Text(subtitle).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2) }
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
@@ -532,30 +532,30 @@ struct PhoneMarkView: View {
 extension PhoneMark {
     var color: Color {
         switch self {
-        case .phone, .success: .hqGreen
+        case .phone, .success: .inkBotGreen
         case .warning, .voicemail, .missed: Color(uiColor: PhoneCardColors.attention)
-        case .failed: .hqRed
-        case .proposal: .hqTint
-        case .ended: .hqLabel2
+        case .failed: .inkBotRed
+        case .proposal: .inkBotTint
+        case .ended: .inkBotLabel2
         }
     }
 }
 
-/// A call page's actions are the button family's large ones, across the page (`HQButtonStyle`).
+/// A call page's actions are the button family's large ones, across the page (`InkBotButtonStyle`).
 enum PhoneCallButtons {
     /// The quiet one (Edit, Share, Call Back): the call card's own fill with the tint's words.
-    @MainActor static var quiet: HQButtonStyle { HQButtonStyle(.secondary, size: .large, fullWidth: true, fill: .phoneCardFill) }
+    @MainActor static var quiet: InkBotButtonStyle { InkBotButtonStyle(.secondary, size: .large, fullWidth: true, fill: .phoneCardFill) }
 }
 
 extension View {
     func phonePage() -> some View {
-        font(Font.hq(.body)).foregroundStyle(Color.hqLabel).tint(Color.hqTintText)
+        font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).tint(Color.inkBotTintText)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.hqGroupedPage.ignoresSafeArea())
+            .background(Color.inkBotGroupedPage.ignoresSafeArea())
     }
 
     func phoneCard(radius: CGFloat) -> some View {
-        background(Color.phoneCardFill, in: .rect(cornerRadius: HQShape.radius(radius, .card)))
+        background(Color.phoneCardFill, in: .rect(cornerRadius: InkBotShape.radius(radius, .card)))
     }
 }
 
@@ -572,8 +572,8 @@ struct PhoneStoredResultView: View {
                 VStack(spacing: dp(10)) {
                     VStack(spacing: dp(8)) {
                         PhoneMarkView(mark: result.mark, size: dp(54))
-                        Text(result.outcomeTitle).font(Font.hq(.title2, weight: .bold))   // [phone-card] who is just below
-                        Text(who).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text(result.outcomeTitle).font(Font.inkBot(.title2, weight: .bold))   // [phone-card] who is just below
+                        Text(who).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -601,7 +601,7 @@ struct PhoneStoredResultView: View {
                     }
                     sectionCard(String(localized: "TRANSCRIPT")) {
                         if result.transcriptLines.isEmpty {
-                            Text("Nothing was said.").foregroundStyle(Color.hqLabel2)
+                            Text("Nothing was said.").foregroundStyle(Color.inkBotLabel2)
                         } else {
                             VStack(alignment: .leading, spacing: dp(8)) {
                                 ForEach(Array(result.transcriptLines.enumerated()), id: \.offset) { _, line in
@@ -621,9 +621,9 @@ struct PhoneStoredResultView: View {
 
     private func sectionCard<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: dp(6)) {
-            Text(title).font(Font.hq(.caption, weight: .bold)).foregroundStyle(Color.hqLabel2)
+            Text(title).font(Font.inkBot(.caption, weight: .bold)).foregroundStyle(Color.inkBotLabel2)
                 .accessibilityAddTraits(.isHeader)
-            content().font(Font.hq(.subheadline)).fixedSize(horizontal: false, vertical: true)
+            content().font(Font.inkBot(.subheadline)).fixedSize(horizontal: false, vertical: true)
         }
         .padding(dp(14)).frame(maxWidth: .infinity, alignment: .leading).phoneCard(radius: 18)
     }
@@ -631,5 +631,5 @@ struct PhoneStoredResultView: View {
 
 
 extension Color {
-    static var phoneCardFill: Color { Color(uiColor: HQPalette.solidSheetCard) }
+    static var phoneCardFill: Color { Color(uiColor: InkBotPalette.solidSheetCard) }
 }

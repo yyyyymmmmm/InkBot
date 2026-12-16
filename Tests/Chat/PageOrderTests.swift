@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // Owner, 2026-11-17: a page handed over again keeps one card (the newest); the page's card shows while the reply arrives.
 @Suite("Page order") @MainActor

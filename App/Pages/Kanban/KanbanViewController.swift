@@ -98,7 +98,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         // The app's page colour, as Bots, Sessions, Jobs and the chat (verify round 1: Kanban alone was grouped grey).
         // [mac] Stress test 2026-10-28 #23: pushed from More, the grouped grey of the other More pages.
         // [mac-tools] The board uses `panePage` so the Mac floating glass canvas shines through when active.
-        let background = pushedOnMac && !board ? HQPalette.paneGroupedPage : HQPalette.panePage
+        let background = pushedOnMac && !board ? InkBotPalette.paneGroupedPage : InkBotPalette.panePage
         view.backgroundColor = background
         collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: makeLayout())
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -115,7 +115,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         notices = PageNoticeHost(in: view)
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.pulled() }, for: .valueChanged)
-        collectionView.hqInstallRefresh(refresh)
+        collectionView.inkBotInstallRefresh(refresh)
         let capsule = PageBarCapsule.search(on: self, page: "kanban", placeholder: String(localized: "Search Tasks"), updater: self)   // [morepages] §5
         searchCapsule = capsule
         let about = UIBarButtonItem(image: UIImage(systemName: "info.circle"), primaryAction: UIAction { [weak self] _ in self?.showAbout() })
@@ -221,7 +221,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         guard DeviceWord.isMac, let collectionView, collectionView.bounds.height > 0 else { return 40 }
         let visible = collectionView.bounds.height - collectionView.adjustedContentInset.top - collectionView.adjustedContentInset.bottom
         // The board button and the chips over it: where the chips' section ends.
-        var above = isBoard ? 0 : HQFont.scaled(100)   // [mac-tools] nothing stands over the state on the board
+        var above = isBoard ? 0 : InkBotFont.scaled(100)   // [mac-tools] nothing stands over the state on the board
         // [mac] Stress test 2026-10-28 round 6: with no chips on the board (the Mac shows none under the Board button
         // there), the 100 pt guess was about twice the Board row, so the state stood about 42 % down the page instead
         // of `MacInset.emptyLift` above the middle. The Board row's own end is used when there are no chips.
@@ -244,7 +244,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
     private static func emptyEstimate(button: Bool) -> CGFloat {
         guard DeviceWord.isMac else { return button ? 190 : 140 }
         let line = MacType.emptyBody.lineHeight
-        let parts = HQFont.scaled(34) + 4 + 8 + MacType.emptyTitle.lineHeight + MacIdiom.pt(8) + line
+        let parts = InkBotFont.scaled(34) + 4 + 8 + MacType.emptyTitle.lineHeight + MacIdiom.pt(8) + line
         return (parts + (button ? 8 + 8 + line + 14 : 0)).rounded()
     }
 
@@ -344,7 +344,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
                 var config = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
                 config.headerMode = .supplementary
                 config.backgroundColor = .clear
-                config.separatorConfiguration.color = HQPalette.separator
+                config.separatorConfiguration.color = InkBotPalette.separator
                 if Theme.isDesktop { config.showsSeparators = false }   // [desktoplook2] the outliner draws the box
                 config.itemSeparatorHandler = { _, separator in
                     var s = separator
@@ -394,17 +394,17 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
             guard let self else { return }
             let count = self.chipCounts[status] ?? 0, selected = status == self.chosen
             let height = KanbanChipView.height(for: self.traitCollection)
-            cell.contentConfiguration = UIHostingConfiguration { KanbanChipView(status: status, count: count, selected: selected, height: height) }.hqMargins()
+            cell.contentConfiguration = UIHostingConfiguration { KanbanChipView(status: status, count: count, selected: selected, height: height) }.inkBotMargins()
                 .margins(.all, 0)
             cell.accessibilityIdentifier = "kanban.chip.\(status)"
             #if targetEnvironment(macCatalyst)
-            MacHover.ownsHover(cell) { _ in }   // KanbanChipView paints its own pill/box hover via hqPointerFill
+            MacHover.ownsHover(cell) { _ in }   // KanbanChipView paints its own pill/box hover via inkBotPointerFill
             cell.backgroundConfiguration = .clear()
             #endif
         }
         let taskCell = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, id in
             guard let self, let row = self.rowModels[id] else { return }
-            cell.contentConfiguration = UIHostingConfiguration { KanbanRowView(row: row) }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { KanbanRowView(row: row) }.inkBotMargins().margins(.all, 0)
             cell.accessibilityIdentifier = "kanban-task-\(id)"
             // Verify round 3: the group's card shows on the page colour (the default white card had no edge in light).
             cell.configurationUpdateHandler = { cell, state in
@@ -413,7 +413,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
                 #endif
                 if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }   // [desktoplook2]
                 var background = UIBackgroundConfiguration.listCell().updated(for: state)
-                background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear   // #175
+                background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear   // #175
                 cell.backgroundConfiguration = background
             }
         }
@@ -424,14 +424,14 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
             let top = self.emptyTop(estimate: Self.emptyEstimate(button: canAdd && words.isEmpty))   // [mac] Stress test 2026-10-28 #9
             cell.contentConfiguration = UIHostingConfiguration {
                 KanbanEmptyView(status: status, query: words, newTask: canAdd ? { [weak self] in self?.newTask() } : nil, top: top)
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
         }
         let statusCell = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, _ in
             guard let self else { return }
             let error = self.store.board == nil ? self.store.boardError : nil
             cell.contentConfiguration = UIHostingConfiguration {
                 KanbanStatusView(loading: self.store.loadingBoard, error: error, retrying: self.retrying) { [weak self] in self?.retry() }
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
         }
         let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
             elementKind: UICollectionView.elementKindSectionHeader) { [weak self] header, _, path in
@@ -451,7 +451,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
     }
 
     private func headerContent(_ key: String) -> UIListContentConfiguration {
-        var content = HQSectionHeaderStyle.content(groups.first { $0.key == key }?.heading ?? "")   // [design-study step 2] the one section header
+        var content = InkBotSectionHeaderStyle.content(groups.first { $0.key == key }?.heading ?? "")   // [design-study step 2] the one section header
         content.directionalLayoutMargins.leading = 16
         if Theme.isDesktop {   // [desktoplook2] the desktop's label
             // On the list gutter with the title, the chips and the task box (it sat 16 pt further in).
@@ -459,7 +459,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
             // A zero margin alone still took the header cell's own 16 pt (the content keeps the larger of the two).
             content.axesPreservingSuperviewLayoutMargins = []
         }
-        return content.hqMacSectionHeader()   // [mac] Stress test 2026-10-28 #52
+        return content.inkBotMacSectionHeader()   // [mac] Stress test 2026-10-28 #52
     }
 
     /// A snapshot never reconfigures headers: the count in a status's heading is set again on the ones showing.
@@ -481,7 +481,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         ListBarAppearance.apply(to: navigationItem)
         let label = UILabel()
         label.font = MacType.pageTitle
-        label.textColor = HQPalette.label
+        label.textColor = InkBotPalette.label
         label.adjustsFontForContentSizeCategory = true
         label.text = String(localized: "Kanban")
         label.accessibilityTraits = .header
@@ -494,11 +494,11 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         config.contentInsets = MacPopUpInsets.content()   // [popup-room]
         config.cornerStyle = .fixed
         config.background.cornerRadius = MacField.radius
-        config.background.strokeWidth = HQShape.hairline
+        config.background.strokeWidth = InkBotShape.hairline
         config.background.strokeColor = MacPush.stroke
         config.background.backgroundColor = MacPush.fill
         config.titleLineBreakMode = .byTruncatingMiddle
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.showsMenuAsPrimaryAction = true
         button.accessibilityIdentifier = "kanban.board"
         button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -507,9 +507,9 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         button.configurationUpdateHandler = { button in
             guard var updated = button.configuration else { return }
             updated.background.cornerRadius = MacField.radius
-            updated.background.strokeWidth = HQShape.hairline
-            updated.background.strokeColor = button.isHighlighted ? HQPalette.label3 : MacPush.stroke
-            updated.background.backgroundColor = button.isHighlighted ? HQPalette.cellPressed : MacPush.fill
+            updated.background.strokeWidth = InkBotShape.hairline
+            updated.background.strokeColor = button.isHighlighted ? InkBotPalette.label3 : MacPush.stroke
+            updated.background.backgroundColor = button.isHighlighted ? InkBotPalette.cellPressed : MacPush.fill
             button.configuration = updated
         }
         barBoardButton = button
@@ -527,7 +527,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
 
     private func refreshBoardBarLook() {
         barBoardTitle?.font = MacType.pageTitle
-        barBoardTitle?.textColor = HQPalette.label
+        barBoardTitle?.textColor = InkBotPalette.label
         barBoardButton?.setNeedsUpdateConfiguration()
     }
 
@@ -631,7 +631,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         }
         // The name wraps (it was cut to "Release 2…" at accessibility sizes, and it is all that says which board is open).
         config.titleLineBreakMode = .byWordWrapping
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.titleLabel?.numberOfLines = 0
         button.showsMenuAsPrimaryAction = true
         button.contentHorizontalAlignment = .leading
@@ -653,24 +653,24 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         if inBar {
             // [mac-tools] In the bar beside "Kanban": the board's name alone on the pop-up's face.
             button.configuration?.attributedTitle = AttributedString(title, attributes: AttributeContainer([
-                .font: HQFont.preferred(.subheadline).pagesWeight(.medium), .foregroundColor: HQPalette.label]))
+                .font: InkBotFont.preferred(.subheadline).pagesWeight(.medium), .foregroundColor: InkBotPalette.label]))
             button.configuration?.image = UIImage(systemName: "chevron.up.chevron.down",
                                                   withConfiguration: DeviceWord.isMac
                                                     ? MacGlyph.accessory(weight: .semibold)
                                                     : UIImage.SymbolConfiguration(textStyle: .caption2).applying(UIImage.SymbolConfiguration(weight: .semibold)))
-            button.tintColor = HQPalette.label2
+            button.tintColor = InkBotPalette.label2
             button.setNeedsUpdateConfiguration()
         } else if DeviceWord.isMac {
             // [mac] Stress test 2026-10-28 #91: a pop-up button ("Board: Default Board ⇕"), not a heading.
-            var words = AttributedString(String(localized: "Board: "), attributes: AttributeContainer([.font: HQFont.preferred(.body), .foregroundColor: HQPalette.label2]))
-            words += AttributedString(title, attributes: AttributeContainer([.font: HQFont.preferred(.body).pagesWeight(.medium), .foregroundColor: HQPalette.label]))
+            var words = AttributedString(String(localized: "Board: "), attributes: AttributeContainer([.font: InkBotFont.preferred(.body), .foregroundColor: InkBotPalette.label2]))
+            words += AttributedString(title, attributes: AttributeContainer([.font: InkBotFont.preferred(.body).pagesWeight(.medium), .foregroundColor: InkBotPalette.label]))
             button.configuration?.attributedTitle = words
             button.configuration?.image = UIImage(systemName: "chevron.up.chevron.down",
                                                   withConfiguration: MacGlyph.accessory(weight: .semibold))
-            button.tintColor = HQPalette.label2
+            button.tintColor = InkBotPalette.label2
         } else {
             button.configuration?.attributedTitle = AttributedString(title, attributes: AttributeContainer([
-                .font: HQFont.preferred(.title3).pagesWeight(.semibold), .foregroundColor: HQPalette.label]))
+                .font: InkBotFont.preferred(.title3).pagesWeight(.semibold), .foregroundColor: InkBotPalette.label]))
             button.configuration?.imagePadding = 7
             // The chevron grows with the title (a text style, 15 pt at the default size): a fixed 15 pt one looked lost
             // beside a huge board name at accessibility sizes, and it is the only hint the title is a menu.
@@ -680,7 +680,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
                 ? UIImage.SymbolConfiguration(textStyle: .caption1).applying(UIImage.SymbolConfiguration(weight: .regular))
                 : UIImage.SymbolConfiguration(textStyle: .footnote).applying(UIImage.SymbolConfiguration(weight: .semibold))
             button.configuration?.image = UIImage(systemName: "chevron.down", withConfiguration: chevron)
-            button.tintColor = desktop ? HQPalette.label2 : HQPalette.tint
+            button.tintColor = desktop ? InkBotPalette.label2 : InkBotPalette.tint
         }
         button.isEnabled = store.boards != nil
         button.accessibilityLabel = "Board: \(title). Switch board"
@@ -866,7 +866,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         let scrollToTop = (lastChosen != nil && lastChosen != chosen) || (lastBoard != nil && lastBoard != store.boardKey)
         lastChosen = chosen
         lastBoard = store.boardKey
-        dataSource.apply(snapshot, animatingDifferences: animated && !scrollToTop && !HQMotion.reduced)
+        dataSource.apply(snapshot, animatingDifferences: animated && !scrollToTop && !InkBotMotion.reduced)
         notePaneListEmpty(groups.isEmpty || shown == nil)   // [mac] #57
         refreshHeaders()
         if scrollToTop { collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false) }
@@ -1023,7 +1023,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
 
     private func showAbout() {
         // The shared sheet frame (verify round 1: this one had its ✕ trailing, a grabber and no opaque page).
-        let about = UIHostingController(rootView: HQScaledRoot(KanbanAboutView()))
+        let about = UIHostingController(rootView: InkBotScaledRoot(KanbanAboutView()))
         // Large only: at medium height the statuses were cut off after Todo and the gestures line was out of sight.
         present(ChatSheet.wrap(about, title: String(localized: "How Kanban Works"), detents: [.large()]), animated: true)
     }
@@ -1250,7 +1250,7 @@ final class KanbanBoardListController: UITableViewController, UISearchResultsUpd
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = HQPalette.paneGroupedPage   // solid-ok: a page in the Kanban tab, not a sheet; it follows the skin
+        tableView.backgroundColor = InkBotPalette.paneGroupedPage   // solid-ok: a page in the Kanban tab, not a sheet; it follows the skin
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "board")
         SpringRowPan.install(on: tableView) { [weak self] path, leading in
             guard !leading else { return nil }
@@ -1335,16 +1335,16 @@ final class KanbanBoardListController: UITableViewController, UISearchResultsUpd
         let cell = tableView.dequeueReusableCell(withIdentifier: "board", for: indexPath)
         let meta = shown[indexPath.row]
         let isCurrent = meta.slug == current
-        var content = cell.defaultContentConfiguration().hqScaled()
+        var content = cell.defaultContentConfiguration().inkBotScaled()
         content.text = KanbanModel.boardTitle(slug: meta.slug, name: meta.name)
-        content.textProperties.font = HQFont.preferred(.body).pagesWeight(isCurrent ? .semibold : .regular)
-        content.textProperties.color = HQPalette.label
+        content.textProperties.font = InkBotFont.preferred(.body).pagesWeight(isCurrent ? .semibold : .regular)
+        content.textProperties.color = InkBotPalette.label
         content.secondaryText = meta.total.map { "\($0) \($0 == 1 ? "task" : "tasks")" }
-        content.secondaryTextProperties.font = HQFont.preferred(.footnote)
-        content.secondaryTextProperties.color = HQPalette.label2
+        content.secondaryTextProperties.font = InkBotFont.preferred(.footnote)
+        content.secondaryTextProperties.color = InkBotPalette.label2
         content.textToSecondaryTextVerticalPadding = 2
         cell.contentConfiguration = content
-        cell.tintColor = HQPalette.tintText
+        cell.tintColor = InkBotPalette.tintText
         cell.accessoryType = isCurrent ? .checkmark : .none
         cell.accessibilityIdentifier = "kanban.boards.row.\(meta.slug)"   // [kanban-boards]
         return cell
@@ -1373,18 +1373,18 @@ struct KanbanAboutView: View {
                         VStack(alignment: .leading, spacing: dp(4)) {
                             HStack(spacing: dp(6)) {
                                 Text(KanbanModel.label(status))
-                                    .font(Font.hq(.body, weight: .semibold))
-                                    .foregroundStyle(Color.hqLabel)
+                                    .font(Font.inkBot(.body, weight: .semibold))
+                                    .foregroundStyle(Color.inkBotLabel)
                                 if KanbanModel.isLocked(status) {
                                     Image(systemName: "lock.fill")
-                                        .font(Font.hq(.caption2))
-                                        .foregroundStyle(Color.hqLabel3)
+                                        .font(Font.inkBot(.caption2))
+                                        .foregroundStyle(Color.inkBotLabel3)
                                         .accessibilityLabel("Set by the board")
                                 }
                             }
                             Text(KanbanModel.statusHelp[status] ?? "")
-                                .font(Font.hq(.subheadline))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.subheadline))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineSpacing(1.5)
                         }
                     }
@@ -1393,10 +1393,10 @@ struct KanbanAboutView: View {
             }
             Section {
                 Text(DeviceWord.isMac ? String(localized: "Control\u{2011}click a task for Move To, Assign To and Delete.")
-                     : String(localized: "Hold a task for Move To, Assign To and Delete, or swipe it.")).foregroundStyle(Color.hqLabel2)
+                     : String(localized: "Hold a task for Move To, Assign To and Delete, or swipe it.")).foregroundStyle(Color.inkBotLabel2)
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
     }
 }
@@ -1438,9 +1438,9 @@ final class KanbanCardBackground: UICollectionReusableView {
 
     private func paint() {
         let dark = traitCollection.userInterfaceStyle == .dark
-        card.backgroundColor = dark ? HQPalette.groupedCard : HQPalette.page
-        card.layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
-        card.layer.borderColor = (dark ? HQPalette.cardEdge : HQPalette.separator)
+        card.backgroundColor = dark ? InkBotPalette.groupedCard : InkBotPalette.page
+        card.layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
+        card.layer.borderColor = (dark ? InkBotPalette.cardEdge : InkBotPalette.separator)
             .resolvedColor(with: traitCollection).cgColor
     }
 }

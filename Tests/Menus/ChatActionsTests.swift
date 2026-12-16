@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // MARK: - The ⋯ rows (S:phone-chat-menu-model.ts `chatMenuModel`)
 

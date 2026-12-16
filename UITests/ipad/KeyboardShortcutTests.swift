@@ -292,7 +292,7 @@ final class KeyboardShortcutTests: IPadTestCase {
     @MainActor func test7_NewChatOverAnOpenChatStaysOneBackFromSessions() throws {
         let account = try IPad.account(.sessions)
         try account.control("/__fixture/reset", [:])
-        let app = IPad.launch(account, arguments: IPad.isPad ? ["-HQDebugPaneWidth", "420"] : [])
+        let app = IPad.launch(account, arguments: IPad.isPad ? ["-InkBotDebugPaneWidth", "420"] : [])
         XCTAssertTrue(app.cells["bot-row-research"].waitForExistence(timeout: 15), "the Bots list is on show")
         for round in 1...3 {
             IPad.command(app, "n")   // [cmd-n] no chooser: a chat with Hermes at once

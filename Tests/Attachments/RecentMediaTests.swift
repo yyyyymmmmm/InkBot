@@ -1,7 +1,7 @@
 import Testing
 import UIKit
 import UniformTypeIdentifiers
-@testable import HermesHQNative
+@testable import InkBot
 
 struct RecentMediaTests {
     @MainActor @Test func titlesDescribeSingleMediaAndMultipleItems() {

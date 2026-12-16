@@ -5,7 +5,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Working ledger: the gateway's running chats reach the Sessions rows", .serialized)
 @MainActor

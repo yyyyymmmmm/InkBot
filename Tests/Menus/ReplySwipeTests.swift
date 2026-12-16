@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Reply swipe · swipe-right for all messages and timestamp routing")
 struct ReplySwipeTests {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Transcript cache (spec 03 §7.2.1)")
 struct TranscriptCacheTests {
@@ -221,7 +221,7 @@ struct TranscriptCacheTests {
         cache.save([huge], meta: [:], account: "a", profile: "p", storedId: "partial", savedAt: when)
         cache.flush()
         var old = try Data(contentsOf: file(cache, "a", "p", "old"))
-        old.replaceSubrange(0..<4, with: Array("HQT2".utf8))
+        old.replaceSubrange(0..<4, with: Array("InkBotT2".utf8))
         try old.write(to: file(cache, "a", "p", "old"))
         let short = try Data(contentsOf: file(cache, "a", "p", "short"))
         try short.prefix(12).write(to: file(cache, "a", "p", "short"))

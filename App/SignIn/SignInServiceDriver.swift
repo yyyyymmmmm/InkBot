@@ -99,6 +99,6 @@ final class SignInServiceDriver: SignInDriving {
 
     /// The system sign-in sheet is presented over the key window.
     private static var keyWindow: UIWindow? {
-        UIApplication.shared.hqKeyWindow   // [mac] the Settings window when it's in front (Mac polish #36)
+        UIApplication.shared.inkBotKeyWindow   // [mac] the Settings window when it's in front (Mac polish #36)
     }
 }

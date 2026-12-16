@@ -6,7 +6,7 @@
 import SwiftUI
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct SheetCloseDiscTests {
     /// The bar's own ✕ as UIKit draws it in a sheet's navigation bar: its image view inside the bar. `size`: the text

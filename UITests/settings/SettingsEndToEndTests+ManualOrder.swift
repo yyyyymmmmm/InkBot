@@ -53,7 +53,7 @@ extension SettingsEndToEndTests {
 
         // A relaunch with the saved sign-in: still Research first.
         app.terminate()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearanceArguments
         app.launch()
         XCTAssertTrue(app.cells["bot-row-research"].waitForExistence(timeout: 20), "signed in still")
         XCTAssertTrue(waitUntil(timeout: 5) { self.researchAboveSam(app) }, "Research still above Ivy after a relaunch")

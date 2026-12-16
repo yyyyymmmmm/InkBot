@@ -1,4 +1,4 @@
-// [openclaw-look] Portals: the list of live previews and, on the page itself, the chosen portal in HQ's signed-in web
+// [openclaw-look] Portals: the list of live previews and, on the page itself, the chosen portal in InkBot's signed-in web
 // view. The list sits above the preview on a phone and beside it in a wide pane. One layout from the look kit.
 
 // solid-ok: these pages' small sheets draw the look kit's own page (OCPage), in both looks.
@@ -100,10 +100,10 @@ private struct OCPortalsList: View {
             HStack(spacing: dp(10)) {
                 OCDot(.ok)
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(portal.title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel).lineLimit(1)
+                    Text(portal.title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                     Text(verbatim: "Port \(portal.port)")
-                        .font(Font.hqSystem(.caption, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBotSystem(.caption, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -134,7 +134,7 @@ private struct OCPortalsList: View {
 
 /// What the preview area shows for a portal.
 private enum OCPortalPreviewState {
-    /// The running application, in HQ's signed-in web view.
+    /// The running application, in InkBot's signed-in web view.
     case live(URL)
     /// The signed-in account may not open this portal.
     case blocked
@@ -194,7 +194,7 @@ private struct OCPortalPreview: View {
     private var head: some View {
         HStack(alignment: .top, spacing: dp(12)) {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(portal.title).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                Text(portal.title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 OCHint(facts)
             }
             Spacer(minLength: 0)
@@ -237,8 +237,8 @@ private struct OCPortalPreview: View {
                     .truncationMode(.middle)
                 Spacer(minLength: 0)
             }
-            .font(Font.hqSystem(.caption, design: .monospaced))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBotSystem(.caption, design: .monospaced))
+            .foregroundStyle(Color.inkBotLabel2)
             .padding(.horizontal, dp(10))
             .frame(minHeight: dp(30))
             .ocFieldBack()
@@ -298,7 +298,7 @@ private struct OCPortalPreview: View {
 
 // MARK: - Open portal
 
-/// HQ's own way to open a portal on a port (the web page has none): port, an optional title, a path.
+/// InkBot's own way to open a portal on a port (the web page has none): port, an optional title, a path.
 private struct OCPortalsOpenSheet: View {
     @Bindable var model: OpenClawSystemsWorktreesModel
 

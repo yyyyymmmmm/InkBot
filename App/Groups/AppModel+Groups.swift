@@ -226,7 +226,7 @@ extension AppModel: GroupServices {
         screen.makeInfoContent = { [weak self, weak session] in
             guard let self, let session, let room = self.groupStore?.room(session.roomKey) else { return nil }
             let info = GroupInfoController(uid: room.uid.value, services: self)
-            info.navigationItem.hqRemoveClose()
+            info.navigationItem.inkBotRemoveClose()
             info.title = nil
             info.additionalSafeAreaInsets.top = 8   // the header card clear of the panel's tabs
             return info

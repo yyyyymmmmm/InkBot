@@ -28,7 +28,7 @@ final class ArtifactHidden {
     }
 
     #if DEBUG
-    /// `-HQDebugResetPins YES` (UI tests): nothing removed on any account.
+    /// `-InkBotDebugResetPins YES` (UI tests): nothing removed on any account.
     static func debugReset() {
         try? FileManager.default.removeItem(at: PagesCache.root.appending(path: "hidden", directoryHint: .isDirectory))
         stores = [:]

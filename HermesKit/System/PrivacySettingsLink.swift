@@ -1,7 +1,7 @@
 // [mac] Mac polish #11: the way back to a permission the person once refused (microphone, camera, Photos, Contacts,
 // Location, Calendar, Reminders, notifications). `UIApplication.openSettingsURLString` opens nothing on the Mac (the
 // link reports success and no window comes), so every "Open Settings" there did nothing, and "in Settings" read as
-// Hermes HQ's own Settings window. On the Mac the button opens the permission's own pane of System Settings › Privacy
+// InkBot's own Settings window. On the Mac the button opens the permission's own pane of System Settings › Privacy
 // & Security (notifications: the system's notifications link, which the Mac opens), and the words say System Settings.
 // The iPhone and iPad keep the app's page in Settings and their words, as before.
 
@@ -20,7 +20,7 @@ nonisolated enum PrivacySettingsLink {
         case reminders = "Privacy_Reminders"
         /// Privacy & Security itself, for a permission with no pane of its own.
         case privacy = ""
-        /// Notifications › Hermes HQ.
+        /// Notifications › InkBot.
         case notifications = "notifications"
     }
 

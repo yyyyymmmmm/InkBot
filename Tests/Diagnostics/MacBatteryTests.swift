@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Unit tests covering the Mac battery & idle-wakeup optimizations:
 /// `AppVisibility`, `PowerPolls` occlusion suspension & tolerance, `HangWatch`/`RunawayGuard` idle disarm,

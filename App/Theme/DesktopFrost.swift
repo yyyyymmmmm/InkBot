@@ -16,12 +16,12 @@ enum DesktopFrost {
     static var barTintAlpha: CGFloat {
         #if targetEnvironment(macCatalyst)
         // [mac-polish-1209] Owner, after build 1630: the bar stays see-through (1630 made it opaque with choice A's grey
-        // lines; the owner wanted the frost back). Its colour is still A's neutral page (`HQPalette.barSurface`).
+        // lines; the owner wanted the frost back). Its colour is still A's neutral page (`InkBotPalette.barSurface`).
         return 0.55
         #else
         #if DEBUG
-        // `-HQDebugBarTintAlpha <0…1>`: the iPhone's and iPad's bar veil for a picture (choosing its value).
-        if let debug = UserDefaults.standard.string(forKey: "HQDebugBarTintAlpha"), let value = Double(debug) {
+        // `-InkBotDebugBarTintAlpha <0…1>`: the iPhone's and iPad's bar veil for a picture (choosing its value).
+        if let debug = UserDefaults.standard.string(forKey: "InkBotDebugBarTintAlpha"), let value = Double(debug) {
             return CGFloat(value)
         }
         #endif
@@ -33,13 +33,13 @@ enum DesktopFrost {
     static let tabBarTintAlpha: CGFloat = 0.76
     /// Whisper hairline framing frosted top and bottom bars (falls back to full `separator` under high contrast).
     nonisolated static let whisperLine = UIColor { @Sendable traits in
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             || ThemeTable.withSet(generation: traits[ThemeGenerationTrait.self]) { $0.state.highContrast }
         if high {
-            return HQPalette.separator.resolvedColor(with: traits)
+            return InkBotPalette.separator.resolvedColor(with: traits)
         }
         let alpha: CGFloat = traits.userInterfaceStyle == .dark ? 0.09 : 0.07
-        return HQPalette.label.resolvedColor(with: traits).withAlphaComponent(alpha)
+        return InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(alpha)
     }
     /// The blur under the tint (the system's plain blur, light and dark by itself; not glass).
     static func blur() -> UIBlurEffect {
@@ -55,46 +55,12 @@ enum DesktopFrost {
         UIColor { @Sendable traits in base.resolvedColor(with: traits).withAlphaComponent(alpha) }
     }
 
-    #if targetEnvironment(macCatalyst)
-    /// [portal] The Mac chat's bar in Portal: keeps the owner's frosted glass (`barTintAlpha` over `.systemThinMaterial`)
-    /// tinted with Portal's painted stage color (`portalStage`), ending in the desktop hairline.
-    static var macPortalBarAlpha: CGFloat {
-        HQAccessibility.reduceTransparency ? 1 : barTintAlpha
-    }
-    static func portalChatBar(_ appearance: UINavigationBarAppearance) {
-        appearance.backgroundColor = UIColor { @Sendable traits in
-            portalStage.resolvedColor(with: traits).withAlphaComponent(macPortalBarAlpha)
-        }
-        appearance.shadowColor = ChatPalette.strokeTertiary
-    }
-    /// The stage as painted, whole; and the band's strength over the frost (1 under Reduce Transparency).
-    nonisolated static let portalStage = UIColor { @Sendable traits in
-        let dark = traits.userInterfaceStyle == .dark
-        let page = ThemeTable.tokens(generation: traits[ThemeGenerationTrait.self], dark: dark).page
-        return ThemeResolver.portalStagePainted(dark: dark, stage: page).uiColor
-    }
-    #endif
-    nonisolated static func portalBandAlpha(dark: Bool) -> CGFloat {
-        HQAccessibility.reduceTransparency ? 1 : CGFloat(ThemeResolver.portalStageVeil(dark: dark).a)
-    }
-
-    /// [portal] How much of its colour a bar lays over the frost: `standard`, and on the iPhone and iPad in Portal
-    /// the strength of the desktop's own stage veil (`portalBandAlpha`: 94 % in dark, 96 % in light, color.css:107-111,
-    /// :378-382). At the look's 35 % the navy canvas over the system's grey blur read slate (#1D1D29 to #21212F
-    /// where the desktop's frame is #0C0C1A, desktop-measurements.txt:111); the tab bar's 76 % read #12121F. The Mac
-    /// keeps `standard` here: its chat bar has `portalChatBar`, and its other bars the frost the owner asked to keep.
-    nonisolated static func barShare(_ standard: CGFloat, portal: Bool, dark: Bool) -> CGFloat {
-        #if targetEnvironment(macCatalyst)
-        standard
-        #else
-        portal ? portalBandAlpha(dark: dark) : standard
-        #endif
-    }
+    /// How much of its colour a bar lays over the frost.
+    nonisolated static func barShare(_ standard: CGFloat) -> CGFloat { standard }
     /// `base` at a bar's share (`barShare`), following the trait (light, dark, the skin).
     nonisolated static func barVeil(_ base: UIColor, alpha: CGFloat) -> UIColor {
         UIColor { @Sendable traits in
-            let portal = ThemeTable.withSet(generation: traits[ThemeGenerationTrait.self]) { $0.state.isPortalDesktop }
-            return base.resolvedColor(with: traits).withAlphaComponent(barShare(alpha, portal: portal, dark: traits.userInterfaceStyle == .dark))
+            base.resolvedColor(with: traits).withAlphaComponent(barShare(alpha))
         }
     }
 
@@ -102,7 +68,7 @@ enum DesktopFrost {
     static func barAppearance(_ appearance: UINavigationBarAppearance, color: UIColor, hairline: UIColor? = nil) {
         // Opaque's configuration, then made see-through: on iOS 26 the default configuration leaves the background to
         // the scroll edge effect and draws neither the effect nor the colour set here.
-        let solid = HQAccessibility.reduceTransparency
+        let solid = InkBotAccessibility.reduceTransparency
         appearance.configureWithOpaqueBackground()
         appearance.backgroundEffect = solid ? nil : blur()
         appearance.backgroundColor = solid ? color : barVeil(color, alpha: barTintAlpha)

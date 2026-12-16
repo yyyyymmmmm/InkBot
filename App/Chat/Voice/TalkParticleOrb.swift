@@ -418,14 +418,14 @@ struct TalkOrbScreen: View {
                 HStack {
                     button("chevron.down", String(localized: "Minimize"), "minimize", minimize, size: 44)
                     Spacer()
-                    Text(TalkDockState.formatElapsed(elapsed)).font(Font.hq(.subheadline)).monospacedDigit()
+                    Text(TalkDockState.formatElapsed(elapsed)).font(Font.inkBot(.subheadline)).monospacedDigit()
                     Spacer()
                     TalkOrbRoute().frame(width: 28, height: 44).frame(width: 44, height: 44)
                 }
-                Text(name).font(Font.hq(.title2).weight(.semibold)).lineLimit(1)
+                Text(name).font(Font.inkBot(.title2).weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 8)
                 Text(problem ?? TalkDockState.shortTitle(state))
-                    .font(Font.hq(.headline)).multilineTextAlignment(.center)
+                    .font(Font.inkBot(.headline)).multilineTextAlignment(.center)
                     .lineLimit(3).accessibilityIdentifier("talk.orb.status")
                 HStack(spacing: 24) {
                     button(controls.muteSymbol, controls.muteLabel, "mute", mute, selected: muted)
@@ -446,7 +446,7 @@ struct TalkOrbScreen: View {
     private func button(_ symbol: String, _ label: String, _ id: String, _ action: @escaping () -> Void,
                         size: CGFloat = 60, selected: Bool = false) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(Font.hq(.title3).weight(.medium))
+            Image(systemName: symbol).font(Font.inkBot(.title3).weight(.medium))
                 .foregroundStyle(selected ? Color.black : Color.white)
                 .frame(width: size, height: size)
                 .background(id == "end" ? Color.red : (selected ? Color.white : Color.white.opacity(0.18)), in: Circle())

@@ -181,7 +181,7 @@ public class WindowsWave3SecurityTests
             // 2. Saving with protector writes sealed header + opaque bytes (no plaintext phone number/goal on disk).
             sealedStore.Save("acct-demo", [sample]);
             var diskBytes = File.ReadAllBytes(filePath);
-            Assert.True(diskBytes.AsSpan().StartsWith("HQPH1\0"u8));
+            Assert.True(diskBytes.AsSpan().StartsWith("InkBotPH1\0"u8));
             Assert.DoesNotContain("+15550100", Encoding.UTF8.GetString(diskBytes));
             Assert.DoesNotContain("Confirm Tuesday appointment", Encoding.UTF8.GetString(diskBytes));
 
@@ -376,7 +376,7 @@ public class WindowsWave3SecurityTests
             string[] dirsToPurge =
             [
                 "HQNShare-0001", "HQNTileImage-0002", "HQNTiles-0003", "HQNMarkup-0004",
-                "HQNPaste-0005", "HermesHQ-logs-0006", "HermesHQPages", "command-center-share",
+                "HQNPaste-0005", "InkBot-logs-0006", "InkBotPages", "command-center-share",
             ];
             foreach (var d in dirsToPurge)
             {
@@ -444,7 +444,7 @@ public class WindowsWave3SecurityTests
     public void Wuw10_ShippingReleaseGatesAutomationHarnessWithoutBreakingCiDefaults()
     {
         var repoWindows = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-        var csproj = File.ReadAllText(Path.Combine(repoWindows, "src", "HermesHQ.Windows", "HermesHQ.Windows.csproj"));
+        var csproj = File.ReadAllText(Path.Combine(repoWindows, "src", "InkBot.Windows", "InkBot.Windows.csproj"));
         Assert.Contains("HermesShipRelease", csproj);
         Assert.Contains("HERMES_SHIP_RELEASE", csproj);
         Assert.Contains(@"Compile Remove=""Services\ProofWalks*.cs""", csproj);

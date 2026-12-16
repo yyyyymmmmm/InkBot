@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Another device's prompt shows as its turn starts", .serialized)
 @MainActor

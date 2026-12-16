@@ -4,7 +4,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func close(_ a: CGFloat, _ b: CGFloat, _ tolerance: CGFloat = 0.001) -> Bool { abs(a - b) <= tolerance }
 

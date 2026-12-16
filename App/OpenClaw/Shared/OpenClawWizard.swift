@@ -5,7 +5,7 @@
 //   and >= 180s timeout (NEVER calls `wizard.status`, which deletes the gateway wizard session!).
 // - Preserves user drafts on same-step validation errors; initializes `select`/`multiselect` from `initialValue`.
 // - Supports `text` (with `sensitive` -> `SecureField`, `format: "plain"`), `select`, `multiselect`, `confirm`,
-//   `note`, `action`, `progress`, `deviceCode`, `externalUrl` (via `OpenClawAuthBrowser` keeping HQ in foreground +
+//   `note`, `action`, `progress`, `deviceCode`, `externalUrl` (via `OpenClawAuthBrowser` keeping InkBot in foreground +
 //   copy/Safari fallback), `accounts` handoff (e.g. WhatsApp QR), and accurate `done` / `error` / `cancelled` states.
 // - Always cancels with `{ sessionId, closeInput: true }` on cancel OR swipe-down dismissal.
 
@@ -375,24 +375,24 @@ struct OpenClawWizardSheet: View {
                 if let err = model.errorMessage {
                     Section {
                         Label(err, systemImage: "exclamationmark.triangle.fill")
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqRed)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotRed)
                     }
                 }
                 if model.done {
                     Section {
                         if model.isFinishedWithError {
                             Label(model.summaryMessage ?? "Setup failed.", systemImage: "xmark.circle.fill")
-                                .font(Font.hq(.body))
-                                .foregroundStyle(Color.hqRed)
+                                .font(Font.inkBot(.body))
+                                .foregroundStyle(Color.inkBotRed)
                         } else if model.isFinishedCancelled {
                             Label(model.summaryMessage ?? "Setup cancelled.", systemImage: "minus.circle.fill")
-                                .font(Font.hq(.body))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.body))
+                                .foregroundStyle(Color.inkBotLabel2)
                         } else {
                             Label(model.summaryMessage ?? "Setup complete.", systemImage: "checkmark.circle.fill")
-                                .font(Font.hq(.body))
-                                .foregroundStyle(Color.hqGreen)
+                                .font(Font.inkBot(.body))
+                                .foregroundStyle(Color.inkBotGreen)
                         }
                     }
                 } else if let step = model.step {
@@ -400,30 +400,30 @@ struct OpenClawWizardSheet: View {
                         if !step.message.isEmpty {
                             if step.format == "plain" {
                                 Text(step.message)
-                                    .font(Font.hqSystem(.footnote, design: .monospaced))
-                                    .foregroundStyle(Color.hqLabel)
+                                    .font(Font.inkBotSystem(.footnote, design: .monospaced))
+                                    .foregroundStyle(Color.inkBotLabel)
                                     .textSelection(.enabled)
                             } else {
                                 Text(step.message)
-                                    .font(Font.hq(.subheadline))
-                                    .foregroundStyle(Color.hqLabel)
+                                    .font(Font.inkBot(.subheadline))
+                                    .foregroundStyle(Color.inkBotLabel)
                             }
                         }
 
                         if let code = step.deviceCode, !code.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(code)
-                                    .font(Font.hqSystem(.title3, design: .monospaced).weight(.semibold))
-                                    .foregroundStyle(Color.hqTint)
+                                    .font(Font.inkBotSystem(.title3, design: .monospaced).weight(.semibold))
+                                    .foregroundStyle(Color.inkBotTint)
                                     .textSelection(.enabled)
                                 if let msg = step.deviceCodeMessage, !msg.isEmpty {
-                                    Text(msg).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                                    Text(msg).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                                 }
                                 Button("Copy Code") {
                                     UIPasteboard.general.string = code
-                                    HQToast.copied()
+                                    InkBotToast.copied()
                                 }
-                                .font(Font.hq(.footnote))
+                                .font(Font.inkBot(.footnote))
                             }
                         }
 
@@ -433,24 +433,24 @@ struct OpenClawWizardSheet: View {
                                     model.openExternalURL(urlStr)
                                 } label: {
                                     Label("Open Sign-In Page", systemImage: "safari")
-                                        .font(Font.hq(.body))
+                                        .font(Font.inkBot(.body))
                                 }
                                 Button("Copy Sign-In Link") {
                                     UIPasteboard.general.string = urlStr
-                                    HQToast.copied()
+                                    InkBotToast.copied()
                                 }
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                             }
                         }
 
                         if step.type == "text" {
                             if step.sensitive {
                                 SecureField(step.placeholder.isEmpty ? "Enter secret" : step.placeholder, text: $model.textDraft)
-                                    .font(Font.hq(.body))
+                                    .font(Font.inkBot(.body))
                             } else {
                                 TextField(step.placeholder.isEmpty ? "Enter value" : step.placeholder, text: $model.textDraft)
-                                    .font(Font.hq(.body))
+                                    .font(Font.inkBot(.body))
                                     .autocorrectionDisabled()
                                     .textInputAutocapitalization(.never)
                             }
@@ -461,14 +461,14 @@ struct OpenClawWizardSheet: View {
                                 } label: {
                                     HStack {
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(opt.label).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
+                                            Text(opt.label).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                                             if let hint = opt.hint, !hint.isEmpty {
-                                                Text(hint).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                                                Text(hint).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                                             }
                                         }
                                         Spacer()
                                         if model.selectedOptionId == opt.id {
-                                            Image(systemName: "checkmark").foregroundStyle(Color.hqTint)
+                                            Image(systemName: "checkmark").foregroundStyle(Color.inkBotTint)
                                         }
                                     }
                                     .contentShape(Rectangle())
@@ -485,14 +485,14 @@ struct OpenClawWizardSheet: View {
                                 } label: {
                                     HStack {
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(opt.label).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
+                                            Text(opt.label).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                                             if let hint = opt.hint, !hint.isEmpty {
-                                                Text(hint).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                                                Text(hint).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                                             }
                                         }
                                         Spacer()
                                         Image(systemName: model.multiSelectedIds.contains(opt.id) ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(model.multiSelectedIds.contains(opt.id) ? Color.hqTint : Color.hqLabel3)
+                                            .foregroundStyle(model.multiSelectedIds.contains(opt.id) ? Color.inkBotTint : Color.inkBotLabel3)
                                     }
                                     .contentShape(Rectangle())
                                 }
@@ -501,12 +501,12 @@ struct OpenClawWizardSheet: View {
                             HStack(spacing: 10) {
                                 ProgressView()
                                 Text("Waiting for gateway to complete this step…")
-                                    .font(Font.hq(.footnote))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(.footnote))
+                                    .foregroundStyle(Color.inkBotLabel2)
                             }
                         }
                     } header: {
-                        HQSectionLabel { Text(step.title) }
+                        InkBotSectionLabel { Text(step.title) }
                     }
 
                     if step.executor == "gateway" || step.type == "progress" {
@@ -546,13 +546,13 @@ struct OpenClawWizardSheet: View {
                         HStack(spacing: 10) {
                             ProgressView()
                             Text("Starting OpenClaw setup wizard…")
-                                .font(Font.hq(.subheadline))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.subheadline))
+                                .foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                 }
             }
-            .hqGroupedPage()
+            .inkBotGroupedPage()
             .navigationTitle(model.navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(!model.done && model.sessionId != nil)

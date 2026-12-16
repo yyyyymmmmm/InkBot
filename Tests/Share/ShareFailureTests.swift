@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ShareFailureTests {
     @Test func sentences() {
@@ -138,7 +138,7 @@ import Testing
     @Test func theSheetsOwnSourceNeverSaysDispatchToAPerson() throws {
         // Every quoted string in the extension's three files and in ShareKit, apart from the storage names of spec D10.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let allowed: Set<String> = ["Library/Application Support/Dispatch Share", ".dispatch-attachments", "dispatch-share-"]
+        let allowed: Set<String> = ["Library/Application Support/InkBot Share", ".inkbot-attachments", "inkbot-share-"]
         var checked = 0
         for folder in ["ShareKit", "ShareExtension"] {
             for file in try FileManager.default.contentsOfDirectory(at: root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
@@ -158,9 +158,9 @@ import Testing
         #expect(checked > 200)
         // The plist's display name and the activation rule.
         let plist = try #require(NSDictionary(contentsOf: root.appendingPathComponent("ShareExtension/Info.plist")) as? [String: Any])
-        // "InkBot" in the shipped identity (the only one that embeds the extension): the app's own display name.
+        // "InkBot": the app's own display name.
         #expect(plist["CFBundleDisplayName"] as? String == "$(HQ_DISPLAY_NAME)")
-        #expect(AppIdentity.original.displayName == "InkBot")
+        #expect(AppIdentity.inkBot.displayName == "InkBot")
         let rule = try #require(((plist["NSExtension"] as? [String: Any])?["NSExtensionAttributes"] as? [String: Any])?["NSExtensionActivationRule"] as? [String: Any])
         #expect(rule.count == 5)
         #expect(rule["NSExtensionActivationSupportsText"] as? Bool == true)

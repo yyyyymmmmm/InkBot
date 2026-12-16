@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct MacPolish8Tests {
     /// #141: the Files kind column names a kind in words where its extension is no name of its own, and keeps the real

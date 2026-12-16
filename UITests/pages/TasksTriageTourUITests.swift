@@ -9,7 +9,7 @@ extension PagesTests {
         defer { _ = try? account.control("/__fixture/tasks-mode", ["lists": false, "goals": false]) }
 
         // 1. Today & Overdue Triage (Reschedule menu on Overdue, priority-ordered Today)
-        app = launchSignedIn(["-hqn.appearance", "light", "-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(["-hqn.appearance", "light", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let plus = app.buttons["tasks.new"].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "Tasks page loaded")
         _ = waitUntil(5) { self.app.cells.count > 2 }
@@ -39,16 +39,16 @@ extension PagesTests {
 
         // 5. Inside a Task: Steps with drag grips & context actions
         app.terminate()
-        app = launchSignedIn(["-hqn.appearance", "light", "-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                              "-HQPagesOpenTask", "Renew passport"])
+        app = launchSignedIn(["-hqn.appearance", "light", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                              "-InkBotPagesOpenTask", "Renew passport"])
         XCTAssertTrue(app.descendants(matching: .any)["task.sheet"].firstMatch.waitForExistence(timeout: 15))
         _ = waitUntil(3) { self.app.staticTexts["Get a new photo"].exists }
         shot("live-6-task-steps")
 
         // 6. Inside a Task: Tappable Tag Picker Sheet
         app.terminate()
-        app = launchSignedIn(["-hqn.appearance", "light", "-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                              "-HQPagesOpenTask", "Go through the open job applications"])
+        app = launchSignedIn(["-hqn.appearance", "light", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                              "-InkBotPagesOpenTask", "Go through the open job applications"])
         let tagsRow = app.descendants(matching: .any)["task.tags"].firstMatch
         XCTAssertTrue(tagsRow.waitForExistence(timeout: 15))
         tagsRow.tap()

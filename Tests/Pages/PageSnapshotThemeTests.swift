@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import UIKit
 import WebKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 struct PageSnapshotThemeTests {

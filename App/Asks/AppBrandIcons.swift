@@ -396,7 +396,7 @@ nonisolated enum AppBrandResolver {
     private func applyAppearance() {
         guard let spec else { return }
         let dark = traitCollection.userInterfaceStyle == .dark
-        let hair = HQShape.pixel(traitCollection.displayScale)
+        let hair = InkBotShape.pixel(traitCollection.displayScale)
         let side = min(bounds.width, bounds.height)
         switch spec {
         case .firstParty(let symbol, let bgHex, let fgHex):

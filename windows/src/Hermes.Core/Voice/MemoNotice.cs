@@ -28,7 +28,7 @@ public static class PrivacySettingsWords
 public sealed record MemoNotice(MemoNoticeTone Tone, string Title, string Message, string? Detail = null,
     MemoNoticeAction? Action = null, bool Draft = false)
 {
-    /// "Hermes HQ" (CFBundleDisplayName; the same on every identity).
+    /// "InkBot" (CFBundleDisplayName; the same on every identity).
     public static string AppName => SlashResults.AppName;
 
     /// Whether the card offers Copy: not on a microphone-permission notice, which has nothing technical to copy.

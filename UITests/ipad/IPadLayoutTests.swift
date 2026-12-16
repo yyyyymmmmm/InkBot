@@ -89,7 +89,7 @@ final class IPadLayoutTests: IPadTestCase {
     @MainActor func test3_NarrowWindowIsThePhoneLayout() throws {
         try padOnly()
         let account = try IPad.account(.perf)
-        let app = IPad.launch(account, arguments: ["-HQDebugPaneWidth", "420"])
+        let app = IPad.launch(account, arguments: ["-InkBotDebugPaneWidth", "420"])
         XCTAssertFalse(IPad.placeholder(app).exists, "no right pane in a narrow window")
         let list = app.collectionViews["bots.list"]
         XCTAssertLessThanOrEqual(list.frame.width, 421)
@@ -204,7 +204,7 @@ final class IPadLayoutTests: IPadTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugPaneWidth", "420"]
+        app.launchArguments = ["-InkBotDebugPaneWidth", "420"]
         app.launch()
         IPadTestCase.launchedPid = (app.value(forKey: "processID") as? Int32) ?? 0
         XCTAssertTrue(IPad.table(app).waitForExistence(timeout: 20), "the chat is back in the narrow window")
@@ -411,7 +411,7 @@ final class IPadLayoutTests: IPadTestCase {
     @MainActor func test9_ShortWindowIsThePhoneLayout() throws {
         try padOnly()
         let account = try IPad.account(.perf)
-        let app = IPad.launch(account, arguments: ["-HQDebugPaneHeight", "480"])
+        let app = IPad.launch(account, arguments: ["-InkBotDebugPaneHeight", "480"])
         let list = app.collectionViews["bots.list"]
         XCTAssertFalse(IPad.placeholder(app).exists, "no right pane in a short window")
         XCTAssertGreaterThan(list.frame.width, 700, "the list takes the whole width")

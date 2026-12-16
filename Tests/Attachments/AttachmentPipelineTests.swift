@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // Acceptance checks 6, 8 and 9 of docs/spec/1x-attachments.md §15.1: the upload queue against a scripted transfers
 // client, and the send pipeline (attach order and exact params, stale-runtime recovery, Stop, refusal, leaving the
@@ -259,7 +259,7 @@ struct AttachmentUploadQueueTests {
         try? await Task.sleep(for: .milliseconds(150))
         #expect(client.uploads.count == 1)                                  // one at a time
         #expect(FakeTransferClient.destination(client.uploads[0].body).hasSuffix("/photo.jpg"))   // oldest first
-        #expect(FakeTransferClient.destination(client.uploads[0].body).hasPrefix("/r/.dispatch-attachments/"))
+        #expect(FakeTransferClient.destination(client.uploads[0].body).hasPrefix("/r/.inkbot-attachments/"))
         #expect(client.uploads[0].query == [URLQueryItem(name: "profile", value: "default")])
         #expect(client.uploads[0].path == "/api/files/upload-stream")
         gate.open()
@@ -434,7 +434,7 @@ struct AttachmentPipelineTests {
         func uploaded(_ kind: DraftAttachment.Kind, _ name: String) throws -> DraftAttachment {
             var a = try makeFile(center, kind: kind, name: name)
             if !waitingPhotos || kind != .image {
-                a.upload = .uploaded(path: "/r/.dispatch-attachments/\(a.id)/\(name)", folder: "/r/.dispatch-attachments/\(a.id)")
+                a.upload = .uploaded(path: "/r/.inkbot-attachments/\(a.id)/\(name)", folder: "/r/.inkbot-attachments/\(a.id)")
             }
             center.add(a, scope: s.draftScope, profile: "default")
             return a

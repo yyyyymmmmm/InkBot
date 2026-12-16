@@ -26,9 +26,9 @@ public class SidebarGroupingTests
     private static IEnumerable<PlaceInfo> RegisteredTools()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln")))
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln")))
             dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("Windows solution not found");
-        var app = Path.Combine(dir, "src", "HermesHQ.Windows");
+        var app = Path.Combine(dir, "src", "InkBot.Windows");
         var registration = new Regex(@"\b(?:new(?:\s+Place)?|RegisterPlace)\s*\(\s*([^,()]+),[^;()]*?,\s*(?:Places\.)?Tools\s*,");
         foreach (var path in Directory.EnumerateFiles(app, "*.cs", SearchOption.AllDirectories))
         {

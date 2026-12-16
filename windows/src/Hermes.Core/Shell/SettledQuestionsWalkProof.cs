@@ -3,7 +3,7 @@ using Hermes.Core.Questions;
 
 namespace Hermes.Core.Shell;
 
-/// [WIN-QUESTIONS-SETTLED-WALK] What the questions-settled walk (HermesHQ.Windows Services/ProofWalks.SettledQuestions.cs;
+/// [WIN-QUESTIONS-SETTLED-WALK] What the questions-settled walk (InkBot.Windows Services/ProofWalks.SettledQuestions.cs;
 /// windows.yml asks for it on its own questions stand-in, windows/ci/fixtures/questions-gateway.py) checks as it drives
 /// the settled Q&A card and Answer Now with the app's own controls (93f984bb1 PromptLogic.swift ClarifySettled /
 /// ClarifyLate, PromptRows.swift settledCard, ChatPromptCell's Answer Now, ChatPromptsController answerLater/sendLater):

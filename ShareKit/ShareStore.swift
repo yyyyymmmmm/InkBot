@@ -8,7 +8,7 @@ nonisolated struct ShareStore: Sendable {
     let folder: URL
 
     init(folder: URL) { self.folder = folder }
-    /// Nil when this build has no App Group (the native identity).
+    /// Nil when this build has no App Group.
     init?(manager: FileManager = .default) {
         guard let folder = ShareIdentity.folder(manager) else { return nil }
         self.folder = folder

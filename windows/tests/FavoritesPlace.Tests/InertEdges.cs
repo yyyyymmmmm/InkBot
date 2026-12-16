@@ -1,6 +1,6 @@
 // The real place registry needs page types, not windows. Registration may install a chat hook but must never run it.
 namespace Microsoft.UI.Xaml { public class FrameworkElement; }
-namespace HermesHQ.Pages
+namespace InkBot.Pages
 {
     internal sealed class SessionsPage;
     internal sealed class PlaceholderPage;
@@ -11,13 +11,13 @@ namespace HermesHQ.Pages
         internal void AutomationSend(string words) => throw new NotSupportedException();
     }
 }
-namespace HermesHQ.Features.QuickActions { internal sealed class QuickActionsPage; }
-namespace HermesHQ.Services
+namespace InkBot.Features.QuickActions { internal sealed class QuickActionsPage; }
+namespace InkBot.Services
 {
     internal static class AppPaths { internal static string Root { get; } = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")); }
     internal static class AppLog { internal static void Note(string area, string words) => throw new NotSupportedException(); }
 }
-namespace HermesHQ.Shell
+namespace InkBot.Shell
 {
     internal static class ChatExtensions { internal static List<Action<ChatContext>> OnOpen { get; } = []; }
     internal sealed class ChatContext

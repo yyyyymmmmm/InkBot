@@ -1,6 +1,6 @@
 // [terminal] The Terminal page (docs/spec/terminal.md): a shell on the Hermes computer, typed into from here. Opening it
 // the first time for a computer asks whether to turn it on (Not Now leaves it off), then Face ID or the passcode each
-// time, then the add-on is asked whether it has the Terminal (hermes-hq-push 0.9.25+) before the socket dials.
+// time, then the add-on is asked whether it has the Terminal (inkbot-bridge 0.1.0+) before the socket dials.
 // What the shell prints shows in SwiftTerm's view; typed keys, the key bar and pastes go back.
 // Copy: long-press (Select, Select All, Copy), ⌘C on the Mac, ⋯ › Copy All, or ⋯ › Select Text for a page of plain text.
 // A program can copy too (OSC 52, as tmux and vim do). Paste: a hold of the screen, ⋯ › Paste, ⌘V or a text drop.
@@ -30,7 +30,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
         case locked(String?)
         /// Asking the add-on whether it has the Terminal.
         case checking
-        /// The add-on is missing or older than 0.9.25.
+        /// The add-on is missing or older than 0.1.0.
         case needsAddOn
         case connection(TerminalConnection.Phase)
     }
@@ -47,7 +47,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     /// The tabs, over the screens, once there are two.
     private let strip = TerminalTabStrip()
     private var stripHeight: NSLayoutConstraint?
-    private let notice = HQStackedEmptyStateView(configuration: .empty())
+    private let notice = InkBotStackedEmptyStateView(configuration: .empty())
     private let banner = UILabel()
     private var bannerBacking: UIVisualEffectView?
     private var started = false
@@ -59,7 +59,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     /// The keyboard was asked for (the ⌨ button) and hasn't been put away since.
     private var keyboardOpen = false
     /// ⌨ at the screen's bottom corner while the keyboard is away.
-    private let keyboardButton = UIButton(type: .system).hqPad()
+    private let keyboardButton = UIButton(type: .system).inkBotPad()
     /// Where the screens stop: the keyboard's top, else the safe area's bottom.
     private let textBottom = UILayoutGuide()
     private var keyboardOverlap: NSLayoutConstraint?
@@ -69,7 +69,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     private var switching = false
     /// Audit 09-2: over everything on the panel while the app isn't in front (the app switcher's picture), as the
     /// Screen's picture hides, and once the app has been away with the lock on, until Face ID again.
-    private let cover = HQStackedEmptyStateView(configuration: .empty())
+    private let cover = InkBotStackedEmptyStateView(configuration: .empty())
     /// The app isn't in front (Control Centre, the app switcher, Face ID's own sheet).
     private var covered = false
     /// The app went away with the lock on: the shells stay hidden, and take no keys, until Face ID again.
@@ -138,12 +138,12 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.page
+        view.backgroundColor = InkBotPalette.page
         #if targetEnvironment(macCatalyst)
         // [macpass-tools] Mac full pass 2026-11-14 (round 2): in dark the bar (the page's black) stood over the shell's
         // dark grey as a band of its own. In dark the page is the shell's colour, so the bar (`MacWindow.pageBar`
         // takes the page's colour) and the shell are one surface, as Terminal's own window is. Light keeps its bar.
-        let page = HQPalette.page, shell = Self.background
+        let page = InkBotPalette.page, shell = Self.background
         view.backgroundColor = UIColor { @Sendable traits in
             traits.userInterfaceStyle == .dark ? shell : page.resolvedColor(with: traits)
         }
@@ -152,7 +152,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.applyMacBarAppearance()
-                self.banner.font = HQFont.preferred(.footnote)
+                self.banner.font = InkBotFont.preferred(.footnote)
                 self.render()
             }
         }
@@ -201,7 +201,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
         pill.clipsToBounds = true
         pill.isHidden = true
         banner.translatesAutoresizingMaskIntoConstraints = false
-        banner.font = HQFont.preferred(.footnote)
+        banner.font = InkBotFont.preferred(.footnote)
         banner.adjustsFontForContentSizeCategory = true
         banner.textColor = .white
         banner.accessibilityIdentifier = "terminal.banner"
@@ -242,9 +242,9 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
 
         installMenu()
         if presented {
-            let close = UIBarButtonItem.hqClose(action: UIAction { [weak self] _ in self?.close() })
+            let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak self] _ in self?.close() })
             close.accessibilityIdentifier = "terminal.close"
-            navigationItem.hqPlaceClose(close)
+            navigationItem.inkBotPlaceClose(close)
         }
         let center = NotificationCenter.default
         // a tester 2026-11-05: the "shrink" each time the keyboard came. The screens followed keyboardLayoutGuide, which
@@ -528,7 +528,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
 
     enum AddOn: Equatable { case ready, needsUpdate, unsupported, off, unknown }
 
-    /// The add-on's status: its `terminal` and `terminalOff` keys (0.9.25+).
+    /// The add-on's status: its `terminal` and `terminalOff` keys (0.1.0+).
     static func addOn(status: Int, body: [String: Any]?) -> AddOn {
         switch status {
         case 200:
@@ -729,7 +729,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
 
     /// The tab in front, its screen and its link.
     private var frontTab: TerminalTab { tabs[current] }
-    private var terminal: HQTerminalView { frontTab.view }
+    private var terminal: InkBotTerminalView { frontTab.view }
 
     /// What each tab is called: the name it was given, else its number, then the title its program set or its shell
     /// ("1 zsh", "2 vim"), so two tabs of the same shell still read apart.
@@ -792,7 +792,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
         AppLog.note("terminal", "new tab (\(tabs.count) open)")
         if shellsOpen { connect(tab) }
         select(tabs.count - 1)
-        HQAnnounce.say(String(localized: "Shell \(tabs.count)"))
+        InkBotAnnounce.say(String(localized: "Shell \(tabs.count)"))
     }
 
     /// Closing a tab ends its shell (asked first while it runs). The last tab isn't closed: End Shell is.
@@ -887,7 +887,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
         saveTabs()
         showTabs()
         Haptics.play(.selection)
-        HQAnnounce.say(String(localized: "Moved to position \(to + 1) of \(tabs.count)"))
+        InkBotAnnounce.say(String(localized: "Moved to position \(to + 1) of \(tabs.count)"))
         AppLog.note("terminal", "moved tab \(from + 1) to \(to + 1)")
     }
 
@@ -948,7 +948,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
 
     /// The screen in front gave up the keyboard on its own (dragged down, the key bar's Hide Keyboard, a card over it):
     /// the keyboard stays away until ⌨. A sheet or question over the page, or another tab coming in front, isn't that.
-    private func screenResigned(_ screen: HQTerminalView) {
+    private func screenResigned(_ screen: InkBotTerminalView) {
         guard keyboardOpen, !switching, screen === terminal, presentedViewController == nil else { return }
         setKeyboard(open: false)
     }
@@ -1089,7 +1089,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
                         String(localized: "This shell was opened somewhere else in the app."), button: "Open Here", action: retry)
         case .off:
             return card("terminal", "Turned Off on \(computerName)",
-                        String(localized: "The Terminal was turned off on that computer. To turn it back on, delete terminal.off from the HQ add-on’s data folder there."))
+                        String(localized: "The Terminal was turned off on that computer. To turn it back on, delete terminal.off from the InkBot add-on’s data folder there."))
         case .unsupported:
             return card("exclamationmark.triangle", String(localized: "No Terminal Here"),
                         String(localized: "\(computerName) can’t open a terminal. On a Windows computer, run hermes pm repair there, then restart Hermes."))
@@ -1099,9 +1099,9 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
         case .refused(let reason):
             return card("exclamationmark.triangle", String(localized: "Couldn’t Open a Shell"), reason, button: String(localized: "Try Again"), action: retry)
         case .blocked:
-            // The Hermes HQ edge from before 2026-11-02 answered /terminal 404; the connect command updates it.
+            // The InkBot edge from before 2026-11-02 answered /terminal 404; the connect command updates it.
             return card("shield.lefthalf.filled", String(localized: "Terminal Blocked on the Way"),
-                        String(localized: "Something between this \(DeviceWord.name) and \(computerName) turned the Terminal away. If you set up the connection with the HQ connect command, run that command again on \(computerName) to update it, then try again."),
+                        String(localized: "Something between this \(DeviceWord.name) and \(computerName) turned the Terminal away. If you set up the connection with the InkBot connect command, run that command again on \(computerName) to update it, then try again."),
                         button: String(localized: "Try Again"), action: retry)
         case .unreachable:
             return card("exclamationmark.triangle", String(localized: "Can’t Reach the Shell"),
@@ -1136,7 +1136,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     private func card(_ symbol: String, _ title: String, _ text: String, button: String? = nil, dim: Bool = false,
                       secondary: (title: String, action: () -> Void)? = nil,
                       action: (() -> Void)? = nil) -> UIContentUnavailableConfiguration {
-        var config = UIContentUnavailableConfiguration.empty().hqScaled()
+        var config = UIContentUnavailableConfiguration.empty().inkBotScaled()
         config.image = UIImage(systemName: symbol)
         config.imageProperties.tintColor = UIColor(white: 0.75, alpha: 1)
         config.text = title
@@ -1145,7 +1145,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
         config.secondaryTextProperties.color = UIColor(white: 0.72, alpha: 1)
         if let button, let action {
             // [mac-ui-issues] The Mac's default push button (accent, rounded), as every other page's; it was a pill.
-            var style = DeviceWord.isMac ? MacPush.configuration(.prominent) : UIButton.Configuration.hqProminentGlass()
+            var style = DeviceWord.isMac ? MacPush.configuration(.prominent) : UIButton.Configuration.inkBotProminentGlass()
             style.title = button
             config.button = style
             config.buttonProperties.primaryAction = UIAction { _ in action() }
@@ -1171,7 +1171,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     }
 
     private func loading(_ text: String) -> UIContentUnavailableConfiguration {
-        var config = UIContentUnavailableConfiguration.loading().hqScaled()
+        var config = UIContentUnavailableConfiguration.loading().inkBotScaled()
         config.text = text
         config.textProperties.color = UIColor(white: 0.8, alpha: 1)
         config.background.backgroundColor = Self.background
@@ -1324,7 +1324,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     private func copyAll() {
         UIPasteboard.general.string = allText
         Haptics.play(.success)
-        HQToast.copied(in: self)   // [toast] the one "Copied"
+        InkBotToast.copied(in: self)   // [toast] the one "Copied"
     }
 
     private func showText() {
@@ -1398,9 +1398,9 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     #if targetEnvironment(macCatalyst)
     // [mac] View › Make Text Bigger / Actual Size / Make Text Smaller (⌘+ ⌘0 ⌘−) size the terminal's text while it is
     // in front, as in Terminal.app, rather than the app's UI Scale.
-    @objc func hqTextBigger(_ sender: Any?) { textSize(+1) }
-    @objc func hqTextSmaller(_ sender: Any?) { textSize(-1) }
-    @objc func hqTextNormal(_ sender: Any?) { textSize(0) }
+    @objc func inkBotTextBigger(_ sender: Any?) { textSize(+1) }
+    @objc func inkBotTextSmaller(_ sender: Any?) { textSize(-1) }
+    @objc func inkBotTextNormal(_ sender: Any?) { textSize(0) }
 
     /// [mac] Audit 2026-11-02 #6: the consent card answers Return (Turn On, its default button) and Esc (Not Now), as a
     /// Mac dialog does. The page holds the keyboard while it asks, so the keys reach it.
@@ -1446,7 +1446,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     /// The Terminal in front: on show in the window that has the keyboard, with nothing over it.
     static var front: TerminalViewController? {
         live.allObjects.first { page in
-            guard let window = page.viewIfLoaded?.window, window.hqIsAppKitKey, page.presentedViewController == nil,
+            guard let window = page.viewIfLoaded?.window, window.inkBotIsAppKitKey, page.presentedViewController == nil,
                   !page.view.isHidden else { return false }
             // A sheet over the window (Bot Info's own Terminal is one) covers the pages under it.
             guard let root = window.rootViewController, let top = KeyCommands.presented(root) else { return true }
@@ -1484,7 +1484,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     @objc private func previousTab() { cycle(-1) }
 
     /// Escape is the shell's while it is typed into (the app's Escape would otherwise close the page).
-    @objc func hqEscape(_ sender: Any?) {
+    @objc func inkBotEscape(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         if state == .consent { return notNow() }
         #endif
@@ -1492,7 +1492,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     }
 
     /// ⌘W closes the Terminal shown over Bot Info, as its ✕ does.
-    @objc func hqCloseChat(_ sender: Any?) { close() }
+    @objc func inkBotCloseChat(_ sender: Any?) { close() }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == KeyCommands.escape {
@@ -1548,7 +1548,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
             TerminalOSCPolicy.copyLocalOnly(text)
             AppLog.trace("terminal", "a program copied \(content.count) bytes (local-only)")
             if let self {
-                HQToast.copied(String(localized: "Copied by the Shell"), in: self)
+                InkBotToast.copied(String(localized: "Copied by the Shell"), in: self)
                 self.focus()
             }
         }, onCancel: { [weak self] in
@@ -1567,7 +1567,7 @@ extension TerminalViewController {
 
 /// SwiftTerm's view with the page's paste: the long-press menu's Paste, ⌘V, iOS's paste button and a text drop all go
 /// through `onPaste` (which asks first for several lines).
-final class HQTerminalView: TerminalView {
+final class InkBotTerminalView: TerminalView {
     var onPaste: ((String) -> Void)?
     /// It stopped being typed into (the keyboard dragged away, another tab in front, a sheet over the page).
     var onResign: (() -> Void)?
@@ -1640,8 +1640,8 @@ final class HQTerminalView: TerminalView {
         installColors(Self.palette)
         nativeBackgroundColor = TerminalViewController.background
         nativeForegroundColor = TerminalViewController.foreground
-        caretColor = HQPalette.tint
-        selectedTextBackgroundColor = HQPalette.tint.withAlphaComponent(0.4)
+        caretColor = InkBotPalette.tint
+        selectedTextBackgroundColor = InkBotPalette.tint.withAlphaComponent(0.4)
         selectedTextForegroundColor = .white
         // [macpass-tools] Mac full pass 2026-11-14: the Mac selects with a click-drag (SwiftTerm, macDragSelect), so no
         // iPhone drag handles (blue dots) at the selection's ends, as in Terminal.
@@ -1680,7 +1680,7 @@ final class TerminalTextController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         textView.translatesAutoresizingMaskIntoConstraints = false
         textView.isEditable = false
         textView.isSelectable = true
@@ -1704,15 +1704,15 @@ final class TerminalTextController: UIViewController {
             textView.topAnchor.constraint(equalTo: view.topAnchor),
             textView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
-        let done = UIBarButtonItem.hqClose(.done, action: UIAction { [weak self] _ in self?.dismiss(animated: true) })
+        let done = UIBarButtonItem.inkBotClose(.done, action: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         done.accessibilityIdentifier = "terminal.text.done"
-        navigationItem.hqPlaceClose(done)
+        navigationItem.inkBotPlaceClose(done)
         let copy = UIBarButtonItem(title: String(localized: "Copy All"), primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
             UIPasteboard.general.string = text
             Haptics.play(.success)
             let under = presentingViewController
-            dismiss(animated: true) { HQToast.copied(in: under) }   // [toast] the one "Copied", on the terminal
+            dismiss(animated: true) { InkBotToast.copied(in: under) }   // [toast] the one "Copied", on the terminal
         })
         copy.accessibilityIdentifier = "terminal.text.copy"
         navigationItem.rightBarButtonItems = (navigationItem.rightBarButtonItems ?? []) + [copy]
@@ -1748,7 +1748,7 @@ enum TerminalConsentWords {
 
     /// The points as left-aligned paragraphs, each led by its mark and its first words in semibold.
     @MainActor static func attributed(_ points: [Point]) -> NSAttributedString {
-        let font = HQFont.preferred(.subheadline)
+        let font = InkBotFont.preferred(.subheadline)
         let bold = UIFont(descriptor: font.fontDescriptor.withSymbolicTraits(.traitBold) ?? font.fontDescriptor, size: font.pointSize)
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .left

@@ -4,7 +4,7 @@
 import CoreLocation
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor struct DeviceAccessLocationTests {
     private let id = String(repeating: "a", count: 32)

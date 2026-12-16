@@ -413,7 +413,7 @@ static func rowBadge(_ bot: Bot) -> RowBadge? {
 
 `N:App/Bots/BotRowViews.swift`, `BotAvatar` (`:10-14`): the overlay becomes
 `switch BotList.rowBadge(bot) { case .working: WorkingBadge(...) case .computer: ComputerBadge(...) case nil: EmptyView() }`.
-New `ComputerBadge(height:)`: a `Color.hqTint` circle of `BotAvatar.badgeSize(size)` with
+New `ComputerBadge(height:)`: a `Color.inkBotTint` circle of `BotAvatar.badgeSize(size)` with
 `Image(systemName: "display")` in white, `font(.system(size: height * 0.5, weight: .bold))`, the same 2 pt
 page-colour ring as `WorkingBadge`, `accessibilityHidden(true)`. Pinned tiles use `BotAvatar` too, so they get the
 badge. The head's own `working:` animation stays tied to `bot.isWorking`.
@@ -634,7 +634,7 @@ import UIKit
 - C3. With the gateway down (`/__fixture/presence {"gateway":"down"}`), within 2 s Watch Browser and the switch are
   dimmed and do nothing; the footer under Organize says "You can change this bot again once its gateway is back.";
   back up, they work again without reopening the sheet.
-- C4. Setting `BotComputerHooks.screenRow` in a DEBUG test hook (`-HQDebugScreenRow YES` adds a plain "Watch Screen"
+- C4. Setting `BotComputerHooks.screenRow` in a DEBUG test hook (`-InkBotDebugScreenRow YES` adds a plain "Watch Screen"
   row) puts that row first in the group; without it the group has no empty gap.
 - C5. `test3_BotInfoBrowserChoice` in `BrowserEndToEndTests` still passes (identifiers kept).
 
@@ -694,7 +694,7 @@ flip takes effect for the next tool call, on this phone at once and on other dev
 | Flip, gateway saves | the switch stays where it was put; nothing else |
 | Flip, gateway refuses | switch returns; alert title `Couldn’t Change the Alert`, reason from the gateway or `Your gateway didn’t save the change.`; buttons Try Again, OK |
 | Flip on an older gateway | alert reason `This gateway can’t save bot settings yet. Update Hermes on the computer, then try again.` |
-| Flip in a read-only build (`-HQDebugReadOnly YES`) | alert reason `Changes are turned off for this gateway in this build.` |
+| Flip in a read-only build (`-InkBotDebugReadOnly YES`) | alert reason `Changes are turned off for this gateway in this build.` |
 | Flip, link drops mid-write | switch returns; the transport's own words (for example "The connection changed before your gateway answered. Try again.") |
 | Offline | switch dimmed, not tappable |
 
@@ -812,7 +812,7 @@ material for in-app banners (`MEM:reply-peek.md`), it never covers the chat's st
 - It leaves by itself after 8 s (`ScreenTools.noticeSeconds`), 16 s while VoiceOver runs, and not while touched or
   VoiceOver-focused, with one limit (**DECISION D37**): a finger that has not moved for 30 s
   (`restingFingerSeconds`) no longer holds it, and the notice leaves. Nothing can keep a notice on screen for good.
-  DEBUG: `-HQDebugNoticeHold YES` holds it 60 s for UI tests.
+  DEBUG: `-InkBotDebugNoticeHold YES` holds it 60 s for UI tests.
 - A name too long for the two lines is shortened with "…" (`PresenceNotice.fitted`), so "is using its browser" is
   never the part cut off; VoiceOver still hears the whole name (**DECISION D38**).
 - Appear and leave: the peek's motion (spring drop with the glass materialising; fade only with Reduce Motion).
@@ -878,7 +878,7 @@ Screen: `BotComputerHooks.openScreen?(bot, top)` after the same steps 1–2.
 
 ### 8.6 Fixture and acceptance
 
-Fixture §12 on 9930; UI tests launch with `-HQDebugNoticeHold YES`.
+Fixture §12 on 9930; UI tests launch with `-InkBotDebugNoticeHold YES`.
 
 - E1. Open Ivy's chat, go back to Bots, send
   `{"profile":"ivy","type":"tool.start","payload":{"tool_id":"t1","name":"browser_navigate"}}` to `/__fixture/event`:
@@ -893,7 +893,7 @@ Fixture §12 on 9930; UI tests launch with `-HQDebugNoticeHold YES`.
   does notify, and its Watch closes Ivy's viewer and opens Hermes's.
 - E6. Switch off (§7) for Ivy: no notice for Ivy; Hermes still notifies.
 - E7. `computer_use_click` with no screen hook: no notice, row says "Using its computer". With
-  `-HQDebugScreenRow YES` (which also sets `openScreen` to a stub that shows an alert titled "Screen"): notice
+  `-InkBotDebugScreenRow YES` (which also sets `openScreen` to a stub that shows an alert titled "Screen"): notice
   "Ivy is using its screen", Watch runs the stub.
 - E8. Left alone, the notice leaves after 8 s (measured 7.5–9 s without the hold flag); swipe up dismisses at once.
 - E9. A reply peek arriving while the notice shows replaces it, and the other way round; never two banners.
@@ -960,7 +960,7 @@ the viewer on success. With a legacy plugin and no browser, the same request sit
 `askToInstall`, `R:src/browser-watch/setup.ts:34-51`: the main bot of the gateway (`setupBot`); open its chat
 (`openBotFromBots`); wait up to 80 × 50 ms for the chat's session; if the queue already holds a prompt with the same
 text, done; else `enqueueQueuedPrompt(sessionId, {text: BROWSER_SETUP_PROMPT, displayText: QUEUE_TITLE,
-attachments: []})` with `QUEUE_TITLE = 'Install the Hermes HQ browser plugin on this Hermes.'` (`:28`). The queue
+attachments: []})` with `QUEUE_TITLE = 'Install the InkBot browser plugin on this Hermes.'` (`:28`). The queue
 sends it when the bot is free: at once when idle, after the running reply otherwise
 (`V:store/composer-queue.ts:198-230`); the bubble and the queue row show the title, not the long prompt
 (`V:app/session/hooks/use-prompt-actions/submit.ts:418`). Errors (`:37,38,46,49`):
@@ -982,7 +982,7 @@ New `N:App/Presence/MainBotRequest.swift`:
 ```swift
 @MainActor enum MainBotRequest {
     struct Failure: LocalizedError { let errorDescription: String? }
-    static let browserTitle = "Install the Hermes HQ browser plugin on this Hermes."
+    static let browserTitle = "Install the InkBot browser plugin on this Hermes."
 
     /// The gateway's main bot, or the web's words for why there is none.
     static func mainBot(_ bots: [Bot]) throws -> Bot      // PushSetupOffer.setupBot; else Failure("Couldn’t find the main bot…")
@@ -1060,8 +1060,8 @@ change it.
 | Legacy plugin, no browser | the existing empty state with `Ask Hermes to Update It` |
 | After the tap | button `Asking…`, disabled |
 | No main bot in the roster | under the button: `Couldn’t find the main bot on the computer running Hermes. Open Bots and try again.` |
-| Main bot idle | viewer closes; the main bot's chat opens; a sending bubble reads `Install the Hermes HQ browser plugin on this Hermes.`; the bot starts replying |
-| Main bot mid-reply | viewer closes; the chat opens; the queue card above the composer lists `Install the Hermes HQ browser plugin on this Hermes.`; it sends when the reply ends |
+| Main bot idle | viewer closes; the main bot's chat opens; a sending bubble reads `Install the InkBot browser plugin on this Hermes.`; the bot starts replying |
+| Main bot mid-reply | viewer closes; the chat opens; the queue card above the composer lists `Install the InkBot browser plugin on this Hermes.`; it sends when the reply ends |
 | Asked twice while still queued | one queue row, not two |
 | Chat did not open in 4 s | alert `Couldn’t Ask Hermes` · `The bot’s chat didn’t open in time. Try again.` |
 | Asked from Bot Info (or from a viewer the notice opened over a sheet) | the sheet closes with the viewer; the main bot's chat shows the request |
@@ -1074,9 +1074,9 @@ The field is left empty: nothing is typed for the person to send.
 ### 10.5 Acceptance
 
 - G1. `/__fixture/browser {"plugin":"missing"}`, chat ⋯ › Watch Browser → setup screen; tap the button: within 3 s
-  the main bot's chat is on screen with a user bubble "Install the Hermes HQ browser plugin on this Hermes.", the
+  the main bot's chat is on screen with a user bubble "Install the InkBot browser plugin on this Hermes.", the
   composer is empty, and `GET /__fixture/state` shows exactly one `prompt.submit` for `default` whose `text` starts
-  with "Please install Hermes HQ's browser plugin".
+  with "Please install InkBot's browser plugin".
 - G2. With a reply running (`/__fixture/plan {"plans":[{"replyDelay":20}]}` and a first message sent), ask from the
   viewer: the queue card shows the title, no `prompt.submit` with the install text yet; after `/__fixture/finish`
   one such submit carries `queued: true`.
@@ -1185,7 +1185,7 @@ closed in the background (a held browser stays held two minutes on the plugin's 
 ### 11.3 UI states
 
 No new words. While the link is down the viewer shows what it shows today ("Reconnecting…" over the last page; the
-stalled state's "<Name>’s Browser Isn’t Responding" / "It may be busy or restarting. Hermes HQ keeps trying."). The
+stalled state's "<Name>’s Browser Isn’t Responding" / "It may be busy or restarting. InkBot keeps trying."). The
 change is how soon the page moves again.
 
 ### 11.4 Acceptance
@@ -1282,7 +1282,7 @@ Stress tester: the same with `--port 9935 --bots 50` and its own credentials fil
 A copy of `scripts/e2e-browser.sh` that: refuses to run without a UDID argument; uses
 `PORT=${HQN_PRESENCE_PORT:-9930}`; starts `presence-gateway.py`; passes
 `TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/build/fixtures/e2e-presence.json TEST_RUNNER_HQN_UI_PRESENCE=1`; runs
-`-only-testing:HermesHQNativeUITests/PresenceEndToEndTests` (`HQN_PRESENCE_ONLY` narrows it); honours `HQN_DD`
+`-only-testing:InkBotUITests/PresenceEndToEndTests` (`HQN_PRESENCE_ONLY` narrows it); honours `HQN_DD`
 (default `build/dd`, inside the worktree) and `HQN_SKIP_XCODEGEN`; stops the fixture on exit; writes
 `build/last-e2e-presence.log`.
 
@@ -1346,7 +1346,7 @@ locked sheet and an alert are never closed. 19. a held capsule stays held when a
 put in a chat that is still opening goes out once (`TitledRequestChatTests`).
 
 UI (`scripts/e2e-presence.sh <UDID>`), `UITests/presence/PresenceEndToEndTests.swift`, skipped unless
-`HQN_UI_PRESENCE=1`; launch as `BrowserEndToEndTests.launch()` does plus `-HQDebugNoticeHold YES`; each test resets
+`HQN_UI_PRESENCE=1`; launch as `BrowserEndToEndTests.launch()` does plus `-InkBotDebugNoticeHold YES`; each test resets
 the fixture first; screenshots attached with `attach(_:)`:
 
 - `test1_RowSaysUsingItsComputer` (A1, A2, A4)
@@ -1356,7 +1356,7 @@ the fixture first; screenshots attached with `attach(_:)`:
 - `test5_ChatMenuOffline` (F1–F3)
 - `test6_AskHermesQueues` (G1–G3)
 - `test7_ViewerComesBackWithTheLink` (H3, H4)
-- `test8_ScreenHookRowAndNotice` (C4, E7; launch with `-HQDebugScreenRow YES`)
+- `test8_ScreenHookRowAndNotice` (C4, E7; launch with `-InkBotDebugScreenRow YES`)
 
 The 90 s fall-back (A3) and the 8 s leave (E8) are timed once by hand on the simulator and recorded in
 `docs/briefs/m9/presence-report.md`; the unit tests cover the arithmetic.
@@ -1544,11 +1544,11 @@ Jobs side: `docs/spec/3x-jobs.md` §12. Owner steps (there are none to take): `d
 
 **DECISION D41a (revises n20's D41/D47) — one shared extension, no new build flag.** Rather than a target of its own
 (`HermesHQLive`, gated by `project-live.yml`/`HQ_LIVE_ACTIVITY=YES`, needing `com.charlesmcdowell.dispatch.live`
-registered), this reuses `HermesHQTalkActivity` — the extension Talk's own Live Activity already ships in
+registered), this reuses `InkBotTalkActivity` — the extension Talk's own Live Activity already ships in
 (`docs/spec/3x-talk-background.md`) — by vending a second `Widget` from its one `WidgetBundle`. It is embedded, and
 `NSSupportsLiveActivities` is already set, under exactly the same condition Talk's already is: the original identity
 (`HQ_IDENTITY=original`), never the Mac. `LiveActivityBuild.extensionEmbedded` checks for
-`HermesHQTalkActivity.appex` (was `HermesHQLive.appex`). This needed no App ID, no profile, and no `Info.plist`
+`InkBotTalkActivity.appex` (was `HermesHQLive.appex`). This needed no App ID, no profile, and no `Info.plist`
 change — Talk's shipped feature already carries all three.
 
 ### 17.1 A long turn
@@ -1558,7 +1558,7 @@ change — Talk's shipped feature already carries all three.
 - **DECISION D41:** when the scene resigns active (`sceneWillResignActive`), each turn that has run at least 20 s
   gets an activity: the bot's name, "Working…", a system timer from the turn's start (it moves while the app is
   suspended). iOS starts one only while the app is in front, so this is the last moment. Debug builds shorten the
-  20 s with `-HQDebugLiveThreshold <s>`.
+  20 s with `-InkBotDebugLiveThreshold <s>`.
 - **DECISION D42:** at most 4, the longest-running first.
 - [live-chats] (a tester, 2026-11-05) Every chat counts, not only a bot's Bot Chat: a turn in one of its other
   chats (a New Chat, one opened from Sessions, a project's) gets a card of its own, "Otto · Day check" (the bot's name
@@ -1629,7 +1629,7 @@ tool calls for whatever bot or session it's showing so that you can understand w
 - **DECISION D50 — the words stay sealed.** A pushed `content-state` carries only `phase`, `startedAt`, `endedAt` and
   `seal` — the trail as `{"step", "recent", "steps"}` sealed with the same per-account key, box and `kid` as a sealed
   alert (`Shared/PushSeal.swift`). The widget extension opens it (`Shared/LiveStepsSeal.swift`) with the keys it reads
-  through its new keychain group (`TalkActivityWidget/HermesHQTalkActivity.entitlements`, the same group
+  through its new keychain group (`TalkActivityWidget/InkBotTalkActivity.entitlements`, the same group
   NotificationService reads; team profiles allow it, no portal change). The relay accepts a liveactivity push only in
   that shape, so it and Apple still see no words. A seal no key here opens falls back to "Working…".
 - `NSSupportsLiveActivitiesFrequentUpdates` is on (`App/Info.plist`) for a larger budget of prompt pushed updates.
@@ -1660,14 +1660,14 @@ Talk's — use `lockScreenGlass()` (TalkActivityWidget/LockScreenGlass.swift):
   plain text: the island is as wide as the digits and no wider. A finished one says its
   time in short words ("16m", "1h 5m"). Talk's clock is the same. `scripts/island-shots.sh` photographs every shape
   (each timer length, over, Talk, and beside another app's activity — `TestSupport/IslandTwin`) from
-  `-HQDebugIsland` (App/Debug/IslandDebugHook.swift): look at the sheet after any change to these views — the island's width as well as its words.
+  `-InkBotDebugIsland` (App/Debug/IslandDebugHook.swift): look at the sheet after any change to these views — the island's width as well as its words.
 
 ### 17.5 Builds
 
 **DECISION D47 (revises n20's D47):** no `project-live.yml`, no `HQ_LIVE_ACTIVITY` flag. `project.yml` adds
-`LiveKit` to three existing targets' sources — `HermesHQNative`, `HermesHQNotifications`, `HermesHQTalkActivity` —
+`LiveKit` to three existing targets' sources — `InkBot`, `InkBotNotifications`, `InkBotTalkActivity` —
 and nothing else changes about how any of them are built. Availability rides entirely on whether
-`HermesHQTalkActivity` is embedded, which `project-original.yml` already decides for Talk's sake. Mac Catalyst
+`InkBotTalkActivity` is embedded, which `project-original.yml` already decides for Talk's sake. Mac Catalyst
 compiles every file here (guarded with `#if canImport(ActivityKit) && !targetEnvironment(macCatalyst)` where it
 touches ActivityKit, matching `App/Chat/Voice/TalkActivity.swift`'s existing pattern) but shows no switch and starts
 nothing (`LiveActivityBuild.extensionEmbedded` is `false` under `targetEnvironment(macCatalyst)`).

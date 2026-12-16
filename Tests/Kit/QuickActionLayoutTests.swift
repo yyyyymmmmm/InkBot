@@ -2,7 +2,7 @@
 
 import SwiftUI
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct QuickActionLayoutTests {
     @Test func oneRowAtStandardSizesTwoColumnsFromAX1FullWidthFromAX3() {

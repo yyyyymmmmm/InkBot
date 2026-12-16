@@ -3,7 +3,7 @@
 # 1x · Questions: approvals, bot questions and password prompts (stream "questions")
 
 Implementation-ready spec for the "Approvals and password prompts" line of `NAT:docs/parity.md:22`. It turns on what
-milestone 1 deliberately left off (spec 01 §0.1 **D1**, §11.6.1): HQ Native now tells the gateway it answers
+milestone 1 deliberately left off (spec 01 §0.1 **D1**, §11.6.1): InkBot now tells the gateway it answers
 server→client requests, and answers each one exactly once, with the owner's approved phone UI.
 
 Where this spec and the reference web app disagree, the web app's behaviour wins (`NAT:docs/ARCHITECTURE.md:4-5`),
@@ -38,20 +38,20 @@ In: the capability handshake, every srq method (answered, declined, or `-32601`)
 
 Out: §8.
 
-### 0.2 Decisions (DECISION = HQ Native differs from the web app on purpose)
+### 0.2 Decisions (DECISION = InkBot differs from the web app on purpose)
 
 | # | Question | Decision | § |
 | --- | --- | --- | --- |
 | Q1 | Advertise? | **Yes.** Send `client.capabilities {"server_requests":true}` as the first frame after every `gateway.ready`. This replaces spec 01 **D1**. | 2.1 |
 | Q2 | Which socket carries an answer? | The **current** socket. `resolve_response` looks the id up in one process-wide map and ignores which transport sent it (`HA:tui_gateway/server_requests.py:265-305`; routed at `HA:tui_gateway/rpc_dispatch.py:52-58`). A request that came in on a socket that has since dropped is answered on the new one. A queue-backed approval with no srq uses `approval.respond`. `request.answer` is **not** used: the web never calls it, and one answer path is enough. | 2.3 |
 | Q3 | `terminal.read`, `preview.read`, `window.read`, `preview.act`, `tour` | **DECISION:** always decline with `4404` when the backend reported `declines_not_shown:true`, and stay silent otherwise. The phone shows no pane. The web phone runs the desktop handlers: for the chat on screen it answers an empty value (terminal/preview/window) or "The user has turned guided tours off." (`V:desktop/src/app/session/hooks/use-message-stream/gateway-event/server-requests.ts:478-602`; tours off on phones, `W:build/affordance-gates.ts:22-25`). That answer wins the race against a desktop window that really shows the pane (`HA:tui_gateway/server_requests.py:24-28`). | 2.3 |
-| Q4 | `setup_choose`, `display.install.sudo`, unknown methods | `-32601` at once, as the web does. The web has no `setup_choose` handler (`server-requests.ts:605-619`) and its channel answers `-32601` (`V:shared/src/json-rpc-channel.ts:407`). HQ Native never clicks Bot Screen Install, so `display.install.sudo` never targets it. | 2.3 |
+| Q4 | `setup_choose`, `display.install.sudo`, unknown methods | `-32601` at once, as the web does. The web has no `setup_choose` handler (`server-requests.ts:605-619`) and its channel answers `-32601` (`V:shared/src/json-rpc-channel.ts:407`). InkBot never clicks Bot Screen Install, so `display.install.sudo` never targets it. | 2.3 |
 | Q5 | `approval.received` | **Not sent.** The flag it sets (`HA:tools/approval.py:210-217`) is never read. The wait's clock starts at enqueue (`HA:tools/approval_gateway_wait.py:46-70`). The web's live path doesn't send it either (`server-requests.ts:353`, gateway `null`). | 2.6 |
 | Q6 | Where the approval card goes | A transcript row at the newest end, like the web's inline `PendingApprovalStack` (`V:desktop/src/components/assistant-ui/tool/approval.tsx:50-77`; App Store shot `W:artifacts/app-store-screenshots/iphone-6.9/03-approval.png`). **DECISION:** no swipe-left-to-deny (web `CardStack swipeDirections={['left']}`, `approval.tsx:205-217`): an accidental swipe would deny a command, and Reject is one tap. | 4.2 |
 | Q7 | Button shape on the card | **DECISION:** capsules. The owner settled "buttons are pills; fields stay rounded rects" (`MEM:chat-refinement-shapes.md`). The web card still draws small-radius rects (screenshot above). | 4.2 |
 | Q8 | A long command | **DECISION:** clamp at 8 lines with "Show All", which opens the step sheet's Command block (`NAT:App/Chat/ChatSheets.swift`). The web scrolls inside a 160 px box (`approval.tsx:347`), and a scroller nested in the inverted transcript fights the chat's own scrolling. | 4.2 |
 | Q9 | Sudo with an empty field | **DECISION:** Send is disabled while the field is empty. "Don’t Send" is the explicit refusal. The web enables Send and sends `""`, which refuses (`V:desktop/src/components/prompt-overlays.tsx:159`). | 4.5 |
-| Q10 | Copy that points at Settings | **DECISION:** leave out "raise the limit in Settings → Safety", "Open Safety settings" and the vault footnotes that name Settings → Passwords & Logins. HQ Native has no Settings yet. Restore them with the Settings stream. | 4.2, 4.5 |
+| Q10 | Copy that points at Settings | **DECISION:** leave out "raise the limit in Settings → Safety", "Open Safety settings" and the vault footnotes that name Settings → Passwords & Logins. InkBot has no Settings yet. Restore them with the Settings stream. | 4.2, 4.5 |
 | Q11 | Header status for vault prompts | **DECISION:** "Waiting for your approval". The web header counts approval/sudo/secret only (`W:src/ui-chat/turn-state.ts:82-84`). Its Bots rows already read any non-question input as an approval (`W:src/ui-bots/asking.ts:1-3`). One rule for both places. | 4.1 |
 | Q12 | The dock's surface | ~~Solid elevated, as on the web (`W:src/phone-question-dock.css:6-8`). It is a panel of text people read and pick from (spec 06 §8.5). **Not glass.**~~ **Reversed by the owner on 2026-10-30** ("more Liquid Glass"): the card is native `UIGlassEffect(.regular)`, untinted, without the drawn hairline and shadow. Measured over a busy transcript (dark, a photo behind) the question on bare glass fell to 2.7–3.3:1, so the text section sits on a solid inner card 8 pt inside the glass (radius 18) and Back is a solid capsule; the choice list and the field keep opaque fills. The Desktop Look has no glass: there the card stays the solid elevated panel below. | 4.3 |
 | Q13 | Queued messages while the dock shows | The queue card stays, 8 pt above the dock. M1's rule is that a send never seems lost (`NAT:App/Chat/ChatQueueCard.swift:3-5`). | 4.3 |
@@ -62,9 +62,9 @@ Out: §8.
 
 ## 1. What changes, in one paragraph
 
-From a gateway's point of view, M1 was "a client that predates server requests". If HQ Native was the only client on a
+From a gateway's point of view, M1 was "a client that predates server requests". If InkBot was the only client on a
 chat, every approval was withdrawn, every question came back `undelivered`, and every password prompt was skipped
-(spec 01 §11.6.1 table). Now HQ Native advertises on every socket. Hermes then **waits** for the phone: approvals up to
+(spec 01 §11.6.1 table). Now InkBot advertises on every socket. Hermes then **waits** for the phone: approvals up to
 `approvals.timeout` (default 300 s), questions up to the clarify timeout (default 3,600 s), sudo 120 s, secret 300 s,
 vault 120–180 s (§2.8). With nothing attached the request still waits, and comes back as `open_requests` on the next
 resume (`HA:tui_gateway/session_transports.py:38-47`). So every one of these needs a reachable, reliable UI.
@@ -117,7 +117,7 @@ which fans out to **every** attached client, advertised or not (`HA:tui_gateway/
 `_register` validates Hermes' own params against the contract, so the shapes below are exact
 (`HA:tui_gateway/server_requests.py:161-172`).
 
-| Method | Params beyond `session_id` (contract `HA:tui_gateway/contracts/server_requests.py`) | Raised by / Hermes wait | HQ Native |
+| Method | Params beyond `session_id` (contract `HA:tui_gateway/contracts/server_requests.py`) | Raised by / Hermes wait | InkBot |
 | --- | --- | --- | --- |
 | `approval` | `request_id` (32-hex queue id), `command` (redacted), `description`, `choices` ⊆ `once,session,always,deny`, `allow_permanent?`, `allow_session?`, `smart_denied?`, `tool_name?`, `gateway_session_id?`, plus open extras such as `pattern_key`, `pattern_keys` (`:100-130`) | dangerous command / plugin rule gate; `approvals.timeout`, default 300 s (`HA:tools/approval_context.py:256-271`) | approval card §4.2 |
 | `clarify` | `questions: [{qid, question, choices: [str] \| null, multi_select}]` (1–5 questions, ≤ 4 choices, `HA:tools/clarify_tool.py:8-9`); `answers: {qid: str\|null}` **only on a reconnect replay** (`:34-55`) | clarify tool; `clarify.timeout` or `agent.clarify_timeout`, default **3,600 s**, ≤ 0 = forever (`HA:tools/clarify_gateway.py:263-282`; `HA:tui_gateway/server.py:1408-1415`) | question dock §4.3 |
@@ -253,11 +253,11 @@ Multi-select answers are a JSON array **string** of bare choices plus the typed 
   attached at all, in which case the request waits for a resume (`HA:tui_gateway/session_transports.py:38-47`).
   Otherwise Hermes never writes the frame and settles at once as unanswered (`server_requests.py:149-154,184-185,218-220`).
 - Every attached client gets the frame. **The first answer wins** for everyone. Any `error` other than `4404` counts
-  as "unanswered" (`server_requests.py:265-305`), so **never** send `-32601`/`-32603` for a method HQ Native shows: it
+  as "unanswered" (`server_requests.py:265-305`), so **never** send `-32601`/`-32603` for a method InkBot shows: it
   would settle the question before the desktop could answer it.
-- A desktop window (also advertising) may answer first. HQ Native then gets **no event**: no `request.cancel`, no
+- A desktop window (also advertising) may answer first. InkBot then gets **no event**: no `request.cancel`, no
   frame (§2.5). The phone has to notice by itself (§3.5).
-- HQ Native answering first: the desktop's card is the desktop's problem. Nothing to do here.
+- InkBot answering first: the desktop's card is the desktop's problem. Nothing to do here.
 
 ### 2.8 Hermes-side deadlines and what the agent gets
 
@@ -954,9 +954,9 @@ kill "$(cat build/fixtures/questions.pid)" && rm build/fixtures/questions.pid
   curl http://127.0.0.1:9722/__plaid/kick        # mid-prompt: the sheet must survive and re-arm from open_requests
   ```
   Recipe from spec 05 §A9 (`NAT:docs/spec/05-fixtures-release.md:331-341`). Never use that folder's `creds.json`.
-- Simulator: clone your own (`HQN-questions`). Never use the integration sim "HQ Native" or another stream's sim.
-- **DEBUG hooks** (`NAT:App/Debug/DebugHooks.swift`): the existing `-HQDebugOpenBot default -HQDebugSend "please approve"`
-  drives a prompt with no typing. Add `-HQDebugTuckPrompts YES` (open sheets start tucked, for chip screenshots).
+- Simulator: clone your own (`HQN-questions`). Never use the integration sim "InkBot" or another stream's sim.
+- **DEBUG hooks** (`NAT:App/Debug/DebugHooks.swift`): the existing `-InkBotDebugOpenBot default -InkBotDebugSend "please approve"`
+  drives a prompt with no typing. Add `-InkBotDebugTuckPrompts YES` (open sheets start tucked, for chip screenshots).
 - Never point anything at the owner's gateway (100.101.102.104, `*.ts.net`). Never retry sign-ins in a loop.
 
 ---
@@ -1040,7 +1040,7 @@ kill "$(cat build/fixtures/questions.pid)" && rm build/fixtures/questions.pid
 | Lock-screen and notification approvals, approve from a banner | Push is a later stream (`NAT:docs/parity.md:37`). It needs the relay and APNs topic work |
 | In-app banner for a prompt in another chat (reply peek) | Later milestone (spec 06 §8.10). Bots row status covers it for now |
 | `setup_choose` cards (onboarding) | The web has no handler either (Q4). Onboarding/setup is its own stream |
-| `display.install.sudo` (Bot Screen packages) | Bot Screen / Watch Browser is a later batch. HQ Native never triggers it |
+| `display.install.sudo` (Bot Screen packages) | Bot Screen / Watch Browser is a later batch. InkBot never triggers it |
 | Desktop pane bridges (terminal/preview/window/act/tour) | No panes on the phone (Q3) |
 | `connection.request` / `manage_connections` / `manage_catalog` consent cards | They are events, not srqs. Hosted connectors are off on the phone (`MEM:composio-connectors.md`). Connectors are their own stream (spec 03 `:1120-1123`) |
 | `request.answer`, `approval.received`, `all:true` | Q2, Q5. The phone never offers approve-all |
@@ -1055,7 +1055,7 @@ kill "$(cat build/fixtures/questions.pid)" && rm build/fixtures/questions.pid
 
 ## 9. Risks and UNKNOWNs
 
-- **R1. Behaviour change on real gateways.** Once HQ Native advertises, a bot whose only attached client is the phone
+- **R1. Behaviour change on real gateways.** Once InkBot advertises, a bot whose only attached client is the phone
   **waits** for it, instead of failing fast:
   - approvals up to `approvals.timeout`;
   - questions up to an hour (3,600 s default);
@@ -1107,4 +1107,4 @@ sends `tool.start` without `args` gets no bubble until `tool.complete` or histor
   (`"<context>\n\n<question>"`). When the call's context is exactly that prefix, the dock, the note and the settled card drop
   it from the question (`ClarifyContext.strip`); the late-answer key is taken from the stripped text on both sides.
 - Absent, empty, blank or non-string `context`: nothing changes.
-- Debug: `-HQDemoClarifyContext running|settled|media` (`-HQDemoPrompts ask` for the dock).
+- Debug: `-InkBotDemoClarifyContext running|settled|media` (`-InkBotDemoPrompts ask` for the dock).

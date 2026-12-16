@@ -36,13 +36,13 @@ final class TalkRouteButton: UIView {
         } else {
             // Beside the name: sized by its text style, so it grows with the name (a fixed 11 pt was 8.5 on the Mac).
             glyph.image = UIImage(systemName: "airplayaudio")
-            glyph.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: HQFont.legibleStyle(.caption1))
+            glyph.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: InkBotFont.legibleStyle(.caption1))
                 .applying(UIImage.SymbolConfiguration(weight: .semibold))
         }
         glyph.tintColor = tintColor
         glyph.setContentHuggingPriority(.required, for: .horizontal)
         glyph.setContentCompressionResistancePriority(.required, for: .horizontal)
-        label.font = HQFont.preferred(.caption1)
+        label.font = InkBotFont.preferred(.caption1)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = tintColor
         label.lineBreakMode = .byTruncatingTail
@@ -71,10 +71,10 @@ final class TalkRouteButton: UIView {
             if self.compact {
                 let side = min(30, max(24, min(box.width, box.height)))
                 let rect = CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side)
-                return PointerEffects.Outline(rect: rect, radius: HQShape.radius(side / 2, .control))
+                return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(side / 2, .control))
             }
             let rect = box.insetBy(dx: -dp(6), dy: -dp(4))
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(8, .control))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(8, .control))
         }
         #endif
         NSLayoutConstraint.activate([

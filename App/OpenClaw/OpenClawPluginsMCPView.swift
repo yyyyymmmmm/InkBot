@@ -970,8 +970,8 @@ struct OpenClawPluginsView: View {
             OCPluginsBanners(model: model, catalogWarning: model.tab == .catalog || model.isFiltering)
             if !model.inventoryVerified && !model.installedPlugins.isEmpty && (model.tab == .installed || !model.trimmedQuery.isEmpty) {
                 Text(model.loading ? String(localized: "Refreshing…") : String(localized: "Couldn’t refresh. Showing the last list."))
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             if model.isFiltering {
                 OCPluginsResults(model: model, wide: wide)
@@ -1169,7 +1169,7 @@ private struct OCPluginsProgressBanner: View {
         HStack(spacing: dp(8)) {
             ProgressView().controlSize(.small)
             Text(text)
-                .font(Font.hq(.footnote))
+                .font(Font.inkBot(.footnote))
                 .foregroundStyle(OCColor.accentText)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1177,7 +1177,7 @@ private struct OCPluginsProgressBanner: View {
         .padding(.horizontal, dp(12))
         .padding(.vertical, dp(8))
         .background(OCColor.accent.opacity(look ? 0.08 : 0.12), in: shape)
-        .overlay { if look { shape.strokeBorder(OCColor.accent.opacity(0.32), lineWidth: HQShape.hairline) } }
+        .overlay { if look { shape.strokeBorder(OCColor.accent.opacity(0.32), lineWidth: InkBotShape.hairline) } }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("openclaw.plugins.progress")
     }
@@ -1215,21 +1215,21 @@ private struct OCPluginsShelfHead: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
             Text(title)
-                .font(Font.hq(.headline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.headline))
+                .foregroundStyle(Color.inkBotLabel)
                 .accessibilityAddTraits(.isHeader)
             if let note {
-                Text(note).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                Text(note).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
             }
             Spacer(minLength: 0)
             if let count {
-                Text(count.formatted()).font(Font.hq(.caption)).monospacedDigit().foregroundStyle(Color.hqLabel2)
+                Text(count.formatted()).font(Font.inkBot(.caption)).monospacedDigit().foregroundStyle(Color.inkBotLabel2)
             }
             if let link, let action {
                 Button(link, action: action)
                     .buttonStyle(.plain)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
         .padding(.top, dp(4))
@@ -1401,7 +1401,7 @@ struct OCPluginsLoading: View {
     var body: some View {
         HStack(spacing: dp(10)) {
             ProgressView()
-            Text(text).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+            Text(text).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, dp(24))
@@ -1440,20 +1440,20 @@ private struct OCPluginsCardShell<Source: View, Trailing: View, Foot: View>: Vie
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(name)
-                        .font(Font.hq(.body, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     source
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     foot
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.forward")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
             }
             .frame(minHeight: dp(44))
             .contentShape(Rectangle())
@@ -1489,7 +1489,7 @@ private struct OCPluginsInstalledCard: View {
         OCPluginsCardShell(name: plugin.name, iconKey: plugin.id, symbol: OCPluginsSymbols.plugin(id: plugin.id, name: plugin.name),
                            open: { model.open(plugin) }) {
             if !plugin.description.isEmpty {
-                Text(plugin.description).font(Font.hq(.footnote))
+                Text(plugin.description).font(Font.inkBot(.footnote))
             } else {
                 Text([plugin.version.map { "v\($0)" }, plugin.origin].compactMap { $0 }.joined(separator: " · "))
             }
@@ -1508,10 +1508,10 @@ private struct OCPluginsInstalledCard: View {
         } foot: {
             HStack(spacing: dp(6)) {
                 OCDot(state.tone)
-                Text(state.text).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                Text(state.text).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
             }
             if let error = plugin.error, !error.isEmpty {
-                Text(error).font(Font.hq(.caption)).foregroundStyle(Color.hqRed).lineLimit(3)
+                Text(error).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotRed).lineLimit(3)
             }
         }
         .contextMenu { actions }
@@ -1571,8 +1571,8 @@ struct OCPluginsCatalogCard: View {
         } foot: {
             if !item.summary.isEmpty {
                 Text(item.summary)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -1602,8 +1602,8 @@ private struct OCPluginsAvailableCard: View {
         } foot: {
             if !plugin.description.isEmpty {
                 Text(plugin.description)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -1622,19 +1622,19 @@ private struct OCPluginsAppsCard: View {
         OCCard(spacing: 12) {
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text("Plugin apps")
-                    .font(Font.hq(.headline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.headline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityAddTraits(.isHeader)
                 Text("Open an app directly, without sending a message to your agent.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             OCDivider()
             if model.surfaces.isEmpty && model.loadedSurfaces {
                 Text("No plugin apps are available for this agent.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             } else if !model.surfaces.isEmpty && wide {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: dp(24)), GridItem(.flexible())], alignment: .leading, spacing: dp(10)) {
                     ForEach(model.surfaces) { surface in OCPluginsAppRow(model: model, surface: surface) }
@@ -1657,18 +1657,18 @@ private struct OCPluginsAppRow: View {
     var body: some View {
         HStack(spacing: dp(10)) {
             Image(systemName: "square.grid.2x2")
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(width: dp(22))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(1)) {
-                Text(surface.label).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel).lineLimit(1)
+                Text(surface.label).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                 Text("\(surface.pluginName) · \(surface.surface)")
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                 if let note = surface.description, !note.isEmpty {
-                    Text(note).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(2)
+                    Text(note).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

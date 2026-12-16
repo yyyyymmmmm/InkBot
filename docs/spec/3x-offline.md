@@ -21,7 +21,7 @@ Path abbreviations:
 
 Rules that bind every section (from the run brief and `docs/ARCHITECTURE.md`): Swift 6 with MainActor by default,
 `withChildTasks` and never a task group, native Liquid Glass only (`UIGlassEffect`, `.glassEffect`, system bars and
-sheets), wrapping rows get 12–14 pt vertical padding, every word the user sees is plain and says "Hermes HQ", never
+sheets), wrapping rows get 12–14 pt vertical padding, every word the user sees is plain and says "InkBot", never
 "Dispatch", no control that does nothing, both `project.yml` and `project-original.yml` keep building. Hermes rejects
 unknown params with error 4000, so every param below was checked against `HA`.
 
@@ -82,7 +82,7 @@ the app must degrade as §10 says.
   `onSessionEnded(prefill)` swaps to the sign-in form.
 * **Bots list.** `App/Bots/BotsViewController.swift`: five skeleton rows, `recheckSkeletonLater()` after 10 s, an offline
   empty state "Can’t Reach Hermes" whose second line shows the raw failure code (line 461: `reason.isEmpty ?
-  "Hermes HQ keeps trying." : reason`, a bug this stream fixes). `HermesKit/Store/BotStore.swift` already has what the
+  "InkBot keeps trying." : reason`, a bug this stream fixes). `HermesKit/Store/BotStore.swift` already has what the
   cards need: `loadState` (`.failed(RosterFailure{message,busy,at})`), `lastUpdated`, `phase` (`none/cache/slim/full`),
   `retryDelays [1 s, 2 s]`, a poll that is already ×3 in Low Power Mode or heat.
 * **Sessions list.** `HermesKit/Store/SessionStore.swift:560-577` already probes before a full read
@@ -193,7 +193,7 @@ below.
   **DECISION:** the launch hand-over is always the 120 ms fade, to the app and to sign-in alike.
 * VoiceOver: the icon is hidden from it; the caption is one static-text element; when the caption first appears or
   changes it is announced once (`UIAccessibility.post(.announcement)`); while only the icon shows, the screen has one
-  element labelled "Hermes HQ".
+  element labelled "InkBot".
 
 **Wire.** None of its own. It watches `client.connectionStates()` and `BotStore` (see §3.2). The dial it waits on is
 the existing one: `GET /api/auth/me`, `POST /api/auth/ws-ticket` → `{"ticket":"…"}`, `GET /api/ws?ticket=…` (upgrade),
@@ -217,7 +217,7 @@ cached launch must not get slower: see the DECISION in §3.2 (content at the fir
 
 **Fixture and checks.** `offline-gateway.py` (§7) on port 9980.
 
-1. `--delay-ticket 6`: launch signed in with caches wiped (`-HQDebugResetCaches YES`): icon at 0 s, spinner by 1 s,
+1. `--delay-ticket 6`: launch signed in with caches wiped (`-InkBotDebugResetCaches YES`): icon at 0 s, spinner by 1 s,
    "Connecting to Hermes…" at 4 s, the app at ~6 s with a fade. Screenshots at 0.5, 2, 5, 7 s.
 2. `POST /__fixture/mode {"mode":"blackhole","scope":"ws"}` (ticket answers, the socket never upgrades): at 12 s the
    stalled caption and both buttons. Try Again: caption returns to "Connecting to Hermes…", buttons leave.
@@ -294,25 +294,25 @@ only once at launch before: "a phone that turned dark behind them stayed white")
 background the renderer stored on its last run (`hermes-boot-background`) when it was painted in the same scheme.
 
 **Native today.** `AppearanceSetting` (`App/Settings/AppearanceSetting.swift`, key `hqn.appearance`) sets the window's
-`overrideUserInterfaceStyle`; colours are dynamic (`HQPalette`). The parity audit found no proof, so the row is open.
+`overrideUserInterfaceStyle`; colours are dynamic (`InkBotPalette`). The parity audit found no proof, so the row is open.
 
 **Design.**
 
-* Live follow: the launch, offline and sign-in screens use only dynamic colours (`HQPalette.page`, labels, glass).
+* Live follow: the launch, offline and sign-in screens use only dynamic colours (`InkBotPalette.page`, labels, glass).
   With the saved mode System the window override is `.unspecified`, so UIKit re-resolves them on a system change with
   no code. With a saved Light or Dark the override wins, as on the web (`followSystemAppearance` returns early when
   `savedMode` is set). The builder audits the three screens for any colour resolved once (a `cgColor` stored on a
   layer, a rendered image, a `UIColor` resolved with fixed traits) and fixes what it finds;
   `AppearanceSetting.apply(to:)` must run before the first root is set.
 * Pre-paint colour. In native the pixels before the first frame belong to the system launch screen. It is a static
-  asset: `LaunchBackground` has a light and a dark value equal to `HQPalette.page` (#FEFEFE / #0D1015), and iOS picks by
+  asset: `LaunchBackground` has a light and a dark value equal to `InkBotPalette.page` (#FEFEFE / #0D1015), and iOS picks by
   the system appearance. So when the saved mode is System, or equals the system's, the colour is already right from the
   first pixel with nothing to save. **Proposed web-shell-only part:** "the colour saved from the last run". The web
   shell paints its own HTML before the renderer boots and can read a stored colour; a native app cannot change what
   iOS draws before the process starts (`UILaunchScreen` is read from the bundle; `UIUserInterfaceStyle` in Info.plist
   is fixed at build time; there is no public API to swap it). When the saved mode is forced opposite to the system's,
   the first app frame applies the saved mode at once: one colour change at the hand-over, no white flash later.
-  A unit test pins `LaunchBackground`'s two values to `HQPalette.page`'s so they cannot drift.
+  A unit test pins `LaunchBackground`'s two values to `InkBotPalette.page`'s so they cannot drift.
 
 **Wire.** None.
 
@@ -323,7 +323,7 @@ background the renderer stored on its last run (`hermes-boot-background`) when i
 **Fixture and checks.** No gateway needed for the first two.
 
 1. Sign-in screen up, saved mode System: `xcrun simctl ui <udid> appearance dark`, screenshot, `… appearance light`,
-   screenshot. Both flip with no relaunch. Same on the offline screen (`-HQDebugRestoreFailure keychain-locked`) and on
+   screenshot. Both flip with no relaunch. Same on the offline screen (`-InkBotDebugRestoreFailure keychain-locked`) and on
    the launch screen held by `--delay-ticket 30`.
 2. Saved mode Dark (`defaults write` of `hqn.appearance` through `-hqn.appearance dark` launch argument), system light:
    all three screens stay dark through a system change.
@@ -336,7 +336,7 @@ inside a test, with `XCUIDevice.shared.appearance` and with `xcrun simctl ui` ru
 (seen in the test's own screen recording and in its pixels, both directions). The same build launched with
 `simctl launch` is dark at its first frame and follows a switch one to three seconds after simctl returns (the delay is
 the simulator's, measured with a screenshot every second). So the script signs the app in to the stand-in, then
-photographs the launch screen (held with `-HQDebugLaunchHold 40`), the offline screen (gateway answering 503) and the
+photographs the launch screen (held with `-InkBotDebugLaunchHold 40`), the offline screen (gateway answering 503) and the
 sign-in screen while switching the simulator, and reads the page colour from every screenshot: thirteen checks, the
 launch held by the debug hold in place of `--delay-ticket`, the offline screen by a 503 in place of the Keychain
 failure, and the saved-Dark case on the offline screen. The dark screenshots of the other new states (notice, alerts,
@@ -347,7 +347,7 @@ dark before the session starts; the test checks its own pixels are dark, so a se
 
 **Web.** `W/src/connection-startup.ts:230-234` `strayErrorIsFatal(phase, error)`: a storage error is fatal unless the
 app is mounted or ready; a ResizeObserver error never is; anything else only while `booting` or `signing-in`.
-`W/src/main.ts:414-431`: a fatal one shows "Hermes HQ couldn’t start. Close and reopen the app to try again." on the
+`W/src/main.ts:414-431`: a fatal one shows "InkBot couldn’t start. Close and reopen the app to try again." on the
 launch screen (or the storage sentence), others are only logged. `W/src/main.ts:44-65`: switching the phone's saved app
 data to the signed-in account can fail (`StartupStorageError`) and says so.
 
@@ -379,8 +379,8 @@ and write failures are silent (`try?`).
 
 **Screen states and words.**
 
-* Unexpected error while starting: `Hermes HQ couldn’t start. Tap Try Again.`
-* Storage: `Hermes HQ couldn’t switch this iPhone’s saved app data to this account. Your drafts are kept. If iPhone storage is almost full, free up some space, then try again.`
+* Unexpected error while starting: `InkBot couldn’t start. Tap Try Again.`
+* Storage: `InkBot couldn’t switch this iPhone’s saved app data to this account. Your drafts are kept. If iPhone storage is almost full, free up some space, then try again.`
   (from `W/src/main.ts:44`, `${DEVICE}` → iPhone).
   **DECISION (UX study 2026-10-21, #133):** native drops the web's "Close and reopen the app": the launch screen puts
   Try Again right under the sentence, and quitting an app is not an iOS instruction.
@@ -393,7 +393,7 @@ and write failures are silent (`try?`).
    cancellation}.
 2. Unit `AccountStorageTests`: a root made read-only (a temp folder with `0500`) throws; a writable one passes and
    leaves no probe file behind.
-3. UI: `-HQDebugStorageFailure YES` (DEBUG hook that makes `AccountStorage.check` throw) at launch shows the storage
+3. UI: `-InkBotDebugStorageFailure YES` (DEBUG hook that makes `AccountStorage.check` throw) at launch shows the storage
    sentence under the icon with Try Again; the same hook during a gateway switch shows the alert and the app stays on
    the first gateway.
 
@@ -426,20 +426,20 @@ What it shows comes from `OfflineCopy.screen(reason:hasAddress:)`:
 
 | Reason (`GatewayFailure.code`) | Title | Recovery |
 |---|---|---|
-| `tailscale-off` | `Turn On Tailscale` | `Turn on Tailscale to reach the computer running Hermes. Hermes HQ reconnects as soon as it’s on.` |
-| `timeout` | `Hermes Isn’t Answering` | `The computer running Hermes may be asleep or on another network. Hermes HQ keeps trying.` |
-| `tls` | `Can’t Verify Hermes` | `iPhone doesn’t trust the HTTPS certificate of the computer running Hermes. Hermes HQ keeps trying; if this continues, sign in with a trusted address.` |
-| `gateway-outdated` | `Update Hermes` | `The computer running Hermes has a version of Hermes that’s too old for Hermes HQ. Update Hermes there; Hermes HQ keeps trying.` |
-| `rate-limited` | `Hermes Is Busy` | `It is limiting sign-ins right now. Hermes HQ will try again shortly.` |
-| `host-rejected` | `Hermes Isn’t Accepting This Address` | `Hermes no longer accepts connections at the saved address. On the computer running Hermes, check HERMES_DASHBOARD_PUBLIC_URL in ~/.hermes/.env; Hermes HQ keeps trying.` |
-| `not-hermes` | `Can’t Reach Hermes` | `The saved address answered, but not as Hermes. Hermes HQ keeps trying; check the computer running Hermes, or sign in with its current address.` |
-| `blocked` ([kept-session], spec 01 §14: a 401/403 Hermes did not write) | `Something Is Blocking Hermes` | `The saved address answered, but something in front of Hermes turned iPhone away: a proxy, a firewall or the network you’re on. You’re still signed in, and Hermes HQ keeps trying.` |
-| `keychain-locked` | `Unlock Your iPhone` | `Your saved sign-in is protected until iPhone is unlocked. Hermes HQ reconnects as soon as it is.` |
-| `keychain-unavailable` | `Can’t Open Your Saved Sign-In` | `iPhone couldn’t open it just now. Hermes HQ keeps trying. Your local drafts are being kept.` |
+| `tailscale-off` | `Turn On Tailscale` | `Turn on Tailscale to reach the computer running Hermes. InkBot reconnects as soon as it’s on.` |
+| `timeout` | `Hermes Isn’t Answering` | `The computer running Hermes may be asleep or on another network. InkBot keeps trying.` |
+| `tls` | `Can’t Verify Hermes` | `iPhone doesn’t trust the HTTPS certificate of the computer running Hermes. InkBot keeps trying; if this continues, sign in with a trusted address.` |
+| `gateway-outdated` | `Update Hermes` | `The computer running Hermes has a version of Hermes that’s too old for InkBot. Update Hermes there; InkBot keeps trying.` |
+| `rate-limited` | `Hermes Is Busy` | `It is limiting sign-ins right now. InkBot will try again shortly.` |
+| `host-rejected` | `Hermes Isn’t Accepting This Address` | `Hermes no longer accepts connections at the saved address. On the computer running Hermes, check HERMES_DASHBOARD_PUBLIC_URL in ~/.hermes/.env; InkBot keeps trying.` |
+| `not-hermes` | `Can’t Reach Hermes` | `The saved address answered, but not as Hermes. InkBot keeps trying; check the computer running Hermes, or sign in with its current address.` |
+| `blocked` ([kept-session], spec 01 §14: a 401/403 Hermes did not write) | `Something Is Blocking Hermes` | `The saved address answered, but something in front of Hermes turned iPhone away: a proxy, a firewall or the network you’re on. You’re still signed in, and InkBot keeps trying.` |
+| `keychain-locked` | `Unlock Your iPhone` | `Your saved sign-in is protected until iPhone is unlocked. InkBot reconnects as soon as it is.` |
+| `keychain-unavailable` | `Can’t Open Your Saved Sign-In` | `iPhone couldn’t open it just now. InkBot keeps trying. Your local drafts are being kept.` |
 | `keychain-unreadable` | `Can’t Read Your Saved Sign-In` | `Sign in again to continue. Drafts on this iPhone are kept aside, not moved to the account you sign in with.` |
-| `network` (this phone has no network path; audit 06-10) | `You’re Offline` | `iPhone isn’t connected to the internet. Hermes HQ reconnects as soon as it is.` (status line: `Waiting for a connection…`) |
-| `timeout` or anything else, a Nous agent (`*.agents.nousresearch.com`; audit 06-11) | as its row | `Your Nous agent may be stopped or still starting. If it’s stopped, start it on Nous Portal. Hermes HQ keeps trying.` |
-| anything else (`unreachable`, `unavailable`, `gateway-error`, …), address known | `Can’t Reach Hermes` | `The computer running Hermes may be asleep or on another network. Hermes HQ keeps trying.` |
+| `network` (this phone has no network path; audit 06-10) | `You’re Offline` | `iPhone isn’t connected to the internet. InkBot reconnects as soon as it is.` (status line: `Waiting for a connection…`) |
+| `timeout` or anything else, a Nous agent (`*.agents.nousresearch.com`; audit 06-11) | as its row | `Your Nous agent may be stopped or still starting. If it’s stopped, start it on Nous Portal. InkBot keeps trying.` |
+| anything else (`unreachable`, `unavailable`, `gateway-error`, …), address known | `Can’t Reach Hermes` | `The computer running Hermes may be asleep or on another network. InkBot keeps trying.` |
 | anything else, no address known | `Can’t Reach Hermes` | `Tap Try Again to recover your saved connection before changing sign-in. Your local drafts are being kept.` |
 
 The card: first line the friendly name (`GatewayNaming.title(url:label:)`: a name given on this phone wins, else the
@@ -469,7 +469,7 @@ and words say it already), and `keychain-unavailable` also offers **Sign In Agai
 three Keychain reads in a row have failed.
 
 **Sign In Again** (unreadable saved sign-in) asks first with a system alert: title `Sign in again?`, message
-`Hermes HQ couldn’t read your saved sign-in. Drafts on this iPhone are kept aside and won’t move to the account you sign in with.`,
+`InkBot couldn’t read your saved sign-in. Drafts on this iPhone are kept aside and won’t move to the account you sign in with.`,
 buttons **Sign In Again** and **Cancel**. On yes: the unreadable Keychain items are removed
 (`SignInService`'s existing clear; if that fails the status line shows the storage sentence of §3.4 and nothing else
 happens), then the sign-in form shows with the hinted address filled in. Drafts live in per-account folders, so they
@@ -493,7 +493,7 @@ is wrong." — the buttons are system glass configurations, nothing drawn by han
 
 **Fixture and checks.** `offline-gateway.py` on 9980 with control port 9981 (§7).
 
-1. Sign in, quit, relaunch with `-HQDebugResetCaches YES` after `POST :9981/__fixture/mode {"mode":"refuse"}`: the
+1. Sign in, quit, relaunch with `-InkBotDebugResetCaches YES` after `POST :9981/__fixture/mode {"mode":"refuse"}`: the
    offline screen with `Can’t Reach Hermes`, the default recovery, the card `The computer running Hermes` over
    `127.0.0.1:9980 · <username>`. Screenshot light and dark.
 2. Each reason: `mode` `blackhole` → `Hermes Isn’t Answering`; `{"mode":"status","status":429,"retry_after":20}`
@@ -502,8 +502,8 @@ is wrong." — the buttons are system glass configurations, nothing drawn by han
    the body "Invalid Host header", which is what `GatewayFailure.from(status:body:)` and the web recognise, so the
    stand-in answers that);
    `{"mode":"not-hermes"}` → the not-Hermes copy; `{"mode":"outdated"}` → `Update Hermes`. Keychain
-   reasons through `-HQDebugRestoreFailure <code>`. `tls` and `tailscale-off` by unit test of the copy table plus a
-   DEBUG state injection (`-HQDebugOfflineReason <code>`), since loopback cannot produce them.
+   reasons through `-InkBotDebugRestoreFailure <code>`. `tls` and `tailscale-off` by unit test of the copy table plus a
+   DEBUG state injection (`-InkBotDebugOfflineReason <code>`), since loopback cannot produce them.
 3. With caches kept and the fixture refusing: the cached app shows, header "Offline", no offline screen.
 4. A given name: rename the gateway in Settings, repeat 1: the card's first line is the given name.
 5. Unit `OfflineCopyTests`: every row of the table, the card lines for Nous and password accounts, no "Dispatch".
@@ -530,7 +530,7 @@ status line shows `retryCountdown` (`W/src/connection-offline.ts:55`: `Trying Ag
   **DECISION:** changing the pre-ready back-off to the web's ladder, so the countdown shown is the real timer and not a
   second clock that could drift from it. The after-ready back-off is untouched.
 * Case A: `OfflineViewController` owns a `RetryLadder` timer that calls the Keychain read again. While the reason is
-  `keychain-locked` it also retries when `UIApplication.protectedDataDidBecomeAvailableNotification` fires ("Hermes HQ
+  `keychain-locked` it also retries when `UIApplication.protectedDataDidBecomeAvailableNotification` fires ("InkBot
   reconnects as soon as it is").
 * The status line: a label with monospaced digits showing the countdown, re-rendered each second from the due date
   (never from a decrementing counter, so a paused run loop cannot make it lie). It is hidden from VoiceOver; a sibling
@@ -636,7 +636,7 @@ to 3 under it; Try Again hides the card, retries and waits the full 15 s before 
 
 **Design.** In `BotsViewController` the 10 s recheck goes. While `showsSkeleton` a 15 s timer runs; when it fires the
 list shows a card row above 3 skeleton rows (instead of 5). The card (`RosterStateViews.slowCard`) is a list cell on
-`HQPalette.groupedCard` with 13 pt top and bottom padding, the sentence wrapping, and a plain tinted **Try Again**
+`InkBotPalette.groupedCard` with 13 pt top and bottom padding, the sentence wrapping, and a plain tinted **Try Again**
 button; no glass (it is list content, not a floating control). Try Again: hide the card, `services.refreshBots()`
 (joins a roster read in flight or starts one) and, when the connection is not ready, `client.reconnectNow()`; the
 15 s starts over. **DECISION:** Try Again does not cancel a read already in flight on an open socket: the web's own
@@ -702,7 +702,7 @@ then re-reads as today (`BotStore.handle` on `gateway.ready` when failed).
 
 **Web.** `W/src/ui-bots/roster-empty.tsx:12-16`, `W/src/ui-kit/unavailable.tsx:34-39`: an error state with the
 `exclamationmark.circle` symbol, title `Can’t Load Bots`, a reason, and **Try Again**. The reason is
-`Hermes HQ is waiting for your gateway to reconnect.` when the gateway is not connected,
+`InkBot is waiting for your gateway to reconnect.` when the gateway is not connected,
 `Your gateway is busy, so your bots couldn’t load in time.` when the failure was a busy gateway, else the error's own
 words or `The gateway didn’t answer.`
 
@@ -737,7 +737,7 @@ dropped after ready and no rows: the waiting sentence. Screenshot each.
 within it shows nothing (the header's "Reconnecting…" covers a blip). A lost network shows at once. The banner says
 only `Reconnecting to the computer running Hermes…` until a reconnect attempt has actually failed, then why. A failure while the app
 is in the background (`paused`) says nothing. When the header has turned to "Offline" the second sentence is
-`Hermes HQ keeps trying.` It clears when the socket opens and stops for good on a sign-out.
+`InkBot keeps trying.` It clears when the socket opens and stops for good on a sign-out.
 
 **Native today.** Header subtitles ("Reconnecting…", "Offline") and the composer's placeholder. No banner.
 
@@ -772,12 +772,12 @@ is in the background (`paused`) says nothing. When the header has turned to "Off
 | When | Sentence |
 |---|---|
 | no network path | `Network unavailable. Check your network or VPN connection.` |
-| header says Offline, no attempt failed yet | `The computer running Hermes is out of reach. Hermes HQ keeps trying.` |
-| header says Offline, Tailscale off | `Turn on Tailscale to reach the computer running Hermes. Hermes HQ keeps trying.` |
-| header says Offline, timeout | `The computer running Hermes is slow to answer. Hermes HQ keeps trying.` |
-| header says Offline, rate limited | `The computer running Hermes is busy. Hermes HQ keeps trying.` |
-| header says Offline, unreachable or no reason | `Can’t reach the computer running Hermes. Check your network or VPN connection. Hermes HQ keeps trying.` |
-| header says Offline, other | `Can’t connect to the computer running Hermes right now. Hermes HQ keeps trying.` |
+| header says Offline, no attempt failed yet | `The computer running Hermes is out of reach. InkBot keeps trying.` |
+| header says Offline, Tailscale off | `Turn on Tailscale to reach the computer running Hermes. InkBot keeps trying.` |
+| header says Offline, timeout | `The computer running Hermes is slow to answer. InkBot keeps trying.` |
+| header says Offline, rate limited | `The computer running Hermes is busy. InkBot keeps trying.` |
+| header says Offline, unreachable or no reason | `Can’t reach the computer running Hermes. Check your network or VPN connection. InkBot keeps trying.` |
+| header says Offline, other | `Can’t connect to the computer running Hermes right now. InkBot keeps trying.` |
 | held 4 s, no attempt failed yet | `Reconnecting to the computer running Hermes…` |
 | Tailscale off | `Turn on Tailscale to reach the computer running Hermes. Reconnecting…` |
 | timeout | `The computer running Hermes is slow to answer — still trying…` |
@@ -795,7 +795,7 @@ whose reconnect succeeds within 4 s shows no banner.
 1. Blip: `POST /__fixture/drop {}` (sockets closed, gateway still up): the header may say "Reconnecting…", no banner
    ever shows (video check across 6 s).
 2. Outage: `mode refuse`: nothing for 4 s, then `Can’t reach the computer running Hermes. Check your network or VPN connection.
-   Reconnecting…`; after 120 s the second sentence becomes `Hermes HQ keeps trying.`; `mode up`: the banner leaves
+   Reconnecting…`; after 120 s the second sentence becomes `InkBot keeps trying.`; `mode up`: the banner leaves
    within a second of the socket opening.
 3. Slow and busy: `mode blackhole` → the slow sentence; `{"mode":"status","status":429}` → the busy one.
 4. Background: `mode refuse`, send the app to the background for 60 s (the socket closes after its 20 s grace), bring
@@ -806,7 +806,7 @@ whose reconnect succeeds within 4 s shows no banner.
 **DECISION (review round, 2026-10-12): the notice is transient and takes no touches.** The header's subtitle
 ("Reconnecting…", "Offline") is the lasting sign of an outage, as Telegram keeps "Connecting…" in the title and nothing
 else. A sentence stays 6 s (`ConnectionBanner.stay`) and leaves by itself, upwards; it is shown again only when it has
-something new to say (the cause is named, the network is lost, "Hermes HQ keeps trying."). While it is up the capsule
+something new to say (the cause is named, the network is lost, "InkBot keeps trying."). While it is up the capsule
 has `isUserInteractionEnabled = false`: the bar buttons it lies over (Account, Search, the + on Bots; Back and the
 header in a chat) work through it. The swipe up that puts it away for the rest of the outage is a pan on the window
 that begins on the capsule, cancels no touch and recognises beside everything else. Checks: UI `testO11` (read from
@@ -814,7 +814,7 @@ the app's own record of what the notice put up, "debug.notice", DEBUG: nothing f
 before the 4 s hold, each sentence gone after about 6 s while the gateway is still down and the header still says so,
 no sentence twice in one outage)
 and `testO21` (compose menu, Back in a chat and Search each used through the notice, which is kept up with the
-DEBUG argument `-HQDebugNoticeStay`; then a swipe up puts it away).
+DEBUG argument `-InkBotDebugNoticeStay`; then a swipe up puts it away).
 
 ### 5.2 L944 — "Sign in again" when the session is refused mid-session
 
@@ -873,7 +873,7 @@ The prefilled form that follows offers the other saved gateways that still have 
 
 **Web.** `W/src/native-runtime.ts:74`: when a socket closes with 1009 because a frame is larger than the native 64 MiB
 limit, one sticky warning: title `Message too large`, message
-`Your gateway sent a message larger than 64 MB, which Hermes HQ on ${DEVICE} can’t receive. It was skipped; open this chat on your computer to see it.`
+`Your gateway sent a message larger than 64 MB, which InkBot on ${DEVICE} can’t receive. It was skipped; open this chat on your computer to see it.`
 
 **Native today.** `GatewayConnection` yields `LocalEvent.messageTooLarge` (`hq.message_too_large`) once per streak;
 `AppModel.gatewayEvent` ignores it.
@@ -887,7 +887,7 @@ something the user must not miss and there is nothing else to do about it on the
 `HermesKit/Net/GatewayConnection.swift:381`); the socket closes 1009 and the connection reconnects.
 
 **Screen states and words.** `Message too large` ·
-`Your gateway sent a message larger than 64 MB, which Hermes HQ on iPhone can’t receive. It was skipped; open this chat on your computer to see it.` · `OK`.
+`Your gateway sent a message larger than 64 MB, which InkBot on iPhone can’t receive. It was skipped; open this chat on your computer to see it.` · `OK`.
 
 **Owner.** No note. The web's wording is the reference.
 
@@ -1178,7 +1178,7 @@ native says "Working…" for a background process today.
 **Dependency (honest note).** The claims come from the background-task capsule, which is the composer stream's row
 L461 ("1 background task ›"). If that is on the train when this is built, the builder wires its process list into
 `setProcessClaims`. If it is not, this stream ships the read, the reconcile and the hook, proved by unit tests and by
-the fixture ledger with claims set through `-HQDebugProcessClaim <stored id>:<process id>` (DEBUG only), and the row is
+the fixture ledger with claims set through `-InkBotDebugProcessClaim <stored id>:<process id>` (DEBUG only), and the row is
 recorded as **partial: waits for composer L461** in `offline-rows.md`. It is not an owner to-do.
 
 **Wire.** `HA/billing_delegation_pets.py:361-385`: `delegation.status` params `{profile?}`, answer
@@ -1351,7 +1351,7 @@ the same two flags (`:63-64`). Other polls do neither, and none re-arms when the
 
 1. Unit `PowerPollsTests` with an injected power state and clock: period maths, floor, cap, re-arm on change, run at
    once when overdue on leaving saver, no double run.
-2. Simulator: Low Power Mode cannot be toggled by `simctl`; use the DEBUG override `-HQDebugPowerSaving YES|NO`
+2. Simulator: Low Power Mode cannot be toggled by `simctl`; use the DEBUG override `-InkBotDebugPowerSaving YES|NO`
    (read by `PowerState`), Jobs tab on screen with the fixture's `--no-change-events` (so the 30 s backstop poll is
    live): the ledger shows `/api/cron/jobs` every 30 s, then every 90 s with the override on.
 3. Grep check in CI style (a unit test over the source tree is not wanted; the brief's list is the record).
@@ -1504,9 +1504,9 @@ Simulator for builders: `xcrun simctl create "HQN-m9-offline" "iPhone 17 Pro" co
   `TEST_RUNNER_HQN_UI_CREDENTIALS`, `TEST_RUNNER_HQN_UI_OFFLINE=1` and `TEST_RUNNER_HQN_OFFLINE_CONTROL`
   (`http://127.0.0.1:9981`) to `UITests/offline/OfflineEndToEndTests.swift`; `HQN_OFFLINE_ONLY="testO1_…"` narrows it;
   stops what it started. The tests drive the controls of §7 over the control port.
-* New DEBUG launch arguments (`App/Debug/DebugHooks.swift`, compiled out of release): `-HQDebugResetCaches YES`
-  (forget local caches, keep saved sign-ins), `-HQDebugRestoreFailure <keychain code>`, `-HQDebugOfflineReason <code>`,
-  `-HQDebugStorageFailure YES`, `-HQDebugPowerSaving YES|NO`, `-HQDebugProcessClaim <stored id>:<process id>`.
+* New DEBUG launch arguments (`App/Debug/DebugHooks.swift`, compiled out of release): `-InkBotDebugResetCaches YES`
+  (forget local caches, keep saved sign-ins), `-InkBotDebugRestoreFailure <keychain code>`, `-InkBotDebugOfflineReason <code>`,
+  `-InkBotDebugStorageFailure YES`, `-InkBotDebugPowerSaving YES|NO`, `-InkBotDebugProcessClaim <stored id>:<process id>`.
 * UI tests can be flaky on the shared Mac: rerun before calling a failure; never loosen an assertion to pass.
 
 A row is done only when its checks above were seen passing on the builder's simulator and the result is written in
@@ -1596,7 +1596,7 @@ names what to do, what must hold, and how to measure it. Record numbers, not imp
     first frame; no launch shows the offline screen; dials per launch follow the ladder (no burst).
 30. Relaunch after the gateway restarted with a new epoch while the app was dead: one cold resume of the reopened
     chat, one tail read.
-31. Update path: caches wiped but the Keychain kept (`-HQDebugResetCaches YES`) and the gateway down: the offline
+31. Update path: caches wiped but the Keychain kept (`-InkBotDebugResetCaches YES`) and the gateway down: the offline
     screen, then the app when the gateway returns.
 
 **Accessibility sizes**

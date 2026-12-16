@@ -91,7 +91,7 @@ nonisolated enum MicButtonMode: String, CaseIterable, Sendable, Equatable {
     static let didChange = Notification.Name("hq.voice.micButtonMode.changed")
 
     #if DEBUG
-    /// `-HQDebugMicButtonMode dictate|memo` (this launch only).
+    /// `-InkBotDebugMicButtonMode dictate|memo` (this launch only).
     nonisolated(unsafe) static var debugOverride: MicButtonMode?
     #endif
 

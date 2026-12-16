@@ -15,7 +15,7 @@ final class InkBotLibraryUnavailable: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.page
+        view.backgroundColor = InkBotPalette.page
         navigationItem.leftBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "sidebar.left"), primaryAction: UIAction { [weak self] _ in
             (self?.tabBarController as? MainTabController)?.openInkBotNavigation()
         })

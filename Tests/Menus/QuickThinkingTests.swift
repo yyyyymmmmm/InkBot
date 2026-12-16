@@ -3,7 +3,7 @@
 
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Menus · quick thinking")
 struct QuickThinkingTests {

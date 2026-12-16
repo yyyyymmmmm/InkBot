@@ -115,18 +115,18 @@ nonisolated struct TranscriptEntry: Sendable, Equatable {
     var partial = false          // bounded offline copy; only for the offline cold-launch restore
     var stale = false            // a newer tail could not be admitted; this one is older than the chat
 
-    /// "HQT3" (m2 integration): [attachments] message attachments and generated images (docs/spec/1x-attachments.md
+    /// "InkBotT3" (m2 integration): [attachments] message attachments and generated images (docs/spec/1x-attachments.md
     /// §7.2) and [activity] a tool part's card (state bit 0x80 + JSON, docs/spec/1x-activity.md §3.4). Each stream
-    /// had bumped to its own "HQT2"; neither shipped. Any older file (HQT1 from builds 1–2, either HQT2) reads as a miss
+    /// had bumped to its own "InkBotT2"; neither shipped. Any older file (InkBotT1 from builds 1–2, either InkBotT2) reads as a miss
     /// (a throw the cache turns into a fresh read), never a crash or a misread.
-    /// "HQT4" (polish 2026-10-24): message flag bit 2, a message's reactions and its reaction row follow its error. An
-    /// HQT3 file never sets the bit and still reads; a build that knows only HQT3 reads an HQT4 file as a miss.
-    /// "HQT5" (log study 2026-10-28): a message's meta ends with the highest row it covers. An HQT3/HQT4 file still
-    /// reads (no last row); a build that knows only HQT4 reads an HQT5 file as a miss.
-    /// HQT6 retains structured helper report ownership (message flag bit 4). Older entries still read safely.
-    /// HQT7 retains `latestTimestamp` (message flag bit 16) for multi-row assistant messages.
-    static let magic: [UInt8] = Array("HQT7".utf8)
-    static let readableMagics: [[UInt8]] = [Array("HQT3".utf8), Array("HQT4".utf8), Array("HQT5".utf8), Array("HQT6".utf8), Array("HQT7".utf8)]
+    /// "InkBotT4" (polish 2026-10-24): message flag bit 2, a message's reactions and its reaction row follow its error. An
+    /// InkBotT3 file never sets the bit and still reads; a build that knows only InkBotT3 reads an InkBotT4 file as a miss.
+    /// "InkBotT5" (log study 2026-10-28): a message's meta ends with the highest row it covers. An InkBotT3/InkBotT4 file still
+    /// reads (no last row); a build that knows only InkBotT4 reads an InkBotT5 file as a miss.
+    /// InkBotT6 retains structured helper report ownership (message flag bit 4). Older entries still read safely.
+    /// InkBotT7 retains `latestTimestamp` (message flag bit 16) for multi-row assistant messages.
+    static let magic: [UInt8] = Array("InkBotT7".utf8)
+    static let readableMagics: [[UInt8]] = [Array("InkBotT3".utf8), Array("InkBotT4".utf8), Array("InkBotT5".utf8), Array("InkBotT6".utf8), Array("InkBotT7".utf8)]
 
     func encoded() -> Data {
         var w = BinaryWriter(capacity: 8192)
@@ -151,7 +151,7 @@ nonisolated struct TranscriptEntry: Sendable, Equatable {
         messages.reserveCapacity(count)
         var meta: [String: MessageMeta] = [:]
         for _ in 0..<count {
-            let (m, mm) = try read(&r, hasLastRow: head != Array("HQT3".utf8) && head != Array("HQT4".utf8))
+            let (m, mm) = try read(&r, hasLastRow: head != Array("InkBotT3".utf8) && head != Array("InkBotT4".utf8))
             messages.append(m)
             if let mm { meta[m.id] = mm }
         }
@@ -231,7 +231,7 @@ nonisolated struct TranscriptEntry: Sendable, Equatable {
                 }
             }
             AttachmentCoding.write(meta.attachments, into: &w)              // [attachments]
-            w.optionalInt(meta.lastRowId)                                   // HQT5
+            w.optionalInt(meta.lastRowId)                                   // InkBotT5
         } else {
             w.bool(false)
         }
@@ -313,7 +313,7 @@ nonisolated struct TranscriptEntry: Sendable, Equatable {
             meta.tools[key] = d
         }
         meta.attachments = try AttachmentCoding.readAttachments(&r)         // [attachments]
-        if hasLastRow { meta.lastRowId = try r.optionalInt() }              // HQT5
+        if hasLastRow { meta.lastRowId = try r.optionalInt() }              // InkBotT5
         return (message, meta)
     }
 }

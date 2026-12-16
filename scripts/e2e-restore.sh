@@ -3,7 +3,7 @@
 # fixture (scripts/fixtures/restore-gateway.py: the pages fixture plus resume/delete/remove-bot controls).
 # Usage: scripts/e2e-restore.sh SIM_UDID
 #   Starts the fixture on 127.0.0.1:${HQN_RESTORE_PORT:-9800} (9800-9809 only; refuses a busy port), writes its invented
-#   credentials to build/fixtures/e2e-restore.json (0600, never printed), runs -only-testing:HermesHQNativeUITests/
+#   credentials to build/fixtures/e2e-restore.json (0600, never printed), runs -only-testing:InkBotUITests/
 #   RestoreEndToEndTests (HQN_RESTORE_ONLY="testR1_…,…" narrows it), and stops the fixture it started. Screens go to
 #   .build/shots (HQN_SHOTS_DIR). DerivedData: ${HQN_DD:-.build/DerivedData}. Use your own simulator, never one signed
 #   in to a real gateway.
@@ -33,15 +33,15 @@ echo "restore fixture on 127.0.0.1:$PORT (pid $FIXTURE_PID)"
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
 if [[ -n "$HQN_RESTORE_ONLY" ]]; then
-  for t in ${(s:,:)HQN_RESTORE_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/RestoreEndToEndTests/$t); done
+  for t in ${(s:,:)HQN_RESTORE_ONLY}; do ONLY+=(-only-testing:InkBotUITests/RestoreEndToEndTests/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/RestoreEndToEndTests)
+  ONLY=(-only-testing:InkBotUITests/RestoreEndToEndTests)
 fi
 TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/e2e-restore.json TEST_RUNNER_HQN_UI_RESTORE=1 TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
   -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $DD -parallel-testing-enabled NO test -quiet $ONLY \
   > build/last-e2e-restore.log 2>&1 && STATUS=0 || STATUS=$?
-RESULT=$(ls -td $DD/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+RESULT=$(ls -td $DD/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-restore.log | tail -20
 echo "restore e2e: xcodebuild exit $STATUS"
 exit $STATUS

@@ -22,4 +22,4 @@ done
 [[ -s $FIX/e2e-attach.json ]] || { echo "fixture did not start (see windows/$FIX/e2e-attach.log)"; exit 1; }
 DOTNET=${DOTNET:-$(command -v dotnet || echo $HOME/.dotnet/dotnet)}
 HQW_E2E_ATTACH_CREDENTIALS=$PWD/$FIX/e2e-attach.json DOTNET_CLI_TELEMETRY_OPTOUT=1 \
-  $DOTNET test HermesHQ.sln --filter Category=E2E-Attachments --logger "console;verbosity=normal"
+  $DOTNET test InkBot.sln --filter Category=E2E-Attachments --logger "console;verbosity=normal"

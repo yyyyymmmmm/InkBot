@@ -1,11 +1,11 @@
-// Shared SwiftUI primitives for OpenClaw-native screens, keeping native HQ look & feel (`HQEmptyStateView`,
-// `HQSectionLabel`, `Theme`, `ASWebAuthenticationSession`) across iOS and Mac Catalyst.
+// Shared SwiftUI primitives for OpenClaw-native screens, keeping native InkBot look & feel (`InkBotEmptyStateView`,
+// `InkBotSectionLabel`, `Theme`, `ASWebAuthenticationSession`) across iOS and Mac Catalyst.
 
 import AuthenticationServices
 import SwiftUI
 import UIKit
 
-/// Clean HQ-native gate displayed when the paired device lacks a required OpenClaw scope or the gateway omits a method/plugin.
+/// Clean InkBot-native gate displayed when the paired device lacks a required OpenClaw scope or the gateway omits a method/plugin.
 struct OpenClawScopeGateView: View {
     var symbol: String
     var title: String
@@ -17,7 +17,7 @@ struct OpenClawScopeGateView: View {
         MoreEmptyState(symbol: symbol, title: title, text: message) {
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .hqEmptyActionButtonStyle()
+                    .inkBotEmptyActionButtonStyle()
                     .buttonBorderShape(.capsule)
             }
         }
@@ -61,7 +61,7 @@ extension View {
     }
 }
 
-/// Keeps HQ in the foreground while opening an external OpenClaw OAuth/Control-UI URL (`ASWebAuthenticationSession`
+/// Keeps InkBot in the foreground while opening an external OpenClaw OAuth/Control-UI URL (`ASWebAuthenticationSession`
 /// following the `NousAccountSignIn` pattern: callback scheme never fires, session stays up until wizard finishes or user closes).
 @MainActor
 final class OpenClawAuthBrowser: NSObject, ASWebAuthenticationPresentationContextProviding {

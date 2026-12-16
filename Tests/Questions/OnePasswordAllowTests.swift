@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("1Password: allow in its own app", .serialized)
@@ -235,7 +235,7 @@ struct OnePasswordAllowTests {
         #expect(Wire.movingLine(moved: 31, total: 212) == "Moving logins to Main… 31 of 212")
         #expect(Wire.unmovedLine(1, name: "Private") == " 1 login wouldn’t move and is still in Private.")
         #expect(Wire.privateVault(["private": ["name": "Private", "logins": 0]]) == nil)
-        #expect(Wire.privateVault(["job": "j", "state": "choose"]) == nil)   // an add-on before 0.9.94: no row
+        #expect(Wire.privateVault(["job": "j", "state": "choose"]) == nil)   // an add-on before 0.1.94: no row
         OnePasswordAllowModel.known = Wire.Status()
     }
 

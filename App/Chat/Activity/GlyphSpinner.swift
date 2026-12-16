@@ -70,7 +70,7 @@ final class GlyphTicker {
 
     private func update() {
         for style in [GlyphSpinner.Style.braille, .breathe] {
-            let wanted = appActive && !HQMotion.reduced
+            let wanted = appActive && !InkBotMotion.reduced
                 && spinners.allObjects.contains { $0.style == style && $0.isShowing }
             if wanted, timers[style] == nil {
                 let t = Timer(timeInterval: style == .braille ? 0.08 : 0.1, repeats: true) { [weak self] _ in
@@ -111,11 +111,11 @@ final class GlyphSpinner: UILabel {
     init(style: Style = .braille, color: UIColor = GlyphFrames.purple, size: CGFloat = 15, prescaled: Bool = false) {
         self.style = style
         super.init(frame: .zero)
-        font = prescaled ? HQFont.monoFace(ofSize: size, weight: .regular) : HQFont.mono(ofSize: size, weight: .regular)
+        font = prescaled ? InkBotFont.monoFace(ofSize: size, weight: .regular) : InkBotFont.mono(ofSize: size, weight: .regular)
         textColor = color
         textAlignment = .center
         isAccessibilityElement = false
-        text = HQMotion.reduced ? "⠿" : frames[0]
+        text = InkBotMotion.reduced ? "⠿" : frames[0]
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -138,7 +138,7 @@ final class GlyphSpinner: UILabel {
     /// Reduce Motion turned on or off: a still ⠿, or the first frame.
     func resetFrame() {
         index = 0
-        UIView.performWithoutAnimation { text = HQMotion.reduced ? "⠿" : frames[0] }
+        UIView.performWithoutAnimation { text = InkBotMotion.reduced ? "⠿" : frames[0] }
     }
 
     override var intrinsicContentSize: CGSize {
@@ -152,7 +152,7 @@ final class GlyphSpinner: UILabel {
     }
 
     fileprivate func advance() {
-        guard !HQMotion.reduced else { return }
+        guard !InkBotMotion.reduced else { return }
         index = (index + 1) % frames.count
         UIView.performWithoutAnimation { text = frames[index] }
     }
@@ -231,9 +231,9 @@ final class ActivityClock {
 /// one pass taking (200 + band + 200·tan 15°) / 200 s with a 100 ms rest after it, its edges on the package's 17-stop
 /// sine falloff. Light: the band fades the text to a fifth of its alpha (`alpha * 0.2`). Dark: it lights the text up
 /// (`l ≥ 0.8, alpha + 0.4`, drawn as the primary label over the text's own shape). Every shimmer runs on one clock, so
-/// a cell laid out again doesn't restart its pass. [skeleton] It is the placeholders' clock (`HQSkeleton.period`): a
+/// a cell laid out again doesn't restart its pass. [skeleton] It is the placeholders' clock (`InkBotSkeleton.period`): a
 /// working line and the skeletons under it shine in step. Off under Reduce Motion and while saving power
-/// (`HQMotion.decorativeStill`; the desktop has no gate).
+/// (`InkBotMotion.decorativeStill`; the desktop has no gate).
 enum Shimmer {
     private static let name = "shimmer"
     private static let speed: CGFloat = 200, track: CGFloat = 200, rest: CFTimeInterval = 0.1
@@ -244,7 +244,7 @@ enum Shimmer {
 
     /// `4ch + 80px`: four widths of the text's "0".
     static func band(_ font: UIFont?) -> CGFloat {
-        4 * ("0" as NSString).size(withAttributes: [.font: font ?? HQFont.scaled(13, like: .footnote, cap: 22)]).width + 80
+        4 * ("0" as NSString).size(withAttributes: [.font: font ?? InkBotFont.scaled(13, like: .footnote, cap: 22)]).width + 80
     }
 
     /// `contentToken`: changes whenever the view's drawing does (`TextDrawView.drawGeneration`). [perf] With one, the dark
@@ -252,7 +252,7 @@ enum Shimmer {
     static func set(_ on: Bool, on view: UIView, font: UIFont? = nil, contentToken: Int? = nil) {
         let dark = view.traitCollection.userInterfaceStyle == .dark
         let glow = view.layer.sublayers?.first { $0.name == name }
-        guard on, !HQMotion.decorativeStill, AppVisibility.shared.isVisible, view.bounds.width > 0, view.bounds.height > 0 else {
+        guard on, !InkBotMotion.decorativeStill, AppVisibility.shared.isVisible, view.bounds.width > 0, view.bounds.height > 0 else {
             if view.layer.mask?.name == name { view.layer.mask = nil }
             glow?.removeFromSuperlayer()
             return
@@ -310,18 +310,18 @@ enum Shimmer {
         let from = -slack - spread - reach - slack, to = -slack
         layer.position = CGPoint(x: from, y: size.height / 2)
         // The pass, inside the one clock's period (it rests for what is left of it).
-        let pass = min(CFTimeInterval((track + spread + track * lean) / speed), HQSkeleton.period - rest)
+        let pass = min(CFTimeInterval((track + spread + track * lean) / speed), InkBotSkeleton.period - rest)
         let move = CABasicAnimation(keyPath: "position.x")   // motion-ok: off under Reduce Motion (`set`'s guard)
         move.fromValue = from
         move.toValue = to
         move.duration = pass
         let lap = CAAnimationGroup()
         lap.animations = [move]
-        lap.duration = HQSkeleton.period
+        lap.duration = InkBotSkeleton.period
         lap.repeatCount = .infinity
-        lap.timeOffset = fmod(CACurrentMediaTime(), HQSkeleton.period)
+        lap.timeOffset = fmod(CACurrentMediaTime(), InkBotSkeleton.period)
         lap.isRemovedOnCompletion = false
-        lap.preferredFrameRateRange = HQMotion.pulseFrameRate
+        lap.preferredFrameRateRange = InkBotMotion.pulseFrameRate
         layer.add(lap, forKey: name)
         return layer
     }
@@ -378,7 +378,7 @@ final class SandShimmerLabel: UILabel {
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         setContentCompressionResistancePriority(.required, for: .vertical)
         let center = NotificationCenter.default
-        for name in [HQAccessibility.didChange, AppVisibility.didChange, UIApplication.willEnterForegroundNotification] {
+        for name in [InkBotAccessibility.didChange, AppVisibility.didChange, UIApplication.willEnterForegroundNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.syncShimmer() }
             })
@@ -407,11 +407,10 @@ final class SandShimmerLabel: UILabel {
     }
 
     private func applyStyle() {
-        let base = HQFont.preferred(style, compatibleWith: traitCollection)
+        let base = InkBotFont.preferred(style, compatibleWith: traitCollection)
         let descriptor = base.fontDescriptor.addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.medium]])
-        // [portal] Mona Sans is weighted by its axis.
-        font = HQFont.portalWeighted(base, .medium) ?? UIFont(descriptor: descriptor, size: base.pointSize)
-        textColor = HQPalette.label2.resolvedColor(with: traitCollection)
+        font = UIFont(descriptor: descriptor, size: base.pointSize)
+        textColor = InkBotPalette.label2.resolvedColor(with: traitCollection)
     }
 
     override func didMoveToWindow() {

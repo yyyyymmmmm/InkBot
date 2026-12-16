@@ -181,7 +181,7 @@ nonisolated struct OpenClawCredentials: Codable, Sendable, Hashable {
     var password: String? = nil
     /// Device-scoped token returned in `hello-ok.auth.deviceToken` after pairing approval.
     var deviceToken: String? = nil
-    /// The operator scopes usable with this device's token. Legacy accounts request HQ's default set.
+    /// The operator scopes usable with this device's token. Legacy accounts request InkBot's default set.
     var operatorScopes: [String]? = nil
     /// Raw 32-byte Curve25519/Ed25519 signing private key for `connect.challenge` device auth.
     var devicePrivateKey: Data

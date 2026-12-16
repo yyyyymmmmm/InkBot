@@ -1,5 +1,5 @@
-// [plugin-pages] A page plugin's page, opened in Hermes HQ: the plugin's dashboard bundle runs in a web view on HQ's own
-// host (scripts/plugin-host: React, the dashboard's plugin SDK, HQ-styled components). Everything the page loads comes
+// [plugin-pages] A page plugin's page, opened in InkBot: the plugin's dashboard bundle runs in a web view on InkBot's own
+// host (scripts/plugin-host: React, the dashboard's plugin SDK, InkBot-styled components). Everything the page loads comes
 // through the signed-in gateway client:
 // - `hqplugin://page/…` is served by `PluginPageSchemeHandler`: the shell, the host's files from the app, and the
 //   plugin's own files (`/dashboard-plugins/<name>/…`) and GET routes (`/api/plugins/<name>/…`, for pictures);
@@ -47,8 +47,8 @@ final class PluginWebPageController: UIViewController, WKNavigationDelegate, WKU
     private var web: WKWebView?
     private var webTrailing: NSLayoutConstraint?
     private var schemes: PluginPageSchemeHandler?
-    private var status: UIHostingController<HQScaledRoot<PluginWebPageStatus>>?
-    private var troubleBar: UIHostingController<HQScaledRoot<PluginWebPageTrouble>>?
+    private var status: UIHostingController<InkBotScaledRoot<PluginWebPageStatus>>?
+    private var troubleBar: UIHostingController<InkBotScaledRoot<PluginWebPageTrouble>>?
     private var loadTask: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
     private(set) var bundle: Data?
@@ -112,7 +112,7 @@ final class PluginWebPageController: UIViewController, WKNavigationDelegate, WKU
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.groupedPage
+        view.backgroundColor = InkBotPalette.groupedPage
         view.accessibilityIdentifier = "plugin-web-page"
         let reload = UIBarButtonItem(image: UIImage(systemName: "arrow.clockwise"), primaryAction: UIAction { [weak self] _ in self?.reload() })
         reload.accessibilityLabel = String(localized: "Reload")
@@ -122,7 +122,7 @@ final class PluginWebPageController: UIViewController, WKNavigationDelegate, WKU
             Self.addBotMenu(botMenu(), to: navigationItem, title: page.displayLabel, bot: botName, identifier: "plugin-web-page.bot")
         }
 
-        let host = UIHostingController(rootView: HQScaledRoot(PluginWebPageStatus(state: state, page: page, botName: botName,
+        let host = UIHostingController(rootView: InkBotScaledRoot(PluginWebPageStatus(state: state, page: page, botName: botName,
                                                                                    retry: { [weak self] in self?.reload() },
                                                                                    restart: { [weak self] in self?.askToRestart() },
                                                                                    canAsk: canAskRestart)))
@@ -147,7 +147,7 @@ final class PluginWebPageController: UIViewController, WKNavigationDelegate, WKU
         }
 
         // Mac pass round 4: a failed read of the plugin's data gets plain words and Try Again along the page's foot.
-        let bar = UIHostingController(rootView: HQScaledRoot(PluginWebPageTrouble(state: state, retry: { [weak self] in self?.reload() })))
+        let bar = UIHostingController(rootView: InkBotScaledRoot(PluginWebPageTrouble(state: state, retry: { [weak self] in self?.reload() })))
         bar.view.backgroundColor = .clear
         bar.sizingOptions = .intrinsicContentSize
         addChild(bar)
@@ -222,8 +222,8 @@ final class PluginWebPageController: UIViewController, WKNavigationDelegate, WKU
         web.navigationDelegate = self
         web.uiDelegate = self
         web.isOpaque = false
-        web.backgroundColor = HQPalette.groupedPage
-        web.scrollView.backgroundColor = HQPalette.groupedPage
+        web.backgroundColor = InkBotPalette.groupedPage
+        web.scrollView.backgroundColor = InkBotPalette.groupedPage
         // Never let UIKit toggle horizontal safe-area content insets based on `contentSize.width > bounds.width`:
         // on fractional widths (2x Retina Mac Settings / Catalyst 77% scaling) or responsive breakpoints with non-zero
         // side safe area, `.automatic` creates an infinite feedback loop where WebKit alternates between full and
@@ -353,8 +353,8 @@ final class PluginWebPageController: UIViewController, WKNavigationDelegate, WKU
     }
 
     private func restyle() {
-        web?.backgroundColor = HQPalette.groupedPage
-        web?.scrollView.backgroundColor = HQPalette.groupedPage
+        web?.backgroundColor = InkBotPalette.groupedPage
+        web?.scrollView.backgroundColor = InkBotPalette.groupedPage
         let css = PluginPageTheme.css(traitCollection)
         guard let data = try? JSONSerialization.data(withJSONObject: [css], options: []), let json = String(data: data, encoding: .utf8) else { return }
         web?.evaluateJavaScript("window.__HQ_HOST__ && window.__HQ_HOST__.theme(\(json)[0])")
@@ -439,7 +439,7 @@ final class PluginWebPageController: UIViewController, WKNavigationDelegate, WKU
         guard PluginPageBridge.methods.contains(method),
               let path = PluginPageBridge.allowedPath(raw, plugin: page.name, profile: profile) else {
             AppLog.note("plugin-pages", "\(page.name) asked for a route outside its own: refused")
-            replyHandler(["status": 403, "body": "{\"detail\":\"HQ lets a plugin page call only its own plugin’s routes.\"}"], nil)
+            replyHandler(["status": 403, "body": "{\"detail\":\"InkBot lets a plugin page call only its own plugin’s routes.\"}"], nil)
             return
         }
         let text = body["body"] as? String
@@ -458,7 +458,7 @@ final class PluginWebPageController: UIViewController, WKNavigationDelegate, WKU
                 if error.status >= 500 || error.status == 408 || error.status == 429 { self?.noteTrouble(error.plainWords) }
                 replyHandler(["status": error.status, "body": error.body ?? "", "words": error.plainWords], nil)
             } catch {
-                let words = (error as? LocalizedError)?.errorDescription ?? "HQ couldn’t reach Hermes."
+                let words = (error as? LocalizedError)?.errorDescription ?? "InkBot couldn’t reach Hermes."
                 AppLog.note("plugin-pages", "\(name) \(method) \(AppLog.tag(path)) failed: \(type(of: error))")
                 self?.noteTrouble(words)
                 replyHandler(["status": 0, "error": words], nil)
@@ -482,10 +482,10 @@ final class PluginWebPageController: UIViewController, WKNavigationDelegate, WKU
                 guard let self, self.state.phase == .loading else { return }
                 // The page drew before the bars' insets reached it (the Mac): start at its top, not under the bar.
                 if let scroll = self.web?.scrollView { scroll.setContentOffset(CGPoint(x: 0, y: -scroll.adjustedContentInset.top), animated: false) }
-                HQMotion.withAnimation(.easeOut(duration: HQMotion.fade)) { self.state.phase = .ready }
+                InkBotMotion.withAnimation(.easeOut(duration: InkBotMotion.fade)) { self.state.phase = .ready }
                 #if DEBUG
-                // Shots: `-HQDebugPluginPageClick <button words>` presses that button once the page is drawn (a dialog open).
-                if let words = UserDefaults.standard.string(forKey: "HQDebugPluginPageClick"), !words.isEmpty {
+                // Shots: `-InkBotDebugPluginPageClick <button words>` presses that button once the page is drawn (a dialog open).
+                if let words = UserDefaults.standard.string(forKey: "InkBotDebugPluginPageClick"), !words.isEmpty {
                     try? await Task.sleep(for: .milliseconds(1200))
                     let quoted = String(decoding: (try? JSONSerialization.data(withJSONObject: [words])) ?? Data("[\"\"]".utf8), as: UTF8.self)
                     _ = try? await self.web?.evaluateJavaScript("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === \(quoted)[0])?.click()",
@@ -497,7 +497,7 @@ final class PluginWebPageController: UIViewController, WKNavigationDelegate, WKU
             guard state.phase == .loading else { return }
             AppLog.note("plugin-pages", "\(page.name) bundle ran but never registered")
             state.phase = .failed(title: String(localized: "\(page.label) Didn’t Start"),
-                                  words: String(localized: "Its page loaded but never showed itself. It may need a newer version of HQ, or of the plugin."))
+                                  words: String(localized: "Its page loaded but never showed itself. It may need a newer version of InkBot, or of the plugin."))
         case "script-error":
             guard state.phase == .loading else { return }
             AppLog.note("plugin-pages", "\(page.name) script error: \(detail ?? "")")
@@ -760,7 +760,7 @@ extension PluginWebPageController {
         guard state.trouble != words else { return }
         state.trouble = words
         troubleBar?.view.isHidden = words == nil
-        HQAnnounce.say(words, priority: .high)
+        InkBotAnnounce.say(words, priority: .high)
     }
 }
 
@@ -772,16 +772,16 @@ struct PluginWebPageTrouble: View {
     var body: some View {
         if let words = state.trouble, state.phase == .ready {
             HStack(spacing: dp(12)) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.hqOrange).accessibilityHidden(true)
-                Text(words).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.inkBotOrange).accessibilityHidden(true)
+                Text(words).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Try Again", action: retry).hqBorderedButtonStyle()
+                Button("Try Again", action: retry).inkBotBorderedButtonStyle()
                     .accessibilityIdentifier("plugin-web-page.trouble-retry")
             }
             .padding(.horizontal, dp(16))
             .padding(.vertical, dp(12))
-            .background(Color.hqGroupedCard, in: RoundedRectangle(cornerRadius: HQShape.radius(12, .card), style: .continuous))
+            .background(Color.inkBotGroupedCard, in: RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous))
             .padding(.horizontal, dp(16))
             .padding(.bottom, dp(16))
             .accessibilityElement(children: .contain)
@@ -808,14 +808,14 @@ struct PluginWebPageStatus: View {
             case .loading:
                 VStack(spacing: dp(12)) {
                     ProgressView()
-                    Text("Opening \(page.label)…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("Opening \(page.label)…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.hqGroupedPage)
+                .background(Color.inkBotGroupedPage)
                 .accessibilityIdentifier("plugin-web-page.loading")
             case .failed(let title, let words):
                 message(symbol: "exclamationmark.triangle", title: title, words: words) {
-                    Button("Try Again", action: retry).hqEmptyActionButtonStyle(glass: true)
+                    Button("Try Again", action: retry).inkBotEmptyActionButtonStyle(glass: true)
                         .accessibilityIdentifier("plugin-web-page.retry")
                 }
                 .accessibilityIdentifier("plugin-web-page.failed")
@@ -825,26 +825,26 @@ struct PluginWebPageStatus: View {
                     VStack(spacing: dp(10)) {
                         if canAsk {
                             Button(state.asking ? String(localized: "Asking…") : String(localized: "Ask Hermes to Restart"), action: restart)
-                                .hqEmptyActionButtonStyle(glass: true)
+                                .inkBotEmptyActionButtonStyle(glass: true)
                                 .disabled(state.asking)
                                 .accessibilityIdentifier("plugin-web-page.ask-restart")
                         }
-                        Button("Try Again", action: retry).hqBorderedButtonStyle()
+                        Button("Try Again", action: retry).inkBotBorderedButtonStyle()
                             .accessibilityIdentifier("plugin-web-page.retry")
                         if let note = state.askNote {
-                            Text(note).font(Font.hq(.footnote)).foregroundStyle(Color.hqRed).multilineTextAlignment(.center)
+                            Text(note).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed).multilineTextAlignment(.center)
                         }
                     }
                 }
                 .accessibilityIdentifier("plugin-web-page.restart")
             }
         }
-        .animation(HQMotion.swiftUI(.easeOut(duration: HQMotion.fade)), value: state.phase)
+        .animation(InkBotMotion.swiftUI(.easeOut(duration: InkBotMotion.fade)), value: state.phase)
     }
 
-    /// [design-study step 2] The one empty state (`HQEmptyStateView`).
+    /// [design-study step 2] The one empty state (`InkBotEmptyStateView`).
     private func message<Actions: View>(symbol: String, title: String, words: String, @ViewBuilder actions: @escaping () -> Actions) -> some View {
-        HQEmptyStateView(symbol: symbol, title: title, text: words, background: Color.hqGroupedPage, actions: actions)
+        InkBotEmptyStateView(symbol: symbol, title: title, text: words, background: Color.inkBotGroupedPage, actions: actions)
     }
 }
 

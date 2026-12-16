@@ -15,7 +15,7 @@ extension ActivityEndToEndTests {
             "subagent_id": "sa_compact", "goal": "Index the docs", "status": "running",
             "started_at": Date().timeIntervalSince1970 - 30, "model": "fixture-model",
             "depth": 0, "tool_count": 2, "last_tool": "read_file", "accepting_steer": true]]])
-        let app = launch(account, args: ["-HQDebugMotionProbe", "YES"])
+        let app = launch(account, args: ["-InkBotDebugMotionProbe", "YES"])
         openChat(app)
         let shelf = element(app, "chat.shelf")
         XCTAssertTrue(shelf.waitForExistence(timeout: 10), "the simultaneous activity state appears")

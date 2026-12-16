@@ -201,7 +201,7 @@ import SwiftUI
 
 extension View {
     /// [mac-ui-issues] A grouped list's cards with the Mac's group-box corners (`MacCardRounder`); nothing off the Mac.
-    @ViewBuilder func hqMacCardCorners() -> some View {
+    @ViewBuilder func inkBotMacCardCorners() -> some View {
         #if targetEnvironment(macCatalyst)
         background(MacCardProbe())
         #else

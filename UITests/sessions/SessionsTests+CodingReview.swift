@@ -322,7 +322,7 @@ extension SessionsTests {
         XCTAssertTrue(checks.waitForExistence(timeout: 15), "Checks")
         XCTAssertEqual(checks.label, "2 of 5 checks failing")
         // The card's own ask: this one chat, fresh, with detail.
-        let asks = writes("POST", "/api/plugins/hermes-hq-push/sessions/pr-status").filter { $0["detail"] as? Bool == true }
+        let asks = writes("POST", "/api/plugins/inkbot-bridge/sessions/pr-status").filter { $0["detail"] as? Bool == true }
         XCTAssertEqual(asks.count, 1, "one detail ask (\(asks))")
         XCTAssertEqual((asks.first?["sessions"] as? [[String: Any]])?.count, 1, "for one chat")
         XCTAssertEqual((asks.first?["sessions"] as? [[String: Any]])?.first?["id"] as? String, "s-garden")

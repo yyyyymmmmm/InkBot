@@ -65,9 +65,9 @@ nonisolated protocol LiveWordsListening: AnyObject, Sendable {
     static let readinessChanged = Notification.Name("hq.voice.liveWords.readiness")
 
     #if DEBUG
-    /// `-HQDebugLiveWords "<words>"`: every listening "hears" these words, a few a second (simulators have no engine).
+    /// `-InkBotDebugLiveWords "<words>"`: every listening "hears" these words, a few a second (simulators have no engine).
     static var debugScript: String?
-    /// `-HQDebugLiveWordsFile <wav>`: a memo's live words come from this recording instead of the microphone.
+    /// `-InkBotDebugLiveWordsFile <wav>`: a memo's live words come from this recording instead of the microphone.
     static var debugFile: URL?
     #endif
 
@@ -591,7 +591,7 @@ nonisolated final class LiveWordsMic: @unchecked Sendable {
     }
 
     #if DEBUG
-    /// `-HQDebugLiveWordsFile`: feeds a recording at its own pace (the Mac has no microphone to test with). Each tick
+    /// `-InkBotDebugLiveWordsFile`: feeds a recording at its own pace (the Mac has no microphone to test with). Each tick
     /// feeds what the clock says is due, so a late timer (a busy machine) catches up instead of slowing the speech.
     func start(file: URL, _ listener: any LiveWordsListening) -> Bool {
         guard let audio = try? AVAudioFile(forReading: file),

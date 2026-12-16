@@ -30,7 +30,7 @@ final class QuestionDictationView: UIView {
         super.init(frame: frame)
         accessibilityIdentifier = "question.dictation"
         heardView.isHidden = true
-        heardView.baseFont = HQFont.preferred(.body)
+        heardView.baseFont = InkBotFont.preferred(.body)
         heardView.onResize = { [weak self] in self?.onResize?() }
         addSubview(heardView)
         addSubview(row)
@@ -223,7 +223,7 @@ final class QuestionDictationView: UIView {
             if !shown {
                 shown = true
                 onChange(true)
-                HQAnnounce.layoutChanged(content.row)
+                InkBotAnnounce.layoutChanged(content.row)
             }
         } else {
             if shown {

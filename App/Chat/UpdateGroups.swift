@@ -447,7 +447,7 @@ nonisolated enum UpdateGroups {
     /// [quiet] This bot's own background work that finished ("Background task finished: npm test", "Helper finished: …").
     /// Its replies to these fold as a talk's do: a bot that runs its builds and tests in the background woke on each
     /// one and wrote you a bubble, stacking "still running", "that notice is for a run I already reported" and "gate
-    /// passed" down the chat between your messages (owner, 2026-11-18: "sessions on HQ are including a lot of internal
+    /// passed" down the chat between your messages (owner, 2026-11-18: "sessions on InkBot are including a lot of internal
     /// chatter"). Its first answer after your message and its last word before your next one keep their bubbles.
     static func isWorkFinished(_ row: ChatRow) -> Bool {
         guard case .backgroundResult(let b) = row.kind, b.helperRequestID == nil, b.group == nil,
@@ -972,7 +972,7 @@ nonisolated enum UpdateGroups {
     static let stepKindsShown = 3
 
     /// "2 reads", "3 commands, 1 read", "4 commands, 2 edits, 1 read, 3 more": the steps counted by kind, the kind
-    /// there is most of first (ties in the order they first ran). Steps HQ has no word for are "steps" when they are
+    /// there is most of first (ties in the order they first ran). Steps InkBot has no word for are "steps" when they are
     /// all there is and "more" after named kinds; so is every kind past the third. Empty for no steps. A step that
     /// never draws (`ChatRunSummary.isSilent`) isn't counted, as on the line's "5 steps".
     static func stepCounts(_ steps: [ToolCall]) -> String {

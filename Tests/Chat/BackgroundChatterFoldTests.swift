@@ -1,10 +1,10 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [quiet] A bot that runs its builds and tests in the background wakes on each one finishing and writes you a bubble:
 /// "UI gate passed, unit suite still running", "that notice is for a run I already reported". Between two of your
-/// messages they stacked down the chat (owner, 2026-11-18: "sessions on HQ are including a lot of internal chatter").
+/// messages they stacked down the chat (owner, 2026-11-18: "sessions on InkBot are including a lot of internal chatter").
 /// Its replies between two finished tasks fold into the run's line with the tasks; its first answer after your message
 /// and its last word before your next one keep their bubbles.
 @MainActor

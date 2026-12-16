@@ -27,7 +27,7 @@ public class RailToolsFitTests
         // Each glyph fits its target with room round it.
         Assert.True(SidebarSearch.RailGlassSize <= SidebarSearch.RailSide - 8);
 
-        var src = Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows");
+        var src = Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows");
         var tools = File.ReadAllText(Path.Combine(src, "Shell", "SidebarTools.cs"));
         Assert.Contains("FontSize = SidebarSearch.RailGlassSize", tools);
         Assert.Contains("FontSize = SidebarSearch.ComposeGlyphSize(rail: true)", tools);
@@ -43,7 +43,7 @@ public class RailToolsFitTests
     [Fact]
     public void ThePillStandsOverThePaneNotInTheRail()
     {
-        var src = Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows");
+        var src = Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows");
         var xaml = XDocument.Parse(File.ReadAllText(Path.Combine(src, "Pages", "ShellPage.xaml")));
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
         var host = xaml.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "PillHost");
@@ -85,7 +85,7 @@ public class RailToolsFitTests
         Assert.Contains("foot", UndoPillPlacement.Misplaced((400, 710, 300, 60), pane, rail, false));
         Assert.Contains("cut short", UndoPillPlacement.Misplaced((400, 700, 300, 60), pane, rail, true));
         Assert.Equal("the pill has no size", UndoPillPlacement.Misplaced((400, 700, 0, 0), pane, rail, false));
-        var walk = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows", "Services", "ProofWalks.ArchiveUndo.cs"));
+        var walk = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows", "Services", "ProofWalks.ArchiveUndo.cs"));
         Assert.Contains("if (PillPlacement(shell) is { } misplaced) throw new InvalidOperationException(misplaced);", walk);
     }
 
@@ -95,7 +95,7 @@ public class RailToolsFitTests
     {
         var root = RepoRoot();
         if (!Directory.Exists(Path.Combine(root, "App"))) return;
-        var pill = File.ReadAllText(Path.Combine(root, "App", "Kit", "HQToast.swift"));
+        var pill = File.ReadAllText(Path.Combine(root, "App", "Kit", "InkBotToast.swift"));
         foreach (var s in new[] { "let (host, view, paneBar) = target(in: host)",
                      "let messageBar = paneBar ?? chatOnShow(origin: origin, host: host)?.composer",
                      "lowerEdge = view.safeAreaLayoutGuide.bottomAnchor",

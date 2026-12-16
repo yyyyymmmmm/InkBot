@@ -38,8 +38,8 @@ public class ContentHostTabStopSourceTests
     public void EveryContentControlSaysWhetherItIsATabStop()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        var app = Path.Combine(dir, "src", "HermesHQ.Windows");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        var app = Path.Combine(dir, "src", "InkBot.Windows");
         var found = Directory.EnumerateFiles(app, "*.*", SearchOption.AllDirectories)
             .Where(p => p.EndsWith(".cs", StringComparison.Ordinal) || p.EndsWith(".xaml", StringComparison.Ordinal))
             .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))

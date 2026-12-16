@@ -20,7 +20,7 @@ final class ComposerPlaneIcon: UIView {
                 .rotationEffect(.degrees(Double(-4 * charge)))
                 .scaleEffect(1 - 0.1 * charge)
                 .offset(x: -1 - 3.4 * charge, y: 1 + 3.4 * charge)
-                .animation(reduced ? nil : HQMotion.swiftUI(spring), value: charge)
+                .animation(reduced ? nil : InkBotMotion.swiftUI(spring), value: charge)
         }
     }
 
@@ -40,14 +40,14 @@ final class ComposerPlaneIcon: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     func press(_ down: Bool) {
-        state.pressed = down && !HQMotion.reduced
+        state.pressed = down && !InkBotMotion.reduced
     }
 }
 
 private struct PlaneGlyph: View {
     var body: some View {
         Image(systemName: "paperplane.fill")
-            .font(Font.hq(.subheadline, weight: .semibold))
+            .font(Font.inkBot(.subheadline, weight: .semibold))
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
@@ -57,7 +57,7 @@ struct ComposerPlaneFlight: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     static func launch(from origin: CGPoint, in parent: UIViewController) {
-        guard !HQMotion.reduced, parent.traitCollection.userInterfaceIdiom == .phone else { return }
+        guard !InkBotMotion.reduced, parent.traitCollection.userInterfaceIdiom == .phone else { return }
         let host = UIHostingController(rootView: ComposerPlaneFlight())
         host.safeAreaRegions = []
         parent.addChild(host)
@@ -93,7 +93,7 @@ struct ComposerPlaneFlight: View {
         .task {
             await Task.yield()
             guard !Task.isCancelled, !reduced else { return }
-            HQMotion.withAnimation(.timingCurve(0.32, 0.04, 0.24, 1, duration: 0.72)) { flight = 1 }
+            InkBotMotion.withAnimation(.timingCurve(0.32, 0.04, 0.24, 1, duration: 0.72)) { flight = 1 }
         }
     }
 }

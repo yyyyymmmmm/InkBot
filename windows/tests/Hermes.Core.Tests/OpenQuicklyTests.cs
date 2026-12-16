@@ -204,16 +204,16 @@ public class OpenQuicklyTests
         Assert.Equal(493, OpenQuickly.PanelWidthIn(1400));
     }
 
-    /// Ctrl+K opens the panel (the Mac's ⌘K, KeyCommands.hqOpenQuickly), not the sidebar's field.
+    /// Ctrl+K opens the panel (the Mac's ⌘K, KeyCommands.inkBotOpenQuickly), not the sidebar's field.
     [Fact]
     public void CtrlKOpensThePanel()
     {
         var root = RepoRoot();
-        var shell = File.ReadAllText(Path.Combine(root, "windows", "src", "HermesHQ.Windows", "Pages", "ShellPage.xaml.cs"));
+        var shell = File.ReadAllText(Path.Combine(root, "windows", "src", "InkBot.Windows", "Pages", "ShellPage.xaml.cs"));
         Assert.Contains("AddShortcut(ShellKeys.OpenQuickly, ShowOpenQuickly);", shell);
         Assert.Contains("OpenQuicklyPanel.Show(", shell);
         Assert.Equal(new KeyChord("K", Ctrl: true), ShellKeys.OpenQuickly);
-        var panel = File.ReadAllText(Path.Combine(root, "windows", "src", "HermesHQ.Windows", "Features", "OpenQuickly", "OpenQuicklyPanel.cs"));
+        var panel = File.ReadAllText(Path.Combine(root, "windows", "src", "InkBot.Windows", "Features", "OpenQuickly", "OpenQuicklyPanel.cs"));
         foreach (var id in new[] { "\"openquickly\"", "\"openquickly.field\"", "\"openquickly.results\"", "\"openquickly.empty\"", "OpenQuickly.RowAutomationId(" })
             Assert.Contains(id, panel);
         foreach (var key in new[] { "VirtualKey.Up", "VirtualKey.Down", "VirtualKey.Enter", "VirtualKey.Escape" })

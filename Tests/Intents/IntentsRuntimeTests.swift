@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private let ivyKey = "ios-direct::ivy"
 private let defaultKey = "ios-direct::default"
@@ -778,8 +778,8 @@ private let defaultKey = "ios-direct::default"
         rig.host.isReady = false
         await rig.runtime.route("search", id: "", epoch: epoch)
         #expect(rig.host.messages == [IntentsText.notReady()] && rig.host.searches == 0)
-        #expect(IntentsText.notReady(app: "HQ")
-                == "HQ isn’t connected to the computer running Hermes yet. This shortcut runs if it connects in the next few seconds; if not, try again once it’s connected.")
+        #expect(IntentsText.notReady(app: "InkBot")
+                == "InkBot isn’t connected to the computer running Hermes yet. This shortcut runs if it connects in the next few seconds; if not, try again once it’s connected.")
     }
 
     // UX study #264: held after the notice, the shortcut runs once the tabs come up within the cap.
@@ -860,7 +860,7 @@ private let defaultKey = "ios-direct::default"
         for _ in 0..<1000 where !rig.runtime.busy { await Task.yield() }   // a busy machine can take more than one turn to start it
         await rig.runtime.route("search", id: "", epoch: epoch)
         #expect(rig.host.searches == 0, "it did not run beside the delivery")
-        #expect(rig.host.notices.last == .shortcut("HQ was busy. Try again.".replacingOccurrences(of: "HQ", with: IntentsText.app)))
+        #expect(rig.host.notices.last == .shortcut("InkBot was busy. Try again.".replacingOccurrences(of: "InkBot", with: IntentsText.app)))
         await delivery
     }
 }

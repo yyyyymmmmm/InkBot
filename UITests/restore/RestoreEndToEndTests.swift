@@ -87,9 +87,9 @@ final class RestoreEndToEndTests: XCTestCase {
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 5), "reopened")
         goHome()
         app.terminate()
-        // This launch reopens the chat and then crashes (`-HQCrashTest`: an exception 6 s in) with it on screen.
+        // This launch reopens the chat and then crashes (`-InkBotCrashTest`: an exception 6 s in) with it on screen.
         crashExpected = true
-        launch(reset: false, arguments: ["-HQCrashTest", "-HQCrashTestDelay", "6"], waitForTabs: false)
+        launch(reset: false, arguments: ["-InkBotCrashTest", "-InkBotCrashTestDelay", "6"], waitForTabs: false)
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 5), "reopened before the crash")
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 15), "the crash ended the app")
         launch(reset: false)
@@ -137,7 +137,7 @@ final class RestoreEndToEndTests: XCTestCase {
 
     @MainActor private func launch(reset: Bool, arguments: [String] = [], waitForTabs: Bool = true) {
         let app = XCUIApplication()
-        app.launchArguments = (reset ? ["-HQDebugResetAccounts", "YES"] : []) + arguments
+        app.launchArguments = (reset ? ["-InkBotDebugResetAccounts", "YES"] : []) + arguments
         app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username,
                                  "HQN_SIGNIN_PASSWORD": account.password]
         app.launch()

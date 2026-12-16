@@ -10,7 +10,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     static let environment = ProcessInfo.processInfo.environment
     static var dark: Bool { environment["HQN_SHOTS_DARK"] == "1" }
-    static var scheme: String { environment["HQN_UI_SCHEME"] ?? "hermeshq-native" }
+    static var scheme: String { environment["HQN_UI_SCHEME"] ?? "inkbot" }
     static var shotsFolder: String? { environment["HQN_SHOTS"].flatMap { $0.isEmpty ? nil : $0 } }
 
     override func setUpWithError() throws {
@@ -22,7 +22,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testWebLoginFieldsStayVisible() throws {
         try a.control("/__onboarding/status", ["auth_providers": ["basic", "nous"], "auth_flows": ["cookie", "native_pkce"]])
-        launch(["-HQDebugSignInWebFields", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        launch(["-InkBotDebugSignInWebFields", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
         tap("onboarding.welcome.start")
         let address = app.textFields["sign-in-address"]
         XCTAssertTrue(address.waitForExistence(timeout: 8))
@@ -179,7 +179,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO03_WhereAndInstallLink() throws {
         let out = guideOut()
-        launch(["-HQDebugGuideOut", out, "-HQDebugGuideFail", "open"])
+        launch(["-InkBotDebugGuideOut", out, "-InkBotDebugGuideFail", "open"])
         start(); tap("onboarding.hermes.myself")
         XCTAssertEqual(heading("onboarding.where").label, "Which computer runs Hermes?")
         XCTAssertEqual(app.navigationBars.staticTexts.firstMatch.label, "Set it up yourself", "the small title on the bar row")
@@ -222,7 +222,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO04_LetHermesCopyAndShare() throws {
         let out = guideOut()
-        launch(["-HQDebugGuideOut", out])
+        launch(["-InkBotDebugGuideOut", out])
         start()
         XCTAssertTrue(heading("onboarding.hermes").waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any)["onboarding.hermes.status"].exists, "no line before a tap")
@@ -233,7 +233,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         XCTAssertEqual(status.label, "Copied. Paste it into your chat with Hermes.")
         let copied = read(out, "copy.txt") ?? ""
         XCTAssertTrue(copied.hasPrefix("Please connect this computer to InkBot, the iPhone app for Hermes"), copied)
-        XCTAssertTrue(copied.contains("curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh -s -- --agent"))
+        XCTAssertTrue(copied.contains("no public one-command setup source"))
         XCTAssertTrue(copied.contains("my phone doesn't need Tailscale"))
         shot("04-hermes-copied")
 
@@ -269,11 +269,11 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO05_MacGuide() throws {
         let out = guideOut()
-        launch(["-HQDebugGuideOut", out])
+        launch(["-InkBotDebugGuideOut", out])
         start(); tap("onboarding.hermes.myself"); tap("onboarding.where.mac")
         XCTAssertEqual(heading("onboarding.mac-1").label, "Get the setup command onto your Mac.")
         XCTAssertEqual(app.navigationBars.staticTexts.firstMatch.label, "Step 1 of 3")
-        let command = "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh"
+        let command = "One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead."
         XCTAssertEqual(app.staticTexts["onboarding.mac-1.command"].label, command)
         XCTAssertEqual(app.buttons["onboarding.mac-1.share"].label, "Send to Your Mac…")
         shot("05-mac-1")
@@ -314,7 +314,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO06_LinuxGuide() throws {
         let out = guideOut()
-        launch(["-HQDebugGuideOut", out])
+        launch(["-InkBotDebugGuideOut", out])
         start(); tap("onboarding.hermes.myself"); tap("onboarding.where.linux")
         XCTAssertEqual(heading("onboarding.linux-1").label, "Get the setup command onto that computer.")
         XCTAssertEqual(app.buttons["onboarding.linux-1.share"].label, "Send…")
@@ -322,7 +322,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         tap("onboarding.linux-1.copy")
         XCTAssertTrue(app.staticTexts["onboarding.linux-1.status"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["onboarding.linux-1.status"].label, "Copied. Paste it into the terminal on that computer, or your SSH session to it.")
-        XCTAssertEqual(read(out, "copy.txt"), "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh")
+        XCTAssertEqual(read(out, "copy.txt"), "One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead.")
         tap("onboarding.linux-1.next")
         XCTAssertTrue(heading("onboarding.linux-2").waitForExistence(timeout: 5))
         XCTAssertFalse(text(containing: "your Mac").exists, "no Mac words on the Linux path")
@@ -345,7 +345,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO07_WindowsAndManual() throws {
         let out = guideOut()
-        launch(["-HQDebugGuideOut", out])
+        launch(["-InkBotDebugGuideOut", out])
         start(); tap("onboarding.hermes.myself"); tap("onboarding.where.windows")
         XCTAssertEqual(heading("onboarding.other-1").label, "Install Tailscale on both.")
         XCTAssertEqual(app.navigationBars.staticTexts.firstMatch.label, "Step 1 of 2")
@@ -398,7 +398,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO08_FailureLines() throws {
         let out = guideOut()
-        launch(["-HQDebugGuideOut", out, "-HQDebugGuideFail", "copy,share,open"])
+        launch(["-InkBotDebugGuideOut", out, "-InkBotDebugGuideFail", "copy,share,open"])
         start()
         tap("onboarding.hermes.copy")
         let status = app.staticTexts["onboarding.hermes.status"]
@@ -605,7 +605,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         // A relaunch with the saved sign-in goes straight to the app: the screen belongs to a typed sign-in only.
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugWelcome", "YES", "-HQDebugNoDrag", "YES"] + appearance
+        app.launchArguments = ["-InkBotDebugWelcome", "YES", "-InkBotDebugNoDrag", "YES"] + appearance
         app.launch()
         XCTAssertTrue(botsShow(), "a saved sign-in is never held at the Update screen")
         XCTAssertFalse(app.staticTexts["update-hermes.title"].exists)
@@ -709,7 +709,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         app.terminate()
 
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugCorruptSignIn", "YES", "-HQDebugNoDrag", "YES"] + appearance
+        app.launchArguments = ["-InkBotDebugCorruptSignIn", "YES", "-InkBotDebugNoDrag", "YES"] + appearance
         app.launch()
         // After the merge this is the offline screen (spec D27): the same words, its own retry line and buttons.
         let title = el("offline.title")
@@ -771,7 +771,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         // The next launch reads the new sign-in: the problem is gone for good.
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearance
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearance
         app.launch()
         XCTAssertTrue(botsShow())
     }
@@ -881,7 +881,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO26_TailnetOnlyChoice() throws {
         let out = guideOut()
-        launch(["-HQDebugGuideOut", out])
+        launch(["-InkBotDebugGuideOut", out])
         start()
         let toggle = app.switches["onboarding.hermes.tailnet"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
@@ -899,13 +899,13 @@ final class OnboardingEndToEndTests: XCTestCase {
         tap("onboarding.hermes.copy")
         XCTAssertTrue(app.staticTexts["onboarding.hermes.status"].waitForExistence(timeout: 5))
         let copied = read(out, "copy.txt") ?? ""
-        XCTAssertTrue(copied.contains("connect.sh | sh -s -- --agent --private"), copied)
+        XCTAssertTrue(copied.contains("no public one-command setup source"), copied)
         XCTAssertFalse(copied.contains("doesn't need Tailscale"), copied)
 
         // The choice carries to the Mac guide: the private command, and the phone's Tailscale asked for.
         tap("onboarding.hermes.myself"); tap("onboarding.where.mac")
         XCTAssertEqual(app.switches["onboarding.mac-1.tailnet"].value as? String, "1", "still on")
-        let command = "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh -s -- --private"
+        let command = "One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead."
         XCTAssertEqual(app.staticTexts["onboarding.mac-1.command"].label, command)
         shot("26-mac-1-tailnet")
         tap("onboarding.mac-1.copy")
@@ -922,7 +922,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         back(); back()
         reveal(app.switches["onboarding.mac-1.tailnet"])
         app.switches["onboarding.mac-1.tailnet"].tap()
-        XCTAssertTrue(waitUntil(timeout: 5) { self.app.staticTexts["onboarding.mac-1.command"].label == "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh" })
+        XCTAssertTrue(waitUntil(timeout: 5) { self.app.staticTexts["onboarding.mac-1.command"].label == "One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead." })
         assertNothingForbidden()
     }
 
@@ -939,11 +939,11 @@ final class OnboardingEndToEndTests: XCTestCase {
         shot("26b-xxxl-hermes-toggle-on")
     }
 
-    // MARK: - O17 a returning start (no -HQDebugWelcome)
+    // MARK: - O17 a returning start (no -InkBotDebugWelcome)
 
     @MainActor func testO17_ReturningStartsOnForm() throws {
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugNoDrag", "YES"] + appearance
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugNoDrag", "YES"] + appearance
         app.launch()
         XCTAssertTrue(app.textFields["sign-in-address"].waitForExistence(timeout: 15), "plain launch: the form, as every other suite expects")
         XCTAssertTrue(app.buttons["sign-in-help"].exists)
@@ -958,7 +958,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         try a.control("/__settings/reset", [:])
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugWelcome", "YES", "-HQDebugNoDrag", "YES"] + appearance
+        app.launchArguments = ["-InkBotDebugWelcome", "YES", "-InkBotDebugNoDrag", "YES"] + appearance
         app.launch()
         XCTAssertTrue(botsShow(timeout: 20) || app.textFields["sign-in-address"].waitForExistence(timeout: 5), "never the welcome again")
         XCTAssertFalse(app.buttons["onboarding.welcome.start"].exists)
@@ -1002,7 +1002,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
         // The saved sign-in cannot be opened: the offline screen, which offers another gateway.
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugRestoreFailure", "keychain-unavailable", "-HQDebugNoDrag", "YES"] + appearance
+        app.launchArguments = ["-InkBotDebugRestoreFailure", "keychain-unavailable", "-InkBotDebugNoDrag", "YES"] + appearance
         app.launch()
         XCTAssertTrue(el("offline.title").waitForExistence(timeout: 15))
         XCTAssertEqual(el("offline.title").label, "Can’t Open Your Saved Sign-In")
@@ -1127,7 +1127,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         app.terminate()
         try a.control("/__onboarding/lists", ["delay_ms": 0])
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearance
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearance
         app.launch()
         XCTAssertTrue(botsShow(timeout: 40), "signed in at the next launch")
         XCTAssertFalse(app.textFields["sign-in-address"].exists)
@@ -1196,7 +1196,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO22_StorageFailureAfterSignIn() throws {
         let sentence = "couldn’t switch this iPhone’s saved app data"
-        launch(["-HQDebugStorageFailure", "YES"])
+        launch(["-InkBotDebugStorageFailure", "YES"])
         tap("onboarding.welcome.address")
         signIn(a)
         XCTAssertTrue(waitUntil(timeout: 20) { self.el("launch.caption").exists && self.el("launch.caption").label.contains(sentence) },
@@ -1211,7 +1211,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
         // From the Update screen's Continue Anyway the same.
         try a.control("/__onboarding/status", ["release_date": "2026.9.20", "version": "0.13.0"])
-        launch(["-HQDebugStorageFailure", "YES"])
+        launch(["-InkBotDebugStorageFailure", "YES"])
         tap("onboarding.welcome.address")
         signIn(a)
         XCTAssertTrue(app.staticTexts["update-hermes.title"].waitForExistence(timeout: 20))
@@ -1225,7 +1225,7 @@ final class OnboardingEndToEndTests: XCTestCase {
     // MARK: - O23 Reduce Motion, Increase Contrast, Bold Text, and a Desktop Look skin (STRESS 40, 42; spec I5, I6)
 
     @MainActor func testO23_AccessibilityAndSkinLooks() throws {
-        launch(["-HQA11yReduceMotion", "YES", "-HQA11yContrast", "YES", "-HQA11yBoldText", "YES"])
+        launch(["-InkBotA11yReduceMotion", "YES", "-InkBotA11yContrast", "YES", "-InkBotA11yBoldText", "YES"])
         XCTAssertTrue(app.buttons["onboarding.welcome.start"].waitForExistence(timeout: 15))
         shot("23-a11y-welcome")
         start(); tap("onboarding.hermes.myself"); tap("onboarding.where.mac")
@@ -1252,7 +1252,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
         // A Desktop Look skin: the welcome, the guide and the form take its colours and typeface like the rest of the app.
         try a.control("/__onboarding/reset", [:])
-        launch(["-HQDebugSkin", "midnight", "-HQDebugDesktopLook", "YES"])
+        launch(["-InkBotDebugSkin", "midnight", "-InkBotDebugDesktopLook", "YES"])
         XCTAssertTrue(app.buttons["onboarding.welcome.start"].waitForExistence(timeout: 15))
         shot("23-skin-welcome")
         start(); tap("onboarding.hermes.myself"); tap("onboarding.where.mac"); tap("onboarding.mac-1.next")
@@ -1275,7 +1275,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         XCTAssertTrue(botsShow(), "signed in to the first gateway")
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugCorruptSignIn", "YES", "-HQDebugNoDrag", "YES"] + appearance
+        app.launchArguments = ["-InkBotDebugCorruptSignIn", "YES", "-InkBotDebugNoDrag", "YES"] + appearance
         app.launch()
         XCTAssertTrue(el("offline.title").waitForExistence(timeout: 15), "the offline screen for the unreadable sign-in")
         XCTAssertEqual(el("offline.title").label, "Can’t Read Your Saved Sign-In")
@@ -1411,7 +1411,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func launch(_ arguments: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugWelcome", "YES", "-HQDebugNoDrag", "YES"] + appearance + arguments
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugWelcome", "YES", "-InkBotDebugNoDrag", "YES"] + appearance + arguments
         app.launch()
     }
 
@@ -1595,7 +1595,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     func state() -> [String: Any] { (try? a.control("/__onboarding/state")) ?? [:] }
 
-    /// A fresh folder the app writes what Copy, Send… and links handed over (`-HQDebugGuideOut`).
+    /// A fresh folder the app writes what Copy, Send… and links handed over (`-InkBotDebugGuideOut`).
     func guideOut() -> String {
         let base = Self.shotsFolder ?? NSTemporaryDirectory()
         let folder = (base as NSString).appendingPathComponent("guide-out/\(name.replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression))")

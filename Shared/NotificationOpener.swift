@@ -98,10 +98,9 @@ nonisolated enum NotificationOpener {
     }
 
     /// An alert that couldn't be opened says only "New notification", so it offers no Approve and carries no untrusted
-    /// `dispatch` or seal proof. A plugin from before the rename (dispatch-push) seals under the old name: its
-    /// placeholder says "InkBot" too.
+    /// `dispatch` or seal proof. Its placeholder says "InkBot".
     static func unopened(_ content: UNNotificationContent) -> UNNotificationContent {
-        let renamed = content.title == "Dispatch" || content.title == "HQ" || content.title == "Hermes HQ"
+        let renamed = content.title == "Dispatch" || content.title == "InkBot" || content.title == "InkBot"
         let hasExtra = content.userInfo["dispatch"] != nil || content.userInfo[PushSeal.openedProofKey] != nil
         let isPlaceholder = content.body == "New notification"
         guard renamed || isPlaceholder || !content.categoryIdentifier.isEmpty || hasExtra,

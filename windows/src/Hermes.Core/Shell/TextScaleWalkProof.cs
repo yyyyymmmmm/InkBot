@@ -15,7 +15,7 @@ public sealed record CutText(string Area, string Key, bool Wraps, int MaxLines, 
 /// [WIN-60] Larger text on Windows, judged against the Mac. The Mac follows the system's text size (Dynamic Type,
 /// `adjustsFontForContentSizeCategory`, `preferredContentSizeCategory`); WinUI follows Settings › Accessibility › Text
 /// size (UISettings.TextScaleFactor) in every TextBlock and TextBox unless IsTextScaleFactorEnabled is turned off (the
-/// source test TextScaleWalkTests.NoTextTurnsWindowsTextScalingOff keeps it on). The "text-scale" walk (HermesHQ.Windows
+/// source test TextScaleWalkTests.NoTextTurnsWindowsTextScalingOff keeps it on). The "text-scale" walk (InkBot.Windows
 /// Services/ProofWalks.TextScale.cs) runs with TextScaleFactor=150 set on the CI runner, opens Chats, Tasks and Settings
 /// and judges every TextBlock cut short by these rules: one-line words cut short where the Mac cuts them too pass;
 /// running words cut short (a fixed size clipping them) fail, as the Mac wraps them whole.
@@ -67,7 +67,7 @@ public static class TextScaleWalkProof
             "App/Pages/Tasks/TaskRowViews.swift `.lineLimit(large ? nil : 1)`"),
         // Settings: a row's title and note wrap; a value beside its button is one line, cut in the middle.
         new(Settings, true, false, "a setting's title or note",
-            "App/Settings/Config/SettingsComponents.swift `Text(title).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)`"),
+            "App/Settings/Config/SettingsComponents.swift `Text(title).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)`"),
         new(Settings, false, true, "a setting's value, a gateway's host",
             "App/Settings/Config/MacForm.swift `.lineLimit(1)` `.truncationMode(.middle)`"),
     ];
@@ -111,7 +111,7 @@ public static class TextScaleWalkProof
 /// App/Chat/Cells/ChatCells.swift: its bubbles' tint is taken to a 7:1 ratio); Windows' counterpart is a contrast theme
 /// (Settings › Accessibility › Contrast themes), under which WinUI draws its own controls in the theme's eight colours from
 /// the "HighContrast" theme dictionary. The app's own brushes (ThemeService's "HQ…Brush" keys) must be in that dictionary
-/// too, each one of those colours, and no text may keep a colour of its own. The "high-contrast" walk (HermesHQ.Windows
+/// too, each one of those colours, and no text may keep a colour of its own. The "high-contrast" walk (InkBot.Windows
 /// Services/ProofWalks.TextScale.cs) checks both on Chats, Tasks and Settings while the CI runner has a contrast theme on.
 public static class HighContrastWalkProof
 {
@@ -125,27 +125,27 @@ public static class HighContrastWalkProof
     /// as WinUI's own SystemFillColorCritical/Success/Caution are.
     public static readonly (string Key, string Element)[] Palette =
     [
-        ("HQPageBrush", "Window"), ("HQSidebarBrush", "Window"), ("HQSidebarPanelBrush", "Window"), ("HQGroupedBrush", "Window"), ("HQCardBrush", "Window"),
-        ("HQSoftCardBrush", "Window"), ("HQListSoftCardBrush", "Window"), ("HQSoftCardStrokeBrush", "WindowText"), ("HQListSoftCardStrokeBrush", "Window"),
-        ("HQLabelBrush", "WindowText"), ("HQReplyTextBrush", "WindowText"), ("HQLabel2Brush", "WindowText"), ("HQLabel3Brush", "WindowText"),
-        ("HQTintBrush", "Highlight"), ("HQTintTextBrush", "Hotlight"), ("HQOnTintBrush", "HighlightText"),
-        ("HQSeparatorBrush", "WindowText"), ("HQChosenRowBrush", "Highlight"), ("HQPressedBrush", "Highlight"),
-        ("HQSettingsPaneLineBrush", "WindowText"), ("HQSettingsMarkBrush", "Highlight"), ("HQSettingsFieldBrush", "Window"),
+        ("InkBotPageBrush", "Window"), ("InkBotSidebarBrush", "Window"), ("InkBotSidebarPanelBrush", "Window"), ("InkBotGroupedBrush", "Window"), ("InkBotCardBrush", "Window"),
+        ("InkBotSoftCardBrush", "Window"), ("InkBotListSoftCardBrush", "Window"), ("InkBotSoftCardStrokeBrush", "WindowText"), ("InkBotListSoftCardStrokeBrush", "Window"),
+        ("InkBotLabelBrush", "WindowText"), ("InkBotReplyTextBrush", "WindowText"), ("InkBotLabel2Brush", "WindowText"), ("InkBotLabel3Brush", "WindowText"),
+        ("InkBotTintBrush", "Highlight"), ("InkBotTintTextBrush", "Hotlight"), ("InkBotOnTintBrush", "HighlightText"),
+        ("InkBotSeparatorBrush", "WindowText"), ("InkBotChosenRowBrush", "Highlight"), ("InkBotPressedBrush", "Highlight"),
+        ("InkBotSettingsPaneLineBrush", "WindowText"), ("InkBotSettingsMarkBrush", "Highlight"), ("InkBotSettingsFieldBrush", "Window"),
         // [WIN-CONTRAST-BUBBLE] Your bubble is the Mac's tint under white words: the theme's Highlight pair
         // (Hermes.Core.Settings.ContrastTheme, UserBubble), its edge the fill.
-        ("HQBotBubbleBrush", "Window"),
-        ("HQReplyFillBrush", ContrastTheme.For(ContrastTheme.Surface.Window).Fill),
-        ("HQReplyEdgeBrush", ContrastTheme.For(ContrastTheme.Surface.Window).Edge),
-        ("HQPromptCardBrush", ContrastTheme.For(ContrastTheme.Surface.Window).Fill),
-        ("HQPromptEdgeBrush", ContrastTheme.For(ContrastTheme.Surface.Window).Edge),
-        ("HQMeBubbleBrush", ContrastTheme.For(ContrastTheme.Surface.UserBubble).Fill),
-        ("HQMeTextBrush", ContrastTheme.For(ContrastTheme.Surface.UserBubble).Ink),
-        ("HQMeTimeBrush", ContrastTheme.For(ContrastTheme.Surface.UserBubble).Ink),
-        ("HQMeBorderBrush", ContrastTheme.For(ContrastTheme.Surface.UserBubble).Edge),
-        ("HQCodeFillBrush", "Window"), ("HQCodeTextBrush", "WindowText"), ("HQEditorBrush", "Window"),
-        ("HQWhisperLineBrush", "WindowText"), ("HQFrostedBarBrush", "Window"),
-        ("HQGlassVeilBrush", "Window"), ("HQGlassCanvasSurfaceBrush", "Window"), ("HQGlassCanvasBorderBrush", "WindowText"),
-        ("HQRedBrush", "WindowText"), ("HQGreenBrush", "WindowText"), ("HQOrangeBrush", "WindowText"),
+        ("InkBotBotBubbleBrush", "Window"),
+        ("InkBotReplyFillBrush", ContrastTheme.For(ContrastTheme.Surface.Window).Fill),
+        ("InkBotReplyEdgeBrush", ContrastTheme.For(ContrastTheme.Surface.Window).Edge),
+        ("InkBotPromptCardBrush", ContrastTheme.For(ContrastTheme.Surface.Window).Fill),
+        ("InkBotPromptEdgeBrush", ContrastTheme.For(ContrastTheme.Surface.Window).Edge),
+        ("InkBotMeBubbleBrush", ContrastTheme.For(ContrastTheme.Surface.UserBubble).Fill),
+        ("InkBotMeTextBrush", ContrastTheme.For(ContrastTheme.Surface.UserBubble).Ink),
+        ("InkBotMeTimeBrush", ContrastTheme.For(ContrastTheme.Surface.UserBubble).Ink),
+        ("InkBotMeBorderBrush", ContrastTheme.For(ContrastTheme.Surface.UserBubble).Edge),
+        ("InkBotCodeFillBrush", "Window"), ("InkBotCodeTextBrush", "WindowText"), ("InkBotEditorBrush", "Window"),
+        ("HQWhisperLineBrush", "WindowText"), ("InkBotFrostedBarBrush", "Window"),
+        ("InkBotGlassVeilBrush", "Window"), ("InkBotGlassCanvasSurfaceBrush", "Window"), ("InkBotGlassCanvasBorderBrush", "WindowText"),
+        ("InkBotRedBrush", "WindowText"), ("InkBotGreenBrush", "WindowText"), ("InkBotOrangeBrush", "WindowText"),
     ];
 
     /// The contrast colour (a UIElementType name) the brush `key` takes, or null for a key with none.

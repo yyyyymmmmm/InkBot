@@ -31,7 +31,7 @@ final class ComposerApprovalUITests: XCTestCase {
 
     @MainActor func test1_JumpToApprovalLandsRunAndRejectAboveTheComposer() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES"]
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES"]
         app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username, "HQN_SIGNIN_PASSWORD": account.password]
         app.launch()
         self.app = app

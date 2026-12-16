@@ -10,9 +10,9 @@ enum BackupResetPage {
         let page = SettingsPageController(title: title, BackupResetPageView(model: model, actions: actions))
         page.view.accessibilityIdentifier = "settings.backup-reset-page"
         #if targetEnvironment(macCatalyst)
-        page.view.backgroundColor = HQPalette.paneGroupedPage
+        page.view.backgroundColor = InkBotPalette.paneGroupedPage
         #else
-        page.view.backgroundColor = HQPalette.page
+        page.view.backgroundColor = InkBotPalette.page
         #endif
         return page
     }
@@ -26,7 +26,7 @@ struct BackupResetPageView: View {
         List { Group {
             Section { SettingsToolLink(id: "import-sessions", router: actions.router) }
             BackupResetSection(model: model, actions: actions)
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .accessibilityIdentifier("settings.backup-reset-list")
     }
@@ -56,7 +56,7 @@ struct BackupResetSection: View {
                     VStack(alignment: .leading, spacing: dp(8)) { fileButtons; resetButton }.fixedSize()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .hqMacBordered()
+                .inkBotMacBordered()
             } else {
                 Button("Export Settings…") { actions.export() }
                     .accessibilityIdentifier("settings.export")
@@ -68,11 +68,11 @@ struct BackupResetSection: View {
                     .accessibilityIdentifier("settings.reset")
             }
         } header: {
-            if let headerTitle { HQSectionLabel { Text(headerTitle) } }
-        } footer: { HQSectionFooter {
+            if let headerTitle { InkBotSectionLabel { Text(headerTitle) } }
+        } footer: { InkBotSectionFooter {
             VStack(alignment: .leading, spacing: dp(6)) {
                 if let status = model.fileStatus {
-                    Text(status).foregroundStyle(Color.hqLabel).accessibilityIdentifier("settings.file-status")
+                    Text(status).foregroundStyle(Color.inkBotLabel).accessibilityIdentifier("settings.file-status")
                 }
                 Text("Exported files leave out keys, tokens and passwords.")
             }

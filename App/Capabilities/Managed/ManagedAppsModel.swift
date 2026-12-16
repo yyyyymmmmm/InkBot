@@ -316,7 +316,7 @@ final class ManagedAppsModel {
             if target.state != .initiated, target.state != .pending, browserFor == slug { closeBrowser() }
             if target.state == .connected, before?.target(slug)?.state != .connected {
                 Haptics.play(.success)
-                HQAnnounce.say(String(localized: "\(app(slug)?.name ?? ManagedWire.title(slug)) connected"))
+                InkBotAnnounce.say(String(localized: "\(app(slug)?.name ?? ManagedWire.title(slug)) connected"))
             }
         }
         if next.settled, before?.settled != true { Task { await reloadAccountsAndList() } }

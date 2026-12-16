@@ -7,9 +7,9 @@ import XCTest
 extension PagesTests {
     @MainActor func testTasks_HardeningShowcase() throws {
         // 1. Open a task and edit its title inline by tapping the title.
-        app = launchSignedIn(Self.look + ["-HQDebugUndoSeconds", "30",
-                                          "-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                                          "-HQPagesOpenTask", "Pick up dry cleaning"])
+        app = launchSignedIn(Self.look + ["-InkBotDebugUndoSeconds", "30",
+                                          "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                                          "-InkBotPagesOpenTask", "Pick up dry cleaning"])
         let title = app.staticTexts["task.title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 20), "task sheet opens with title")
         RunLoop.current.run(until: Date().addingTimeInterval(0.8))

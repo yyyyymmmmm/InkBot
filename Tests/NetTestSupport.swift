@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Stand-in gateways started by hand (docs/spec/05-fixtures-release.md Part A) and their credentials files, found
 /// under this worktree's build/fixtures/ (0700 folder, 0600 files). Tests that need one skip when its port is closed.
@@ -70,7 +70,7 @@ nonisolated enum Fixtures {
     }
 
     static func testVault(_ name: String) -> AccountVault {
-        AccountVault(service: "ai.hermes.hqnative.gateway.tests.\(name)", signedOutKey: "hqnative.tests.\(name).signedOut")
+        AccountVault(service: "com.inkbot.app.gateway.tests.\(name)", signedOutKey: "inkbot.tests.\(name).signedOut")
     }
 }
 

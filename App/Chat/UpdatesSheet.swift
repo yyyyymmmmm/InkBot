@@ -7,7 +7,7 @@ final class HelperStatusSheetViewController: UIViewController {
     var onLayout: (() -> Void)?
     private(set) var isVisible = false
     private let scroll = UIScrollView()
-    private let reportsButton = UIButton(type: .system).hqPad()
+    private let reportsButton = UIButton(type: .system).inkBotPad()
     private let reports: UpdatesSheetViewController
     private var timer: Timer?
     private var lastWidth: CGFloat = 0
@@ -21,13 +21,13 @@ final class HelperStatusSheetViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         scroll.alwaysBounceVertical = true
         scroll.translatesAutoresizingMaskIntoConstraints = false
         body.translatesAutoresizingMaskIntoConstraints = false
         body.accessibilityIdentifier = "chat.helpers.details"
         reportsButton.setTitle(String(localized: "Reports & Steps"), for: .normal)
-        reportsButton.titleLabel?.font = HQFont.preferred(.body)
+        reportsButton.titleLabel?.font = InkBotFont.preferred(.body)
         reportsButton.titleLabel?.adjustsFontForContentSizeCategory = true
         reportsButton.contentHorizontalAlignment = .leading
         reportsButton.accessibilityIdentifier = "chat.helpers.reports"
@@ -149,7 +149,7 @@ final class UpdatesSheetViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = HQPalette.sheetPage
+        tableView.backgroundColor = InkBotPalette.sheetPage
         tableView.register(UpdateCardCell.self, forCellReuseIdentifier: "member")
         tableView.accessibilityIdentifier = "updates.list"
         tableView.separatorStyle = .none
@@ -178,7 +178,7 @@ final class UpdatesSheetViewController: UITableViewController {
         // A reader at the end follows what arrives; one reading further up keeps their place.
         if grew, atEnd, !next.members.isEmpty {
             tableView.layoutIfNeeded()
-            tableView.scrollToRow(at: IndexPath(row: next.members.count - 1, section: 0), at: .bottom, animated: !HQMotion.reduced)
+            tableView.scrollToRow(at: IndexPath(row: next.members.count - 1, section: 0), at: .bottom, animated: !InkBotMotion.reduced)
         }
     }
 
@@ -228,7 +228,7 @@ final class UpdatesSheetViewController: UITableViewController {
     private func fitSheet(animated: Bool = true) {
         guard let navigation = navigationController, navigation.viewControllers.first === self,
               let sheet = navigation.sheetPresentationController, navigation.modalPresentationStyle == .pageSheet,
-              !HQAccessibility.current.isAccessibilitySize else { return }
+              !InkBotAccessibility.current.isAccessibilitySize else { return }
         tableView.layoutIfNeeded()
         // A detent's height leaves out the bottom safe area; the list starts under the sheet's bar.
         let needed = ceil(tableView.contentSize.height + tableView.adjustedContentInset.top + dp(4))
@@ -274,7 +274,7 @@ final class UpdatesSheetViewController: UITableViewController {
         if whole.contains(id) { whole.remove(id) } else { whole.insert(id) }
         guard let row = opened.members.firstIndex(where: { $0.id == id }) else { return }
         let path = IndexPath(row: row, section: 0)
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             UIView.performWithoutAnimation { tableView.reloadRows(at: [path], with: .none) }
         } else {
             tableView.reloadRows(at: [path], with: .fade)
@@ -330,7 +330,7 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
     private let words = TextDrawView()
     private let wordsClip = UIView()
     private let fade = CAGradientLayer()
-    private let more = UIButton(type: .system).hqPad()
+    private let more = UIButton(type: .system).inkBotPad()
     private let rows = UIStackView()
     private let column = UIStackView()
     private var columnBottom: NSLayoutConstraint!
@@ -340,7 +340,7 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
     private var clamped = false
     private weak var linkTap: UITapGestureRecognizer?
 
-    private static var badgeSide: CGFloat { HQFont.symbolSize(30, like: .body, cap: 44) }
+    private static var badgeSide: CGFloat { InkBotFont.symbolSize(30, like: .body, cap: 44) }
     private static let cardPadding: CGFloat = MacIdiom.pt(12)
     private static let cardGap: CGFloat = MacIdiom.pt(6)
     private static let badgeGap: CGFloat = MacIdiom.pt(10)
@@ -368,14 +368,14 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
         wash.alpha = 0
         wash.layer.cornerCurve = .continuous
 
-        titleLabel.font = HQFont.style(.subheadline, weight: .semibold)
+        titleLabel.font = InkBotFont.style(.subheadline, weight: .semibold)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = ChatPalette.label
         titleLabel.numberOfLines = 0
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        timeLabel.font = HQFont.digits(13, like: .footnote)
+        timeLabel.font = InkBotFont.digits(13, like: .footnote)
         timeLabel.adjustsFontForContentSizeCategory = true
-        timeLabel.textColor = HQPalette.cardNote
+        timeLabel.textColor = InkBotPalette.cardNote
         timeLabel.setContentHuggingPriority(.required, for: .horizontal)
         timeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         let headRow = UIStackView(arrangedSubviews: [titleLabel, timeLabel])
@@ -534,7 +534,7 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
             more.isHidden = !long
             var config = more.configuration
             config?.attributedTitle = AttributedString(whole ? String(localized: "Show Less") : String(localized: "Show More"), attributes: AttributeContainer([
-                .font: HQFont.style(.footnote, weight: .semibold),
+                .font: InkBotFont.style(.footnote, weight: .semibold),
             ]))
             more.configuration = config
             more.accessibilityValue = whole ? String(localized: "Expanded") : String(localized: "Collapsed")
@@ -636,18 +636,18 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
 
     /// The card's and the badge's fill, as a step's card in the Steps sheet (`StepLineCell`).
     private var fill: UIColor {
-        if GlassSheetKit.designed { return HQPalette.sheetCard }
-        return Theme.isDesktop ? .clear : HQPalette.card
+        if GlassSheetKit.designed { return InkBotPalette.sheetCard }
+        return Theme.isDesktop ? .clear : InkBotPalette.card
     }
 
     private func paint() {
-        let ink = (Theme.isDesktop ? HQPalette.stroke : GlassSheetKit.designed ? HQPalette.glassEdge : nil)?
+        let ink = (Theme.isDesktop ? InkBotPalette.stroke : GlassSheetKit.designed ? InkBotPalette.glassEdge : nil)?
             .resolvedColor(with: traitCollection).cgColor
         let edge = ink.flatMap { $0.alpha > 0 ? $0 : nil }
         let radius: CGFloat = GlassSheetKit.designed ? 20 : Theme.isDesktop ? min(16, ProjectCard.radius) : 12
         card.backgroundColor = fill
         card.layer.cornerRadius = radius
-        card.layer.borderWidth = edge == nil ? 0 : HQShape.hairline
+        card.layer.borderWidth = edge == nil ? 0 : InkBotShape.hairline
         card.layer.borderColor = edge
         wash.layer.cornerRadius = radius
         wash.backgroundColor = ChatPalette.tint.withAlphaComponent(0.18)
@@ -799,17 +799,17 @@ final class UpdateStepRow: UIControl {
         words.adjustsFontForContentSizeCategory = true
         words.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         failedLabel.text = String(localized: "Failed")
-        failedLabel.font = HQFont.style(.footnote)
+        failedLabel.font = InkBotFont.style(.footnote)
         failedLabel.adjustsFontForContentSizeCategory = true
         failedLabel.textColor = ChatPalette.red
         failedLabel.setContentHuggingPriority(.required, for: .horizontal)
         failedLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         chevron.image = UIImage(systemName: "chevron.right",
-                                withConfiguration: UIImage.SymbolConfiguration(font: HQFont.style(.caption1, weight: .semibold)))
+                                withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.style(.caption1, weight: .semibold)))
         chevron.contentMode = .center
         chevron.setContentHuggingPriority(.required, for: .horizontal)
         chevron.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let side = HQFont.symbolSize(16, like: .subheadline, cap: 24)
+        let side = InkBotFont.symbolSize(16, like: .subheadline, cap: 24)
         let stack = UIStackView(arrangedSubviews: [glyphHost, words, failedLabel, chevron])
         stack.spacing = dp(8)
         stack.alignment = .center
@@ -828,7 +828,7 @@ final class UpdateStepRow: UIControl {
             rule.topAnchor.constraint(equalTo: topAnchor),
             rule.leadingAnchor.constraint(equalTo: words.leadingAnchor),
             rule.trailingAnchor.constraint(equalTo: trailingAnchor),
-            rule.heightAnchor.constraint(equalToConstant: HQShape.hairline),
+            rule.heightAnchor.constraint(equalToConstant: InkBotShape.hairline),
         ])
         isAccessibilityElement = true
         accessibilityTraits = .button
@@ -854,16 +854,16 @@ final class UpdateStepRow: UIControl {
     func configure(glyph g: ChatGlyph, title: String, detail: String?, failed: Bool, action: Bool, rule shown: Bool) {
         self.action = action
         rule.isHidden = !shown
-        let side = HQFont.symbolSize(16, like: .subheadline, cap: 24)
+        let side = InkBotFont.symbolSize(16, like: .subheadline, cap: 24)
         glyph.frame = CGRect(x: 0, y: 0, width: side, height: side)
         glyph.path = g.path(size: side)
         glyphHost.isHidden = action
-        let font = HQFont.style(.subheadline, weight: action ? .semibold : nil)
+        let font = InkBotFont.style(.subheadline, weight: action ? .semibold : nil)
         let text = NSMutableAttributedString(string: title, attributes: [
             .font: font, .foregroundColor: action ? ChatPalette.tintText : ChatPalette.label,
         ])
         if let detail {
-            text.append(NSAttributedString(string: "  " + detail, attributes: [.font: font, .foregroundColor: HQPalette.cardNote]))
+            text.append(NSAttributedString(string: "  " + detail, attributes: [.font: font, .foregroundColor: InkBotPalette.cardNote]))
         }
         words.attributedText = text
         // [a11y] At the accessibility sizes one line holds two words: it wraps there.
@@ -876,7 +876,7 @@ final class UpdateStepRow: UIControl {
     func paint() {
         rule.backgroundColor = ChatPalette.separator
         glyph.strokeColor = ChatPalette.label2.resolvedColor(with: traitCollection).cgColor
-        chevron.tintColor = action ? ChatPalette.tintText : HQPalette.cardNote
+        chevron.tintColor = action ? ChatPalette.tintText : InkBotPalette.cardNote
     }
 
     override var isHighlighted: Bool {

@@ -563,7 +563,7 @@ struct OpenClawQuestionsView: View {
                 OCCard {
                     HStack(spacing: dp(10)) {
                         ProgressView()
-                        Text("Loading pending questions…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text("Loading pending questions…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             } else if model.records.isEmpty {
@@ -657,15 +657,15 @@ private struct QuestionAgentFace: View {
     var name: String?
 
     private var fill: Color {
-        let colours = [Color.hqTint, Color.hqGreen, Color.hqOrange, Color.hqRed]
+        let colours = [Color.inkBotTint, Color.inkBotGreen, Color.inkBotOrange, Color.inkBotRed]
         let sum = (name ?? "").unicodeScalars.reduce(0) { ($0 + Int($1.value)) % 1024 }
         return colours[sum % colours.count]
     }
 
     var body: some View {
         Text(String((name ?? "?").prefix(1)).uppercased())
-            .font(Font.hq(.caption2, weight: .bold))
-            .foregroundStyle(Color.hqOnTint)
+            .font(Font.inkBot(.caption2, weight: .bold))
+            .foregroundStyle(Color.inkBotOnTint)
             .frame(width: dp(22), height: dp(22))
             .background(fill, in: Circle())
             .accessibilityHidden(true)
@@ -753,21 +753,21 @@ private struct QuestionFoldedCard: View {
         VStack(alignment: .leading, spacing: dp(8)) {
             HStack(alignment: .center, spacing: dp(8)) {
                 QuestionAgentFace(name: record.agentId)
-                Text(who).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel).lineLimit(1)
+                Text(who).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                 Spacer(minLength: 0)
                 if record.hasSecret { OCChip(String(localized: "Secret"), tone: .accent, systemImage: "key") }
                 QuestionTimeChip(expiresAtMs: record.expiresAtMs)
             }
             HStack(alignment: .center, spacing: dp(8)) {
                 Text(record.title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .accessibilityHidden(true)
             }
             if wide, !record.isOptional, let hint { OCHint(hint).lineLimit(1) }
@@ -804,7 +804,7 @@ private struct QuestionFoldedCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .ocCardBack(fill: chosen ? OCColor.accent.opacity(0.1) : nil)
         .overlay {
-            if chosen { shape.strokeBorder(OCColor.accent.opacity(0.56), lineWidth: HQShape.hairline).allowsHitTesting(false) }
+            if chosen { shape.strokeBorder(OCColor.accent.opacity(0.56), lineWidth: InkBotShape.hairline).allowsHitTesting(false) }
         }
         .accessibilityIdentifier("openclaw.questions.row.\(record.id)")
     }
@@ -823,13 +823,13 @@ private struct QuestionStepsList: View {
                         OCRow(question.stepName, subtitle: question.answerKind, leading: {
                             Text("\(step + 1)")
                                 .font(OCLook.mono)
-                                .foregroundStyle(step == model.stepIndex ? OCColor.accentText : Color.hqLabel2)
+                                .foregroundStyle(step == model.stepIndex ? OCColor.accentText : Color.inkBotLabel2)
                                 .accessibilityHidden(true)
                         }, trailing: {
                             if step == model.stepIndex {
                                 OCChip(String(localized: "Now"), tone: .accent)
                             } else if step == model.stepIndex + 1 {
-                                Text("Next").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                                Text("Next").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             }
                         })
                     }
@@ -905,8 +905,8 @@ struct OpenClawQuestionCard: View {
             answerArea
             if let failure = model.errorMessage {
                 Text(failure)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqRed)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotRed)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("openclaw.questions.error")
             }
@@ -920,7 +920,7 @@ struct OpenClawQuestionCard: View {
             // The accent edge marks the open card in the look only. A Native card is filled with no edge; its coral
             // "Waiting for your answer" line marks it.
             if OCLook.on {
-                shape.strokeBorder(OCColor.accent.opacity(0.4), lineWidth: HQShape.hairline).allowsHitTesting(false)
+                shape.strokeBorder(OCColor.accent.opacity(0.4), lineWidth: InkBotShape.hairline).allowsHitTesting(false)
             }
         }
         .disabled(model.busy)
@@ -936,7 +936,7 @@ struct OpenClawQuestionCard: View {
         let count = record.questions.count
         return HStack(alignment: .center, spacing: dp(8)) {
             Text(look ? String(localized: "WAITING FOR YOUR ANSWER") : String(localized: "Waiting for your answer"))
-                .font(Font.hq(.caption2, weight: .semibold))
+                .font(Font.inkBot(.caption2, weight: .semibold))
                 .tracking(look ? 0.9 : 0)
                 .foregroundStyle(OCColor.accentText)
                 .lineLimit(1)
@@ -951,7 +951,7 @@ struct OpenClawQuestionCard: View {
                 } label: {
                     Text("\(step + 1) / \(count)")
                         .font(OCLook.mono)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Step \(step + 1) of \(count)")
@@ -959,8 +959,8 @@ struct OpenClawQuestionCard: View {
             }
             Button { model.request(.fold) } label: {
                 Image(systemName: "chevron.down")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(width: dp(28), height: dp(28))
                     .contentShape(Rectangle())
             }
@@ -987,8 +987,8 @@ struct OpenClawQuestionCard: View {
                 }
             }
             Text(question.question)
-                .font(Font.hq(wide ? .title3 : .headline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(wide ? .title3 : .headline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             if let reason = question.secretStore?.reason, !reason.isEmpty { OCHint(reason) }
@@ -1067,13 +1067,13 @@ struct OpenClawQuestionCard: View {
                 }
                 .textFieldStyle(.plain)
                 .font(OCLook.mono)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 Button { reveal.toggle() } label: {
                     Image(systemName: reveal ? "eye.slash" : "eye")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .frame(width: dp(28), height: dp(28))
                         .contentShape(Rectangle())
                 }
@@ -1141,13 +1141,13 @@ private struct QuestionOptionRow: View {
         Button(action: pick) {
             HStack(alignment: .top, spacing: dp(10)) {
                 Image(systemName: glyph)
-                    .font(Font.hq(.body))
-                    .foregroundStyle(chosen ? OCColor.accentText : Color.hqLabel3)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(chosen ? OCColor.accentText : Color.inkBotLabel3)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(option.label).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                    Text(option.label).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                     if let note = option.description, !note.isEmpty {
-                        Text(note).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                        Text(note).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -1160,7 +1160,7 @@ private struct QuestionOptionRow: View {
             .background(chosen ? OCColor.accent.opacity(0.12) : (look ? Color.clear : OCColor.inset), in: shape)
             .overlay {
                 if look || chosen {
-                    shape.strokeBorder(chosen ? OCColor.accent.opacity(0.56) : OCColor.edge, lineWidth: HQShape.hairline)
+                    shape.strokeBorder(chosen ? OCColor.accent.opacity(0.56) : OCColor.edge, lineWidth: InkBotShape.hairline)
                 }
             }
             .contentShape(shape)
@@ -1196,10 +1196,10 @@ private struct QuestionStoreBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dp(4)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                Image(systemName: "lock").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
-                Text(entry).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "lock").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
+                Text(entry).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
             }
-            .font(Font.hq(.footnote))
+            .font(Font.inkBot(.footnote))
             if let replaces { OCHint(replaces) }
         }
         .padding(.horizontal, dp(12))
@@ -1235,8 +1235,8 @@ private struct QuestionLinkRow: View {
             OCHint(String(localized: "Complete the step in the new tab, then return here to submit your answer."))
             if wide {
                 Text(link)
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .textSelection(.enabled)

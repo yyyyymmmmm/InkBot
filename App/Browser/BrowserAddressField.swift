@@ -18,7 +18,7 @@ final class BrowserAddressField: UITextField {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        lock.tintColor = HQPalette.label2
+        lock.tintColor = InkBotPalette.label2
         lock.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .subheadline, scale: .small)
         lock.contentMode = .center
         lock.isAccessibilityElement = false
@@ -31,7 +31,7 @@ final class BrowserAddressField: UITextField {
 
     /// The name's width as drawn, capped to what fits beside the lock.
     private func nameWidth(in bounds: CGRect) -> CGFloat {
-        let measured = ceil(((text ?? "") as NSString).size(withAttributes: [.font: font ?? HQFont.preferred(.subheadline)]).width)
+        let measured = ceil(((text ?? "") as NSString).size(withAttributes: [.font: font ?? InkBotFont.preferred(.subheadline)]).width)
         return min(measured, bounds.width - 2 * inset - lockSize.width - gap)
     }
 

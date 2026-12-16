@@ -19,9 +19,9 @@ import UIKit
 @MainActor
 final class SidebarUsageStore {
     static let shared = SidebarUsageStore()
-    static let changed = Notification.Name("HQSidebarUsageChanged")
-    static let shownKey = "HQMacSidebarUsage"
-    static let shownChanged = Notification.Name("HQMacSidebarUsageShownChanged")
+    static let changed = Notification.Name("InkBotSidebarUsageChanged")
+    static let shownKey = "InkBotMacSidebarUsage"
+    static let shownChanged = Notification.Name("InkBotMacSidebarUsageShownChanged")
 
     typealias RefreshReason = SidebarUsageEngine.RefreshReason
 
@@ -164,9 +164,9 @@ final class SidebarUsageStore {
     private func announce() { NotificationCenter.default.post(name: Self.changed, object: nil) }
 
     #if DEBUG
-    /// `-HQDemoUsage YES|low|pool|extremes` (pictures): exercises real gateway provider names, pools, 0%, and 100%.
+    /// `-InkBotDemoUsage YES|low|pool|extremes` (pictures): exercises real gateway provider names, pools, 0%, and 100%.
     private static func demoBlocks() -> [UsageBlock]? {
-        guard let kind = UserDefaults.standard.string(forKey: "HQDemoUsage"), kind != "NO" else { return nil }
+        guard let kind = UserDefaults.standard.string(forKey: "InkBotDemoUsage"), kind != "NO" else { return nil }
         let now = Date()
         func gauge(_ id: String, _ title: String, _ left: Double, hours: Double) -> UsageGauge {
             let resets = now.addingTimeInterval(hours * 3600)
@@ -276,14 +276,14 @@ final class MacSidebarUsage: UIView {
     /// own steps). The sidebar's own ink while fine, not the accent: nothing here asks to be looked at until it should.
     fileprivate static func ink(_ gauge: UsageGauge) -> UIColor {
         switch SidebarUsage.level(gauge) {
-        case .fine: HQPalette.label.withAlphaComponent(0.56)
-        case .warning: HQPalette.orange
-        case .low: HQPalette.red
+        case .fine: InkBotPalette.label.withAlphaComponent(0.56)
+        case .warning: InkBotPalette.orange
+        case .low: InkBotPalette.red
         }
     }
 
     fileprivate nonisolated static let track = UIColor { @Sendable traits in
-        HQPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.14 : 0.11)
+        InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.14 : 0.11)
     }
 }
 
@@ -312,7 +312,7 @@ private final class UsagePlan: UIControl {
         let title = UILabel()
         title.text = row.title
         title.font = MacSidebar.font(type.heading, weight: .semibold)
-        title.textColor = HQPalette.label2
+        title.textColor = InkBotPalette.label2
         title.lineBreakMode = .byTruncatingTail
         if row.accountCount > 1 {
             let count = UILabel()
@@ -333,13 +333,13 @@ private final class UsagePlan: UIControl {
         // One column for the names, one for the figures, so the bars start and end together down the block.
         let nameFont = MacSidebar.font(type.count)
         let nameWidth = row.gauges.map { (SidebarUsage.shortTitle($0) as NSString).size(withAttributes: [.font: nameFont]).width }.max() ?? 0
-        let figureFont = HQFont.monoDigit(ofSize: nameFont.pointSize, weight: .regular)
+        let figureFont = InkBotFont.monoDigit(ofSize: nameFont.pointSize, weight: .regular)
         let figureWidth = ("100%" as NSString).size(withAttributes: [.font: figureFont]).width
         for gauge in row.gauges {
             let name = UILabel()
             name.text = SidebarUsage.shortTitle(gauge)
             name.font = nameFont
-            name.textColor = HQPalette.label.withAlphaComponent(0.68)
+            name.textColor = InkBotPalette.label.withAlphaComponent(0.68)
             name.lineBreakMode = .byClipping
             let bar = UsageBarView(left: gauge.left, ink: MacSidebarUsage.ink(gauge))
             let figure = UILabel()
@@ -347,7 +347,7 @@ private final class UsagePlan: UIControl {
             figure.font = figureFont
             figure.textAlignment = .right
             figure.lineBreakMode = .byClipping
-            figure.textColor = SidebarUsage.level(gauge) == .fine ? HQPalette.label.withAlphaComponent(0.68) : MacSidebarUsage.ink(gauge)
+            figure.textColor = SidebarUsage.level(gauge) == .fine ? InkBotPalette.label.withAlphaComponent(0.68) : MacSidebarUsage.ink(gauge)
             let line = UIStackView(arrangedSubviews: [name, bar, figure])
             line.axis = .horizontal
             line.alignment = .center
@@ -363,7 +363,7 @@ private final class UsagePlan: UIControl {
             let label = UILabel()
             label.text = note
             label.font = nameFont
-            label.textColor = HQPalette.orange
+            label.textColor = InkBotPalette.orange
             label.lineBreakMode = .byTruncatingTail
             lines.addArrangedSubview(label)
         }
@@ -413,7 +413,7 @@ private final class UsageRing: UIControl {
         // 38 pt outer ring with 2.5 pt stroke leaves 33 pt inner diameter — plenty of room for "100%" without clipping.
         side = (38 * chrome).rounded()
         left = row.tightest?.left ?? 0
-        ink = row.tightest.map(MacSidebarUsage.ink) ?? HQPalette.orange
+        ink = row.tightest.map(MacSidebarUsage.ink) ?? InkBotPalette.orange
         super.init(frame: .zero)
 
         ringHost.isUserInteractionEnabled = false
@@ -431,14 +431,14 @@ private final class UsageRing: UIControl {
         let value = UILabel()
         let text = row.ringText
         let valueSize: CGFloat = text.count >= 4 ? 9 : 10.5
-        value.font = HQFont.monoDigit(ofSize: (valueSize * chrome).rounded(), weight: .semibold)
+        value.font = InkBotFont.monoDigit(ofSize: (valueSize * chrome).rounded(), weight: .semibold)
         let warn = row.tightest.map { SidebarUsage.level($0) != .fine } ?? true
-        value.textColor = warn ? ink : HQPalette.label.withAlphaComponent(0.8)
+        value.textColor = warn ? ink : InkBotPalette.label.withAlphaComponent(0.8)
         // [breathing-room] The % sign smaller than the figure (as the battery ring does), so "41%" doesn't fill the
         // ring's inside edge to edge.
         if text.hasSuffix("%"), let font = value.font {
             let figure = NSMutableAttributedString(string: text, attributes: [.font: font])
-            let sign = HQFont.monoDigit(ofSize: (font.pointSize * 0.72).rounded(), weight: .semibold)
+            let sign = InkBotFont.monoDigit(ofSize: (font.pointSize * 0.72).rounded(), weight: .semibold)
             figure.addAttribute(.font, value: sign, range: NSRange(location: (text as NSString).length - 1, length: 1))
             value.attributedText = figure
         } else {
@@ -457,7 +457,7 @@ private final class UsageRing: UIControl {
         let caption = UILabel()
         caption.text = row.title
         caption.font = MacSidebar.font(10.5, weight: .medium)
-        caption.textColor = HQPalette.label2
+        caption.textColor = InkBotPalette.label2
         caption.textAlignment = .center
         caption.numberOfLines = 1
         caption.adjustsFontSizeToFitWidth = true
@@ -630,17 +630,17 @@ private struct SidebarUsagePanelView: View {
     private var sheet: some View {
             VStack(alignment: .leading, spacing: dp(20)) {
                 HStack(alignment: .center, spacing: dp(8)) {
-                    Text("Plan Usage").font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                    Text("Plan Usage").font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                     Spacer()
                     if let line = UsageLimitsModel.freshness(updated, now: now, offline: false) {
-                        Text(line).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text(line).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                     Button {
                         SidebarUsageStore.shared.refresh(reason: .manual)
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(Font.hq(.footnote, weight: .medium))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote, weight: .medium))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .opacity(refreshing ? 0.45 : 1)
                     }
                     .buttonStyle(.plain)
@@ -651,7 +651,7 @@ private struct SidebarUsagePanelView: View {
                 }
                 if blocks.isEmpty {
                     Text("No signed-in plan reports an allowance yet.")
-                        .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
                 ForEach(blocks) { block in
                     let providerName = SidebarUsage.providerName(slug: block.provider, fallback: block.title)
@@ -661,31 +661,31 @@ private struct SidebarUsagePanelView: View {
                         .joined(separator: " · ")
                     VStack(alignment: .leading, spacing: dp(10)) {
                         Text(heading)
-                            .font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                         ForEach(block.gauges) { gauge in
                             let label = SidebarUsage.shortTitle(gauge)
                             VStack(alignment: .leading, spacing: dp(2)) {
                                 HStack(alignment: .firstTextBaseline) {
-                                    Text(label).foregroundStyle(Color.hqLabel).lineLimit(1)
+                                    Text(label).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                                     Spacer(minLength: 12)
                                     // One line: "7% left · resets in 2h 12m" broke after "in" at the panel's width.
-                                    Text(gauge.detail).foregroundStyle(Color.hqLabel2).monospacedDigit()
+                                    Text(gauge.detail).foregroundStyle(Color.inkBotLabel2).monospacedDigit()
                                         .lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
                                 }
-                                .font(Font.hq(.footnote))
+                                .font(Font.inkBot(.footnote))
                                 UsageBar(left: gauge.left, elapsed: gauge.elapsed, height: dp(6))
                             }
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("\(label), \(gauge.detail)")
                         }
                         ForEach(block.notes, id: \.self) { note in
-                            Text(note).font(Font.hq(.footnote)).foregroundStyle(Color.hqOrange)
+                            Text(note).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotOrange)
                         }
                     }
                 }
                 if let openPage {
                     Button("Open Usage & Limits…", action: openPage)
-                        .font(Font.hq(.subheadline))
+                        .font(Font.inkBot(.subheadline))
                         .accessibilityIdentifier("mac-sidebar.usage.open-page")
                 }
             }

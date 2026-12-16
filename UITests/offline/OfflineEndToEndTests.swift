@@ -108,7 +108,7 @@ final class OfflineEndToEndTests: XCTestCase {
         leave()
         try ctl.control("/__fixture/reset", ["seed": false])
         setMode("status", ["status": 503])
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         XCTAssertTrue(el("offline.title").waitForExistence(timeout: 15), "the offline screen")
         XCTAssertEqual(el("offline.title").label, "Can’t Reach Hermes")
         XCTAssertEqual(el("offline.recovery").label, "The computer running Hermes may be asleep or on another network. InkBot keeps trying.")
@@ -161,7 +161,7 @@ final class OfflineEndToEndTests: XCTestCase {
         // Killed and reopened (stress 27): the offline screen again, the ladder starting over at 3 s.
         app.terminate()
         let earlier = restBursts().count
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         XCTAssertTrue(el("offline.title").waitForExistence(timeout: 15), "the offline screen again")
         XCTAssertTrue(waitUntil(timeout: 8) { self.countdown(self.statusWords()) != nil }, "a countdown")
         // The ladder starts over: this launch's first retry comes 3 s after its first failure (the last run had
@@ -189,13 +189,13 @@ final class OfflineEndToEndTests: XCTestCase {
             ("not-hermes", ["mode": "not-hermes"], [], "Can’t Reach Hermes", "not as Hermes"),
             ("gateway-outdated", ["mode": "outdated"], [], "Update Hermes", "too old for InkBot"),
             ("timeout", ["mode": "blackhole"], [], "Hermes Isn’t Answering", "may be asleep or on another network"),
-            ("tls", ["mode": "status", "status": 503], ["-HQDebugOfflineReason", "tls"], "Can’t Verify Hermes", "HTTPS certificate"),
-            ("tailscale-off", ["mode": "status", "status": 503], ["-HQDebugOfflineReason", "tailscale-off"], "Turn On Tailscale", "Turn on Tailscale to reach the computer running Hermes."),
+            ("tls", ["mode": "status", "status": 503], ["-InkBotDebugOfflineReason", "tls"], "Can’t Verify Hermes", "HTTPS certificate"),
+            ("tailscale-off", ["mode": "status", "status": 503], ["-InkBotDebugOfflineReason", "tailscale-off"], "Turn On Tailscale", "Turn on Tailscale to reach the computer running Hermes."),
         ]
         for one in cases {
             app?.terminate()
             try ctl.control("/__fixture/mode", one.mode)
-            relaunch(["-HQDebugResetCaches", "YES"] + one.args)
+            relaunch(["-InkBotDebugResetCaches", "YES"] + one.args)
             XCTAssertTrue(el("offline.title").waitForExistence(timeout: 25), "\(one.name): the offline screen")
             XCTAssertEqual(el("offline.title").label, one.title, one.name)
             XCTAssertTrue(el("offline.recovery").label.contains(one.recovery), "\(one.name): \(el("offline.recovery").label)")
@@ -227,7 +227,7 @@ final class OfflineEndToEndTests: XCTestCase {
         leave()
         try ctl.control("/__fixture/reset", ["seed": false])
         setMode("status", ["status": 503])
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         XCTAssertTrue(el("offline.title").waitForExistence(timeout: 15), "the offline screen")
         // Let the ladder reach a long wait (3 + 6 s), so a dial inside it can only be the tap's.
         XCTAssertTrue(waitUntil(timeout: 25) { (self.countdown(self.statusWords()) ?? 0) >= 9 }, "a 12 s wait is counting: \(statusWords())")
@@ -282,7 +282,7 @@ final class OfflineEndToEndTests: XCTestCase {
         freshApp()
         leave()
         setMode("status", ["status": 503])
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         XCTAssertTrue(app.buttons["offline.different-gateway"].waitForExistence(timeout: 15), "the offline screen")
         app.buttons["offline.different-gateway"].tap()
         let address = app.textFields["sign-in-address"]
@@ -314,7 +314,7 @@ final class OfflineEndToEndTests: XCTestCase {
         freshApp()
         leave()
         // Locked: the words, no sign-in buttons that would throw the saved sign-in away, Try Again reads it again.
-        relaunch(["-HQDebugRestoreFailure", "keychain-locked", "-HQDebugRestoreFailureCount", "2"])
+        relaunch(["-InkBotDebugRestoreFailure", "keychain-locked", "-InkBotDebugRestoreFailureCount", "2"])
         XCTAssertTrue(el("offline.title").waitForExistence(timeout: 15), "the offline screen")
         XCTAssertEqual(el("offline.title").label, "Unlock Your iPhone")
         XCTAssertFalse(app.buttons["offline.sign-in-again"].exists)
@@ -327,7 +327,7 @@ final class OfflineEndToEndTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Bots"].waitForExistence(timeout: 30), "readable again: the app")
         leave()
         // Unavailable: its own words.
-        relaunch(["-HQDebugRestoreFailure", "keychain-unavailable", "-HQDebugRestoreFailureCount", "1"])
+        relaunch(["-InkBotDebugRestoreFailure", "keychain-unavailable", "-InkBotDebugRestoreFailureCount", "1"])
         XCTAssertTrue(el("offline.title").waitForExistence(timeout: 15))
         XCTAssertEqual(el("offline.title").label, "Can’t Open Your Saved Sign-In")
         shot("offline-reason-keychain-unavailable")
@@ -335,7 +335,7 @@ final class OfflineEndToEndTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Bots"].waitForExistence(timeout: 30), "the automatic retry opens the app")
         leave()
         // Unreadable: Sign In Again, asked first, then the form with what is known filled in.
-        relaunch(["-HQDebugRestoreFailure", "keychain-unreadable"])
+        relaunch(["-InkBotDebugRestoreFailure", "keychain-unreadable"])
         XCTAssertTrue(el("offline.title").waitForExistence(timeout: 15))
         XCTAssertEqual(el("offline.title").label, "Can’t Read Your Saved Sign-In")
         XCTAssertTrue(app.buttons["offline.sign-in-again"].exists, "Sign In Again")
@@ -361,7 +361,7 @@ final class OfflineEndToEndTests: XCTestCase {
         leave()
         // Held on the launch screen (DEBUG): the icon alone, then the spinner, the caption at 4 s, the cause and the
         // buttons at 12 s.
-        relaunch(["-HQDebugResetCaches", "YES", "-HQDebugLaunchHold", "40"])
+        relaunch(["-InkBotDebugResetCaches", "YES", "-InkBotDebugLaunchHold", "40"])
         XCTAssertTrue(el("launch.icon").waitForExistence(timeout: 5), "the launch screen with the icon")
         XCTAssertFalse(app.buttons["launch.try-again"].exists, "no buttons yet")
         shot("launch-icon-light")
@@ -377,7 +377,7 @@ final class OfflineEndToEndTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Bots"].waitForExistence(timeout: 25), "and the start that was held goes through to the app")
         // The storage sentence: startup stops with the reason, Try Again and nothing lost.
         app.terminate()
-        relaunch(["-HQDebugStorageFailure", "YES"])
+        relaunch(["-InkBotDebugStorageFailure", "YES"])
         XCTAssertTrue(waitUntil(timeout: 10) { self.el("launch.caption").exists && self.el("launch.caption").label == Self.storageSentence },
                       "the storage sentence: \(el("launch.caption").label)")
         XCTAssertTrue(app.buttons["launch.try-again"].exists)
@@ -396,7 +396,7 @@ final class OfflineEndToEndTests: XCTestCase {
         leave()
         // Nothing saved and the roster read failing with a raw dump: "Couldn’t Load Bots" in words, Try Again.
         try ctl.control("/__fixture/fail", ["rpc": "profiles.list", "code": -32000, "count": 500, "message": "Traceback (most recent call last) 0x7ff0 RPCError -32000"])
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         XCTAssertTrue(app.tabBars.buttons["Bots"].waitForExistence(timeout: 30), "the app shows (the gateway is connected)")
         XCTAssertTrue(waitUntil(timeout: 20) { self.app.staticTexts["Couldn’t Load Bots"].exists }, "Couldn’t Load Bots")
         // Stress round 1: the gateway answered, with an error of its own; the app says that in its own sentence.
@@ -428,7 +428,7 @@ final class OfflineEndToEndTests: XCTestCase {
         freshApp()
         leave()
         try ctl.control("/__fixture/delay", ["rpc": ["profiles.list": 40]])
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         // Connected, the first list still out: the launch screen gives it 5 s, then the app shows with its skeleton.
         XCTAssertTrue(app.tabBars.buttons["Bots"].waitForExistence(timeout: 25), "the app with its own loading state")
         XCTAssertFalse(botShown("default"), "no rows yet")
@@ -503,7 +503,7 @@ final class OfflineEndToEndTests: XCTestCase {
 
     @MainActor func testO21_TheNoticeTakesNoTouches() throws {
         // The notice kept up for 60 s here (it leaves after 6 s otherwise), so every tap below lands under it.
-        freshApp(["-HQDebugNoticeStay", "240"])   // long enough for three taps on a loaded Mac (a run took over 60 s)
+        freshApp(["-InkBotDebugNoticeStay", "240"])   // long enough for three taps on a loaded Mac (a run took over 60 s)
         Thread.sleep(forTimeInterval: 3)
         setMode("status", ["status": 503])
         XCTAssertTrue(waitUntil(timeout: 30) { self.bannerShowing() }, "the notice shows")
@@ -779,7 +779,7 @@ final class OfflineEndToEndTests: XCTestCase {
         // the missing child within a few seconds, is out of the picture, so what clears the claim here is the stale
         // work check and nothing else.
         try ctl.control("/__fixture/fail", ["rpc": "subagent.list", "code": -32601, "count": 500, "message": "Method not found"])
-        freshApp(["-HQDebugProcessClaim", "s-002:proc-1"])
+        freshApp(["-InkBotDebugProcessClaim", "s-002:proc-1"])
         app.tabBars.buttons["Sessions"].tap()
         let row = app.cells["session-row-s-002"]
         XCTAssertTrue(row.waitForExistence(timeout: 15))
@@ -868,7 +868,7 @@ final class OfflineEndToEndTests: XCTestCase {
         leave()
         // A second saved gateway, signed in from the offline screen's sheet (as O06 does).
         setMode("status", ["status": 503])
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         XCTAssertTrue(app.buttons["offline.different-gateway"].waitForExistence(timeout: 15), "the offline screen")
         app.buttons["offline.different-gateway"].tap()
         XCTAssertTrue(app.textFields["sign-in-address"].waitForExistence(timeout: 8))
@@ -879,7 +879,7 @@ final class OfflineEndToEndTests: XCTestCase {
         setMode("up")
         leave()
         // The phone's storage refuses the first gateway's folders when switching back.
-        relaunch(["-HQDebugStorageFailure", "switch"])
+        relaunch(["-InkBotDebugStorageFailure", "switch"])
         XCTAssertTrue(app.tabBars.buttons["Bots"].waitForExistence(timeout: 30), "the app starts: the launch check passes")
         dismissAlerts()
         XCTAssertTrue(waitUntil(timeout: 20) { self.anyLabel(containing: "B Hermes") }, "on the other gateway")
@@ -908,7 +908,7 @@ final class OfflineEndToEndTests: XCTestCase {
         freshApp()
         leave()
         setMode("status", ["status": 503])
-        relaunch(["-HQDebugResetCaches", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        relaunch(["-InkBotDebugResetCaches", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         XCTAssertTrue(el("offline.title").waitForExistence(timeout: 15), "the offline screen")
         shot("offline-screen-ax5-top")
         let retry = app.buttons["offline.try-again"]
@@ -927,7 +927,7 @@ final class OfflineEndToEndTests: XCTestCase {
         let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         freshApp()
         leave()
-        relaunch(["-HQDebugResetCaches", "YES", "-HQDebugLaunchHold", "40"] + big)
+        relaunch(["-InkBotDebugResetCaches", "YES", "-InkBotDebugLaunchHold", "40"] + big)
         XCTAssertTrue(waitUntil(timeout: 25) { self.app.buttons["launch.try-again"].exists }, "stalled, with its buttons")
         XCTAssertEqual(el("launch.caption").label, "Still connecting. Check that the computer running Hermes is on and awake.")
         // At rest the icon is where the system launch screen drew it: the middle of the window.
@@ -950,7 +950,7 @@ final class OfflineEndToEndTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(retry.frame.minY, 0)
         // The storage sentence: read whole from top to bottom, Try Again under it.
         app.terminate(); _ = app.wait(for: .notRunning, timeout: 20)
-        relaunch(["-HQDebugStorageFailure", "YES"] + big)
+        relaunch(["-InkBotDebugStorageFailure", "YES"] + big)
         XCTAssertTrue(waitUntil(timeout: 20) { self.el("launch.caption").exists && self.el("launch.caption").label == Self.storageSentence }, "the storage sentence")
         shot("launch-storage-ax5-top")
         let caption = el("launch.caption")
@@ -964,7 +964,7 @@ final class OfflineEndToEndTests: XCTestCase {
         shot("launch-storage-ax5-end")
         // And at the default size nothing scrolls: the icon stays put.
         app.terminate(); _ = app.wait(for: .notRunning, timeout: 20)
-        relaunch(["-HQDebugResetCaches", "YES", "-HQDebugLaunchHold", "40"])
+        relaunch(["-InkBotDebugResetCaches", "YES", "-InkBotDebugLaunchHold", "40"])
         XCTAssertTrue(waitUntil(timeout: 25) { self.app.buttons["launch.try-again"].exists }, "stalled at the default size")
         XCTAssertEqual(el("launch.caption").frame.minY, app.frame.midY + 118, accuracy: 1, "the caption 118 pt under the centre")
         app.swipeUp()
@@ -1008,7 +1008,7 @@ final class OfflineEndToEndTests: XCTestCase {
         leave()
         try ctl.control("/__fixture/reset", ["seed": false])
         setMode("blackhole")
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         XCTAssertTrue(el("offline.title").waitForExistence(timeout: 60), "the offline screen")
         let retry = app.buttons["offline.try-again"], other = app.buttons["offline.different-gateway"]
         var disabledRetry = 0, disabledOther = 0, samples = 0
@@ -1032,7 +1032,7 @@ final class OfflineEndToEndTests: XCTestCase {
     // MARK: O27. The reconnect notice at the largest text size: whole, and still a notice
 
     @MainActor func testO27_ReconnectNoticeAtTheLargestTextSize() throws {
-        freshApp(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-HQDebugNoticeStay", "40"])
+        freshApp(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-InkBotDebugNoticeStay", "40"])
         Thread.sleep(forTimeInterval: 3)
         let before = notices().count
         setMode("status", ["status": 503])
@@ -1127,7 +1127,7 @@ final class OfflineEndToEndTests: XCTestCase {
         freshApp()
         XCTAssertLessThan(pageBrightness() ?? 255, 70, "the app is dark in this pass: \(pageBrightness() ?? -1)")
         leave()
-        relaunch(["-HQDebugResetCaches", "YES", "-HQDebugLaunchHold", "16"])
+        relaunch(["-InkBotDebugResetCaches", "YES", "-InkBotDebugLaunchHold", "16"])
         XCTAssertTrue(el("launch.icon").waitForExistence(timeout: 5))
         XCTAssertTrue(waitUntil(timeout: 5) { (self.pageBrightness() ?? 255) < 70 }, "the launch screen is dark with the system: \(pageBrightness() ?? -1)")
         shot("launch-icon-dark")
@@ -1137,7 +1137,7 @@ final class OfflineEndToEndTests: XCTestCase {
         shot("launch-stalled-dark")
         app.terminate()
         setMode("status", ["status": 503])
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         XCTAssertTrue(el("offline.title").waitForExistence(timeout: 15))
         Thread.sleep(forTimeInterval: 1)
         XCTAssertLessThan(pageBrightness() ?? 255, 70, "the offline screen is dark with the system")
@@ -1175,7 +1175,7 @@ final class OfflineEndToEndTests: XCTestCase {
         XCTAssertTrue(el("bots.notice.text").waitForExistence(timeout: 30), "the stale card")
         shot("bots-stale-dark")
         leave()
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         XCTAssertTrue(waitUntil(timeout: 50) { self.app.staticTexts["Couldn’t Load Bots"].exists }, "Couldn’t Load Bots")
         XCTAssertTrue(waitUntil(timeout: 8) { !self.el("launch").exists }, "the launch screen has left")
         Thread.sleep(forTimeInterval: 0.6)
@@ -1183,14 +1183,14 @@ final class OfflineEndToEndTests: XCTestCase {
         leave()
         try ctl.control("/__fixture/reset", ["seed": false])
         try ctl.control("/__fixture/delay", ["rpc": ["profiles.list": 60]])   // up for 45 s: a slow run still sees it
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         XCTAssertTrue(app.tabBars.buttons["Bots"].waitForExistence(timeout: 25), "the app with its own loading state")
         XCTAssertTrue(waitUntil(timeout: 50, every: 1) { self.labelNow("bots.notice.text") != nil }, "the slow card")
         shot("bots-slow-dark")
         XCTAssertTrue(waitUntil(timeout: 70, every: 1) { self.botShown("default") }, "the list arrives")
         try ctl.control("/__fixture/reset", ["seed": false])
         leave()
-        relaunch(["-HQDebugStorageFailure", "YES"])
+        relaunch(["-InkBotDebugStorageFailure", "YES"])
         XCTAssertTrue(waitUntil(timeout: 10) { self.el("launch.caption").exists && self.el("launch.caption").label == Self.storageSentence },
                       "the storage sentence")
         shot("launch-storage-dark")
@@ -1231,7 +1231,7 @@ final class OfflineEndToEndTests: XCTestCase {
         XCTAssertFalse(el("offline").exists)
         // Uncached: launch screen, then the app with rows; never a skeleton left behind.
         leave()
-        relaunch(["-HQDebugResetCaches", "YES"])
+        relaunch(["-InkBotDebugResetCaches", "YES"])
         XCTAssertTrue(app.tabBars.buttons["Bots"].waitForExistence(timeout: 30))
         XCTAssertTrue(waitUntil(timeout: 20) { self.botShown("default") }, "the list")
         app.collectionViews["bots.list"].swipeUp()
@@ -1342,7 +1342,7 @@ final class OfflineEndToEndTests: XCTestCase {
         try ctl.control("/__fixture/options", ["change_events": false])
         let jobsReads = { self.restCount("/api/cron/jobs") }
         func gaps(saving: Bool, watch: TimeInterval) -> [Double] {
-            freshApp(["-HQDebugPowerSaving", saving ? "YES" : "NO"])
+            freshApp(["-InkBotDebugPowerSaving", saving ? "YES" : "NO"])
             app.tabBars.buttons["Jobs"].tap()
             XCTAssertTrue(el("job-row-default|job-1").waitForExistence(timeout: 15), "the Jobs list")
             let first = jobsReads()
@@ -1456,7 +1456,7 @@ final class OfflineEndToEndTests: XCTestCase {
     @MainActor private func launch(reset: Bool, _ arguments: [String] = []) {
         XCUIDevice.shared.appearance = darkSession ? .dark : .light
         let app = XCUIApplication()
-        app.launchArguments = (reset ? ["-HQDebugResetAccounts", "YES"] : []) + ["-HQDebugExposeStatus", "YES"] + arguments
+        app.launchArguments = (reset ? ["-InkBotDebugResetAccounts", "YES"] : []) + ["-InkBotDebugExposeStatus", "YES"] + arguments
         if reset {
             app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username,
                                      "HQN_SIGNIN_PASSWORD": account.password]
@@ -1570,7 +1570,7 @@ final class OfflineEndToEndTests: XCTestCase {
         return (count, log)
     }
 
-    /// The offline screen's visible status line (`-HQDebugExposeStatus YES` puts it in the element's value).
+    /// The offline screen's visible status line (`-InkBotDebugExposeStatus YES` puts it in the element's value).
     @MainActor private func statusWords() -> String {
         let status = el("offline.status")
         return status.exists ? ((status.value as? String) ?? "") : ""

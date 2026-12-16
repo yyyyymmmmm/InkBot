@@ -1,5 +1,5 @@
 // swift-tools-version:5.9
-// Measures formulas with the Mac's own typesetter (Vendor/SwiftMath through HQMathLine, as App/Chat/Render/
+// Measures formulas with the Mac's own typesetter (Vendor/SwiftMath through InkBotMathLine, as App/Chat/Render/
 // MathTypeset.swift does) so the Windows engine (Hermes.Math, CSharpMath) can be checked against it.
 // Usage (macOS): copy this folder and ../../../Vendor/SwiftMath side by side into scratch, then
 //   swift run -c release swiftmath-metrics < inputs.json > mac-swiftmath-metrics.json

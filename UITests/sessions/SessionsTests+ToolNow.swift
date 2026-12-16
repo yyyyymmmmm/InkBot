@@ -34,6 +34,6 @@ extension SessionsTests {
 
     @MainActor func test71_RowNamesTheRunningStepInTheDesktopLook() throws {
         fixture("/__fixture/mode", ["prompts": "hold"])
-        stepRound(launch(extra: ["-HQDebugDesktopLook", "YES"]), "desktop")
+        stepRound(launch(extra: ["-InkBotDebugDesktopLook", "YES"]), "desktop")
     }
 }

@@ -191,7 +191,7 @@ nonisolated struct SessionMarksCacheFile: Codable, Sendable {
         var number: Int?
         var url: String?
         var manual: Bool?
-        /// [pr-multi] nil: an add-on that lists none (or a file from before 0.9.75).
+        /// [pr-multi] nil: an add-on that lists none (or a file from before 0.1.0).
         var items: [Item]?
         /// [pr-review-facts] nil: not known, or a file from before them. Never files or check runs.
         var size: SessionPRSize?
@@ -485,7 +485,7 @@ final class SessionStore {
     @ObservationIgnored private(set) var syncStartedEmpty = false
     // Internal for the row actions (SessionStore+Actions.swift).
     @ObservationIgnored var recents: [SidebarSessionRow] = [] { didSet { _recentPool = nil } }
-    /// All-history unread rows from the optional HQ endpoint, separate from the recent page.
+    /// All-history unread rows from the optional InkBot endpoint, separate from the recent page.
     @ObservationIgnored var unreadRows: [SidebarSessionRow] = [] { didSet { _recentPool = nil } }
     @ObservationIgnored private var _recentPool: [SidebarSessionRow]?
     @ObservationIgnored var unreadCapability: Bool?
@@ -2233,7 +2233,7 @@ final class SessionStore {
     private func askPullRequests(_ chunk: [SessionSummary], fresh: Bool = false, detail: Bool = false) async -> PRChunkAnswer {
         let keys = Set(chunk.map { Self.writeKey(id: $0.id, profile: $0.profile) })
         var fields: [String: JSONValue] = ["sessions": .array(chunk.map { ["profile": .string($0.profile), "id": .string($0.id)] })]
-        if fresh { fields["fresh"] = .bool(true) }   // an add-on before 0.9.75 ignores it
+        if fresh { fields["fresh"] = .bool(true) }   // an add-on before 0.1.0 ignores it
         // [pr-review-facts] Files and check runs: only for the one chat whose PR card is open (the add-on honours it for
         // 4 chats or fewer; an older one ignores it).
         if detail && chunk.count <= 4 { fields["detail"] = .bool(true) }
@@ -2243,7 +2243,7 @@ final class SessionStore {
         let client = self.client
         let read: Result<[JSONValue], any Error> = await Task.detached(priority: .utility) {
             await Result.of {
-                let data = try await client.rest("POST", "/api/plugins/hermes-hq-push/sessions/pr-status", query: [], body: body.encoded())
+                let data = try await client.rest("POST", "/api/plugins/inkbot-bridge/sessions/pr-status", query: [], body: body.encoded())
                 guard let results = try JSONValue.parseFast(data)["sessions"]?.array else { throw PRPayloadError.invalid }
                 return results
             }
@@ -2312,7 +2312,7 @@ final class SessionStore {
         return parts.url
     }
 
-    /// [pr-multi] The add-on's list (0.9.75), at most 12, each checked like the one answer. No list: nil (an add-on
+    /// [pr-multi] The add-on's list (0.1.0), at most 12, each checked like the one answer. No list: nil (an add-on
     /// that names only the one answer, or a chat with nothing of its own to list).
     /// [pr-review-facts] Each entry's size, checks, title and base too; with `detail`, its files and check runs.
     static func prItems(_ value: JSONValue?, detail: Bool = false) -> [SessionPRItem]? {

@@ -85,8 +85,8 @@ private struct TaskViewsBand: View {
         }
         .overlay {
             if quiet {
-                Capsule().strokeBorder(Color.hqLabel2, lineWidth: dp(1.5))
-                    .frame(height: HQFont.scaled(34))   // the pill's own height (`SessionPill`), not its 44 pt touch
+                Capsule().strokeBorder(Color.inkBotLabel2, lineWidth: dp(1.5))
+                    .frame(height: InkBotFont.scaled(34))   // the pill's own height (`SessionPill`), not its 44 pt touch
                     .allowsHitTesting(false)
             }
         }
@@ -100,8 +100,8 @@ private struct TaskViewsBand: View {
             actions.newList()
         } face: {
             Image(systemName: "plus")
-                .font(Font.hq(Theme.isDesktop ? .caption : .footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(Theme.isDesktop ? .caption : .footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .padding(.trailing, -dp(8))
         }
     }
@@ -155,8 +155,8 @@ private struct TaskViewsBand: View {
         .padding(.top, DesktopRows.underBar)
         .padding(.bottom, Theme.isDesktop ? dp(2) : dp(4))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .hqPickGlassRow()
-        .hqFlatPicks()   // [Mac UI check 2026-11-13] no glass to carry the picked pill's blue onto its neighbours
+        .inkBotPickGlassRow()
+        .inkBotFlatPicks()   // [Mac UI check 2026-11-13] no glass to carry the picked pill's blue onto its neighbours
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
         // Every pill measured off screen, at its own size, so the row knows what fits before it draws.
         .background(alignment: .topLeading) {
@@ -186,8 +186,8 @@ private struct TaskViewsBand: View {
             onPick(pill.view)
         } face: {
             Image(systemName: Self.symbol(pill))
-                .font(Font.hq(Theme.isDesktop ? .caption : .footnote, weight: .medium))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(Theme.isDesktop ? .caption : .footnote, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(minWidth: dp(14))
                 .padding(.trailing, -dp(8))
         }
@@ -226,22 +226,22 @@ private struct TaskViewsBand: View {
             // the bar's own actions button; "3 More ⌄" says views are hidden, how many, and that it opens a menu.
             HStack(spacing: dp(4)) {
                 Text(rest.isEmpty ? String(localized: "9 More") : String(localized: "\(rest.count) More"))
-                    .font(Font.hq(Theme.isDesktop ? .footnote : .subheadline, weight: .medium))
+                    .font(Font.inkBot(Theme.isDesktop ? .footnote : .subheadline, weight: .medium))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                 Image(systemName: "chevron.down")
-                    .font(Font.hq(.caption2, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption2, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             .padding(.horizontal, dp(12))
             .padding(.vertical, dp(4))
             .frame(minHeight: SessionPill<EmptyView>.height)
             .background {
                 if Theme.isDesktop {
-                    RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(Color.hqFill3)
+                    RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(Color.inkBotFill3)
                 }
             }
-            .hqPickGlass(false, in: Capsule(), prominent: true, still: false)
+            .inkBotPickGlass(false, in: Capsule(), prominent: true, still: false)
             .frame(minHeight: dp(44))
             .contentShape(Rectangle())
         }
@@ -261,12 +261,12 @@ private struct TaskViewsBand: View {
                 .padding(.horizontal, Theme.isDesktop ? DesktopRows.gutter : 16)
                 .padding(.top, DesktopRows.underBar)
                 .padding(.bottom, Theme.isDesktop ? dp(2) : dp(4))
-                .hqPickGlassRow()
+                .inkBotPickGlassRow()
             }
             // [rail-scroller] Owner 2026-11-18 (Mac screenshot): `.hidden` still shows the scroller with a mouse
             // attached, a grey bar over the pills. `.never` hides it there too; a trackpad swipe still scrolls.
             .scrollIndicators(.never)
-            .hqScrollEdgeFade(width: dp(20), preservesGlass: true)
+            .inkBotScrollEdgeFade(width: dp(20), preservesGlass: true)
             // Only as far as it takes to show the picked pill whole (no anchor): centring it slid the whole row
             // sideways on every tap, even with every pill already in view (owner 2026-11-12: "it's glitching").
             .onAppear { proxy.scrollTo(model.picked.key) }
@@ -274,7 +274,7 @@ private struct TaskViewsBand: View {
                 if reduceMotion {
                     proxy.scrollTo(picked.key)
                 } else {
-                    withAnimation(.easeInOut(duration: HQMotion.pane)) { proxy.scrollTo(picked.key) }
+                    withAnimation(.easeInOut(duration: InkBotMotion.pane)) { proxy.scrollTo(picked.key) }
                 }
             }
         }
@@ -394,14 +394,14 @@ final class TaskViewsHeader {
         let band = DesktopPillBand.color
         if host.view.backgroundColor != band { host.view.backgroundColor = band }
         guard abs(controller.additionalSafeAreaInsets.top - target) > 0.5 else { return }
-        let animated = view.window != nil && !HQMotion.reduced && laidOut
+        let animated = view.window != nil && !InkBotMotion.reduced && laidOut
         laidOut = true
         let change = {
             height.constant = target
             controller.additionalSafeAreaInsets.top = target
         }
         if animated {
-            UIView.animate(withDuration: HQMotion.fade) {   // motion-ok: `animated` above is false under Reduce Motion
+            UIView.animate(withDuration: InkBotMotion.fade) {   // motion-ok: `animated` above is false under Reduce Motion
                 change()
                 view.layoutIfNeeded()
             }

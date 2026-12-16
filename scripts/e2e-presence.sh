@@ -7,7 +7,7 @@
 #   (scripts/fixtures/make-browser-frames.swift → build/fixtures/browser-frames), starts the fixture on
 #   127.0.0.1:${HQN_PRESENCE_PORT:-9930} (refuses a busy port), writes its invented credentials to
 #   build/fixtures/e2e-presence.json (0600, never printed), runs
-#   -only-testing:HermesHQNativeUITests/PresenceEndToEndTests (HQN_PRESENCE_ONLY="test1_…,…" narrows it;
+#   -only-testing:InkBotUITests/PresenceEndToEndTests (HQN_PRESENCE_ONLY="test1_…,…" narrows it;
 #   HQN_PRESENCE_CLASS names another class in UITests/presence, e.g. PresenceStressTests; HQN_PRESENCE_BOTS=N adds N
 #   bots; HQN_PRESENCE_LONG=1 runs the stress tests' outage and flap loops at the plan's full length) and stops the
 #   fixture. Screenshots are written to ${HQN_PRESENCE_SHOTS:-build/shots} as <name>-light.png; HQN_PRESENCE_DARK=1
@@ -41,17 +41,17 @@ echo "presence fixture on 127.0.0.1:$PORT (pid $FIXTURE_PID)"
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
 if [[ -n "$HQN_PRESENCE_ONLY" ]]; then
-  for t in ${(s:,:)HQN_PRESENCE_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/$CLASS/$t); done
+  for t in ${(s:,:)HQN_PRESENCE_ONLY}; do ONLY+=(-only-testing:InkBotUITests/$CLASS/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/$CLASS)
+  ONLY=(-only-testing:InkBotUITests/$CLASS)
 fi
 TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/e2e-presence.json TEST_RUNNER_HQN_UI_PRESENCE=1 \
   TEST_RUNNER_HQN_UI_SHOTS=${HQN_PRESENCE_SHOTS:-$PWD/build/shots} TEST_RUNNER_HQN_UI_DARK=${HQN_PRESENCE_DARK:-0} \
   TEST_RUNNER_HQN_UI_LONG=${HQN_PRESENCE_LONG:-0} \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
   -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ${HQN_DD:-build/dd} test -quiet $ONLY \
   > build/last-e2e-presence.log 2>&1 && STATUS=0 || STATUS=$?
-RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-presence.log | tail -20
 echo "presence e2e: xcodebuild exit $STATUS"
 exit $STATUS

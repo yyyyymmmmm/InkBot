@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [read-sync] Read and unread travel between a person's devices through the gateway's watermark: two Sessions stores
 /// (a Mac and a phone) against one stand-in Hermes (a tester, 2026-11-16: "Reading a message on either device should

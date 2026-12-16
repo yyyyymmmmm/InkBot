@@ -7,7 +7,7 @@ import UIKit
         case .open: .systemGreen
         case .merged: .systemPurple
         case .closed: .systemRed
-        case .none, .draft, .unknown: HQPalette.label2
+        case .none, .draft, .unknown: InkBotPalette.label2
         }
     }
 

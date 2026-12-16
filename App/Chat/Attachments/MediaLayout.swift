@@ -161,12 +161,12 @@ nonisolated enum MediaLayout {
     static let rowGap: CGFloat = MacIdiom.half(4)
 
     static func nameFont(_ style: ChatStyle) -> UIFont {
-        HQFont.face(ofSize: min(22, max(15, HQFont.preferred(.subheadline,
+        InkBotFont.face(ofSize: min(22, max(15, InkBotFont.preferred(.subheadline,
             compatibleWith: UITraitCollection(preferredContentSizeCategory: style.category)).pointSize)), weight: .semibold)
     }
 
     static func detailFont(_ style: ChatStyle) -> UIFont {
-        HQFont.preferred(.caption1, compatibleWith: UITraitCollection(preferredContentSizeCategory: style.category))
+        InkBotFont.preferred(.caption1, compatibleWith: UITraitCollection(preferredContentSizeCategory: style.category))
     }
 
     /// The width a row wants for its words (one-line name or detail), before capping.

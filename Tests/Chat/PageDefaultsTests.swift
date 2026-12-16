@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 import WebKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // Owner, 2026-11-21: bots' pages kept making the same small faults on a phone. Plain HTML gets the app's defaults
 // (fields in the page's type, a checkbox kept beside its words, tinted links, long words wrapped), and a page that

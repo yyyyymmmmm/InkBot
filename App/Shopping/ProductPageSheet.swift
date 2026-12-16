@@ -61,7 +61,7 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         scroll.alwaysBounceVertical = true
         scroll.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scroll)
@@ -87,8 +87,8 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
         // [mac] Claim first responder so ← and → keyboard photo paging works when multiple photos exist.
         if photos.count > 1 { becomeFirstResponder() }
         #if DEBUG
-        // Screenshots: `-HQDemoShoppingPageScroll <points>` opens the sheet at large and scrolls the page that far.
-        guard let y = ChatDemo.argument("-HQDemoShoppingPageScroll").flatMap(Double.init) else { return }
+        // Screenshots: `-InkBotDemoShoppingPageScroll <points>` opens the sheet at large and scrolls the page that far.
+        guard let y = ChatDemo.argument("-InkBotDemoShoppingPageScroll").flatMap(Double.init) else { return }
         if let sheet = (navigationController ?? self).sheetPresentationController {
             sheet.animateChanges { sheet.selectedDetentIdentifier = .large }
         }
@@ -114,24 +114,24 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
     private func build() {
         let p = product
         addPhotos()
-        if !p.brand.isEmpty { add(label(p.brand, HQFont.style(.footnote), ChatPalette.label2), after: 2) }
-        let title = label(p.title, HQFont.style(.title3, weight: .semibold), ChatPalette.label, lines: 0)
+        if !p.brand.isEmpty { add(label(p.brand, InkBotFont.style(.footnote), ChatPalette.label2), after: 2) }
+        let title = label(p.title, InkBotFont.style(.title3, weight: .semibold), ChatPalette.label, lines: 0)
         title.accessibilityTraits = .header
         add(title, after: 4)
         // The price line: the price, the struck list price, the badge.
         let price = UILabel()
         let words = NSMutableAttributedString()
         if let shown = ShoppingCards.priceText(p, display: true) {
-            words.append(NSAttributedString(string: shown, attributes: [.font: HQFont.style(.title2, weight: .bold), .foregroundColor: ChatPalette.label]))
+            words.append(NSAttributedString(string: shown, attributes: [.font: InkBotFont.style(.title2, weight: .bold), .foregroundColor: ChatPalette.label]))
         }
         if let was = ShoppingCards.wasText(p, display: true) {
-            if words.length > 0 { words.append(NSAttributedString(string: "  ", attributes: [.font: HQFont.style(.body)])) }
+            if words.length > 0 { words.append(NSAttributedString(string: "  ", attributes: [.font: InkBotFont.style(.body)])) }
             words.append(NSAttributedString(string: was, attributes: [
-                .font: HQFont.style(.body), .foregroundColor: ChatPalette.label3, .strikethroughStyle: NSUnderlineStyle.single.rawValue]))
+                .font: InkBotFont.style(.body), .foregroundColor: ChatPalette.label3, .strikethroughStyle: NSUnderlineStyle.single.rawValue]))
         }
         if !p.badge.isEmpty {
             words.append(NSAttributedString(string: (words.length > 0 ? "   " : "") + p.badge,
-                                            attributes: [.font: HQFont.style(.footnote, weight: .semibold), .foregroundColor: ChatPalette.tintText]))
+                                            attributes: [.font: InkBotFont.style(.footnote, weight: .semibold), .foregroundColor: ChatPalette.tintText]))
         }
         if words.length > 0 {
             price.attributedText = words
@@ -141,14 +141,14 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
         // [rich-cards] A price from more than a day ago says so, once, under itself (the cards stay as they are).
         if p.price != nil, let shownAt, Date().timeIntervalSince(shownAt) > 24 * 60 * 60 {
             let day = DateFormatter.localizedString(from: shownAt, dateStyle: .medium, timeStyle: .none)
-            add(label(String(localized: "Price as of \(day)"), HQFont.style(.footnote), ChatPalette.label2), after: 4)
+            add(label(String(localized: "Price as of \(day)"), InkBotFont.style(.footnote), ChatPalette.label2), after: 4)
         }
         // Rating, stock and delivery on one quiet line.
         var facts: [String] = []
         if let rating = ShoppingCards.ratingText(p.rating, reviews: p.reviews) { facts.append("★ " + rating) }
         if let stock = ShoppingCards.stockText(p.stock) { facts.append(stock) }
         if !p.delivery.isEmpty { facts.append(p.delivery) }
-        if !facts.isEmpty { add(label(facts.joined(separator: " · "), HQFont.style(.subheadline), ChatPalette.label2, lines: 0), after: 10) }
+        if !facts.isEmpty { add(label(facts.joined(separator: " · "), InkBotFont.style(.subheadline), ChatPalette.label2, lines: 0), after: 10) }
         if !p.options.isEmpty {
             add(card(p.options.map { row($0.name, $0.value) }), after: 12)
         }
@@ -185,7 +185,7 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
 
     /// A section's name over its card, as the step sheet and Error Details have theirs.
     private func sectionLabel(_ text: String) -> UILabel {
-        let l = label(text, HQFont.preferred(.footnote), ChatPalette.label2)
+        let l = label(text, InkBotFont.preferred(.footnote), ChatPalette.label2)
         l.accessibilityTraits = .header
         return l
     }
@@ -217,7 +217,7 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
         let box = UIView()
         box.translatesAutoresizingMaskIntoConstraints = false
         box.heightAnchor.constraint(equalToConstant: Self.photoHeight).isActive = true
-        box.layer.cornerRadius = HQShape.radius(14, .card)
+        box.layer.cornerRadius = InkBotShape.radius(14, .card)
         box.layer.cornerCurve = .continuous
         box.clipsToBounds = true
         pager.isPagingEnabled = true
@@ -268,7 +268,7 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
         guard photos.indices.contains(page), pager.bounds.width > 0 else { return }
         dots.currentPage = page
         photoArrows?.update(index: page, count: photos.count, hidden: false)
-        pager.setContentOffset(CGPoint(x: CGFloat(page) * pager.bounds.width, y: 0), animated: !HQMotion.reduced)
+        pager.setContentOffset(CGPoint(x: CGFloat(page) * pager.bounds.width, y: 0), animated: !InkBotMotion.reduced)
     }
 
     override var keyCommands: [UIKeyCommand]? {
@@ -317,10 +317,10 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
             line.alignment = .center
             let mark = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
             mark.tintColor = ChatPalette.tint
-            mark.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: HQFont.style(.subheadline))
+            mark.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: InkBotFont.style(.subheadline))
             mark.setContentHuggingPriority(.required, for: .horizontal)
             line.addArrangedSubview(mark)
-            line.addArrangedSubview(label(text, HQFont.style(.subheadline, weight: .semibold), ChatPalette.label2))
+            line.addArrangedSubview(label(text, InkBotFont.style(.subheadline, weight: .semibold), ChatPalette.label2))
             line.accessibilityIdentifier = "shopping.asked"
             return line
         }
@@ -350,9 +350,9 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
     private func button(_ title: String, ask: ShoppingCards.Ask, filled: Bool) -> UIButton {
         // The sheets' own actions (GlassSheetKit rule 2): the one prominent verb in the accent, the quieter one a
         // card-coloured capsule with the tint's words; both 44 pt, the same on every glass sheet.
-        var c: UIButton.Configuration = filled ? .hqSheetProminent() : .hqSheetAction()
+        var c: UIButton.Configuration = filled ? .inkBotSheetProminent() : .inkBotSheetAction()
         c.title = title
-        let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.ask(ask) }).hqPad()
+        let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.ask(ask) }).inkBotPad()
         b.accessibilityIdentifier = "shopping.\(ask.rawValue.replacingOccurrences(of: " ", with: "-"))"
         #if targetEnvironment(macCatalyst)
         PointerEffects.button(b)
@@ -370,14 +370,14 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
 
     // MARK: Cards and rows
 
-    /// Rows on one solid card (`HQPalette.sheetCard`, frosted on a glass sheet), hairlines between them.
+    /// Rows on one solid card (`InkBotPalette.sheetCard`, frosted on a glass sheet), hairlines between them.
     private func card(_ rows: [UIView]) -> UIView {
         let box = UIView()
-        box.backgroundColor = HQPalette.sheetCard
-        box.layer.cornerRadius = HQShape.radius(14, .card)
+        box.backgroundColor = InkBotPalette.sheetCard
+        box.layer.cornerRadius = InkBotShape.radius(14, .card)
         box.layer.cornerCurve = .continuous
         box.clipsToBounds = true
-        box.hqGlassEdge()
+        box.inkBotGlassEdge()
         let inner = UIStackView()
         inner.axis = .vertical
         inner.translatesAutoresizingMaskIntoConstraints = false
@@ -393,7 +393,7 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
                 let rule = UIView()
                 rule.backgroundColor = ChatPalette.separator
                 rule.translatesAutoresizingMaskIntoConstraints = false
-                rule.heightAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale)).isActive = true
+                rule.heightAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale)).isActive = true
                 let holder = UIView()
                 holder.addSubview(rule)
                 NSLayoutConstraint.activate([rule.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: dp(14)),
@@ -424,10 +424,10 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
     private func row(_ name: String, _ value: String) -> UIView {
         let line = UIStackView()
         line.spacing = dp(12)
-        let n = label(name, HQFont.style(.subheadline), ChatPalette.label2)
+        let n = label(name, InkBotFont.style(.subheadline), ChatPalette.label2)
         n.setContentHuggingPriority(.required, for: .horizontal)
         n.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let v = label(value, HQFont.style(.subheadline), ChatPalette.label, lines: 0)
+        let v = label(value, InkBotFont.style(.subheadline), ChatPalette.label, lines: 0)
         v.textAlignment = .right
         line.addArrangedSubview(n)
         line.addArrangedSubview(v)
@@ -440,7 +440,7 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
         let line = UIStackView()
         line.spacing = dp(10)
         line.alignment = .firstBaseline
-        let font = HQFont.style(.subheadline)
+        let font = InkBotFont.style(.subheadline)
         let mark = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: font)))
         mark.tintColor = tint
         mark.setContentHuggingPriority(.required, for: .horizontal)
@@ -462,30 +462,30 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
         top.spacing = dp(8)
         top.alignment = .firstBaseline
         // A long name wraps under itself rather than end in "…" (large text, a narrow window).
-        let store = label(offer.store, HQFont.style(.subheadline, weight: .semibold), ChatPalette.label, lines: 0)
+        let store = label(offer.store, InkBotFont.style(.subheadline, weight: .semibold), ChatPalette.label, lines: 0)
         top.addArrangedSubview(store)
         let price = UILabel()
         let text = NSMutableAttributedString()
         if let amount = offer.price {
             text.append(NSAttributedString(string: ShoppingCards.price(amount, currency: currency, display: true),
-                                           attributes: [.font: HQFont.style(.subheadline, weight: .semibold), .foregroundColor: ChatPalette.label]))
+                                           attributes: [.font: InkBotFont.style(.subheadline, weight: .semibold), .foregroundColor: ChatPalette.label]))
         }
         if let was = offer.was {
-            text.append(NSAttributedString(string: " ", attributes: [.font: HQFont.style(.footnote)]))
+            text.append(NSAttributedString(string: " ", attributes: [.font: InkBotFont.style(.footnote)]))
             text.append(NSAttributedString(string: ShoppingCards.price(was, currency: currency, display: true), attributes: [
-                .font: HQFont.style(.footnote), .foregroundColor: ChatPalette.label3, .strikethroughStyle: NSUnderlineStyle.single.rawValue]))
+                .font: InkBotFont.style(.footnote), .foregroundColor: ChatPalette.label3, .strikethroughStyle: NSUnderlineStyle.single.rawValue]))
         }
         price.attributedText = text
         price.setContentHuggingPriority(.required, for: .horizontal)
         price.setContentCompressionResistancePriority(.required, for: .horizontal)
         top.addArrangedSubview(price)
-        let chevron = UIImageView(image: UIImage(systemName: "arrow.up.right", withConfiguration: UIImage.SymbolConfiguration(font: HQFont.style(.footnote, weight: .semibold))))
+        let chevron = UIImageView(image: UIImage(systemName: "arrow.up.right", withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.style(.footnote, weight: .semibold))))
         chevron.tintColor = ChatPalette.label3
         chevron.setContentHuggingPriority(.required, for: .horizontal)
         top.addArrangedSubview(chevron)
         words.addArrangedSubview(top)
         let under = [ShoppingCards.stockText(offer.stock), offer.delivery.isEmpty ? nil : offer.delivery].compactMap { $0 }
-        if !under.isEmpty, !quiet { words.addArrangedSubview(label(under.joined(separator: " · "), HQFont.style(.footnote), ChatPalette.label2)) }
+        if !under.isEmpty, !quiet { words.addArrangedSubview(label(under.joined(separator: " · "), InkBotFont.style(.footnote), ChatPalette.label2)) }
         let holder = padded(words)
         holder.isUserInteractionEnabled = false
         holder.translatesAutoresizingMaskIntoConstraints = false

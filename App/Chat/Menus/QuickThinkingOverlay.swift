@@ -183,7 +183,7 @@ final class QuickThinkingOverlay: UIView {
         headerLogo.isUserInteractionEnabled = false
         card.contentView.addSubview(headerLogo)
 
-        headerName.font = HQFont.face(ofSize: min(HQFont.preferred(.caption1).pointSize, 15), weight: .medium)
+        headerName.font = InkBotFont.face(ofSize: min(InkBotFont.preferred(.caption1).pointSize, 15), weight: .medium)
         headerName.textColor = ChatPalette.label2
         headerName.lineBreakMode = .byTruncatingTail
         headerName.isUserInteractionEnabled = false
@@ -229,11 +229,11 @@ final class QuickThinkingOverlay: UIView {
             MainActor.assumeIsolated {
                 guard let self, !self.closing else { return }
                 self.setNeedsLayout()
-                guard !HQMotion.reduced else {
+                guard !InkBotMotion.reduced else {
                     self.layoutIfNeeded()
                     return
                 }
-                UIView.animate(withDuration: HQMotion.move, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                UIView.animate(withDuration: InkBotMotion.move, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
                     self.layoutIfNeeded()
                 }
             }
@@ -279,9 +279,9 @@ final class QuickThinkingOverlay: UIView {
         if Theme.isDesktop {
             card.effect = nil
             card.backgroundColor = ChatPalette.editor
-            card.layer.borderWidth = HQShape.hairline
+            card.layer.borderWidth = InkBotShape.hairline
             card.layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: traitCollection).cgColor
-            card.layer.cornerRadius = HQShape.desktopRadius(.card)
+            card.layer.cornerRadius = InkBotShape.desktopRadius(.card)
             card.layer.cornerCurve = .continuous
             starsView.isHidden = true
         } else {
@@ -364,7 +364,7 @@ final class QuickThinkingOverlay: UIView {
         let progress = min(1, max(0, lift / dp(48)))
         card.alpha = min(1, progress * 1.25)
         dim.alpha = min(1, max(0, lift / Self.detachPull))
-        guard !HQMotion.reduced else { return }
+        guard !InkBotMotion.reduced else { return }
         let remaining = 1 - progress
         card.transform = bloomTransform(amount: remaining, translation: dp(24) * remaining)
     }
@@ -378,7 +378,7 @@ final class QuickThinkingOverlay: UIView {
 
     private func springOpen(upSpeed: CGFloat) {
         let remainingTravel = max(dp(16), card.transform.ty)
-        HQMotion.spring(duration: 0.39, damping: 0.70, velocity: min(4, max(0, upSpeed) / remainingTravel)) { [self] in
+        InkBotMotion.spring(duration: 0.39, damping: 0.70, velocity: min(4, max(0, upSpeed) / remainingTravel)) { [self] in
             card.alpha = 1
             card.transform = .identity
         }
@@ -400,12 +400,12 @@ final class QuickThinkingOverlay: UIView {
         }
         card.isUserInteractionEnabled = true
         accessibilityViewIsModal = true
-        HQMotion.spring(duration: 0.36, damping: 0.72) { [self] in
+        InkBotMotion.spring(duration: 0.36, damping: 0.72) { [self] in
             cardMotion.transform = .identity
             dim.alpha = 1
         }
         if !moreButton.isHidden {
-            HQMotion.animate(HQMotion.quick) { self.moreButton.alpha = 1 }
+            InkBotMotion.animate(InkBotMotion.quick) { self.moreButton.alpha = 1 }
         }
         UIAccessibility.post(notification: .screenChanged, argument: thinking)
     }
@@ -427,8 +427,8 @@ final class QuickThinkingOverlay: UIView {
             actions.closed()
             then?()
         }
-        if HQMotion.reduced {
-            HQMotion.animate(HQMotion.quick, changes: { [self] in
+        if InkBotMotion.reduced {
+            InkBotMotion.animate(InkBotMotion.quick, changes: { [self] in
                 card.alpha = 0
                 dim.alpha = 0
                 backdrop?.alpha = 0
@@ -439,7 +439,7 @@ final class QuickThinkingOverlay: UIView {
                 : cardMotion.transform.ty
             let target = downwardVelocity != nil ? Self.dismissTarget(from: y) : max(y + dp(12), dp(24))
             let springVelocity = min(12, max(0, downwardVelocity ?? 0) / (target - y))
-            HQMotion.spring(duration: 0.30, damping: 0.92, velocity: springVelocity, changes: { [self] in
+            InkBotMotion.spring(duration: 0.30, damping: 0.92, velocity: springVelocity, changes: { [self] in
                 card.alpha = 0
                 cardMotion.transform = CGAffineTransform(translationX: 0, y: target)
                 if downwardVelocity == nil {
@@ -571,7 +571,7 @@ final class QuickThinkingOverlay: UIView {
         let rise = lift - detachedLift
         let tuck = min(1, max(0, -rise / detachedLift))
         dim.alpha = min(1, max(0, lift / Self.detachPull))
-        guard !HQMotion.reduced else { return }
+        guard !InkBotMotion.reduced else { return }
         let y = dp(30) * tuck - min(dp(24), dp(10) * log1p(max(0, rise) / dp(22)))
         cardMotion.transform = stretch(overscroll, y: y, scaleY: 1 - 0.12 * tuck)
     }
@@ -584,24 +584,24 @@ final class QuickThinkingOverlay: UIView {
     }
 
     private func pinnedOverscroll(_ overscroll: CGFloat?) {
-        guard isPinned, !closing, !HQMotion.reduced else { return }
+        guard isPinned, !closing, !InkBotMotion.reduced else { return }
         if let overscroll {
             cardMotion.transform = stretch(overscroll)
         } else {
-            HQMotion.spring(duration: 0.34, damping: 0.69) { self.cardMotion.transform = .identity }
+            InkBotMotion.spring(duration: 0.34, damping: 0.69) { self.cardMotion.transform = .identity }
         }
     }
 
     private func confirmAndClose() {
         confirming = true
         let duration = Self.confirmationDuration
-        if !HQMotion.reduced {
-            HQMotion.spring(duration: duration, damping: 0.69) { self.cardMotion.transform = .identity }
-            HQMotion.animate(0.05, changes: { [self] in
+        if !InkBotMotion.reduced {
+            InkBotMotion.spring(duration: duration, damping: 0.69) { self.cardMotion.transform = .identity }
+            InkBotMotion.animate(0.05, changes: { [self] in
                 card.transform = CGAffineTransform(scaleX: 1.03, y: 1.03)
             }, completion: { [self] _ in
                 guard !closing else { return }
-                HQMotion.spring(duration: duration - 0.05, damping: 0.76) { self.card.transform = .identity }
+                InkBotMotion.spring(duration: duration - 0.05, damping: 0.76) { self.card.transform = .identity }
             })
         }
         Task { [weak self] in
@@ -647,7 +647,7 @@ final class QuickThinkingOverlay: UIView {
             frame,
             knob: knob,
             card: cardRect,
-            cardRadius: Theme.isDesktop ? HQShape.desktopRadius(.card) : Self.radius
+            cardRadius: Theme.isDesktop ? InkBotShape.desktopRadius(.card) : Self.radius
         )
     }
 
@@ -687,7 +687,7 @@ final class QuickThinkingOverlay: UIView {
                 updatePinnedDrag(y)
                 close(downwardVelocity: downSpeed)
             } else {
-                HQMotion.spring(duration: 0.36, damping: 0.72) { [self] in
+                InkBotMotion.spring(duration: 0.36, damping: 0.72) { [self] in
                     cardMotion.transform = .identity
                     dim.alpha = 1
                 }
@@ -699,7 +699,7 @@ final class QuickThinkingOverlay: UIView {
 
     private func updatePinnedDrag(_ y: CGFloat) {
         dim.alpha = max(0, 1 - max(0, y) / dp(280))
-        guard !HQMotion.reduced else { return }
+        guard !InkBotMotion.reduced else { return }
         let shift = y >= 0 ? y : -dp(24) * (-y / (dp(22) - y))
         cardMotion.transform = CGAffineTransform(translationX: 0, y: shift)
     }

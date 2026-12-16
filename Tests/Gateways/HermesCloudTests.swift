@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Answers Portal's endpoints from a script; records each JSON-RPC method seen.
 nonisolated final class PortalStub: URLProtocol, @unchecked Sendable {
@@ -88,7 +88,7 @@ nonisolated final class PortalStub: URLProtocol, @unchecked Sendable {
     @Test func portalsRealCreateFormIsSizeThenRegion() throws {
         let schema = CloudToolSchema.read(Self.realAgentSchema)
         let fields = schema.fields(for: "create")
-        // compute_provider (production refuses all but DigitalOcean) and model (set in HQ) aren't asked; disk_gb,
+        // compute_provider (production refuses all but DigitalOcean) and model (set in InkBot) aren't asked; disk_gb,
         // feature_key, assign_to … belong to other actions; env is an object.
         #expect(fields.map(\.name) == ["size", "region"])
         let size = try #require(fields.first)
@@ -113,7 +113,7 @@ nonisolated final class PortalStub: URLProtocol, @unchecked Sendable {
         #expect(schema.actionKey == "action")
         let fields = schema.fields(for: "create")
         // name is the form's own field; id is for other actions; env is an object; image is update_image only; model is
-        // set in HQ once connected.
+        // set in InkBot once connected.
         #expect(fields.map(\.name) == ["size"])
         let size = fields.first { $0.name == "size" }
         #expect(size?.kind == .choice && size?.choices == ["small", "medium", "large"] && size?.defaultValue == "small")
@@ -389,7 +389,7 @@ nonisolated final class PortalStub: URLProtocol, @unchecked Sendable {
         #expect(CloudCopy.priceChange(from: CloudPrices.size("pro"), to: CloudPrices.size("standard")) == "Saves about $0.48 a day: $0.60 instead of $1.08.")
         #expect(CloudCopy.priceChange(from: nil, to: CloudPrices.size("pro")) == nil)
         #expect(CloudCopy.stopDetail(CloudPrices.size("pro")) == "Saves about $0.95 a day. Everything on it is kept.")
-        #expect(CloudCopy.stopMessage("A", size: CloudPrices.size("pro"), current: true).contains("HQ is using it now"))
+        #expect(CloudCopy.stopMessage("A", size: CloudPrices.size("pro"), current: true).contains("InkBot is using it now"))
         #expect(CloudCopy.spendLine(CloudSpend(toDate: 3.24, monthly: 32.7)) == "$3.24 so far · about $33 a month")
         #expect(CloudCopy.spendLine(nil) == nil)
         let stopped = CloudAgent(id: "a", name: "Night Shift", status: "stopped", dashboardURL: nil, gatewayState: "down")
@@ -477,7 +477,7 @@ nonisolated final class PortalStub: URLProtocol, @unchecked Sendable {
     }
 
     /// 2026-11-04: a resize to Max came back fine on Nous's side, but one status read dropped while the machine moved
-    /// and HQ gave up with "The connection to Nous Portal dropped" over a half-done "Stopping · Pro".
+    /// and InkBot gave up with "The connection to Nous Portal dropped" over a half-done "Stopping · Pro".
     @MainActor @Test func resizeKeepsWatchingThroughADroppedStatusRead() async throws {
         let keychain = PortalKeychain(service: "tests.portal.\(UUID().uuidString)")
         defer { keychain.clear() }

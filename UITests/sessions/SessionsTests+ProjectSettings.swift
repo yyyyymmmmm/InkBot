@@ -16,7 +16,7 @@ extension SessionsTests {
             {"key":"/home/hermes/Personal/website","symbol":"leaf.fill","color":1,"bot":"default"}
         ]
         """
-        let app = launch(projectPages: true, extra: ["-HQDebugSessionsGroupBy", "project", "-HQDebugSessionsRunning", "audio,index"],
+        let app = launch(projectPages: true, extra: ["-InkBotDebugSessionsGroupBy", "project", "-InkBotDebugSessionsRunning", "audio,index"],
                          environment: ["HQN_PROJECT_PRESETS": presets, "HQN_SIGNIN_URL": account.url,
                                        "HQN_SIGNIN_USERNAME": account.username, "HQN_SIGNIN_PASSWORD": account.password])
         let guide = header(app, "Field Guide")
@@ -69,7 +69,7 @@ extension SessionsTests {
     }
 
     @MainActor func testPhoneProjectTitleSwitchesProjects() throws {
-        let app = launch(projectPages: true, extra: ["-HQDebugSessionsGroupBy", "project", "-HQDebugSessionsProject", "/home/hermes/site"])
+        let app = launch(projectPages: true, extra: ["-InkBotDebugSessionsGroupBy", "project", "-InkBotDebugSessionsProject", "/home/hermes/site"])
         let page = app.cells["sessions.projectPage"]
         XCTAssertTrue(page.waitForExistence(timeout: 15))
         shot(app, "ProjectTitle")
@@ -93,7 +93,7 @@ extension SessionsTests {
     /// The page starts in the working folder. Details and Files return here, a favorite can be
     /// toggled in place, and picking a bot starts one chat in this same folder.
     @MainActor func testPhoneProjectPageActions() throws {
-        let app = launch(projectPages: true, extra: ["-HQDebugSessionsGroupBy", "project", "-HQDebugSessionsProject", "/home/hermes/site"])
+        let app = launch(projectPages: true, extra: ["-InkBotDebugSessionsGroupBy", "project", "-InkBotDebugSessionsProject", "/home/hermes/site"])
         let page = app.cells["sessions.projectPage"]
         XCTAssertTrue(page.waitForExistence(timeout: 15))
         let start = app.buttons["sessions.compose"]

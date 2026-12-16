@@ -390,7 +390,7 @@ extension SessionsTests {
         app.cells["info.row." + label.lowercased().replacingOccurrences(of: " ", with: "-")].exists
     }
 
-    /// Text the app wrote for the tests (`-HQDebugTextOut`), read fresh.
+    /// Text the app wrote for the tests (`-InkBotDebugTextOut`), read fresh.
     func readTextOut(_ name: String) -> String? {
         guard let folder = Self.textOutFolder else { return nil }
         return try? String(contentsOfFile: (folder as NSString).appendingPathComponent(name), encoding: .utf8)

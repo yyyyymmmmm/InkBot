@@ -159,8 +159,8 @@ struct UsagePageView: View {
                 if let usage = model.usage { UsageDashboard(model: model, usage: usage) }
             case .ready:
                 List { UsageSections(model: model) }
-                    .hqMacForm()   // [mac] Stress test 2026-10-28 #8: the rows at a readable width
-                    .hqGroupedPage()
+                    .inkBotMacForm()   // [mac] Stress test 2026-10-28 #8: the rows at a readable width
+                    .inkBotGroupedPage()
                     .listStyle(.insetGrouped)
                     .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // [mac] Stress test 2026-10-28 #53
                     .task(id: model.allowanceRefresh) { await model.readAllowances() }
@@ -168,7 +168,7 @@ struct UsagePageView: View {
                     .accessibilityIdentifier("more-usage.list")
             }
         }
-        .background(model.isOpenClaw ? OCColor.page : Color.hqGroupedPage)
+        .background(model.isOpenClaw ? OCColor.page : Color.inkBotGroupedPage)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
@@ -188,7 +188,7 @@ struct UsageSections: View {
             ForEach(periods, id: \.value) { option in Text(option.title).tag(option.value) }
         } label: {
             HStack(spacing: dp(8)) {
-                Text("Period").foregroundStyle(Color.hqLabel)
+                Text("Period").foregroundStyle(Color.inkBotLabel)
                 if model.busy { ProgressView().controlSize(.small) }
             }
         }
@@ -198,20 +198,20 @@ struct UsageSections: View {
     var body: some View {
         Section {
             if phone && !typeSize.isAccessibilitySize {
-                HQSegmentedPicker(String(localized: "Period"), options: periods, selection: $model.days, ticks: false)
+                InkBotSegmentedPicker(String(localized: "Period"), options: periods, selection: $model.days, ticks: false)
                     .accessibilityIdentifier("more-usage.period")
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             } else {
-                period.hqMenuPicker()
+                period.inkBotMenuPicker()
             }
         }
         if model.refreshFailed {
             Section {
                 HStack(spacing: dp(12)) {
-                    Text(model.refreshFailedText).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text(model.refreshFailedText).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Try Again") { model.retry() }.hqBorderedButtonStyle()
+                    Button("Try Again") { model.retry() }.inkBotBorderedButtonStyle()
                 }
                 .padding(.vertical, dp(4))
                 .accessibilityIdentifier("more-usage.refresh-failed")
@@ -220,10 +220,10 @@ struct UsageSections: View {
         if let usage = model.usage {
             if usage.isEmpty {
                 Section {
-                    HQEmptyStateView(symbol: "chart.bar", title: "No Usage Yet", text: "Usage shows up after your bots have worked.", placement: .inline)
+                    InkBotEmptyStateView(symbol: "chart.bar", title: "No Usage Yet", text: "Usage shows up after your bots have worked.", placement: .inline)
                         .padding(.vertical, dp(24))
                         .listRowBackground(Color.clear)
-                        .hqDesktopBareRow()   // Mac polish 2026-11-06 #104: on the page, not in an empty outlined box
+                        .inkBotDesktopBareRow()   // Mac polish 2026-11-06 #104: on the page, not in an empty outlined box
                         .accessibilityIdentifier("more-usage.empty")
                 }
                 if phone { UsageAllowanceSection(blocks: model.allowances, balance: model.balance) }
@@ -234,7 +234,7 @@ struct UsageSections: View {
                         Section {
                             UsageDailyTrend(report: usage)
                                 .id(model.shownDays)
-                        } header: { HQSectionLabel { Text("Daily token usage") } }
+                        } header: { InkBotSectionLabel { Text("Daily token usage") } }
                     }
                     UsageAllowanceSection(blocks: model.allowances, balance: model.balance)
                     if !usage.models.isEmpty {
@@ -243,7 +243,7 @@ struct UsageSections: View {
                             ForEach(usage.models.sorted { $0.tokens > $1.tokens }.prefix(12)) { row in
                                 UsageModelSummary(row: row, base: base)
                             }
-                        } header: { HQSectionLabel { Text("Token share by model") } }
+                        } header: { InkBotSectionLabel { Text("Token share by model") } }
                     }
                 } else {
                     regularReport(usage)
@@ -253,7 +253,7 @@ struct UsageSections: View {
                         ForEach(usage.skills.prefix(12)) { row in
                             LabeledContent(row.id, value: UsageFormat.actions(row.count))
                         }
-                    } header: { HQSectionLabel {
+                    } header: { InkBotSectionLabel {
                         Text(model.isOpenClaw ? String(localized: "Top Tools") : String(localized: "Top Skills"))
                     } }
                 }
@@ -270,8 +270,8 @@ struct UsageSections: View {
                     if model.busy { ProgressView().controlSize(.small) }
                     Text("\(usage.periodDays) Days")
                 }
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 UsageTokenDrum(total: usage.tokens)
             }
             .padding(.vertical, dp(6))
@@ -296,7 +296,7 @@ struct UsageSections: View {
                 UsageChart(report: usage)
                     .frame(height: dp(190))
                     .padding(.vertical, dp(8))
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Daily Tokens")
             } }
         }
@@ -305,19 +305,19 @@ struct UsageSections: View {
                 ForEach(usage.models.prefix(12)) { row in
                     HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
                         VStack(alignment: .leading, spacing: dp(4)) {
-                            Text(row.id).foregroundStyle(Color.hqLabel).lineLimit(2)
+                            Text(row.id).foregroundStyle(Color.inkBotLabel).lineLimit(2)
                             Text([row.sessions.map { UsageFormat.sessions($0) }, row.cost.map { UsageFormat.cost($0) }]
                                 .compactMap { $0 }.joined(separator: " · "))
-                                .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         }
                         Spacer(minLength: 8)
-                        Text(UsageFormat.compact(row.tokens)).foregroundStyle(Color.hqLabel2).monospacedDigit()
+                        Text(UsageFormat.compact(row.tokens)).foregroundStyle(Color.inkBotLabel2).monospacedDigit()
                     }
                     .padding(.vertical, dp(6))
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("\(row.id), \(UsageFormat.compact(row.tokens)) tokens, \(UsageFormat.sessions(row.sessions))")
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("By Model")
             } }
         }
@@ -331,9 +331,9 @@ struct UsageSections: View {
         layout {
             ForEach(items, id: \.0) { title, value, key in
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(value).font(Font.hq(.title2, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                    Text(value).font(Font.inkBot(.title2, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1).minimumScaleFactor(0.7).monospacedDigit()
-                    Text(title).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text(title).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .ignore)
@@ -392,15 +392,15 @@ private struct UsageDailyTrend: View {
                 Divider()
                 LabeledContent {
                     Text(day.hasTokens ? day.tokens.formatted() : "—")
-                        .monospacedDigit().foregroundStyle(Color.hqLabel)
+                        .monospacedDigit().foregroundStyle(Color.inkBotLabel)
                 } label: {
                     Text(day.date, format: .dateTime.month().day().weekday(.abbreviated))
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 .accessibilityIdentifier("more-usage.selected-day")
                 if report.daily.contains(where: { $0.cost != nil }) {
                     LabeledContent("Estimated cost", value: UsageFormat.cost(day.cost))
-                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
         }
@@ -416,21 +416,21 @@ private struct UsageModelSummary: View {
         let share = row.hasTokens ? base.map { Double(row.tokens) / $0 } : nil
         VStack(alignment: .leading, spacing: dp(InkBotSpacing.fieldGap)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                Text(row.id).lineLimit(2).foregroundStyle(Color.hqLabel)
+                Text(row.id).lineLimit(2).foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: 0)
                 if let share {
                     Text(share, format: .percent.precision(.fractionLength(0...1)))
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .monospacedDigit().foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .monospacedDigit().foregroundStyle(Color.inkBotLabel)
                         .fixedSize()
                 }
             }
             Text([row.hasTokens ? String(localized: "\(UsageFormat.compact(row.tokens)) tokens") : "—",
                   row.sessions.map { UsageFormat.sessions($0) },
                   row.cost.map { UsageFormat.cost($0) }].compactMap { $0 }.joined(separator: " · "))
-                .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             if let share {
-                ProgressView(value: share).tint(Color.hqTint).accessibilityHidden(true)
+                ProgressView(value: share).tint(Color.inkBotTint).accessibilityHidden(true)
             }
         }
         .padding(.vertical, dp(6))
@@ -447,7 +447,7 @@ struct UsageChart: View {
     var body: some View {
         Chart(report.daily) { day in
             BarMark(x: .value(String(localized: "Day"), day.date, unit: .day), y: .value(String(localized: "Tokens"), day.tokens))
-                .foregroundStyle(Color.hqTint.opacity(selected == nil || day.date == selected ? 1 : 0.44))
+                .foregroundStyle(Color.inkBotTint.opacity(selected == nil || day.date == selected ? 1 : 0.44))
                 .cornerRadius(dp(2))
         }
         .chartYAxis {
@@ -459,7 +459,7 @@ struct UsageChart: View {
                 #if targetEnvironment(macCatalyst)
                 // [mac] Mac polish 2026-11-06 #103: the app's caption, 10 pt on the Mac's screen; the chart's own came
                 // out at 8.5 to 9 pt at the Mac's 77 %, the smallest text in the app.
-                .font(Font.hq(.caption))
+                .font(Font.inkBot(.caption))
                 #endif
             }
         }
@@ -469,7 +469,7 @@ struct UsageChart: View {
                 AxisGridLine()
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day())
                 #if targetEnvironment(macCatalyst)
-                .font(Font.hq(.caption))   // [mac] Mac polish 2026-11-06 #103, as the token labels
+                .font(Font.inkBot(.caption))   // [mac] Mac polish 2026-11-06 #103, as the token labels
                 #endif
             }
         }
@@ -511,25 +511,25 @@ private struct UsageAllowanceSection: View {
                 ForEach(blocks) { block in
                     VStack(alignment: .leading, spacing: dp(12)) {
                         Text([block.title, block.account].compactMap { $0 }.joined(separator: " · "))
-                            .font(Font.hq(.body, weight: .semibold))
+                            .font(Font.inkBot(.body, weight: .semibold))
                         ForEach(block.gauges) { gauge in
                             VStack(alignment: .leading, spacing: dp(InkBotSpacing.fieldGap)) {
                                 LabeledContent(gauge.title, value: gauge.leftText)
-                                    .font(Font.hq(.subheadline))
+                                    .font(Font.inkBot(.subheadline))
                                 UsageBar(left: gauge.left, elapsed: nil, height: dp(5))
                                     .accessibilityHidden(true)
                                 if let reset = gauge.resetsAt {
                                     LabeledContent("Resets", value: reset.formatted(date: .abbreviated, time: .shortened))
-                                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                                 }
                             }.accessibilityElement(children: .combine)
                         }
                         ForEach(block.notes.indices, id: \.self) { i in
-                            Text(block.notes[i]).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            Text(block.notes[i]).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         }
                     }.padding(.vertical, dp(4))
                 }
-            } header: { HQSectionLabel { Text("Current plan limits") } }
+            } header: { InkBotSectionLabel { Text("Current plan limits") } }
         }
     }
 }

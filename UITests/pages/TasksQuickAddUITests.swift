@@ -6,7 +6,7 @@ import XCTest
 
 extension PagesTests {
     @MainActor func testTasks_QuickAdd() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let plus = app.buttons["tasks.new"].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "the page has +")
         // From Inbox, so a new task has no date until the line gives it one.
@@ -67,7 +67,7 @@ extension PagesTests {
         XCTAssertTrue(app.cells["task-row-Friday report"].firstMatch.waitForExistence(timeout: 5) || app.buttons["tasks.view.today"].exists)
     }
     @MainActor func testTasks_QuickAddDiscardGuard() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let plus = app.buttons["tasks.new"].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 20))
         plus.tap()
@@ -82,7 +82,7 @@ extension PagesTests {
         XCTAssertTrue(waitUntil(5) { !title.exists })
     }
     @MainActor func testTasks_QuickAddLiteralTitle() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let plus = app.buttons["tasks.new"].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 20))
         tapView("inbox")
@@ -110,7 +110,7 @@ extension PagesTests {
     }
 
     @MainActor func testTasks_QuickAddDisclosureAndSubmit() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let plus = app.buttons["tasks.new"].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 20))
         tapView("inbox")

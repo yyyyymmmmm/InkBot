@@ -253,17 +253,17 @@ struct SpawnTreeView: View {
         List { Group {
             Section {
                 if model.refreshFailed {
-                    Text("Couldn’t refresh. Showing the last list.").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("Couldn’t refresh. Showing the last list.").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         .padding(.vertical, dp(4))
                         .accessibilityIdentifier("spawn-tree.refresh-failed")
                 }
                 Text(model.tree.header)
-                    .font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                     .accessibilityIdentifier("spawn-tree.header")
                 if model.tree.paused {
                     HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
-                        Image(systemName: "pause.circle.fill").foregroundStyle(Color.hqOrange).accessibilityHidden(true)
-                        Text("New subagents are paused on this gateway.").foregroundStyle(Color.hqLabel)
+                        Image(systemName: "pause.circle.fill").foregroundStyle(Color.inkBotOrange).accessibilityHidden(true)
+                        Text("New subagents are paused on this gateway.").foregroundStyle(Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -274,7 +274,7 @@ struct SpawnTreeView: View {
             }
             if model.tree.isEmpty {
                 Section {
-                    Text("No live subagents.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(6))
+                    Text("No live subagents.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(6))
                 }
             }
             ForEach(model.tree.bots) { bot in
@@ -294,7 +294,7 @@ struct SpawnTreeView: View {
                             SpawnRow(row: row, now: model.now, opens: chat.sessionId != nil) { model.open(chat, profile: bot.id) }
                         }
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     HStack(spacing: dp(8)) {
                         HeadImage(raw: model.head(bot.id), profile: bot.id, size: dp(22))
                         Text(model.botName(bot.id))
@@ -303,9 +303,9 @@ struct SpawnTreeView: View {
                     .accessibilityIdentifier("spawn-tree.bot.\(bot.id)")
                 } }
             }
-        }.hqMacSettingsRowInsets() }
-        .hqMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
-        .hqGroupedPage()
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("spawn-tree.list")
     }
@@ -320,7 +320,7 @@ struct SpawnTreeView: View {
                     .accessibilityHidden(true)
             }
         }
-        .font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+        .font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -356,10 +356,10 @@ struct SpawnRow: View {
         HStack(alignment: .top, spacing: dp(10)) {
             glyph.frame(width: glyphWidth, height: glyphWidth).padding(.top, 1).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(row.record.goal ?? String(localized: "Subagent")).foregroundStyle(Color.hqLabel).lineLimit(2)
+                Text(row.record.goal ?? String(localized: "Subagent")).foregroundStyle(Color.inkBotLabel).lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text(SpawnTree.detail(row.record, now: now))
-                    .font(Font.hq(.footnote)).foregroundStyle(row.record.status == .failed ? Color.hqRed : Color.hqLabel2)
+                    .font(Font.inkBot(.footnote)).foregroundStyle(row.record.status == .failed ? Color.inkBotRed : Color.inkBotLabel2)
                     .lineLimit(2).multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -375,9 +375,9 @@ struct SpawnRow: View {
     @ViewBuilder private var glyph: some View {
         switch row.record.status {
         case .running: ProgressView().controlSize(.small)
-        case .queued: Image(systemName: "clock").foregroundStyle(Color.hqLabel3)
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.hqGreen)
-        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.hqRed)
+        case .queued: Image(systemName: "clock").foregroundStyle(Color.inkBotLabel3)
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.inkBotGreen)
+        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.inkBotRed)
         }
     }
 }

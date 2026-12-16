@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [hover-shape] Owner 2026-11-22: the Activity pill's hover was a capsule round its 44 pt tap area, over the pill's 4 pt
 /// box. The pointer's fill and highlight take the shape a control draws (`PointerEffects.drawnOutline`).

@@ -26,7 +26,7 @@ import UIKit
 
     static let gap: CGFloat = 12
     static let side: CGFloat = 18
-    static var titleFont: UIFont { HQFont.preferred(.body).pagesWeight(.semibold) }
+    static var titleFont: UIFont { InkBotFont.preferred(.body).pagesWeight(.semibold) }
     static var tileHeight: CGFloat { max(108, ceil(titleFont.lineHeight) * 2 + 66) }
 
     static func layout(_ style: Section, width: CGFloat) -> NSCollectionLayoutSection? {
@@ -61,7 +61,7 @@ import UIKit
             let section = NSCollectionLayoutSection(group: group)
             section.contentInsets = .init(top: 0, leading: side, bottom: 0, trailing: side)
             section.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
-                layoutSize: size(ceil(HQSectionHeaderStyle.uiFont.lineHeight) + 30),
+                layoutSize: size(ceil(InkBotSectionHeaderStyle.uiFont.lineHeight) + 30),
                 elementKind: MoreToolsHeader.kind, alignment: .top)]
             return section
         }
@@ -75,7 +75,7 @@ import UIKit
         case "review": name = "plus.forwardslash.minus"
         default: name = row.symbol
         }
-        let style = UIImage.SymbolConfiguration(pointSize: HQFont.scaled(23, like: .body, cap: 27).pointSize, weight: .medium)
+        let style = UIImage.SymbolConfiguration(pointSize: InkBotFont.scaled(23, like: .body, cap: 27).pointSize, weight: .medium)
         return (name.flatMap { UIImage(systemName: $0, withConfiguration: style) } ?? row.image)?.withRenderingMode(.alwaysTemplate)
     }
 }
@@ -88,7 +88,7 @@ final class MoreToolsHeader: UICollectionReusableView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         for label in [name, hint] {
-            label.textColor = HQPalette.label2
+            label.textColor = InkBotPalette.label2
             label.translatesAutoresizingMaskIntoConstraints = false
             addSubview(label)
         }
@@ -108,8 +108,8 @@ final class MoreToolsHeader: UICollectionReusableView {
 
     func configure(_ title: String?, pinHint: Bool) {
         name.text = title
-        name.font = HQSectionHeaderStyle.uiFont
-        hint.font = HQFont.preferred(.footnote)
+        name.font = InkBotSectionHeaderStyle.uiFont
+        hint.font = InkBotFont.preferred(.footnote)
         hint.text = pinHint ? String(localized: "Hold to pin") : nil
     }
 }
@@ -125,13 +125,13 @@ final class MoreToolCell: UICollectionViewCell {
         super.init(frame: frame)
         contentView.layer.cornerRadius = 20
         contentView.layer.cornerCurve = .continuous
-        contentView.backgroundColor = HQPalette.lifted
-        name.textColor = HQPalette.label
+        contentView.backgroundColor = InkBotPalette.lifted
+        name.textColor = InkBotPalette.label
         name.numberOfLines = 2
         icon.contentMode = .scaleAspectFit
         value.numberOfLines = 2
         options.setImage(UIImage(systemName: "ellipsis", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .medium)), for: .normal)
-        options.tintColor = HQPalette.label2
+        options.tintColor = InkBotPalette.label2
         options.showsMenuAsPrimaryAction = true
         for child in [name, icon, value, options] { contentView.addSubview(child) }
         isAccessibilityElement = true
@@ -147,11 +147,11 @@ final class MoreToolCell: UICollectionViewCell {
         icon.image = MoreLauncher.symbol(row)
         // Terminal's charcoal list tile is a backdrop for a white glyph. Here the glyph
         // stands alone, so use the theme's foreground ink on both light and dark cards.
-        let tint = row.id == "terminal" ? HQPalette.label.withAlphaComponent(0.68) : row.tile
-        icon.tintColor = HQPalette.label
-        value.font = HQFont.preferred(.footnote)
+        let tint = row.id == "terminal" ? InkBotPalette.label.withAlphaComponent(0.68) : row.tile
+        icon.tintColor = InkBotPalette.label
+        value.font = InkBotFont.preferred(.footnote)
         value.text = status?.text
-        value.textColor = status?.isIssue == true ? HQPalette.red : HQPalette.label2
+        value.textColor = status?.isIssue == true ? InkBotPalette.red : InkBotPalette.label2
         options.isHidden = menu == nil
         options.menu = menu
         options.accessibilityLabel = String(localized: "\(row.title) options")
@@ -163,7 +163,7 @@ final class MoreToolCell: UICollectionViewCell {
     }
 
     override var isHighlighted: Bool {
-        didSet { contentView.backgroundColor = isHighlighted ? HQPalette.cellPressed : HQPalette.lifted }
+        didSet { contentView.backgroundColor = isHighlighted ? InkBotPalette.cellPressed : InkBotPalette.lifted }
     }
 
     override func layoutSubviews() {
@@ -201,7 +201,7 @@ final class MoreAccountCell: UICollectionViewCell {
         layer.cornerRadius = 24
         layer.cornerCurve = .continuous
         layer.maskedCorners = leading ? [.layerMinXMinYCorner, .layerMinXMaxYCorner] : [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
-        backgroundColor = HQPalette.lifted
+        backgroundColor = InkBotPalette.lifted
         accessibilityIdentifier = "more-row-\(row.id)"
         if gateway {
             let model = SettingsRootModel(services: services)
@@ -210,12 +210,12 @@ final class MoreAccountCell: UICollectionViewCell {
                     if model.isOpenClaw { OpenClawMark().frame(width: 44, height: 44) }
                     else { InkBotAppMark(side: 44) }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(model.gatewayName).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                        Text(model.gatewayName).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                             .lineLimit(1).truncationMode(.middle)
                         HStack(spacing: 6) {
                             Circle().fill(model.dotColor).frame(width: 8, height: 8)
                             Text(model.rosterCount > 0 ? model.statusPieces.prefix(2).joined(separator: " · ") : model.stateWords)
-                                .lineLimit(1).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                .lineLimit(1).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                     Spacer(minLength: 0)
@@ -227,15 +227,15 @@ final class MoreAccountCell: UICollectionViewCell {
             }.margins(.leading, 12).margins(.trailing, 2).margins(.vertical, 0)
         } else {
             contentConfiguration = UIHostingConfiguration {
-                Label(row.title, systemImage: "gearshape").font(Font.hq(.subheadline, weight: .medium))
-                    .foregroundStyle(Color.hqLabel).padding(.horizontal, 12).frame(height: 42)
-                    .background(Color(uiColor: HQPalette.fill3), in: Capsule())
+                Label(row.title, systemImage: "gearshape").font(Font.inkBot(.subheadline, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel).padding(.horizontal, 12).frame(height: 42)
+                    .background(Color(uiColor: InkBotPalette.fill3), in: Capsule())
                     .accessibilityAddTraits(.isButton)
             }.margins(.leading, 0).margins(.trailing, 12).margins(.vertical, 0)
         }
     }
 
     override var isHighlighted: Bool {
-        didSet { backgroundColor = isHighlighted ? HQPalette.cellPressed : HQPalette.lifted }
+        didSet { backgroundColor = isHighlighted ? InkBotPalette.cellPressed : InkBotPalette.lifted }
     }
 }

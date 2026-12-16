@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [sessions-m9] Session Info's rows (docs/spec/3x-sessions.md §10), with the web's cases (`sessionInfoRows`).
 @MainActor @Suite struct SessionInfoRowsTests {

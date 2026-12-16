@@ -10,8 +10,8 @@ enum A11ySize: String {
 }
 
 enum A11yOverride: String, CaseIterable {
-    case reduceMotion = "HQA11yReduceMotion", reduceTransparency = "HQA11yReduceTransparency", boldText = "HQA11yBoldText"
-    case buttonShapes = "HQA11yButtonShapes", voiceOver = "HQA11yVoiceOver", contrast = "HQA11yContrast"
+    case reduceMotion = "InkBotA11yReduceMotion", reduceTransparency = "InkBotA11yReduceTransparency", boldText = "InkBotA11yBoldText"
+    case buttonShapes = "InkBotA11yButtonShapes", voiceOver = "InkBotA11yVoiceOver", contrast = "InkBotA11yContrast"
 }
 
 struct A11yFinding: Decodable, CustomStringConvertible {
@@ -44,10 +44,10 @@ struct A11yGateway {
 }
 
 extension XCTestCase {
-    /// Launch arguments for a size, a set of overrides and an appearance. `-HQA11yAudit YES` adds the audit element.
+    /// Launch arguments for a size, a set of overrides and an appearance. `-InkBotA11yAudit YES` adds the audit element.
     func a11yArguments(size: A11ySize = .large, overrides: Set<A11yOverride> = [], dark: Bool = false) -> [String] {
-        var arguments = ["-HQA11yAudit", "YES", "-UIPreferredContentSizeCategoryName", size.rawValue, "-HQDebugNoDrag", "YES",
-                         "-hqn.appearance", dark ? "dark" : "light", "-HQDebugNoSwipePeek", "YES", "-HQUITestCleanQuit", "YES"]
+        var arguments = ["-InkBotA11yAudit", "YES", "-UIPreferredContentSizeCategoryName", size.rawValue, "-InkBotDebugNoDrag", "YES",
+                         "-hqn.appearance", dark ? "dark" : "light", "-InkBotDebugNoSwipePeek", "YES", "-InkBotUITestCleanQuit", "YES"]
         for override in overrides { arguments += ["-\(override.rawValue)", "YES"] }
         return arguments
     }
@@ -59,15 +59,15 @@ extension XCTestCase {
         return app
     }
 
-    /// Asks the app to end itself with an ordinary exit and waits until it is gone (DEBUG hook `HQTestQuit`, armed by
-    /// `-HQUITestCleanQuit YES`). Called from the suite's tear-down so that the next test's launch has nothing left to
+    /// Asks the app to end itself with an ordinary exit and waits until it is gone (DEBUG hook `InkBotTestQuit`, armed by
+    /// `-InkBotUITestCleanQuit YES`). Called from the suite's tear-down so that the next test's launch has nothing left to
     /// terminate: stress round 3 showed the harness booking its own SIGTERM of the previous test's app as "Critical
-    /// process HermesHQNative crashed in (null)" on a loaded Mac. The wait is long because the simulator can take ten
+    /// process InkBot crashed in (null)" on a loaded Mac. The wait is long because the simulator can take ten
     /// seconds and more to tell the harness that a process has gone. Returns whether the app is gone.
     @MainActor @discardableResult func a11yQuit(_ app: XCUIApplication = XCUIApplication(), timeout: TimeInterval = 30) -> Bool {
         guard app.state != .notRunning && app.state != .unknown else { return true }
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-                                             CFNotificationName("ai.hermes.hqnative.uitest.quit" as CFString), nil, nil, true)
+                                             CFNotificationName("com.inkbot.app.uitest.quit" as CFString), nil, nil, true)
         // `app.state` can stay "running" long after a process that ended itself is gone (seen: 90 s), so the Home
         // Screen coming back counts as well: its icons can only be touched when no app is in front.
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard").icons.firstMatch
@@ -77,7 +77,7 @@ extension XCTestCase {
     /// The in-app audit of what is on screen now.
     @MainActor func a11yAudit(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> A11yReport {
         let probe = app.staticTexts["debug.a11y"]
-        XCTAssertTrue(probe.waitForExistence(timeout: 10), "the audit element is there (-HQA11yAudit YES)", file: file, line: line)
+        XCTAssertTrue(probe.waitForExistence(timeout: 10), "the audit element is there (-InkBotA11yAudit YES)", file: file, line: line)
         let text = (probe.value as? String) ?? "{}"
         guard let report = try? JSONDecoder().decode(A11yReport.self, from: Data(text.utf8)) else {
             XCTFail("unreadable audit: \(text.prefix(200))", file: file, line: line)

@@ -1,7 +1,7 @@
 #!/bin/zsh
-# ui-sizing audit (2026-11-09): one picture of every screen the -HQDebugTour hook reaches, iOS look, default skin.
+# ui-sizing audit (2026-11-09): one picture of every screen the -InkBotDebugTour hook reaches, iOS look, default skin.
 # Usage: scripts/ui-sizing-tour.sh <udid> <out dir> [screen-name…]
-#   HQN_TOUR_MODE=dark|light (default dark)   HQN_TOUR_EXTRA="-HQDebugUIScale 1.3"   HQN_TOUR_PORTS="10160 10161"
+#   HQN_TOUR_MODE=dark|light (default dark)   HQN_TOUR_EXTRA="-InkBotDebugUIScale 1.3"   HQN_TOUR_PORTS="10160 10161"
 #   Starts its own groups + pages stand-in gateways and stops only what it started. Needs a Debug build in build/dd.
 set -e
 cd "$(dirname "$0")/.."
@@ -34,13 +34,13 @@ SHOTS=(
   "05-room|room|g|"
   "06-newchat|newchat|g|"
   "07-account|account|g|"
-  "10-botinfo-about|botinfo|g|-HQDebugTourItem about"
-  "11-botinfo-brain|botinfo|g|-HQDebugTourItem brain"
-  "12-botinfo-chats|botinfo|g|-HQDebugTourItem chats"
-  "13-botinfo-artifacts|botinfo|g|-HQDebugTourItem artifacts"
-  "14-botinfo-settings|botinfo|g|-HQDebugTourItem settings"
+  "10-botinfo-about|botinfo|g|-InkBotDebugTourItem about"
+  "11-botinfo-brain|botinfo|g|-InkBotDebugTourItem brain"
+  "12-botinfo-chats|botinfo|g|-InkBotDebugTourItem chats"
+  "13-botinfo-artifacts|botinfo|g|-InkBotDebugTourItem artifacts"
+  "14-botinfo-settings|botinfo|g|-InkBotDebugTourItem settings"
   "15-editbot|editbot|g|"
-  "17-botinfo-scrolled|botinfo|g|-HQDebugTourScroll 320"
+  "17-botinfo-scrolled|botinfo|g|-InkBotDebugTourScroll 320"
   "16-changeface|changeface|g|"
   "20-chatinfo|chatinfo|g|"
   "21-commands|commands|g|"
@@ -50,7 +50,7 @@ SHOTS=(
   "25-errordetails|errordetails|g|"
   "26-talkinfo|talkinfo|g|"
   "27-glassdock|glassdock|g|"
-  "28-glasstray|glasstray|g|-HQDebugAttach YES"
+  "28-glasstray|glasstray|g|-InkBotDebugAttach YES"
   "29-promptsheet|promptsheet|g|"
   "30-screensetup|screensetup|g|"
   "31-audiopreview|audiopreview|g|"
@@ -68,17 +68,17 @@ SHOTS=(
   "54-settings-provider|settings-provider|g|"
   "55-settings-providers-add|settings-providers-add|g|"
   "56-theme|theme|g|"
-  "57-theme-chats|theme|g|-HQDebugTourItem chats"
-  "58-theme-backgrounds|theme|g|-HQDebugTourItem backgrounds"
+  "57-theme-chats|theme|g|-InkBotDebugTourItem chats"
+  "58-theme-backgrounds|theme|g|-InkBotDebugTourItem backgrounds"
   "60-jobs|jobs|p|"
   "61-tab3|tab3|p|"
   "62-kanban-newtask|sheet|p|"
   "63-kanban-task|task|p|"
   "64-kanbanabout|kanbanabout|p|"
 )
-for r in 0 1 2 3 4 5 6; do for i in 0 1 2 3 4 5 6 7 8 9; do SHOTS+=("7$r-morepage-$r-$i|morepage|p|-HQDebugTourItem $r,$i"); done; done
+for r in 0 1 2 3 4 5 6; do for i in 0 1 2 3 4 5 6 7 8 9; do SHOTS+=("7$r-morepage-$r-$i|morepage|p|-InkBotDebugTourItem $r,$i"); done; done
 
-APP=build/dd/Build/Products/Debug-iphonesimulator/HermesHQNative.app
+APP=build/dd/Build/Products/Debug-iphonesimulator/InkBot.app
 BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
 xcrun simctl install $U "$APP"   # once: reinstalling 200+ MB per shot made each picture take a minute
 shot() {   # out.png credentials.json launch-arguments…
@@ -100,8 +100,8 @@ for s in $SHOTS; do
   cred=$FIX/groups.json; [[ $fx == p ]] && cred=$FIX/pages.json
   [[ -n "$HQN_TOUR_SKIP_DONE" && -s $OUT/$name.png ]] && continue
   shot $OUT/$name.png $cred \
-    -HQDebugResetAccounts YES -HQDebugResetTheme YES -HQDebugDesktopLook NO \
-    -HQDebugAppearance $MODE -hqn.appearance $MODE -HQDebugTour $screen -HQDebugNoSwipePeek YES -HQDebugTalkIntroSeen YES \
+    -InkBotDebugResetAccounts YES -InkBotDebugResetTheme YES -InkBotDebugDesktopLook NO \
+    -InkBotDebugAppearance $MODE -hqn.appearance $MODE -InkBotDebugTour $screen -InkBotDebugNoSwipePeek YES -InkBotDebugTalkIntroSeen YES \
     ${=extra} ${=HQN_TOUR_EXTRA} >/dev/null || echo "failed: $name"
   echo "$OUT/$name.png"
 done

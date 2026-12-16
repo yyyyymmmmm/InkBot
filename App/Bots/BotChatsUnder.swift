@@ -363,7 +363,7 @@ struct BotChatsLine: View {
                            style: StrokeStyle(lineWidth: emphasized ? 1.7 : 1.35, lineCap: .round))
             if !more {
                 let isHot = emphasized || status == .unread || status == .waiting
-                let dotColor: Color = status == .waiting ? .hqOrange : tint
+                let dotColor: Color = status == .waiting ? .inkBotOrange : tint
                 let rDot: CGFloat = isHot ? 2.5 : 2.0
                 if isHot {
                     let halo = rDot + 2.2
@@ -451,7 +451,7 @@ struct BotChatsLine: View {
                                        style: StrokeStyle(lineWidth: dp(1.5), lineCap: .butt))
                     }
                 }
-                let nodeColor: Color = status == .waiting ? .hqOrange : tint
+                let nodeColor: Color = status == .waiting ? .inkBotOrange : tint
                 if isSolid {
                     let r: CGFloat = 3.2
                     context.fill(Path(ellipseIn: CGRect(x: lineX - r, y: middle - r, width: r * 2, height: r * 2)),
@@ -551,7 +551,7 @@ struct BotChatRowView: View {
     var last: Bool
     var showsPin = false
     /// The bot's own colour (its line in the tint style).
-    var tint: Color = .hqStroke
+    var tint: Color = .inkBotStroke
     var style: BotChatsStyle = .saved
     @ScaledMetric(relativeTo: .callout) private var height: CGFloat = BotChatsMetrics.rowHeight
 
@@ -559,13 +559,13 @@ struct BotChatRowView: View {
         let time = ListTime.string(session.lastActive)
         HStack(spacing: dp(8)) {
             if showsPin {
-                Image(systemName: "pin.fill").font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
+                Image(systemName: "pin.fill").font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
             }
             // [Mac AAA rest 2026-11-17] A chat with no title yet was a blank row with only its time: it is named as its
             // Sessions row (and the Mac sidebar) names it, the title, else its first words, else "Untitled Chat".
             Text(SessionRowView.title(session))
-                .font(Font.hq(Density.compact && !Theme.isDesktop ? .subheadline : .callout, weight: session.unread ? .semibold : .regular))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(Density.compact && !Theme.isDesktop ? .subheadline : .callout, weight: session.unread ? .semibold : .regular))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             // A chat that waits for you is in the middle of its turn: the orange dot outranks the spinner.
@@ -573,13 +573,13 @@ struct BotChatRowView: View {
                 ProgressView().controlSize(.mini).accessibilityHidden(true)
             } else if session.unread || session.status == .needsInput {
                 // Orange when it waits for an answer, as the Sessions page marks it.
-                Circle().fill(session.status == .needsInput ? Color.hqOrange : Color.hqTint)
+                Circle().fill(session.status == .needsInput ? Color.inkBotOrange : Color.inkBotTint)
                     .frame(width: dp(8), height: dp(8)).accessibilityHidden(true)
             }
             Text(time)
-                .font(Font.hq(.footnote))
+                .font(Font.inkBot(.footnote))
                 .monospacedDigit()
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 .fixedSize()
         }
@@ -588,7 +588,7 @@ struct BotChatRowView: View {
         .frame(minHeight: height)
         .overlay(alignment: .bottom) {
             if style == .dividers, !last {
-                Rectangle().fill(Color.hqStroke).frame(height: HQShape.line(0.5))
+                Rectangle().fill(Color.inkBotStroke).frame(height: InkBotShape.line(0.5))
                     .padding(.leading, BotChatsMetrics.textX).accessibilityHidden(true)
             }
         }
@@ -618,7 +618,7 @@ struct BotChatsMoreView: View {
     var count: Int
     var botName: String
     var first = false
-    var tint: Color = .hqStroke
+    var tint: Color = .inkBotStroke
     var style: BotChatsStyle = .saved
     // [ui-sizing] The chat rows' height (Compact's too) as its own: a fixed 32 stood taller than Compact's 28 pt rows.
     @ScaledMetric(relativeTo: .subheadline) private var textHeight: CGFloat = dp(32)
@@ -626,10 +626,10 @@ struct BotChatsMoreView: View {
 
     var body: some View {
         HStack(spacing: dp(4)) {
-            Text("\(count) more").font(Font.hq(.subheadline, weight: .medium))
-            Image(systemName: "chevron.right").font(Font.hq(.caption, weight: .semibold))
+            Text("\(count) more").font(Font.inkBot(.subheadline, weight: .medium))
+            Image(systemName: "chevron.right").font(Font.inkBot(.caption, weight: .semibold))
         }
-        .foregroundStyle(Color.hqTintText)
+        .foregroundStyle(Color.inkBotTintText)
         .padding(.leading, BotChatsMetrics.textX)
         .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
         .padding(.bottom, BotChatsMetrics.tail)
@@ -683,8 +683,8 @@ extension Bot {
     var chatsTint: Color {
         let color = Head.resolve(head, profile: id).color
         // Ink and paper faces are drawn black or white (as the page asks), not in their accent.
-        if color == .ink { return .hqLabel }
-        if color == .paper { return .hqLabel2 }
+        if color == .ink { return .inkBotLabel }
+        if color == .paper { return .inkBotLabel2 }
         let rgb = HeadTones.accent(color)
         return Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
     }

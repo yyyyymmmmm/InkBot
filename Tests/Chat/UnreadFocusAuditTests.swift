@@ -4,7 +4,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Unread focus (audit 863)", .serialized)
 @MainActor

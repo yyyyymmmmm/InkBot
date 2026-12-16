@@ -251,7 +251,7 @@
         }
       }
     },
-    "Open Hermes HQ": {
+    "Open InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -267,7 +267,7 @@
         }
       }
     },
-    "Open Hermes HQ to see your list": {
+    "Open InkBot to see your list": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -433,7 +433,7 @@
         }
       }
     },
-    "Turn it on in Hermes HQ's Settings": {
+    "Turn it on in InkBot's Settings": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -559,7 +559,7 @@
         }
       }
     },
-    "Your Tasks from Hermes HQ: what's due, and what your bots have ready for you.": {
+    "Your Tasks from InkBot: what's due, and what your bots have ready for you.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -615,7 +615,7 @@
         }
       }
     },
-    "Open HQ": {
+    "Open InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -631,7 +631,7 @@
         }
       }
     },
-    "Open HQ to see your list": {
+    "Open InkBot to see your list": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -647,7 +647,7 @@
         }
       }
     },
-    "Turn it on in HQ's Settings": {
+    "Turn it on in InkBot's Settings": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {

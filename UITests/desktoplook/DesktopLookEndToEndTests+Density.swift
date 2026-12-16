@@ -6,14 +6,14 @@ import XCTest
 
 extension DesktopLookEndToEndTests {
     @MainActor func testL22_DensityInTheLookIsCompactUntilStandardIsPicked() throws {
-        let app = launchSignedIn(["-HQDebugSkin", "midnight", "-HQDebugDesktopLook", "YES"])
+        let app = launchSignedIn(["-InkBotDebugSkin", "midnight", "-InkBotDebugDesktopLook", "YES"])
         let row = app.cells["bot-row-ivy"]
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the Bots list shows")
         XCTAssertEqual(row.frame.height, 60, accuracy: 1.5, "the look's rows are as they were until Density is changed")
 
         openSettings(app)
         let standard = app.buttons["Standard"].firstMatch, compact = app.buttons["Compact"].firstMatch
-        _ = app.hqAppearance(standard)
+        _ = app.inkBotAppearance(standard)
         XCTAssertTrue(standard.waitForExistence(timeout: 5), "Density shows in the Desktop Look")
         XCTAssertTrue(compact.isSelected && !standard.isSelected, "Compact is the look's Density until another is picked")
         // The words have room: two equal halves, each far wider than its word (about 60 pt at this size).

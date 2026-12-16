@@ -6,25 +6,25 @@ import Markdown
 
 extension NSAttributedString.Key {
     /// A tappable link inside chat text (URL). We don't use `.link`: string drawing would restyle it.
-    nonisolated static let chatLink = NSAttributedString.Key("HQChatLink")
+    nonisolated static let chatLink = NSAttributedString.Key("InkBotChatLink")
     /// [morepages] A Markdown link's destination as written, on the link's text (3x-morepages §3).
-    nonisolated static let markdownDestination = NSAttributedString.Key("HQMarkdownDestination")
+    nonisolated static let markdownDestination = NSAttributedString.Key("InkBotMarkdownDestination")
     /// Inline code's text as written (String): one tap copies it, as Telegram copies its monospace spans.
-    nonisolated static let chatCopy = NSAttributedString.Key("HQChatCopy")
+    nonisolated static let chatCopy = NSAttributedString.Key("InkBotChatCopy")
     /// Inline code: `ChatLayoutManager` draws its `.backgroundColor` as a rounded box around the glyphs.
-    nonisolated static let inlineCodeBox = NSAttributedString.Key("HQInlineCodeBox")
+    nonisolated static let inlineCodeBox = NSAttributedString.Key("InkBotInlineCodeBox")
     /// A code block flattened into a page's text (a Markdown file's Preview): `ChatLayoutManager` draws its
     /// `.backgroundColor` as one padded box across the column.
-    nonisolated static let codeBlockBox = NSAttributedString.Key("HQCodeBlockBox")
+    nonisolated static let codeBlockBox = NSAttributedString.Key("InkBotCodeBlockBox")
     /// A diff's added or removed line (`WorkspaceTextPage`): `ChatLayoutManager` washes the whole row, edge to edge.
-    nonisolated static let lineWash = NSAttributedString.Key("HQLineWash")
+    nonisolated static let lineWash = NSAttributedString.Key("InkBotLineWash")
     /// [transcript] F17: a formula's drawn text (readable or, when it can't be drawn, its TeX source) — never treated
     /// as a bare file path by `linkBarePaths` (an inline fraction can read "(a+b)/c").
-    nonisolated static let mathFormula = NSAttributedString.Key("HQMathFormula")
+    nonisolated static let mathFormula = NSAttributedString.Key("InkBotMathFormula")
     /// [transcript] F17: a big operator's limit (`MathStyle`) carries its own baseline shift *on top of* the
     /// paragraph's line-centring offset (CGFloat); `appendParagraph` adds it in after setting the uniform offset, since
     /// that call would otherwise overwrite a per-run `.baselineOffset` across the whole paragraph.
-    nonisolated static let mathLimitOffset = NSAttributedString.Key("HQMathLimitOffset")
+    nonisolated static let mathLimitOffset = NSAttributedString.Key("InkBotMathLimitOffset")
 }
 
 /// One block of a rendered message, stacked vertically inside a bubble.
@@ -131,7 +131,7 @@ nonisolated struct MarkdownTheme: @unchecked Sendable, Hashable {
             colour.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
             return RGBA(unit: Double(r), Double(g), Double(b), Double(a))
         }
-        let bubble = rgba(ChatPalette.meBubble).over(rgba(HQPalette.page).over(.white))
+        let bubble = rgba(ChatPalette.meBubble).over(rgba(InkBotPalette.page).over(.white))
         return ThemeMath.readable(rgba(ChatPalette.meTime), text: rgba(ChatPalette.meText), on: bubble).uiColor
     }
     // Inline code's box in your bubble is your text's own ink at 18 % (white over the tint; dark on a skin whose own
@@ -146,7 +146,7 @@ nonisolated struct MarkdownTheme: @unchecked Sendable, Hashable {
                                           colour.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
                                           return RGBA(unit: Double(r), Double(g), Double(b), Double(a))
                                       }
-                                      let page = rgba(HQPalette.page)
+                                      let page = rgba(InkBotPalette.page)
                                       let bubble = rgba(ChatPalette.meBubble).over(page.over(.white))
                                       return ThemeMath.inlineCodeBox(ink: rgba(ChatPalette.meText), bubble: bubble).uiColor
                                   }, variant: 1)
@@ -665,23 +665,16 @@ nonisolated private struct BlockBuilder {
             if ordered { return "\(start + offset)." }
             return ["•", "◦", "▪︎"][min(depth, 2)]
         }
-        // [portal] The desktop's list: bullets and numbers at 0.85 of the words, ending a set gap short of them, and
-        // the words 20 px in at 14 px text (`PortalTranscript.listLead`, `listMarkerShare`, `listMarkerGap`). A ticked
-        // box keeps the words' size.
-        let portal = ThemeTable.portalDesktop
-        let boxes = items.contains { $0.checkbox != nil }
-        // Mona Sans is made again at the size, so its weight axis is kept (as `ChatStyle`'s chat font).
-        let markerFont = portal && !boxes ? HQFont.face(ofSize: (style.body.pointSize * PortalTranscript.listMarkerShare * 2).rounded() / 2, weight: .regular)
-                                          : style.body
+        let markerFont = style.body
         func markerWidth(_ marker: String) -> CGFloat { ceil((marker as NSString).size(withAttributes: [.font: markerFont]).width) }
         let widest = Set(markers).map(markerWidth).max() ?? 0
-        let markerGap = portal ? PortalTranscript.listMarkerGap(bodySize: style.body.pointSize) : (style.body.pointSize * 0.35).rounded()
-        let indent = max(portal ? PortalTranscript.listLead(bodySize: style.body.pointSize) : style.listIndent, widest + markerGap)
+        let markerGap = (style.body.pointSize * 0.35).rounded()
+        let indent = max(style.listIndent, widest + markerGap)
         let head = leading + indent
-        /// Where an item's marker starts: tucked `markerGap` before the words in Native Look and Portal so narrow
-        /// bullets never float far from their text; other Desktop Look skins keep the list's edge.
+        /// Where an item's marker starts: tucked `markerGap` before the words in the Native Look so narrow
+        /// bullets never float far from their text; the Desktop Look keeps the list's edge.
         func markerLead(_ marker: String) -> CGFloat {
-            (portal || !ThemeTable.desktopLook) ? max(leading, head - markerGap - markerWidth(marker)) : leading
+            !ThemeTable.desktopLook ? max(leading, head - markerGap - markerWidth(marker)) : leading
         }
         var first = true
         for (item, marker) in zip(items, markers) {
@@ -692,11 +685,7 @@ nonisolated private struct BlockBuilder {
                     let content = inlineText(p.children, InlineContext())
                     // [type] One rhythm: a list item's gap is a step of the paragraph gap (4 pt at 15-17 pt text, was 6),
                     // so a list reads as one block of the reply, not loose lines.
-                    // [portal] On the Mac the desktop's pitch (`PortalTranscript.listPitchGap`): 24.4 px a line, where
-                    // the app's 23 pt line and 4 pt gap made 27.
-                    let itemGap: CGFloat = ThemeTable.portalFillsColumn
-                        ? PortalTranscript.listPitchGap(bodySize: style.body.pointSize, lineHeight: style.bodyLineHeight)
-                        : max(2, (style.paragraphGap * (depth == 0 ? 0.4 : 0.25)).rounded())
+                    let itemGap: CGFloat = max(2, (style.paragraphGap * (depth == 0 ? 0.4 : 0.25)).rounded())
                     let gap: CGFloat = (first && firstPara) ? gapBefore(depth == 0 ? style.paragraphGap : 4) : itemGap
                     if firstPara {
                         let line = NSMutableAttributedString(string: marker + "\t", attributes: [
@@ -743,16 +732,6 @@ nonisolated private struct BlockBuilder {
 
     // MARK: Quotes, code, tables
 
-    /// [portal] A quote mark's attributes: its neighbour's paragraph and line, in the quote's own face and ink (the
-    /// neighbour may be a link or inline code).
-    private func quoteMarkAttributes(_ text: NSAttributedString, at index: Int) -> [NSAttributedString.Key: Any] {
-        var attrs: [NSAttributedString.Key: Any] = [.font: style.body, .foregroundColor: theme.secondary]
-        for key in [NSAttributedString.Key.paragraphStyle, .baselineOffset] {
-            if let value = text.attribute(key, at: index, effectiveRange: nil) { attrs[key] = value }
-        }
-        return attrs
-    }
-
     private mutating func appendQuote(_ quote: BlockQuote) {
         var inner = BlockBuilder(style: style, theme: theme)
         inner.filePaths = filePaths
@@ -798,11 +777,9 @@ nonisolated private struct BlockBuilder {
             joined.append(piece)
         }
         if alert == nil {
-            // Quotes read secondary and italic. [portal] Upright in Portal: the redesigned desktop app sets its quotes
-            // `font-style: normal` behind their bar (components/assistant-ui/thread/redesign.css:820-826).
-            let upright = ThemeTable.current.state.isPortalDesktop
+            // Quotes read secondary and italic.
             joined.enumerateAttribute(.font, in: NSRange(location: 0, length: joined.length)) { value, range, _ in
-                guard !upright, let f = value as? UIFont, !f.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) else { return }
+                guard let f = value as? UIFont, !f.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) else { return }
                 if let d = f.fontDescriptor.withSymbolicTraits(f.fontDescriptor.symbolicTraits.union(.traitItalic)) {
                     joined.addAttribute(.font, value: UIFont(descriptor: d, size: f.pointSize), range: range)
                 }
@@ -812,11 +789,6 @@ nonisolated private struct BlockBuilder {
             }
         }
         if joined.length == 0 && alert == nil { return }
-        // [portal] The desktop draws a quote's marks round its words (`PortalTranscript.quoteOpen`).
-        if alert == nil, ThemeTable.portalDesktop, joined.length > 0 {
-            joined.insert(NSAttributedString(string: PortalTranscript.quoteOpen, attributes: quoteMarkAttributes(joined, at: 0)), at: 0)
-            joined.append(NSAttributedString(string: PortalTranscript.quoteClose, attributes: quoteMarkAttributes(joined, at: joined.length - 1)))
-        }
         out.append(.quote(joined, alert: alert))
     }
 
@@ -1105,19 +1077,11 @@ nonisolated private struct BlockBuilder {
             // Narrow no-break spaces pad the box without letting a line break between the padding and the code.
             let pad = "\u{202F}"
             var padAttrs = attrs
-            if ThemeTable.portalDesktop {
-                // [portal] A reply's inline code takes the code card's fill and the desktop's own ink.
-                if theme.variant == 0 {
-                    attrs[.backgroundColor] = ChatPalette.codeFill
-                    if linked.link == nil { attrs[.foregroundColor] = ChatPalette.portalInlineCode }
-                    padAttrs = attrs
-                }
-            }
-            if ThemeTable.portalDesktop || !ThemeTable.desktopLook {
+            if !ThemeTable.desktopLook {
                 // Tighten each monospaced narrow no-break space to a compact proportional chip pad (~4–5 pt) instead
                 // of a full monospace character width, preventing bloated pills and stranded trailing punctuation.
                 let advance = ceil((pad as NSString).size(withAttributes: [.font: codeFont]).width * 100) / 100
-                padAttrs[.kern] = PortalTranscript.chipKern(advance: advance, codeSize: codeFont.pointSize)
+                padAttrs[.kern] = codeFont.pointSize * 4 / 12.6 - advance
             }
             let chip = NSMutableAttributedString(string: pad, attributes: padAttrs)
             chip.append(NSAttributedString(string: InlineCodeText.display(c.code), attributes: attrs))
@@ -1243,14 +1207,11 @@ nonisolated private struct BlockBuilder {
             let weight = (font.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any])?[.weight] as? CGFloat ?? 0
             // Emphasis matches `ChatStyle.bodyBold` (semibold everywhere).
             let targetWeight: UIFont.Weight = .semibold
-            // [portal] Mona Sans is compared on its own axis: its regular is 500, which reads as medium by its trait.
-            let lighter = HQFont.portalWeight(of: font).map { $0 < HQFont.portalWeight(targetWeight) } ?? (weight < targetWeight.rawValue)
+            let lighter = weight < targetWeight.rawValue
             if ctx.bold && lighter { font = ChatStyle.weighted(font, targetWeight) }
             var traits = font.fontDescriptor.symbolicTraits
             if ctx.italic { traits.insert(.traitItalic) }
-            if ctx.italic, let slanted = HQFont.portalItalic(font) {
-                font = slanted   // [portal] Mona Sans has no italic face
-            } else if traits != font.fontDescriptor.symbolicTraits, let d = font.fontDescriptor.withSymbolicTraits(traits) {
+            if traits != font.fontDescriptor.symbolicTraits, let d = font.fontDescriptor.withSymbolicTraits(traits) {
                 font = UIFont(descriptor: d, size: font.pointSize)
             }
         }

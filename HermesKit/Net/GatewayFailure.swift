@@ -125,10 +125,10 @@ nonisolated enum GatewayFailure: Error, Sendable, Hashable, CustomStringConverti
         switch failure {
         case .unreachable: return String(localized: "Can’t reach that computer over SSH. Check its name, that it’s on, and that SSH (Remote Login) is turned on there.")
         case .timeout: return String(localized: "That computer didn’t answer in time. Check that it’s on and that this \(device) can reach it.")
-        case .hostKeyChanged: return String(localized: "That computer’s identity isn’t the one HQ trusted when you added it, so it didn’t connect. If you reinstalled that computer, remove this Hermes and add it again.")
+        case .hostKeyChanged: return String(localized: "That computer’s identity isn’t the one InkBot trusted when you added it, so it didn’t connect. If you reinstalled that computer, remove this Hermes and add it again.")
         case .keyRefused(let passwordAllowed):
             return passwordAllowed
-                ? String(localized: "That computer doesn’t know this \(device) yet. Type its password once and HQ adds this \(device)’s key for you, or add the key there yourself.")
+                ? String(localized: "That computer doesn’t know this \(device) yet. Type its password once and InkBot adds this \(device)’s key for you, or add the key there yourself.")
                 : String(localized: "That computer doesn’t know this \(device) yet, and it takes no passwords. Copy this \(device)’s key and add it to ~/.ssh/authorized_keys there, then try again.")
         case .passwordRefused: return String(localized: "That computer didn’t accept the user name or password.")
         case .nothingListening: return String(localized: "Signed in over SSH, but Hermes isn’t answering on that computer. Start it there with “hermes serve”, then try again. If it uses another port, set it under More Options.")
@@ -159,15 +159,15 @@ nonisolated enum GatewayFailure: Error, Sendable, Hashable, CustomStringConverti
         case .bootstrapTokenInvalid:
             String(localized: "This setup code has expired or was already used. Run /pair qr in your OpenClaw chat or openclaw qr in your terminal for a fresh code.")
         case .hostRejected: String(localized: "Your gateway doesn’t accept connections at this address yet. On \(HostWord.phrase), set HERMES_DASHBOARD_PUBLIC_URL in ~/.hermes/.env to this exact address, restart the Hermes dashboard, then try again.")
-        case .gatewayOutdated: String(localized: "\(HostWord.sentence) has a version of Hermes that’s too old for HQ. Update Hermes there, then try again.")
+        case .gatewayOutdated: String(localized: "\(HostWord.sentence) has a version of Hermes that’s too old for InkBot. Update Hermes there, then try again.")
         case .unreachable: String(localized: "Can’t reach \(HostWord.phrase). Check that it’s on, and that Tailscale is on here too if you use it.")
         case .timeout: String(localized: "Hermes didn’t answer in time. The computer running it may be busy, asleep or off.")
         case .tls: String(localized: "This \(DeviceWord.name) doesn’t trust your gateway’s HTTPS certificate. Use a certificate from a public authority, such as Tailscale HTTPS.")
         case .tailscaleOff: String(localized: "Turn on Tailscale to reach \(HostWord.phrase), then try again.")   // UX study #24
-        case .offline: String(localized: "You’re offline. HQ reconnects when the network is back.")
+        case .offline: String(localized: "You’re offline. InkBot reconnects when the network is back.")
         case .rateLimited: String(localized: "Your gateway is busy right now. Wait a minute, then try again.")
         case .unavailable: String(localized: "Hermes isn’t answering right now. It may be restarting — try again in a moment.")
-        case .blocked: String(localized: "Something in front of Hermes turned this \(DeviceWord.name) away, such as a proxy or a firewall. You’re still signed in, and HQ keeps trying.")
+        case .blocked: String(localized: "Something in front of Hermes turned this \(DeviceWord.name) away, such as a proxy or a firewall. You’re still signed in, and InkBot keeps trying.")
         case .gatewayError: String(localized: "Your gateway couldn’t complete that. Try again.")
         case .keychainLocked: String(localized: "Unlock your \(DeviceWord.name), then try again.")
         case .keychainUnreadable: String(localized: "Your saved sign-in couldn’t be read. Sign in again.")
@@ -177,7 +177,7 @@ nonisolated enum GatewayFailure: Error, Sendable, Hashable, CustomStringConverti
         case .nousCancelled: ""
         case .nousFailed: String(localized: "Nous sign-in didn’t finish. Try again.")
         case .notOwner: String(localized: "This Nous account isn’t allowed in. \(DeviceWord.Tap) Use Another Nous Account and sign in with the one this Hermes was set up with.")
-        case .paused: String(localized: "Paused while HQ is in the background.")
+        case .paused: String(localized: "Paused while InkBot is in the background.")
         case .socketDead: String(localized: "Your gateway stopped answering. Reconnecting…")
         case .responseTooLarge: String(localized: "That answer is too large to open on \(DeviceWord.name).")
         case .connectionChanged: String(localized: "The connection changed before your gateway answered. Try again.")

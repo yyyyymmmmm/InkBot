@@ -1,58 +1,58 @@
 // desktoplook: DEBUG launch hooks for UI tests and the screenshot tour (spec 3x-desktoplook §11.3). They write the
 // stored theme state before the first frame, exactly as the Theme page would.
 //
-// - `-HQDebugThemeSide openclaw|hermes`   [openclaw-themes] that side's themes and look names whatever the account
-//                                   (screenshots without an OpenClaw gateway); comes before -HQDebugSkin, so an `oc-` id
+// - `-InkBotDebugThemeSide openclaw|hermes`   [openclaw-themes] that side's themes and look names whatever the account
+//                                   (screenshots without an OpenClaw gateway); comes before -InkBotDebugSkin, so an `oc-` id
 //                                   is picked on OpenClaw's side
-// - `-HQDebugSkin <id>`             the skin (as if picked)
-// - `-HQDebugDesktopLook YES|NO`    Desktop Look
-// - `-HQDebugHighContrast YES|NO`   High Contrast
-// - `-HQDebugUIScale <percent>`     UI Scale
-// - `-HQDebugDensity standard|compact`   [density] Density (the iOS look)
-// - `-HQDebugDesktopDensity standard|compact`   [desktop-density] the Desktop Look's own Density
-// - `-HQDebugAppearanceReveal row:<id>`   [appearance-groups] Appearance scrolled to that row (row:density, row:ui-scale…)
-// - `-HQDebugBubbleCorners <pt>`    Bubble Corners (the iOS look's chat bubbles)
-// - `-HQDebugDesktopRadius <pt>`    [desktop-radius] the Hermes Look's app-wide Corners (0–20 pt)
-// - `-HQDebugDesktopCorners <pt>`   [desktop-corners] the Desktop Look's own Corners
-// - `-HQDebugDesktopComposer glass|box`   [desktop-composer] the Desktop Look's Text Box
-// - `-HQDebugGlassBubbles YES|NO`   [glass-bubbles] Chat Bubbles › Glass
-// - `-HQDebugBubbleStyle solid|glass|tinted|card`   [tinted-bubbles] [bubble-card] Chat Bubbles › Style
-// - `-HQDebugMessageColour <name | #RRGGBB | theme>`   [message-colour] Chat Bubbles › Colour
-// - `-HQDebugPlainReplies YES|NO`   [plain-replies] Chat Bubbles › Reply Bubbles off
-// - `-HQDebugBotMessageColour <bot>=<face | name | #RRGGBB>[,…]`   [bot-colour] Bot Info › Settings › Colour, by bot
-// - `-HQDebugResetTheme YES`        forget all the `hqn.theme.*` keys first (`-HQDebugResetAccounts YES` does too),
+// - `-InkBotDebugSkin <id>`             the skin (as if picked)
+// - `-InkBotDebugDesktopLook YES|NO`    Desktop Look
+// - `-InkBotDebugHighContrast YES|NO`   High Contrast
+// - `-InkBotDebugUIScale <percent>`     UI Scale
+// - `-InkBotDebugDensity standard|compact`   [density] Density (the iOS look)
+// - `-InkBotDebugDesktopDensity standard|compact`   [desktop-density] the Desktop Look's own Density
+// - `-InkBotDebugAppearanceReveal row:<id>`   [appearance-groups] Appearance scrolled to that row (row:density, row:ui-scale…)
+// - `-InkBotDebugBubbleCorners <pt>`    Bubble Corners (the iOS look's chat bubbles)
+// - `-InkBotDebugDesktopRadius <pt>`    [desktop-radius] the Hermes Look's app-wide Corners (0–20 pt)
+// - `-InkBotDebugDesktopCorners <pt>`   [desktop-corners] the Desktop Look's own Corners
+// - `-InkBotDebugDesktopComposer glass|box`   [desktop-composer] the Desktop Look's Text Box
+// - `-InkBotDebugGlassBubbles YES|NO`   [glass-bubbles] Chat Bubbles › Glass
+// - `-InkBotDebugBubbleStyle solid|glass|tinted|card`   [tinted-bubbles] [bubble-card] Chat Bubbles › Style
+// - `-InkBotDebugMessageColour <name | #RRGGBB | theme>`   [message-colour] Chat Bubbles › Colour
+// - `-InkBotDebugPlainReplies YES|NO`   [plain-replies] Chat Bubbles › Reply Bubbles off
+// - `-InkBotDebugBotMessageColour <bot>=<face | name | #RRGGBB>[,…]`   [bot-colour] Bot Info › Settings › Colour, by bot
+// - `-InkBotDebugResetTheme YES`        forget all the `hqn.theme.*` keys first (`-InkBotDebugResetAccounts YES` does too),
 //                                   and both backgrounds
-// - `-HQDebugChatBackground <path | id>` [backdrop] Theme › Chat Background set to that photo (read as a pick reads it)
+// - `-InkBotDebugChatBackground <path | id>` [backdrop] Theme › Chat Background set to that photo (read as a pick reads it)
 //                                   or one of the app's own pictures (`BackdropPreset` id: aurora, sunset…)
-// - `-HQDebugAppBackground <path | id>` the same for Theme › App Background (`none` for either: as never chosen)
-// - `-HQDebugChatBackgroundDim <percent>`, `-HQDebugChatBackgroundBlur YES|NO`  its Dim and Blur (and `…AppBackground…`)
-// - `-HQDebugChatBackgroundSame YES|NO` Chat Background's Use App Background
-// - `-HQDebugChatBackgroundLines YES|NO` [openclaw-chat] the OpenClaw Look's contour lines behind chats (on until set)
-// - `-HQDebugAppBackgroundCards YES|NO` [backdrop-cards] App Background's Soft Cards
-// - `-HQDebugFlipCardsAt <seconds>`  [backdrop-cards] Soft Cards flips that long after launch (live relayout)
-// - `-HQDebugAppBackgroundCardStyle solid|glass|tinted` [soft-card-style] Soft Cards › Style
-// - `-HQDebugChatBackgroundPick <path>` Your Own Photo takes that file instead of opening a system picker (UI tests)
-// - `-HQDebugThemeBackground YES`   with -HQDebugOpenTheme, Backgrounds opens instead ([theme-pages] its own page)
-// - `-HQDebugNoThemeFile YES`       the installer behaves as if the bundled theme file were missing (stress item 11)
-// - `-HQDebugOpenTheme YES`         open Settings › Theme once the app is up (screenshots)
-// - `-HQDebugThemeBubbles YES`      with it, Chat Bubbles opens instead ([theme-pages] its own page)
-// - `-HQDebugThemeTab chats|backgrounds`   with it, Chat Bubbles or Backgrounds opens instead (they were Theme's tabs)
-// - `-HQDebugOpenBackground app|chats`   with Backgrounds open, that background's page pushed over it
-// - `-HQDebugThemeShot <path>`     [mac] with -HQDebugOwnerPath: the window as a PNG once Theme is up, POSTed to <url>
-// - `-HQDebugCycleScale YES`        with -HQDebugCycleSkins: step UI Scale instead of the skin
-// - `-HQDebugFlipLook YES`          with -HQDebugCycleSkins: flip Desktop Look as its switch does instead
-// - `-HQDebugCycleSkins YES`        with it, pick the next skin every 1.5 s, as a click on the grid does (Mac 479 crash)
-// - `-HQDebugOpenMore YES`         show the More tab once the app is up (screenshots: its cards on a skin)
-// - `-HQDebugOpenTab <key>`         show that tab (bots, sessions, jobs, workspace, more)
-// - `-HQDebugOpenSettings YES`      More › Settings pushed once the app is up
-// - `-HQDebugOpenAppearance YES`    [appearance-groups] Appearance's page: over Settings with -HQDemoLists and
-//                                   -HQDebugOpenSettings; with -HQDebugOpenTheme, alone in the sheet (no Theme over it)
-// - `-HQDebugOpenDeviceAccess health[.<group>]`   [health-all-types] with -HQDemoLists and -HQDebugOpenSettings:
+// - `-InkBotDebugAppBackground <path | id>` the same for Theme › App Background (`none` for either: as never chosen)
+// - `-InkBotDebugChatBackgroundDim <percent>`, `-InkBotDebugChatBackgroundBlur YES|NO`  its Dim and Blur (and `…AppBackground…`)
+// - `-InkBotDebugChatBackgroundSame YES|NO` Chat Background's Use App Background
+// - `-InkBotDebugChatBackgroundLines YES|NO` [openclaw-chat] the OpenClaw Look's contour lines behind chats (on until set)
+// - `-InkBotDebugAppBackgroundCards YES|NO` [backdrop-cards] App Background's Soft Cards
+// - `-InkBotDebugFlipCardsAt <seconds>`  [backdrop-cards] Soft Cards flips that long after launch (live relayout)
+// - `-InkBotDebugAppBackgroundCardStyle solid|glass|tinted` [soft-card-style] Soft Cards › Style
+// - `-InkBotDebugChatBackgroundPick <path>` Your Own Photo takes that file instead of opening a system picker (UI tests)
+// - `-InkBotDebugThemeBackground YES`   with -InkBotDebugOpenTheme, Backgrounds opens instead ([theme-pages] its own page)
+// - `-InkBotDebugNoThemeFile YES`       the installer behaves as if the bundled theme file were missing (stress item 11)
+// - `-InkBotDebugOpenTheme YES`         open Settings › Theme once the app is up (screenshots)
+// - `-InkBotDebugThemeBubbles YES`      with it, Chat Bubbles opens instead ([theme-pages] its own page)
+// - `-InkBotDebugThemeTab chats|backgrounds`   with it, Chat Bubbles or Backgrounds opens instead (they were Theme's tabs)
+// - `-InkBotDebugOpenBackground app|chats`   with Backgrounds open, that background's page pushed over it
+// - `-InkBotDebugThemeShot <path>`     [mac] with -InkBotDebugOwnerPath: the window as a PNG once Theme is up, POSTed to <url>
+// - `-InkBotDebugCycleScale YES`        with -InkBotDebugCycleSkins: step UI Scale instead of the skin
+// - `-InkBotDebugFlipLook YES`          with -InkBotDebugCycleSkins: flip Desktop Look as its switch does instead
+// - `-InkBotDebugCycleSkins YES`        with it, pick the next skin every 1.5 s, as a click on the grid does (Mac 479 crash)
+// - `-InkBotDebugOpenMore YES`         show the More tab once the app is up (screenshots: its cards on a skin)
+// - `-InkBotDebugOpenTab <key>`         show that tab (bots, sessions, jobs, workspace, more)
+// - `-InkBotDebugOpenSettings YES`      More › Settings pushed once the app is up
+// - `-InkBotDebugOpenAppearance YES`    [appearance-groups] Appearance's page: over Settings with -InkBotDemoLists and
+//                                   -InkBotDebugOpenSettings; with -InkBotDebugOpenTheme, alone in the sheet (no Theme over it)
+// - `-InkBotDebugOpenDeviceAccess health[.<group>]`   [health-all-types] with -InkBotDemoLists and -InkBotDebugOpenSettings:
 //                                   Device Access › Health (and that group's page) pushed over Settings (screenshots);
-//                                   `-HQDebugHealthOn <group or type key>,…` switches those on first, without asking iOS
-// - `-HQDebugOpenNotifications YES` open Settings › Notifications once the app is up (screenshots)
-// - `-HQDebugOpenVoice conversation|speech|transcription`   [voice picker] open that Settings › Voice page (screenshots)
-// - `-HQDebugOwnerPath <w>`         [mac] a window <w> wide (screen points), the sidebar opened and folded, then
+//                                   `-InkBotDebugHealthOn <group or type key>,…` switches those on first, without asking iOS
+// - `-InkBotDebugOpenNotifications YES` open Settings › Notifications once the app is up (screenshots)
+// - `-InkBotDebugOpenVoice conversation|speech|transcription`   [voice picker] open that Settings › Voice page (screenshots)
+// - `-InkBotDebugOwnerPath <w>`         [mac] a window <w> wide (screen points), the sidebar opened and folded, then
 //                                   More › Settings › Appearance pushed, as the Mac download 447 crash was reached
 
 #if DEBUG
@@ -60,9 +60,9 @@ import SwiftUI
 import UIKit
 
 enum ThemeDebugHooks {
-    /// [openclaw-themes] `-HQDebugThemeSide`: the side `Theme.follow` keeps whatever the account.
+    /// [openclaw-themes] `-InkBotDebugThemeSide`: the side `Theme.follow` keeps whatever the account.
     static var forcedSide: ThemeSide? {
-        switch UserDefaults.standard.string(forKey: "HQDebugThemeSide")?.lowercased() {
+        switch UserDefaults.standard.string(forKey: "InkBotDebugThemeSide")?.lowercased() {
         case "openclaw": .openClaw
         case "hermes": .hermes
         default: nil
@@ -75,34 +75,34 @@ enum ThemeDebugHooks {
         // Hosting the unit tests: they start from the standard look whatever a UI test left stored on this simulator
         // (repair round 1: a stored Midnight made settledCodeIsHighlightedWithTheGitHubColours read Midnight's ink).
         let hostsUnitTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-        if hostsUnitTests || defaults.bool(forKey: "HQDebugResetTheme") || defaults.bool(forKey: "HQDebugResetAccounts") {
+        if hostsUnitTests || defaults.bool(forKey: "InkBotDebugResetTheme") || defaults.bool(forKey: "InkBotDebugResetAccounts") {
             store.reset()
             store.setSide(.hermes)   // [openclaw-themes] Reset keeps the side (it follows the account); these start on Hermes
             defaults.removeObject(forKey: AppearanceSetting.key)
         }
         if let side = forcedSide { store.setSide(side) }
-        if let skin = defaults.string(forKey: "HQDebugSkin"), !skin.isEmpty { store.pick(skin: skin) }
-        if defaults.object(forKey: "HQDebugDesktopLook") != nil { store.setDesktopLook(defaults.bool(forKey: "HQDebugDesktopLook")) }
-        if defaults.object(forKey: "HQDebugHighContrast") != nil { store.setHighContrast(defaults.bool(forKey: "HQDebugHighContrast")) }
-        if defaults.object(forKey: "HQDebugUIScale") != nil { store.setUIScale(defaults.integer(forKey: "HQDebugUIScale")) }
-        if let density = defaults.string(forKey: "HQDebugDensity").flatMap(ListDensity.init(rawValue:)) { store.setDensity(density) }
-        if let density = defaults.string(forKey: "HQDebugDesktopDensity").flatMap(ListDensity.init(rawValue:)) { store.setDensity(density, desktop: true) }
-        if defaults.object(forKey: "HQDebugBubbleCorners") != nil { store.setBubbleCorners(defaults.integer(forKey: "HQDebugBubbleCorners")) }
-        if defaults.object(forKey: "HQDebugDesktopRadius") != nil { store.setDesktopRadius(defaults.integer(forKey: "HQDebugDesktopRadius")) }
-        if defaults.object(forKey: "HQDebugDesktopCorners") != nil { store.setBubbleCorners(defaults.integer(forKey: "HQDebugDesktopCorners"), desktop: true) }
-        if let composer = defaults.string(forKey: "HQDebugDesktopComposer").flatMap(DesktopComposer.init(rawValue:)) { store.setDesktopComposer(composer) }
-        if defaults.object(forKey: "HQDebugGlassBubbles") != nil { store.setGlassBubbles(defaults.bool(forKey: "HQDebugGlassBubbles")) }
-        if let style = defaults.string(forKey: "HQDebugBubbleStyle").flatMap(BubbleStyle.init(rawValue:)) { store.setBubbleStyle(style) }
-        if let colour = defaults.string(forKey: "HQDebugMessageColour") { store.setMessageColour(MessageColour(stored: colour)) }
-        if defaults.object(forKey: "HQDebugPlainReplies") != nil { store.setPlainReplies(defaults.bool(forKey: "HQDebugPlainReplies")) }
-        // [bot-colour] -HQDebugBotMessageColour sam=face,default=green
-        if let picks = defaults.string(forKey: "HQDebugBotMessageColour") {
+        if let skin = defaults.string(forKey: "InkBotDebugSkin"), !skin.isEmpty { store.pick(skin: skin) }
+        if defaults.object(forKey: "InkBotDebugDesktopLook") != nil { store.setDesktopLook(defaults.bool(forKey: "InkBotDebugDesktopLook")) }
+        if defaults.object(forKey: "InkBotDebugHighContrast") != nil { store.setHighContrast(defaults.bool(forKey: "InkBotDebugHighContrast")) }
+        if defaults.object(forKey: "InkBotDebugUIScale") != nil { store.setUIScale(defaults.integer(forKey: "InkBotDebugUIScale")) }
+        if let density = defaults.string(forKey: "InkBotDebugDensity").flatMap(ListDensity.init(rawValue:)) { store.setDensity(density) }
+        if let density = defaults.string(forKey: "InkBotDebugDesktopDensity").flatMap(ListDensity.init(rawValue:)) { store.setDensity(density, desktop: true) }
+        if defaults.object(forKey: "InkBotDebugBubbleCorners") != nil { store.setBubbleCorners(defaults.integer(forKey: "InkBotDebugBubbleCorners")) }
+        if defaults.object(forKey: "InkBotDebugDesktopRadius") != nil { store.setDesktopRadius(defaults.integer(forKey: "InkBotDebugDesktopRadius")) }
+        if defaults.object(forKey: "InkBotDebugDesktopCorners") != nil { store.setBubbleCorners(defaults.integer(forKey: "InkBotDebugDesktopCorners"), desktop: true) }
+        if let composer = defaults.string(forKey: "InkBotDebugDesktopComposer").flatMap(DesktopComposer.init(rawValue:)) { store.setDesktopComposer(composer) }
+        if defaults.object(forKey: "InkBotDebugGlassBubbles") != nil { store.setGlassBubbles(defaults.bool(forKey: "InkBotDebugGlassBubbles")) }
+        if let style = defaults.string(forKey: "InkBotDebugBubbleStyle").flatMap(BubbleStyle.init(rawValue:)) { store.setBubbleStyle(style) }
+        if let colour = defaults.string(forKey: "InkBotDebugMessageColour") { store.setMessageColour(MessageColour(stored: colour)) }
+        if defaults.object(forKey: "InkBotDebugPlainReplies") != nil { store.setPlainReplies(defaults.bool(forKey: "InkBotDebugPlainReplies")) }
+        // [bot-colour] -InkBotDebugBotMessageColour sam=face,default=green
+        if let picks = defaults.string(forKey: "InkBotDebugBotMessageColour") {
             for pick in picks.split(separator: ",") {
                 let parts = pick.split(separator: "=", maxSplits: 1).map(String.init)
                 if parts.count == 2 { BotMessageColour.debugChoices[parts[0]] = BotMessageColour.Choice(stored: parts[1]) }
             }
         }
-        applyChatBackground(defaults, reset: hostsUnitTests || defaults.bool(forKey: "HQDebugResetTheme") || defaults.bool(forKey: "HQDebugResetAccounts"))
+        applyChatBackground(defaults, reset: hostsUnitTests || defaults.bool(forKey: "InkBotDebugResetTheme") || defaults.bool(forKey: "InkBotDebugResetAccounts"))
     }
 
     /// [backdrop] Before `Backdrop.app` and `Backdrop.chats` first read their keys.
@@ -110,11 +110,11 @@ enum ThemeDebugHooks {
         for (place, name) in [(Backdrop.Place.app, "AppBackground"), (.chats, "ChatBackground")] {
             let keys = Backdrop.keys(place)
             if reset { keys.all.forEach(defaults.removeObject(forKey:)) }
-            if defaults.string(forKey: "HQDebug" + name) == "none" {   // put back as nothing was ever chosen
+            if defaults.string(forKey: "InkBotDebug" + name) == "none" {   // put back as nothing was ever chosen
                 keys.all.forEach(defaults.removeObject(forKey:))
                 continue
             }
-            if let value = defaults.string(forKey: "HQDebug" + name), !value.isEmpty {
+            if let value = defaults.string(forKey: "InkBotDebug" + name), !value.isEmpty {
                 if let preset = BackdropPreset(rawValue: value) {
                     defaults.set(preset.rawValue, forKey: keys.preset)
                     defaults.removeObject(forKey: keys.photo)
@@ -131,46 +131,46 @@ enum ThemeDebugHooks {
                             defaults.removeObject(forKey: keys.preset)
                             defaults.removeObject(forKey: keys.color)
                         }
-                    case .failure(let error): print("[backdrop] -HQDebug\(name) \(value): \(error)")
+                    case .failure(let error): print("[backdrop] -InkBotDebug\(name) \(value): \(error)")
                     }
                 }
                 if place == .chats { defaults.set(false, forKey: keys.sameAsApp) }
             }
-            if defaults.object(forKey: "HQDebug\(name)Dim") != nil { defaults.set(defaults.integer(forKey: "HQDebug\(name)Dim"), forKey: keys.dim) }
-            if defaults.object(forKey: "HQDebug\(name)Blur") != nil { defaults.set(defaults.bool(forKey: "HQDebug\(name)Blur"), forKey: keys.blur) }
-            // [backdrop-cards] `-HQDebugAppBackgroundCards YES|NO`: Soft Cards.
-            if defaults.object(forKey: "HQDebug\(name)Cards") != nil { defaults.set(defaults.bool(forKey: "HQDebug\(name)Cards"), forKey: keys.cards) }
-            // [soft-card-style] `-HQDebugAppBackgroundCardStyle solid|glass|tinted`: Soft Cards › Style.
-            if let style = defaults.string(forKey: "HQDebug\(name)CardStyle").flatMap(SoftCardStyle.init(rawValue:)) {
+            if defaults.object(forKey: "InkBotDebug\(name)Dim") != nil { defaults.set(defaults.integer(forKey: "InkBotDebug\(name)Dim"), forKey: keys.dim) }
+            if defaults.object(forKey: "InkBotDebug\(name)Blur") != nil { defaults.set(defaults.bool(forKey: "InkBotDebug\(name)Blur"), forKey: keys.blur) }
+            // [backdrop-cards] `-InkBotDebugAppBackgroundCards YES|NO`: Soft Cards.
+            if defaults.object(forKey: "InkBotDebug\(name)Cards") != nil { defaults.set(defaults.bool(forKey: "InkBotDebug\(name)Cards"), forKey: keys.cards) }
+            // [soft-card-style] `-InkBotDebugAppBackgroundCardStyle solid|glass|tinted`: Soft Cards › Style.
+            if let style = defaults.string(forKey: "InkBotDebug\(name)CardStyle").flatMap(SoftCardStyle.init(rawValue:)) {
                 if style == .standard { defaults.removeObject(forKey: keys.cardStyle) } else { defaults.set(style.rawValue, forKey: keys.cardStyle) }
             }
         }
-        if defaults.object(forKey: "HQDebugChatBackgroundSame") != nil {
-            defaults.set(defaults.bool(forKey: "HQDebugChatBackgroundSame"), forKey: Backdrop.keys(.chats).sameAsApp)
+        if defaults.object(forKey: "InkBotDebugChatBackgroundSame") != nil {
+            defaults.set(defaults.bool(forKey: "InkBotDebugChatBackgroundSame"), forKey: Backdrop.keys(.chats).sameAsApp)
         }
-        // [openclaw-chat] `-HQDebugChatBackgroundLines YES|NO`: the OpenClaw Look's contour lines behind chats.
-        if defaults.object(forKey: "HQDebugChatBackgroundLines") != nil {
+        // [openclaw-chat] `-InkBotDebugChatBackgroundLines YES|NO`: the OpenClaw Look's contour lines behind chats.
+        if defaults.object(forKey: "InkBotDebugChatBackgroundLines") != nil {
             let keys = Backdrop.keys(.chats)
-            if defaults.bool(forKey: "HQDebugChatBackgroundLines") { defaults.removeObject(forKey: keys.lookLines) } else { defaults.set(false, forKey: keys.lookLines) }
+            if defaults.bool(forKey: "InkBotDebugChatBackgroundLines") { defaults.removeObject(forKey: keys.lookLines) } else { defaults.set(false, forKey: keys.lookLines) }
         }
     }
 
     static func applyAfterLaunch(_ root: MainTabController) {
         #if targetEnvironment(macCatalyst)
-        let width = UserDefaults.standard.integer(forKey: "HQDebugOwnerPath")
+        let width = UserDefaults.standard.integer(forKey: "InkBotDebugOwnerPath")
         if width > 0 { ownerPath(root, width: CGFloat(width)); return }
         #endif
-        if UserDefaults.standard.bool(forKey: "HQDebugOpenMore") { DispatchQueue.main.async { root.select(.more) } }
-        if let key = UserDefaults.standard.string(forKey: "HQDebugOpenTab"), let tab = HQTab(key: key) {
+        if UserDefaults.standard.bool(forKey: "InkBotDebugOpenMore") { DispatchQueue.main.async { root.select(.more) } }
+        if let key = UserDefaults.standard.string(forKey: "InkBotDebugOpenTab"), let tab = InkBotTab(key: key) {
             DispatchQueue.main.async { root.select(tab) }
         }
-        if UserDefaults.standard.bool(forKey: "HQDebugOpenSettings") {
+        if UserDefaults.standard.bool(forKey: "InkBotDebugOpenSettings") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 root.select(.more)
                 root.listStack(.more)?.pushViewController(SettingsRootController(services: root.services), animated: false)
             }
         }
-        if let id = UserDefaults.standard.string(forKey: "HQDebugOpenVoice"), let page = ConfigCatalog.page("voice.\(id)") {
+        if let id = UserDefaults.standard.string(forKey: "InkBotDebugOpenVoice"), let page = ConfigCatalog.page("voice.\(id)") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
                 SettingsScreens.presentSettings(from: root, services: root.services) { navigation in
                     guard let settings = navigation.viewControllers.first as? SettingsRootController else { return }
@@ -180,40 +180,40 @@ enum ThemeDebugHooks {
             }
             return
         }
-        // [backdrop-cards] `-HQDebugFlipCardsAt <seconds>`: Soft Cards flips then, as its switch does (pages update live).
-        let flipAt = UserDefaults.standard.double(forKey: "HQDebugFlipCardsAt")
+        // [backdrop-cards] `-InkBotDebugFlipCardsAt <seconds>`: Soft Cards flips then, as its switch does (pages update live).
+        let flipAt = UserDefaults.standard.double(forKey: "InkBotDebugFlipCardsAt")
         if flipAt > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + flipAt) { Backdrop.app.setCards(!Backdrop.app.cards) } }
-        let notifications = UserDefaults.standard.bool(forKey: "HQDebugOpenNotifications")
-        guard notifications || UserDefaults.standard.bool(forKey: "HQDebugOpenTheme") else { return }
+        let notifications = UserDefaults.standard.bool(forKey: "InkBotDebugOpenNotifications")
+        guard notifications || UserDefaults.standard.bool(forKey: "InkBotDebugOpenTheme") else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + (notifications ? 4.0 : 1.0)) {
             let page: UIViewController = notifications ? NotificationsSettingsController(app: root.services as? AppModel)
                 : themePage(services: root.services)
             let navigation = UINavigationController(rootViewController: page)
-            let done = { UIBarButtonItem.hqClose(.done, action: UIAction { [weak navigation] _ in
+            let done = { UIBarButtonItem.inkBotClose(.done, action: UIAction { [weak navigation] _ in
                 navigation?.dismiss(animated: true)
             }) }
             page.navigationItem.rightBarButtonItem = done()
             // [appearance-groups] Theme opens over Appearance, as in Settings: Back reaches the Desktop Look switch, UI
-            // Scale and the other rows that were on the Theme page. `-HQDebugOpenAppearance YES`: Appearance alone.
+            // Scale and the other rows that were on the Theme page. `-InkBotDebugOpenAppearance YES`: Appearance alone.
             if page is ThemeSettingsController {
                 let settings = SettingsRootController(services: root.services)
                 settings.router.navigation = navigation
                 let appearance = AppearancePage.make(model: settings.model, router: settings.router,
-                                                     reveal: UserDefaults.standard.string(forKey: "HQDebugAppearanceReveal"))
+                                                     reveal: UserDefaults.standard.string(forKey: "InkBotDebugAppearanceReveal"))
                 appearance.navigationItem.rightBarButtonItem = done()
                 page.navigationItem.largeTitleDisplayMode = .never
-                navigation.setViewControllers(UserDefaults.standard.bool(forKey: "HQDebugOpenAppearance") ? [appearance] : [appearance, page], animated: false)
+                navigation.setViewControllers(UserDefaults.standard.bool(forKey: "InkBotDebugOpenAppearance") ? [appearance] : [appearance, page], animated: false)
             }
             root.present(navigation, animated: false)
-            if UserDefaults.standard.bool(forKey: "HQDebugCycleSkins") { cycleSkins(from: 0) }
+            if UserDefaults.standard.bool(forKey: "InkBotDebugCycleSkins") { cycleSkins(from: 0) }
         }
     }
 
-    /// [health-all-types] `-HQDebugOpenDeviceAccess health[.<group>]`: Device Access, then Health (and a group's page).
+    /// [health-all-types] `-InkBotDebugOpenDeviceAccess health[.<group>]`: Device Access, then Health (and a group's page).
     private static func openDeviceAccess(on stack: UINavigationController?) {
-        guard let stack, let target = UserDefaults.standard.string(forKey: "HQDebugOpenDeviceAccess"),
+        guard let stack, let target = UserDefaults.standard.string(forKey: "InkBotDebugOpenDeviceAccess"),
               let kind = DeviceAccess.Kind(rawValue: String(target.split(separator: ".").first ?? "")) else { return }
-        for name in (UserDefaults.standard.string(forKey: "HQDebugHealthOn") ?? "").split(separator: ",").map(String.init) {
+        for name in (UserDefaults.standard.string(forKey: "InkBotDebugHealthOn") ?? "").split(separator: ",").map(String.init) {
             let keys = HealthCatalog.Category(rawValue: name).map(DeviceAccess.Settings.healthKeys) ?? [name]
             DeviceAccessCenter.shared.set(.health, Set(keys), on: true)
         }
@@ -226,13 +226,13 @@ enum ThemeDebugHooks {
         }
     }
 
-    /// [backdrop] `-HQDemoChat` with `-HQDebugOpenTheme YES`: the Theme page over the demo list, so its chat options
+    /// [backdrop] `-InkBotDemoChat` with `-InkBotDebugOpenTheme YES`: the Theme page over the demo list, so its chat options
     /// (Chat Bubbles, Chat Background) can be checked on a simulator that isn't signed in.
-    /// With `-HQDemoLists` it's pushed on the Bots tab's stack instead, as Settings sits on More's: the app's
+    /// With `-InkBotDemoLists` it's pushed on the Bots tab's stack instead, as Settings sits on More's: the app's
     /// background shows behind it there (sheets keep their own look).
     static func openThemeOverDemo(_ root: UIViewController?) {
-        // [settings-lines] `-HQDebugOpenSettings YES` over the demo lists: Settings' root page on the Bots stack.
-        if let root, UserDefaults.standard.bool(forKey: "HQDebugOpenSettings") {
+        // [settings-lines] `-InkBotDebugOpenSettings YES` over the demo lists: Settings' root page on the Bots stack.
+        if let root, UserDefaults.standard.bool(forKey: "InkBotDebugOpenSettings") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 func tabs(in controller: UIViewController) -> MainTabController? {
                     if let tabs = controller as? MainTabController { return tabs }
@@ -243,21 +243,21 @@ enum ThemeDebugHooks {
                 tabs.botsViewController.navigationController?.pushViewController(settings, animated: false)
                 openDeviceAccess(on: tabs.botsViewController.navigationController)
                 // Shared Chat settings, with demo-only services, for shortcut UI approval captures.
-                if UserDefaults.standard.bool(forKey: "HQDebugOpenChatSettings"), let stack = tabs.botsViewController.navigationController {
+                if UserDefaults.standard.bool(forKey: "InkBotDebugOpenChatSettings"), let stack = tabs.botsViewController.navigationController {
                     settings.router.navigation = stack
                     stack.pushViewController(ChatSettingsPage.make(model: settings.model, router: settings.router,
                         actions: SettingsFileActions(router: settings.router), reveal: ChatSettingsRows.dictationShortcut), animated: false)
                 }
-                // [appearance-groups] `-HQDebugOpenAppearance YES`: Appearance's page over Settings (pictures), scrolled
-                // to `-HQDebugAppearanceReveal row:<id>` when given.
-                if UserDefaults.standard.bool(forKey: "HQDebugOpenAppearance"), let stack = tabs.botsViewController.navigationController {
+                // [appearance-groups] `-InkBotDebugOpenAppearance YES`: Appearance's page over Settings (pictures), scrolled
+                // to `-InkBotDebugAppearanceReveal row:<id>` when given.
+                if UserDefaults.standard.bool(forKey: "InkBotDebugOpenAppearance"), let stack = tabs.botsViewController.navigationController {
                     settings.router.navigation = stack
                     stack.pushViewController(AppearancePage.make(model: settings.model, router: settings.router,
-                                                                 reveal: UserDefaults.standard.string(forKey: "HQDebugAppearanceReveal")), animated: false)
+                                                                 reveal: UserDefaults.standard.string(forKey: "InkBotDebugAppearanceReveal")), animated: false)
                 }
             }
         }
-        guard let root, UserDefaults.standard.bool(forKey: "HQDebugOpenTheme") else { return }
+        guard let root, UserDefaults.standard.bool(forKey: "InkBotDebugOpenTheme") else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             if let tabs = root as? MainTabController, let stack = tabs.botsViewController.navigationController {
                 let page = themePage(services: tabs.services)
@@ -266,21 +266,21 @@ enum ThemeDebugHooks {
                 return
             }
             let navigation = UINavigationController(rootViewController: themePage(services: nil))
-            navigation.topViewController?.navigationItem.rightBarButtonItem = UIBarButtonItem.hqClose(.done, action: UIAction { [weak navigation] _ in
+            navigation.topViewController?.navigationItem.rightBarButtonItem = UIBarButtonItem.inkBotClose(.done, action: UIAction { [weak navigation] _ in
                 navigation?.dismiss(animated: true)
             })
             root.present(navigation, animated: false)
         }
     }
 
-    /// [theme-pages] The page `-HQDebugOpenTheme` opens: Theme, or Chat Bubbles or Backgrounds where an argument asks
+    /// [theme-pages] The page `-InkBotDebugOpenTheme` opens: Theme, or Chat Bubbles or Backgrounds where an argument asks
     /// for them (`name`: a tour's item, "chats" or "backgrounds").
     static func themePage(services: (any AppServices)?, name: String? = nil) -> UIViewController {
         let defaults = UserDefaults.standard
-        let name = name ?? defaults.string(forKey: "HQDebugThemeTab")
+        let name = name ?? defaults.string(forKey: "InkBotDebugThemeTab")
 
-        if name == "backgrounds" || defaults.bool(forKey: "HQDebugThemeBackground")
-            || defaults.string(forKey: "HQDebugOpenBackground") != nil { return BackgroundPageController.make(.chats) }
+        if name == "backgrounds" || defaults.bool(forKey: "InkBotDebugThemeBackground")
+            || defaults.string(forKey: "InkBotDebugOpenBackground") != nil { return BackgroundPageController.make(.chats) }
         return ThemeSettingsController(services: services)
     }
 
@@ -289,14 +289,14 @@ enum ThemeDebugHooks {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             let all = Theme.shared.state.side.skins   // [openclaw-themes] the grid's own list
             let skin = all[index % all.count]
-            if UserDefaults.standard.bool(forKey: "HQDebugCycleScale") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugCycleScale") {
                 let presets = ThemeState.scalePresets
                 let percent = presets[index % presets.count]
                 print("[cycle-skins] \(index): UI Scale \(percent)")
                 Theme.shared.setUIScale(percent)
-            } else if UserDefaults.standard.bool(forKey: "HQDebugFlipLook") {
+            } else if UserDefaults.standard.bool(forKey: "InkBotDebugFlipLook") {
                 print("[cycle-skins] \(index): flip look (was \(Theme.shared.state.desktopLook))")
-                NotificationCenter.default.post(name: .init("HQDebugFlipLook"), object: nil)
+                NotificationCenter.default.post(name: .init("InkBotDebugFlipLook"), object: nil)
             } else {
                 print("[cycle-skins] \(index): \(skin.id)")
                 Theme.shared.pick(skin: skin.id)
@@ -328,11 +328,11 @@ enum ThemeDebugHooks {
                 for child in vc.children + [vc.presentedViewController].compactMap({ $0 }) { if let hit = find(child) { return hit } }
                 return nil
             }
-            guard let settings = find(window.rootViewController) else { NSLog("HQOwnerPath: no settings"); return }
+            guard let settings = find(window.rootViewController) else { NSLog("InkBotOwnerPath: no settings"); return }
             SettingsNavigator.openRoot("theme", router: settings.router)
-            NSLog("HQOwnerPath: theme pushed")
-            if UserDefaults.standard.bool(forKey: "HQDebugCycleSkins") { try? await Task.sleep(for: .seconds(2)); cycleSkins(from: 0) }
-            if let path = UserDefaults.standard.string(forKey: "HQDebugThemeShot") {
+            NSLog("InkBotOwnerPath: theme pushed")
+            if UserDefaults.standard.bool(forKey: "InkBotDebugCycleSkins") { try? await Task.sleep(for: .seconds(2)); cycleSkins(from: 0) }
+            if let path = UserDefaults.standard.string(forKey: "InkBotDebugThemeShot") {
                 try? await Task.sleep(for: .seconds(2))
                 let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
                     window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
@@ -342,7 +342,7 @@ enum ThemeDebugHooks {
                 var request = URLRequest(url: url)
                 request.httpMethod = "POST"
                 _ = try? await URLSession.shared.upload(for: request, from: data)
-                NSLog("HQThemeShot: sent \(data.count) bytes")
+                NSLog("InkBotThemeShot: sent \(data.count) bytes")
             }
         }
     }

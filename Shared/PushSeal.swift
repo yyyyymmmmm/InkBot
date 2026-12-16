@@ -1,7 +1,7 @@
 // Sealed alerts (port of the web app's ios/App/Shared/DispatchSeal.swift, build 240). Compiled into the app and the
-// notification extension. The hermes-hq-push plugin seals each alert with a key this phone made and gave only to its
+// notification extension. The inkbot-bridge plugin seals each alert with a key this phone made and gave only to its
 // own gateway (AES-256-GCM), so Apple and the push relay carry a box they can't open: the visible alert says only
-// "Hermes HQ: New notification". Byte for byte as gateway-plugin/hermes-hq-push/push.py seals them (seal-vectors.json).
+// "InkBot: New notification". Byte for byte as gateway-plugin/inkbot-bridge/push.py seals them (seal-vectors.json).
 // Nothing here logs: alert words, keys and tokens never reach AppLog.
 
 import CryptoKit
@@ -9,7 +9,7 @@ import Foundation
 import Security
 
 nonisolated enum PushSeal {
-    static let aad = Data("dispatch-push seal v1".utf8)
+    static let aad = Data("inkbot-bridge seal v1".utf8)
 
     static func makeKey() -> Data { SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) } }
 
@@ -35,7 +35,7 @@ nonisolated enum PushSeal {
     /// Cryptographic proof written into `userInfo` after `NotificationOpener` decrypts a valid seal, so
     /// `PushPolicy.mayAnswer` can distinguish a validly opened sealed alert from an unsealed push delivered
     /// directly (e.g. `mutable-content: 0`) while seal keys exist.
-    static let openedProofKey = "hq_seal_proof"
+    static let openedProofKey = "inkbot_seal_proof"
 
     static func proof(dispatch: [String: Any], key: Data) -> String {
         let account = dispatch["account"] as? String ?? ""
@@ -106,7 +106,7 @@ nonisolated enum KeychainGroups {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var baseGroup: String?
     nonisolated(unsafe) private static var resolved: [Scope: String?] = [:]
-    private static let probeService = "ai.hermes.hq.keychain-group-probe"
+    private static let probeService = "com.inkbot.app.keychain-group-probe"
 
     /// Strips any known extension suffix (`.push`, `.widgets`, `.share`) to recover `<prefix><appBundleId>`.
     static func base(from rawGroup: String) -> String? {
@@ -214,7 +214,7 @@ nonisolated enum KeychainGroups {
 /// (an update keeps registrations working), stored in the dedicated `.push` access group shared only with the
 /// notification and Live Activity extensions; readable after first unlock (alerts arrive on a locked phone), never synced.
 nonisolated enum PushSealKeys {
-    static let service = "ai.hermes.ios.push-seal"
+    static let service = "com.inkbot.app.push-seal"
 
     private static func baseQuery(_ account: String? = nil, group: String? = KeychainGroups.group(for: .push)) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
@@ -313,9 +313,9 @@ nonisolated enum PushSealKeys {
 
 /// What the notification extension did with each push, as counts (Settings › Notifications shows them): opened; no key
 /// here; Keychain still locked after a restart; unreadable; not sealed; out of time; opened without a saved face. Counts
-/// and the last time only, never a payload. Same Keychain item as the web app (`ai.hermes.ios.push-diagnostics`).
+/// and the last time only, never a payload. Same Keychain item as the web app (`com.inkbot.app.push-diagnostics`).
 nonisolated enum PushAlertDiagnostics {
-    static let service = "ai.hermes.ios.push-diagnostics"
+    static let service = "com.inkbot.app.push-diagnostics"
     private static func item(group: String? = KeychainGroups.group(for: .push)) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: "counts", kSecAttrSynchronizable as String: false]

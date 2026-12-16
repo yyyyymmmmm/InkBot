@@ -106,7 +106,7 @@ extension PagesTests {
         let reply = stressReply("six")
         try finishTurn(matching: ask, asked: ask, reply: reply)
         app = XCUIApplication()
-        app.launchArguments = ["-HQPagesHUDSeconds", "6"] + Self.look
+        app.launchArguments = ["-InkBotPagesHUDSeconds", "6"] + Self.look
         openContractChatLink()
         _ = app.wait(for: .runningForeground, timeout: 15)
         assertLandsOnReply(reply, asked: ask, name: "stress-6-cold", timeout: 30)
@@ -116,7 +116,7 @@ extension PagesTests {
 
     /// A task's alert tapped while New Task holds typed words: it asks before the sheet goes (it closed it silently).
     @MainActor func testTasksStress_7_TaskAlertAsksBeforeUnsavedEdits() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let plus = app.buttons["tasks.new"].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "the Tasks page")
         plus.tap()
@@ -142,8 +142,8 @@ extension PagesTests {
     /// A task's alert on a fresh install whose task list is slow to come: the task opens with its chat once the list
     /// is read (it opened a bare page, no conversation, and stayed one).
     @MainActor func testTasksStress_8_TaskAlertBeforeTheListComes() throws {
-        for _ in 0..<3 { try account.control("/__fixture/fail", ["method": "GET", "path": "/api/plugins/hermes-hq-push/tasks", "delay": 5]) }
-        app = launchSignedIn(Self.look + ["-HQDebugResetAccounts", "YES"])
+        for _ in 0..<3 { try account.control("/__fixture/fail", ["method": "GET", "path": "/api/plugins/inkbot-bridge/tasks", "delay": 5]) }
+        app = launchSignedIn(Self.look + ["-InkBotDebugResetAccounts", "YES"])
         debugAlert("task/t_contract")
         let chat = app.tables["chat.table"].firstMatch
         let opened = waitUntil(30) { chat.exists && self.app.buttons["task.check"].firstMatch.exists }
@@ -156,12 +156,12 @@ extension PagesTests {
     /// A reply's alert, its bot named, for a task chat this phone's list doesn't know yet (made on another device after
     /// the list was read): the task opens (it opened the chat bare in Sessions).
     @MainActor func testTasksStress_9_ReplyAlertForAChatTheListDoesNotKnow() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         XCTAssertTrue(app.cells["task-row-Follow up with Ivy on the contract"].firstMatch.waitForExistence(timeout: 20), "the list is read")
         tab("Bots")
         let moved = "20261119_100000_tcsam02"
         try account.control("/__fixture/task-chat-move", ["task": "t_contract", "session_id": moved])
-        for _ in 0..<2 { try account.control("/__fixture/fail", ["method": "GET", "path": "/api/plugins/hermes-hq-push/tasks", "delay": 2]) }
+        for _ in 0..<2 { try account.control("/__fixture/fail", ["method": "GET", "path": "/api/plugins/inkbot-bridge/tasks", "delay": 2]) }
         debugAlert("chat/\(moved)?profile=inbox")
         let bar = app.descendants(matching: .any)["task.bar"].firstMatch
         let opened = bar.waitForExistence(timeout: 20)
@@ -174,9 +174,9 @@ extension PagesTests {
     /// The task's first message made its chat, but saving the link to the task failed: the chat is still the task's,
     /// so its reply's alert opens the task (it opened the chat bare: the gateway's `chat: null` hid the link).
     @MainActor func testTasksStress_10_ChatLinkSaveFailed() throws {
-        try account.control("/__fixture/fail", ["method": "PATCH", "path": "/api/plugins/hermes-hq-push/tasks/t_passport", "status": 500, "count": 5])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Renew passport",
-                                          "-HQDebugResetTaskChats", "YES"])   // a run before left its unsaved link
+        try account.control("/__fixture/fail", ["method": "PATCH", "path": "/api/plugins/inkbot-bridge/tasks/t_passport", "status": 500, "count": 5])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Renew passport",
+                                          "-InkBotDebugResetTaskChats", "YES"])   // a run before left its unsaved link
         let message = app.buttons["task.message"].firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 20), "the task opens with its message box")
         message.tap()
@@ -199,7 +199,7 @@ extension PagesTests {
         let patched: () -> Bool = {
             let state = (try? self.account.control("/__fixture/state")) ?? [:]
             return ((state["rest"] as? [[String: Any]]) ?? []).contains {
-                ($0["method"] as? String) == "PATCH" && ($0["path"] as? String) == "/api/plugins/hermes-hq-push/tasks/t_passport"
+                ($0["method"] as? String) == "PATCH" && ($0["path"] as? String) == "/api/plugins/inkbot-bridge/tasks/t_passport"
             }
         }
         XCTAssertTrue(waitUntil(10) { patched() }, "the link's save was tried (and failed)")
@@ -223,7 +223,7 @@ extension PagesTests {
 
     /// An alert's tap, as `NotificationHub` hands it on (App/Debug/AlertDebugHooks.swift; DEBUG builds only).
     @MainActor private func debugAlert(_ path: String) {
-        let scheme = ProcessInfo.processInfo.environment["HQN_URL_SCHEME"].flatMap { $0.isEmpty ? nil : $0 } ?? "hermeshq-native"
+        let scheme = ProcessInfo.processInfo.environment["HQN_URL_SCHEME"].flatMap { $0.isEmpty ? nil : $0 } ?? "inkbot"
         XCUIDevice.shared.system.open(URL(string: "\(scheme)://debug-alert/\(path)")!)
         let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if open.waitForExistence(timeout: 3) { open.tap() }
@@ -242,8 +242,8 @@ extension PagesTests {
     }
 
     @MainActor private func openContractAndSend(_ words: String) {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                                          "-HQPagesOpenTask", "Follow up with Ivy on the contract"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                                          "-InkBotPagesOpenTask", "Follow up with Ivy on the contract"])
         let message = app.buttons["task.message"].firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 20), "the task opens with its message box")
         message.tap()
@@ -267,7 +267,7 @@ extension PagesTests {
     }
 
     @MainActor private func openContractChatLink() {
-        let scheme = ProcessInfo.processInfo.environment["HQN_URL_SCHEME"].flatMap { $0.isEmpty ? nil : $0 } ?? "hermeshq-native"
+        let scheme = ProcessInfo.processInfo.environment["HQN_URL_SCHEME"].flatMap { $0.isEmpty ? nil : $0 } ?? "inkbot"
         XCUIDevice.shared.system.open(URL(string: "\(scheme)://session/20261104_090000_tcsam01")!)
         let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if open.waitForExistence(timeout: 3) { open.tap() }

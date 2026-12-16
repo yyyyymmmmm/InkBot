@@ -8,7 +8,7 @@ import Synchronization
 import Testing
 import UIKit
 import UserNotifications
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Feel and trust fixes", .serialized)
 struct FeelAndTrustTests {
@@ -160,7 +160,7 @@ struct FeelAndTrustTests {
 
     @Test func notificationOpenerPreservesOpenedContentOnExpiry() {
         let sealed = UNMutableNotificationContent()
-        sealed.title = "Hermes HQ"
+        sealed.title = "InkBot"
         sealed.body = "New notification"
         sealed.categoryIdentifier = NotificationHub.approvalCategory
         sealed.userInfo = ["seal": ["v": 1]]

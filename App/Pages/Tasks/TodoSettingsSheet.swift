@@ -153,7 +153,7 @@ enum TodoSettingsSheet {
         let model = TodoSettingsModel(store: store, bots: bots.map { ($0.id, PagesNames.botName($0.id, bots: bots)) },
                                       initialSources: initialSources)
         model.ideasChanged = ideasChanged
-        let host = UIHostingController(rootView: HQScaledRoot(TodoSettingsView(model: model)))
+        let host = UIHostingController(rootView: InkBotScaledRoot(TodoSettingsView(model: model)))
         model.controller = host
         let nav = ChatSheet.wrap(host, title: String(localized: "Tasks Settings"))
         // Half height cut off the quiet hours' footer and Import from Reminders.
@@ -169,7 +169,7 @@ enum TodoIdeasSourcesSheet {
         let model = TodoSettingsModel(store: store, bots: bots.map { ($0.id, PagesNames.botName($0.id, bots: bots)) },
                                       initialSources: initialSources)
         model.ideasChanged = ideasChanged
-        let host = UIHostingController(rootView: HQScaledRoot(TodoIdeasSourcesView(model: model)))
+        let host = UIHostingController(rootView: InkBotScaledRoot(TodoIdeasSourcesView(model: model)))
         model.controller = host
         let nav = ChatSheet.wrap(host, title: String(localized: "Where to Look"))
         nav.sheetPresentationController?.selectedDetentIdentifier = .large
@@ -183,35 +183,35 @@ struct TodoSettingsView: View {
     var body: some View {
         Form {
             Section {
-                HQSegmentedPicker(String(localized: "Catch Tasks in Chats"), options: [(String(localized: "Ask First"), "ask"), (String(localized: "Automatic"), "auto"), (String(localized: "Off"), "off")],
+                InkBotSegmentedPicker(String(localized: "Catch Tasks in Chats"), options: [(String(localized: "Ask First"), "ask"), (String(localized: "Automatic"), "auto"), (String(localized: "Off"), "off")],
                                   selection: Binding(get: { model.draft.capture }, set: { PagesHaptics.selection(); model.draft.capture = $0; model.save() }), ticks: false)
                     .accessibilityIdentifier("tasks.settings.capture")
-            } header: { HQSectionLabel { Text("Catch Tasks in Chats") } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel { Text("Catch Tasks in Chats") } } footer: { InkBotSectionFooter {
                 switch model.draft.capture {
                 case "auto": Text("When you say you need to do something, a bot adds it to Tasks, takes the part it can do, and tells you. Undo takes it back.")
                 case "off": Text("Bots add tasks only when you ask them to.")
                 default: Text("When you say you need to do something, a bot asks what it could do for it first. Pick what it should do, or just add it; skip, and nothing goes on your list.")
                 }
             } }
-            .hqSheetRows()
+            .inkBotSheetRows()
 
             Section {
                 Stepper(value: Binding(get: { model.draft.prepPerDay }, set: { PagesHaptics.selection(); model.draft.prepPerDay = $0; model.save() }), in: 0...24) {
                     LabeledContent("Times a Day") {
-                        Text(model.draft.prepPerDay == 0 ? "Never" : "\(model.draft.prepPerDay)").monospacedDigit().foregroundStyle(Color.hqLabel2)
+                        Text(model.draft.prepPerDay == 0 ? "Never" : "\(model.draft.prepPerDay)").monospacedDigit().foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .accessibilityIdentifier("tasks.settings.per-day")
-                HQDatePicker("Quiet From", selection: Binding(get: { TodoSettingsModel.time(model.draft.quietStart) },
+                InkBotDatePicker("Quiet From", selection: Binding(get: { TodoSettingsModel.time(model.draft.quietStart) },
                                                            set: { model.draft.quietStart = TodoSettingsModel.text($0); model.save() }),
                            displayedComponents: .hourAndMinute)
-                HQDatePicker(String(localized: "Quiet Until"), selection: Binding(get: { TodoSettingsModel.time(model.draft.quietEnd) },
+                InkBotDatePicker(String(localized: "Quiet Until"), selection: Binding(get: { TodoSettingsModel.time(model.draft.quietEnd) },
                                                             set: { model.draft.quietEnd = TodoSettingsModel.text($0); model.save() }),
                            displayedComponents: .hourAndMinute)
-            } header: { HQSectionLabel { Text("Getting Tasks Ready") } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel { Text("Getting Tasks Ready") } } footer: { InkBotSectionFooter {
                 Text("How often your bots may work on tasks set to get ready, across every bot. Nothing runs in the quiet hours.")
             } }
-            .hqSheetRows()
+            .inkBotSheetRows()
 
             if model.draft.ideas != nil { ideasSection }
 
@@ -223,16 +223,16 @@ struct TodoSettingsView: View {
                         PagesHUD.show(text, symbol: ok ? "checkmark" : "exclamationmark.triangle", from: controller, duration: ok ? nil : 4)
                     }
                 } label: {
-                    Label("Import from Reminders…", systemImage: "square.and.arrow.down").foregroundStyle(Color.hqTint)
+                    Label("Import from Reminders…", systemImage: "square.and.arrow.down").foregroundStyle(Color.inkBotTint)
                 }
                 .accessibilityIdentifier("tasks.settings.import")
-            } footer: { HQSectionFooter { Text("Adds your open reminders as your own tasks. Reminders keeps them too.") } }
-            .hqSheetRows()
+            } footer: { InkBotSectionFooter { Text("Adds your open reminders as your own tasks. Reminders keeps them too.") } }
+            .inkBotSheetRows()
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
     }
 
-    /// [task-ideas] Shown when the add-on keeps Ideas (0.9.39+); Where to Look & multi-bot controls appear on 0.9.86+.
+    /// [task-ideas] Shown when the add-on keeps Ideas (0.1.0+); Where to Look & multi-bot controls appear on 0.1.0+.
     @ViewBuilder private var ideasSection: some View {
         let on = model.draft.ideas == true
         let looker = model.draft.ideasBot ?? "default"
@@ -248,7 +248,7 @@ struct TodoSettingsView: View {
                     } label: {
                         LabeledContent("Where to Look") {
                             Text(model.sourcesSummary)
-                                .foregroundStyle(Color.hqLabel2)
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(1)
                         }
                     }
@@ -260,7 +260,7 @@ struct TodoSettingsView: View {
                         } label: {
                             LabeledContent("Who Looks") {
                                 Text(model.botsSummary)
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .lineLimit(1)
                             }
                         }
@@ -270,28 +270,28 @@ struct TodoSettingsView: View {
                     Picker("Who Looks", selection: Binding(get: { looker }, set: { PagesHaptics.selection(); model.draft.ideasBot = $0; model.save() })) {
                         ForEach(model.bots, id: \.id) { bot in Text(bot.name).tag(bot.id) }
                     }
-                    .hqMenuPicker()
+                    .inkBotMenuPicker()
                     .accessibilityIdentifier("tasks.settings.ideas-bot")
                 }
-                HQDatePicker(String(localized: "Each Day At"), selection: Binding(get: { TodoSettingsModel.time(model.draft.ideasAt ?? "07:30") },
+                InkBotDatePicker(String(localized: "Each Day At"), selection: Binding(get: { TodoSettingsModel.time(model.draft.ideasAt ?? "07:30") },
                                                             set: { model.draft.ideasAt = TodoSettingsModel.text($0); model.save() }),
                            displayedComponents: .hourAndMinute)
                     .accessibilityIdentifier("tasks.settings.ideas-at")
                 Stepper(value: Binding(get: { model.draft.ideasMax ?? 3 }, set: { PagesHaptics.selection(); model.draft.ideasMax = $0; model.save() }), in: 1...5) {
                     LabeledContent("Ideas a Day") {
-                        Text("Up to \(model.draft.ideasMax ?? 3)").monospacedDigit().foregroundStyle(Color.hqLabel2)
+                        Text("Up to \(model.draft.ideasMax ?? 3)").monospacedDigit().foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .accessibilityIdentifier("tasks.settings.ideas-max")
             }
-        } header: { HQSectionLabel { Text("Suggested Tasks") } } footer: { HQSectionFooter {
+        } header: { InkBotSectionLabel { Text("Suggested Tasks") } } footer: { InkBotSectionFooter {
             if model.supportsSources {
                 Text("Once a day, \(model.botsSummary) checks only the sources you switch on and suggests a few tasks. Disabled sources and write actions are blocked during runs, and nothing goes on your list until you tap Add.")
             } else {
                 Text("Once a day, \(model.botName(looker)) looks through your recent chats and whatever else it can reach, like your calendar or email, and suggests a few tasks. It can’t put anything on your list itself: nothing goes there until you add it.")
             }
         } }
-        .hqSheetRows()
+        .inkBotSheetRows()
         .task { if model.draft.ideas != nil && model.availableSources == nil { await model.loadSources() } }
     }
 }
@@ -314,8 +314,8 @@ struct TodoIdeasSourcesView: View {
                     VStack(alignment: .leading, spacing: dp(2)) {
                         Text("Recent Chats")
                         Text(TaskIdeasSummary.chatBotsSubtitle(sources: src, bots: model.bots))
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .accessibilityIdentifier("tasks.ideas.source.chats")
@@ -327,7 +327,7 @@ struct TodoIdeasSourcesView: View {
                         LabeledContent("Chats From") {
                             let picked = src.chatBots
                             Text(picked.isEmpty || picked.count >= model.bots.count ? String(localized: "All Bots") : String(localized: "\(picked.count) of \(model.bots.count) Bots"))
-                                .foregroundStyle(Color.hqLabel2)
+                                .foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                     .accessibilityIdentifier("tasks.ideas.source.chat-bots")
@@ -340,8 +340,8 @@ struct TodoIdeasSourcesView: View {
                     VStack(alignment: .leading, spacing: dp(2)) {
                         Text("Memory")
                         Text(src.memory ? String(localized: "Ongoing projects and preferences") : String(localized: "Off · blocked during runs"))
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .accessibilityIdentifier("tasks.ideas.source.memory")
@@ -353,8 +353,8 @@ struct TodoIdeasSourcesView: View {
                     VStack(alignment: .leading, spacing: dp(2)) {
                         Text("Local Files & Notes")
                         Text(src.files ? String(localized: "Read-only sweep of workspace files") : String(localized: "Off · blocked during runs"))
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .accessibilityIdentifier("tasks.ideas.source.files")
@@ -366,26 +366,26 @@ struct TodoIdeasSourcesView: View {
                     VStack(alignment: .leading, spacing: dp(2)) {
                         Text("Web Search")
                         Text(src.web ? String(localized: "Search the web while vetting ideas") : String(localized: "Off · blocked during runs"))
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .accessibilityIdentifier("tasks.ideas.source.web")
-            } header: { HQSectionLabel { Text("Built-in Sources") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Built-in Sources") } }
+            .inkBotSheetRows()
 
             Section {
                 if model.loadingSources && model.connectors.isEmpty {
                     HStack(spacing: dp(10)) {
                         ProgressView().controlSize(.small)
                         Text("Checking connected apps…")
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                 } else if model.connectors.isEmpty {
                     Text("No connected apps found yet. Connect Gmail, Google Calendar, Notion, or other apps in Connectors to include them here.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                 } else {
                     ForEach(model.connectors) { connector in
                         let enabled = src.connectors.contains(connector.id)
@@ -396,17 +396,17 @@ struct TodoIdeasSourcesView: View {
                             VStack(alignment: .leading, spacing: dp(2)) {
                                 Text(connector.name)
                                 Text(enabled ? String(localized: "Read-only sweep · \(owners)") : String(localized: "Off · on \(owners)"))
-                                    .font(Font.hq(.footnote))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(.footnote))
+                                    .foregroundStyle(Color.inkBotLabel2)
                             }
                         }
                         .accessibilityIdentifier("tasks.ideas.connector.\(connector.id)")
                     }
                 }
-            } header: { HQSectionLabel { Text("Connected Apps") } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel { Text("Connected Apps") } } footer: { InkBotSectionFooter {
                 Text("Newly connected apps start off. Turning an app on checks it on each run (and includes its bot in Who Looks automatically); turning it off blocks it during runs.")
             } }
-            .hqSheetRows()
+            .inkBotSheetRows()
 
             if model.bots.count > 1 {
                 Section {
@@ -415,15 +415,15 @@ struct TodoIdeasSourcesView: View {
                     } label: {
                         LabeledContent("Who Looks") {
                             Text(model.botsSummary)
-                                .foregroundStyle(Color.hqLabel2)
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(1)
                         }
                     }
                     .accessibilityIdentifier("tasks.ideas.sources.who-looks")
-                } header: { HQSectionLabel { Text("Participating Bots") } } footer: { HQSectionFooter {
+                } header: { InkBotSectionLabel { Text("Participating Bots") } } footer: { InkBotSectionFooter {
                     Text("Pick one or more bots to run the daily sweep. Each bot checks its own enabled apps and merges into one Suggested list.")
                 } }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
 
             Section {
@@ -434,12 +434,12 @@ struct TodoIdeasSourcesView: View {
                     .onSubmit { model.setNote(noteText) }
                     .onChange(of: noteFocused) { _, focused in if !focused { model.setNote(noteText) } }
                     .accessibilityIdentifier("tasks.ideas.note")
-            } header: { HQSectionLabel { Text("Focus & Skip") } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel { Text("Focus & Skip") } } footer: { InkBotSectionFooter {
                 Text("Always read-only: during a Suggested Tasks run, bots cannot add tasks directly or send, edit, book, buy, or delete anything.")
             } }
-            .hqSheetRows()
+            .inkBotSheetRows()
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .navigationTitle("Where to Look")
         .onAppear { noteText = model.draft.ideasNote ?? "" }
         .onDisappear { model.setNote(noteText) }
@@ -465,22 +465,22 @@ struct TodoIdeasBotsView: View {
                         HStack(spacing: dp(12)) {
                             VStack(alignment: .leading, spacing: dp(2)) {
                                 Text(bot.name)
-                                    .foregroundStyle(Color.hqLabel)
+                                    .foregroundStyle(Color.inkBotLabel)
                                 if !apps.isEmpty {
                                     Text("Checks \(apps.joined(separator: ", "))")
-                                        .font(Font.hq(.footnote))
-                                        .foregroundStyle(Color.hqLabel2)
+                                        .font(Font.inkBot(.footnote))
+                                        .foregroundStyle(Color.inkBotLabel2)
                                 } else if model.activeBots.first == bot.id && model.sources.chats {
                                     Text("Primary · scans recent chats")
-                                        .font(Font.hq(.footnote))
-                                        .foregroundStyle(Color.hqLabel2)
+                                        .font(Font.inkBot(.footnote))
+                                        .foregroundStyle(Color.inkBotLabel2)
                                 }
                             }
                             Spacer(minLength: 8)
                             if on {
                                 Image(systemName: "checkmark")
-                                    .font(Font.hq(.footnote, weight: .semibold))
-                                    .foregroundStyle(Color.hqTintText)
+                                    .font(Font.inkBot(.footnote, weight: .semibold))
+                                    .foregroundStyle(Color.inkBotTintText)
                             }
                         }
                         .contentShape(Rectangle())
@@ -489,12 +489,12 @@ struct TodoIdeasBotsView: View {
                     .accessibilityIdentifier("tasks.ideas.bot.\(bot.id)")
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("At least one bot stays selected. When multiple bots look, the primary bot covers recent chats and each bot sweeps its own enabled apps.")
             } }
-            .hqSheetRows()
+            .inkBotSheetRows()
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .navigationTitle("Who Looks")
     }
 }
@@ -513,12 +513,12 @@ struct TodoIdeasChatBotsView: View {
                     } label: {
                         HStack(spacing: dp(12)) {
                             Text(bot.name)
-                                .foregroundStyle(Color.hqLabel)
+                                .foregroundStyle(Color.inkBotLabel)
                             Spacer(minLength: 8)
                             if on {
                                 Image(systemName: "checkmark")
-                                    .font(Font.hq(.footnote, weight: .semibold))
-                                    .foregroundStyle(Color.hqTintText)
+                                    .font(Font.inkBot(.footnote, weight: .semibold))
+                                    .foregroundStyle(Color.inkBotTintText)
                             }
                         }
                         .contentShape(Rectangle())
@@ -527,12 +527,12 @@ struct TodoIdeasChatBotsView: View {
                     .accessibilityIdentifier("tasks.ideas.chat-bot.\(bot.id)")
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("Uncheck any bot whose chats you don’t want Suggested Tasks to scan.")
             } }
-            .hqSheetRows()
+            .inkBotSheetRows()
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .navigationTitle("Chats From")
     }
 }
@@ -547,7 +547,7 @@ enum TodoRemindersImport {
         Task {
             guard await EventKitAccess.requestReminders(),
                   EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else {
-                let alert = UIAlertController(title: String(localized: "Reminders Is Off for HQ"),
+                let alert = UIAlertController(title: String(localized: "Reminders Is Off for InkBot"),
                                               message: String(localized: "Allow Full Access to Reminders in \(DeviceWord.settingsApp), then try again."),
                                               preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: String(localized: "Open \(DeviceWord.settingsApp)"), style: .default) { _ in
@@ -684,7 +684,7 @@ enum TodoRemindersImport {
 
 #if DEBUG
 extension TodoRemindersImport {
-    /// `-HQPagesImportReminders N` (PagesDebug): N open reminders in the default list, one with a due day, so the
+    /// `-InkBotPagesImportReminders N` (PagesDebug): N open reminders in the default list, one with a due day, so the
     /// import has something to read.
     nonisolated static func seedForDebug(_ count: Int) async {
         guard count > 0, await EventKitAccess.requestReminders() else { return }

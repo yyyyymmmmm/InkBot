@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Rules the screens read (docs/spec/3x-groups.md §7.1, §7.5–§7.12): a sender name's colour, deliveries from another
 /// bot, where rooms go in the Bots list, the Show filter, the pickers' limits and the room photo's size.

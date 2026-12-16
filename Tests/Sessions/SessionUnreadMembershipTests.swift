@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite(.serialized) struct SessionUnreadMembershipTests {
     nonisolated static func row(_ id: String, unread: Bool = false) -> JSONValue {

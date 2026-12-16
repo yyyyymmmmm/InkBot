@@ -24,9 +24,9 @@ events (HermesKit/Diagnostics/FrameMeter.swift): per moment kind and screen, the
 timings from the log lines, `main.hang` stalls by screen and iOS's own daily numbers (`mk.day`).
 
 Crashes are rebuilt from their events, with the message a library left for the crash report ("Fatal error: …") when
-the record has one. The app's own frames (HermesHQNative on the iPhone, InkBot on the Mac) in crash records,
+the record has one. The app's own frames (InkBot on the iPhone, InkBot on the Mac) in crash records,
 iOS's hang reports and the app's sampled stalls (`main.hang.frame`) are symbolicated with atos against the build's
-archive (legacy .build/HQOriginal[-mac]-<build>.xcarchive or HQNative[-mac]-…) in this checkout, the main checkout,
+archive (legacy .build/InkBotOriginal[-mac]-<build>.xcarchive or HQNative[-mac]-…) in this checkout, the main checkout,
 or any worktree beside them, when one is there. The system's own errors for the Mac app are `system` log lines.
 """
 import argparse, datetime, glob, hashlib, json, os, pathlib, re, subprocess, time
@@ -129,7 +129,7 @@ def stamp(ms):
     return time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(ms / 1000))
 
 
-APP_BINARIES = ('HermesHQNative', 'InkBot', 'HQ', 'Hermes HQ')  # Includes old Mac crash logs.
+APP_BINARIES = ('InkBot', 'InkBot', 'HQ', 'InkBot')  # Includes old Mac crash logs.
 
 
 def is_mac(device):
@@ -159,7 +159,7 @@ def dsym(build, mac, repo=None):
     if not build:
         return None
     for root in archive_roots(repo):
-        for identity in ('HQOriginal', 'HQNative'):
+        for identity in ('InkBotOriginal', 'HQNative'):
             archive = root / f"{identity}{'-mac' if mac else ''}-{build}.xcarchive"
             for binary in APP_BINARIES:
                 path = archive / 'dSYMs' / f'{binary}.app.dSYM' / 'Contents' / 'Resources' / 'DWARF' / binary

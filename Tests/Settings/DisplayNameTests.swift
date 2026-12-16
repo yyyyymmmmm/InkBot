@@ -2,14 +2,17 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct DisplayNameTests {
     @Test func slugsReadAsWords() {
         #expect(DisplayName.title("web-search") == "Web Search")
         #expect(DisplayName.title("github-pr") == "GitHub PR")
         #expect(DisplayName.title("pdf-reader") == "PDF Reader")
-        #expect(DisplayName.title("hermes-hq-browser") == "Hermes HQ Browser")
+        #expect(DisplayName.title("inkbot-browser") == "Browser")
+        #expect(DisplayName.title("inkbot-bridge") == "Mobile Link")
+        #expect(DisplayName.title("inkbot-proactive") == "Proactive")
+        #expect(DisplayName.title("inkbot-screen") == "Screen Sharing")
         #expect(DisplayName.title("server_030") == "Server 030")
         #expect(DisplayName.title("weather") == "Weather")
     }

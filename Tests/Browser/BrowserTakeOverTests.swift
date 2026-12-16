@@ -1,13 +1,13 @@
-// Bot Info › Browser for a bot whose browser the plugin doesn't run (hermes-hq-browser 3.6.2): `blocked` and
-// `can_take_over` parse, the page says why in plain words, and "Let Hermes HQ Run <Bot>'s Browser" shows only when the
+// Bot Info › Browser for a bot whose browser the plugin doesn't run (inkbot-browser 3.6.2): `blocked` and
+// `can_take_over` parse, the page says why in plain words, and "Let InkBot Run <Bot>'s Browser" shows only when the
 // plugin can take it over. Older plugins (no `blocked`) get a generic sentence and no button.
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func choice(_ extra: [String: Any]) throws -> BrowserChoice {
-    var object: [String: Any] = ["schema": "hermes-hq-browser.choice.v1", "profile": "wren", "mode": "own", "window": "hidden"]
+    var object: [String: Any] = ["schema": "inkbot-browser.choice.v1", "profile": "wren", "mode": "own", "window": "hidden"]
     object.merge(extra) { $1 }
     return try #require(BrowserChoice.parse(try JSONValue.parse(try JSONSerialization.data(withJSONObject: object))))
 }
@@ -26,11 +26,11 @@ struct BrowserTakeOverTests {
 
     @Test func eachReasonIsExplainedInPlainWords() throws {
         let expected: [String: String] = [
-            "real_profile": "Wren is set to use your real Chrome profile through Hermes’s own setting, so HQ doesn’t run its browser.",
+            "real_profile": "Wren is set to use your real Chrome profile through Hermes’s own setting, so InkBot doesn’t run its browser.",
             "released": "Wren’s browser was turned off in its Hermes settings.",
             "no_browser": "Wren doesn’t use a browser. Its browser tools are turned off in Hermes.",
-            "remote": "Wren uses a browser on another computer, so HQ leaves it alone.",
-            "camofox": "Wren browses through Camofox, so HQ leaves it alone.",
+            "remote": "Wren uses a browser on another computer, so InkBot leaves it alone.",
+            "camofox": "Wren browses through Camofox, so InkBot leaves it alone.",
         ]
         for (reason, sentence) in expected {
             #expect(BrowserChoiceModel.explanation(try choice(["changeable": false, "blocked": reason]), name: "Wren") == sentence)
@@ -40,20 +40,20 @@ struct BrowserTakeOverTests {
             #expect(text.contains("Wren"), "\(reason): \(text)")
         }
         #expect(BrowserChoiceModel.explanation(try choice(["changeable": false]), name: "Wren")
-                == "HQ doesn’t run Wren’s browser, so its profile and window can’t be changed here.", "an older plugin: generic")
+                == "InkBot doesn’t run Wren’s browser, so its profile and window can’t be changed here.", "an older plugin: generic")
         #expect(BrowserChoiceModel.explanation(try choice(["changeable": true]), name: "Wren") == nil, "a changeable bot: no explanation")
     }
 
     @Test func theTakeOverButtonShowsOnlyWhenThePluginCanTakeOver() throws {
         let real = try choice(["changeable": false, "blocked": "real_profile", "can_take_over": true])
-        #expect(BrowserChoiceModel.takeOverTitle(real, name: "Wren") == "Let HQ Run Wren’s Browser")
+        #expect(BrowserChoiceModel.takeOverTitle(real, name: "Wren") == "Let InkBot Run Wren’s Browser")
         #expect(BrowserChoiceModel.takeOverMessage(real, name: "Wren").contains("“use real Chrome profile” setting in Hermes is turned off"))
         #expect(BrowserChoiceModel.takeOverMessage(real, name: "Wren").contains("copy of your Chrome profile"))
         let off = try choice(["changeable": false, "blocked": "no_browser", "can_take_over": false])
         #expect(BrowserChoiceModel.takeOverTitle(off, name: "Wren") == nil, "a bot that doesn't use a browser is never offered")
         #expect(BrowserChoiceModel.takeOverTitle(try choice(["changeable": false]), name: "Wren") == nil, "an older plugin: no button")
         let ours = try choice(["changeable": true, "can_take_over": true])
-        #expect(BrowserChoiceModel.takeOverTitle(ours, name: "Wren") == nil, "already HQ's")
+        #expect(BrowserChoiceModel.takeOverTitle(ours, name: "Wren") == nil, "already InkBot's")
     }
 
     @Test func summaryBesideProfileAndWindow() throws {

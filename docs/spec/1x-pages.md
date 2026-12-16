@@ -16,7 +16,7 @@ Everything in §9 was read from source and, for the demo gateway, re-run on this
 
 | Prefix | Path |
 | --- | --- |
-| `S/` | `/Users/me/Projects/hermes-hq-native-ref238/src/` (Hermes HQ phone code) |
+| `S/` | `/Users/me/Projects/hermes-hq-native-ref238/src/` (InkBot phone code) |
 | `B/` | `/Users/me/Projects/hermes-hq-native-ref238/build/` (build-time "gates": exact-string patches over the vendored renderer; they are what the phone runs) |
 | `V/` | `/Users/me/Projects/hermes-hq-native-ref238/vendor/hermes/apps/desktop/src/` (vendored Hermes desktop renderer, commit `02e41181`) |
 | `AG/` | `/Users/me/.hermes/hermes-agent/` (gateway source, HEAD `d94b70f`; read only, never run or imported) |
@@ -361,7 +361,7 @@ Key strings, verbatim:
 | Order | Section | Rule (`jobSection(state, overdueMs, lastRunFailed)`) | Header |
 |---|---|---|---|
 | 1 | Needs Attention | `state == error` or `lastRunFailed` or `nextRunOverdueMs != nil` | red `exclamationmark.triangle.fill` + "Needs Attention" + count |
-| 2 | Running | `state == running`, or a scheduled job with a run out: `latest_execution.status` is `claimed` or `running` and `last_run_at` is older than its `claimed_at` (Hermes never stores a `running` state; `H/cron/jobs.py` `list_jobs`, `H/cron/executions.py`); or a bot is still working on what the latest run handed it: the job is in the Hermes HQ add-on's `GET /api/plugins/hermes-hq-push/cron/working` (0.9.2+, read with every list read; 404 = older add-on, not asked again until a reconnect; one failed read keeps the last answer, a second clears it; the 30 s backstop runs while any job is working) | 12 pt `UIActivityIndicatorView` + "Running" + count |
+| 2 | Running | `state == running`, or a scheduled job with a run out: `latest_execution.status` is `claimed` or `running` and `last_run_at` is older than its `claimed_at` (Hermes never stores a `running` state; `H/cron/jobs.py` `list_jobs`, `H/cron/executions.py`); or a bot is still working on what the latest run handed it: the job is in the InkBot add-on's `GET /api/plugins/hermes-hq-push/cron/working` (0.9.2+, read with every list read; 404 = older add-on, not asked again until a reconnect; one failed read keeps the last answer, a second clears it; the 30 s backstop runs while any job is working) | 12 pt `UIActivityIndicatorView` + "Running" + count |
 | 3 | Scheduled | otherwise | "Scheduled" + count |
 | 4 | Paused | `paused` or `disabled` | "Paused" + count; rows at 55 % opacity text (DESIGN "Paused (dimmed)", `HO/DESIGN.md:1137`) |
 | 5 | Completed | `completed` | **folded**: a row "Show N Completed ⌄" (tint); opened, the header gets a trailing "Hide". Searching opens it. |
@@ -1099,7 +1099,7 @@ fetch it: `/__fixture/state.beacon` stays 0), a 3 MiB text file. `/messages` hon
 
 `scripts/e2e-pages.sh [SIM_UDID]`, a copy of `NAT/scripts/e2e.sh:1-56` that starts the pages fixture on
 `${HQN_PAGES_PORT:-9735}` (refusing a busy port), passes its credentials as `TEST_RUNNER_HQN_UI_CREDENTIALS`, runs
-`-only-testing:HermesHQNativeUITests/PagesTests`, and stops the fixture it started. Use a clone of the "HQ Native"
+`-only-testing:InkBotUITests/PagesTests`, and stops the fixture it started. Use a clone of the "InkBot"
 simulator, never one signed in to a real gateway.
 
 ---

@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct PluginCatalogTests {
     private let sample = """
@@ -64,11 +64,11 @@ import Testing
     }
 
     @Test func inkBotGatewayPluginsUseStableIDsAndBrandedTitles() throws {
-        for suffix in ["Bridge", "Browser", "Proactive", "Screen"] {
-            let id = "inkbot-" + suffix.lowercased()
+        for (id, title) in [("inkbot-bridge", "Mobile Link"), ("inkbot-browser", "Browser"),
+                            ("inkbot-proactive", "Proactive"), ("inkbot-screen", "Screen Sharing")] {
             let info = try #require(PluginInfo.read(["name": .string(id), "version": "1"]))
             #expect(info.name == id)
-            #expect(info.title == "InkBot-" + suffix)
+            #expect(info.title == title)
             #expect(!PluginCatalogEntry.isRetired(id))
         }
         #expect(DisplayName.title("example-tools") == "Example Tools")
@@ -79,7 +79,7 @@ import Testing
             #expect(PluginCatalogEntry.isRetired("hermes-hq-" + name))
         }
         #expect(!PluginCatalogEntry.isRetired("web-clipper"))
-        let payload = Data(#"[{"name":"hermes-hq-browser","repo":"https://example.com/demo"},{"name":"web-clipper","repo":"https://example.com/tools"}]"#.utf8)
+        let payload = Data(#"[{"name":"inkbot-browser","repo":"https://example.com/demo"},{"name":"web-clipper","repo":"https://example.com/tools"}]"#.utf8)
         #expect(try PluginCatalogEntry.decode(payload).map(\.name) == ["web-clipper"])
     }
 
@@ -136,7 +136,7 @@ import Testing
         store.pluginLists = PluginListCache(root: root)
         let services = CapabilitiesFakeServices(store)
         let clipper = try #require(PluginInfo.read(["name": "web-clipper", "version": "1", "key": "catalog:web-clipper"]))
-        let retired = try #require(PluginInfo.read(["name": "hermes-hq-push"]))
+        let retired = try #require(PluginInfo.read(["name": "inkbot-bridge"]))
         store.pluginLists.store([clipper, retired], account: store.client.account, profile: "ivy")
         let ivy = CapabilitiesModel(services: services, profile: "ivy", tab: .plugins)
         ivy.seedPluginList()
@@ -247,5 +247,15 @@ import Testing
         #expect(!InkBotPluginDeployment.caution(report.replacingOccurrences(of: "CAUTION", with: "DANGEROUS"), id: id))
         #expect(!InkBotPluginDeployment.caution("download failed: " + report, id: id))
         #expect(!InkBotPluginDeployment.caution("Requires confirmation", id: id))
+    }
+    @Test func retiredVersionLinesRedeployOntoZeroOne() {
+        // Old higher lines are not "newer" than the 0.1.0 reset.
+        #expect(InkBotPluginDeployment.isRetiredLine(installed: "0.9.94", target: "0.1.0"))
+        #expect(InkBotPluginDeployment.isRetiredLine(installed: "3.13.1", target: "0.1.0"))
+        #expect(InkBotPluginDeployment.isRetiredLine(installed: "0.8.0-beta.1", target: "0.1.0"))
+        // Same line: genuinely newer or older, not retired.
+        #expect(!InkBotPluginDeployment.isRetiredLine(installed: "0.1.1", target: "0.1.0"))
+        #expect(!InkBotPluginDeployment.isRetiredLine(installed: "0.1.0", target: "0.1.0"))
+        #expect(!InkBotPluginDeployment.isRetiredLine(installed: "0.0.9", target: "0.1.0"))
     }
 }

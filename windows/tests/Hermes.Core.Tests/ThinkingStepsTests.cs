@@ -13,7 +13,7 @@ public class ThinkingStepsTests
     private static string Src(params string[] parts)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir)!;
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir)!;
         return File.ReadAllText(Path.Combine([dir, .. parts])).Replace("\r\n", "\n");
     }
 
@@ -223,7 +223,7 @@ public class ThinkingStepsTests
     [Fact]
     public void TheWindowsFootDrawsTheStepBarNotADropDown()
     {
-        var dialog = Src("src", "HermesHQ.Windows", "Features", "Composer", "ModelsDialog.cs");
+        var dialog = Src("src", "InkBot.Windows", "Features", "Composer", "ModelsDialog.cs");
         Assert.DoesNotContain("new ComboBox", dialog);
         foreach (var use in new[]
         {
@@ -236,7 +236,7 @@ public class ThinkingStepsTests
         // The value text moves with the bar; only a settled level is sent.
         Assert.Contains(".LevelMoved +=", dialog);
         Assert.Contains(".EffortChosen +=", dialog);
-        var bar = Src("src", "HermesHQ.Windows", "Features", "Composer", "ThinkingStepsBar.cs");
+        var bar = Src("src", "InkBot.Windows", "Features", "Composer", "ThinkingStepsBar.cs");
         foreach (var use in new[]
         {
             "IRangeValueProvider", "IValueProvider", "ThinkingSteps.Id", "ThinkingSteps.AccessibleName", "ThinkingSteps.Settle",

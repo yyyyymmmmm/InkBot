@@ -45,11 +45,11 @@ These quotes decide every close call below.
 - `MEM:native-composer.md`: "We can't do something that could stop apple from approving us." No private API.
 - `MEM:hermes-code-not-ours.md`: "We can't make any changes to hermes agent code since we don't control it."
 - `MEM:row-padding-feedback.md`: wrapping rows get 12–14 pt of vertical padding.
-- `MEM:hermes-hq-native.md`: "it is 'Hermes HQ', never 'Dispatch' in anything user-facing". Talk is first on the
+- `MEM:hermes-hq-native.md`: "it is 'InkBot', never 'Dispatch' in anything user-facing". Talk is first on the
   remaining top-10.
 
-The app's name in every sentence below is written "Hermes HQ". In code it is the bundle's display name
-(`MemoNotice.appName`, `1x-voice.md` V11), so the native identity reads "HQ Native" and the shipped one "Hermes HQ".
+The app's name in every sentence below is written "InkBot". In code it is the bundle's display name
+(`MemoNotice.appName`, `1x-voice.md` V11), so the native identity reads "InkBot" and the shipped one "InkBot".
 
 ---
 
@@ -87,7 +87,7 @@ Each line is a **DECISION** taken without the owner (asleep). The reason and the
 | T26 | Wording when Speech to Text is off | Title "Voice Unavailable". Message "Speech to Text is off on your gateway. Turn it on in Settings › Voice › Speech to Text, then try again." Action "Voice Settings…". | The web shows the desktop's untouched "Configure speech-to-text to use voice mode." The web's own phone wording for the same state is "Speech to Text is off" (`W:src/ui-voice/voice-menu.ts:57`). |
 | T27 | Thinking sound | Optional polish, built last and only if every row is done: a quiet blip every 1.6 s while the dock says "Thinking…", off when `voice.thinking_sound` is `false`. Not a parity row. | `V:…/use-voice-conversation.ts`. |
 | T28 | Intro sheet | Offered until the person taps Start Talking once (`hq.voice.introSeen`); Not Now does not retire it. A sheet that cannot be shown never blocks voice. | `W:src/ui-voice/voice-menu.ts:18-30`. |
-| T29 | Off its chat, in the background | A conversation keeps running anywhere **inside the app** (the pill follows it). ~~Leaving the app pauses it with a notice. No `UIBackgroundModes audio`.~~ **2026-10-27: a conversation goes on with the app away, with a Live Activity (3x-talk-background.md).** Dictation and Read Aloud still stop. | `W:build/fe-voice-gates.ts` FE-007; `W:src/ui-voice/dock-state.ts:82-90` ("Voice stops when Hermes HQ leaves the screen."); `1x-voice.md` V14. |
+| T29 | Off its chat, in the background | A conversation keeps running anywhere **inside the app** (the pill follows it). ~~Leaving the app pauses it with a notice. No `UIBackgroundModes audio`.~~ **2026-10-27: a conversation goes on with the app away, with a Live Activity (3x-talk-background.md).** Dictation and Read Aloud still stop. | `W:build/fe-voice-gates.ts` FE-007; `W:src/ui-voice/dock-state.ts:82-90` ("Voice stops when InkBot leaves the screen."); `1x-voice.md` V14. |
 | T30 | Read Aloud while something else is being read | The new one replaces the old one. | The web throws "Something is already being read aloud." Replacing is what Messages and Telegram do with voice notes. |
 | T31 | Stopping Read Aloud | A small glass strip above the composer ("Reading aloud" · Stop) while any reply is read, and "Stop Reading" in that reply's hold menu. | The web's `VoicePlaybackActivity` strip (`V:app/chat/composer/voice-activity.tsx:205-252`). An older reply has no action row to stop it from. |
 | T32 | How is dictation recorded? | With an `AVAudioRecorder` set up like the memo recorder (AAC, mono, 24 kHz), not the conversation's engine; sent with the memo's own transcribe call. | §8. Small uploads at the 10-minute limit; settings that already work against this endpoint. |
@@ -451,7 +451,7 @@ Rules, in the web's own order (`V:app/chat/composer/hooks/use-voice-conversation
    the microphone if iOS has not been asked. Denied → end with the microphone notice (§5.7). Then `beginTake`.
 2. **Listening.** `takeEnded` with no speech heard → `beginTake` again (still Listening). A take under 750 ms whose
    meter failed is dropped the same way; the second such failure in a row ends with "Voice Stopped" /
-   "The microphone isn’t giving a level, so Hermes HQ can’t tell when you stop talking."
+   "The microphone isn’t giving a level, so InkBot can’t tell when you stop talking."
 3. **Transcribing.** `transcribe(file)`. Empty words → `beginTake`. A stop phrase (the whole utterance, optionally
    after "hey hermes", "hermes", "ok", "okay", "hey") → `ended(.said)`. Otherwise `submit(text, interrupted)` and
    Thinking. `transcribeFailed` → an inline notice on the dock ("Voice Transcription Failed" and the reason), then
@@ -670,14 +670,14 @@ Title (Title 2, bold): **Talk with <name>**
 | `waveform` | Just talk | Pause when you’re done, and <name> answers out loud. |
 | `hand.raised.fill` | Interrupt anytime | Start talking or tap Interrupt to cut in. |
 | `text.bubble` | It’s all in the chat | What you say and what <name> answers appear in the chat as messages. |
-| `iphone` (`ipad`; `laptopcomputer` on the Mac) | Keeps going in the background | Lock your iPhone or switch apps and the conversation carries on. Quitting Hermes HQ ends it. (2026-10-28, Mac stress round 2 #42: was "Keep Hermes HQ open: The conversation stops if you lock your iPhone or switch apps", untrue since 3x-talk-background.md.) |
+| `iphone` (`ipad`; `laptopcomputer` on the Mac) | Keeps going in the background | Lock your iPhone or switch apps and the conversation carries on. Quitting InkBot ends it. (2026-10-28, Mac stress round 2 #42: was "Keep InkBot open: The conversation stops if you lock your iPhone or switch apps", untrue since 3x-talk-background.md.) |
 
 Info form only (How Voice Works), two more rows:
 
 | Symbol | Title | Body |
 |---|---|---|
 | `mic` | Voice memos | Send Memo on Release on: "Hold the mic and talk, then let go to send. A quick tap records hands-free; tap Send when you’re done." Off: "Hold the mic and talk; letting go stops it, so you can play it back before you send. A quick tap records hands-free." |
-| `pause.circle` | If a conversation pauses | A call, Siri or 2 minutes of silence pauses the conversation. Tap Resume in the message field; Copy Details shows what went wrong. (Leaving Hermes HQ no longer pauses it: 3x-talk-background.md.) |
+| `pause.circle` | If a conversation pauses | A call, Siri or 2 minutes of silence pauses the conversation. Tap Resume in the message field; Copy Details shows what went wrong. (Leaving InkBot no longer pauses it: 3x-talk-background.md.) |
 
 (UX study 2026-10-19 #177: beside Voice memos, "voice" in these two rows read as either feature; they name the
 conversation. The page, menu and button names, T21, T28 and §5.2, are unchanged.)
@@ -775,13 +775,13 @@ field… never as a toast"). Closing the card, or leaving the chat, dismisses it
 
 | Cause | Tone | Title | Message | Action |
 |---|---|---|---|---|
-| Microphone not allowed | warning | Microphone Access Is Off | Turn on Microphone for Hermes HQ in Settings to talk with <name>. | Open Settings |
+| Microphone not allowed | warning | Microphone Access Is Off | Turn on Microphone for InkBot in Settings to talk with <name>. | Open Settings |
 | Speech to Text off (T26) | warning | Voice Unavailable | Speech to Text is off on your gateway. Turn it on in Settings › Voice › Speech to Text, then try again. | Voice Settings… |
 | The engine did not start | error | Voice Didn’t Start | Couldn’t start microphone recording. (then iOS's own reason as the detail) | Try Again |
 | No microphone at all | error | Voice Didn’t Start | No microphone was found. | — |
-| App not on screen | info | Voice Didn’t Start | Talk starts while Hermes HQ is on screen, then keeps going when you leave. Tap Talk to start again. | — |
+| App not on screen | info | Voice Didn’t Start | Talk starts while InkBot is on screen, then keeps going when you leave. Tap Talk to start again. | — |
 
-2026-11-06: these were headed "Voice Stopped" (nothing had started) and the last one read "Voice works while Hermes HQ
+2026-11-06: these were headed "Voice Stopped" (nothing had started) and the last one read "Voice works while InkBot
 is on screen. Tap voice to start again.", untrue since a conversation goes on with the app away (3x-talk-background.md),
 and no control is called "voice".
 
@@ -986,13 +986,13 @@ Resume.
 | Cause | <why> | Raised when |
 |---|---|---|
 | interrupted | A call or Siri took the microphone. | `AVAudioSession.interruptionNotification` began; media services were reset (detail "iOS reset its audio services") |
-| background | Voice stops when Hermes HQ leaves the screen. | ~~the scene left the foreground (lock, Home, app switcher)~~ no longer raised (3x-talk-background.md); only the `paused-background` screenshot state shows it |
+| background | Voice stops when InkBot leaves the screen. | ~~the scene left the foreground (lock, Home, app switcher)~~ no longer raised (3x-talk-background.md); only the `paused-background` screenshot state shows it |
 | silence | Paused after 2 minutes of silence. | `SilenceClock` reached 120 s |
 | route lost | The headset or microphone disconnected. | a route change removed the input and no input is left; or the engine's configuration changed and it could not restart |
 
 ~~Losing the microphone within 3 s of leaving the screen counts as "background", not a call
 (`W:src/audio-lifecycle.ts`).~~ 2026-11-06: a call or Siri keeps its own notice even when the app leaves the screen
-right after (a full-screen incoming call does that); "Voice stops when Hermes HQ leaves the screen" is no longer true. A headset that disconnects while the built-in microphone is still there does not
+right after (a full-screen incoming call does that); "Voice stops when InkBot leaves the screen" is no longer true. A headset that disconnects while the built-in microphone is still there does not
 pause: the engine restarts on the new route and the route button shows the new name.
 
 `stoppedNotice(title, message, detail)`: the title is the failure's own (**Voice Transcription Failed**, **Voice
@@ -1002,10 +1002,10 @@ denied, otherwise **Try Again**.
 
 | Cause | Message | Detail |
 |---|---|---|
-| microphone permission taken away mid-conversation | Hermes HQ can’t use the microphone. Allow Microphone for Hermes HQ in iOS Settings. | — |
+| microphone permission taken away mid-conversation | InkBot can’t use the microphone. Allow Microphone for InkBot in iOS Settings. | — |
 | the engine failed mid-conversation | Microphone failed. Could not start microphone recording. | the system error, code included |
 | microphone busy | Microphone failed. Microphone is already in use by another app. | — |
-| the meter failed twice (§4.2 rule 2) | The microphone isn’t giving a level, so Hermes HQ can’t tell when you stop talking. | — |
+| the meter failed twice (§4.2 rule 2) | The microphone isn’t giving a level, so InkBot can’t tell when you stop talking. | — |
 | transcription failed 3 times running (T15) | (title Voice Transcription Failed) <the gateway's last reason> | status code and body |
 | the chat cannot send any more (session gone, signed out) | (title Voice Transcription Failed) This chat can’t send right now. | the refusal's text |
 | speech could not be played at all (unplayable format, §3.4) | (title Voice Playback Failed) Your gateway’s voice uses a format iPhone can’t play (<mime>). Pick another Text to Speech provider in Settings › Voice. | — |
@@ -1232,7 +1232,7 @@ Details** (the web's failure alert, `W:src/ui-chat/composer.tsx`).
 **A reply to a paused conversation (repair after stress round 1).** While a "Voice Paused" or "Voice Stopped" notice
 stands in the composer's place, a reply that completes in that chat is not read out by Read Replies Aloud (S-I2: no
 audio after return); it counts as heard. Read Aloud on the reply still reads it. **DECISION**: the web has no such case
-written down; reading a reply out beside "Voice stops when Hermes HQ leaves the screen" contradicts the notice.
+written down; reading a reply out beside "Voice stops when InkBot leaves the screen" contradicts the notice.
 
 ### 7.7 Reading aloud always works: the iPhone's voice (owner, build 305)
 
@@ -1424,7 +1424,7 @@ hidden, below), so it holds the phone's own rows, in the web's order (`W:src/voi
 | `tts.kittentts.model`, `.voice` | KittenTTS Model, KittenTTS Voice | only for kittentts |
 | `tts.piper.voice` | Piper Voice | only for piper |
 | `tts.deepinfra.model`, `.voice` | DeepInfra TTS Model, DeepInfra Voice | only for deepinfra |
-| `voice.auto_tts` | **Voice Replies on Messaging Apps** | switch, last row. "Messaging apps (Telegram, Discord…) answer voice messages with a spoken reply. To hear replies in Hermes HQ, turn on Read Replies Aloud above." |
+| `voice.auto_tts` | **Voice Replies on Messaging Apps** | switch, last row. "Messaging apps (Telegram, Discord…) answer voice messages with a spoken reply. To hear replies in InkBot, turn on Read Replies Aloud above." |
 
 Rules:
 
@@ -1515,9 +1515,9 @@ said, never a gateway address, never a token.
 Footer button **Copy Report** → **Copied** for 2 s. The report is plain text:
 
 ```
-Hermes HQ voice diagnostics
+InkBot voice diagnostics
 Time: 2026-10-11T03:12:45Z
-App: Hermes HQ 1.0 (251) · iPhone17,1 · iOS 27.0
+App: InkBot 1.0 (251) · iPhone17,1 · iOS 27.0
 Microphone permission: allowed
 Audio session: not active
 …one line per row above…
@@ -1709,7 +1709,7 @@ scripts/e2e-talk.sh <SIM_UDID> [RUNS]          # port ${HQN_TALK_PORT:-9901}; mo
 
 `e2e-talk.sh` starts the fixture, writes the invented credentials to `build/fixtures/talk-e2e.json` (mode 0600, never
 printed), passes the path as `TEST_RUNNER_HQN_UI_CREDENTIALS`, runs
-`-only-testing:HermesHQNativeUITests/TalkEndToEndTests` (narrowed by `HQN_TALK_ONLY`), exports screenshots to
+`-only-testing:InkBotUITests/TalkEndToEndTests` (narrowed by `HQN_TALK_ONLY`), exports screenshots to
 `.build/shots/e2e/`, and stops the fixture it started (`trap … EXIT`). Derived data stays inside the worktree
 (`build/dd`).
 
@@ -1765,7 +1765,7 @@ python3 scripts/fixtures/voice-gateway.py --port 9900 --credentials build/fixtur
 
 Where a row quotes no note of its own, no note of the owner's speaks to it directly and the general ones of §0
 decide: every feature must work, voice must be understandable, an error must be readable, glass must be the
-system's, rows get their padding, and the app is "Hermes HQ".
+system's, rows get their padding, and the app is "InkBot".
 
 Sections 3 and 5 rows (bots and chat entries):
 
@@ -1817,7 +1817,7 @@ to "…let go to play it back before you send…", a held memo stops into review
 
 **L411 · Audio composer chip preview plays in the preview sheet.**
 Web `W:src/phone-audio-preview.tsx`. Native §11. Wire: none for a local file.
-Accept: `E22` an audio file in the tray (seeded with `-HQDebugTrayAudio`) → tap → the sheet with its name, Loading…
+Accept: `E22` an audio file in the tray (seeded with `-InkBotDebugTrayAudio`) → tap → the sheet with its name, Loading…
 then the player; Play shows the pause glyph and the time moves; Done stops it; a corrupt file shows "Couldn’t load
 this recording."; an image tile still opens the media viewer.
 
@@ -1948,7 +1948,7 @@ paths in `App/` or `HermesKit/`.
 Section 19 rows (settings list):
 
 **L760 · Read Replies Aloud — default: Off.** Web `W:src/voice-settings.tsx`, `V:store/voice-prefs.ts`. Native T6,
-§7.4, §9.2. Accept: `E16a` after `-HQDebugResetVoice YES` the switch is off in all three places; on, then relaunch:
+§7.4, §9.2. Accept: `E16a` after `-InkBotDebugResetVoice YES` the switch is off in all three places; on, then relaunch:
 still on; unit default test.
 
 **L761** with L410 above. **L762** with L543 above. **L773** with L542 above.
@@ -2005,7 +2005,7 @@ Every test signs in once with the fixture's invented credentials, uses launch ar
 screenshot at each named state, and reads the fixture's ledger over `http://127.0.0.1:<port>/__fixture/voice-state`.
 A test never loosens an assertion to pass under load; a flaky run is rerun and both results are reported.
 
-`scripts/talk-shots.sh <UDID>` (modelled on `scripts/voice-shots.sh`) takes every state of `-HQDebugTalkShot` in
+`scripts/talk-shots.sh <UDID>` (modelled on `scripts/voice-shots.sh`) takes every state of `-InkBotDebugTalkShot` in
 light, dark and AX3 into `.build/shots/talk/` for a person (or an agent) to look at.
 
 `scripts/check-talk-guards.sh`: greps `App/` and `HermesKit/` for the never-called paths of §3.8 and for the word
@@ -2015,18 +2015,18 @@ light, dark and AX3 into `.build/shots/talk/` for a person (or an agent) to look
 
 | Argument | Effect |
 |---|---|
-| `-HQDebugTalkFixture granted\|undetermined\|denied` | use `FixtureTalkCapture` with that permission (Simulator only) |
-| `-HQDebugTalkScript "say:2;quiet;barge:1.5;hold;meterfail"` | what the fixture capture "hears", one step per take or per armed barge-in: `say:<s>` speech then quiet; `quiet` no speech; `barge:<s>` speech while the bot works or speaks; `hold` speech that only Send Now or the 60 s cap ends; `meterfail`; `fail` the engine does not start |
-| `-HQDebugTalkSpeaker silent\|fixture\|audible` | `silent`: the real speaker with the mixer's volume at 0. It is the **default for every DEBUG build running in the Simulator**, so no test and no agent makes a sound on this shared Mac. `fixture`: no audio objects at all, timing taken from the stream's byte count. `audible`: real sound, for a person at the Mac only |
-| `-HQDebugPhoneVoice fails` | the iPhone's voice (§7.7) fails too, so a failing computer voice ends the reading as in §7.6 (E15d, E19d) |
-| `-HQDebugTalkClock <factor>` | divides the 30 s, 120 s, 12 s and 60 s windows (20 makes the silence pause 6 s) |
-| `-HQDebugTalkInterruptAfter <s>`, `-HQDebugTalkInterruptReason interrupted\|route-lost\|reset\|config` | raises that system event after the conversation starts |
-| `-HQDebugTalkIntroSeen YES\|NO`, `-HQDebugReadRepliesAloud YES\|NO` | preset the two keys for this launch |
-| `-HQDebugResetVoice YES` (exists) | also forgets `hq.voice.introSeen`, `hq.voice.readRepliesAloud`, `hq.voice.tip.talk` |
-| `-HQDebugTalkProbe YES` | an element `talk.debug` whose value is JSON: status, muted, conversations, keep-awake holds, session owner, speech state, AVKit loaded, take files on disk, the order of the last events |
-| `-HQDebugTrayAudio YES` | puts one small audio file in the composer tray of the chat that opens |
-| `-HQDebugMemoryWarningAfter <s>` | posts a memory warning |
-| `-HQDebugTalkShot <state>` | opens the debug bot's chat and shows one state for screenshots: `starting, listening, still, muted, reconnecting, transcribing, thinking, speaking, lost, paused-silence, paused-interrupted, paused-background, paused-route, stopped, stopped-denied, problem, problem-raw, pill, pill-problem, pill-paused, pill-stopped, intro, info, dictating, dictation-transcribing, reading, ended, diagnostics, preview` |
+| `-InkBotDebugTalkFixture granted\|undetermined\|denied` | use `FixtureTalkCapture` with that permission (Simulator only) |
+| `-InkBotDebugTalkScript "say:2;quiet;barge:1.5;hold;meterfail"` | what the fixture capture "hears", one step per take or per armed barge-in: `say:<s>` speech then quiet; `quiet` no speech; `barge:<s>` speech while the bot works or speaks; `hold` speech that only Send Now or the 60 s cap ends; `meterfail`; `fail` the engine does not start |
+| `-InkBotDebugTalkSpeaker silent\|fixture\|audible` | `silent`: the real speaker with the mixer's volume at 0. It is the **default for every DEBUG build running in the Simulator**, so no test and no agent makes a sound on this shared Mac. `fixture`: no audio objects at all, timing taken from the stream's byte count. `audible`: real sound, for a person at the Mac only |
+| `-InkBotDebugPhoneVoice fails` | the iPhone's voice (§7.7) fails too, so a failing computer voice ends the reading as in §7.6 (E15d, E19d) |
+| `-InkBotDebugTalkClock <factor>` | divides the 30 s, 120 s, 12 s and 60 s windows (20 makes the silence pause 6 s) |
+| `-InkBotDebugTalkInterruptAfter <s>`, `-InkBotDebugTalkInterruptReason interrupted\|route-lost\|reset\|config` | raises that system event after the conversation starts |
+| `-InkBotDebugTalkIntroSeen YES\|NO`, `-InkBotDebugReadRepliesAloud YES\|NO` | preset the two keys for this launch |
+| `-InkBotDebugResetVoice YES` (exists) | also forgets `hq.voice.introSeen`, `hq.voice.readRepliesAloud`, `hq.voice.tip.talk` |
+| `-InkBotDebugTalkProbe YES` | an element `talk.debug` whose value is JSON: status, muted, conversations, keep-awake holds, session owner, speech state, AVKit loaded, take files on disk, the order of the last events |
+| `-InkBotDebugTrayAudio YES` | puts one small audio file in the composer tray of the chat that opens |
+| `-InkBotDebugMemoryWarningAfter <s>` | posts a memory warning |
+| `-InkBotDebugTalkShot <state>` | opens the debug bot's chat and shows one state for screenshots: `starting, listening, still, muted, reconnecting, transcribing, thinking, speaking, lost, paused-silence, paused-interrupted, paused-background, paused-route, stopped, stopped-denied, problem, problem-raw, pill, pill-problem, pill-paused, pill-stopped, intro, info, dictating, dictation-transcribing, reading, ended, diagnostics, preview` |
 
 ### 14.4 Order of work for the builders
 
@@ -2056,7 +2056,7 @@ at. A finding is a failure when it is a crash, a hang over 2 s, a wrong or missi
 left, a second live microphone, audio that keeps playing after End, a kept-awake screen with nothing running, a
 message sent twice or sent late, or a leaked file.
 
-Shared-Mac notes: no test may make a sound (`-HQDebugTalkSpeaker silent`). "Critical process HermesHQNative crashed"
+Shared-Mac notes: no test may make a sound (`-InkBotDebugTalkSpeaker silent`). "Critical process InkBot crashed"
 can be another stream's app on another simulator (see the note in `scripts/e2e-menus.sh`); check how the app exited
 before blaming it, and rerun. Sign in once per launch; never loop sign-ins, also not when the fixture was restarted.
 
@@ -2064,12 +2064,12 @@ before blaming it, and rerun. Sign in once per launch; never loop sign-ins, also
 
 | # | Do | Pass |
 |---|---|---|
-| S-L1 | 200 turns in one conversation: `-HQDebugTalkScript` of 200 `say:1` steps, `transcripts` queue of 200 lines, `streamPace: 0` | 200 prompts and 200 finished streams in the ledger, in order, none twice; memory after turn 200 within 30 MB of turn 10; `Caches/talk` empty (probe); elapsed correct; no hitch over 50 ms in the signpost log |
+| S-L1 | 200 turns in one conversation: `-InkBotDebugTalkScript` of 200 `say:1` steps, `transcripts` queue of 200 lines, `streamPace: 0` | 200 prompts and 200 finished streams in the ledger, in order, none twice; memory after turn 200 within 30 MB of turn 10; `Caches/talk` empty (probe); elapsed correct; no hitch over 50 ms in the signpost log |
 | S-L2 | one 4,000-word reply (plan with 400 chunks, `chunkDelay: 0.05`) spoken while it streams; barge in at about chunk 200 | text is fed at most every 150 ms; scrolling the transcript by hand stays smooth; barge-in silences the bot within 350 ms; the second prompt carries `interrupted: true` |
 | S-L3 | a conversation in a chat with 2,000 messages (`/__fixture/history`) | dock in and out and a fling of the list drop no frames beyond the same chat without voice |
 | S-L4 | Talk → End 50 times as fast as taps land; Mute 100 times; Read Aloud on 20 different replies in 10 s; ⋯ Read Replies Aloud toggled 50 times | no crash; exactly zero conversations, session owner "nothing", zero holds and empty lease lists at the end; never two streams open at once (ledger timestamps) |
 | S-L5 | `hold` script: a take that runs into the 60 s cap | it is sent at 60 s (1.9 MB WAV), transcribed, and the loop carries on |
-| S-L6 | a one-hour conversation at `-HQDebugTalkClock 60` with speech every 100 scaled seconds | never pauses; elapsed reads `1:00:0N` in the dock and the pill |
+| S-L6 | a one-hour conversation at `-InkBotDebugTalkClock 60` with speech every 100 scaled seconds | never pauses; elapsed reads `1:00:0N` in the dock and the pill |
 | S-L7 | Talk started in 10 different chats one after another without ending | always exactly one live; nine "ended" states leave no notice, no pill, no hold |
 | S-L8 | dictation at the 600 s limit (`voice.max_recording_seconds: 600`; run once in real time, the rest with the clock scaled) | stops by itself; the upload is AAC and under 3 MB; the field gets the words; the keyboard and the list stay responsive while it uploads |
 | S-L9 | Settings › Text to Speech with a schema of every provider and 500 ElevenLabs voices | the picker opens and scrolls smoothly; search finds a voice |
@@ -2126,18 +2126,18 @@ The Simulator has no per-device link conditioner, so delay and loss come from th
 
 ### 15.5 Interruption
 
-Raised with `-HQDebugTalkInterruptAfter` and by hand where the Simulator can do the real thing (Home, app switcher,
+Raised with `-InkBotDebugTalkInterruptAfter` and by hand where the Simulator can do the real thing (Home, app switcher,
 a pushed notification with `xcrun simctl push`, Siri through `XCUIDevice.shared.siriService` if the runtime allows).
 
 | # | Do | Pass |
 |---|---|---|
 | S-I1 | each of `interrupted`, `route-lost`, `reset`, `config` during each of Starting…, Listening, Transcribing…, Thinking…, speaking, muted | the right notice of §6.4 every time; nothing restarts by itself; microphone released; zero holds |
-| S-I2 | Home and back after 1 s, 10 s, 5 min, during every state, during dictation, Read Aloud, a Diagnostics recording, the intro sheet, the options menu | "Voice stops when Hermes HQ leaves the screen." with Resume; dictation cancelled silently; Read Aloud stopped; no audio after return; Resume works every time (the owner's "Voice is paused" bug, §0) |
+| S-I2 | Home and back after 1 s, 10 s, 5 min, during every state, during dictation, Read Aloud, a Diagnostics recording, the intro sheet, the options menu | "Voice stops when InkBot leaves the screen." with Resume; dictation cancelled silently; Read Aloud stopped; no audio after return; Resume works every time (the owner's "Voice is paused" bug, §0) |
 | S-I3 | app switcher peek without leaving; Control Centre; a notification banner; the route picker open and closed | the conversation is **not** paused |
 | S-I4 | a question or approval arrives during Listening, Thinking… and speaking; answer it; let another arrive at once | question dock in front, conversation muted, nothing said is sent meanwhile; Listening after the answer; a manual mute before the question stays muted after it |
 | S-I5 | tap a push notification for another chat during a conversation; open Settings as a sheet; open Bot Info; start a memo in another chat; play a memo bubble; open the media viewer | pill rules, T13 and §6.8 hold; nothing leaves two audio users alive |
 | S-I6 | change text size, dark / light, Reduce Motion and Bold Text from the Simulator's settings mid-conversation | the dock re-lays out at once, no restart of audio |
-| S-I7 | `-HQDebugMemoryWarningAfter 5` during speaking | no crash; audio continues or stops with a notice, never a silent dead dock |
+| S-I7 | `-InkBotDebugMemoryWarningAfter 5` during speaking | no crash; audio continues or stops with a notice, never a silent dead dock |
 | S-I8 | delete the chat, archive it, or sign out in Settings while its conversation is live | the conversation ends cleanly, no pill left pointing nowhere, no notice for a chat that is gone |
 | S-I9 | the bot is renamed or its head changed while the dock and the pill show | the new name appears in title, hint and pill without restarting |
 
@@ -2199,12 +2199,12 @@ silent switch and no acoustic path from speaker to microphone. Per the honesty r
 1. Talk with the phone on a table at normal volume: the bot does not hear itself (echo cancellation), and speaking
    over it interrupts within a moment.
 2. A phone call and Siri during a conversation: "Voice paused · A call or Siri took the microphone." and Resume works.
-3. Lock the phone and switch apps: "Voice stops when Hermes HQ leaves the screen." and Resume works.
+3. Lock the phone and switch apps: "Voice stops when InkBot leaves the screen." and Resume works.
 4. AirPods in, then taken out mid-conversation: the route label follows; the conversation continues on the phone.
 5. The route button opens the system picker and switching works.
 6. Read Aloud plays with the silent switch on.
 7. Saying "stop" ends it.
-8. The microphone prompt reads "Hermes HQ uses the microphone for voice memos, dictation and voice conversations
+8. The microphone prompt reads "InkBot uses the microphone for voice memos, dictation and voice conversations
    you start."
 9. How it feels: time from the end of a sentence to the first spoken word with the owner's real providers.
 
@@ -2242,7 +2242,7 @@ silent switch and no acoustic path from speaker to microphone. Per the honesty r
 9. **The Simulator proves the logic, not the audio.** Every acoustic claim (echo, routes, interruptions by the
    system) rests on device checks 1–9; until the owner runs them, those parts of L530, L539, L1010 and L1011 are
    "seen in the Simulator only".
-10. **Sound on a shared Mac.** A test that forgot `-HQDebugTalkSpeaker silent` would play tones on the owner's
+10. **Sound on a shared Mac.** A test that forgot `-InkBotDebugTalkSpeaker silent` would play tones on the owner's
     speakers at night. Guard: in a DEBUG build running in the Simulator the speaker is silent unless
-    `-HQDebugTalkSpeaker audible` is passed (§14.3); the same default covers Read Aloud and the Diagnostics Play
+    `-InkBotDebugTalkSpeaker audible` is passed (§14.3); the same default covers Read Aloud and the Diagnostics Play
     button. Memo playback is the memo stream's and is not changed here.

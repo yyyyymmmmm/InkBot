@@ -4,7 +4,7 @@ final class OnboardingLocalizationTests: XCTestCase {
     @MainActor private func launch(chinese: Bool = true) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugWelcome", "YES",
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugWelcome", "YES",
                                "-AppleLanguages", chinese ? "(zh-Hans)" : "(en)",
                                "-AppleLocale", chinese ? "zh_CN" : "en_US"]
         app.launch()

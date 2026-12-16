@@ -1,5 +1,5 @@
 // Names Hermes sends as ids (skill slugs, connector and plugin names, profile ids) as words on screen (Mac UX stress
-// test #59): "web-search" → "Web Search", "github-pr" → "GitHub PR", "hermes-hq-browser" → "Hermes HQ Browser".
+// test #59): "web-search" → "Web Search", "github-pr" → "GitHub PR", "inkbot-browser" → "Browser" (浏览器).
 // Only what is shown changes; every value sent back to Hermes stays the id.
 
 import Foundation
@@ -8,7 +8,7 @@ nonisolated enum DisplayName {
     /// Words that aren't plain capitalised: acronyms and brand spellings.
     static let words: [String: String] = [
         "ai": "AI", "api": "API", "aws": "AWS", "cli": "CLI", "css": "CSS", "csv": "CSV", "db": "DB", "gcp": "GCP",
-        "hq": "HQ", "html": "HTML", "http": "HTTP", "id": "ID", "ios": "iOS", "js": "JS", "json": "JSON", "llm": "LLM",
+        "hq": "InkBot", "html": "HTML", "http": "HTTP", "id": "ID", "ios": "iOS", "js": "JS", "json": "JSON", "llm": "LLM",
         "macos": "macOS", "mcp": "MCP", "ocr": "OCR", "pdf": "PDF", "pr": "PR", "prs": "PRs", "rss": "RSS", "sdk": "SDK",
         "seo": "SEO", "sms": "SMS", "sql": "SQL", "ssh": "SSH", "stt": "STT", "svg": "SVG", "tts": "TTS", "ts": "TS",
         "ui": "UI", "url": "URL", "ux": "UX", "xml": "XML", "yaml": "YAML",
@@ -24,13 +24,12 @@ nonisolated enum DisplayName {
         "macbook": "MacBook", "imap": "IMAP", "smtp": "SMTP", "oauth": "OAuth", "jira": "Jira", "nous": "Nous",
     ]
 
-    // Only these exact gateway IDs belong to the InkBot distribution.
-    static let inkBotPlugins = [
-        "inkbot-bridge": "InkBot-Bridge",
-        "inkbot-browser": "InkBot-Browser",
-        "inkbot-proactive": "InkBot-Proactive",
-        "inkbot-screen": "InkBot-Screen",
-    ]
+    // Only these exact gateway IDs belong to the InkBot distribution; their names follow the locale.
+    static var inkBotPlugins: [String: String] {
+        Dictionary(uniqueKeysWithValues: InkBotPluginNames.ids.compactMap { id in
+            InkBotPluginNames.title(id).map { (id, $0) }
+        })
+    }
 
     /// An id as a title. Text that already has capitals or spaces is someone's own spelling and is kept.
     static func title(_ id: String) -> String {

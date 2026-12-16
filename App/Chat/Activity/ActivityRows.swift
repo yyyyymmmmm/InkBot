@@ -470,7 +470,7 @@ nonisolated enum ActivityRows {
         for call in calls where call.state == .done {
             guard case .tasksAdded(let found)? = call.card else { continue }
             if call.name == "tasks_update" {
-                // [tasks] 0.9.33: it changes a task this reply added (the bot took its part right after adding it),
+                // [tasks] 0.1.0: it changes a task this reply added (the bot took its part right after adding it),
                 // or it is the bot taking a part of a task of yours that was already on the list.
                 for later in found {
                     if let i = tasks.firstIndex(where: { $0.id == later.id }) { tasks[i] = tasks[i].updated(by: later) }
@@ -1101,9 +1101,9 @@ nonisolated enum ActivityLayouts {
 
     private static func tasksOffer(_ t: TasksOfferRow, row: ChatRow, width: CGFloat, style: ChatStyle) -> RowLayout {
         let columnW = min(TextLayout.replyWidth(width), compactCardCap)
-        let font = HQFont.face(ofSize: (16 * style.chromeBody / 17).rounded())
-        let headFont = HQFont.face(ofSize: font.pointSize, weight: .semibold)
-        let detailFont = HQFont.face(ofSize: (13 * style.chromeBody / 17).rounded())
+        let font = InkBotFont.face(ofSize: (16 * style.chromeBody / 17).rounded())
+        let headFont = InkBotFont.face(ofSize: font.pointSize, weight: .semibold)
+        let detailFont = InkBotFont.face(ofSize: (13 * style.chromeBody / 17).rounded())
         let lineH = ceil(font.lineHeight), detailH = ceil(detailFont.lineHeight)
         let pad: CGFloat = dp(14)
         let left = ChatMetrics.sideInset
@@ -1111,7 +1111,7 @@ nonisolated enum ActivityLayouts {
         var foldFrame: CGRect?, foldText: NSAttributedString?, foldFont: UIFont?, foldGood = false
         if t.folded {
             let notice = style.notice
-            let boldNotice = HQFont.face(ofSize: notice.pointSize, weight: .semibold)
+            let boldNotice = InkBotFont.face(ofSize: notice.pointSize, weight: .semibold)
             let rowH = max(32, ceil(notice.lineHeight) + MacIdiom.pt(10))
             let maxLineW = PromptLayout.cardWidth(for: width)
             foldFrame = CGRect(x: left, y: top, width: maxLineW, height: rowH)
@@ -1188,9 +1188,9 @@ nonisolated enum ActivityLayouts {
     /// words, when answered, get the same height, measured for the longest they can say, so no state moves the card.
     private static func taskClose(_ t: TaskCloseRow, row: ChatRow, width: CGFloat, style: ChatStyle) -> RowLayout {
         let columnW = min(TextLayout.replyWidth(width), compactCardCap)
-        let font = HQFont.face(ofSize: (16 * style.chromeBody / 17).rounded())
-        let buttonFont = HQFont.face(ofSize: font.pointSize, weight: .semibold)
-        let detailFont = HQFont.face(ofSize: (14 * style.chromeBody / 17).rounded())
+        let font = InkBotFont.face(ofSize: (16 * style.chromeBody / 17).rounded())
+        let buttonFont = InkBotFont.face(ofSize: font.pointSize, weight: .semibold)
+        let detailFont = InkBotFont.face(ofSize: (14 * style.chromeBody / 17).rounded())
         let lineH = ceil(font.lineHeight)
         let pad: CGFloat = dp(14)
         let left = ChatMetrics.sideInset
@@ -1198,7 +1198,7 @@ nonisolated enum ActivityLayouts {
         var foldFrame: CGRect?, foldText: NSAttributedString?, foldFont: UIFont?
         if t.folded {
             let notice = style.notice
-            let boldNotice = HQFont.face(ofSize: notice.pointSize, weight: .semibold)
+            let boldNotice = InkBotFont.face(ofSize: notice.pointSize, weight: .semibold)
             let rowH = max(32, ceil(notice.lineHeight) + MacIdiom.pt(10))
             let maxLineW = PromptLayout.cardWidth(for: width)
             foldFrame = CGRect(x: left, y: top, width: maxLineW, height: rowH)
@@ -1272,10 +1272,10 @@ nonisolated enum ActivityLayouts {
 
     private static func goalOffer(_ g: GoalOfferRow, row: ChatRow, width: CGFloat, style: ChatStyle) -> RowLayout {
         let columnW = min(TextLayout.replyWidth(width), DeviceWord.isMac ? dp(500) : 380)
-        let font = HQFont.face(ofSize: (16 * style.chromeBody / 17).rounded())
-        let headFont = HQFont.face(ofSize: font.pointSize, weight: .semibold)
-        let detailFont = HQFont.face(ofSize: (14 * style.chromeBody / 17).rounded())
-        let smallFont = HQFont.face(ofSize: (12 * style.chromeBody / 17).rounded(), weight: .semibold)
+        let font = InkBotFont.face(ofSize: (16 * style.chromeBody / 17).rounded())
+        let headFont = InkBotFont.face(ofSize: font.pointSize, weight: .semibold)
+        let detailFont = InkBotFont.face(ofSize: (14 * style.chromeBody / 17).rounded())
+        let smallFont = InkBotFont.face(ofSize: (12 * style.chromeBody / 17).rounded(), weight: .semibold)
         let lineH = ceil(detailFont.lineHeight), smallH = ceil(smallFont.lineHeight)
         let pad: CGFloat = dp(14)
         let left = ChatMetrics.sideInset
@@ -1381,8 +1381,8 @@ nonisolated enum ActivityLayouts {
 
     private static func tasksAdded(_ t: TasksAddedRow, row: ChatRow, width: CGFloat, style: ChatStyle) -> RowLayout {
         let columnW = min(TextLayout.replyWidth(width), compactCardCap)
-        let font = HQFont.face(ofSize: (16 * style.chromeBody / 17).rounded())
-        let detailFont = HQFont.face(ofSize: (13 * style.chromeBody / 17).rounded())
+        let font = InkBotFont.face(ofSize: (16 * style.chromeBody / 17).rounded())
+        let detailFont = InkBotFont.face(ofSize: (13 * style.chromeBody / 17).rounded())
         let lineH = ceil(font.lineHeight), detailH = ceil(detailFont.lineHeight)
         let pad: CGFloat = dp(14)
         let left = ChatMetrics.sideInset
@@ -1390,7 +1390,7 @@ nonisolated enum ActivityLayouts {
         var lineFrame: CGRect?, lineText: NSAttributedString?, lineFont: UIFont?
         if t.folded {
             let notice = style.notice
-            let boldNotice = HQFont.face(ofSize: notice.pointSize, weight: .semibold)
+            let boldNotice = InkBotFont.face(ofSize: notice.pointSize, weight: .semibold)
             let rowH = max(32, ceil(notice.lineHeight) + MacIdiom.pt(10))
             let maxLineW = PromptLayout.cardWidth(for: width)
             lineFrame = CGRect(x: left, y: top, width: maxLineW, height: rowH)
@@ -1433,7 +1433,7 @@ nonisolated enum ActivityLayouts {
             // [tasks] Its steps, under the title's column: a mark, the words, and the bot's "Started" at the right.
             var stepY = headH - dp(4)
             let mark = ceil(detailFont.pointSize * 1.05)
-            let statusFont = HQFont.face(ofSize: detailFont.pointSize, weight: .semibold)  // the cell draws it semibold
+            let statusFont = InkBotFont.face(ofSize: detailFont.pointSize, weight: .semibold)  // the cell draws it semibold
             for step in steps {
                 let statusW = step.status.isEmpty ? 0 : ceil((step.status as NSString).size(withAttributes: [.font: statusFont]).width)
                 let wordsX = textX - left + mark + 8
@@ -1468,7 +1468,7 @@ nonisolated enum ActivityLayouts {
     // MARK: Tool bubble
 
     static func codeFont(_ style: ChatStyle) -> UIFont {
-        HQFont.monoFace(ofSize: (15 * style.body.pointSize / 17).rounded(), weight: .regular)
+        InkBotFont.monoFace(ofSize: (15 * style.body.pointSize / 17).rounded(), weight: .regular)
     }
 
     private static func toolBubble(_ t: ToolBubbleRow, row: ChatRow, width: CGFloat, style: ChatStyle) -> RowLayout {
@@ -1478,7 +1478,7 @@ nonisolated enum ActivityLayouts {
         let lineH = style.bodyLineHeight
         let para = MarkdownRenderer.paragraphStyle(lineHeight: lineH, font: style.body, spacingBefore: 0)
         let baseline = MarkdownRenderer.baselineOffset(lineHeight: lineH, font: style.body)
-        let footnote = HQFont.preferred(.footnote, compatibleWith: UITraitCollection(preferredContentSizeCategory: style.category))
+        let footnote = InkBotFont.preferred(.footnote, compatibleWith: UITraitCollection(preferredContentSizeCategory: style.category))
         var y = padV
         var lines: [ToolBubbleLineLayout] = []
         var more: TextKitLayout?
@@ -1512,15 +1512,15 @@ nonisolated enum ActivityLayouts {
             if let code = entry.line.code {
                 // The block: 4 above, 2 below; padding 4 10 6 12; head row then the code clamped to 2 lines.
                 let accent = ChatPalette.tintText
-                let subheadline = HQFont.preferred(.subheadline,
+                let subheadline = InkBotFont.preferred(.subheadline,
                                                        compatibleWith: UITraitCollection(preferredContentSizeCategory: style.category))
                 let head = NSMutableAttributedString(string: entry.language ?? "Shell", attributes: [
-                    .font: HQFont.face(ofSize: subheadline.pointSize, weight: .semibold),
+                    .font: InkBotFont.face(ofSize: subheadline.pointSize, weight: .semibold),
                     .foregroundColor: accent,
                 ])
                 head.append(NSAttributedString(string: "\u{2003}\u{2003}", attributes: [.font: style.body]))
                 head.append(NSAttributedString(string: "</>", attributes: [
-                    .font: HQFont.monoFace(ofSize: footnote.pointSize, weight: .regular), .foregroundColor: accent,
+                    .font: InkBotFont.monoFace(ofSize: footnote.pointSize, weight: .regular), .foregroundColor: accent,
                 ]))
                 let headTK = TextKitLayout(head, width: nil)
                 let font = codeFont(style)
@@ -1558,7 +1558,7 @@ nonisolated enum ActivityLayouts {
         var timeText: String?
         var timeFrame = CGRect.zero
         var timeShift: CGFloat = 0
-        if HQShape.showsTime(mine: false), let time = t.time {
+        if InkBotShape.showsTime(mine: false), let time = t.time {
             let text = ChatRowBuilder.clock(time)
             let size = (text as NSString).size(withAttributes: [.font: style.time])
             timeText = text
@@ -1584,13 +1584,13 @@ nonisolated enum ActivityLayouts {
     // MARK: Delegate card (§11.2)
 
     static func delegateFont(_ style: ChatStyle) -> UIFont {
-        HQFont.face(ofSize: (14 * style.chromeBody / 17).rounded())
+        InkBotFont.face(ofSize: (14 * style.chromeBody / 17).rounded())
     }
 
     private static func delegate(_ d: DelegateCardRow, row: ChatRow, width: CGFloat, style: ChatStyle) -> RowLayout {
         let font = delegateFont(style)
-        let activityFont = HQFont.face(ofSize: font.pointSize)
-        let tabular = HQFont.monoDigitFace(ofSize: font.pointSize, weight: .regular)
+        let activityFont = InkBotFont.face(ofSize: font.pointSize)
+        let tabular = InkBotFont.monoDigitFace(ofSize: font.pointSize, weight: .regular)
         let lineH = ceil(font.lineHeight)
         let columnW = TextLayout.replyWidth(width)
         let pad: CGFloat = dp(12)
@@ -1834,7 +1834,7 @@ nonisolated enum ActivityLayouts {
         let pad: CGFloat = dp(10)
         let headerFont = delegateFont(style)
         let header = NSMutableAttributedString(string: ChangedFiles.basename(d.path), attributes: [
-            .font: HQFont.face(ofSize: headerFont.pointSize, weight: .semibold), .foregroundColor: ChatPalette.label,
+            .font: InkBotFont.face(ofSize: headerFont.pointSize, weight: .semibold), .foregroundColor: ChatPalette.label,
         ])
         header.append(NSAttributedString(string: "  "))
         header.append(fileStats(added: d.added, removed: d.removed, font: headerFont))

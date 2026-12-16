@@ -41,7 +41,7 @@ public sealed record PhoneProposal(
         if (!fromChat || string.IsNullOrWhiteSpace(rawUri)) return null;
         if (!Uri.TryCreate(rawUri.Trim(), UriKind.Absolute, out var uri)) return null;
         if (!string.Equals(uri.Scheme, PhoneMark.ProposalScheme, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(uri.Scheme, "hermeshq-native", StringComparison.OrdinalIgnoreCase)) return null;
+            && !string.Equals(uri.Scheme, "inkbot", StringComparison.OrdinalIgnoreCase)) return null;
         if (!string.Equals(uri.Host, PhoneMark.ProposalHost, StringComparison.OrdinalIgnoreCase)) return null;
 
         if (uri.UserInfo.Length != 0 || !uri.IsDefaultPort || uri.Fragment.Length != 0 || uri.AbsolutePath is not ("" or "/")) return null;
@@ -155,7 +155,7 @@ public static class PhoneChatNote
         + "Add &self=1 only when calling this person directly and &voicemail=leave only if requested. "
         + "They review the call before dialing and decide whether to share its result here. Never claim it happened without a result. "
         + "If you don't have the number, ask for it or look it up first.)";
-    private static readonly string NativeGuidance = Guidance.Replace("hermes://", "hermeshq-native://", StringComparison.Ordinal);
+    private static readonly string NativeGuidance = Guidance.Replace("hermes://", "inkbot://", StringComparison.Ordinal);
 
     public static bool ShouldAttach(string text, bool phoneReady) =>
         phoneReady && !string.IsNullOrWhiteSpace(text) && !text.Contains(PhoneMark.CapabilityNoteMarker, StringComparison.Ordinal)

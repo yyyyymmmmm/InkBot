@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Sockets that never open: each dial is counted, then fails with a connection error (not a 404, so the caller backs
 /// off and retries) or, with `hang`, waits until it is cancelled (a dial in flight).

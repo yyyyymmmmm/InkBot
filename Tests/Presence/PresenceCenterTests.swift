@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor private final class Board {
     var owners: [String: String] = ["r-ivy": "ivy", "r-main": "default", "r-side": "ivy"]
@@ -340,7 +340,7 @@ private func replyDone(_ session: String) -> GatewayEvent {
     }
 
     @Test func theWordsAreTheWebApps() {
-        #expect(MainBotRequest.browserTitle == "Install the HQ browser add-on on this Hermes.")
+        #expect(MainBotRequest.browserTitle == "Install the InkBot browser add-on on this Hermes.")
         #expect(MainBotRequest.noMainBot == "Couldn’t find the main bot on the computer running Hermes. Open Bots and try again.")
         #expect(MainBotRequest.couldNotOpen == "Couldn’t open the bot’s chat. Try again.")
         #expect(MainBotRequest.notInTime == "The bot’s chat didn’t open in time. Try again.")

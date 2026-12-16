@@ -4,20 +4,13 @@
 import SwiftUI
 import UIKit
 
-nonisolated enum HQShape {
-    /// [portal] `surface` and `toolCard` are the redesigned desktop app's own steps (`portalRadius`); in any other look
-    /// both are `card`, so a call that names one draws what it drew as a card. `pill` and `tag` are the two pills the
-    /// desktop gives a corner of its own (the model pill, a badge); in any other look both are `capsule`.
+nonisolated enum InkBotShape {
+    /// `surface` and `toolCard` draw as `card`; `pill` and `tag` as `capsule`.
     nonisolated enum Role: CaseIterable { case inline, control, card, bubble, field, capsule, pill, tag, tile, group, sheet, surface, toolCard }
 
     /// The desktop's corners scaled proportionally from `base` (default `ThemeTable.desktopRadius`, 4 pt by default,
     /// matching phone-ui-desktop.css:59-66 at 4 pt: inline 2, control/tile 3, card/bubble/field/capsule/group 4, sheet 8).
-    /// [portal] With no `base` given, the redesigned desktop app's own corner for the role where they are drawn
-    /// (`ThemeState.portalOwnShape`: Portal with Appearance › Corners left alone). A `base` given is always the scale.
-    /// The desktop's corners are lengths measured on its screen (a 6 px code card, a 15 px settings card), so they
-    /// are drawn as screen points (`ChatMetrics.portalPoints`): through `dp` the Mac drew each at 77 %.
     static func desktopRadius(_ role: Role, base: CGFloat? = nil) -> CGFloat {
-        if base == nil, ThemeTable.portalOwnShape { return ChatMetrics.portalPoints(portalRadius(role)) }
         let r = max(0, base ?? CGFloat(ThemeTable.desktopRadius))
         // [mac-idiom] In design points: the corners were tuned on the iPad idiom's 77 %.
         switch role {
@@ -25,28 +18,6 @@ nonisolated enum HQShape {
         case .control, .tile: return dp((r * 0.75).rounded())
         case .card, .bubble, .field, .capsule, .pill, .tag, .group, .surface, .toolCard: return dp(r)
         case .sheet: return dp(r == 0 ? 0 : (r <= 4 ? r * 2 : min(28, r + 4)))
-        }
-    }
-
-    /// [portal] The redesigned desktop app's corner for a role, in its own pixels (app/redesign/tokens/shape.css; the
-    /// rem values at the 16px root, styles.css:494). Chip, control, card and floating are what the look's scale gives
-    /// at its 4 pt default; the rest are steps that scale has no place for.
-    static func portalRadius(_ role: Role) -> CGFloat {
-        switch role {
-        case .inline, .tag: 2          // --portal-radius-chip, shape.css:6 (a badge: portal-controls.css:638-640)
-        // --portal-radius-control, shape.css:8: "Buttons, inputs, selects" (:7). A form field is an input. `capsule`
-        // is derived: the desktop has no one pill (a badge is 2 px, the model pill 8, an avatar fully round), and
-        // what the app still draws with this role are its small buttons and status pills, the desktop's controls.
-        case .control, .field, .capsule: 3
-        case .card: 4                  // --portal-radius-card, shape.css:10
-        case .bubble, .surface: 6      // --portal-radius-surface, shape.css:17 (redesign.css:666, :845, :1433, :1482)
-        // --portal-radius-floating, shape.css:19; the composer's model and effort pills take it too
-        // (portal-composer.css:1127-1131).
-        case .sheet, .pill: 8
-        case .tile, .toolCard: 12      // --portal-radius-tile, shape.css:13 (redesign.css:892, :1295, :1424)
-        // --portal-radius-settings-card = --portal-radius-frame, shape.css:29-30: a grouped page's card
-        // (`DesktopRows.groupRadius`).
-        case .group: 15
         }
     }
 
@@ -163,9 +134,9 @@ nonisolated enum HQShape {
                 queue: nil) { note in refreshMacBacking(window: note.object as? NSObject) }
         }
         #if DEBUG
-        // [mac-polish-1209] -HQDebugMacBacking 1: lay out for a 1x screen on a Retina one, so a capture shows the 1x
+        // [mac-polish-1209] -InkBotDebugMacBacking 1: lay out for a 1x screen on a Retina one, so a capture shows the 1x
         // layout's half-point edges as odd pixel rows (checks on a machine without a 1x display).
-        let forced = UserDefaults.standard.double(forKey: "HQDebugMacBacking")
+        let forced = UserDefaults.standard.double(forKey: "InkBotDebugMacBacking")
         if forced >= 1 {
             cachedMacBacking = forced
             return forced
@@ -196,13 +167,13 @@ nonisolated enum HQShape {
 
 /// Sand 3-layer elevation recipe: crisp translucent hairline rim + tight key shadow + soft ambient lift.
 /// Automatically adapts between Dark and Light modes and stays flat in Desktop Look or High Contrast.
-@MainActor enum HQElevation {
+@MainActor enum InkBotElevation {
     enum Level { case inline, card, popover, modal }
 
     static func apply(_ level: Level, to view: UIView, radius: CGFloat, rim: UIColor? = nil) {
         let layer = view.layer
         let traits = view.traitCollection
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         if Theme.isDesktop || high {
             layer.shadowOpacity = 0
             layer.shadowPath = nil
@@ -223,7 +194,7 @@ nonisolated enum HQShape {
             layer.shadowPath = UIBezierPath(roundedRect: view.bounds, cornerRadius: radius).cgPath
         }
         if let rim {
-            layer.borderWidth = HQShape.pixel(traits.displayScale)
+            layer.borderWidth = InkBotShape.pixel(traits.displayScale)
             layer.borderColor = rim.resolvedColor(with: traits).cgColor
         }
     }
@@ -235,7 +206,7 @@ nonisolated enum HQShape {
 }
 
 /// Sand translucent semantic tint recipe: soft 10-12% color wash + 20-24% translucent hairline rim + calibrated ink.
-nonisolated enum HQSemanticTint {
+nonisolated enum InkBotSemanticTint {
     nonisolated static func fillOpacity(dark: Bool, high: Bool) -> Double {
         high ? (dark ? 0.20 : 0.16) : (dark ? 0.13 : 0.10)
     }
@@ -243,7 +214,7 @@ nonisolated enum HQSemanticTint {
     static func fill(_ tone: UIColor) -> UIColor {
         UIColor { @Sendable traits in
             let dark = traits.userInterfaceStyle == .dark
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             let alpha = CGFloat(fillOpacity(dark: dark, high: high))
             return tone.resolvedColor(with: traits).withAlphaComponent(alpha)
         }
@@ -252,7 +223,7 @@ nonisolated enum HQSemanticTint {
     static func border(_ tone: UIColor) -> UIColor {
         UIColor { @Sendable traits in
             let dark = traits.userInterfaceStyle == .dark
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             let alpha: CGFloat = high ? (dark ? 0.44 : 0.36) : (dark ? 0.24 : 0.20)
             return tone.resolvedColor(with: traits).withAlphaComponent(alpha)
         }
@@ -261,37 +232,37 @@ nonisolated enum HQSemanticTint {
 
 /// [Mac AAA 2026-11-16] A pill: iOS's capsule with the look off; the Desktop Look's 4 pt box with it on (its brand is
 /// square corners: round chips in it, as Marketplace's Install, read as borrowed from the iPhone).
-nonisolated struct HQPill: InsettableShape {
+nonisolated struct InkBotPill: InsettableShape {
     var desktop = ThemeTable.current.state.desktopLook
     var inset: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {
         let box = rect.insetBy(dx: inset, dy: inset)
         return desktop
-            ? RoundedRectangle(cornerRadius: HQShape.desktopRadius(.capsule), style: .continuous).path(in: box)
+            ? RoundedRectangle(cornerRadius: InkBotShape.desktopRadius(.capsule), style: .continuous).path(in: box)
             : Capsule().path(in: box)
     }
 
-    func inset(by amount: CGFloat) -> HQPill {
+    func inset(by amount: CGFloat) -> InkBotPill {
         var shape = self
         shape.inset += amount
         return shape
     }
 }
 
-/// [Mac AAA 2026-11-16] The app's one SwiftUI hairline: `HQShape.hairline` thick (one screen pixel on the Mac) and, on
+/// [Mac AAA 2026-11-16] The app's one SwiftUI hairline: `InkBotShape.hairline` thick (one screen pixel on the Mac) and, on
 /// the Mac, moved by under a pixel to where its edge lands on a whole screen pixel given where it really is in the
 /// window. A line only one pixel wide that SwiftUI placed on the point grid still smeared over two pixel rows (R9).
-/// `length`: a fixed length along the line (nil: what it is offered). `-HQDebugHairlines YES` (DEBUG) writes each
+/// `length`: a fixed length along the line (nil: what it is offered). `-InkBotDebugHairlines YES` (DEBUG) writes each
 /// line's screen-pixel edge to the app's log. iPhone and iPad: the plain rectangle.
-struct HQHairline: View {
+struct InkBotHairline: View {
     var axis: Axis = .horizontal
-    var color = Color(uiColor: HQPalette.separator)
+    var color = Color(uiColor: InkBotPalette.separator)
     var length: CGFloat?
 
     var body: some View {
-        let width = axis == .vertical ? HQShape.hairline : length
-        let height = axis == .horizontal ? HQShape.hairline : length
+        let width = axis == .vertical ? InkBotShape.hairline : length
+        let height = axis == .horizontal ? InkBotShape.hairline : length
         #if targetEnvironment(macCatalyst)
         // The line is drawn inside a reader of its own place, moved there and then, with no state: a nudge kept in
         // state re-rendered the view, and in the Desktop Look's segment strip at 150 % that fed back into the strip's
@@ -302,9 +273,9 @@ struct HQHairline: View {
                 GeometryReader { proxy in
                     let frame = proxy.frame(in: .global)
                     let at = axis == .horizontal ? frame.minY : frame.minX
-                    let nudge = HQShape.pixelNudge(at)
+                    let nudge = InkBotShape.pixelNudge(at)
                     #if DEBUG
-                    let _ = HQHairline.note(axis: axis, at: at, nudge: nudge)
+                    let _ = InkBotHairline.note(axis: axis, at: at, nudge: nudge)
                     #endif
                     Rectangle().fill(color)
                         .offset(x: axis == .vertical ? nudge : 0, y: axis == .horizontal ? nudge : 0)
@@ -317,10 +288,10 @@ struct HQHairline: View {
     }
 
     #if DEBUG && targetEnvironment(macCatalyst)
-    /// `-HQDebugHairlines YES`: each line's screen-pixel edge in the app's log (it must be whole, ± 0.01).
+    /// `-InkBotDebugHairlines YES`: each line's screen-pixel edge in the app's log (it must be whole, ± 0.01).
     static func note(axis: Axis, at: CGFloat, nudge: CGFloat) {
-        guard UserDefaults.standard.bool(forKey: "HQDebugHairlines") else { return }
-        let pixels = (at + nudge) * MacTypeSteps.catalyst * HQShape.macBacking
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugHairlines") else { return }
+        let pixels = (at + nudge) * MacTypeSteps.catalyst * InkBotShape.macBacking
         let off = abs(pixels - pixels.rounded())
         AppLog.note("mac", String(format: "hairline %@ at %.3f pt → screen px %.3f (%@)", axis == .horizontal ? "y" : "x",
                                   at, pixels, off <= 0.01 ? "whole" : "OFF GRID"))

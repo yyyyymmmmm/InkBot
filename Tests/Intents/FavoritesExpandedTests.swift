@@ -6,7 +6,7 @@ import CoreGraphics
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct FavoritesExpandedModelTests {
     @Test func newKindsRoundTripThroughStore() throws {
@@ -212,7 +212,7 @@ import UIKit
         let legacy = """
         {"version":1,"seeded":true,"tiles":[
           {"id":"old-card","kind":"proactivity","name":"Check-ins","symbol":"sun.horizon","color":"orange","bot":"otto"},
-          {"id":"old-page","kind":"page","page":"plugin-page.hermes-hq-proactive","name":"Plugin","symbol":"sun.horizon","color":"orange"},
+          {"id":"old-page","kind":"page","page":"plugin-page.inkbot-proactive","name":"Plugin","symbol":"sun.horizon","color":"orange"},
           {"id":"usage","kind":"usage","name":"Usage","symbol":"chart.bar.fill","color":"orange"},
           {"id":"future","kind":"future-kind","name":"Unknown","symbol":"questionmark","color":"gray"}
         ]}
@@ -221,7 +221,7 @@ import UIKit
         #expect(list.tiles.map(\.id) == ["old-card", "old-page", "usage", "future"])
         #expect(list.visibleTiles().map(\.id) == ["usage", "future"])
         #expect(list.visibleTiles(includeCollapsed: true).map(\.id) == ["usage", "future"])
-        let world = QuickTileWorld(pages: ["plugin-page.hermes-hq-proactive": "Plugin"])
+        let world = QuickTileWorld(pages: ["plugin-page.inkbot-proactive": "Plugin"])
         for tile in list.tiles.prefix(2) {
             guard case .unavailable = QuickTileRoute.make(tile, world: world) else {
                 Issue.record("Retired shortcut can still open")
@@ -366,7 +366,7 @@ import UIKit
         let page = QuickActionsViewController(inSheet: false)
         page.loadViewIfNeeded()
         let grid = try #require(descendants(page.view).first { $0.accessibilityIdentifier == "quick-actions.grid" } as? UICollectionView)
-        let refresh = try #require(grid.hqKeyRefresh)
+        let refresh = try #require(grid.inkBotKeyRefresh)
         #expect(refresh.allControlEvents.contains(.valueChanged))
         #if targetEnvironment(macCatalyst)
         #expect(grid.refreshControl == nil)

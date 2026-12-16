@@ -3,7 +3,7 @@
 
 import CoreGraphics
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct TaskViewsFitTests {
     private let keys = ["goals", "today", "upcoming", "inbox", "bots", "list.Home"]

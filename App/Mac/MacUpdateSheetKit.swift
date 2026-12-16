@@ -55,7 +55,7 @@ struct MacUpdateSheet<Header: View, Middle: View, Buttons: View>: View {
                         content
                     }
                 }
-                .transition(.hqMotion(.opacity))
+                .transition(.inkBotMotion(.opacity))
             }
             // [Mac AAA 2026-11-16] On whole screen pixels: `Divider()` fell between pixels at the Mac's 77 % and blurred.
             MacUpdateHairline()
@@ -67,7 +67,7 @@ struct MacUpdateSheet<Header: View, Middle: View, Buttons: View>: View {
         }
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
-        .background(Color.hqGroupedPage.ignoresSafeArea())
+        .background(Color.inkBotGroupedPage.ignoresSafeArea())
     }
 
     /// The middle's most, when the window is shorter than the whole sheet.
@@ -91,8 +91,8 @@ struct MacUpdateHeader<Icon: View, Lines: View>: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(headline)
-                    .font(Font.hq(.title3, weight: .hqBold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title3, weight: .inkBotBold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier(headlineID)
@@ -111,8 +111,8 @@ struct MacUpdateVersions: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.subheadline, weight: .medium).monospacedDigit())
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.subheadline, weight: .medium).monospacedDigit())
+            .foregroundStyle(Color.inkBotLabel)
             .accessibilityLabel(text.replacingOccurrences(of: "→", with: "to"))
             .accessibilityIdentifier(id)
     }
@@ -125,8 +125,8 @@ struct MacUpdateLine: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.subheadline))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.subheadline))
+            .foregroundStyle(Color.inkBotLabel2)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier(id)
     }
@@ -140,9 +140,9 @@ struct MacUpdateSymbol: View {
         Group {
             if let symbol {
                 Image(systemName: symbol.name)
-                    .font(Font.hq(.largeTitle))
+                    .font(Font.inkBot(.largeTitle))
                     .foregroundStyle(symbol.color)
-                    .transition(.hqMotion(.scale.combined(with: .opacity)))
+                    .transition(.inkBotMotion(.scale.combined(with: .opacity)))
             } else {
                 ProgressView().controlSize(.large)
             }
@@ -154,10 +154,10 @@ struct MacUpdateSymbol: View {
 extension View {
     /// The update sheets' card: the grouped card fill and an even hairline, on the look's corner.
     func macUpdateCard() -> some View {
-        // [Mac AAA 2026-11-16] The cards take the look's corner (`HQShape.radius`): the Desktop Look's 4 pt, not 10 pt
+        // [Mac AAA 2026-11-16] The cards take the look's corner (`InkBotShape.radius`): the Desktop Look's 4 pt, not 10 pt
         // beside its square-cornered buttons and sheets.
-        background(RoundedRectangle(cornerRadius: HQShape.radius(10, .card), style: .continuous).fill(Color.hqGroupedCard))
-            .overlay(RoundedRectangle(cornerRadius: HQShape.radius(10, .card), style: .continuous).strokeBorder(Color.hqStroke, lineWidth: HQShape.line(0.5)))
+        background(RoundedRectangle(cornerRadius: InkBotShape.radius(10, .card), style: .continuous).fill(Color.inkBotGroupedCard))
+            .overlay(RoundedRectangle(cornerRadius: InkBotShape.radius(10, .card), style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.line(0.5)))
     }
 }
 
@@ -221,19 +221,19 @@ struct MacUpdateStepRow: View {
             ZStack {
                 switch mark {
                 case .done:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.hqGreen)
-                        .transition(.hqMotion(.scale.combined(with: .opacity)))
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.inkBotGreen)
+                        .transition(.inkBotMotion(.scale.combined(with: .opacity)))
                 case .active:
                     ProgressView().controlSize(.small)
                 case .waiting:
-                    Image(systemName: "circle").foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "circle").foregroundStyle(Color.inkBotLabel3)
                 case .skipped:
-                    Image(systemName: "minus.circle").foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "minus.circle").foregroundStyle(Color.inkBotLabel3)
                 case .failed:
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.hqRed)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.inkBotRed)
                 }
             }
-            .font(Font.hq(.body))
+            .font(Font.inkBot(.body))
             .frame(width: dp(20), height: dp(20))
             if below && mark != .done {
                 VStack(alignment: .leading, spacing: dp(2)) {
@@ -249,8 +249,8 @@ struct MacUpdateStepRow: View {
         }
         .padding(.horizontal, dp(12))
         .padding(.vertical, dp(10))
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: mark)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: detail)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: mark)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move), fades: true), value: detail)
         .accessibilityElement(children: .combine)
         .accessibilityValue(mark.spoken)
         .accessibilityIdentifier("\(idPrefix).step.\(stepID)")
@@ -258,16 +258,16 @@ struct MacUpdateStepRow: View {
 
     private var titleText: some View {
         Text(title)
-            .font(Font.hq(.body, weight: mark == .active ? .semibold : .regular))
-            .foregroundStyle(mark == .waiting || mark == .skipped ? Color.hqLabel2 : Color.hqLabel)
+            .font(Font.inkBot(.body, weight: mark == .active ? .semibold : .regular))
+            .foregroundStyle(mark == .waiting || mark == .skipped ? Color.inkBotLabel2 : Color.inkBotLabel)
             .lineLimit(1)
             .fixedSize()
     }
 
     private func detailText(_ words: String) -> some View {
         Text(words)
-            .font(Font.hq(.footnote).monospacedDigit())
-            .foregroundStyle(mark == .failed ? Color.hqRed : Color.hqLabel2)
+            .font(Font.inkBot(.footnote).monospacedDigit())
+            .foregroundStyle(mark == .failed ? Color.inkBotRed : Color.inkBotLabel2)
             .contentTransition(.opacity)
             .accessibilityIdentifier("\(idPrefix).detail.\(stepID)")
     }
@@ -283,17 +283,17 @@ struct MacUpdateNotes: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             Text(title)
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
             let list = VStack(alignment: .leading, spacing: dp(8)) {
                 if let intro {
-                    Text(intro).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                    Text(intro).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                        Text("•").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
-                        Text(item).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                        Text("•").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
+                        Text(item).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                     }
@@ -322,8 +322,8 @@ struct MacUpdateFootnote<Words: View>: View {
 
     var body: some View {
         words
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color.inkBotLabel2)
     }
 }
 
@@ -355,35 +355,35 @@ struct MacUpdateButton: View {
         Group {
             if prominent {
                 Button(action: perform) { Text(title).lineLimit(1).fixedSize().frame(minWidth: dp(72)) }
-                    .hqProminentButtonStyle()
+                    .inkBotProminentButtonStyle()
                     .keyboardShortcut(.defaultAction)
             } else {
                 Button(action: perform) { Text(title).lineLimit(1).fixedSize().frame(minWidth: dp(60)) }
-                    .hqBorderedButtonStyle()
+                    .inkBotBorderedButtonStyle()
             }
         }
         .accessibilityIdentifier(id)
     }
 }
 
-/// [Mac AAA 2026-11-16] The update window's rules: the stroke colour on whole screen pixels (`HQShape.hairline`), as
+/// [Mac AAA 2026-11-16] The update window's rules: the stroke colour on whole screen pixels (`InkBotShape.hairline`), as
 /// `SettingsHairline` draws Settings' (SwiftUI's `Divider()` drew a soft 0.77 px line here).
 struct MacUpdateHairline: View {
     var body: some View {
-        HQHairline(color: .hqStroke)
+        InkBotHairline(color: .inkBotStroke)
     }
 }
 
 /// The Mac's gateway update sheets' controller: a fitted form sheet as the Mac app's own (`MacAppUpdateController`),
 /// keeping its room current. `closed`: the sheet went (Escape, a button, the window closing).
-class MacUpdateSheetController<Root: View>: UIHostingController<HQScaledRoot<Root>> {
+class MacUpdateSheetController<Root: View>: UIHostingController<InkBotScaledRoot<Root>> {
     let room: MacUpdateRoom
     private let closed: () -> Void
 
     init(room: MacUpdateRoom, root: Root, closed: @escaping () -> Void) {
         self.room = room
         self.closed = closed
-        super.init(rootView: HQScaledRoot(root))
+        super.init(rootView: InkBotScaledRoot(root))
         modalPresentationStyle = .formSheet
         sizingOptions = [.preferredContentSize]
         isModalInPresentation = false

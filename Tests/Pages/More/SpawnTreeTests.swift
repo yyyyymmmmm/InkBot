@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 private nonisolated func json(_ text: String) -> JSONValue { try! JSONValue.parse(Data(text.utf8)) }
 private nonisolated func record(_ id: String, _ parent: String? = nil, at: Double? = nil, owner: String? = "s1", status: SpawnStatus = .running) -> SpawnRecord {

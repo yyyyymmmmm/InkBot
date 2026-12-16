@@ -172,7 +172,7 @@ public class PageCardsWalkProofTests
     private static string Repo(params string[] parts)
     {
         var dir = AppContext.BaseDirectory;
-        while (dir != null && !File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir);
+        while (dir != null && !File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir);
         return Path.Combine([dir ?? throw new InvalidOperationException("no windows/ folder"), .. parts]);
     }
 
@@ -181,19 +181,19 @@ public class PageCardsWalkProofTests
     [Fact]
     public void AReplysWordsDrawTheirPageCardsAndTheStandInHandsAPageOverTwice()
     {
-        var view = Source("src", "HermesHQ.Windows", "Controls", "MessageView.cs");
+        var view = Source("src", "InkBot.Windows", "Controls", "MessageView.cs");
         Assert.Contains("page: (item.Owner, m.Id)", view);
         Assert.Contains("phoneChat: item.Role == Role.Assistant && !m.IsStreaming && m.Sender == null ? item.Owner?.Session : null", view);
-        var words = Source("src", "HermesHQ.Windows", "Features", "Transcript", "LinkChipView.cs");
+        var words = Source("src", "InkBot.Windows", "Features", "Transcript", "LinkChipView.cs");
         Assert.Contains("new PageCardView(card, chat.Owner, chat.MessageId, building: !settled)", words);
-        var card = Source("src", "HermesHQ.Windows", "Features", "Transcript", "PageCardView.cs");
+        var card = Source("src", "InkBot.Windows", "Features", "Transcript", "PageCardView.cs");
         Assert.Contains("PageCards.Width(available.Width), _folded ? FoldedCardHeight : CardHeight", card);
         Assert.Contains("PageCards.Menu(canPin, Pinned)", card);
         // The rule is drawn over the caption's top (the Mac's rule.frame at y = pictureHeight), taking no row of its own,
         // so the caption keeps its whole height and the hint's descenders aren't cut (CI run 45084955836, 197-page-card).
         Assert.Contains("SetRow(_rule, 2);", card);
         Assert.DoesNotContain("new GridLength(folded ? 0 : 1)", card);
-        var walks = Source("src", "HermesHQ.Windows", "Services", "ProofWalks.cs");
+        var walks = Source("src", "InkBot.Windows", "Services", "ProofWalks.cs");
         Assert.Contains("RegisterPageCardsWalks();", walks);
         var fixture = Source("ci", "fixtures", "pages-fixture-gateway.py");
         Assert.Contains("parser.add_argument('--page-cards'", fixture);

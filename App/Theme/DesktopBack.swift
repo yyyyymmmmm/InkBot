@@ -23,14 +23,14 @@ import UIKit
         guard !installed else { return }
         installed = true
         let type: AnyClass = UINavigationItem.self
-        exchange(type, #selector(setter: UINavigationItem.hidesBackButton), #selector(UINavigationItem.hqSetHidesBackButton(_:)))
-        exchange(type, #selector(UINavigationItem.setHidesBackButton(_:animated:)), #selector(UINavigationItem.hqSetHidesBackButton(_:animated:)))
-        exchange(type, #selector(setter: UINavigationItem.leftBarButtonItems), #selector(UINavigationItem.hqSetLeftItems(_:)))
-        exchange(type, #selector(setter: UINavigationItem.rightBarButtonItems), #selector(UINavigationItem.hqSetRightItems(_:)))
-        exchange(type, #selector(setter: UINavigationItem.leftBarButtonItem), #selector(UINavigationItem.hqSetLeftItem(_:)))
-        exchange(type, #selector(setter: UINavigationItem.rightBarButtonItem), #selector(UINavigationItem.hqSetRightItem(_:)))
-        exchange(type, #selector(UINavigationItem.setLeftBarButtonItems(_:animated:)), #selector(UINavigationItem.hqSetLeftItems(_:animated:)))
-        exchange(type, #selector(UINavigationItem.setRightBarButtonItems(_:animated:)), #selector(UINavigationItem.hqSetRightItems(_:animated:)))
+        exchange(type, #selector(setter: UINavigationItem.hidesBackButton), #selector(UINavigationItem.inkBotSetHidesBackButton(_:)))
+        exchange(type, #selector(UINavigationItem.setHidesBackButton(_:animated:)), #selector(UINavigationItem.inkBotSetHidesBackButton(_:animated:)))
+        exchange(type, #selector(setter: UINavigationItem.leftBarButtonItems), #selector(UINavigationItem.inkBotSetLeftItems(_:)))
+        exchange(type, #selector(setter: UINavigationItem.rightBarButtonItems), #selector(UINavigationItem.inkBotSetRightItems(_:)))
+        exchange(type, #selector(setter: UINavigationItem.leftBarButtonItem), #selector(UINavigationItem.inkBotSetLeftItem(_:)))
+        exchange(type, #selector(setter: UINavigationItem.rightBarButtonItem), #selector(UINavigationItem.inkBotSetRightItem(_:)))
+        exchange(type, #selector(UINavigationItem.setLeftBarButtonItems(_:animated:)), #selector(UINavigationItem.inkBotSetLeftItems(_:animated:)))
+        exchange(type, #selector(UINavigationItem.setRightBarButtonItems(_:animated:)), #selector(UINavigationItem.inkBotSetRightItems(_:animated:)))
     }
 
     private static func exchange(_ type: AnyClass, _ selector: Selector, _ hook: Selector) {
@@ -84,7 +84,7 @@ import UIKit
     private static func setRaw(_ hides: Bool, on item: UINavigationItem) {
         settingRaw = true
         defer { settingRaw = false }
-        item.hqSetHidesBackButton(hides)          // the original setter (the implementations were exchanged)
+        item.inkBotSetHidesBackButton(hides)          // the original setter (the implementations were exchanged)
     }
 
         static func standIn(of item: UINavigationItem) -> UIBarButtonItem? {
@@ -129,7 +129,7 @@ import UIKit
                 item.backAction = nil
             }
             refresh(back, previous: previous, item: item, in: bar)
-            if (item.leftBarButtonItems ?? []).first !== back { item.hqSetLeftItems([back] + others) }
+            if (item.leftBarButtonItems ?? []).first !== back { item.inkBotSetLeftItems([back] + others) }
             if !item.hidesBackButton { setRaw(true, on: item) }
             keepSwipe(bar)
         } else if let current {
@@ -139,7 +139,7 @@ import UIKit
                 item.backAction = own
             }
             if (item.leftBarButtonItems ?? []).contains(where: { $0 === current }) {
-                item.hqSetLeftItems(others.isEmpty ? nil : others)
+                item.inkBotSetLeftItems(others.isEmpty ? nil : others)
             }
             if item.hidesBackButton != intent { setRaw(intent, on: item) }
         }
@@ -234,7 +234,7 @@ import UIKit
     /// (`label2`), so "‹ Settings" read as switched off. Its own foreground now, which no tint reaches.
     private static func macBackButton(pop: UIAction) -> UIButton {
         var config = UIButton.Configuration.plain()
-        config.baseForegroundColor = HQPalette.label
+        config.baseForegroundColor = InkBotPalette.label
         config.image = UIImage(systemName: "chevron.backward")
         config.preferredSymbolConfigurationForImage = MacGlyph.bar(weight: .regular)
         config.imagePadding = 4
@@ -242,23 +242,23 @@ import UIKit
         config.titleLineBreakMode = .byTruncatingTail
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var copy = attributes
-            copy.font = HQFont.preferred(.body)
+            copy.font = InkBotFont.preferred(.body)
             return copy
         }
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.tintAdjustmentMode = .normal   // [mac] round 6: the dimmed mode it inherits drew "Settings" at a quarter opacity
         PointerEffects.outline(button) { [weak button] in
             guard let button else { return nil }
             let box = button.bounds
             guard box.width > 0, box.height > 0 else { return nil }
-            return PointerEffects.Outline(rect: box, radius: HQShape.radius(MacRadius.control, .control))
+            return PointerEffects.Outline(rect: box, radius: InkBotShape.radius(MacRadius.control, .control))
         }
         let action = UIAction(identifier: popActionID, handler: { [weak button] _ in
             guard let button else { return }
             button.sendAction(pop)
         })
         button.addAction(action, for: .primaryActionTriggered)
-        button.widthAnchor.constraint(lessThanOrEqualToConstant: HQFont.scaled(240)).isActive = true
+        button.widthAnchor.constraint(lessThanOrEqualToConstant: InkBotFont.scaled(240)).isActive = true
         return button
     }
 
@@ -291,7 +291,7 @@ import UIKit
     private static func titleInk(of item: UINavigationItem, in bar: UINavigationBar) -> UIColor {
         let appearance = item.standardAppearance ?? bar.standardAppearance
         let traits = bar.traitCollection
-        let title = ((appearance.titleTextAttributes[.foregroundColor] as? UIColor) ?? HQPalette.label).resolvedColor(with: traits)
+        let title = ((appearance.titleTextAttributes[.foregroundColor] as? UIColor) ?? InkBotPalette.label).resolvedColor(with: traits)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         guard title.getRed(&r, green: &g, blue: &b, alpha: &a), a < 1,
               let ground = appearance.backgroundColor?.resolvedColor(with: traits) else { return title }
@@ -321,7 +321,7 @@ import UIKit
         if let button = back.customView as? UIButton {
             button.accessibilityLabel = label
             refreshMac(button, title: title, own: objc_getAssociatedObject(item, ownKey) as? UIAction,
-                       ink: Theme.isDesktop ? titleInk(of: item, in: bar) : HQPalette.label)
+                       ink: Theme.isDesktop ? titleInk(of: item, in: bar) : InkBotPalette.label)
             return
         }
         #endif
@@ -373,7 +373,7 @@ final class CountBackButton: UIButton {
     init(pop: UIAction) {
         self.pop = pop
         super.init(frame: .zero)
-        hqPad()   // [mac-idiom] the app draws this button itself
+        inkBotPad()   // [mac-idiom] the app draws this button itself
         var config = UIButton.Configuration.plain()
         config.image = UIImage(systemName: "chevron.backward")
         config.preferredSymbolConfigurationForImage = DeviceWord.isMac ? MacGlyph.bar(weight: .semibold)
@@ -382,11 +382,11 @@ final class CountBackButton: UIButton {
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(10), leading: dp(10), bottom: dp(10), trailing: dp(10))   // the bar's 44 pt to tap
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var copy = attributes
-            copy.font = HQFont.scaled(13, weight: .semibold, like: .footnote, cap: 17)
+            copy.font = InkBotFont.scaled(13, weight: .semibold, like: .footnote, cap: 17)
             copy.foregroundColor = .systemBackground
             return copy
         }
-        config.baseForegroundColor = HQPalette.label
+        config.baseForegroundColor = InkBotPalette.label
         configuration = config
         unreadBadge.isUserInteractionEnabled = false
         unreadBadge.backgroundColor = .label
@@ -436,7 +436,7 @@ final class CountBackButton: UIButton {
         // The look's bar tint drew the chevron white beside a lavender count (Midnight): in the look it is the count's
         // colour; on glass it follows the glass, as the system Back's does.
         let chevron = UIImage(systemName: "chevron.backward")
-        configuration?.image = flat ? chevron?.withTintColor(HQPalette.label, renderingMode: .alwaysOriginal) : chevron
+        configuration?.image = flat ? chevron?.withTintColor(InkBotPalette.label, renderingMode: .alwaysOriginal) : chevron
         invalidateIntrinsicContentSize()
         sizeToFit()
     }
@@ -499,48 +499,48 @@ private final class SwipeKeeper: NSObject, UIGestureRecognizerDelegate {
 extension UINavigationItem {
     // Each of these runs the original (the implementations were exchanged), then keeps the look's items flat.
 
-    @objc dynamic func hqSetHidesBackButton(_ hides: Bool) {
-        guard !DesktopBack.settingRaw, DesktopBack.standsIn || DesktopBack.standIn(of: self) != nil else { return hqSetHidesBackButton(hides) }
+    @objc dynamic func inkBotSetHidesBackButton(_ hides: Bool) {
+        guard !DesktopBack.settingRaw, DesktopBack.standsIn || DesktopBack.standIn(of: self) != nil else { return inkBotSetHidesBackButton(hides) }
         DesktopBack.record(hides, on: self)
         DesktopBack.settingRaw = true
-        hqSetHidesBackButton(DesktopBack.effective(hides, on: self))
+        inkBotSetHidesBackButton(DesktopBack.effective(hides, on: self))
         DesktopBack.settingRaw = false
         DesktopBack.itemChanged(self)
     }
 
-    @objc dynamic func hqSetHidesBackButton(_ hides: Bool, animated: Bool) {
+    @objc dynamic func inkBotSetHidesBackButton(_ hides: Bool, animated: Bool) {
         guard !DesktopBack.settingRaw, DesktopBack.standsIn || DesktopBack.standIn(of: self) != nil else {
-            return hqSetHidesBackButton(hides, animated: animated)
+            return inkBotSetHidesBackButton(hides, animated: animated)
         }
         DesktopBack.record(hides, on: self)
         DesktopBack.settingRaw = true
-        hqSetHidesBackButton(DesktopBack.effective(hides, on: self), animated: animated)
+        inkBotSetHidesBackButton(DesktopBack.effective(hides, on: self), animated: animated)
         DesktopBack.settingRaw = false
         DesktopBack.itemChanged(self)
     }
 
     // [mac] Mac polish #67: the items are flattened before they are placed too (`DesktopBars.prepare`).
-    @objc dynamic func hqSetLeftItems(_ items: [UIBarButtonItem]?) {
-        DesktopBars.prepare(items); hqSetLeftItems(items); hqFlattenIfDesktop()
+    @objc dynamic func inkBotSetLeftItems(_ items: [UIBarButtonItem]?) {
+        DesktopBars.prepare(items); inkBotSetLeftItems(items); inkBotFlattenIfDesktop()
     }
-    @objc dynamic func hqSetRightItems(_ items: [UIBarButtonItem]?) {
-        DesktopBars.prepare(items); hqSetRightItems(items); hqKeepClose(); hqFlattenIfDesktop()
+    @objc dynamic func inkBotSetRightItems(_ items: [UIBarButtonItem]?) {
+        DesktopBars.prepare(items); inkBotSetRightItems(items); inkBotKeepClose(); inkBotFlattenIfDesktop()
     }
-    @objc dynamic func hqSetLeftItem(_ item: UIBarButtonItem?) {
-        DesktopBars.prepare(item.map { [$0] }); hqSetLeftItem(item); hqFlattenIfDesktop()
+    @objc dynamic func inkBotSetLeftItem(_ item: UIBarButtonItem?) {
+        DesktopBars.prepare(item.map { [$0] }); inkBotSetLeftItem(item); inkBotFlattenIfDesktop()
     }
-    @objc dynamic func hqSetRightItem(_ item: UIBarButtonItem?) {
-        DesktopBars.prepare(item.map { [$0] }); hqSetRightItem(item); hqKeepClose(); hqFlattenIfDesktop()
+    @objc dynamic func inkBotSetRightItem(_ item: UIBarButtonItem?) {
+        DesktopBars.prepare(item.map { [$0] }); inkBotSetRightItem(item); inkBotKeepClose(); inkBotFlattenIfDesktop()
     }
-    @objc dynamic func hqSetLeftItems(_ items: [UIBarButtonItem]?, animated: Bool) {
-        DesktopBars.prepare(items); hqSetLeftItems(items, animated: animated); hqFlattenIfDesktop()
+    @objc dynamic func inkBotSetLeftItems(_ items: [UIBarButtonItem]?, animated: Bool) {
+        DesktopBars.prepare(items); inkBotSetLeftItems(items, animated: animated); inkBotFlattenIfDesktop()
     }
-    @objc dynamic func hqSetRightItems(_ items: [UIBarButtonItem]?, animated: Bool) {
-        DesktopBars.prepare(items); hqSetRightItems(items, animated: animated); hqKeepClose(); hqFlattenIfDesktop()
+    @objc dynamic func inkBotSetRightItems(_ items: [UIBarButtonItem]?, animated: Bool) {
+        DesktopBars.prepare(items); inkBotSetRightItems(items, animated: animated); inkBotKeepClose(); inkBotFlattenIfDesktop()
     }
 
     /// [mac] Stress test 2026-10-28 #55: a sheet's lone Done stays the trailing-most item whatever the page sets.
-    private func hqKeepClose() {
+    private func inkBotKeepClose() {
         #if targetEnvironment(macCatalyst)
         SheetClose.keepTrailing(self)
         // [macpass-settings2] The magnifier goes to the edge as soon as a page sets its items (#66), not at the bar's
@@ -549,7 +549,7 @@ extension UINavigationItem {
         #endif
     }
 
-    private func hqFlattenIfDesktop() {
+    private func inkBotFlattenIfDesktop() {
         guard Theme.isDesktop else { DesktopBars.flattenPlain(of: self); return }   // [mac] Mac polish #67
         DesktopBars.flattenButtons(of: self, desktop: true)
         DesktopBack.itemChanged(self)

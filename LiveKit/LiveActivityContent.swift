@@ -1,7 +1,7 @@
 // [live] Lock Screen and Dynamic Island progress (a Live Activity) for a long bot turn or a job run from Jobs
 // (docs/spec/3x-presence.md §17, docs/spec/3x-jobs.md §12; docs/owner-todo/live-activity.md).
 //
-// LiveKit is compiled into the app, the shared widget extension (HermesHQTalkActivity, which already draws Talk's own
+// LiveKit is compiled into the app, the shared widget extension (InkBotTalkActivity, which already draws Talk's own
 // Live Activity — this reuses it through a second `Widget` in its `WidgetBundle` rather than a target of its own) AND
 // the notification extension (best-effort: see NotificationService.swift). It is self-contained on purpose: Foundation
 // and ActivityKit only, no UIKit, no HermesKit. Every declaration is `nonisolated`, so it means the same everywhere.
@@ -230,11 +230,11 @@ nonisolated enum LiveActivityTiming {
 }
 
 /// Whether this build carries the widget extension that draws a reply's or a job's Live Activity: the same
-/// `HermesHQTalkActivity` that already draws Talk's (docs/spec/3x-talk-background.md), embedded only in the original
-/// identity's build (project-original.yml). Reusing it is the point: its bundle ID is already registered and already
-/// ships, so this needs no App ID of its own and nothing new to turn on (docs/owner-todo/live-activity.md). Never the Mac.
+/// `InkBotTalkActivity` that already draws Talk's (docs/spec/3x-talk-background.md), embedded in the app.
+/// Reusing it is the point: no App ID of its own and nothing new to turn on (docs/owner-todo/live-activity.md).
+/// Never the Mac.
 nonisolated enum LiveActivityBuild {
-    static let extensionName = "HermesHQTalkActivity.appex"
+    static let extensionName = "InkBotTalkActivity.appex"
     static let extensionEmbedded: Bool = {
         #if targetEnvironment(macCatalyst)
         return false
@@ -434,7 +434,7 @@ nonisolated struct LiveGroupedContent: Codable, Hashable, Sendable {
 #if canImport(ActivityKit) && !targetEnvironment(macCatalyst)
 /// The Live Activity's fixed part. `link` is the app's own link (`<scheme>://session/<id>`, `<scheme>://job/<key>`),
 /// built by the app so the widget never needs to know which identity it is in.
-nonisolated struct HQLiveAttributes: ActivityAttributes {
+nonisolated struct InkBotLiveAttributes: ActivityAttributes {
     typealias ContentState = LiveActivityContent
     var subject: LiveActivitySubject
     /// The bot's name ("Hermes", "Otto").
@@ -451,9 +451,9 @@ nonisolated struct HQLiveAttributes: ActivityAttributes {
 }
 
 /// [live-grouped] Fixed attributes for the single grouped Live Activity combining active turns and jobs.
-nonisolated struct HQGroupedLiveAttributes: ActivityAttributes {
+nonisolated struct InkBotGroupedLiveAttributes: ActivityAttributes {
     typealias ContentState = LiveGroupedContent
-    /// Display name shown in the card header ("Hermes HQ").
+    /// Display name shown in the card header ("InkBot").
     var appName: String
     /// Default link when tapping the card header/background (`<scheme>://`).
     var link: String?

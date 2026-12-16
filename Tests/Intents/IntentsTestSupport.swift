@@ -2,7 +2,7 @@
 // suite per test, and the app as the runtime sees it (`IntentsHost`), with a clock the test moves.
 
 import Foundation
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A UserDefaults suite of this test's own, removed when the box goes.
 nonisolated final class IntentsDefaults {

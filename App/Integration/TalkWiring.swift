@@ -154,7 +154,7 @@ import UIKit
     static func startNotice(_ failure: TalkController.StartFailure, name: String, app: String = MemoNotice.appName) -> MemoNotice {
         switch failure {
         case .microphoneDenied:
-            // [mac] Mac polish #11: the Mac's microphone switch is in System Settings, not Hermes HQ's own Settings.
+            // [mac] Mac polish #11: the Mac's microphone switch is in System Settings, not InkBot's own Settings.
             MemoNotice(tone: .warning, title: String(localized: "Microphone Access Is Off"),
                        message: String(localized: "Turn on Microphone for \(app) in \(DeviceWord.isMac ? DeviceWord.settingsApp : "Settings") to talk with \(name)."),
                        action: .openSettings)

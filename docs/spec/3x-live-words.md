@@ -74,7 +74,7 @@ So every listening's words go through `LiveWordsTidy` after the engine, as shown
    a sentence that started with one starts with the next word capitalised, and one that ended with one keeps its full
    stop ("I think, um." → "I think.").
 2. **The person's fixes** (§5, `WordFixes`) are written, longest first, case-insensitively, whole words only.
-3. **Names are written as names**: the built-in list (Hermes, Hermes HQ, Claude Code, Codex, Composio, TestFlight,
+3. **Names are written as names**: the built-in list (Hermes, InkBot, Claude Code, Codex, Composio, TestFlight,
    Nous Research, Home Assistant, GitHub, OpenAI, ChatGPT, Tailscale, Telegram, iPhone, iPad, macOS, Kanban) and the
    signed-in account's bot names (`LiveWordsVocabulary.botNames`, set by the app model).
    - Spelt apart or together: "test flight", "testflight" → TestFlight; "chat gpt" → ChatGPT.
@@ -110,7 +110,7 @@ In 67 places both other models agreed against Apple's ("the app bought" for "the
 names ("Clawed" for Claude, "noose" for Nous), which the tidy pass (§2.1) is for.
 
 Inside the app the model hears 15 s at a time, not a whole recording, so it does a little worse than in the study:
-the same 80 memos played through the Mac app as takes (`-HQDebugWordsBench`, §7) came to about 1.8 mistakes per 100
+the same 80 memos played through the Mac app as takes (`-InkBotDebugWordsBench`, §7) came to about 1.8 mistakes per 100
 words against Apple's 3.4 on the same count, about half. Memos under 14 s matched the study (7 words apart in 758).
 FluidAudio's own way of hearing a long recording (overlapping windows) came to 1.5, within this count's noise of the
 pause cuts below, which have a fixed cost at a take's end, so the cuts stay.
@@ -392,9 +392,9 @@ With a picture in the tray (or words in the field) the mic is Dictate, which fir
   fixed words, the fix learned; cleared words leave the memo to the gateway).
 - `MemoUploaderTests.leavingAnAppChatKeepsAQueuedMemoInTheQueue` and the stash's disk test cover §3.1.2.
 - DEBUG launch arguments:
-  - `-HQDebugLiveWords "<words>"` makes every listener a `ScriptedLiveWords`. Use it for simulator screenshots of the
+  - `-InkBotDebugLiveWords "<words>"` makes every listener a `ScriptedLiveWords`. Use it for simulator screenshots of the
     words row.
-  - `-HQDebugLiveWordsFile <wav>` feeds a memo's listener from a WAV in real time instead of the microphone. On a Mac
+  - `-InkBotDebugLiveWordsFile <wav>` feeds a memo's listener from a WAV in real time instead of the microphone. On a Mac
     (Catalyst), where the engine runs, this checks the real engine end to end without a microphone. The feed is driven
     by the clock (each tick feeds what is due): a fixed chunk per tick fed half speed on a busy machine, and cut
     the memo's second sentence.
@@ -405,7 +405,7 @@ With a picture in the tray (or words in the field) the mic is Dictate, which fir
   - `DictationTranscriber` updated a little more often but heard "Hey Hermes" as "Play Hermes". `SpeechTranscriber`
     stays first.
 - More Accurate Words' model, run inside the Debug Mac app (2026-11-10): `scripts/fixtures/words-bench.py <folder>`
-  serves a folder of 16 kHz mono WAVs to the sandboxed app, and `-HQDebugWordsBench <speed> -HQDebugWordsBenchURL
+  serves a folder of 16 kHz mono WAVs to the sandboxed app, and `-InkBotDebugWordsBench <speed> -InkBotDebugWordsBenchURL
   http://127.0.0.1:8791` plays each through a `ParakeetLiveWords` listening, `speed` times faster than life, and posts
   what it heard back (`out.json` in the folder). On the study's 80 memos: the model loaded in 1 s once downloaded, the
   first words came a median 1.3 s into a memo, and a take's end settled in a median 0.12 s (0.19 s at most). **Not yet run on an iPhone**: its speed there is unmeasured.

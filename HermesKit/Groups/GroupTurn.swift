@@ -17,9 +17,9 @@ nonisolated struct GroupTiming: Sendable {
     static var standard: GroupTiming {
         var timing = GroupTiming()
         #if DEBUG
-        // UI tests shorten the limits so a `late:` turn strands in seconds (`-HQGroupsTurnLimit 6`): a turn that stays
+        // UI tests shorten the limits so a `late:` turn strands in seconds (`-InkBotGroupsTurnLimit 6`): a turn that stays
         // busy is given up at the hard cap (twice the limit here), and its reply is collected when it lands.
-        let limit = UserDefaults.standard.double(forKey: "HQGroupsTurnLimit")
+        let limit = UserDefaults.standard.double(forKey: "InkBotGroupsTurnLimit")
         if limit > 0 {
             timing.base = limit
             timing.hardCap = limit * 2

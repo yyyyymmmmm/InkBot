@@ -5,7 +5,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Lightweight scripted GatewayClient for multi-gateway pool tests.
 nonisolated final class PoolFakeClient: GatewayClient, Sendable {

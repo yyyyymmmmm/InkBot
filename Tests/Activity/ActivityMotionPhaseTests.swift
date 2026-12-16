@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 #if DEBUG
 @MainActor @Suite("Activity motion phase calibration", .serialized)

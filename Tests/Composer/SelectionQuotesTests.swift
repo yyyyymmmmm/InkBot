@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 struct SelectionQuotesTests {
     @MainActor @Test func shownBarUsesTheHouseButtonStyleAndPreservesTouchPressFeedback() throws {

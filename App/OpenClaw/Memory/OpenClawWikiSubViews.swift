@@ -66,7 +66,7 @@ import SwiftUI
         for item in warning {
             if !out.characters.isEmpty { out.append(AttributedString(" · ")) }
             var piece = AttributedString(item)
-            piece.swiftUI.foregroundColor = Color.hqOrange
+            piece.swiftUI.foregroundColor = Color.inkBotOrange
             out.append(piece)
         }
         return out
@@ -76,7 +76,7 @@ import SwiftUI
 /// Opening and closing a folding row: the kit's fold motion, none when Reduce Motion is on.
 @MainActor enum OCMemoryMotion {
     static func fold(_ change: () -> Void) {
-        if HQMotion.reduced { change() } else { withAnimation(.easeOut(duration: HQMotion.fade)) { change() } }
+        if InkBotMotion.reduced { change() } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { change() } }
     }
 }
 
@@ -137,18 +137,18 @@ struct OCMemoryCallout<Buttons: View>: View {
                     ProgressView().controlSize(.small)
                 } else {
                     Image(systemName: systemImage)
-                        .font(Font.hq(.body))
+                        .font(Font.inkBot(.body))
                         .foregroundStyle(tone.color)
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text(title)
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     if let text, !text.isEmpty {
                         Text(text)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -175,13 +175,13 @@ struct OCMemoryLineList: View {
                 let marked = highlight?.contains(number) == true
                 HStack(alignment: .top, spacing: dp(8)) {
                     Text("\(number)")
-                        .font(Font.hqSystem(.caption2, design: .monospaced))
-                        .foregroundStyle(marked ? OCColor.accentText : Color.hqLabel3)
+                        .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                        .foregroundStyle(marked ? OCColor.accentText : Color.inkBotLabel3)
                         .frame(width: dp(36), alignment: .trailing)
                         .accessibilityHidden(true)
                     Text(line.isEmpty ? " " : line)
-                        .font(Font.hqSystem(.footnote, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBotSystem(.footnote, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
                 }
@@ -346,7 +346,7 @@ struct OpenClawWikiTabSections: View {
         OCCard {
             HStack(spacing: dp(10)) {
                 ProgressView().controlSize(.small)
-                Text(text).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text(text).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             }
         }
     }
@@ -354,12 +354,12 @@ struct OpenClawWikiTabSections: View {
     private func bullets(_ name: String, mark: String, lines: [String], tone: OCTone = .neutral) -> some View {
         VStack(alignment: .leading, spacing: dp(4)) {
             Text(name)
-                .font(Font.hq(.caption, weight: .semibold))
-                .foregroundStyle(tone == .neutral ? Color.hqLabel2 : tone.color)
+                .font(Font.inkBot(.caption, weight: .semibold))
+                .foregroundStyle(tone == .neutral ? Color.inkBotLabel2 : tone.color)
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 Text("\(mark) \(line)")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(tone == .neutral ? Color.hqLabel : tone.color)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(tone == .neutral ? Color.inkBotLabel : tone.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -367,8 +367,8 @@ struct OpenClawWikiTabSections: View {
 
     private func foldMark(_ open: Bool) -> some View {
         Image(systemName: "chevron.right")
-            .font(Font.hq(.footnote, weight: .semibold))
-            .foregroundStyle(Color.hqLabel3)
+            .font(Font.inkBot(.footnote, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel3)
             .rotationEffect(.degrees(open ? 90 : 0))
             .accessibilityHidden(true)
     }
@@ -466,16 +466,16 @@ struct OpenClawWikiTabSections: View {
                 HStack(alignment: .top, spacing: dp(10)) {
                     VStack(alignment: .leading, spacing: dp(4)) {
                         HStack(spacing: dp(8)) {
-                            Text(item.title).font(OCLook.rowTitle.weight(.medium)).foregroundStyle(Color.hqLabel)
+                            Text(item.title).font(OCLook.rowTitle.weight(.medium)).foregroundStyle(Color.inkBotLabel)
                                 .multilineTextAlignment(.leading)
                             OCChip(item.kind.lowercased())
                         }
                         if !facts.characters.isEmpty {
-                            Text(facts).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            Text(facts).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         }
                         Text(place)
-                            .font(Font.hqSystem(.caption, design: .monospaced))
-                            .foregroundStyle(Color.hqLabel3)
+                            .font(Font.inkBotSystem(.caption, design: .monospaced))
+                            .foregroundStyle(Color.inkBotLabel3)
                             .multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 0)
@@ -488,7 +488,7 @@ struct OpenClawWikiTabSections: View {
 
             if open {
                 if let snippet = item.snippet, !snippet.isEmpty {
-                    Text(snippet).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text(snippet).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !item.claims.isEmpty { bullets(String(localized: "Claims"), mark: "•", lines: Array(item.claims.prefix(6))) }
@@ -587,15 +587,15 @@ struct OpenClawWikiTabSections: View {
                 HStack(alignment: .top, spacing: dp(10)) {
                     VStack(alignment: .leading, spacing: dp(4)) {
                         HStack(spacing: dp(8)) {
-                            Text(item.title).font(OCLook.rowTitle.weight(.medium)).foregroundStyle(Color.hqLabel)
+                            Text(item.title).font(OCLook.rowTitle.weight(.medium)).foregroundStyle(Color.inkBotLabel)
                                 .multilineTextAlignment(.leading)
                             OCChip(risk.text, tone: risk.tone)
                         }
                         Text("\(OCMemoryText.count(total, String(localized: "message"), String(localized: "messages"))) · \(item.userMessages.formatted()) user · \(item.assistantMessages.formatted()) assistant")
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                         if !item.summary.isEmpty {
-                            Text(item.summary).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            Text(item.summary).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                                 .multilineTextAlignment(.leading)
                                 .lineLimit(open ? nil : 2)
                         }
@@ -613,13 +613,13 @@ struct OpenClawWikiTabSections: View {
                 bullets(String(localized: "Corrections or revisions"), mark: "↺", lines: corrections.isEmpty ? [String(localized: "None found.")] : corrections)
                 if item.firstUserLine != nil || item.lastUserLine != nil {
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text("Import details").font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+                        Text("Import details").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                         if let first = item.firstUserLine {
-                            Text("Started with: “\(first)”").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel)
+                            Text("Started with: “\(first)”").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if let last = item.lastUserLine {
-                            Text("Ended on: “\(last)”").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel)
+                            Text("Ended on: “\(last)”").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -660,7 +660,7 @@ struct OpenClawWikiTabSections: View {
 
         OCMemorySection(String(localized: "Wiki search results"), count: model.wikiSearchHits.isEmpty ? nil : model.wikiSearchHits.count) {
             if model.searchingWiki && model.wikiSearchHits.isEmpty {
-                HQDelayedProgressView(label: String(localized: "Searching the wiki…"))
+                InkBotDelayedProgressView(label: String(localized: "Searching the wiki…"))
             } else if model.wikiSearchHits.isEmpty, let query = model.lastWikiSearch {
                 OCEmpty(String(localized: "No wiki results for “\(query)”"), message: String(localized: "Try a different term or corpus."), systemImage: "magnifyingglass") {
                     Button("Clear search") {
@@ -706,22 +706,22 @@ struct OpenClawWikiTabSections: View {
     private func wikiHitRow(_ hit: OpenClawMemoryWikiModel.WikiSearchHit) -> some View {
         VStack(alignment: .leading, spacing: dp(4)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                Text(hit.title).font(OCLook.rowTitle.weight(.medium)).foregroundStyle(Color.hqLabel)
+                Text(hit.title).font(OCLook.rowTitle.weight(.medium)).foregroundStyle(Color.inkBotLabel)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 Text("\(hit.corpus) · \(hit.kind)")
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             if !hit.snippet.isEmpty {
                 Text(OCMemoryText.tinted(hit.snippet, query: model.lastWikiSearch ?? model.wikiQuery))
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .multilineTextAlignment(.leading)
                     .lineLimit(3)
             }
             if let provenance = hit.provenanceLabel {
-                Text(provenance).font(Font.hq(.caption)).foregroundStyle(OCColor.accentText)
+                Text(provenance).font(Font.inkBot(.caption)).foregroundStyle(OCColor.accentText)
             }
         }
         .ocMemoryRowRoom()
@@ -739,8 +739,8 @@ struct OpenClawWikiTabSections: View {
                     OCRow(String(localized: "Vault exists"), value: status.vaultExists ? String(localized: "Yes") : String(localized: "No"))
                     if let path = status.vaultPath {
                         Text(path)
-                            .font(Font.hqSystem(.caption, design: .monospaced))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBotSystem(.caption, design: .monospaced))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .textSelection(.enabled)
                             .ocMemoryRowRoom()
                     }
@@ -816,10 +816,10 @@ struct OpenClawWikiTabSections: View {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 OCChip(issue.severity.lowercased(), tone: issue.severity.lowercased() == "error" ? .bad : .warn)
                 Text(place)
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
-            Text(issue.message).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel)
+            Text(issue.message).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .ocMemoryRowRoom()
@@ -839,8 +839,8 @@ struct OpenClawWikiPageSheet: View {
                         VStack(alignment: .leading, spacing: dp(10)) {
                             VStack(alignment: .leading, spacing: dp(4)) {
                                 Text(doc.path)
-                                    .font(Font.hqSystem(.caption, design: .monospaced))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .textSelection(.enabled)
                                 OCHint([
                                     doc.kind?.capitalized,
@@ -892,8 +892,8 @@ struct OpenClawMemoryFilePreviewBody: View {
         VStack(alignment: .leading, spacing: dp(8)) {
             if let sub = preview.subtitle {
                 Text(sub)
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .textSelection(.enabled)
             }
             OCMemoryLineList(lines: preview.lines, firstNumber: preview.startLineNumber, highlight: preview.highlightRange)

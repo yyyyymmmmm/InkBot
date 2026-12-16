@@ -15,7 +15,7 @@ final class MacSettingsNavigationController: UINavigationController {
     private let isSidebar: Bool
     private var paneDelegate: MacSettingsPaneDelegate?
 
-    init(solidSurface: UIColor = HQPalette.groupedPage, isSidebar: Bool = false, onClose: (() -> Void)? = nil) {
+    init(solidSurface: UIColor = InkBotPalette.groupedPage, isSidebar: Bool = false, onClose: (() -> Void)? = nil) {
         self.solidSurface = solidSurface
         self.isSidebar = isSidebar
         super.init(nibName: nil, bundle: nil)
@@ -33,7 +33,7 @@ final class MacSettingsNavigationController: UINavigationController {
     }
 
     required init?(coder aDecoder: NSCoder) {
-        self.solidSurface = HQPalette.groupedPage
+        self.solidSurface = InkBotPalette.groupedPage
         self.isSidebar = false
         super.init(coder: aDecoder)
     }
@@ -75,7 +75,7 @@ final class MacSettingsNavigationController: UINavigationController {
         appearance.configureWithOpaqueBackground()
         appearance.backgroundColor = solidSurface
         appearance.shadowColor = hairline
-        appearance.titleTextAttributes = ThemeChrome.titleAttributes(MacType.pageTitle).merging([.foregroundColor: HQPalette.label]) { _, new in new }
+        appearance.titleTextAttributes = ThemeChrome.titleAttributes(MacType.pageTitle).merging([.foregroundColor: InkBotPalette.label]) { _, new in new }
 
         navigationBar.scrollEdgeAppearance = appearance
         navigationBar.compactScrollEdgeAppearance = appearance
@@ -117,27 +117,14 @@ private final class MacSettingsPaneDelegate: NSObject, UINavigationControllerDel
     private func installCloseButton(on page: UIViewController) {
         let existing = page.navigationItem.rightBarButtonItems ?? []
         if existing.contains(where: { $0.accessibilityIdentifier == Self.closeID }) { return }
-        // [portal] In Portal Settings closes as every other Mac sheet does there, on the desktop's primary button
-        // (`MacCloseItem.drawsPrimary`), not a word in the accent.
-        if MacCloseItem.drawsPrimary(semibold: true) {
-            let closeAction = onClose
-            let item = MacCloseItem(word: String(localized: "Done"), semibold: true, action: UIAction { _ in closeAction?() })
-            item.accessibilityIdentifier = Self.closeID
-            item.accessibilityLabel = "Close Settings"
-            item.customView?.accessibilityIdentifier = Self.closeID
-            item.customView?.accessibilityLabel = String(localized: "Close Settings")
-            (item.customView as? UIButton)?.toolTip = String(localized: "Close Settings (Esc)")
-            page.navigationItem.rightBarButtonItems = [item] + existing
-            return
-        }
         // [mac-polish-1209] A plain "Done" where a grey ✕ disc stood: Mac sheets close with a word (docs/mac.md,
         // "Controls drawn the Mac way"). Unconfigured, so the Mac draws bare words, no push-button bezel.
         // Custom, not system: a system button took the window's dimmed tint and drew the word mid-grey (112 on 13).
-        let button = UIButton(type: .custom).hqPad()
+        let button = UIButton(type: .custom).inkBotPad()
         button.setTitle(String(localized: "Done"), for: .normal)
         button.titleLabel?.font = MacSidebar.font(MacSidebar.placeSize, weight: .medium)
-        button.setTitleColor(HQPalette.tintText, for: .normal)
-        button.setTitleColor(HQPalette.tintText.withAlphaComponent(0.56), for: .highlighted)
+        button.setTitleColor(InkBotPalette.tintText, for: .normal)
+        button.setTitleColor(InkBotPalette.tintText.withAlphaComponent(0.56), for: .highlighted)
         button.isPointerInteractionEnabled = true
         button.accessibilityIdentifier = Self.closeID
         button.accessibilityLabel = "Close Settings"
@@ -171,11 +158,11 @@ final class MacSettingsState {
 
     var selected: MacSettingsSection = {
         #if DEBUG
-        if let key = UserDefaults.standard.string(forKey: "HQDebugSettingsSection"),
+        if let key = UserDefaults.standard.string(forKey: "InkBotDebugSettingsSection"),
            let asked = MacSettingsSection(storageKey: key) {
             return asked
         }
-        if let raw = UserDefaults.standard.string(forKey: "HQDebugSettingsCategory"),
+        if let raw = UserDefaults.standard.string(forKey: "InkBotDebugSettingsCategory"),
            let cat = SettingsCategory(rawValue: raw) {
             return MacSettingsSection.defaultSection(for: cat)
         }
@@ -214,11 +201,8 @@ final class MacSettingsModalController: UIViewController {
     private var themeToken: NSObjectProtocol?
     private var lastShadowBounds: CGRect = .zero
 
-    /// [portal] In Portal the column is the desktop's window canvas, as its rail is (`ThemeResolver.portalCanvas`,
-    /// measured #0D0D1B / #F2F2F2): the neutral grey below read as another app's panel on the navy sheet.
     static let sidebarSurface = UIColor { @Sendable traits in
         let dark = traits.userInterfaceStyle == .dark
-        if ThemeTable.set(generation: traits[ThemeGenerationTrait.self]).isPortalDesktop { return ThemeResolver.portalCanvas(dark: dark).uiColor }
         return dark ? UIColor(rgb: 0x1E1E20) : UIColor(rgb: 0xF3F3F1)
     }
 
@@ -294,8 +278,8 @@ final class MacSettingsModalController: UIViewController {
     private func restyleChrome() {
         let dark = traitCollection.userInterfaceStyle == .dark
         scrimView.backgroundColor = UIColor(white: 0, alpha: dark ? 0.44 : 0.24)
-        cardView.backgroundColor = HQPalette.groupedPage
-        cardView.layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
+        cardView.backgroundColor = InkBotPalette.groupedPage
+        cardView.layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
         cardView.layer.borderColor = (dark ? UIColor(white: 1, alpha: 0.12) : UIColor(white: 0, alpha: 0.12)).resolvedColor(with: traitCollection).cgColor
         cardShadow.layer.shadowOffset = CGSize(width: 0, height: dark ? 18 : 14)
         cardShadow.layer.shadowRadius = dark ? 44 : 36
@@ -332,7 +316,7 @@ final class MacSettingsModalController: UIViewController {
             cardShadow.layer.shadowPath = UIBezierPath(roundedRect: cardBounds, cornerRadius: 16).cgPath
         }
 
-        let pixel = HQShape.pixel(traitCollection.displayScale)
+        let pixel = InkBotShape.pixel(traitCollection.displayScale)
         let preferredSidebar: CGFloat = 244
         let sidebarWidth = min(preferredSidebar, max(206, (cardBounds.width * 0.28).rounded()))
         let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
@@ -392,7 +376,7 @@ final class MacSettingsController {
         var resultHandler: ((SettingsSearchEntry.Target) -> Void)?
         var closeHandler: (() -> Void)?
 
-        let paneStack = MacSettingsNavigationController(solidSurface: HQPalette.groupedPage, isSidebar: false) {
+        let paneStack = MacSettingsNavigationController(solidSurface: InkBotPalette.groupedPage, isSidebar: false) {
             closeHandler?()
         }
         self.paneStack = paneStack
@@ -404,7 +388,7 @@ final class MacSettingsController {
             onSelect: { selectHandler?($0) },
             onOpenResult: { resultHandler?($0) }
         )
-        let host = UIHostingController(rootView: HQScaledRoot(sidebarView))
+        let host = UIHostingController(rootView: InkBotScaledRoot(sidebarView))
         host.title = nil
         host.navigationItem.largeTitleDisplayMode = .never
         host.view.isOpaque = false
@@ -822,22 +806,20 @@ private struct MacSettingsSidebarView: View {
 
     private static var selectionFill: Color { Color(uiColor: MacSelection.accent) }
     private static var selectionRadius: CGFloat { MacSelection.radius }
-    private static var titleFont: UIFont { HQFont.displayTitle(HQFont.portalDisplayPanel) ?? MacSidebar.font(22, weight: .bold) }
+    private static var titleFont: UIFont { MacSidebar.font(22, weight: .bold) }
 
     private var isSearching: Bool { !model.query.trimmingCharacters(in: .whitespaces).isEmpty }
 
-    private var subtitleInk: Color { Color.hqLabel.opacity(scheme == .dark ? 0.72 : 0.66) }
+    private var subtitleInk: Color { Color.inkBotLabel.opacity(scheme == .dark ? 0.72 : 0.66) }
     private var rowMinHeight: CGFloat { max(MacSidebar.openRowHeight, (38 * MacSidebar.chrome).rounded()) }
 
     var body: some View {
         let _ = Theme.touch()
         VStack(alignment: .leading, spacing: 0) {
             Text("Settings")
-                // [portal] A panel's heading is a display title on the desktop: Oswald at the 32 px its "Chats" panel
-                // heading measures, tracked -1 px (`HQFont.portalDisplayPanel`; desktop-measurements.txt:39).
                 .font(Font(Self.titleFont))
                 .tracking(ThemeChrome.titleAttributes(Self.titleFont)[.kern] as? CGFloat ?? 0)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .padding(.horizontal, MacSidebar.inset + dp(2))
                 .padding(.top, dp(20))
                 .padding(.bottom, dp(10))
@@ -868,15 +850,15 @@ private struct MacSettingsSidebarView: View {
         HStack(spacing: dp(8)) {
             Image(systemName: "magnifyingglass")
                 .font(Font(MacSidebar.font(16, weight: .medium)))
-                .foregroundStyle(Color.hqLabel.opacity(scheme == .dark ? 0.76 : 0.66))
+                .foregroundStyle(Color.inkBotLabel.opacity(scheme == .dark ? 0.76 : 0.66))
             TextField(
                 "",
                 text: $model.query,
-                prompt: Text("Search Settings").foregroundStyle(Color.hqLabel.opacity(scheme == .dark ? 0.60 : 0.54))
+                prompt: Text("Search Settings").foregroundStyle(Color.inkBotLabel.opacity(scheme == .dark ? 0.60 : 0.54))
             )
                 .textFieldStyle(.plain)
                 .font(Font(MacSidebar.font(MacSidebar.scheme.search)))
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .frame(maxWidth: .infinity)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
@@ -900,7 +882,7 @@ private struct MacSettingsSidebarView: View {
                 Button { model.query = "" } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(Font(MacSidebar.font(16)))
-                        .foregroundStyle(Color.hqLabel.opacity(scheme == .dark ? 0.72 : 0.62))
+                        .foregroundStyle(Color.inkBotLabel.opacity(scheme == .dark ? 0.72 : 0.62))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear Search")
@@ -909,21 +891,10 @@ private struct MacSettingsSidebarView: View {
         .padding(.horizontal, dp(12))
         .frame(minHeight: (36 * MacSidebar.chrome).rounded())
         .background {
-            // [portal] The desktop's search field is a square-cornered input, not a capsule: the field fill inside
-            // its field line on the 3 pt control corner (portal-controls.css:262-266; desktop-05a).
-            if ThemeTable.portalOwnShape {
-                RoundedRectangle(cornerRadius: DesktopRows.controlRadius, style: .continuous).fill(Color(uiColor: HQPalette.searchFill))
-            } else {
-                Capsule().fill(Color.hqLabel.opacity(scheme == .dark ? 0.10 : 0.065))
-            }
+            Capsule().fill(Color.inkBotLabel.opacity(scheme == .dark ? 0.10 : 0.065))
         }
         .overlay {
-            if ThemeTable.portalOwnShape {
-                RoundedRectangle(cornerRadius: DesktopRows.controlRadius, style: .continuous)
-                    .strokeBorder(Color(uiColor: HQPalette.fieldStroke), lineWidth: HQShape.hairline)
-            } else {
-                Capsule().strokeBorder(Color.hqLabel.opacity(scheme == .dark ? 0.16 : 0.12), lineWidth: HQShape.hairline)
-            }
+            Capsule().strokeBorder(Color.inkBotLabel.opacity(scheme == .dark ? 0.16 : 0.12), lineWidth: InkBotShape.hairline)
         }
     }
 
@@ -936,16 +907,16 @@ private struct MacSettingsSidebarView: View {
         let dotSide = (8 * MacSidebar.chrome).rounded()
         let cardShape = RoundedRectangle(cornerRadius: dp(10), style: .continuous)
         let cardFill: Color = on
-            ? Color.hqTint.opacity(scheme == .dark ? 0.22 : 0.13)
+            ? Color.inkBotTint.opacity(scheme == .dark ? 0.22 : 0.13)
             : (scheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.92))
         let cardBorder: Color = on
-            ? Color.hqTint.opacity(scheme == .dark ? 0.42 : 0.30)
+            ? Color.inkBotTint.opacity(scheme == .dark ? 0.42 : 0.30)
             : (scheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
         return Button { onSelect(.gateway) } label: {
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(model.gatewayName.isEmpty ? "Gateway" : model.gatewayNameForWrapping)
                     .font(Font(MacSidebar.font(MacSidebar.placeSize, weight: .semibold)))
-                    .foregroundStyle(on ? Color.hqTintText : Color.hqLabel)
+                    .foregroundStyle(on ? Color.inkBotTintText : Color.inkBotLabel)
                 // Only the connection row shares its width with the dot and disclosure.
                 HStack(spacing: dp(6)) {
                     Circle().fill(model.dotColor).frame(width: dotSide, height: dotSide)
@@ -953,7 +924,7 @@ private struct MacSettingsSidebarView: View {
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
                         .font(Font(MacSidebar.font(12, weight: .semibold)))
-                        .foregroundStyle(on ? Color.hqTintText.opacity(0.8) : Color.hqLabel3)
+                        .foregroundStyle(on ? Color.inkBotTintText.opacity(0.8) : Color.inkBotLabel3)
                         .fixedSize()
                 }
                 if !facts.isEmpty {
@@ -967,8 +938,8 @@ private struct MacSettingsSidebarView: View {
             .padding(.horizontal, MacSidebar.iconLeading)
             .padding(.vertical, dp(10))
             .background(cardFill, in: cardShape)
-            .overlay(cardShape.strokeBorder(cardBorder, lineWidth: HQShape.hairline))
-            .hqPointerFill(dp(10), on: !on)
+            .overlay(cardShape.strokeBorder(cardBorder, lineWidth: InkBotShape.hairline))
+            .inkBotPointerFill(dp(10), on: !on)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -993,7 +964,7 @@ private struct MacSettingsSidebarView: View {
             // [mac-polish-1209] The main sidebar's group heading (`MacSidebarHeading`: 11 medium, label 2): at 15.5
             // semibold it outweighed the rows under it.
             Text(group.title)
-                .font(Font(MacSidebar.headingFont))   // [portal] the desktop's section label in Portal
+                .font(Font(MacSidebar.headingFont))
                 .foregroundStyle(Color(uiColor: MacSidebar.headingInk))
                 .padding(.horizontal, MacSidebar.iconLeading)
                 .padding(.top, dp(16))
@@ -1018,7 +989,7 @@ private struct MacSettingsSidebarView: View {
                 Text(title)
                     // [mac-polish-1209] Regular at rest, medium when chosen (was medium/semibold): one step, as the main sidebar.
                     .font(Font(MacSidebar.font(MacSidebar.placeSize, weight: on ? .medium : .regular)))
-                    .foregroundStyle(on && !Theme.isDesktop ? Color.hqTintText : Color(uiColor: MacSidebar.nameInk(marked: on)))   // [portal] the rail's ink
+                    .foregroundStyle(on && !Theme.isDesktop ? Color.inkBotTintText : Color(uiColor: MacSidebar.nameInk(marked: on)))
                     .lineLimit(1)
                     .minimumScaleFactor(0.88)
                     .truncationMode(.tail)
@@ -1026,10 +997,10 @@ private struct MacSettingsSidebarView: View {
                 if let capIssue {
                     Text(capIssue.text)
                         .font(Font(MacSidebar.font(14.5, weight: .semibold)))
-                        .foregroundStyle(Color.hqRed)
+                        .foregroundStyle(Color.inkBotRed)
                         .padding(.horizontal, dp(8))
                         .padding(.vertical, dp(2))
-                        .background(Color.hqRed.opacity(0.18), in: Capsule())
+                        .background(Color.inkBotRed.opacity(0.18), in: Capsule())
                 } else if item == .capabilities, PluginUpdateReminder.shared.hubValue != nil {
                     CountBadgeView(count: PluginUpdateReminder.shared.count)
                 }
@@ -1037,7 +1008,7 @@ private struct MacSettingsSidebarView: View {
             .padding(.horizontal, MacSidebar.iconLeading)
             .frame(minHeight: rowMinHeight)
             .modifier(MacSettingsRowMark(on: on, fill: Self.selectionFill, radius: Self.selectionRadius))
-            .hqPointerFill(Self.selectionRadius, on: !on)
+            .inkBotPointerFill(Self.selectionRadius, on: !on)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1049,7 +1020,7 @@ private struct MacSettingsSidebarView: View {
         Image(systemName: SettingsRowLabel.outline(symbol, dark: scheme == .dark))
             .symbolRenderingMode(.monochrome)
             .font(Font(MacSidebar.font(MacSidebar.scheme.icon, weight: .regular)))
-            .foregroundStyle(selected ? Color.hqLabel : Color.hqLabel.opacity(scheme == .dark ? 0.80 : 0.72))
+            .foregroundStyle(selected ? Color.inkBotLabel : Color.inkBotLabel.opacity(scheme == .dark ? 0.80 : 0.72))
             .frame(width: MacSidebar.iconColumn, height: MacSidebar.iconColumn)
     }
 
@@ -1062,10 +1033,10 @@ private struct MacSettingsSidebarView: View {
             VStack(spacing: dp(8)) {
                 Image(systemName: "magnifyingglass")
                     .font(Font(MacSidebar.font(22)))
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                 Text("No Matching Settings")
                     .font(Font(MacSidebar.font(MacSidebar.scheme.search, weight: .medium)))
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             .frame(maxWidth: .infinity)
             .padding(.top, dp(32))
@@ -1080,18 +1051,18 @@ private struct MacSettingsSidebarView: View {
                         if !result.context.isEmpty {
                             Text(result.context)
                                 .font(Font(MacSidebar.font(MacSidebar.scheme.heading, weight: .medium)))
-                                .foregroundStyle(Color.hqLabel2)
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(1)
                         }
                         Text(result.label)
                             .font(Font(MacSidebar.font(MacSidebar.placeSize, weight: .regular)))
-                            .foregroundStyle(Color.hqLabel)
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, MacSidebar.iconLeading)
                     .padding(.vertical, dp(8))
-                    .hqPointerFill(Self.selectionRadius)
+                    .inkBotPointerFill(Self.selectionRadius)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1115,10 +1086,10 @@ private struct MacSettingsRowMark: ViewModifier {
             if Theme.isDesktop {
                 content
                     .background(dark ? Color.white.opacity(0.12) : Color.white, in: shape)
-                    .overlay(shape.strokeBorder(dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: HQShape.hairline))
+                    .overlay(shape.strokeBorder(dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: InkBotShape.hairline))
             } else {
                 content
-                    .background(Color.hqTint.opacity(dark ? 0.22 : 0.13), in: shape)
+                    .background(Color.inkBotTint.opacity(dark ? 0.22 : 0.13), in: shape)
             }
         } else {
             content.background(Color.clear, in: shape)

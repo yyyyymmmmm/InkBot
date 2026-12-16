@@ -241,7 +241,7 @@ final class ComposioModel {
     private func fail(_ title: String, _ message: String) {
         Haptics.play(.error)
         setupNotice = Notice(title: title, message: message, isError: true)
-        HQAnnounce.say("\(title). \(message)")
+        InkBotAnnounce.say("\(title). \(message)")
     }
 
     // MARK: Home (§10.5)
@@ -447,7 +447,7 @@ final class ComposioModel {
             if failed > 0 {
                 Haptics.play(.warning)
                 botsNotice = Notice(title: failed == 1 ? "1 Bot Not Updated Yet" : "\(failed) Bots Not Updated Yet",
-                                    message: String(localized: "HQ tries them again the next time it opens. Each one says why below."), isError: false)
+                                    message: String(localized: "InkBot tries them again the next time it opens. Each one says why below."), isError: false)
             } else {
                 Haptics.play(.success)
             }
@@ -490,7 +490,7 @@ final class ComposioModel {
         if let reason {
             Haptics.play(.warning)
             setupNotice = Notice(title: String(localized: "Removed From This \(DeviceWord.name) Only"),
-                                 message: String(localized: "HQ couldn’t update every bot (\(reason)). If Capabilities › Connectors still lists “composio” on a bot, remove it there."),
+                                 message: String(localized: "InkBot couldn’t update every bot (\(reason)). If Capabilities › Connectors still lists “composio” on a bot, remove it there."),
                                  isError: false)
             AppLog.note("connect", "composio remove partial after \(AppLog.ms(since: start)) ms: \(reason)")
         } else {

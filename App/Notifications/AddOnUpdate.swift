@@ -1,13 +1,13 @@
 // [addon-progress] Owner 2026-11-04, on a test gateway: Update did nothing they could see for 30 seconds or more, then
 // the main bot's chat opened with a restart request; after the restart the row still said an update was there, and a
 // second tap gave the tap's buzz and nothing else. The app read every bot's add-ons and installed bot by bot with
-// nothing on screen; the newest add-on out (0.9.31) was older than the build asked for (0.9.32), so no restart could
+// nothing on screen; the newest add-on out (0.1.0) was older than the build asked for (0.1.0), so no restart could
 // finish the job; and a tap while a check ran, or when Hermes didn't answer, ended without a word.
 // Now an update shows one sheet from the tap on. Its steps tick off as they finish (Check Hermes; Install, naming the
 // bot and the count; Restart Hermes, naming the bot that does it; Check it's on), and it ends in words: on, up to date,
 // not out yet, couldn't reach Hermes, or Hermes hasn't restarted yet. It may be closed at any point: the update goes on,
 // Settings' row says "Updating…", and a tap there (or on any Update button) brings the sheet back.
-// [browser-update] Owner 2026-11-05: the browser add-on (hermes-hq-browser) updates "in the exact same like user
+// [browser-update] Owner 2026-11-05: the browser add-on (inkbot-browser) updates "in the exact same like user
 // experience", where "they can watch it actually update". The same sheet takes it alone or with the notification
 // add-on (one install pass, one restart): its steps and endings name the add-on, or both, and "Check it's on" reads the
 // browser add-on's /health too (BrowserAddOn.isOn).
@@ -16,7 +16,7 @@
 // asked in its chat, as before, or "I'll Restart Hermes Myself". Then no chat opens: the sheet ends on "Restart Hermes to
 // Finish", and the app watches (for a day, not 15 minutes) and finishes once Hermes is back. "Ask <bot> Instead" hands
 // that one restart to the bot after all.
-// [plugin-updates] Owner 2026-11-11: a plugin with an update "shows just like an update for the HQ plugin". The same
+// [plugin-updates] Owner 2026-11-11: a plugin with an update "shows just like an update for the InkBot plugin". The same
 // sheet runs it (PluginUpdateFlow, App/Capabilities/PluginUpdates.swift): the same steps, the same restart choice, and
 // words that name the plugin (`pluginRun`, `plugins`).
 
@@ -231,7 +231,7 @@ import UIKit
 
     /// [addon-whats-new] Reads what the update brings while the sheet asks: the versions Hermes has (the affected bots'
     /// add-on lists) and each add-on's newer releases from GitHub, merged with built-in curated release notes so every
-    /// HQ add-on update clearly explains what is changing even offline or when rate-limited.
+    /// InkBot add-on update clearly explains what is changing even offline or when rate-limited.
     func loadChanges(store: CapabilitiesStore?, bots: [Bot] = [], browserInstalled: String? = nil) {
         changesGeneration &+= 1
         let generation = changesGeneration
@@ -335,8 +335,8 @@ import UIKit
         }
     }
 
-    /// [plugin-updates] Loads live + built-in release notes for an HQ plugin updated through `PluginUpdateFlow`
-    /// (e.g. `hermes-hq-proactive` or any future `hermes-hq-*` plugin), replacing raw commit SHAs with real versions.
+    /// [plugin-updates] Loads live + built-in release notes for an InkBot plugin updated through `PluginUpdateFlow`
+    /// (e.g. `inkbot-proactive` or any future `inkbot-*` plugin), replacing raw commit SHAs with real versions.
     func loadPluginChanges(for plugin: String, from: String?, targetVersion: String?, description: String? = nil) {
         let generation = changesGeneration
         Task { @MainActor [weak self] in
@@ -496,9 +496,9 @@ import UIKit
 
     // MARK: Words
 
-    nonisolated static let pushName = String(localized: "HQ Add-on")
-    nonisolated static let browserName = String(localized: "Browser Add-on")
-    /// "0.9.33 → 0.9.40", "New · 0.9.40" (not there yet), "0.9.33 → newest" (GitHub didn't answer).
+    nonisolated static var pushName: String { InkBotPluginNames.title(PushPolicy.pluginName) ?? "Mobile Link" }
+    nonisolated static var browserName: String { InkBotPluginNames.title("inkbot-browser") ?? "Browser" }
+    /// "0.1.0 → 0.1.0", "New · 0.1.0" (not there yet), "0.1.0 → newest" (GitHub didn't answer).
     nonisolated static func versions(from: String?, to: String?, setUp: Bool) -> String? {
         switch (from, to) {
         // [plugin-update-run] A newer build under the same version number ("2.0.1 → 2.0.1" said nothing).
@@ -593,7 +593,7 @@ import UIKit
         String(localized: "\(AppIdentity.current.displayName) runs Browser Use Cloud through its small browser add\u{2011}on in Hermes, which isn’t on \(HostWord.phrase) yet.")
     }
     /// [browser-update] Hermes restarted, but the browser add-on isn't on at the version this build needs.
-    nonisolated static let browserStillOff = String(localized: "Browser Add-on Is Still Off")
+    nonisolated static let browserStillOff = String(localized: "Browser Is Still Off")
     nonisolated static func browserStillOffReason(_ health: JSONValue?, bot: String) -> String {
         let version = health.map(BrowserAddOn.version) ?? ""
         let got: String
@@ -619,7 +619,7 @@ import UIKit
         if pluginRun { return plugins.count > 1 ? String(localized: "Updating Plugins…") : String(localized: "Updating Plugin…") }   // [plugin-updates]
         return switch addOns {
         case .push: Self.rowTitle
-        case .browser: String(localized: "Updating Browser Add-on…")
+        case .browser: String(localized: "Updating Browser…")
         case .both: String(localized: "Updating Add-ons…")
         }
     }
@@ -638,7 +638,7 @@ import UIKit
         case .idle, .checking: return String(localized: "Checking Hermes…")
         case .asking:
             if pluginRun { return PluginUpdateWords.asking(plugins) }   // [plugin-updates]
-            if addOns == .browser { return String(localized: "Update the Browser Add-on?") }   // [browser-update]
+            if addOns == .browser { return String(localized: "Update Browser?") }   // [browser-update]
             return setUp ? (both ? String(localized: "Set Up the Add-ons?") : String(localized: "Set Up the Add-on?")) : (both ? String(localized: "Update the Add-ons?") : String(localized: "Update the Add-on?"))
         case .working:
             switch steps.first(where: { $0.state == .active })?.id {
@@ -660,11 +660,11 @@ import UIKit
         case .on(let version):
             switch addOns {   // [browser-update]
             case .push: version.map { "Add-on \($0) Is On" } ?? (setUp ? "Add-on Set Up" : "Add-on Updated")
-            case .browser: version.map { "Browser Add-on \($0) Is On" } ?? "Browser Add-on Updated"
+            case .browser: version.map { "Browser \($0) Is On" } ?? "Browser Updated"
             case .both: String(localized: "Both Add-ons Are On")
             }
         case .upToDate: addOns == .push ? "Add-on Is Up to Date" : "Add-ons Are Up to Date"
-        case .notOut(_, let want, let browser): browser ? String(localized: "Browser Add-on \(want) Isn’t Out Yet") : String(localized: "Add-on \(want) Isn’t Out Yet")
+        case .notOut(_, let want, let browser): browser ? String(localized: "Browser \(want) Isn’t Out Yet") : String(localized: "Add-on \(want) Isn’t Out Yet")
         case .unreachable: String(localized: "Couldn’t Reach Hermes")
         case .slow: "Hermes Hasn’t Restarted Yet"
         case .yours: "Restart Hermes to Finish"
@@ -755,15 +755,15 @@ import UIKit
     var symbol: (name: String, color: Color)? {
         switch phase {
         case .idle, .checking, .working: return nil
-        case .asking: return ("puzzlepiece.extension", .hqTint)
+        case .asking: return ("puzzlepiece.extension", .inkBotTint)
         case .ended(let end):
             switch end {
             case .on, .upToDate: return ("checkmark.circle.fill", .green)
             case .notOut: return ("clock.badge.exclamationmark", .orange)
             case .slow: return ("hourglass", .orange)
-            case .yours: return ("arrow.clockwise.circle.fill", .hqTint)
+            case .yours: return ("arrow.clockwise.circle.fill", .inkBotTint)
             case .more:   // a tick when something went in; otherwise the plugin's own mark (nothing failed, nothing done)
-                return steps.contains { $0.id == .install && $0.state == .done } ? ("checkmark.circle.fill", .green) : ("puzzlepiece.extension", .hqTint)
+                return steps.contains { $0.id == .install && $0.state == .done } ? ("checkmark.circle.fill", .green) : ("puzzlepiece.extension", .inkBotTint)
             case .unreachable, .failed: return ("exclamationmark.triangle.fill", .orange)
             }
         }
@@ -785,12 +785,12 @@ import UIKit
 
 // MARK: - The sheet
 
-final class AddOnUpdateController: UIHostingController<HQScaledRoot<AddOnUpdateView>> {
+final class AddOnUpdateController: UIHostingController<InkBotScaledRoot<AddOnUpdateView>> {
     private let update: AddOnUpdate
 
     init(update: AddOnUpdate) {
         self.update = update
-        super.init(rootView: HQScaledRoot(AddOnUpdateView(update: update)))
+        super.init(rootView: InkBotScaledRoot(AddOnUpdateView(update: update)))
         if let sheet = sheetPresentationController {
             // Tall enough for every step (half height cut the last one off), and large.
             let fit = UISheetPresentationController.Detent.custom(identifier: .init("addon-update.fit")) { [weak self] context in
@@ -801,9 +801,9 @@ final class AddOnUpdateController: UIHostingController<HQScaledRoot<AddOnUpdateV
                 return min(context.maximumDetentValue, self.measuredHeight() ?? Self.fitHeight(self.update))
             }
             sheet.detents = [fit, .large()]
-            sheet.hqPreferLargeAtAccessibilitySizes()   // [a11y]
+            sheet.inkBotPreferLargeAtAccessibilitySizes()   // [a11y]
             sheet.prefersGrabberVisible = false
-            sheet.hqGlassPage()   // [glass-audit] below full height on Liquid Glass, its words on cards
+            sheet.inkBotGlassPage()   // [glass-audit] below full height on Liquid Glass, its words on cards
         }
         refitOnChange()
     }
@@ -904,7 +904,7 @@ struct AddOnUpdateView: View {
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: dp(4), leading: dp(20), bottom: dp(4), trailing: dp(20)))
-                .hqDesktopBareRow()
+                .inkBotDesktopBareRow()
                 if update.showsChanges {
                     ForEach(Array(update.changes.enumerated()), id: \.element.id) { index, item in
                         AddOnChangesSection(item: item, setUp: update.setUp, isFirst: index == 0)
@@ -917,13 +917,13 @@ struct AddOnUpdateView: View {
                         if update.phase == .working { elapsed }
                         else if update.phase == .asking { centeredNote(AddOnUpdate.takesAboutAMinute) }
                     }
-                    .hqSheetRows()
-                    .hqUpdateSheetRowFit()
+                    .inkBotSheetRows()
+                    .inkBotUpdateSheetRowFit()
                 }
             }
-            .hqUpdateSheetFit()
-            .hqUpdateSheetClearOfButtons()   // [Mac UI check 2026-11-13]
-            .hqGroupedPage()
+            .inkBotUpdateSheetFit()
+            .inkBotUpdateSheetClearOfButtons()   // [Mac UI check 2026-11-13]
+            .inkBotGroupedPage()
             // [addon-sheet-button] Owner 2026-11-06: a long "what's new" pushed Update below the fold (and a List row
             // off screen isn't even there to tap). The action sits under the list, always in view; the list scrolls.
             .safeAreaInset(edge: .bottom, spacing: 0) {   // not safeAreaBar: its soft edge ate the sheet's taps
@@ -933,9 +933,9 @@ struct AddOnUpdateView: View {
                              : update.setUp ? (update.both ? String(localized: "Set Up Add-ons") : String(localized: "Set Up Add-on")) : (update.both ? String(localized: "Update Add-ons") : String(localized: "Update Add-on")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { SheetCloseToolbar(word: closeWord, id: "addon-update.close") { update.close() } }   // [mac] Mac polish #123
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: update.phase)
+            .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: update.phase)
         }
-        .hqGlassSheetPage()
+        .inkBotGlassSheetPage()
         .accessibilityIdentifier("addon-update")
     }
 
@@ -955,7 +955,7 @@ struct AddOnUpdateView: View {
                     Image(systemName: symbol.name)
                         .font(.system(size: symbolSize))   // a11y-font-ok: a symbol sized with Dynamic Type (@ScaledMetric)
                         .foregroundStyle(symbol.color)
-                        .transition(.hqMotion(.scale.combined(with: .opacity)))
+                        .transition(.inkBotMotion(.scale.combined(with: .opacity)))
                 } else {
                     ProgressView().controlSize(.large)
                 }
@@ -963,15 +963,15 @@ struct AddOnUpdateView: View {
             .frame(height: symbolSize + 4)
             .accessibilityHidden(true)
             Text(update.headline)
-                .font(Font.hq(.title2, weight: .hqBold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title2, weight: .inkBotBold))
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("addon-update.headline")
             if let line = update.line {
                 Text(line)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color(uiColor: HQPalette.glassInk2))   // [glass-audit] strong ink on the glass
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))   // [glass-audit] strong ink on the glass
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: DeviceWord.isMac ? dp(440) : nil)   // [mac] a reading width, not the sheet's whole width
@@ -989,9 +989,9 @@ struct AddOnUpdateView: View {
         let started = update.steps.first?.started ?? Date()
         return TimelineView(.periodic(from: .now, by: 1)) { context in
             Text("\(CloudCopy.elapsed(max(0, Int(context.date.timeIntervalSince(started))))) so far")
-                .font(Font.hq(.footnote))
+                .font(Font.inkBot(.footnote))
                 .monospacedDigit()
-                .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                 .frame(maxWidth: .infinity, alignment: .center)
         }
         .accessibilityHidden(true)
@@ -999,8 +999,8 @@ struct AddOnUpdateView: View {
 
     private func centeredNote(_ words: String) -> some View {
         Text(words)
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
             .frame(maxWidth: .infinity, alignment: .center)
     }
 
@@ -1033,7 +1033,7 @@ struct AddOnUpdateView: View {
             // wide capsule on one and a word-wide pill on the other.
             Text(title).frame(minWidth: DeviceWord.isMac ? dp(200) : nil).frame(maxWidth: GlassSheetKit.designed ? .infinity : nil)
         }
-        .hqProminentButtonStyle()
+        .inkBotProminentButtonStyle()
         .controlSize(.large)
         .keyboardShortcut(DeviceWord.isMac ? .defaultAction : nil)   // [Mac AAA 2026-11-16] Return presses it on the Mac
         .accessibilityIdentifier(id)
@@ -1048,8 +1048,8 @@ struct AddOnUpdateView: View {
     private var restartChooser: some View {
         Toggle(isOn: Binding(get: { update.byHand }, set: { update.chooseRestart(byHand: $0) })) {
             Text(AddOnUpdate.byHandToggle)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
         .accessibilityIdentifier("addon-update.restart-choice")
@@ -1069,7 +1069,7 @@ struct AddOnUpdateView: View {
 struct UpdateSheetButtonBar<Buttons: View>: View {
     var shown: Bool
     @ViewBuilder var buttons: Buttons
-    @Environment(\.hqGlassSheet) private var glass
+    @Environment(\.inkBotGlassSheet) private var glass
 
     /// The fade's height above the buttons ([sheet-fit] taller on a phone in the look).
     private static var fade: CGFloat { UpdateSheetFit.fade }
@@ -1083,7 +1083,7 @@ struct UpdateSheetButtonBar<Buttons: View>: View {
             // strip is frosted instead, which sits on the glass and on a solid sheet alike; the Desktop Look and the
             // Mac keep the page colour their sheets are drawn in.
             let frosted = !glass && !Theme.isDesktop && !DeviceWord.isMac
-            let page = glass || frosted ? Color.clear : Color.hqGroupedPage
+            let page = glass || frosted ? Color.clear : Color.inkBotGroupedPage
             buttons
                 .frame(maxWidth: .infinity)
                 .background {
@@ -1157,12 +1157,12 @@ extension UpdateSheetFit {
 extension View {
     /// [Mac UI check 2026-11-13] On the Mac the list ends a fade's height above the pinned buttons, so its last line
     /// (What's New, a step) clears the fade when scrolled to the end instead of resting half under it.
-    @ViewBuilder func hqUpdateSheetClearOfButtons() -> some View {
+    @ViewBuilder func inkBotUpdateSheetClearOfButtons() -> some View {
         if DeviceWord.isMac { contentMargins(.bottom, UpdateSheetFit.fade, for: .scrollContent) } else { self }
     }
 
-    /// On the List, before `hqGroupedPage` (so its section spacing gives way to this one).
-    @ViewBuilder func hqUpdateSheetFit() -> some View {
+    /// On the List, before `inkBotGroupedPage` (so its section spacing gives way to this one).
+    @ViewBuilder func inkBotUpdateSheetFit() -> some View {
         if UpdateSheetFit.on {
             environment(\.defaultMinListRowHeight, 36)
                 .listSectionSpacing(10)
@@ -1173,12 +1173,12 @@ extension View {
     }
 
     /// On each Section of the sheet's cards.
-    @ViewBuilder func hqUpdateSheetRowFit() -> some View {
+    @ViewBuilder func inkBotUpdateSheetRowFit() -> some View {
         if UpdateSheetFit.on { listRowInsets(.vertical, 8) } else { self }
     }
 }
 
-/// [addon-whats-new] One add-on in the update: its name and versions ("0.9.33 → 0.9.40"), then a line per newer version
+/// [addon-whats-new] One add-on in the update: its name and versions ("0.1.0 → 0.1.0"), then a line per newer version
 /// (expandable past 3), a loading note while fetching, or a clear fallback summary when no per-version lines exist.
 private struct AddOnChangesSection: View {
     var item: AddOnUpdate.Changing
@@ -1200,23 +1200,23 @@ private struct AddOnChangesSection: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: dp(2)) {
                         Text(item.title)
-                            .font(Font.hq(.body, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.body, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                         if let note = item.note {   // [plugin-updates] which bots get it
                             Text(note)
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Spacer(minLength: 8)
                     if let versions = AddOnUpdate.versions(from: item.from, to: item.to, setUp: setUp) {
                         Text(versions)
-                            .font(Font.hq(.subheadline))
+                            .font(Font.inkBot(.subheadline))
                             .monospacedDigit()
-                            .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                            .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                             .accessibilityIdentifier("addon-update.versions")
@@ -1226,14 +1226,14 @@ private struct AddOnChangesSection: View {
                 }
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(item.title)
-                        .font(Font.hq(.body, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                     if let versions = AddOnUpdate.versions(from: item.from, to: item.to, setUp: setUp) {
                         Text(versions)
-                            .font(Font.hq(.subheadline))
+                            .font(Font.inkBot(.subheadline))
                             .monospacedDigit()
-                            .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                            .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("addon-update.versions")
                     } else if item.loading {
@@ -1241,8 +1241,8 @@ private struct AddOnChangesSection: View {
                     }
                     if let note = item.note {
                         Text(note)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -1253,31 +1253,31 @@ private struct AddOnChangesSection: View {
                 HStack(spacing: dp(8)) {
                     ProgressView().controlSize(.small)
                     Text("Checking what’s new…")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                 }
                 .accessibilityIdentifier("addon-update.loading-changes")
             } else if item.lines.isEmpty, let fallback = item.fallback, !fallback.isEmpty {
                 Text(fallback)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("addon-update.fallback")
             } else {
                 ForEach(shownLines, id: \.version) { change in
                     HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                         Text(change.version)
-                            .font(Font.hq(.caption, weight: .semibold))
+                            .font(Font.inkBot(.caption, weight: .semibold))
                             .monospacedDigit()
-                            .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                            .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                            // [Mac AAA 2026-11-16] Room for "0.9.40": at 44 pt a five-character version ("3.8.0") started its
+                            // [Mac AAA 2026-11-16] Room for "0.1.0": at 44 pt a five-character version ("0.1.0") started its
                             // line 3 pt left of the card above's (one column across the cards).
                             .frame(minWidth: dp(52), alignment: .leading)
                         Text(change.line)
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine)
@@ -1285,22 +1285,22 @@ private struct AddOnChangesSection: View {
                 }
                 if hiddenCount > 0 {
                     Button {
-                        withAnimation(HQMotion.swiftUI(.smooth(duration: HQMotion.move))) { expanded.toggle() }
+                        withAnimation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move))) { expanded.toggle() }
                     } label: {
                         Text(expanded ? String(localized: "Show Fewer") : String(localized: "Show \(hiddenCount) Earlier \(hiddenCount == 1 ? String(localized: "Update") : String(localized: "Updates"))"))
-                            .font(Font.hq(.subheadline, weight: .medium))
-                            .foregroundStyle(Color.hqTint)
+                            .font(Font.inkBot(.subheadline, weight: .medium))
+                            .foregroundStyle(Color.inkBotTint)
                     }
                     .accessibilityIdentifier("addon-update.more-changes")
                 }
             }
         } header: {
             if isFirst {
-                HQSectionLabel { Text(setUp ? String(localized: "What’s Included") : String(localized: "What’s Changing")) }
+                InkBotSectionLabel { Text(setUp ? String(localized: "What’s Included") : String(localized: "What’s Changing")) }
             }
         }
-        .hqSheetRows()
-        .hqUpdateSheetRowFit()
+        .inkBotSheetRows()
+        .inkBotUpdateSheetRowFit()
     }
 }
 
@@ -1322,30 +1322,30 @@ private struct AddOnStepRow: View {
             ZStack {
                 switch step.state {
                 case .done:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green).transition(.hqMotion(.scale.combined(with: .opacity)))
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green).transition(.inkBotMotion(.scale.combined(with: .opacity)))
                 case .active:
                     ProgressView().controlSize(.small)
                 case .skipped:
-                    Image(systemName: "minus.circle").foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "minus.circle").foregroundStyle(Color.inkBotLabel3)
                 case .waiting:
-                    Image(systemName: "circle").foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "circle").foregroundStyle(Color.inkBotLabel3)
                 case .failed:   // Mac polish #48, as Update Hermes marks its failed step
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Color.red)
                 }
             }
-            .font(Font.hq(.title3))
+            .font(Font.inkBot(.title3))
             // [ui-sizing 2026-11-09] As big as the glyph it holds: a fixed 24 pt box let the title3 glyph spill into the
             // step's title at 150 % or a larger text size.
-            .frame(width: max(24, HQFont.preferred(.title3).lineHeight), height: max(24, HQFont.preferred(.title3).lineHeight))
+            .frame(width: max(24, InkBotFont.preferred(.title3).lineHeight), height: max(24, InkBotFont.preferred(.title3).lineHeight))
             .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(step.title)
-                    .font(Font.hq(.body))
-                    .foregroundStyle(step.state == .waiting || step.state == .skipped ? Color.hqLabel2 : Color.hqLabel)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(step.state == .waiting || step.state == .skipped ? Color.inkBotLabel2 : Color.inkBotLabel)
                 if let detail = step.detail, step.state != .done {
                     Text(detail)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .contentTransition(.opacity)
                         .accessibilityIdentifier("addon-update.detail.\(step.id.rawValue)")
                 }
@@ -1354,14 +1354,14 @@ private struct AddOnStepRow: View {
             Spacer(minLength: 8)
             if step.state == .done, let started = step.started, let finished = step.finished {
                 Text(CloudCopy.elapsed(max(0, Int(finished.timeIntervalSince(started)))))
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
         .padding(.vertical, dp(4))
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: step.state)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: step.detail)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: step.state)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move), fades: true), value: step.detail)
         .accessibilityElement(children: .combine)
         .accessibilityValue(spokenState)
         .accessibilityIdentifier("addon-update.step.\(step.id.rawValue)")
@@ -1369,18 +1369,18 @@ private struct AddOnStepRow: View {
 }
 
 #if DEBUG
-// MARK: - Pictures of each state (`-HQDebugAddOnUpdate <state>`, App/Debug/DebugHooks.swift)
+// MARK: - Pictures of each state (`-InkBotDebugAddOnUpdate <state>`, App/Debug/DebugHooks.swift)
 
 extension AddOnUpdate {
     /// Puts the sheet in `state` with made-up times: asking, bots, installing, restarting, verifying, on, notout, slow,
     /// unreachable, uptodate, failed. False for a name it doesn't know. [browser-update] `browser-<state>`: the browser
-    /// add-on's update alone (3.7.0, switched off, to 3.8.0); `both-<state>`: with the notification add-on's.
+    /// add-on's update alone (0.0.9, switched off, to 0.1.0); `both-<state>`: with the notification add-on's.
     func demo(_ state: String, bot: String, model: AppModel?) -> Bool {
         settleAnswer(false)
         self.model = model
         pluginRun = false
         plugins = []
-        // [plugin-updates] `plugin-<state>`: one plugin's update; `plugins-<state>`: three plugins'; `proactive-asking`: Proactivity (Beta) HQ plugin update.
+        // [plugin-updates] `plugin-<state>`: one plugin's update; `plugins-<state>`: three plugins'; `proactive-asking`: Proactivity (Beta) InkBot plugin update.
         if state == "proactive-asking" { return demoProactive(bot: bot) }
         if state.hasPrefix("plugin-") || state.hasPrefix("plugins-") { return demoPlugins(state, bot: bot) }
         // [manual-restart] `yours`: installed, waiting for the owner's restart; `asking-mine`: the question with
@@ -1402,8 +1402,8 @@ extension AddOnUpdate {
         case .browser: why = Self.why(nil, browser: .off)
         case .both: why = Self.why(bots ? .bots(["Finance", "Gym"]) : .outdated, browser: .off)
         }
-        version = kind == .browser ? "3.8.0" : "0.9.32"
-        browserVersion = kind == .push ? nil : "3.8.0"
+        version = kind == .browser ? "0.0.9" : "0.1.0"
+        browserVersion = kind == .push ? nil : "0.0.9"
         steps = [
             Step(id: .check, title: Self.checkTitle, state: .done, started: at(74), finished: at(71)),
             Step(id: .install, title: Self.installTitle(setUp: first, both: both, addOns: kind),
@@ -1421,20 +1421,20 @@ extension AddOnUpdate {
             steps[index].finished = to.map(at)
         }
         watching = false
-        // [addon-whats-new] The update's add-ons, versions and lines, using curated HQ release notes.
-        let pushLines = AddOnChanges.builtInChanges(plugin: PushPolicy.pluginName, after: first ? nil : "0.9.85", limit: first ? 2 : 10)
-        let browserLines = AddOnChanges.builtInChanges(plugin: PushSetupOffer.browserPlugin, after: "3.11.0", limit: 10)
+        // [addon-whats-new] The update's add-ons, versions and lines, using curated InkBot release notes.
+        let pushLines = AddOnChanges.builtInChanges(plugin: PushPolicy.pluginName, after: first ? nil : "0.0.9", limit: first ? 2 : 10)
+        let browserLines = AddOnChanges.builtInChanges(plugin: PushSetupOffer.browserPlugin, after: "0.0.9", limit: 10)
         changes = []
         if kind != .browser {
-            changes.append(Changing(plugin: PushPolicy.pluginName, title: Self.pushName, from: first ? nil : "0.9.85", to: AddOnChanges.newest(pushLines) ?? "0.9.91",
+            changes.append(Changing(plugin: PushPolicy.pluginName, title: Self.pushName, from: first ? nil : "0.0.9", to: AddOnChanges.newest(pushLines) ?? "0.1.0",
                                     lines: pushLines, loading: false,
                                     note: bots ? "For Finance and Gym" : nil,
-                                    fallback: AddOnChanges.fallbackSummary(plugin: PushPolicy.pluginName, from: first ? nil : "0.9.85", to: "0.9.91", setUp: first)))
+                                    fallback: AddOnChanges.fallbackSummary(plugin: PushPolicy.pluginName, from: first ? nil : "0.0.9", to: "0.1.0", setUp: first)))
         }
         if kind != .push {
-            changes.append(Changing(plugin: PushSetupOffer.browserPlugin, title: Self.browserName, from: "3.11.0", to: AddOnChanges.newest(browserLines) ?? "3.13.1",
+            changes.append(Changing(plugin: PushSetupOffer.browserPlugin, title: Self.browserName, from: "0.0.9", to: AddOnChanges.newest(browserLines) ?? "0.1.0",
                                     lines: browserLines, loading: false,
-                                    fallback: AddOnChanges.fallbackSummary(plugin: PushSetupOffer.browserPlugin, from: "3.11.0", to: "3.13.1", setUp: false)))
+                                    fallback: AddOnChanges.fallbackSummary(plugin: PushSetupOffer.browserPlugin, from: "0.0.9", to: "0.1.0", setUp: false)))
         }
         switch state {
         case "asking", "bots", "setup":
@@ -1467,11 +1467,11 @@ extension AddOnUpdate {
         case "notout":
             set(.install, .done, from: 71, to: 30)
             if kind == .push {
-                version = "0.9.31"
-                phase = .ended(.notOut(have: "0.9.31", want: "0.9.32"))
+                version = "0.0.9"
+                phase = .ended(.notOut(have: "0.0.9", want: "0.1.0"))
             } else {
-                browserVersion = "3.7.0"
-                phase = .ended(.notOut(have: "3.7.0", want: BrowserAddOn.wantedVersion, browser: true))
+                browserVersion = "0.0.9"
+                phase = .ended(.notOut(have: "0.0.9", want: BrowserAddOn.wantedVersion, browser: true))
             }
         case "slow":
             set(.install, .done, from: 300, to: 260)
@@ -1496,7 +1496,7 @@ extension AddOnUpdate {
             if kind == .push {
                 phase = .ended(.failed(title: Self.stillNeed(["Gym"]), reason: Self.stillNeedReason(count: 1, bot: bot)))
             } else {
-                let health: JSONValue = .object(["version": .string("3.8.0"), "protocol": .number(3), "installed": .bool(false),
+                let health: JSONValue = .object(["version": .string("0.0.9"), "protocol": .number(3), "installed": .bool(false),
                                                  "drift": .array([.string("browser tools unavailable (ImportError)")])])
                 phase = .ended(.failed(title: Self.browserStillOff, reason: Self.browserStillOffReason(health, bot: bot)))
             }
@@ -1519,7 +1519,7 @@ extension AddOnUpdate {
         var cards = [Changing(plugin: "web-clipper", title: "web-clipper", from: "1.4.2", to: "1.5.0", loading: false,
                               note: several ? "For \(bot) and Finance" : nil)]
         if several {
-            cards.append(Changing(plugin: "field-notes", title: "field-notes", from: "0.8.0", to: "0.9.1", loading: false, note: "For \(bot)"))
+            cards.append(Changing(plugin: "field-notes", title: "field-notes", from: "0.8.0", to: "0.1.0", loading: false, note: "For \(bot)"))
             cards.append(Changing(plugin: "spotify", title: "spotify", from: "2.1.0", to: "9f2c1ab", loading: false, note: "For Gym"))
         }
         let names = cards.map(\.plugin)
@@ -1578,16 +1578,16 @@ extension AddOnUpdate {
         byHand = false
         let now = Date()
         beginPluginsForDemo()
-        let lines = AddOnChanges.builtInChanges(plugin: ProactivityBeta.pluginName, after: "0.2.0-beta.2", limit: 10)
+        let lines = AddOnChanges.builtInChanges(plugin: ProactivePlugin.pluginName, after: "0.0.9", limit: 10)
         let card = Changing(
-            plugin: ProactivityBeta.pluginName,
-            title: AddOnChanges.displayTitle(for: ProactivityBeta.pluginName),
-            from: "0.2.0-beta.2",
-            to: AddOnChanges.newest(lines) ?? "0.4.0-beta.2",
+            plugin: ProactivePlugin.pluginName,
+            title: AddOnChanges.displayTitle(for: ProactivePlugin.pluginName),
+            from: "0.0.9",
+            to: AddOnChanges.newest(lines) ?? "0.1.0",
             lines: lines,
             loading: false,
             note: "For \(bot) and Finance",
-            fallback: AddOnChanges.fallbackSummary(plugin: ProactivityBeta.pluginName, from: "0.2.0-beta.2", to: "0.4.0-beta.2", setUp: false)
+            fallback: AddOnChanges.fallbackSummary(plugin: ProactivePlugin.pluginName, from: "0.0.9", to: "0.1.0", setUp: false)
         )
         let titles = [card.title]
         foundPlugins(titles, why: PluginUpdateWords.why(titles), bot: bot, installNote: nil, cards: [card])

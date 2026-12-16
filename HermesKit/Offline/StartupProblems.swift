@@ -22,9 +22,9 @@ nonisolated struct AccountStorageError: Error, Equatable, Sendable, LocalizedErr
 
 nonisolated enum StartupProblems {
     /// Shown over the launch screen's Try Again, so it points at that button rather than at quitting the app.
-    static let couldNotStart = String(localized: "HQ couldn’t start. \(DeviceWord.Tap) Try Again.")
+    static let couldNotStart = String(localized: "InkBot couldn’t start. \(DeviceWord.Tap) Try Again.")
     /// Also the reason in the gateway switcher's alert and on Settings › Gateway, so "try again" is not a button name.
-    static let storage = String(localized: "HQ couldn’t switch this \(DeviceWord.name)’s saved app data to this account. Your drafts are kept. If \(DeviceWord.name) storage is almost full, free up some space, then try again.")
+    static let storage = String(localized: "InkBot couldn’t switch this \(DeviceWord.name)’s saved app data to this account. Your drafts are kept. If \(DeviceWord.name) storage is almost full, free up some space, then try again.")
 
     /// A storage failure is always shown unless the app is already on screen; any other unexpected error ends startup
     /// only while starting or signing in. A gateway or sign-in failure, or a cancel, is never "stray": their own screens
@@ -98,10 +98,10 @@ nonisolated struct LastGatewayHint: Codable, Equatable, Sendable {
 
 extension AccountStorage {
     /// The check off the main thread (launch, after a sign-in, before a gateway switch). In DEBUG
-    /// `-HQDebugStorageFailure YES` makes it fail, and `-HQDebugStorageFailure switch` only before a gateway switch.
+    /// `-InkBotDebugStorageFailure YES` makes it fail, and `-InkBotDebugStorageFailure switch` only before a gateway switch.
     static func checkOffMain(_ account: GatewayAccount, switching: Bool = false) async throws(AccountStorageError) {
         #if DEBUG
-        let hook = UserDefaults.standard.string(forKey: "HQDebugStorageFailure")
+        let hook = UserDefaults.standard.string(forKey: "InkBotDebugStorageFailure")
         if hook == "YES" || (switching && hook == "switch") { throw AccountStorageError(path: "debug") }
         #endif
         let failure = await Task.detached(priority: .userInitiated) { () -> AccountStorageError? in

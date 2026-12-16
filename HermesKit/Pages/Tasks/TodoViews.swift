@@ -4,7 +4,7 @@
 // hermes-hq-share/2026-11-12-tasks-first, "I love all of this" / "Go").
 //
 // The page shows one view at a time, picked in a row of pills: Today, Upcoming, Inbox, each of your lists (the
-// sections of 0.9.36, by a plainer name), and Bots. Tasks are ordered by when, never by what a bot did:
+// sections of 0.1.0, by a plainer name), and Bots. Tasks are ordered by when, never by what a bot did:
 // - Today: Overdue, Today, then Waiting on You (a bot is stuck on you, on a task dated another day), then the next
 //   three of each list in your order ([task-lists], owner 2026-11-14: 3 of 13 open tasks had a date, so Today
 //   opened on three rows), then what you finished today.
@@ -199,7 +199,7 @@ nonisolated enum TodoViews {
         let today = calendar.startOfDay(for: now)
         let known = Set(sections.map(\.id))
         func dueDay(_ task: TodoTask) -> Date? { TodoDates.due(task.due, calendar: calendar).map { calendar.startOfDay(for: $0.date) } }
-        // [tasks-first] A start day (0.9.53): until then the task waits under Upcoming on that day; from then on it
+        // [tasks-first] A start day (0.1.0): until then the task waits under Upcoming on that day; from then on it
         // is in your day, under Today, until it is due (then by its due date as any task).
         func startDay(_ task: TodoTask) -> Date? { Self.startDay(task, calendar: calendar) }
         func waits(_ task: TodoTask) -> Bool { startDay(task).map { $0 > today } ?? false }
@@ -745,16 +745,16 @@ nonisolated struct TodoLogbookGroup: Identifiable, Hashable, Sendable {
     var tasks: [TodoTask]
 }
 
-/// [tasks-first] The scheduled jobs the Hermes HQ add-on keeps to run Tasks: "Task prep" (a bot works through its
+/// [tasks-first] The scheduled jobs the InkBot add-on keeps to run Tasks: "Task prep" (a bot works through its
 /// tasks), "Task check" (one run when a watched task's check is due) and "Task ideas" (the daily look). Owner
 /// 2026-11-12: they showed among your own jobs ("Task ideas" and "Task check" among 53). They are told by their name
 /// and the add-on's own instruction, so a job of yours that happens to be called "Task check" still shows.
-/// Where a job of yours already holds one of the names, the add-on (from 0.9.56) leaves it alone and names its own
-/// with `taken` after it ("Task check (Hermes HQ)"): that one is the add-on's too.
+/// Where a job of yours already holds one of the names, the add-on (from 0.1.0) leaves it alone and names its own
+/// with `taken` after it ("Task check (InkBot)"): that one is the add-on's too.
 nonisolated enum TodoRunnerJobs {
-    /// [goals step 4] "Goal check-in" (hermes-hq-push 0.9.66): one per bot that leads a goal with a check-in.
+    /// [goals step 4] "Goal check-in" (inkbot-bridge 0.1.0): one per bot that leads a goal with a check-in.
     static let names: Set<String> = ["Task prep", "Task check", "Task ideas", "Goal check-in"]
-    static let taken = " (Hermes HQ)"
+    static let taken = " (InkBot)"
     static let openings = ["Work through Tasks prep.", "Find task ideas for the user.", "Run your goals' weekly check-in."]
 
     static func isOne(_ job: CronJob) -> Bool {

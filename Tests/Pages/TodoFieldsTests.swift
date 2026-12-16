@@ -1,11 +1,11 @@
 // [tasks-first] Step 3 (owner 2026-11-12: "complex enough to handle any task or use case"): what a task manager's
-// task has, kept by hermes-hq-push 0.9.53: a priority, tags, an alert before it's due, a start day, and your own
+// task has, kept by inkbot-bridge 0.1.53: a priority, tags, an alert before it's due, a start day, and your own
 // files and links. How they are read, where a task with a start day shows, how a list sorts by priority, when the
 // phone rings, and what a row says.
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct TodoFieldsTests {
     private static let calendar: Calendar = {

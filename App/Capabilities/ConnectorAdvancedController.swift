@@ -5,9 +5,9 @@
 import SwiftUI
 import UIKit
 
-final class ConnectorAdvancedController: UIHostingController<HQScaledRoot<ConnectorAdvancedView>> {
+final class ConnectorAdvancedController: UIHostingController<InkBotScaledRoot<ConnectorAdvancedView>> {
     init(page: ConnectorPageModel, router: SettingsRouter) {
-        super.init(rootView: HQScaledRoot(ConnectorAdvancedView(page: page, router: router)))
+        super.init(rootView: InkBotScaledRoot(ConnectorAdvancedView(page: page, router: router)))
         title = String(localized: "Advanced")
         navigationItem.largeTitleDisplayMode = .never
     }
@@ -31,12 +31,12 @@ struct ConnectorAdvancedView: View {
                     VStack(alignment: .leading, spacing: dp(8)) { SkeletonLine(); SkeletonLine() }
                 case .shown(let text):
                     ScrollView(.horizontal) {
-                        Text(text).font(Font.hqMono(.footnote)).foregroundStyle(Color.hqLabel).textSelection(.enabled)
+                        Text(text).font(Font.inkBotMono(.footnote)).foregroundStyle(Color.inkBotLabel).textSelection(.enabled)
                             .fixedSize(horizontal: true, vertical: true)
                             .padding(.top, dp(6))
                             .padding(.bottom, configScrolls ? max(dp(6), ScrollBarLane.height) : dp(6))
                     }
-                    .hqSideWheel()
+                    .inkBotSideWheel()
                     .onScrollGeometryChange(for: Bool.self) { $0.contentSize.width > $0.containerSize.width + 0.5 } action: { _, now in
                         configScrolls = now
                     }
@@ -50,18 +50,18 @@ struct ConnectorAdvancedView: View {
                 case .missing:
                     Text("This connector is not in your gateway’s configuration."
                          + (page.server?.plugin.map { " It comes from the \($0) plugin." } ?? ""))
-                        .foregroundStyle(Color.hqLabel2).padding(.vertical, dp(4))
+                        .foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(4))
                         .accessibilityIdentifier("connector-config-missing")
                 case .failed:
                     VStack(alignment: .leading, spacing: dp(8)) {
-                        Text("Couldn’t load the configuration.").foregroundStyle(Color.hqLabel2)
-                        Button("Try Again") { Task { await load() } }.hqBorderedButtonStyle()
+                        Text("Couldn’t load the configuration.").foregroundStyle(Color.inkBotLabel2)
+                        Button("Try Again") { Task { await load() } }.inkBotBorderedButtonStyle()
                     }
                     .padding(.vertical, dp(4))
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Configuration")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text("Read-only on \(DeviceWord.name), with keys, tokens and passwords hidden. Edit this connector’s configuration on \(HostWord.phrase).")
             } }
             Section {
@@ -69,7 +69,7 @@ struct ConnectorAdvancedView: View {
                     router.push(ConnectorLogsController(page: page))
                 } label: {
                     HStack {
-                        Text("Logs").foregroundStyle(Color.hqLabel)
+                        Text("Logs").foregroundStyle(Color.inkBotLabel)
                         Spacer()
                         SettingsChevron()
                     }
@@ -80,10 +80,10 @@ struct ConnectorAdvancedView: View {
             }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
         .task { await load() }
-        .hqMacForm(settings: page.parent.settingsPage)   // [macpass-settings2] the list's column, not the pane's width
+        .inkBotMacForm(settings: page.parent.settingsPage)   // [macpass-settings2] the list's column, not the pane's width
     }
 
     private func load() async {
@@ -205,12 +205,12 @@ final class ConnectorLogsModel {
     var text: String { lines.joined(separator: "\n") }
 }
 
-final class ConnectorLogsController: UIHostingController<HQScaledRoot<ConnectorLogsView>> {
+final class ConnectorLogsController: UIHostingController<InkBotScaledRoot<ConnectorLogsView>> {
     let logs: ConnectorLogsModel
 
     init(page: ConnectorPageModel) {
         logs = ConnectorLogsModel(page: page)
-        super.init(rootView: HQScaledRoot(ConnectorLogsView(logs: logs)))
+        super.init(rootView: InkBotScaledRoot(ConnectorLogsView(logs: logs)))
         title = String(localized: "Logs")
         navigationItem.largeTitleDisplayMode = .never
         let copy = UIBarButtonItem(title: String(localized: "Copy"), primaryAction: UIAction { [weak self] _ in
@@ -236,15 +236,15 @@ struct ConnectorLogsView: View {
         Group {
             switch logs.state {
             case .loading:
-                HQDelayedProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                InkBotDelayedProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .empty:
                 message(String(localized: "No output yet."))
             case .unsupported:
                 message(String(localized: "This gateway doesn’t keep logs for connectors."))
             case .failed:
                 VStack(spacing: dp(12)) {
-                    Text("Couldn’t load the logs.").foregroundStyle(Color.hqLabel2)
-                    Button("Try Again") { logs.retry() }.hqBorderedButtonStyle()
+                    Text("Couldn’t load the logs.").foregroundStyle(Color.inkBotLabel2)
+                    Button("Try Again") { logs.retry() }.inkBotBorderedButtonStyle()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .lines:
@@ -252,11 +252,11 @@ struct ConnectorLogsView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: dp(2)) {
                             ForEach(Array(logs.lines.enumerated()), id: \.offset) { _, line in
-                                Text(line).font(Font.hqMono(.caption)).foregroundStyle(Color.hqLabel).textSelection(.enabled)
+                                Text(line).font(Font.inkBotMono(.caption)).foregroundStyle(Color.inkBotLabel).textSelection(.enabled)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             if logs.stale {
-                                Text("Not updating. Trying again…").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).padding(.top, dp(6))
+                                Text("Not updating. Trying again…").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).padding(.top, dp(6))
                             }
                             Color.clear.frame(height: 1).id("end")
                                 .onAppear { following = true }
@@ -271,9 +271,9 @@ struct ConnectorLogsView: View {
                     .overlay(alignment: .bottom) {
                         if !following {
                             Button("Latest") {
-                                if HQMotion.reduced { proxy.scrollTo("end", anchor: .bottom) } else { withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
+                                if InkBotMotion.reduced { proxy.scrollTo("end", anchor: .bottom) } else { withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
                             }
-                                .hqGlassButtonStyle()
+                                .inkBotGlassButtonStyle()
                                 .padding(.bottom, dp(12))
                                 .accessibilityIdentifier("connector-logs-latest")
                         }
@@ -281,11 +281,11 @@ struct ConnectorLogsView: View {
                 }
             }
         }
-        .background(Color.hqGroupedPage)
+        .background(Color.inkBotGroupedPage)
     }
 
     private func message(_ text: String) -> some View {
-        Text(text).foregroundStyle(Color.hqLabel2).multilineTextAlignment(.center).padding(dp(24))
+        Text(text).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.center).padding(dp(24))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityIdentifier("connector-logs-message")
     }

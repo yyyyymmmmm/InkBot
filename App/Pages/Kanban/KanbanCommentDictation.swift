@@ -211,7 +211,7 @@ final class KanbanCommentDictation {
         if showing != wasShowingRow {
             wasShowingRow = showing
             if showing {
-                HQAnnounce.say(DictationController.spoken(phase: phase, elapsed: elapsed, limit: limit))
+                InkBotAnnounce.say(DictationController.spoken(phase: phase, elapsed: elapsed, limit: limit))
             }
         }
     }
@@ -280,14 +280,14 @@ struct KanbanDictationRowView: View {
             if isEmpty {
                 if heard.listening {
                     Text("Listening…")
-                        .hqItalic(panel ? InspectorLook.textFont : nil)
-                        .foregroundStyle(Color.hqLabel3)
+                        .inkBotItalic(panel ? InspectorLook.textFont : nil)
+                        .foregroundStyle(Color.inkBotLabel3)
                 }
             } else {
                 liveWordsText(firm: parts.firm, fresh: parts.fresh)
             }
         }
-        .font(panel ? Font.inspectorText : Font.hq(.body))
+        .font(panel ? Font.inspectorText : Font.inkBot(.body))
         .lineLimit(4)
         .truncationMode(.head)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -300,15 +300,15 @@ struct KanbanDictationRowView: View {
         var result = AttributedString()
         if !firm.isEmpty {
             var a = AttributedString(firm)
-            a.foregroundColor = Color.hqLabel
+            a.foregroundColor = Color.inkBotLabel
             result.append(a)
         }
         if !fresh.isEmpty {
             var b = AttributedString(firm.isEmpty ? fresh : " " + fresh)
-            b.foregroundColor = Color.hqLabel2
+            b.foregroundColor = Color.inkBotLabel2
             result.append(b)
         }
-        return Text(result).hqItalic(panel ? InspectorLook.textFont : nil)
+        return Text(result).inkBotItalic(panel ? InspectorLook.textFont : nil)
     }
 
     private var cancelButton: some View {
@@ -317,13 +317,13 @@ struct KanbanDictationRowView: View {
             dictation.cancel(why: "cancelled")
         } label: {
             Image(systemName: "xmark")
-                .hqSymbolFont(panel ? 12 : 14, weight: .semibold, cap: 22)
-                .foregroundStyle(Color.hqLabel2)
+                .inkBotSymbolFont(panel ? 12 : 14, weight: .semibold, cap: 22)
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(minWidth: panel ? dp(28) : dp(36), minHeight: panel ? dp(28) : dp(36))
                 .contentShape(Rectangle())
         }
-        .hqPointerFill(Circle())
-        .hqIconLabel(String(localized: "Cancel dictation"))
+        .inkBotPointerFill(Circle())
+        .inkBotIconLabel(String(localized: "Cancel dictation"))
         .accessibilityIdentifier("dictation.cancel")
     }
 
@@ -335,19 +335,19 @@ struct KanbanDictationRowView: View {
                     .frame(width: dp(18), height: dp(18))
             } else {
                 Image(systemName: "mic.fill")
-                    .hqSymbolFont(panel ? 12 : 14, weight: .semibold, cap: 20)
-                    .foregroundStyle(Color.hqTint)
+                    .inkBotSymbolFont(panel ? 12 : 14, weight: .semibold, cap: 20)
+                    .foregroundStyle(Color.inkBotTint)
                     .frame(width: dp(18), height: dp(18))
             }
             Text(titleText)
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1)
             if !transcribing {
                 Text(DictationController.clock(dictation.elapsed))
-                    .font(Font.hq(.subheadline))
+                    .font(Font.inkBot(.subheadline))
                     .monospacedDigit()
-                    .foregroundStyle(countdown ? Color.hqOrange : Color.hqLabel2)
+                    .foregroundStyle(countdown ? Color.inkBotOrange : Color.inkBotLabel2)
                     .lineLimit(1)
                 if !typeSize.isAccessibilitySize {
                     KanbanDictationBars(level: dictation.level)
@@ -361,18 +361,18 @@ struct KanbanDictationRowView: View {
     }
 
     private var doneButton: some View {
-        let shape = HQPill(desktop: Theme.isDesktop)
+        let shape = InkBotPill(desktop: Theme.isDesktop)
         return Button {
             dictation.done()
         } label: {
             Text("Done")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqTint)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotTint)
                 .padding(.horizontal, panel ? dp(8) : dp(10))
                 .frame(minHeight: panel ? dp(28) : dp(36))
                 .contentShape(shape)
         }
-        .hqPointerFill(shape)
+        .inkBotPointerFill(shape)
         .accessibilityIdentifier("dictation.done")
     }
 }
@@ -386,12 +386,12 @@ private struct KanbanDictationBars: View {
             ForEach(Array(DictationBars.weights.enumerated()), id: \.offset) { _, weight in
                 let height = max(3, DictationBars.height * CGFloat(DictationBars.share(weight: weight, level: level)))
                 Capsule()
-                    .fill(Color.hqTint)
+                    .fill(Color.inkBotTint)
                     .frame(width: dp(3), height: height)
             }
         }
         .frame(height: DictationBars.height)
-        .animation(HQMotion.reduced ? nil : .linear(duration: 0.1), value: level)
+        .animation(InkBotMotion.reduced ? nil : .linear(duration: 0.1), value: level)
         .accessibilityHidden(true)
     }
 }
@@ -406,9 +406,9 @@ struct KanbanDictationNoticeView: View {
 
     private var toneColor: Color {
         switch notice.tone {
-        case .warning: .hqOrange
-        case .error: .hqRed
-        case .info: .hqTint
+        case .warning: .inkBotOrange
+        case .error: .inkBotRed
+        case .info: .inkBotTint
         }
     }
 
@@ -434,32 +434,32 @@ struct KanbanDictationNoticeView: View {
                 Image(systemName: symbolName)
                     .foregroundStyle(toneColor)
                 Text(notice.title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityIdentifier("kanban.task.dictation.notice.title")
                 Spacer(minLength: 4)
                 Button {
                     onDismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .hqSymbolFont(12, weight: .semibold, cap: 20)
-                        .foregroundStyle(Color.hqLabel2)
+                        .inkBotSymbolFont(12, weight: .semibold, cap: 20)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .frame(minWidth: dp(28), minHeight: dp(28))
                         .contentShape(Rectangle())
                 }
-                .hqPointerFill(Circle())
-                .hqIconLabel(String(localized: "Close"))
+                .inkBotPointerFill(Circle())
+                .inkBotIconLabel(String(localized: "Close"))
                 .accessibilityIdentifier("kanban.task.dictation.notice.close")
             }
             Text(notice.message)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("kanban.task.dictation.notice.message")
             if let detail = notice.detail, !detail.isEmpty {
                 Text(detail)
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(2)
                     .textSelection(.enabled)
             }
@@ -469,18 +469,18 @@ struct KanbanDictationNoticeView: View {
                         Button(title) {
                             onAction(action)
                         }
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqTint)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotTint)
                         .accessibilityIdentifier("kanban.task.dictation.notice.action")
                     }
                     if showsCopy {
                         Button("Copy Details") {
                             VoiceClipboard.copy(copyText)
                             Haptics.play(.success)
-                            HQToast.copied()   // [toast] the one "Copied"
+                            InkBotToast.copied()   // [toast] the one "Copied"
                         }
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqTint)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotTint)
                         .accessibilityIdentifier("kanban.task.dictation.notice.copy")
                     }
                 }

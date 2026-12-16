@@ -66,7 +66,7 @@ nonisolated struct OpenClawUsageStatusSnapshot: Equatable, Sendable {
         return OpenClawUsageStatusSnapshot(updatedAt: updatedAt, refreshing: refreshing, providers: providers)
     }
 
-    /// Converts OpenClaw `usage.status` provider windows into HQ's native `UsageBlock` structs for Mac Sidebar rendering.
+    /// Converts OpenClaw `usage.status` provider windows into InkBot's native `UsageBlock` structs for Mac Sidebar rendering.
     func toUsageBlocks(now: Date = Date()) -> [UsageBlock] {
         providers.compactMap { prov in
             let gauges: [UsageGauge] = prov.windows.map { w in
@@ -1000,7 +1000,7 @@ struct OpenClawUsagePage: View {
         ScrollViewReader { reader in
             OCPage {
                 OpenClawUsageColumn(model: model, wide: wide) {
-                    if HQMotion.reduced { reader.scrollTo("usage.sessions", anchor: .top) }
+                    if InkBotMotion.reduced { reader.scrollTo("usage.sessions", anchor: .top) }
                     else { withAnimation { reader.scrollTo("usage.sessions", anchor: .top) } }
                 }
             }
@@ -1057,10 +1057,10 @@ private struct OpenClawUsageColumn: View {
                             .padding(.top, dp(8))
                         }
                     } label: {
-                        Text("Usage overview").font(Font.hq(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel).frame(minHeight: dp(44))
+                        Text("Usage overview").font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel).frame(minHeight: dp(44))
                     }
-                    .tint(Color.hqTint)
+                    .tint(Color.inkBotTint)
                     .accessibilityIdentifier("openclaw.usage.details")
                 }
             } else {
@@ -1112,10 +1112,10 @@ private struct OpenClawUsageRangeCard: View {
 
     private var mobileSummary: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
-            Text("Total tokens").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+            Text("Total tokens").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             Text(model.hasTotalTokens ? model.totalTokens.formatted(.number.grouping(.automatic)) : "—")
-                .font(Font.hq(.largeTitle, weight: .semibold).monospacedDigit())
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.largeTitle, weight: .semibold).monospacedDigit())
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1).minimumScaleFactor(0.55)
                 .accessibilityIdentifier("more-usage.tile.tokens")
             OCDivider()
@@ -1124,8 +1124,8 @@ private struct OpenClawUsageRangeCard: View {
             LabeledContent("Sessions", value: model.hasSessionCount ? model.sessionCount.formatted(.number.grouping(.automatic)) : "—")
                 .accessibilityIdentifier("more-usage.tile.sessions")
         }
-        .font(Font.hq(.subheadline).monospacedDigit())
-        .foregroundStyle(Color.hqLabel, Color.hqLabel2)
+        .font(Font.inkBot(.subheadline).monospacedDigit())
+        .foregroundStyle(Color.inkBotLabel, Color.inkBotLabel2)
     }
 
     /// Pin is an everyday button; once pinned it shows the accent's outline.
@@ -1181,15 +1181,15 @@ private struct OpenClawUsageRangeCard: View {
                         .accessibilityIdentifier("openclaw.usage.range")
                 }
                 Button {
-                    if HQMotion.reduced { expanded.toggle() }
-                    else { withAnimation(.easeOut(duration: HQMotion.quick)) { expanded.toggle() } }
+                    if InkBotMotion.reduced { expanded.toggle() }
+                    else { withAnimation(.easeOut(duration: InkBotMotion.quick)) { expanded.toggle() } }
                 } label: {
                     HStack(spacing: dp(8)) {
                         Label("Dates & filters", systemImage: "slider.horizontal.3")
                         Spacer(minLength: 0)
                         Image(systemName: expanded ? "chevron.up" : "chevron.down")
                     }
-                    .font(Font.hq(.subheadline, weight: .medium))
+                    .font(Font.inkBot(.subheadline, weight: .medium))
                     .frame(minHeight: dp(DeviceWord.isMac ? 28 : 44))
                     .contentShape(Rectangle())
                 }
@@ -1242,7 +1242,7 @@ private struct OpenClawUsageRangeCard: View {
                        in: ...Date(), displayedComponents: .date)
                 .labelsHidden()
                 .accessibilityIdentifier("openclaw.usage.start")
-            Text("to").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+            Text("to").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             DatePicker("End date", selection: Binding(get: { model.customEnd }, set: { model.setCustomEnd($0) }),
                        in: ...Date(), displayedComponents: .date)
                 .labelsHidden()
@@ -1377,9 +1377,9 @@ private enum OpenClawUsageTokenType: String, CaseIterable, Identifiable {
     var color: Color {
         switch self {
         case .output: OCColor.accent
-        case .input: Color.hqGreen
-        case .cacheWrite: Color.hqOrange
-        case .cacheRead: Color.hqLabel3
+        case .input: Color.inkBotGreen
+        case .cacheWrite: Color.inkBotOrange
+        case .cacheRead: Color.inkBotLabel3
         }
     }
 
@@ -1417,7 +1417,7 @@ private struct OpenClawUsageDailyCard: View {
                         .accessibilityIdentifier("openclaw.usage.value")
                 }
             } content: {
-                if let span { Text(span).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2) }
+                if let span { Text(span).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2) }
             }
             if !model.hasDailyCost && !model.hasDailyTokens {
                 OCEmpty(model.loading ? String(localized: "Loading usage…") : "No usage for these dates and filters.", systemImage: "chart.bar")
@@ -1431,12 +1431,12 @@ private struct OpenClawUsageDailyCard: View {
                 if let day = model.filterDay, let row = model.daily.first(where: { $0.date == day }) {
                     OCDivider()
                     LabeledContent("Tokens", value: row.hasTokens ? row.totalTokens.formatted() : "—")
-                        .font(Font.hq(.subheadline, weight: .medium).monospacedDigit())
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .medium).monospacedDigit())
+                        .foregroundStyle(Color.inkBotLabel)
                         .accessibilityIdentifier("openclaw.usage.selected-day")
                     if model.hasDailyCost {
                         LabeledContent("Estimated cost", value: UsageFormat.cost(row.hasCost ? row.cost : nil))
-                            .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                     OCChipFlow {
                         Button { model.filterDay = nil; picked = nil } label: {
@@ -1497,15 +1497,15 @@ private struct OpenClawUsageDailyCard: View {
                         }
                     }
                 }
-                .font(Font.hq(.caption2))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption2))
+                .foregroundStyle(Color.inkBotLabel2)
             }
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 3)) { _ in
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-                    .font(Font.hq(.caption2))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption2))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
         .environment(\.timeZone, model.reportZone)
@@ -1552,14 +1552,14 @@ private struct OpenClawUsageDailyCard: View {
                     HStack(spacing: dp(6)) {
                         Circle().fill(part.type.color).frame(width: dp(8), height: dp(8)).accessibilityHidden(true)
                         Text("\(part.type.title) \(UsageFormat.compact(part.value))")
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             }
             Text("Total: \(UsageFormat.compact(model.totalTokens))")
-                .font(Font.hq(.footnote, weight: .semibold).monospacedDigit())
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote, weight: .semibold).monospacedDigit())
+                .foregroundStyle(Color.inkBotLabel)
         }
     }
 }
@@ -1575,19 +1575,19 @@ private struct OpenClawUsageQuotas: View {
                 OCCard {
                     HStack(spacing: dp(10)) {
                         ProgressView()
-                        Text("Refreshing provider plan quotas…").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text("Refreshing provider plan quotas…").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             }
             ForEach(model.quotas) { prov in
                 OCCard(spacing: 8) {
                     HStack(spacing: dp(8)) {
-                        Text(prov.displayName).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                        Text(prov.displayName).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                         Spacer(minLength: 0)
                         if let plan = prov.plan { OCChip(plan) }
                     }
                     if let err = prov.error, !err.isEmpty {
-                        Text(err).font(Font.hq(.caption)).foregroundStyle(Color.hqOrange).fixedSize(horizontal: false, vertical: true)
+                        Text(err).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotOrange).fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(prov.windows) { w in
                         window(w)
@@ -1603,14 +1603,14 @@ private struct OpenClawUsageQuotas: View {
         let reset = w.resetAt.map { " · " + String(localized: "Resets \($0.formatted(date: .abbreviated, time: .shortened))") } ?? ""
         return VStack(alignment: .leading, spacing: dp(4)) {
             HStack(spacing: dp(8)) {
-                Text(w.label).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                Text(w.label).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                 Spacer(minLength: 0)
                 Text(left + reset)
-                    .font(Font.hq(.caption).monospacedDigit())
-                    .foregroundStyle(low ? Color.hqRed : Color.hqLabel)
+                    .font(Font.inkBot(.caption).monospacedDigit())
+                    .foregroundStyle(low ? Color.inkBotRed : Color.inkBotLabel)
             }
             ProgressView(value: w.leftFraction)
-                .tint(low ? Color.hqRed : Color.hqTint)
+                .tint(low ? Color.inkBotRed : Color.inkBotTint)
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
@@ -1629,11 +1629,11 @@ private struct OpenClawUsageStartedBy: View {
                 ForEach(rows) { row in
                     VStack(alignment: .leading, spacing: dp(6)) {
                         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                            Text(row.label).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel).lineLimit(1)
+                            Text(row.label).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                             Spacer(minLength: dp(8))
                             Text("\(UsageFormat.compact(row.tokens)) · \(UsageFormat.cost(row.cost)) · \(UsageFormat.sessions(row.sessions))")
-                                .font(Font.hq(.caption).monospacedDigit())
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.caption).monospacedDigit())
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(1)
                         }
                         OpenClawUsageBar(fraction: Double(row.tokens) / Double(top))
@@ -1655,7 +1655,7 @@ private struct OpenClawUsageStartedBy: View {
 /// A thin share bar: how much of the largest row this row is.
 private struct OpenClawUsageBar: View {
     var fraction: Double
-    var color: Color = Color.hqTint
+    var color: Color = Color.inkBotTint
 
     var body: some View {
         GeometryReader { geo in
@@ -1726,32 +1726,32 @@ private struct OpenClawUsageTopCard: View {
         let reported = ranked.reduce(0.0) { $0 + $1.amount(showsCost: showsCost) }
         let total = shareBase.map { max($0, allKnown ? reported : 0) } ?? (ranked.first?.amount(showsCost: showsCost) ?? 0)
         OCCard(spacing: 8) {
-            Text(title).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+            Text(title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
             ForEach(shown) { row in
                 let fraction = total > 0 ? min(1, max(0, row.amount(showsCost: showsCost) / total)) : 0
                 let canShowShare = showsShare && total > 0 && (showsCost ? row.cost != nil : row.hasTokens)
                 VStack(alignment: .leading, spacing: dp(4)) {
                     HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                        Text(row.label).font(Font.hq(showsShare ? .body : .footnote))
-                            .foregroundStyle(Color.hqLabel).lineLimit(showsShare ? 2 : 1).truncationMode(.middle)
+                        Text(row.label).font(Font.inkBot(showsShare ? .body : .footnote))
+                            .foregroundStyle(Color.inkBotLabel).lineLimit(showsShare ? 2 : 1).truncationMode(.middle)
                         Spacer(minLength: dp(8))
                         if canShowShare {
                             Text(fraction.formatted(.percent.precision(.fractionLength(0...1))))
-                                .font(Font.hq(.subheadline, weight: .medium).monospacedDigit())
-                                .foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.subheadline, weight: .medium).monospacedDigit())
+                                .foregroundStyle(Color.inkBotLabel)
                         } else if !showsShare {
-                            Text(value(row)).font(Font.hq(.caption).monospacedDigit()).foregroundStyle(Color.hqLabel2)
+                            Text(value(row)).font(Font.inkBot(.caption).monospacedDigit()).foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                     if showsShare {
                         Text([row.hasTokens ? UsageFormat.compact(row.tokens) + " Token" : nil,
                               row.cost.map { UsageFormat.cost($0) }].compactMap { $0 }.joined(separator: " · "))
-                            .font(Font.hq(.footnote).monospacedDigit()).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote).monospacedDigit()).foregroundStyle(Color.inkBotLabel2)
                     }
                     if canShowShare {
-                        ProgressView(value: fraction).tint(Color.hqTint).accessibilityHidden(true)
+                        ProgressView(value: fraction).tint(Color.inkBotTint).accessibilityHidden(true)
                     } else if !showsShare {
-                        OpenClawUsageBar(fraction: fraction, color: counts && title.contains("Error") ? Color.hqRed : Color.hqTint)
+                        OpenClawUsageBar(fraction: fraction, color: counts && title.contains("Error") ? Color.inkBotRed : Color.inkBotTint)
                     }
                 }
                 .padding(.vertical, showsShare ? dp(6) : 0)
@@ -1803,14 +1803,14 @@ private struct OpenClawUsageActivityCard: View {
         if activity.hours.contains(where: { $0 > 0 }) {
             if activity.errorHours.contains(where: { $0 > 0 }) {
                 OCCard(spacing: 8) {
-                    Text("Peak Error Hours").font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
-                    hourStrip(activity.errorHours, color: Color.hqRed, unit: "errors")
+                    Text("Peak Error Hours").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                    hourStrip(activity.errorHours, color: Color.inkBotRed, unit: "errors")
                 }
             }
             OCCard(spacing: 10) {
-                Text("Activity by Time").font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                Text("Activity by Time").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 weekdays(activity.weekdays)
-                hourStrip(activity.hours, color: Color.hqTint, unit: "tokens")
+                hourStrip(activity.hours, color: Color.inkBotTint, unit: "tokens")
                 OCHint(String(localized: "Grouped by each session’s last activity in \(model.utc ? "UTC" : "local time")."))
             }
         }
@@ -1822,9 +1822,9 @@ private struct OpenClawUsageActivityCard: View {
             ForEach(Array(values.enumerated()), id: \.offset) { index, value in
                 VStack(spacing: dp(4)) {
                     RoundedRectangle(cornerRadius: dp(4), style: .continuous)
-                        .fill(Color.hqTint.opacity(value > 0 ? 0.9 : 0.15))
+                        .fill(Color.inkBotTint.opacity(value > 0 ? 0.9 : 0.15))
                         .frame(height: max(dp(3), dp(56) * CGFloat(value) / CGFloat(top)))
-                    Text(dayNames[index]).font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2)
+                    Text(dayNames[index]).font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .frame(maxWidth: .infinity, alignment: .bottom)
                 .accessibilityElement(children: .ignore)
@@ -1853,8 +1853,8 @@ private struct OpenClawUsageActivityCard: View {
                 Spacer()
                 Text("23:00")
             }
-            .font(Font.hq(.caption2))
-            .foregroundStyle(Color.hqLabel3)
+            .font(Font.inkBot(.caption2))
+            .foregroundStyle(Color.inkBotLabel3)
             .accessibilityHidden(true)
         }
     }
@@ -1943,8 +1943,8 @@ private struct OpenClawUsageSessionRowView: View {
                 model.togglePin(session.key)
             } label: {
                 Image(systemName: pinned ? "pin.fill" : "pin")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(pinned ? OCColor.accentText : Color.hqLabel3)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(pinned ? OCColor.accentText : Color.inkBotLabel3)
                     .frame(width: dp(32), height: dp(32))
                     .contentShape(Rectangle())
             }
@@ -1967,14 +1967,14 @@ private struct OpenClawUsageSessionRowView: View {
     private var label: some View {
         HStack(spacing: dp(10)) {
             Text(String((session.agentId ?? session.label).prefix(1)).uppercased())
-                .font(Font.hq(.caption, weight: .semibold))
+                .font(Font.inkBot(.caption, weight: .semibold))
                 .foregroundStyle(OCColor.accentText)
                 .frame(width: dp(28), height: dp(28))
                 .background(OCColor.accent.opacity(0.18), in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(session.label).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel).lineLimit(1)
-                Text(detail).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                Text(session.label).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel).lineLimit(1)
+                Text(detail).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if session.errorCount > 0 {
@@ -1982,9 +1982,9 @@ private struct OpenClawUsageSessionRowView: View {
             }
             VStack(alignment: .trailing, spacing: dp(2)) {
                 Text(session.computing ? "Calculating…" : UsageFormat.compact(session.tokens))
-                    .font(Font.hq(.footnote).monospacedDigit()).foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote).monospacedDigit()).foregroundStyle(Color.inkBotLabel)
                 if let cost = session.cost {
-                    Text(UsageFormat.cost(cost)).font(Font.hq(.caption2).monospacedDigit()).foregroundStyle(Color.hqLabel2)
+                    Text(UsageFormat.cost(cost)).font(Font.inkBot(.caption2).monospacedDigit()).foregroundStyle(Color.inkBotLabel2)
                 }
             }
         }
@@ -2053,7 +2053,7 @@ private struct OpenClawSessionUsageDrilldownSheet: View {
                         OCCard {
                             Chart(points) { pt in
                                 BarMark(x: .value(String(localized: "Turn"), pt.index), y: .value(String(localized: "Tokens"), pt.tokens))
-                                    .foregroundStyle(Color.hqTint)
+                                    .foregroundStyle(Color.inkBotTint)
                             }
                             .frame(height: dp(170))
                             .accessibilityLabel("Tokens per turn")
@@ -2093,16 +2093,16 @@ private struct OpenClawSessionUsageDrilldownSheet: View {
     private func logRow(_ log: LogEntry) -> some View {
         VStack(alignment: .leading, spacing: dp(4)) {
             HStack(spacing: dp(8)) {
-                Text(log.role.capitalized).font(Font.hq(.caption, weight: .semibold)).foregroundStyle(OCColor.accentText)
+                Text(log.role.capitalized).font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(OCColor.accentText)
                 Spacer(minLength: 0)
                 if let t = log.tokens {
-                    Text("\(UsageFormat.compact(t)) tok").font(Font.hq(.caption2).monospacedDigit()).foregroundStyle(Color.hqLabel2)
+                    Text("\(UsageFormat.compact(t)) tok").font(Font.inkBot(.caption2).monospacedDigit()).foregroundStyle(Color.inkBotLabel2)
                 }
                 if let c = log.cost {
-                    Text(UsageFormat.cost(c)).font(Font.hq(.caption2).monospacedDigit()).foregroundStyle(Color.hqLabel2)
+                    Text(UsageFormat.cost(c)).font(Font.inkBot(.caption2).monospacedDigit()).foregroundStyle(Color.inkBotLabel2)
                 }
             }
-            Text(log.content).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel).lineLimit(4)
+            Text(log.content).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel).lineLimit(4)
         }
         .padding(.horizontal, dp(16))
         .padding(.vertical, dp(10))

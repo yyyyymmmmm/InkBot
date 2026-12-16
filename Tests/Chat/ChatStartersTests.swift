@@ -1,6 +1,6 @@
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct ChatStartersTests {
     private func find(_ id: String, in root: UIView) -> UIView? {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Browser add-on update", .serialized) struct BrowserAddOnUpdateTests {
     private static func health(_ object: [String: Any]) throws -> JSONValue {
@@ -8,8 +8,8 @@ import Testing
     }
 
     @Test func readFromHealth() throws {
-        let old = try Self.health(["installed": true, "protocol": 3, "version": "3.7.0"])
-        let drift = try Self.health(["installed": false, "protocol": 3, "version": "3.7.0", "drift": ["browser tools unavailable"]])
+        let old = try Self.health(["installed": true, "protocol": 3, "version": "0.1.0"])
+        let drift = try Self.health(["installed": false, "protocol": 3, "version": "0.1.0", "drift": ["browser tools unavailable"]])
         let current = try Self.health(["installed": true, "protocol": 3, "version": BrowserAddOn.wantedVersion])
         #expect(BrowserAddOn.need(old) == .outdated)
         #expect(BrowserAddOn.need(drift) == .off)
@@ -27,7 +27,7 @@ import Testing
         #expect(!reminder.badged && reminder.title == nil)
         reminder.reportBrowser(account: "A", need: .off)
         #expect(reminder.badged && reminder.title == "Add-on Update Available" && reminder.spoken == "Add-on update available")
-        #expect(reminder.footer == "Hermes’s browser add-on switched itself off after Hermes updated, so you can’t watch a bot’s browser. Add-on 3.13.1 turns it back on.")
+        #expect(reminder.footer == "Hermes’s browser add-on switched itself off after Hermes updated, so you can’t watch a bot’s browser. Add-on 0.1.1 turns it back on.")
         reminder.reportBrowser(account: "A", need: .outdated)
         #expect(reminder.footer == "Hermes’s browser add-on is out of date, so watching a bot’s browser may not work.")
 
@@ -70,10 +70,10 @@ import Testing
         update.found(setUp: false, why: AddOnUpdate.why(nil, browser: .off), bot: "Hermes", both: false, browserOnly: true)
         #expect(update.addOns == .browser && !update.both)
         #expect(update.steps.map(\.title) == ["Check Hermes", "Install the browser update", "Restart Hermes", "Check it’s on"])
-        #expect(AddOnUpdate.why(nil, browser: .off) == "The browser add-on in Hermes switched itself off after Hermes updated, so you can’t watch a bot’s browser. Add-on 3.13.1 turns it back on.")
+        #expect(AddOnUpdate.why(nil, browser: .off) == "The browser add-on in Hermes switched itself off after Hermes updated, so you can’t watch a bot’s browser. Add-on 0.1.1 turns it back on.")
         #expect(AddOnUpdate.why(nil, browser: .outdated).hasSuffix("This version of the app needs a newer one, or watching may not work."))
         #expect(AddOnUpdate.why(nil, browser: .off).count <= 160 && AddOnUpdate.why(nil, browser: .outdated).count <= 160)
-        #expect(update.rowLabel == "Updating Browser Add-on…")
+        #expect(update.rowLabel == "Updating Browser…")
 
         update.work()
         update.step(.install, .active, detail: AddOnUpdate.installing(AddOnUpdate.browserCopy("Hermes"), 1, of: 1))
@@ -83,18 +83,18 @@ import Testing
         update.complete([.restart])
         update.step(.verify, .active, detail: AddOnUpdate.browserCheck)
         #expect(update.headline == "Almost Done…")
-        update.installed(browser: "3.10.0")
+        update.installed(browser: "0.1.0")
         update.end(.on(version: update.browserVersion))
-        #expect(update.headline == "Browser Add-on 3.10.0 Is On")
+        #expect(update.headline == "Browser 0.1.0 Is On")
         #expect(update.line == "Hermes has the browser add-on \(AppIdentity.current.displayName) needs, so you can watch your bots’ browsers.")
 
         // Not out yet, and still off after the restart.
-        #expect(AddOnUpdate.headline(.notOut(have: "3.7.0", want: "3.10.0", browser: true), setUp: false, addOns: .browser) == "Browser Add-on 3.10.0 Isn’t Out Yet")
-        #expect(AddOnUpdate.line(.notOut(have: "3.7.0", want: "3.10.0", browser: true), bot: "Hermes", addOns: .browser).contains("needs browser add-on 3.10.0, but the newest one out is 3.7.0"))
-        let drifted = try Self.health(["installed": false, "protocol": 3, "version": "3.10.0", "drift": ["tools moved"]])
+        #expect(AddOnUpdate.headline(.notOut(have: "0.1.0", want: "0.1.0", browser: true), setUp: false, addOns: .browser) == "Browser Add-on 0.1.0 Isn’t Out Yet")
+        #expect(AddOnUpdate.line(.notOut(have: "0.1.0", want: "0.1.0", browser: true), bot: "Hermes", addOns: .browser).contains("needs browser add-on 0.1.0, but the newest one out is 0.1.0"))
+        let drifted = try Self.health(["installed": false, "protocol": 3, "version": "0.1.0", "drift": ["tools moved"]])
         #expect(AddOnUpdate.browserStillOffReason(drifted, bot: "Hermes") == "Hermes restarted, but the browser add-on says: tools moved. Try again, or ask Hermes in its chat.")
-        let old = try Self.health(["installed": true, "protocol": 3, "version": "3.7.0"])
-        #expect(AddOnUpdate.browserStillOffReason(old, bot: "Hermes") == "Hermes restarted, but its browser add-on is still 3.7.0. Try again, or ask Hermes in its chat.")
+        let old = try Self.health(["installed": true, "protocol": 3, "version": "0.1.0"])
+        #expect(AddOnUpdate.browserStillOffReason(old, bot: "Hermes") == "Hermes restarted, but its browser add-on is still 0.1.0. Try again, or ask Hermes in its chat.")
         #expect(AddOnUpdate.browserStillOffReason(nil, bot: "Hermes").hasPrefix("Hermes restarted, but its browser add-on didn’t come up."))
     }
 
@@ -118,12 +118,12 @@ import Testing
         update.step(.install, .active, detail: AddOnUpdate.installing(AddOnUpdate.browserCopy("Hermes"), count, of: count))
         #expect(update.rowStatus == "Install both updates: Hermes’s browser add-on · 4 of 4")
 
-        update.installed(version: "0.9.40")
-        update.installed(browser: "3.10.0")
+        update.installed(version: "0.1.40")
+        update.installed(browser: "0.1.0")
         update.complete([.install, .restart, .verify])
         update.end(.on(version: update.version))
         #expect(update.headline == "Both Add-ons Are On")
-        #expect(update.line == "Hermes has notification add-on 0.9.40 and browser add-on 3.10.0, and every bot has its own copy.")
+        #expect(update.line == "Hermes has notification add-on 0.1.40 and browser add-on 0.1.0, and every bot has its own copy.")
         #expect(AddOnUpdate.headline(.upToDate, setUp: false, addOns: .both) == "Add-ons Are Up to Date")
         #expect(AddOnUpdate.line(.upToDate, bot: "Hermes", addOns: .both).hasPrefix("Hermes and every bot have the add-ons"))
 
@@ -144,7 +144,7 @@ import Testing
         update.found(setUp: false, why: "", bot: "Hermes", both: false)
         #expect(update.addOns == .push && update.rowLabel == AddOnUpdate.rowTitle && update.rowLabel == "Updating Add-on…")
         #expect(update.steps.map(\.title) == ["Check Hermes", "Install the update", "Restart Hermes", "Check it’s on"])
-        #expect(AddOnUpdate.headline(.on(version: "0.9.32"), setUp: false) == "Add-on 0.9.32 Is On")
+        #expect(AddOnUpdate.headline(.on(version: "0.1.32"), setUp: false) == "Add-on 0.1.32 Is On")
         #expect(AddOnUpdate.headline(.upToDate, setUp: false) == "Add-on Is Up to Date")
         #expect(AddOnUpdate.line(.on(version: nil), bot: "Hermes") == "Hermes has the newest add-on for \(AppIdentity.current.displayName), and every bot has its own copy.")
         #expect(AddOnUpdate.installTitle(setUp: true, both: true) == "Install the add-ons")

@@ -1,4 +1,4 @@
-// How long this process has been alive, from the kernel's record of when it started (`-HQLaunchTime` prints it as the
+// How long this process has been alive, from the kernel's record of when it started (`-InkBotLaunchTime` prints it as the
 // app's first line of code runs: the cost of everything linked into the app, docs/spec/3x-intents.md A5).
 
 import Darwin

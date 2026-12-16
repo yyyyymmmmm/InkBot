@@ -4,8 +4,8 @@
 # activation keys, the App Group and exactly one Keychain group (the app's own), its privacy manifest, and, in a
 # Release build, no trace of the DEBUG-only debug.json hook.
 #
-#   scripts/check-share-target.sh build/dd/Build/Products/Debug-iphonesimulator/HermesHQNative.app
-#   scripts/check-share-target.sh path/to/HermesHQ.xcarchive/Products/Applications/HermesHQNative.app
+#   scripts/check-share-target.sh build/dd/Build/Products/Debug-iphonesimulator/InkBot.app
+#   scripts/check-share-target.sh path/to/InkBot.xcarchive/Products/Applications/InkBot.app
 #
 # Reads only. A simulator build keeps its entitlements beside the build (…-Simulated.xcent); a signed build is asked
 # through codesign.
@@ -16,7 +16,7 @@ python3 - "$APP" <<'PY'
 import os, plistlib, re, subprocess, sys
 
 app = os.path.abspath(sys.argv[1])
-appex = os.path.join(app, 'PlugIns', 'HermesHQShare.appex')
+appex = os.path.join(app, 'PlugIns', 'InkBotShare.appex')
 problems = []
 
 
@@ -31,16 +31,16 @@ def plist(path):
 
 
 if not os.path.isdir(appex):
-    print('check-share-target: FAILED\n  no PlugIns/HermesHQShare.appex in ' + app)
+    print('check-share-target: FAILED\n  no PlugIns/InkBotShare.appex in ' + app)
     sys.exit(1)
 host, share = plist(os.path.join(app, 'Info.plist')), plist(os.path.join(appex, 'Info.plist'))
-need(host.get('CFBundleIdentifier') == 'com.charlesmcdowell.dispatch', f"app bundle id is {host.get('CFBundleIdentifier')}")
-need(share.get('CFBundleIdentifier') == 'com.charlesmcdowell.dispatch.share', f"extension bundle id is {share.get('CFBundleIdentifier')}")
+need(host.get('CFBundleIdentifier') == 'com.inkbot.app', f"app bundle id is {host.get('CFBundleIdentifier')}")
+need(share.get('CFBundleIdentifier') == 'com.inkbot.app.share', f"extension bundle id is {share.get('CFBundleIdentifier')}")
 for key in ('CFBundleVersion', 'CFBundleShortVersionString'):
     need(share.get(key) == host.get(key), f"{key}: extension {share.get(key)} != app {host.get(key)}")
 need(share.get('CFBundleDisplayName') == host.get('CFBundleDisplayName') == 'InkBot', f"display name is {share.get('CFBundleDisplayName')!r}")
 need(share.get('CFBundlePackageType') == 'XPC!', 'not an extension package')
-for key in ('HQAppGroup', 'HQKeychainService'):
+for key in ('InkBotAppGroup', 'InkBotKeychainService'):
     need(share.get(key) and share.get(key) == host.get(key), f"{key}: extension {share.get(key)!r} != app {host.get(key)!r}")
 extension = share.get('NSExtension') or {}
 need(extension.get('NSExtensionPointIdentifier') == 'com.apple.share-services', 'not a share-services extension')
@@ -52,7 +52,7 @@ wanted = {'NSExtensionActivationSupportsText': True, 'NSExtensionActivationSuppo
           'NSExtensionActivationSupportsFileWithMaxCount': 10}
 need(rule == wanted, f'activation rule is {rule!r}')
 need(os.path.isfile(os.path.join(appex, 'PrivacyInfo.xcprivacy')), 'no PrivacyInfo.xcprivacy in the extension')
-binary = os.path.join(appex, share.get('CFBundleExecutable') or 'HermesHQShare')
+binary = os.path.join(appex, share.get('CFBundleExecutable') or 'InkBotShare')
 need(os.path.isfile(binary), 'no executable in the extension')
 text = ' '.join(str(share.get(key) or '') for key in ('CFBundleDisplayName', 'NSLocalNetworkUsageDescription'))
 need('dispatch' not in text.lower(), 'a visible string says "Dispatch"')
@@ -79,23 +79,23 @@ def entitlements(bundle, name):
     return found, 'none'
 
 
-share_rights, kind = entitlements(appex, 'HermesHQShare')
+share_rights, kind = entitlements(appex, 'InkBotShare')
 groups = share_rights.get('com.apple.security.application-groups') or []
 keychain = share_rights.get('keychain-access-groups') or []
 need(kind != 'none', 'the extension has no readable entitlements')
-need(groups == ['group.com.charlesmcdowell.dispatch'], f'App Groups are {groups!r}')
-need(len(keychain) == 1 and re.fullmatch(r'[A-Z0-9]{10}\.com\.charlesmcdowell\.dispatch', keychain[0] if keychain else ''),
+need(groups == ['group.com.inkbot.app'], f'App Groups are {groups!r}')
+need(len(keychain) == 1 and re.fullmatch(r'[A-Z0-9]{10}\.com\.inkbot\.app\.share', keychain[0] if keychain else ''),
      f'Keychain groups are {keychain!r}')
 identifier = share_rights.get('application-identifier') or ''
 if keychain and identifier:
-    need(identifier == keychain[0] + '.share', f'application-identifier {identifier!r} is not the Keychain group plus .share')
-host_rights, host_kind = entitlements(app, 'HermesHQNative')
+    need(identifier == keychain[0], f'application-identifier {identifier!r} is not the share Keychain group')
+host_rights, host_kind = entitlements(app, 'InkBot')
 if host_kind != 'none':
-    need('group.com.charlesmcdowell.dispatch' in (host_rights.get('com.apple.security.application-groups') or []),
+    need('group.com.inkbot.app' in (host_rights.get('com.apple.security.application-groups') or []),
          'the app is not in the App Group')
     if keychain and host_rights.get('application-identifier'):
-        need(host_rights['application-identifier'] == keychain[0],
-             f"the extension's Keychain group is not the app's identifier ({host_rights['application-identifier']})")
+        need(host_rights['application-identifier'] + '.share' == keychain[0],
+             f"the extension's Keychain group is not the app's identifier plus .share ({host_rights['application-identifier']})")
 
 release = '/Debug-' not in app
 if os.path.isfile(binary):

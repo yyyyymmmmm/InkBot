@@ -66,7 +66,7 @@ class ScreenTestCase: XCTestCase {
         var args = arguments + ["-dispatch.notifications.asked", "YES"]
         var env = ["HQN_UI_SCREEN": "1"]
         if reset {
-            args += ["-HQDebugResetAccounts", "YES"]
+            args += ["-InkBotDebugResetAccounts", "YES"]
             env["HQN_SIGNIN_URL"] = account.url
             env["HQN_SIGNIN_USERNAME"] = account.username
             env["HQN_SIGNIN_PASSWORD"] = account.password
@@ -890,7 +890,7 @@ final class ScreenEndToEndTests: ScreenTestCase {
         takeOver()
         pause(0.5)
         app.terminate()
-        launch(reset: false, arguments: ["-HQScreenHoldAge", "90000"])
+        launch(reset: false, arguments: ["-InkBotScreenHoldAge", "90000"])
         openScreen()
         waitLive()
         pause(1)
@@ -975,10 +975,10 @@ final class ScreenEndToEndTests: ScreenTestCase {
         shot("screen-control-setup")
         ctl(["health": ["tcc_screen": false]])
         check.tap()
-        XCTAssertTrue(waitUntil(timeout: 8) { self.text("screen.setup.message") == "Allow Screen Recording for Hermes HQ Screen on the Mac." }, text("screen.setup.message"))
+        XCTAssertTrue(waitUntil(timeout: 8) { self.text("screen.setup.message") == "Allow Screen Recording for InkBot Screen on the Mac." }, text("screen.setup.message"))
         ctl(["health": ["tcc_screen": true, "control": true, "tcc_events": false]])
         check.tap()
-        XCTAssertTrue(waitUntil(timeout: 8) { self.text("screen.setup.message") == "Allow Accessibility for Hermes HQ Screen on the Mac to use control." }, text("screen.setup.message"))
+        XCTAssertTrue(waitUntil(timeout: 8) { self.text("screen.setup.message") == "Allow Accessibility for InkBot Screen on the Mac to use control." }, text("screen.setup.message"))
         ctl(["health": ["tcc_events": true]])
         check.tap()
         XCTAssertTrue(waitUntil(timeout: 8) {
@@ -1190,12 +1190,12 @@ final class ScreenEndToEndTests: ScreenTestCase {
         let seen = ledger()
         let attached = (seen["attach"] as? [[String: Any]]) ?? []
         XCTAssertEqual(attached.count, 1)
-        XCTAssertEqual(attached.first?["name"] as? String, "hermes-hq-screen-setup.zip")
+        XCTAssertEqual(attached.first?["name"] as? String, "inkbot-screen-setup.zip")
         XCTAssertEqual(int(attached.first?["bytes"]), 550_200)
         XCTAssertEqual(attached.first?["sha256"] as? String, "71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09")
         let prompt = ((seen["prompts"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
         XCTAssertTrue(prompt.hasPrefix("Set up"), "it starts with the setup prompt: \(prompt.prefix(80))")
-        XCTAssertTrue(prompt.hasSuffix("Installer source: @file:/tmp/fixture/hermes-hq-screen-setup.zip\nSHA-256: 71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09\nSigned helper inside the bundle: hermes-hq-screen-setup/Hermes HQ Screen.app"),
+        XCTAssertTrue(prompt.hasSuffix("Installer source: @file:/tmp/fixture/inkbot-screen-setup.zip\nSHA-256: 71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09\nSigned helper inside the bundle: inkbot-screen-setup/InkBot Screen.app"),
                       "and ends with the three installer lines: \(prompt.suffix(220))")
         XCTAssertFalse(prompt.localizedCaseInsensitiveContains("dispatch"), "the old product name is never sent")
 
@@ -1566,7 +1566,7 @@ final class ScreenEndToEndTests: ScreenTestCase {
         note(String(format: "no first picture: said so after %.1f s", took))
         XCTAssertGreaterThan(took, 12, "it waited well past the 8 s stuck limit before saying so")
         XCTAssertEqual(ended.label, "The Mac hasn’t sent a picture yet")
-        XCTAssertEqual(text("screen.ended"), "Resume sharing from Hermes HQ Screen’s menu on the Mac.")
+        XCTAssertEqual(text("screen.ended"), "Resume sharing from InkBot Screen’s menu on the Mac.")
         XCTAssertTrue(app.buttons["screen.reconnect"].exists)
         XCTAssertEqual(calls("display.observe").count, 1, "it did not try again by itself")
         shot("screen-no-picture")
@@ -1625,7 +1625,7 @@ final class ScreenEndToEndTests: ScreenTestCase {
         XCTAssertFalse(((command.value as? String) ?? "").isEmpty, "the command is shown")
         shot("screen-missing")
         app.buttons["screen.copy"].tap()
-        // The app's one "Copied" toast (HQToast.copied).
+        // The app's one "Copied" toast (InkBotToast.copied).
         XCTAssertTrue(el("toast.copied").waitForExistence(timeout: 4), "Copied shows")
         // Check Again asks the gateway once more; with the packages still missing the page stays.
         let asked = int(ledger()["status_calls"])
@@ -1638,11 +1638,11 @@ final class ScreenEndToEndTests: ScreenTestCase {
         XCTAssertEqual(int(ledger()["forbidden_calls"]), 0, "the app never installs anything itself")
     }
 
-    /// A Hermes Cloud agent (the fixture passes for one with -HQDebugCloudHost): Nous picks its image, so a missing screen
+    /// A Hermes Cloud agent (the fixture passes for one with -InkBotDebugCloudHost): Nous picks its image, so a missing screen
     /// offers the agent's size instead of an install command, and an old release says Nous updates it.
     @MainActor func test19b_cloudAgentScreenNotIncluded() throws {
         ctl(["mode": "not-installed"])
-        launch(arguments: ["-HQDebugCloudHost", "YES"])
+        launch(arguments: ["-InkBotDebugCloudHost", "YES"])
         openScreen()
         XCTAssertTrue(el("screen.cloud-missing.title").waitForExistence(timeout: 10))
         XCTAssertEqual(text("screen.cloud-missing.title"), "Screen Isn’t Included")

@@ -746,7 +746,7 @@ nonisolated final class BufferOnce: @unchecked Sendable {
 // MARK: - The stand-in microphone (tests and UI tests)
 
 #if DEBUG
-/// What the stand-in microphone "hears": one step per take or per armed barge-in (`-HQDebugTalkScript`, §14.3).
+/// What the stand-in microphone "hears": one step per take or per armed barge-in (`-InkBotDebugTalkScript`, §14.3).
 nonisolated enum TalkFixtureStep: Equatable, Sendable {
     /// Speech for this many seconds, then quiet.
     case say(Double)

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [perf-returns] The reconnect's short top page (docs/spec/3x-sessions.md §11.5): the merge rule, when the store reads
 /// it instead of the full list, the owed full read, and the phone log's connect line.

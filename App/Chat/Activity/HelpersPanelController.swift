@@ -115,7 +115,7 @@ final class InspectorEmptyView: UIView {
         // (the panel a few points wide for a moment as the window was dragged narrow) kept that as its wrapping width
         // and stayed one letter wide (hunt 2026-11-09).
         stack.alignment = .fill
-        HQEmptyState.styleStack(stack, symbol: glyph)   // [design-study step 2] the one empty state's gaps
+        InkBotEmptyState.styleStack(stack, symbol: glyph)   // [design-study step 2] the one empty state's gaps
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         // A width of its own (280, less only in a narrower panel): centred with nothing but "no wider than", its
@@ -143,11 +143,11 @@ final class InspectorEmptyView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// [design-study step 2] The one empty state's symbol, title and line (`HQEmptyState`).
+    /// [design-study step 2] The one empty state's symbol, title and line (`InkBotEmptyState`).
     func refreshFonts() {
-        HQEmptyState.styleTitle(titleLabel)
-        HQEmptyState.styleText(hintLabel)
-        HQEmptyState.styleSymbol(glyph, symbol: lastSymbol.isEmpty ? nil : lastSymbol)
+        InkBotEmptyState.styleTitle(titleLabel)
+        InkBotEmptyState.styleText(hintLabel)
+        InkBotEmptyState.styleSymbol(glyph, symbol: lastSymbol.isEmpty ? nil : lastSymbol)
     }
 
     /// [Mac AAA 2026-11-16] Where a tab stands its empty state: the title's middle, as the right pane's placeholder
@@ -157,7 +157,7 @@ final class InspectorEmptyView: UIView {
 
     func set(symbol: String, title: String, hint: String) {
         lastSymbol = symbol
-        HQEmptyState.styleSymbol(glyph, symbol: symbol)
+        InkBotEmptyState.styleSymbol(glyph, symbol: symbol)
         titleLabel.text = title
         hintLabel.text = hint
         accessibilityLabel = "\(title). \(hint)"

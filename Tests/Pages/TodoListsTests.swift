@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct TodoListsTests {
     private static let calendar: Calendar = {
@@ -67,7 +67,7 @@ struct TodoListsTests {
         #expect(full.color == "blue" && full.icon == "briefcase" && full.bot == "otto")
         #expect(full.asksFirst && !full.inToday)
         #expect(TodoLists.color(full) == .blue)
-        // An add-on older than 0.9.55: a name alone. Nothing is invented for it.
+        // An add-on older than 0.1.55: a name alone. Nothing is invented for it.
         let plain = try decode(TodoUserSection.self, #"{"id":"h","name":"Home"}"#)
         #expect(plain.color == nil && plain.icon == nil && plain.bot == nil && !plain.asksFirst && plain.inToday)
         #expect(TodoLists.color(plain) == nil)
@@ -349,7 +349,7 @@ struct TodoListsTests {
         #expect(answer.lists && answer.sections?.first?.bot == "otto")
         #expect(answer.offers.map(\.id) == ["o1"], "one bad offer never loses the others")
         let older = try decode(TodoListAnswer.self, #"{"rev":4,"tasks":[],"sections":[{"id":"w","name":"Work"}]}"#)
-        #expect(!older.lists && older.offers.isEmpty, "an add-on before 0.9.55")
+        #expect(!older.lists && older.offers.isEmpty, "an add-on before 0.1.55")
     }
 
     // MARK: The chat's card

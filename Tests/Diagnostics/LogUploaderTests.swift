@@ -5,7 +5,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite(.serialized) struct LogUploaderTests {
     nonisolated final class Sink: Sendable {

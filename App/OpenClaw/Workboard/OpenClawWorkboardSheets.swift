@@ -16,12 +16,12 @@ private struct WorkboardPickField: View {
         HStack(spacing: dp(8)) {
             if let agentId, !agentId.isEmpty { WorkboardAgentFace(agentId: agentId, bots: bots) }
             Text(text)
-                .foregroundStyle(dim ? Color.hqLabel2 : Color.hqLabel)
+                .foregroundStyle(dim ? Color.inkBotLabel2 : Color.inkBotLabel)
                 .lineLimit(1)
             Spacer(minLength: 0)
             Image(systemName: "chevron.up.chevron.down")
-                .font(Font.hq(.caption2, weight: .semibold))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
         .ocField()
@@ -224,8 +224,8 @@ struct OpenClawNewWorkboardCardSheet: View {
     private var suggestionChips: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             Text("Suggestions")
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
             OCChipFlow {
                 ForEach(suggestions, id: \.self) { label in
                     Button {
@@ -406,7 +406,7 @@ struct OpenClawSessionsColumnsEditorSheet: View {
             HStack(spacing: dp(8)) {
                 Text(id)
                     .font(OCLook.mono)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Button {
@@ -439,10 +439,10 @@ struct OpenClawSessionsColumnsEditorSheet: View {
         guard let index = columns.firstIndex(where: { $0.id == id }) else { return }
         let target = index + step
         guard columns.indices.contains(target) else { return }
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             columns.swapAt(index, target)
         } else {
-            withAnimation(.easeOut(duration: HQMotion.fade)) { columns.swapAt(index, target) }
+            withAnimation(.easeOut(duration: InkBotMotion.fade)) { columns.swapAt(index, target) }
         }
     }
 }
@@ -609,8 +609,8 @@ struct OpenClawWorkboardCardDetailView: View {
     private var panelBar: some View {
         HStack(spacing: dp(12)) {
             Text("Card details")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             actionsMenu
@@ -619,8 +619,8 @@ struct OpenClawWorkboardCardDetailView: View {
                 close()
             } label: {
                 Image(systemName: "xmark")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(minWidth: dp(28), minHeight: dp(28))
                     .contentShape(Rectangle())
             }
@@ -650,8 +650,8 @@ struct OpenClawWorkboardCardDetailView: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(minWidth: dp(28), minHeight: dp(28))
                 .contentShape(Rectangle())
         }
@@ -690,16 +690,16 @@ struct OpenClawWorkboardCardDetailView: View {
                 Spacer(minLength: dp(4))
                 if let age = WorkboardWords.age(card.updatedAt) {
                     Text("Updated: \(age)")
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                         .fixedSize()
                 }
             }
             TextField("Title", text: $title)
                 .textFieldStyle(.plain)
-                .font(Font.hq(.title3, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title3, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .focused($focus, equals: .title)
                 .submitLabel(.done)
                 .onSubmit { focus = nil }
@@ -800,8 +800,8 @@ struct OpenClawWorkboardCardDetailView: View {
         OCRow(String(localized: "Labels"), trailing: {
             TextField("Add labels", text: $labelsText)
                 .textFieldStyle(.plain)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.trailing)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
@@ -820,13 +820,13 @@ struct OpenClawWorkboardCardDetailView: View {
         return VStack(alignment: .leading, spacing: dp(8)) {
             Text("Dependencies")
                 .font(OCLook.rowTitle)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
             ForEach(parents) { link in
                 let target = model.cards.first { $0.id == link.targetCardId }
                 HStack(spacing: dp(8)) {
                     Text(target?.title ?? link.title ?? link.targetCardId ?? link.type)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(2)
                     if let target {
                         OCChip(OpenClawWorkboardModel.statusLabel(target.status), tone: target.status.lowercased() == "done" ? .ok : .neutral)
@@ -842,7 +842,7 @@ struct OpenClawWorkboardCardDetailView: View {
                     }
                 } label: {
                     Label("Link dependency", systemImage: "plus")
-                        .font(Font.hq(.subheadline))
+                        .font(Font.inkBot(.subheadline))
                         .foregroundStyle(OCColor.accentText)
                         .contentShape(Rectangle())
                 }
@@ -850,8 +850,8 @@ struct OpenClawWorkboardCardDetailView: View {
                 .accessibilityLabel("Link dependency, depends on card")
             } else if parents.isEmpty {
                 Text("None")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
         .padding(.horizontal, dp(16))
@@ -890,16 +890,16 @@ struct OpenClawWorkboardCardDetailView: View {
             OCDot(state.tone).padding(.top, dp(6))
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(state.title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 Text(extras.staleReason ?? state.detail)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 if card.attemptCount > 0 {
                     Text("Attempt \(card.attemptCount)")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -938,12 +938,12 @@ struct OpenClawWorkboardCardDetailView: View {
             }
             if !isRunning {
                 Button {
-                    if HQMotion.reduced { showOtherWays.toggle() } else { withAnimation(.easeOut(duration: HQMotion.fade)) { showOtherWays.toggle() } }
+                    if InkBotMotion.reduced { showOtherWays.toggle() } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { showOtherWays.toggle() } }
                 } label: {
                     HStack(spacing: dp(6)) {
                         Text("Other ways to start")
                         Image(systemName: showOtherWays ? "chevron.up" : "chevron.down")
-                            .font(Font.hq(.caption2, weight: .semibold))
+                            .font(Font.inkBot(.caption2, weight: .semibold))
                             .accessibilityHidden(true)
                     }
                 }
@@ -995,7 +995,7 @@ struct OpenClawWorkboardCardDetailView: View {
             }
             if model.canWrite {
                 Button {
-                    if HQMotion.reduced { showProofFields.toggle() } else { withAnimation(.easeOut(duration: HQMotion.fade)) { showProofFields.toggle() } }
+                    if InkBotMotion.reduced { showProofFields.toggle() } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { showProofFields.toggle() } }
                 } label: {
                     OCRow(String(localized: "Record proof"), value: showProofFields ? nil : String(localized: "label, command, URL or note"), titleTone: .accent, leading: {
                         OCRowIcon(systemName: "plus")
@@ -1048,15 +1048,15 @@ struct OpenClawWorkboardCardDetailView: View {
                 HStack(alignment: .top, spacing: dp(8)) {
                     WorkboardAgentFace(agentId: comment.author, bots: model.bots)
                     Text("\(Text(comment.author).fontWeight(.semibold))  \(comment.body)")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let age = WorkboardWords.age(comment.createdAtMs) {
                         Text(age)
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(1)
                             .fixedSize()
                     }

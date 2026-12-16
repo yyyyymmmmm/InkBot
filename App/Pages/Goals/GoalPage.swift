@@ -52,7 +52,7 @@ final class GoalPageModel {
     /// The goal rolled up to its bar (you took up the chat).
     var tucked = false { didSet { if tucked != oldValue { syncComposer(); onTuckChange?() } } }
     @ObservationIgnored var onTuckChange: (() -> Void)?
-    /// Keep Going on this device (an add-on before 0.9.66).
+    /// Keep Going on this device (an add-on before 0.1.0).
     var keptHere = GoalKeptHere.all
     /// Goal offers being answered here.
     var answering: Set<String> = []
@@ -92,7 +92,7 @@ final class GoalPageModel {
         let work = DispatchWorkItem { [weak self] in self?.notice = nil }
         noticeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
-        HQAnnounce.say(text)
+        InkBotAnnounce.say(text)
     }
 
     func isOpen(_ milestone: GoalMilestone, in goal: Goal) -> Bool {
@@ -102,7 +102,7 @@ final class GoalPageModel {
     func toggleOpen(_ milestone: GoalMilestone, in goal: Goal) {
         PagesHaptics.selection()
         let open = isOpen(milestone, in: goal)
-        HQMotion.withAnimation(.snappy) { opened[milestone.id] = !open }
+        InkBotMotion.withAnimation(.snappy) { opened[milestone.id] = !open }
     }
 
     // MARK: Edits
@@ -174,7 +174,7 @@ final class GoalPageModel {
             if item.id == milestone.id { item.done.toggle() }
             return item
         })
-        if !milestone.done { HQAnnounce.say(String(localized: "Done: \(milestone.title)")) }
+        if !milestone.done { InkBotAnnounce.say(String(localized: "Done: \(milestone.title)")) }
     }
 
     func addMilestone() {
@@ -286,8 +286,8 @@ final class GoalPageModel {
         guard !ticking.contains(id) else { return }
         PagesHaptics.success()
         ticking.insert(id)
-        HQAnnounce.say(String(localized: "Done: \(task.title)"))
-        let save = TaskCheckOff.submit(id, store: store, reduced: HQMotion.reduced) { _ = blowAway(id) }
+        InkBotAnnounce.say(String(localized: "Done: \(task.title)"))
+        let save = TaskCheckOff.submit(id, store: store, reduced: InkBotMotion.reduced) { _ = blowAway(id) }
         Task { [weak self] in
             let saved = await save.value
             self?.ticking.remove(id)
@@ -298,7 +298,7 @@ final class GoalPageModel {
 
     private func blowAway(_ id: String) -> Bool {
         // The row's frame was taken in the window's space (SwiftUI's global one).
-        guard !HQMotion.reduced, let view = controller?.view, view.window != nil, let global = rowFrames[id] else { return false }
+        guard !InkBotMotion.reduced, let view = controller?.view, view.window != nil, let global = rowFrames[id] else { return false }
         let frame = view.convert(global, from: nil)
         guard view.bounds.intersects(frame), TaskDust.play(area: frame, of: view) else { return false }
         dusted.insert(id)
@@ -319,7 +319,7 @@ final class GoalPageModel {
         guard yes else {
             PagesHaptics.selection()
             GoalNotYet.remember(offer, goal: goal, tasks: tasks)
-            HQMotion.withAnimation(.snappy) { notYet = GoalNotYet.all }
+            InkBotMotion.withAnimation(.snappy) { notYet = GoalNotYet.all }
             return
         }
         switch offer {
@@ -472,7 +472,7 @@ final class GoalPageModel {
     func answerLooksDone(_ done: Bool) {
         if done { PagesHaptics.success() } else { PagesHaptics.selection() }
         Task { if await !store.answerLooksDone(goalID, done: done) { PagesHaptics.error() } }
-        if done { HQAnnounce.say(String(localized: "Done")) }
+        if done { InkBotAnnounce.say(String(localized: "Done")) }
     }
 
     // MARK: [goals step 4] The stall question
@@ -493,14 +493,14 @@ final class GoalPageModel {
         // No bot: the goal's own "Add a task" opens where the next task stands (its milestone, or none).
         let spot: GoalAddSpot = stall.task?.milestone.flatMap { id in goal.milestone(id).map { _ in .milestone(id) } } ?? .loose
         if case .milestone(let id) = spot { opened[id] = true }
-        HQMotion.withAnimation(.snappy) { adding = spot }
+        InkBotMotion.withAnimation(.snappy) { adding = spot }
     }
 
-    /// Keep Going: `keep: true` on 0.9.66; on this device only before it.
+    /// Keep Going: `keep: true` on 0.1.0; on this device only before it.
     func keepGoing() {
         PagesHaptics.selection()
         GoalKeptHere.remember(goalID)
-        HQMotion.withAnimation(.snappy) { keptHere = GoalKeptHere.all }
+        InkBotMotion.withAnimation(.snappy) { keptHere = GoalKeptHere.all }
         guard store.goalBotsSupported else { return }
         Task { if await !store.keepGoing(goalID) { PagesHaptics.error() } }
     }
@@ -593,7 +593,7 @@ final class GoalPageModel {
         composer.isUserInteractionEnabled = !hidden
         composer.accessibilityElementsHidden = hidden
         guard (composer.alpha < 0.5) != hidden else { return }
-        UIView.animate(withDuration: animated && !HQMotion.reduced ? 0.2 : 0) {   // motion-ok: a fade, none under Reduce Motion
+        UIView.animate(withDuration: animated && !InkBotMotion.reduced ? 0.2 : 0) {   // motion-ok: a fade, none under Reduce Motion
             composer.alpha = hidden ? 0 : 1
         }
     }
@@ -605,7 +605,7 @@ final class GoalPageModel {
             return
         }
         tuckReason = reason
-        HQMotion.withAnimation(.snappy) { tucked = true }
+        InkBotMotion.withAnimation(.snappy) { tucked = true }
     }
 
     func untuck() {
@@ -614,7 +614,7 @@ final class GoalPageModel {
         chat?.voice.composerCovered()
         if let field = chat?.composer.textView, field.isFirstResponder { field.resignFirstResponder() }
         PagesHaptics.selection()
-        HQMotion.withAnimation(.snappy) { tucked = false }
+        InkBotMotion.withAnimation(.snappy) { tucked = false }
     }
 
     /// What waits in the chat's box, for the page's one line.
@@ -637,7 +637,7 @@ final class GoalPageModel {
     }
 
     #if DEBUG
-    /// `-HQPagesGoalSheet update|edit|number`.
+    /// `-InkBotPagesGoalSheet update|edit|number`.
     func debugOpen(_ sheet: String) {
         switch sheet {
         case "update": updateNumber()
@@ -698,7 +698,7 @@ enum GoalPage {
     }
 }
 
-final class GoalPageHost: UIHostingController<HQScaledRoot<GoalPlainView>> {
+final class GoalPageHost: UIHostingController<InkBotScaledRoot<GoalPlainView>> {
     let model: GoalPageModel
     /// The bar's title: "Goal" with the goal's mark in its colour (where a task's page names its list).
     private let goalTitle = ChatTitleView()
@@ -706,7 +706,7 @@ final class GoalPageHost: UIHostingController<HQScaledRoot<GoalPlainView>> {
 
     init(model: GoalPageModel) {
         self.model = model
-        super.init(rootView: HQScaledRoot(GoalPlainView(model: model)))
+        super.init(rootView: InkBotScaledRoot(GoalPlainView(model: model)))
         model.controller = self
         title = String(localized: "Goal")
         goalTitle.title = String(localized: "Goal")
@@ -838,7 +838,7 @@ enum GoalMenu {
         case .letGo: String(localized: "Let go. It stays under Let Go.")
         case .active: nil
         }
-        if let words { HQAnnounce.say(words) }
+        if let words { InkBotAnnounce.say(words) }
     }
 
     static func edit(goalID: String, store: TasksStore, from presenter: UIViewController) {

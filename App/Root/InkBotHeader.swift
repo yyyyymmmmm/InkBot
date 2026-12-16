@@ -48,8 +48,8 @@ enum InkBotHeaderMetrics {
     private static func style(title: String, name: String, canSwitch: Bool, category: UIContentSizeCategory) -> UIButton.Configuration {
         // Both lines share a fixed navigation bar. Spend padding on larger type first,
         // including when the theme's scale is already larger than the standard size.
-        let heading = HQFont.scaled(17, weight: .semibold, like: .headline, category: category)
-        let detail = HQFont.scaled(12, weight: .medium, like: .caption1, category: category)
+        let heading = InkBotFont.scaled(17, weight: .semibold, like: .headline, category: category)
+        let detail = InkBotFont.scaled(12, weight: .medium, like: .caption1, category: category)
         let titleFont = heading.pointSize > 19 ? heading.withSize(19) : heading
         let nameFont = detail.pointSize > 14 ? detail.withSize(14) : detail
         var style = UIButton.Configuration.plain()
@@ -59,16 +59,16 @@ enum InkBotHeaderMetrics {
         let inset = max(0, room / 2)
         style.contentInsets = .init(top: inset, leading: 4, bottom: inset, trailing: 4)
         style.attributedTitle = AttributedString(title, attributes: AttributeContainer()
-            .font(titleFont).foregroundColor(HQPalette.label))
+            .font(titleFont).foregroundColor(InkBotPalette.label))
         style.titleLineBreakMode = .byTruncatingTail
         let subtitle = NSMutableAttributedString(string: name, attributes: [
-            .font: nameFont, .foregroundColor: HQPalette.label2
+            .font: nameFont, .foregroundColor: InkBotPalette.label2
         ])
         if canSwitch {
             let mark = NSTextAttachment()
             let symbol = UIImage.SymbolConfiguration(pointSize: nameFont.pointSize * 2 / 3, weight: .semibold)
             mark.image = UIImage(systemName: "chevron.down", withConfiguration: symbol)?
-                .withTintColor(HQPalette.label2, renderingMode: .alwaysOriginal)
+                .withTintColor(InkBotPalette.label2, renderingMode: .alwaysOriginal)
             subtitle.append(NSAttributedString(string: " ", attributes: [.font: nameFont]))
             subtitle.append(NSAttributedString(attachment: mark))
         }
@@ -284,7 +284,7 @@ enum InkBotHeaderMetrics {
     private func configure(_ button: UIButton, symbol: String, label: String?, id: String?) {
         button.setImage(UIImage(systemName: symbol), for: .normal)
         button.setPreferredSymbolConfiguration(.init(pointSize: 20, weight: .regular), forImageIn: .normal)
-        button.tintColor = HQPalette.label
+        button.tintColor = InkBotPalette.label
         button.accessibilityLabel = label
         button.accessibilityIdentifier = id
         button.isPointerInteractionEnabled = true
@@ -348,7 +348,7 @@ enum InkBotHeaderMetrics {
         }
         if let item = secondaryItem {
             let custom = item.customView as? UIButton
-            secondaryButton.tintColor = HQPalette.label
+            secondaryButton.tintColor = InkBotPalette.label
             secondaryButton.accessibilityIdentifier = item.accessibilityIdentifier ?? custom?.accessibilityIdentifier
             secondaryButton.isEnabled = item.isEnabled
             secondaryButton.isHidden = item.isHidden
@@ -535,7 +535,7 @@ enum InkBotHeaderMetrics {
                 scroll.contentOffset.y = max(-scroll.adjustedContentInset.top, offset)
             }
         }
-        if HQMotion.reduced { place() }
+        if InkBotMotion.reduced { place() }
         else {
             UIView.animate(withDuration: 0.19, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction],
                            animations: place)
@@ -607,12 +607,12 @@ enum InkBotHeaderMetrics {
         face.onPhotoVisibilityChanged = { [weak self] in self?.refreshAvatar() }
         namePlate.contentView.addSubview(botName)
         namePlate.contentView.addSubview(dot)
-        chevron.tintColor = HQPalette.label2
+        chevron.tintColor = InkBotPalette.label2
         namePlate.contentView.addSubview(chevron)
-        botName.textColor = HQPalette.label
+        botName.textColor = InkBotPalette.label
         botName.lineBreakMode = .byTruncatingTail
         botName.adjustsFontForContentSizeCategory = true
-        botName.font = HQFont.scaled(15, weight: .semibold, like: .subheadline, cap: 24)
+        botName.font = InkBotFont.scaled(15, weight: .semibold, like: .subheadline, cap: 24)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -637,10 +637,10 @@ enum InkBotHeaderMetrics {
         }
         let state: String
         switch services.connection {
-        case .ready: dot.backgroundColor = HQPalette.green; state = String(localized: "Connected")
-        case .connecting: dot.backgroundColor = HQPalette.orange; state = String(localized: "Connecting…")
-        case .reconnecting: dot.backgroundColor = HQPalette.orange; state = String(localized: "Reconnecting…")
-        case .offline, .signedOut: dot.backgroundColor = HQPalette.label3; state = String(localized: "Offline")
+        case .ready: dot.backgroundColor = InkBotPalette.green; state = String(localized: "Connected")
+        case .connecting: dot.backgroundColor = InkBotPalette.orange; state = String(localized: "Connecting…")
+        case .reconnecting: dot.backgroundColor = InkBotPalette.orange; state = String(localized: "Reconnecting…")
+        case .offline, .signedOut: dot.backgroundColor = InkBotPalette.label3; state = String(localized: "Offline")
         }
         accessibilityLabel = name
         accessibilityValue = String(localized: "Gateway") + " " + state
@@ -652,7 +652,7 @@ enum InkBotHeaderMetrics {
             self.feather.alpha = custom ? 0 : 1
             self.face.alpha = custom ? 1 : 0
         }
-        if window == nil || HQMotion.reduced { update() }
+        if window == nil || InkBotMotion.reduced { update() }
         else { UIView.animate(withDuration: 0.38, delay: 0, options: [.beginFromCurrentState], animations: update) }
     }
 
@@ -671,7 +671,7 @@ enum InkBotHeaderMetrics {
         let slots: CGFloat = UIDevice.current.userInterfaceIdiom == .phone ? 2 : 3
         let centered = width - 2 * (inset + action * slots + 4)
         let available = compact ? max(action, min(220, centered)) : min(160, max(action, width - 2 * inset))
-        botName.font = HQFont.scaled(15, weight: .semibold, like: .subheadline, cap: 23,
+        botName.font = InkBotFont.scaled(15, weight: .semibold, like: .subheadline, cap: 23,
                                      category: traitCollection.preferredContentSizeCategory)
         let textWidth = ceil(botName.intrinsicContentSize.width)
         let leading = compact && side > 0 ? side + 12 : 12

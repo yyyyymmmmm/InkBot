@@ -1,9 +1,9 @@
 #if DEBUG
 import Foundation
 
-// [asks] `-HQDemoAskCard`: ask-to-act demo transcripts.
-// - `-HQDemoAskMode default|bare|rich|binary|stream|draft` picks the showcase scenario:
-//   - `default`: Slack DM from Dana Reyes (compatible with `-HQDemoAskState waiting|answered|other|sent` and `-HQDemoAskPick 1`)
+// [asks] `-InkBotDemoAskCard`: ask-to-act demo transcripts.
+// - `-InkBotDemoAskMode default|bare|rich|binary|stream|draft` picks the showcase scenario:
+//   - `default`: Slack DM from Dana Reyes (compatible with `-InkBotDemoAskState waiting|answered|other|sent` and `-InkBotDemoAskPick 1`)
 //   - `bare`: Bare 3-choice planning decision (no header chrome, Recommended pill + rationale)
 //   - `rich`: Rich Gmail ask with real Gmail logo, clamped long quote, borderless attachment chip, and v2 inline replies
 //   - `binary`: Compact Slack Yes/No ask with real Slack logo
@@ -13,8 +13,8 @@ import Foundation
 
 extension FakeChatSession {
     static var askArgs: [String: JSONValue] {
-        // `-HQDemoAskQuestion <words>`: a longer question (the owner's 2026-11-23 strip wrapped to three lines)
-        ["question": .string(ChatDemo.argument("-HQDemoAskQuestion") ?? "Start with the pilot group?"),
+        // `-InkBotDemoAskQuestion <words>`: a longer question (the owner's 2026-11-23 strip wrapped to three lines)
+        ["question": .string(ChatDemo.argument("-InkBotDemoAskQuestion") ?? "Start with the pilot group?"),
          "then": .string("Nothing goes to Dana until you tap Send."),
          "app": .string("Slack"), "from": .string("Dana Reyes"), "where": .string("DM"), "when": .string("11:03 AM"),
          "quote": .string("We're ready to go live for the first wave. Do you think we should just start with the pilot group?"),
@@ -31,7 +31,7 @@ extension FakeChatSession {
                            durationSeconds: 0.1))
         }
 
-        switch ChatDemo.argument("-HQDemoAskMode") ?? "default" {
+        switch ChatDemo.argument("-InkBotDemoAskMode") ?? "default" {
         case "bare":
             let bareArgs: [String: JSONValue] = [
                 "question": .string("For Jordan's Austin trainer search, review the internal applicant first or look at the external lead at the same time?"),
@@ -174,7 +174,7 @@ extension FakeChatSession {
                 ], timestamp: t.addingTimeInterval(30), rowId: 9302),
             ]
             guard let ask = AskCards.parse(askArgs) else { return out }
-            switch ChatDemo.argument("-HQDemoAskState") ?? "waiting" {
+            switch ChatDemo.argument("-InkBotDemoAskState") ?? "waiting" {
             case "answered":
                 if let text = AskCards.choiceMessage(ask, index: 0) {
                     out.append(ChatMessage(id: "ask-u2", role: .user, parts: [.text(text)], timestamp: t.addingTimeInterval(60), rowId: 9303))

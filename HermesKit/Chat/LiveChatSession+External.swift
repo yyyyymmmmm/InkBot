@@ -100,7 +100,7 @@ extension LiveChatSession {
         } catch {
             if PagesREST.status(error) == 404 {
                 if ExternalTurn.ledgerMissingSince[key] == nil {
-                    AppLog.trace("turn", "external turn \(logIds): add-on has no sessions/working (older than 0.9.6), the stored rows decide")
+                    AppLog.trace("turn", "external turn \(logIds): add-on has no sessions/working (older than 0.1.0), the stored rows decide")
                 }
                 ExternalTurn.ledgerMissingSince[key] = Date()
                 return .missing

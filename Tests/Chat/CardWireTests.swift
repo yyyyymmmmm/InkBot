@@ -3,23 +3,23 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
-nonisolated private let pay = "[Hermes HQ order o-1a2b3c4d: pay]\nPlace this order now: Example Store, total $140.39. "
+nonisolated private let pay = "[InkBot order o-1a2b3c4d: pay]\nPlace this order now: Example Store, total $140.39. "
     + "Pay exactly this total. If the total on the page is different now, stop and show me a new order card."
 
 @MainActor @Suite("Cards · answers are told apart from your words")
 struct CardWireTests {
     @Test(arguments: [
-        "[Hermes HQ draft d-1a2b3c4d: send]\nSend this draft.",
-        "[Hermes HQ ask a-1a2b3c4d: 1]\nYes.",
-        "[Hermes HQ question q-1a2b3c4d: answer]\nTuesday works.",
+        "[InkBot draft d-1a2b3c4d: send]\nSend this draft.",
+        "[InkBot ask a-1a2b3c4d: 1]\nYes.",
+        "[InkBot question q-1a2b3c4d: answer]\nTuesday works.",
         pay,
-        "[Hermes HQ shopping p-1a2b3c4d: buy]\nBuy this for me: Trail Runner 2 from Example Store.",
-        "[Hermes HQ travel f-1a2b3c4d: book]\nBook this flight.",
-        "[Hermes HQ proactive pt-1a2b3c4d5e: start]\nStart this.",
-        "[Hermes HQ alert n-1a2b3c4d: reply]\nReply to otto.",
-        "  \n[Hermes HQ order o-1a2b3c4d: cancel]\nDon't place this order.",
+        "[InkBot shopping p-1a2b3c4d: buy]\nBuy this for me: Trail Runner 2 from Example Store.",
+        "[InkBot travel f-1a2b3c4d: book]\nBook this flight.",
+        "[InkBot proactive pt-1a2b3c4d5e: start]\nStart this.",
+        "[InkBot alert n-1a2b3c4d: reply]\nReply to otto.",
+        "  \n[InkBot order o-1a2b3c4d: cancel]\nDon't place this order.",
     ])
     func everyCardsLeadIsAnAnswer(_ text: String) {
         #expect(CardWire.isAnswer(text))
@@ -27,9 +27,9 @@ struct CardWireTests {
 
     @Test(arguments: [
         "Pay the invoice from example.com today",
-        "[Hermes HQ]",
-        "[Hermes HQ] what's new?",
-        "Look: [Hermes HQ order o-1a2b3c4d: pay]",
+        "[InkBot]",
+        "[InkBot] what's new?",
+        "Look: [InkBot order o-1a2b3c4d: pay]",
         "",
     ])
     func yourOwnWordsAreNot(_ text: String) {
@@ -59,8 +59,8 @@ struct CardWireTests {
         ]
         let units = ChatFind.units(messages)
         #expect(units.first { $0.messageId == "u1" }?.text == "Pay $140.39")
-        #expect(!units.contains { $0.text.contains("Hermes HQ") })
-        #expect(ChatFind.matches("Hermes HQ", in: messages).isEmpty)
+        #expect(!units.contains { $0.text.contains("InkBot") })
+        #expect(ChatFind.matches("InkBot", in: messages).isEmpty)
         #expect(ChatFind.matches("exactly", in: messages).isEmpty)
         #expect(ChatFind.matches("$140.39", in: messages).map(\.rowId) == ["u1|b0"])
 

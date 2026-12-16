@@ -41,7 +41,7 @@ nonisolated final class HTTPTransport: Sendable {
         let delegate = TransportDelegate()
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
-        queue.name = "ai.hermes.hqnative.http"
+        queue.name = "com.inkbot.app.http"
         self.delegate = delegate
         self.jar = config.httpCookieStorage
         self.bulk = URLSession(configuration: config, delegate: delegate, delegateQueue: queue)
@@ -350,7 +350,7 @@ nonisolated final class TransportDelegate: NSObject, URLSessionDataDelegate, Sen
 }
 
 extension URLError {
-    static let reusedConnectionKey = "HQReusedConnection"
+    static let reusedConnectionKey = "InkBotReusedConnection"
 
     /// [stale-pool] The request went out on a kept-alive connection an earlier request had opened: a pooled connection
     /// may just have gone stale while the app was away, a fresh one dropped at once is the gateway's (or network's) answer.

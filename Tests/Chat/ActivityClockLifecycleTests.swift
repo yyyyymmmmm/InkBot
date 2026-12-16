@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("ActivityClock and ChatActivityController lifecycle", .serialized)
@@ -35,7 +35,7 @@ struct ActivityClockLifecycleTests {
         BotMoods.shared.started(session.profile)
         defer { BotMoods.shared.settle(session.profile) }
         try #require(face.chatHasLiveWork)
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             #expect(body.animation(forKey: "act") == nil)
             return
         }

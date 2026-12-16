@@ -12,7 +12,7 @@ struct UsageTokenDrum: View {
     var body: some View {
         let label = total?.formatted() ?? "—"
         Group {
-            if let total, !reduced, !HQMotion.reduced, !typeSize.isAccessibilitySize,
+            if let total, !reduced, !InkBotMotion.reduced, !typeSize.isAccessibilitySize,
                label.allSatisfy({ !$0.isNumber || $0.isASCII }) {
                 ViewThatFits(in: .horizontal) {
                     DrumBalance(amount: label, positions: positions, fontSize: size)
@@ -32,9 +32,9 @@ struct UsageTokenDrum: View {
 
     private func staticLabel(_ label: String) -> some View {
         Text(verbatim: label)
-            .font(Font.hq(.largeTitle, weight: .semibold))
+            .font(Font.inkBot(.largeTitle, weight: .semibold))
             .monospacedDigit()
-            .foregroundStyle(Color.hqLabel)
+            .foregroundStyle(Color.inkBotLabel)
             .lineLimit(1).minimumScaleFactor(0.6)
     }
 }
@@ -88,9 +88,9 @@ private struct DrumDigit: View, Animatable {
         let c = max(cos(theta), 0)
         let radius = Double(cell.height) * 0.60
         return Text("\(TokenRoll.mod10(n))")
-            .font(Font.hqSystem(size: fontSize, weight: .semibold, design: .rounded))
+            .font(Font.inkBotSystem(size: fontSize, weight: .semibold, design: .rounded))
             .monospacedDigit()
-            .foregroundStyle(Color.hqLabel)
+            .foregroundStyle(Color.inkBotLabel)
             .rotation3DEffect(.radians(-theta), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
             .scaleEffect(0.86 + 0.14 * c)
             .offset(y: CGFloat(sin(theta) * radius))
@@ -132,8 +132,8 @@ private struct DrumBalance: View {
         return out
     }
 
-    // Match the theme scale applied by hqSystem to the dynamically sized digits.
-    private var unit: CGFloat { HQFont.scaled(fontSize) / 42 }
+    // Match the theme scale applied by inkBotSystem to the dynamically sized digits.
+    private var unit: CGFloat { InkBotFont.scaled(fontSize) / 42 }
     private var cell: CGSize { CGSize(width: 26.5 * unit, height: 56 * unit) }
 
     var body: some View {
@@ -150,7 +150,7 @@ private struct DrumBalance: View {
         if slot.digit != nil {
             let pos = positions[slot.id] ?? 0
             DrumDigit(value: pos, fontSize: fontSize, cell: cell)
-                .animation(HQMotion.swiftUI(rollAnimation(order: slot.order)), value: pos)
+                .animation(InkBotMotion.swiftUI(rollAnimation(order: slot.order)), value: pos)
         } else {
             symbol(slot.char)
         }
@@ -158,8 +158,8 @@ private struct DrumBalance: View {
 
     private func symbol(_ ch: Character) -> some View {
         return Text(String(ch))
-            .font(Font.hqSystem(size: fontSize, weight: .medium, design: .rounded))
-            .foregroundStyle(Color.hqLabel.opacity(0.68))
+            .font(Font.inkBotSystem(size: fontSize, weight: .medium, design: .rounded))
+            .foregroundStyle(Color.inkBotLabel.opacity(0.68))
             .frame(width: 11 * unit, height: cell.height)
     }
 

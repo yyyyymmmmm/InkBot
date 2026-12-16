@@ -71,14 +71,14 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
     private func build(in view: UIView) {
         var config = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
         config.headerMode = .supplementary
-        config.backgroundColor = HQPalette.groupedPage
+        config.backgroundColor = InkBotPalette.groupedPage
         // [mac] Each group keeps the scroller's lane (`ScrollBarLane.keep`).
         let layout = UICollectionViewCompositionalLayout { _, environment in
             ScrollBarLane.keep(NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment))
         }
         list = UICollectionView(frame: view.bounds, collectionViewLayout: layout)
         list.translatesAutoresizingMaskIntoConstraints = false
-        list.backgroundColor = HQPalette.groupedPage
+        list.backgroundColor = InkBotPalette.groupedPage
         list.delegate = self
         list.keyboardDismissMode = .onDrag
         list.accessibilityIdentifier = "more.results"
@@ -90,10 +90,10 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
         let cell = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
             guard let self else { return }
             if id == Self.showAll {
-                var content = UIListContentConfiguration.cell().hqScaled()
+                var content = UIListContentConfiguration.cell().inkBotScaled()
                 content.text = self.groups.first { $0.kind == .sessions }?.showAll
-                content.textProperties.color = HQPalette.tint
-                content.textProperties.font = HQFont.preferred(.body)
+                content.textProperties.color = InkBotPalette.tint
+                content.textProperties.font = InkBotFont.preferred(.body)
                 cell.contentConfiguration = content
                 cell.accessories = []
                 cell.accessibilityIdentifier = "more.results.show-all"
@@ -105,16 +105,16 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
             // Go To row shares one crisp 1-line height matching MoreViewController, stacking only at accessibility sizes.
             let oneLineValue = kind == .goTo && !isAX
             var content = oneLineValue
-                ? UIListContentConfiguration.valueCell().hqScaled()
-                : UIListContentConfiguration.subtitleCell().hqScaled()
-            content.attributedText = Self.emphasized(item.title, terms: self.queryTerms, font: HQFont.preferred(.body), weight: .medium)
-            content.textProperties.color = HQPalette.label
+                ? UIListContentConfiguration.valueCell().inkBotScaled()
+                : UIListContentConfiguration.subtitleCell().inkBotScaled()
+            content.attributedText = Self.emphasized(item.title, terms: self.queryTerms, font: InkBotFont.preferred(.body), weight: .medium)
+            content.textProperties.color = InkBotPalette.label
             content.textProperties.numberOfLines = isAX ? 0 : 1
             if !item.detail.isEmpty {
-                let detailFont = oneLineValue ? HQFont.preferred(.body) : HQFont.preferred(.footnote)
+                let detailFont = oneLineValue ? InkBotFont.preferred(.body) : InkBotFont.preferred(.footnote)
                 content.secondaryAttributedText = Self.emphasized(item.detail, terms: self.queryTerms, font: detailFont, weight: .medium)
             }
-            content.secondaryTextProperties.color = HQPalette.label2
+            content.secondaryTextProperties.color = InkBotPalette.label2
             content.secondaryTextProperties.numberOfLines = isAX ? 0 : 1
             if !oneLineValue { content.textToSecondaryTextVerticalPadding = 2 }
             content.image = self.tile(kind, item)
@@ -123,19 +123,19 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
                 // [paper-icons] As More's own rows in an ink skin: the glyph alone in the theme's text.
                 content.image = MoreViewController.glyph(self.row(kind, item), configuration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(18), weight: .regular))
                 content.imageProperties.reservedLayoutSize = CGSize(width: dp(29), height: dp(29))
-                content.imageProperties.tintColor = HQPalette.label
+                content.imageProperties.tintColor = InkBotPalette.label
             }
             content.imageToTextPadding = dp(14)
             let pad = oneLineValue ? MoreMetrics.rowPad : dp(12)
             content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: pad, leading: content.directionalLayoutMargins.leading,
                                                                        bottom: pad, trailing: content.directionalLayoutMargins.trailing)
             cell.contentConfiguration = content
-            cell.accessories = kind == .actions ? [] : [.hqDisclosure()]   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
+            cell.accessories = kind == .actions ? [] : [.inkBotDisclosure()]   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
             cell.accessibilityIdentifier = "more.result.\(kind.rawValue).\(item.id)"
         }
         let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
             elementKind: UICollectionView.elementKindSectionHeader) { [weak self] header, _, path in
-            header.contentConfiguration = HQSectionHeaderStyle.content(   // [design-study step 2] the one section header
+            header.contentConfiguration = InkBotSectionHeaderStyle.content(   // [design-study step 2] the one section header
                 self.flatMap { path.section < $0.groups.count ? $0.groups[path.section].kind.title : nil })
             header.accessibilityIdentifier = self.flatMap { path.section < $0.groups.count ? "more.results.\($0.groups[path.section].kind.rawValue)" : nil }
         }

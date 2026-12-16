@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ShareKeychainTests {
     private func data(_ object: [String: Any]) -> Data { try! JSONSerialization.data(withJSONObject: object) }

@@ -39,13 +39,13 @@ class MorePagesCase: XCTestCase {
     @MainActor @discardableResult
     func launchSignedIn(_ arguments: [String] = [], fresh: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQPagesHUDSeconds", "6"] + arguments
+        app.launchArguments = ["-InkBotPagesHUDSeconds", "6"] + arguments
         if let size = ProcessInfo.processInfo.environment["HQN_TEXT_SIZE"], !size.isEmpty {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
         }
         if fresh || Self.signedInTo != Self.gateway {
             Self.signedInTo = Self.gateway
-            app.launchArguments += ["-HQDebugResetAccounts", "YES"]
+            app.launchArguments += ["-InkBotDebugResetAccounts", "YES"]
         }
         app.launch()
         self.app = app
@@ -62,7 +62,7 @@ class MorePagesCase: XCTestCase {
     func relaunch(_ arguments: [String] = []) -> XCUIApplication {
         app?.terminate()
         let app = XCUIApplication()
-        app.launchArguments = ["-HQPagesHUDSeconds", "6"] + arguments
+        app.launchArguments = ["-InkBotPagesHUDSeconds", "6"] + arguments
         app.launch()
         self.app = app
         return app

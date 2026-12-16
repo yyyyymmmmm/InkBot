@@ -1,8 +1,8 @@
 #if DEBUG
 import Foundation
 
-// [alerts] `-HQDemoSlackAlert`: rich incoming Slack / channel notification card scenarios.
-// - `-HQDemoSlackAlertMode default|channel|plain|stream|replied` picks the scenario:
+// [alerts] `-InkBotDemoSlackAlert`: rich incoming Slack / channel notification card scenarios.
+// - `-InkBotDemoSlackAlertMode default|channel|plain|stream|replied` picks the scenario:
 //   - `default`: Rich Slack mention in #launch with attachments, reactions, thread, and Open in Slack + Reply
 //   - `channel`: Compact Slack DM notification
 //   - `plain`: Plain-text Slack notification from a bot (no tool call) upgraded automatically to a rich card
@@ -51,7 +51,7 @@ extension FakeChatSession {
             "link": .object(["title": .string("Open DM in Slack"), "url": .string("https://acme.slack.com/archives/D0987MARCUS/p1700000000000222")]),
         ]
 
-        let mode = ChatDemo.argument("-HQDemoAlertsMode") ?? ChatDemo.argument("-HQDemoSlackAlertMode") ?? "default"
+        let mode = ChatDemo.argument("-InkBotDemoAlertsMode") ?? ChatDemo.argument("-InkBotDemoSlackAlertMode") ?? "default"
         switch mode {
         case "showcase":
             let gmailArgs: [String: JSONValue] = [

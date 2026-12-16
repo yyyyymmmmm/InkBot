@@ -48,9 +48,9 @@ final class NewGoalModel {
     /// Just Me: a plain goal (remembered, so someone who wants plain goals says so once).
     func justMe() {
         PagesHaptics.selection()
-        HQMotion.withAnimation(.snappy) { team = [] }
+        InkBotMotion.withAnimation(.snappy) { team = [] }
         GoalPlanWithMemory.remember(team)
-        HQAnnounce.say(String(localized: "Just you on this goal"))
+        InkBotAnnounce.say(String(localized: "Just you on this goal"))
     }
 
     /// A chip: the first ticked leads, the others help; unticking the lead hands it on (`GoalTeamPick`).
@@ -59,9 +59,9 @@ final class NewGoalModel {
         var pick = pick
         let had = pick.has(bot)
         pick.toggle(bot)
-        HQMotion.withAnimation(.snappy) { team = pick.team }
+        InkBotMotion.withAnimation(.snappy) { team = pick.team }
         GoalPlanWithMemory.remember(team)
-        HQAnnounce.say(had ? "\(name(bot)) is off this goal" : (pick.lead == bot ? "\(name(bot)) leads" : "\(name(bot)) helps"))
+        InkBotAnnounce.say(had ? "\(name(bot)) is off this goal" : (pick.lead == bot ? "\(name(bot)) leads" : "\(name(bot)) helps"))
     }
 
     /// Make Lead on a helper's chip (held, or its small menu): the two swap.
@@ -69,9 +69,9 @@ final class NewGoalModel {
         PagesHaptics.selection()
         var pick = pick
         pick.makeLead(bot)
-        HQMotion.withAnimation(.snappy) { team = pick.team }
+        InkBotMotion.withAnimation(.snappy) { team = pick.team }
         GoalPlanWithMemory.remember(team)
-        HQAnnounce.say("\(name(bot)) leads")
+        InkBotAnnounce.say("\(name(bot)) leads")
     }
 
     var read: TodoQuickRead { TodoQuickParse.read(title, now: Date(), dates: !manualDue, goal: true) }
@@ -143,7 +143,7 @@ final class NewGoalModel {
                 return
             }
             PagesHaptics.success()
-            HQAnnounce.say(String(localized: "Added “\(made.title)”"))
+            InkBotAnnounce.say(String(localized: "Added “\(made.title)”"))
             if lead != nil, let plan = onPlan {
                 if let controller { controller.dismiss(animated: true) { plan(made, typed) } } else { plan(made, typed) }
                 return
@@ -164,15 +164,15 @@ enum NewGoalSheet {
     }
 }
 
-final class NewGoalHost: UIHostingController<HQScaledRoot<NewGoalView>> {
+final class NewGoalHost: UIHostingController<InkBotScaledRoot<NewGoalView>> {
     let model: NewGoalModel
     private var fitted: CGFloat = 150
 
     init(model: NewGoalModel) {
         self.model = model
-        super.init(rootView: HQScaledRoot(NewGoalView(model: model)))
+        super.init(rootView: InkBotScaledRoot(NewGoalView(model: model)))
         model.controller = self
-        rootView = HQScaledRoot(NewGoalView(model: model, onHeight: { [weak self] in self?.fit($0) }))
+        rootView = InkBotScaledRoot(NewGoalView(model: model, onHeight: { [weak self] in self?.fit($0) }))
         QuickAddSheet.configure(self, identifier: "goals.new") { [weak self] in self?.fitted ?? 150 }
     }
 
@@ -207,7 +207,7 @@ struct NewGoalView: View {
                 // can offer a short name for it (and keep the sentence as the why).
                 TextField("What's your goal? Like “Run a 5K”", text: $model.title, axis: .vertical)
                     .lineLimit(1...3)
-                    .font(Font.hq(.body, weight: .medium))
+                    .font(Font.inkBot(.body, weight: .medium))
                     .focused($focus, equals: .title)
                     .submitLabel(.next)
                     // Return goes on to the why (a pasted line break stays out of the name).
@@ -219,12 +219,12 @@ struct NewGoalView: View {
                     .accessibilityIdentifier("goals.new.title")
                 if DeviceWord.isMac {
                     Button { model.controller?.dismiss(animated: true) } label: {
-                        Image(systemName: "xmark").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+                        Image(systemName: "xmark").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                             .frame(width: dp(24), height: dp(24)).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(model.saving)
-                    .hqIconLabel(String(localized: "Close"))
+                    .inkBotIconLabel(String(localized: "Close"))
                     .accessibilityIdentifier("sheet.close")
                 }
             }
@@ -232,8 +232,8 @@ struct NewGoalView: View {
             // What the line was read as, while it differs from what you typed.
             if model.dueNow != nil, !manualOnly, read.title != model.title.trimmingCharacters(in: .whitespaces), !read.title.isEmpty {
                 Text("“\(read.title)”")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .padding(.top, dp(4))
                     .accessibilityLabel("Will be named \(read.title)")
@@ -241,14 +241,14 @@ struct NewGoalView: View {
             }
             TextField("Why it matters to you (optional)", text: $model.why, axis: .vertical)
                 .lineLimit(1...3)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .focused($focus, equals: .why)
                 .accessibilityIdentifier("goals.new.why")
                 .padding(.top, dp(8))
             if model.offersPlan { whoRow }
             if let failure = model.failure {
-                Text(failure).font(Font.hq(.footnote)).foregroundStyle(Color.hqRed)
+                Text(failure).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
                     .fixedSize(horizontal: false, vertical: true).padding(.top, dp(6))
                     .accessibilityIdentifier("goals.new.failure")
             }
@@ -304,8 +304,8 @@ struct NewGoalView: View {
     private var whoRow: some View {
         VStack(alignment: .leading, spacing: dp(6)) {
             Text("Who's Helping?")
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("goals.new.who")
             ScrollView(.horizontal) {
@@ -316,13 +316,13 @@ struct NewGoalView: View {
                 .padding(.vertical, dp(2))
             }
             .scrollIndicators(.never)
-            .hqScrollEdgeFade(width: DeviceWord.isMac ? dp(16) : 0)
+            .inkBotScrollEdgeFade(width: DeviceWord.isMac ? dp(16) : 0)
             // Chips that don't fit run to the sheet's edge on iPhone/iPad; on Mac stay inside the sheet margin.
             .contentMargins(.horizontal, DeviceWord.isMac ? 0 : 18, for: .scrollContent)
             .padding(.horizontal, DeviceWord.isMac ? 0 : dp(-20))
             Text(GoalPlanWith.note(model.team, botName: model.name))
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.opacity)
                 .accessibilityIdentifier("goals.new.who.note")
@@ -339,9 +339,9 @@ struct NewGoalView: View {
                 HStack(spacing: dp(6)) {
                     HeadImage(raw: bot.head, profile: bot.id, size: dp(22)).frame(width: dp(22), height: dp(22)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(bot.name).font(Font.hq(.footnote, weight: on && !DeviceWord.isMac ? .semibold : .regular)).lineLimit(1)
+                        Text(bot.name).font(Font.inkBot(.footnote, weight: on && !DeviceWord.isMac ? .semibold : .regular)).lineLimit(1)
                         if leads {
-                            Text("Leads").font(Font.hq(.caption2)).lineLimit(1)
+                            Text("Leads").font(Font.inkBot(.caption2)).lineLimit(1)
                                 .accessibilityIdentifier("goals.new.who.leads.\(bot.id)")
                         }
                     }
@@ -366,7 +366,7 @@ struct NewGoalView: View {
                     Button("Take Off", systemImage: "minus.circle") { model.toggle(bot.id) }
                 } label: {
                     Image(systemName: "chevron.down")
-                        .font(Font.hq(.caption2, weight: .semibold))
+                        .font(Font.inkBot(.caption2, weight: .semibold))
                         .frame(width: dp(26), height: dp(36))
                         .contentShape(Rectangle())
                 }
@@ -376,8 +376,8 @@ struct NewGoalView: View {
                 .accessibilityIdentifier("goals.new.who.menu.\(bot.id)")
             }
         }
-        .foregroundStyle(on ? Color.hqOnTintFill : Color.hqLabel)
-        .background(Capsule().fill(on ? Color.hqTintFill : Color.hqFill3))
+        .foregroundStyle(on ? Color.inkBotOnTintFill : Color.inkBotLabel)
+        .background(Capsule().fill(on ? Color.inkBotTintFill : Color.inkBotFill3))
         .contentShape(Capsule())
         .contextMenu {
             if on && !leads {
@@ -391,13 +391,13 @@ struct NewGoalView: View {
         let on = model.team.isEmpty
         return Button { model.justMe() } label: {
             HStack(spacing: dp(6)) {
-                Image(systemName: "person").font(Font.hq(.footnote)).accessibilityHidden(true)
-                Text(GoalBots.justMe).font(Font.hq(.footnote, weight: on && !DeviceWord.isMac ? .semibold : .regular)).lineLimit(1)
+                Image(systemName: "person").font(Font.inkBot(.footnote)).accessibilityHidden(true)
+                Text(GoalBots.justMe).font(Font.inkBot(.footnote, weight: on && !DeviceWord.isMac ? .semibold : .regular)).lineLimit(1)
             }
-            .foregroundStyle(on ? Color.hqOnTintFill : Color.hqLabel)
+            .foregroundStyle(on ? Color.inkBotOnTintFill : Color.inkBotLabel)
             .padding(.horizontal, dp(12))
             .frame(minHeight: dp(36))
-            .background(Capsule().fill(on ? Color.hqTintFill : Color.hqFill3))
+            .background(Capsule().fill(on ? Color.inkBotTintFill : Color.inkBotFill3))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

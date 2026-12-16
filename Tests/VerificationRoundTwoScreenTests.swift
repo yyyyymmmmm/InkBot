@@ -5,7 +5,7 @@ import Foundation
 import Testing
 import ObjectiveC
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 struct VerificationRoundTwoScreenTests {
@@ -167,7 +167,7 @@ struct VerificationRoundTwoScreenTests {
         // [desktoplook] The page is the sheet page: clear on half-height glass (spec 06 §8 rule 0, SheetGlassTests), and
         // off the glass the themed grouped colour, which IS iOS's grouped colour in the standard look
         // (GroupedPageTests.theStandardGroupedPageIsExactlyTheSystems): compared as drawn, in light and dark.
-        #expect(root.view.backgroundColor == HQPalette.sheetPage)
+        #expect(root.view.backgroundColor == InkBotPalette.sheetPage)
         for style in [UIUserInterfaceStyle.light, .dark] {
             let traits = UITraitCollection(userInterfaceStyle: style)
             let drawn = ThemeTable.$testSet.withValue(ThemeResolver.resolve(.default)) { root.view.backgroundColor?.resolvedColor(with: traits) }
@@ -182,7 +182,7 @@ struct WebAuthRuntimeTests {
     @Test func theSheetIsMadeAndStartsThroughTheRuntime() async throws {
         let url = try #require(URL(string: "http://127.0.0.1:9/authorize?state=x"))
         let handler: @convention(block) @Sendable (NSURL?, NSError?) -> Void = { _, _ in }
-        let session = try #require(WebAuthRuntime.makeSession(url: url, customScheme: "hermeshq-native", handler: handler))
+        let session = try #require(WebAuthRuntime.makeSession(url: url, customScheme: "inkbot", handler: handler))
         #expect(NSStringFromClass(type(of: session)).contains("ASWebAuthenticationSession"))
         // The iOS 27.2 SDK's session does not start without a window on screen to present from (27.0's did).
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

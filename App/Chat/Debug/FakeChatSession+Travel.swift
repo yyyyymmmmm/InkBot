@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-// [travel] Demo chat (`-HQDemoTravel`): flights card with relaxed filter + segments/policies, hotels card with
+// [travel] Demo chat (`-InkBotDemoTravel`): flights card with relaxed filter + segments/policies, hotels card with
 // coordinates & photo gallery, Mermaid architecture diagram, an email draft with Cc/Bcc, and hotels written as a
 // table with one wide right-aligned column — stand-ins only.
 

@@ -1,7 +1,7 @@
 // [mac] Mac polish #123: how a SwiftUI sheet closes (Update Hermes, Update Add-on, Account). The iPhone and iPad keep
 // the system's ✕ at the leading edge, its word (Done, Not Now, Hide) for VoiceOver. The Mac shows the word itself at the
 // trailing edge, in the label colour and `MacCloseItem`'s font, as every other Mac sheet closes
-// (`UIBarButtonItem.hqClose`, stress test 2026-10-28 #55): the ✕ in a grey circle at the top left was the iPhone's.
+// (`UIBarButtonItem.inkBotClose`, stress test 2026-10-28 #55): the ✕ in a grey circle at the top left was the iPhone's.
 
 import SwiftUI
 
@@ -16,20 +16,13 @@ struct SheetCloseToolbar: ToolbarContent {
     var body: some ToolbarContent {
         #if targetEnvironment(macCatalyst)
         ToolbarItem(placement: .confirmationAction) {
-            if MacCloseItem.drawsPrimary(semibold: (word == "Done" || word == String(localized: "Done"))) {
-                // [portal] Done as the desktop's primary button, as `MacCloseItem` draws it.
-                Button(word, action: action)
-                    .buttonStyle(MacPushButtonStyle(kind: .prominent))
-                    .accessibilityIdentifier(id)
-            } else {
-                Button(action: action) {
-                    Text(word)
-                        .font(Font(MacCloseItem.font(semibold: (word == "Done" || word == String(localized: "Done")))))   // Done is the default button's weight
-                        .foregroundStyle(Color.hqLabel)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier(id)
+            Button(action: action) {
+                Text(word)
+                    .font(Font(MacCloseItem.font(semibold: (word == "Done" || word == String(localized: "Done")))))   // Done is the default button's weight
+                    .foregroundStyle(Color.inkBotLabel)
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(id)
         }
         .sharedBackgroundVisibility(.hidden)   // a word on the bar, not a glass capsule
         #else

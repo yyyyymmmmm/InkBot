@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import WebKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Development previews over SSH", .serialized)
 @MainActor struct SSHPreviewTests {

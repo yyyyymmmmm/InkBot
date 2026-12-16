@@ -8,7 +8,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Sign-out after updating: a renewal never spends what it can't save", .serialized)
 nonisolated struct SignOutAfterUpdateTests {
@@ -101,13 +101,13 @@ nonisolated struct SignOutAfterUpdateTests {
             events.mutate { $0.append("keep") }
             return true
         })
-        #expect(events.value == ["hold Hermes HQ sign-in renewal", "post", "keep", "release"])
+        #expect(events.value == ["hold InkBot sign-in renewal", "post", "keep", "release"])
 
         // A refused or failed rotation lets go too.
         events.set([])
         let other = NousTokens(accessToken: "at3", refreshToken: "rt3", expiresAt: 2_000_000_000, userId: "u1", obtainedAt: 0)
         _ = await renewals.renew("k2", other, post: { _ in .refused }, keep: { _, _ in true })
-        #expect(events.value == ["hold Hermes HQ sign-in renewal", "release"])
+        #expect(events.value == ["hold InkBot sign-in renewal", "release"])
     }
 
     /// Why a rotation was not written, for the log: only the odd cases say anything, and never a token.

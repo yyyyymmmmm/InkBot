@@ -17,7 +17,7 @@ extension PagesTests {
 
     /// Today's "Next in" groups, the keeper line, Edit List, and an offer answered on the Tasks page.
     @MainActor func testTasks_KeptLists() throws {
-        app = try launchWithLists(["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = try launchWithLists(["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let name = Self.lookName
         let any = app.descendants(matching: .any)
         let offers = { self.requests().filter { $0.method == "POST" && $0.path.contains("/tasks/offers/") } }
@@ -107,7 +107,7 @@ extension PagesTests {
 
     /// A task a bot added: where it came from, who watches it (in words), and an offer to close it that you answer.
     @MainActor func testTasks_KeptTaskPage() throws {
-        app = try launchWithLists(["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Approve the Q1 budget sheet"])
+        app = try launchWithLists(["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Approve the Q1 budget sheet"])
         let name = Self.lookName
         let any = app.descendants(matching: .any)
         let source = any["task.source"].firstMatch

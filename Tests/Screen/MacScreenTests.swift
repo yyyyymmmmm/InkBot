@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated enum MacFixture {
     static func health(_ change: (inout [String: JSONValue]) -> Void = { _ in }) -> JSONValue {
@@ -43,50 +43,24 @@ nonisolated enum MacFixture {
         #expect(MacScreen.parse(["installed": true]) == MacScreen())
     }
 
-    @Test func theOldRouteIsTriedOnA404AndAskedFirstAfterwards() async throws {
+    @Test func onlyTheInkBotScreenRouteIsAsked() async throws {
         let client = FakeGatewayClient()
         client.onRest { path, _ in
-            if !path.contains("dispatch-screen") { throw HTTPError(status: 404, body: nil) }
+            guard path == "/api/plugins/inkbot-screen/health" else { throw HTTPError(status: 404, body: nil) }
             return Data(#"{"installed":true,"control":true}"#.utf8)
         }
         let reader = MacScreenHealthReader(rest: client)
         #expect(try await reader.read()?["installed"]?.bool == true)
-        #expect(client.restLog.map(\.path) == ["/api/plugins/inkbot-screen/health", "/api/plugins/hermes-hq-screen/health", "/api/plugins/dispatch-screen/health"])
         _ = try await reader.read()
-        #expect(client.restLog.map(\.path).suffix(1) == ["/api/plugins/dispatch-screen/health"])
-        #expect(client.restLog.count == 4)
-        #expect(await reader.remembered == .legacy)
+        #expect(client.restLog.map(\.path) == ["/api/plugins/inkbot-screen/health", "/api/plugins/inkbot-screen/health"])
     }
 
-    @Test func allMissingIsNoPluginAndForgetsTheRememberedRoute() async throws {
+    @Test func missingIsNoPlugin() async throws {
         let client = FakeGatewayClient()
-        let legacyGone = Locked(false)
-        client.onRest { path, _ in
-            if !path.contains("dispatch-screen") || legacyGone.value { throw HTTPError(status: 404, body: nil) }
-            return Data(#"{"installed":true}"#.utf8)
-        }
+        client.onRest { _, _ in throw HTTPError(status: 404, body: nil) }
         let reader = MacScreenHealthReader(rest: client)
-        _ = try await reader.read()
-        legacyGone.set(true)
         #expect(try await reader.read() == nil)
-        #expect(await reader.remembered == nil)
-        // The plugin was updated: the new route answers and is asked first from then on.
-        client.onRest { _, _ in Data(#"{"installed":true}"#.utf8) }
-        _ = try await reader.read()
-        _ = try await reader.read()
-        #expect(client.restLog.map(\.path).suffix(2) == ["/api/plugins/inkbot-screen/health", "/api/plugins/inkbot-screen/health"])
-    }
-
-    @Test func hqGatewaysStillAnswerBeforeTheDispatchFallback() async throws {
-        let client = FakeGatewayClient()
-        client.onRest { path, _ in
-            if path.contains("inkbot-screen") { throw HTTPError(status: 404, body: nil) }
-            return Data(#"{"installed":true}"#.utf8)
-        }
-        let reader = MacScreenHealthReader(rest: client)
-        _ = try await reader.read()
-        #expect(await reader.remembered == .hq)
-        #expect(client.restLog.count == 2)
+        #expect(client.restLog.count == 1)
     }
 
     @Test func anyOtherFailureIsThrownNotMistakenForMissing() async {
@@ -186,14 +160,14 @@ nonisolated final class SlowRestClient: GatewayClient, Sendable {
         // 9
         says("The Mac screen helper has not reported a healthy status yet.", MacFixture.health { helper(&$0, ["ok": false]) })
         // 10
-        says("Allow Screen Recording for Hermes HQ Screen on the Mac.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": ["screen": false]] })
-        says("Allow Screen Recording for Hermes HQ Screen on the Mac.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": .object([:])] })
+        says("Allow Screen Recording for InkBot Screen on the Mac.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": ["screen": false]] })
+        says("Allow Screen Recording for InkBot Screen on the Mac.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": .object([:])] })
         // 11
         says("Viewing is ready. Finish setup with Hermes to enable pointer, clicks, and typing.", MacFixture.health { $0["control"] = false })
         // 12
-        says("Allow Accessibility for Hermes HQ Screen on the Mac to use control.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": ["screen": true, "events": false]] })
+        says("Allow Accessibility for InkBot Screen on the Mac to use control.", MacFixture.health { $0["helper"] = ["ok": true, "tcc": ["screen": true, "events": false]] })
         // 13
-        says("Resume sharing from Hermes HQ Screen’s menu on the Mac.", MacFixture.health { helper(&$0, ["paused": true]) })
+        says("Resume sharing from InkBot Screen’s menu on the Mac.", MacFixture.health { helper(&$0, ["paused": true]) })
         // 14
         says("Display disconnected", MacFixture.health { helper(&$0, ["capture_error": "Display disconnected"]) })
         // 15
@@ -218,15 +192,15 @@ nonisolated final class SlowRestClient: GatewayClient, Sendable {
         // Not installed beats everything; a blocker beats the bot's own state; Screen Recording beats control.
         says("The Mac screen plugin is not loaded in this gateway yet.", MacFixture.health { $0["installed"] = false; $0["blocker"] = "x" })
         says("Allow Screen Recording", MacFixture.health { $0["blocker"] = "Allow Screen Recording" }, MacFixture.status { $0.supported = false })
-        says("Allow Screen Recording for Hermes HQ Screen on the Mac.", MacFixture.health { $0["control"] = false; $0["helper"] = ["ok": true, "tcc": ["screen": false]] })
+        says("Allow Screen Recording for InkBot Screen on the Mac.", MacFixture.health { $0["control"] = false; $0["helper"] = ["ok": true, "tcc": ["screen": false]] })
     }
 
     @Test func theGatewaysWordsNeverCarryTheOldName() {
         let said = message(MacFixture.health { $0["blocker"] = "Open Dispatch Screen and allow Screen Recording" })
         #expect(!said.lowercased().contains("dispatch"))
-        #expect(said.contains("Hermes HQ Screen"))
+        #expect(said.contains("InkBot Screen"))
         let capture = message(MacFixture.health {
-            $0["helper"] = ["ok": true, "tcc": ["screen": true, "events": true], "capture_error": "dispatch-screen lost the display"]
+            $0["helper"] = ["ok": true, "tcc": ["screen": true, "events": true], "capture_error": "inkbot-screen lost the display"]
         })
         #expect(!capture.lowercased().contains("dispatch"))
     }

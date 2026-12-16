@@ -100,20 +100,20 @@ struct OpenClawDashboardReport: View {
                     if let heading = RosterText.trimmed(raw["title"]), heading != title,
                        !["stat", "metric", "number", "kpi"].contains(raw["type"]?.string ?? "") {
                         Text(heading)
-                            .font(Font.hq(.subheadline, weight: .semibold))
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
                             .accessibilityAddTraits(.isHeader)
                     }
                     if let block = OpenClawReportBlock.decode(raw) {
                         content(block)
                     } else {
-                        OCHint(String(localized: "This part of the report isn’t available in HQ."))
+                        OCHint(String(localized: "This part of the report isn’t available in InkBot."))
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(Color.hqLabel)
-        .font(Font.hq(.subheadline))
+        .foregroundStyle(Color.inkBotLabel)
+        .font(Font.inkBot(.subheadline))
     }
 
     @ViewBuilder private func content(_ block: OpenClawReportBlock) -> some View {
@@ -129,8 +129,8 @@ struct OpenClawDashboardReport: View {
                 ForEach(metrics.indices, id: \.self) { index in
                     let item = metrics[index]
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(item.label).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
-                        Text(item.value).font(Font.hq(.title3, weight: .semibold)).monospacedDigit()
+                        Text(item.label).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
+                        Text(item.value).font(Font.inkBot(.title3, weight: .semibold)).monospacedDigit()
                         if let detail = item.detail { OCHint(detail) }
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -198,8 +198,8 @@ private struct ReportTable: View {
             GridRow {
                 ForEach(columns.indices, id: \.self) { col in
                     Text(columns[col])
-                        .font(Font.hq(.caption, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .accessibilityAddTraits(.isHeader)
                         .frame(maxWidth: dp(210), alignment: .leading)
                 }
@@ -210,7 +210,7 @@ private struct ReportTable: View {
                     ForEach(columns.indices, id: \.self) { col in
                         let cell = rows[index][col]
                         Text(cell.isEmpty ? "—" : cell)
-                            .font(Font.hq(.footnote)).monospacedDigit()
+                            .font(Font.inkBot(.footnote)).monospacedDigit()
                             .frame(maxWidth: dp(210), alignment: .leading)
                             .accessibilityLabel("\(columns[col]), \(cell.isEmpty ? "Empty" : cell)")
                     }
@@ -246,14 +246,14 @@ private struct ReportChart: View {
         .chartXAxis {
             AxisMarks(values: Array(points.indices)) { mark in
                 if let i = mark.as(Int.self), points.indices.contains(i) {
-                    AxisValueLabel(centered: false, anchor: .top) { Text(points[i].label).font(Font.hq(.caption2)) }
+                    AxisValueLabel(centered: false, anchor: .top) { Text(points[i].label).font(Font.inkBot(.caption2)) }
                 }
             }
         }
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine().foregroundStyle(OCColor.divider)
-                AxisValueLabel().font(Font.hq(.caption2))
+                AxisValueLabel().font(Font.inkBot(.caption2))
             }
         }
         .frame(height: dp(164))

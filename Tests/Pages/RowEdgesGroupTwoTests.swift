@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct RowEdgesGroupTwoTests {
     /// [kanban-edge] The age and the comments are marked for the edges; who and why stay in the flow.
@@ -37,7 +37,7 @@ import Testing
 
     /// [connector-rows] The row starts at the tool count; every other state keeps its words.
     @Test func aConnectedRowLetsItsDotSaySo() {
-        let browser = McpServer(name: "browser", transport: "stdio", enabled: true, source: "plugin", plugin: "hermes-hq-browser",
+        let browser = McpServer(name: "browser", transport: "stdio", enabled: true, source: "plugin", plugin: "inkbot-browser",
                                 status: "connected", tools: 12)
         #expect(ConnectorRow.shownWords(browser) == "12 tools · Plugin")
         #expect(ConnectorRow.words(browser) == "Connected · 12 tools · Plugin", "what VoiceOver hears")

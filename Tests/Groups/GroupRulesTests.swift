@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The pure rules of group chats (docs/spec/3x-groups.md §3.2, §6.3–§6.5, §7.1): keys, membership patches, marks,
 /// @mentions, stop / resume directives, the member prompt and the list row's words.
@@ -262,7 +262,7 @@ nonisolated enum GroupsTest {
 
     @Test func aVoiceMemoReachesMembersAsItsWords() {
         // Tester 2026-11-05: a room's memo is `MEDIA:"<path>"` + its transcript; members read the words, the row too.
-        let memo = "MEDIA:\"/files/.dispatch-attachments/AB/voice-memo.m4a\"\n\nVoice memo transcript: Ship it today.\n\nand the notes"
+        let memo = "MEDIA:\"/files/.inkbot-attachments/AB/voice-memo.m4a\"\n\nVoice memo transcript: Ship it today.\n\nand the notes"
         #expect(GroupPrompt.line(GroupsTest.you(memo), viewer: "ivy", labels: [:]) == "You (user): Voice Memo: Ship it today.\nand the notes")
         #expect(GroupRowWords.preview(GroupsTest.you(memo), labels: [:]) == "You: Voice Memo: Ship it today. and the notes")
         // A member quoting a directive is not a memo of yours.

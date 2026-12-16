@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [read-sync] A bot's unread dot travels between a person's devices through the read watermark of the bot's chat: two
 /// Bots stores (a Mac and a phone) against one stand-in Hermes.

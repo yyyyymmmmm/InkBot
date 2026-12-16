@@ -1132,7 +1132,7 @@ Unit (Swift Testing, `scripts/build.sh test`):
 8. Provider-wait filter: "⏳ waiting on provider…" kept, "(｡•́︿•̀｡) pondering…" dropped.
 9. Reasoning timing: deltas at t0..t0+7.4 then a tool → "Thought for 7s"; 0.4 s → "Thought briefly"; history → "Thought".
 
-Against the activity fixture on 9732 (UI tests or scripted simulator runs on simulator "HQ Native"
+Against the activity fixture on 9732 (UI tests or scripted simulator runs on simulator "InkBot"
 `00CC6911-5CB1-458A-AEAE-DE5A5CB4F81A`; read `GET /__fixture/activity` after each):
 10. **Strict params**: after the whole suite, `violations == []`.
 11. **Subagent chip**: plan with `subagent.spawn_requested` + `start` + 6 `subagent.tool` events 2 s apart: the chip
@@ -1253,7 +1253,7 @@ Build checks: 0 warnings; `scripts/build.sh test` green 3 runs in a row; fixture
 
 ```python
 #!/usr/bin/env python3
-"""HQ Native activity fixture (docs/spec/1x-activity.md §15): REF's performance fixture plus what the
+"""InkBot activity fixture (docs/spec/1x-activity.md §15): REF's performance fixture plus what the
 activity stream needs. Scripted turn events (plan key "events"), Hermes-strict params for the subagent and
 session-control methods (unknown key -> 4000, as tui_gateway/contracts/base.py), a live roster behind
 subagent.list / delegation.status, subagent.tail / steer / interrupt, session.control.read / session.control

@@ -5,7 +5,7 @@
 import Foundation
 import QuartzCore
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct LiveWordsTidyTests {
     private let tidy = LiveWordsTidy(fixes: [WordFix(heard: "Kua", meant: "CUA"), WordFix(heard: "from mountain", meant: "for Robin")],

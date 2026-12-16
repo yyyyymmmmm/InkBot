@@ -85,17 +85,17 @@ struct ProjectFolderPickerView: View {
             Section {
                 if let parent = browser.parent {
                     row(icon: "arrow.turn.left.up", title: (parent as NSString).lastPathComponent == "/" ? String(localized: "Up") : String(localized: "Up to \(name(parent))"),
-                        tint: Color.hqLabel2, chevron: false) { browser.open(parent) }
+                        tint: Color.inkBotLabel2, chevron: false) { browser.open(parent) }
                         .accessibilityIdentifier("project-folder-up")
                 }
                 switch browser.phase {
                 case .loading:
                     HStack { Spacer(); ProgressView(); Spacer() }
-                        .frame(height: HQFont.scaled(44))
+                        .frame(height: InkBotFont.scaled(44))
                         .accessibilityIdentifier("project-folder-loading")
                 case .failed(let reason):
-                    let message = Text(reason).foregroundStyle(Color.hqLabel2)
-                        .frame(minHeight: HQFont.scaled(44))
+                    let message = Text(reason).foregroundStyle(Color.inkBotLabel2)
+                        .frame(minHeight: InkBotFont.scaled(44))
                         .accessibilityIdentifier("project-folder-error")
                     if let path = browser.path {
                         HStack {
@@ -110,36 +110,36 @@ struct ProjectFolderPickerView: View {
                     }
                 case .listed:
                     if browser.folders.isEmpty {
-                        Text("No folders in here.").foregroundStyle(Color.hqLabel2)
-                            .frame(minHeight: HQFont.scaled(44))
+                        Text("No folders in here.").foregroundStyle(Color.inkBotLabel2)
+                            .frame(minHeight: InkBotFont.scaled(44))
                             .accessibilityIdentifier("project-folder-empty")
                     }
                     ForEach(browser.folders, id: \.path) { folder in
-                        row(icon: "folder", title: folder.name, tint: Color.hqLabel, chevron: true) { browser.open(folder.path) }
+                        row(icon: "folder", title: folder.name, tint: Color.inkBotLabel, chevron: true) { browser.open(folder.path) }
                             .accessibilityIdentifier("project-folder-\(folder.name)")
                     }
                 }
             } header: {
                 // The whole path, cut in the middle when long: the end (the folder being shown) always reads.
-                HQSectionLabel { Text(browser.shownPath).lineLimit(1).truncationMode(.middle) }
+                InkBotSectionLabel { Text(browser.shownPath).lineLimit(1).truncationMode(.middle) }
                     .accessibilityIdentifier("project-folder-path")
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         .safeAreaInset(edge: .bottom) {
             Button {
                 if let path = browser.path { choose(path) }
             } label: {
                 Text(browser.path.map { String(localized: "Use “\(name($0))”") } ?? String(localized: "Use This Folder"))
-                    .font(Font.hq(.body, weight: .semibold))
+                    .font(Font.inkBot(.body, weight: .semibold))
                     .lineLimit(1).truncationMode(.middle)
                     .frame(maxWidth: .infinity)
-                    .frame(minHeight: HQFont.scaled(30))
+                    .frame(minHeight: InkBotFont.scaled(30))
             }
-            .hqBorderedButtonStyle(prominent: true)
-            .tint(Color.hqTint)
+            .inkBotBorderedButtonStyle(prominent: true)
+            .tint(Color.inkBotTint)
             .disabled(browser.path == nil || browser.phase != .listed)
             .padding(.horizontal, dp(16)).padding(.vertical, dp(10))
             .accessibilityIdentifier("project-folder-use")
@@ -155,14 +155,14 @@ struct ProjectFolderPickerView: View {
     private func row(icon: String, title: String, tint: Color, chevron: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: dp(12)) {
-                Image(systemName: icon).foregroundStyle(Color.hqLabel2).frame(width: HQFont.scaled(24))
+                Image(systemName: icon).foregroundStyle(Color.inkBotLabel2).frame(width: InkBotFont.scaled(24))
                 Text(title).foregroundStyle(tint).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
                 if chevron {
-                    Image(systemName: "chevron.right").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "chevron.right").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel3)
                 }
             }
-            .frame(height: HQFont.scaled(44))
+            .frame(height: InkBotFont.scaled(44))
             .contentShape(Rectangle())
         }
         .listRowInsets(Self.rowInsets)

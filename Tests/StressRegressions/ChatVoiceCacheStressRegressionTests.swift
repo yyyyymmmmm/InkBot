@@ -5,7 +5,7 @@ import Foundation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // MARK: - Private test stand-ins
 

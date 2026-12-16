@@ -107,7 +107,7 @@ struct CustomProviderFailure: Error, LocalizedError {
 }
 
 private extension SettingsErrorText {
-    static var offline: String { String(localized: "HQ can’t reach your gateway right now. Try again when it’s back.") }
+    static var offline: String { String(localized: "InkBot can’t reach your gateway right now. Try again when it’s back.") }
 }
 
 // MARK: - Pushes
@@ -167,19 +167,19 @@ struct ProviderTestRows: View {
             }
         }
         .disabled(testing || disabled)
-        .hqMacPushButton(leading: true)
+        .inkBotMacPushButton(leading: true)
         .accessibilityIdentifier("\(identifier).test")
         if let result {
             HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
                 Image(systemName: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(result.ok ? Color.green : Color.hqRed)
+                    .foregroundStyle(result.ok ? Color.green : Color.inkBotRed)
                     .frame(width: dp(28))
                     .accessibilityHidden(true)
                 Text(result.summary)
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .hqRowPadding(4)
+            .inkBotRowPadding(4)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("\(identifier).test-result")
         }
@@ -219,7 +219,7 @@ struct CustomProviderEditor: View {
     var body: some View {
         ScrollViewReader { proxy in
             list.onChange(of: failure) { _, now in
-                if now != nil { HQMotion.withAnimation { proxy.scrollTo(SaveFailureSection.anchor, anchor: .top) } }
+                if now != nil { InkBotMotion.withAnimation { proxy.scrollTo(SaveFailureSection.anchor, anchor: .top) } }
             }
         }
     }
@@ -237,18 +237,18 @@ struct CustomProviderEditor: View {
                     Section {
                         // [model-scope] Owner 2026-11-03: it is the default bot's (activate writes the default profile).
                         Text(SettingsWords.customProviderIsDefault(defaultBot: router.defaultBotName))
-                            .foregroundStyle(Color.hqLabel2)
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
-                            .hqRowPadding(4)
+                            .inkBotRowPadding(4)
                             .accessibilityIdentifier("custom-provider.is-default")
                     }
                 } else if !model.readOnly {
                     Section {
                         Button(busy ? String(localized: "Working…") : String(localized: "Make Default")) { makeDefault(saved) }
                             .disabled(locked || draft.differs(from: original))
-                            .hqMacFormButton()
+                            .inkBotMacFormButton()
                             .accessibilityIdentifier("custom-provider.make-default")
-                    } footer: { HQSectionFooter {
+                    } footer: { InkBotSectionFooter {
                         // [model-scope] Owner 2026-11-03: whose default it becomes (the default bot's alone).
                         Text(draft.differs(from: original) ? String(localized: "Save your changes first.")
                              : SettingsWords.customProviderDefaultFooter(model: saved.model.isEmpty ? nil : ModelNames.displayModelName(saved.model),
@@ -260,14 +260,14 @@ struct CustomProviderEditor: View {
                     Section {
                         Button("Remove Provider", role: .destructive) { askDelete(saved) }
                             .disabled(locked)
-                            .hqMacFormButton(destructive: true)
+                            .inkBotMacFormButton(destructive: true)
                             .accessibilityIdentifier("custom-provider.delete")
-                    } footer: { HQSectionFooter {
+                    } footer: { InkBotSectionFooter {
                         Text("Removes it and its saved key from \(HostWord.localizedPhrase).")
                     } }
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .saveFailureFeedback(failure)
@@ -304,21 +304,21 @@ struct CustomProviderEditor: View {
                 if draft.removeKey {
                     Button("Keep Saved Key") { draft.removeKey = false }
                         .disabled(locked)
-                        .hqMacPushButton(leading: true)
+                        .inkBotMacPushButton(leading: true)
                         .accessibilityIdentifier("custom-provider.keep-key")
                 } else if !model.readOnly {
                     Button("Remove Key", role: .destructive) { draft.removeKey = true }
                         .disabled(locked)
-                        .hqMacPushButton(leading: true, destructive: true)
+                        .inkBotMacPushButton(leading: true, destructive: true)
                         .accessibilityIdentifier("custom-provider.remove-key")
                 }
             }
             ProviderTestRows(testing: testing, result: shownTest, identifier: "custom-provider",
                              disabled: saving || busy || draft.baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.addressProblem != nil,
                              action: runTest)
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             if let problem = draft.addressProblem {
-                Text(problem).foregroundStyle(Color.hqRed).accessibilityIdentifier("custom-provider.address-problem")
+                Text(problem).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("custom-provider.address-problem")
             } else {
                 Text(keyFooter)
             }
@@ -332,7 +332,7 @@ struct CustomProviderEditor: View {
 
     private var keyFooter: String {
         if draft.removeKey { return String(localized: "The saved key is removed when you save.") }
-        return String(localized: "Saved on \(HostWord.localizedPhrase), never in HQ. Leave it empty if the service needs none.")
+        return String(localized: "Saved on \(HostWord.localizedPhrase), never in InkBot. Leave it empty if the service needs none.")
     }
 
     private var modelSection: some View {
@@ -353,15 +353,15 @@ struct CustomProviderEditor: View {
         Section {
             if !DeviceWord.isMac {
                 Button {
-                    HQMotion.withAnimation { advanced.toggle() }
+                    InkBotMotion.withAnimation { advanced.toggle() }
                 } label: {
                     HStack(spacing: dp(12)) {
                         ModelSettingsIcon(symbol: "slider.horizontal.3")
-                        Text("Advanced").foregroundStyle(Color.hqLabel)
+                        Text("Advanced").foregroundStyle(Color.inkBotLabel)
                         Spacer()
                         Image(systemName: advanced ? "chevron.up" : "chevron.down")
-                            .font(Font.hq(.footnote, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
@@ -380,7 +380,7 @@ struct CustomProviderEditor: View {
                     Picker("Connection", selection: $draft.mode) {
                         ForEach(CustomProviderMode.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    .hqMenuPicker()
+                    .inkBotMenuPicker()
                     .disabled(locked)
                     .accessibilityIdentifier("custom-provider.mode")
                 }
@@ -390,9 +390,9 @@ struct CustomProviderEditor: View {
                                  text: $draft.contextLength, keyboard: .numberPad, identifier: "custom-provider.context")
                     .disabled(locked)
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             if let problem = draft.contextProblem {
-                Text(problem).foregroundStyle(Color.hqRed)
+                Text(problem).foregroundStyle(Color.inkBotRed)
             } else if DeviceWord.isMac || advanced {
                 Text(modelsFooter)
             }
@@ -505,7 +505,7 @@ private struct ProviderFieldRow: View {
 
     var body: some View {
         if DeviceWord.isMac {
-            MacFormRow(label: label) { field.hqMacFieldBox() }
+            MacFormRow(label: label) { field.inkBotMacFieldBox() }
         } else {
             LabeledContent {
                 field.multilineTextAlignment(.trailing)
@@ -516,10 +516,10 @@ private struct ProviderFieldRow: View {
                     } else if let symbol {
                         ModelSettingsIcon(symbol: symbol)
                     }
-                    Text(label).foregroundStyle(Color.hqLabel)
+                    Text(label).foregroundStyle(Color.inkBotLabel)
                 }
             }
-            .hqRowPadding(4)
+            .inkBotRowPadding(4)
         }
     }
 
@@ -563,7 +563,7 @@ struct CustomProviderModelChooser: View {
                     TextField("Search Models", text: $query)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .hqRowPadding(4)
+                        .inkBotRowPadding(4)
                         .accessibilityIdentifier("custom-provider.models.search")
                 }
             }
@@ -575,23 +575,23 @@ struct CustomProviderModelChooser: View {
                             pick(name)
                         } label: {
                             HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : nil) {
-                                HQRadioMark(selected: name == current)
+                                InkBotRadioMark(selected: name == current)
                                 VStack(alignment: .leading, spacing: dp(2)) {
-                                    Text(ModelNames.displayModelName(name)).foregroundStyle(Color.hqLabel)
+                                    Text(ModelNames.displayModelName(name)).foregroundStyle(Color.inkBotLabel)
                                     if ModelNames.displayModelName(name) != name {
-                                        Text(name).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                                        Text(name).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                                     }
                                 }
                                 Spacer()
-                                HQCheckMark(selected: name == current)
+                                InkBotCheckMark(selected: name == current)
                             }
-                            .hqRowPadding(4)
+                            .inkBotRowPadding(4)
                             .contentShape(Rectangle())
                         }
                         .accessibilityIdentifier("custom-provider.models.\(name)")
-                        .hqRadioRow()
+                        .inkBotRadioRow()
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     if shown.isEmpty { Text("No model matches “\(query)”.") }
                 } }
             }
@@ -600,19 +600,19 @@ struct CustomProviderModelChooser: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .onSubmit(useTyped)
-                    .hqRowPadding(4)
+                    .inkBotRowPadding(4)
                     .accessibilityIdentifier("custom-provider.models.typed")
                 Button("Use This Model", action: useTyped)
                     .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .hqMacPushButton(leading: true)
+                    .inkBotMacPushButton(leading: true)
                     .accessibilityIdentifier("custom-provider.models.use")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text(choices.isEmpty ? String(localized: "Model") : String(localized: "Another Model"))
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(choices.isEmpty ? String(localized: "Type the model’s name as the service spells it, or go back and use Test Connection to list its models.")
                      : String(localized: "Type the model’s name as the service spells it."))
             } }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .accessibilityIdentifier("custom-provider.models.page")
     }

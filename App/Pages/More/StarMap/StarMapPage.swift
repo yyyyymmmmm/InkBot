@@ -31,7 +31,7 @@ struct StarMapPage: View {
             header
             content
         }
-        .background(Color.hqGroupedPage)
+        .background(Color.inkBotGroupedPage)
         .toolbar {
             // [mac] Stress test 2026-10-28 #9 (Star Map): with no graph to filter the glyph was drawn disabled, at
             // 2.7:1 against the other bar glyphs' 8.8:1, so it read as broken. On the Mac it shows only with a graph.
@@ -65,20 +65,20 @@ struct StarMapPage: View {
                         .padding(.bottom, dp(4))
                 }
                 if hasGraph {
-                    HQSegmentedPicker(String(localized: "View"), options: StarMapModel.Mode.allCases.map { ($0.title, $0) }, selection: $model.mode)   // [desktoplook3]
+                    InkBotSegmentedPicker(String(localized: "View"), options: StarMapModel.Mode.allCases.map { ($0.title, $0) }, selection: $model.mode)   // [desktoplook3]
                     .accessibilityIdentifier("starmap.mode")
                     Text(model.shown.subtitle)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("starmap.subtitle")
                     if model.refreshFailed {
                         // Audit 863 (08d-6): as Usage and Recent Logs say it.
                         HStack(spacing: dp(12)) {
-                            Text("Couldn’t refresh. Showing the last map.").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            Text("Couldn’t refresh. Showing the last map.").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Button("Try Again") { model.retry() }.hqBorderedButtonStyle()
+                            Button("Try Again") { model.retry() }.inkBotBorderedButtonStyle()
                         }
                         .accessibilityIdentifier("starmap.refresh-failed")
                     }
@@ -110,9 +110,9 @@ struct StarMapPage: View {
             // what every other page's Filter draws for its "off" state: `.label` in the iOS look, `label2` in the
             // Desktop Look (both pages #1).
             Image(systemName: model.filter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
-                .foregroundStyle(Theme.isDesktop ? Color.hqLabel2 : Color.hqLabel)
+                .foregroundStyle(Theme.isDesktop ? Color.inkBotLabel2 : Color.inkBotLabel)
         }
-        .hqIconLabel(String(localized: "Filter"))   // [Mac AAA 2026-11-16] its name as the pointer's tip too
+        .inkBotIconLabel(String(localized: "Filter"))   // [Mac AAA 2026-11-16] its name as the pointer's tip too
         .accessibilityValue(model.filter.title)
         .accessibilityIdentifier("starmap.filter")
         .disabled(!hasGraph)
@@ -134,7 +134,7 @@ struct StarMapPage: View {
                 MoreEmptyState(symbol: "line.3.horizontal.decrease", title: "No \(model.filter.title) Skills",
                                text: String(localized: "Nothing here matches this filter yet.")) {
                     Button("Show All") { model.filter = .all }
-                        .hqEmptyActionButtonStyle()   // [mac] Stress test 2026-10-28 #55 (round 6)
+                        .inkBotEmptyActionButtonStyle()   // [mac] Stress test 2026-10-28 #55 (round 6)
                         .buttonBorderShape(.capsule)
                 }
             } else if model.mode == .map {
@@ -159,21 +159,21 @@ struct StarMapList: View {
                         Button { model.open(star: node.id) } label: { StarMapRow(node: node) }
                             .accessibilityIdentifier("starmap.row.\(node.id)")
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text(section.header).accessibilityIdentifier("starmap.section.\(section.category)")
                 } }
             }
             if !model.shown.memory.isEmpty {
                 Section {
                     ForEach(model.shown.memory) { card in StarMapMemoryRow(card: card) }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text("Memory").accessibilityIdentifier("starmap.section.memory-cards")
                 } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .listStyle(.insetGrouped)
-        .hqMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
-        .hqGroupedPage()
+        .inkBotMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
+        .inkBotGroupedPage()
         .refreshable { await model.refresh() }
         .accessibilityIdentifier("starmap.list")
     }
@@ -185,12 +185,12 @@ private struct StarMapRow: View {
     var body: some View {
         HStack(spacing: dp(12)) {
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(node.label).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
-                Text(StarMapRules.usedLine(node.useCount)).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                Text(node.label).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+                Text(StarMapRules.usedLine(node.useCount)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if node.pinned {
-                Image(systemName: "pin.fill").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).accessibilityLabel("Pinned")
+                Image(systemName: "pin.fill").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).accessibilityLabel("Pinned")
             }
         }
         .padding(.vertical, dp(4))
@@ -207,14 +207,14 @@ private struct StarMapMemoryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dp(6)) {
             if !card.title.isEmpty {
-                Text(card.title).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel).lineLimit(open ? nil : 2)
+                Text(card.title).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel).lineLimit(open ? nil : 2)
             }
             if !card.body.isEmpty, card.body != card.title {
-                Text(card.body).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(open ? nil : 4)
+                Text(card.body).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(open ? nil : 4)
             }
             if StarMapRules.folds(card.body) {
                 Button(open ? String(localized: "Show Less") : String(localized: "Show More")) { Haptics.play(.selection); open.toggle() }
-                    .font(Font.hq(.subheadline))
+                    .font(Font.inkBot(.subheadline))
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("starmap.memory.more.\(card.id)")
             }
@@ -240,7 +240,7 @@ struct StarMapNodeSheet: View {
     @State private var text: Words = .loading
     @State private var attempt = 0
 
-    @Environment(\.hqGlassSheet) private var glass
+    @Environment(\.inkBotGlassSheet) private var glass
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -248,8 +248,8 @@ struct StarMapNodeSheet: View {
             VStack(alignment: .leading, spacing: dp(16)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
                     Text(node.label)
-                        .font(Font.hq(.title3, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title3, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
@@ -259,11 +259,11 @@ struct StarMapNodeSheet: View {
                     if DeviceWord.isMac {
                         Button { dismiss() } label: {
                             Text("Done")
-                                .font(Font.hq(.body, weight: .semibold))
+                                .font(Font.inkBot(.body, weight: .semibold))
                                 .foregroundStyle(Color.accentColor)
                                 .padding(.horizontal, dp(8)).padding(.vertical, dp(4))
                                 .contentShape(Rectangle())
-                                .hqPointerFill(HQShape.radius(8, .control))
+                                .inkBotPointerFill(InkBotShape.radius(8, .control))
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("sheet.close")
@@ -281,31 +281,31 @@ struct StarMapNodeSheet: View {
                         if let by = StarMapRules.createdByWord(node.createdBy) { fact(String(localized: "Created By"), by) }
                         if node.pinned { fact(String(localized: "Pinned"), String(localized: "Yes")) }
                     }
-                    .hqGlassCard()   // [glass-audit] the facts on a solid card while the sheet sits on glass
-                    // [Mac AAA 2026-11-16] one whole screen pixel (`HQShape.hairline`), not the system Divider's 0.77 px
+                    .inkBotGlassCard()   // [glass-audit] the facts on a solid card while the sheet sits on glass
+                    // [Mac AAA 2026-11-16] one whole screen pixel (`InkBotShape.hairline`), not the system Divider's 0.77 px
                     if !(glass && GlassSheetKit.designed) { SettingsHairline() }   // iPhone: its Divider
                 } else {
                     VStack(alignment: .leading, spacing: dp(8)) {
                         PagesFlowLayout(spacing: dp(6), lineSpacing: 6) {
                             ForEach(tags, id: \.self) { tag in
                                 Text(tag)
-                                    .font(Font.hq(.footnote, weight: .medium))
-                                    .foregroundStyle(Color.hqLabel)
+                                    .font(Font.inkBot(.footnote, weight: .medium))
+                                    .foregroundStyle(Color.inkBotLabel)
                                     .padding(.horizontal, dp(10)).padding(.vertical, dp(4))
-                                    .background(Capsule().fill(glass ? Color(uiColor: HQPalette.sheetCard) : Color.hqFill3))
+                                    .background(Capsule().fill(glass ? Color(uiColor: InkBotPalette.sheetCard) : Color.inkBotFill3))
                             }
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(tags.joined(separator: ", "))
                         .accessibilityIdentifier("starmap.node.tags")
                         if !quietLine.isEmpty {
-                            Text(quietLine).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            Text(quietLine).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                                 .accessibilityIdentifier("starmap.node.line")
                         }
                     }
                     .padding(.top, -dp(6))
                 }
-                words.hqGlassCard()
+                words.inkBotGlassCard()
             }
             .padding(.leading, dp(20))
             .padding(.trailing, 20 + ScrollBarLane.listTrailing)
@@ -315,7 +315,7 @@ struct StarMapNodeSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .hqGlassSheetPage()   // [glass-audit] the system's glass, designed for: cards, and opaque in the Desktop Look
+        .inkBotGlassSheetPage()   // [glass-audit] the system's glass, designed for: cards, and opaque in the Desktop Look
         .accessibilityIdentifier("starmap.node")
         .task(id: attempt) { await read() }
     }
@@ -335,9 +335,9 @@ struct StarMapNodeSheet: View {
 
     private func fact(_ name: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
-            Text(name).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+            Text(name).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             Spacer(minLength: 8)
-            Text(value).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel).multilineTextAlignment(.trailing)
+            Text(value).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel).multilineTextAlignment(.trailing)
         }
         .padding(.vertical, dp(8))
         .accessibilityElement(children: .combine)
@@ -348,7 +348,7 @@ struct StarMapNodeSheet: View {
         case .loading:
             HStack(spacing: dp(10)) {
                 ProgressView()
-                Text("Loading…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text("Loading…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("starmap.node.loading")
@@ -360,21 +360,21 @@ struct StarMapNodeSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .failed:
             VStack(alignment: .leading, spacing: dp(10)) {
-                Text("Couldn’t load this.").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text("Couldn’t load this.").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     .accessibilityIdentifier("starmap.node.failed")
                 Button("Try Again") { text = .loading; attempt += 1 }
-                    .hqGlassButtonStyle()
+                    .inkBotGlassButtonStyle()
                     .accessibilityIdentifier("starmap.node.retry")
             }
         case .missing:
-            Text("This is no longer in the map.").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+            Text("This is no longer in the map.").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 .accessibilityIdentifier("starmap.node.missing")
         }
     }
 
     private func read() async {
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "HQDebugTour") == "starnode" {
+        if UserDefaults.standard.string(forKey: "InkBotDebugTour") == "starnode" {
             text = .text("Builds the site with `npm run build`, checks the output folder, then uploads it with the deploy key from the vault. Learned on Oct 12 after two failed deploys: always clear the cache first, and wait for the health check to pass before telling the owner it is live.")
             return
         }

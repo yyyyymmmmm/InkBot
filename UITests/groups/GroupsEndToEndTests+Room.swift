@@ -331,7 +331,7 @@ extension GroupsEndToEndTests {
 
     @MainActor func testD9_TooLongThenALateReply() throws {
         control("turn-mode", ["ivy": "late:Sorry, that took a while.", "research": "once"])
-        let app = launchSignedIn(["-HQGroupsTurnLimit", "6"])
+        let app = launchSignedIn(["-InkBotGroupsTurnLimit", "6"])
         openRoom(app)
         send(app, "@ivy @research status?")
         // Ivy is skipped after the limit and Research is asked.

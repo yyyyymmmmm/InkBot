@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct PageEncodingTests {
     private func data(_ s: String) -> Data { Data(s.utf8) }

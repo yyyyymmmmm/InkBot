@@ -1,7 +1,7 @@
 namespace Hermes.Core.Transcripts;
 
 /// [WIN-LINK-CHIP-FIT] A link chip's width (App/Chat/Cells/LinkChipView.swift `width(maxText:)` at 93f984bb1:
-/// `min(maxText, 300 * HQFont.glyphScale)`): the room the reply's words have, up to the cap. Its title never decides it,
+/// `min(maxText, 300 * InkBotFont.glyphScale)`): the room the reply's words have, up to the cap. Its title never decides it,
 /// so a title that arrives later can't move the transcript.
 ///
 /// UI Scale on Windows is one ScaleTransform over the whole window's content (Features/Settings/ThemeService

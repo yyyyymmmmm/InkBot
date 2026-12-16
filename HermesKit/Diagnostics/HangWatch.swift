@@ -1,7 +1,7 @@
 // [diagnostics] The stall source of the performance log (docs/spec/3x-diagnostics.md §8.4 `main.hang`; the web
 // shell's HangMeter): while the app is on screen a background timer asks the main thread to answer every 0.1 s. An
 // answer more than 0.25 s late is a stall that long ("main.hang {ms, screen}"); a question still unanswered after 2 s
-// is reported once while it lasts ("ongoing") and counted under Stability › "Hermes HQ stopped responding". Nothing
+// is reported once while it lasts ("ongoing") and counted under Stability › "InkBot stopped responding". Nothing
 // runs while the app is in the background or the performance log is off; no text is recorded, only the screen's
 // fixed name and the main-thread spans and facts of MainTrail (fixed names, counts). A stall still going 0.35 s
 // in, and again at 1.5 s, has the main thread's stack sampled (MainStack.swift): `main.hang.frame` events with it.

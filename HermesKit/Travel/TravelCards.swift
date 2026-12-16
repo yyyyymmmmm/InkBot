@@ -1,4 +1,4 @@
-// [travel] Flight and hotel travel cards: two tools of the Hermes HQ add-on (`show_flights` and `show_hotels`),
+// [travel] Flight and hotel travel cards: two tools of the InkBot add-on (`show_flights` and `show_hotels`),
 // drawn natively in chat like `show_products` (ShoppingCards). Pure, nonisolated, transcript-driven state so cards
 // stay identical after relaunch and across devices.
 
@@ -307,8 +307,8 @@ nonisolated enum TravelCards {
         }
     }
 
-    static let lead = "[Hermes HQ travel "
-    private static let mark = TRx(#"^\s*\[Hermes HQ travel ([fh]-[0-9a-f]{8}): (book|watch price)\]"#)
+    static let lead = "[InkBot travel "
+    private static let mark = TRx(#"^\s*\[InkBot travel ([fh]-[0-9a-f]{8}): (book|watch price)\]"#)
 
     /// Clean departure–arrival string without dangling dashes when either endpoint is omitted.
     static func timeRange(_ depart: String, _ arrive: String) -> String {
@@ -332,7 +332,7 @@ nonisolated enum TravelCards {
     /// `trip`: the card's `Flights.trip`, so the bot knows the dates, the travellers and one-way or return.
     /// `instead`: the flight from the same card asked to book before this one.
     static func message(_ ask: Ask, flight: Flight, trip: String = "", instead: Flight? = nil) -> String {
-        let header = "[Hermes HQ travel \(flight.id): \(ask.rawValue)]"
+        let header = "[InkBot travel \(flight.id): \(ask.rawValue)]"
         let fareText = ShoppingCards.price(flight.price, currency: flight.currency, locale: ShoppingCards.messageLocale)
         let desc = "\(named(flight)) for \(fareText)"
         let tripLine = trip.isEmpty ? "" : "\nTrip: \(trip)."
@@ -369,7 +369,7 @@ nonisolated enum TravelCards {
     static func freeCancellation(_ hotel: Hotel) -> Bool { hotel.cancellation.lowercased().hasPrefix("free cancel") }
 
     static func message(_ ask: Ask, hotel: Hotel, trip: Hotels? = nil, instead: Hotel? = nil) -> String {
-        let header = "[Hermes HQ travel \(hotel.id): \(ask.rawValue)]"
+        let header = "[InkBot travel \(hotel.id): \(ask.rawValue)]"
         let rate: String
         if let nightly = hotel.pricePerNight {
             rate = " at \(ShoppingCards.price(nightly, currency: hotel.currency, locale: ShoppingCards.messageLocale))/night"

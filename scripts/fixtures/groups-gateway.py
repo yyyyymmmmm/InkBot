@@ -954,7 +954,7 @@ def submit_prompt(session, how, params):
         session['last_active'] = time.time()
         session['turn_started_at'] = time.time()
         # A `hang` / `late:` turn stays busy until it is released: the app gives up on it at its hard cap (shortened
-        # with -HQGroupsTurnLimit) and collects the reply later, as it does for a real turn that outlasts the cap.
+        # with -InkBotGroupsTurnLimit) and collects the reply later, as it does for a real turn that outlasts the cap.
         session['running'] = True
         session['inflight'] = {'status': 'streaming'}
         session['waiting'] = kind if kind in ('hang', 'late') else None

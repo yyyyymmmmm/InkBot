@@ -1,4 +1,4 @@
-// Interactive OpenClaw Live Terminal view reusing HQ's SwiftTerm `HQTerminalView`.
+// Interactive OpenClaw Live Terminal view reusing InkBot's SwiftTerm `InkBotTerminalView`.
 // Implements OpenClaw 2026.10.2 admin-only PTY contract:
 // - `terminal.open` / `terminal.attach` / `terminal.input` (checking `ok`) / `terminal.resize` (checking `ok`) / `terminal.close`
 // - Live `terminal.data` fed exclusively via `OpenClawNativeRPC.terminalDataStream()` (off Debug ring & eventHub)
@@ -43,7 +43,7 @@ final class OpenClawTerminalSessionModel {
     @ObservationIgnored private var tracker = OpenClawTerminalSeqTracker(attachSeq: nil)
     @ObservationIgnored private var dataTask: Task<Void, Never>?
     @ObservationIgnored private var exitTask: Task<Void, Never>?
-    @ObservationIgnored private weak var terminalView: HQTerminalView?
+    @ObservationIgnored private weak var terminalView: InkBotTerminalView?
     @ObservationIgnored private var lastCols = 80
     @ObservationIgnored private var lastRows = 24
 
@@ -55,7 +55,7 @@ final class OpenClawTerminalSessionModel {
         self.cwd = cwd
     }
 
-    func bindTerminalView(_ view: HQTerminalView) {
+    func bindTerminalView(_ view: InkBotTerminalView) {
         self.terminalView = view
     }
 
@@ -296,7 +296,7 @@ final class OpenClawTerminalSessionModel {
             }
             return .success("\"" + path.replacingOccurrences(of: "\"", with: "\"\"") + "\"")
         }
-        // An unknown shell name (the gateway sent none) is treated as POSIX, as HQ did before.
+        // An unknown shell name (the gateway sent none) is treated as POSIX, as InkBot did before.
         if !name.isEmpty, name.range(of: #"^(?:(?:ba|da|a|k|z)?sh|fish)(?:\.exe)?$"#, options: .regularExpression) == nil {
             return .failure(UploadPathProblem(message: String(localized: "Cannot safely insert an uploaded path into unsupported shell: \(name)")))
         }
@@ -379,7 +379,7 @@ struct OpenClawTerminalPane: View {
         } else {
             HStack(spacing: dp(8)) {
                 ProgressView().controlSize(.small)
-                Text("Attaching…").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                Text("Attaching…").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -399,7 +399,7 @@ struct OpenClawTerminalPane: View {
         .frame(maxWidth: .infinity)
         .background(Color(TerminalViewController.background))
         .overlay(alignment: .top) {
-            Rectangle().fill(Color.white.opacity(HQAlpha.border)).frame(height: dp(1)).padding(.horizontal, gutter)
+            Rectangle().fill(Color.white.opacity(InkBotAlpha.border)).frame(height: dp(1)).padding(.horizontal, gutter)
         }
     }
 
@@ -424,7 +424,7 @@ struct OpenClawTerminalPane: View {
         let flex = fill && label.count <= 3
         return Button(action: action) {
             Text(label)
-                .font(Font.hqSystem(.caption2, design: .monospaced))
+                .font(Font.inkBotSystem(.caption2, design: .monospaced))
                 .foregroundStyle(Color(TerminalViewController.foreground))
                 .lineLimit(1)
                 .fixedSize()
@@ -433,8 +433,8 @@ struct OpenClawTerminalPane: View {
                 // even share cut "Ctrl+C" past its box.
                 .frame(minWidth: dp(30), maxWidth: flex ? .infinity : nil, minHeight: dp(32))
                 .fixedSize(horizontal: !flex, vertical: false)
-                .background(Color.white.opacity(HQAlpha.hover), in: shape)
-                .overlay(shape.strokeBorder(Color.white.opacity(HQAlpha.borderStrong), lineWidth: 1))
+                .background(Color.white.opacity(InkBotAlpha.hover), in: shape)
+                .overlay(shape.strokeBorder(Color.white.opacity(InkBotAlpha.borderStrong), lineWidth: 1))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -482,20 +482,20 @@ struct OpenClawLiveTabChip: View {
             Button(action: onSelect) {
                 HStack(spacing: dp(6)) {
                     Image(systemName: systemImage)
-                        .font(Font.hq(.caption2))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.caption2))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .accessibilityHidden(true)
                     Text(title)
-                        .font(Font.hqSystem(.caption, design: .monospaced))
-                        .foregroundStyle(selected ? Color.hqLabel : Color.hqLabel2)
+                        .font(Font.inkBotSystem(.caption, design: .monospaced))
+                        .foregroundStyle(selected ? Color.inkBotLabel : Color.inkBotLabel2)
                         .lineLimit(1)
                         .frame(maxWidth: dp(160), alignment: .leading)
                         .fixedSize(horizontal: true, vertical: false)
                     if let badge { OCChip(badge, tone: .ok) }
                     if let status {
                         Text(status)
-                            .font(Font.hqSystem(.caption2, design: .monospaced))
-                            .foregroundStyle(Color.hqLabel3)
+                            .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                            .foregroundStyle(Color.inkBotLabel3)
                             .lineLimit(1)
                     }
                 }
@@ -507,8 +507,8 @@ struct OpenClawLiveTabChip: View {
             if let onClose {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
-                        .font(Font.hq(.caption2, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption2, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .frame(minWidth: dp(DeviceWord.isMac ? 20 : 32), minHeight: hit)
                         .contentShape(Rectangle())
                 }
@@ -520,7 +520,7 @@ struct OpenClawLiveTabChip: View {
         .background { shape.fill(selected ? OCColor.inset : Color.clear).padding(.vertical, inset) }
         .overlay {
             if selected && OCLook.on {
-                shape.strokeBorder(OCColor.strongEdge, lineWidth: HQShape.hairline).padding(.vertical, inset)
+                shape.strokeBorder(OCColor.strongEdge, lineWidth: InkBotShape.hairline).padding(.vertical, inset)
                     .allowsHitTesting(false)
             }
         }
@@ -534,8 +534,8 @@ struct OpenClawLiveIconFace: View {
 
     var body: some View {
         Image(systemName: systemName)
-            .font(Font.hq(.subheadline, weight: .medium))
-            .foregroundStyle(on ? OCColor.accentText : Color.hqLabel)
+            .font(Font.inkBot(.subheadline, weight: .medium))
+            .foregroundStyle(on ? OCColor.accentText : Color.inkBotLabel)
             .frame(width: dp(34), height: dp(34))
             .ocCardBack(.control, fill: OCColor.inset)
             .contentShape(Rectangle())
@@ -558,7 +558,7 @@ struct OpenClawInteractiveTerminalSheet: View {
                         Button(model.needsKeyboard ? String(localized: "Hide Keys") : String(localized: "Keyboard")) {
                             model.needsKeyboard.toggle()
                         }
-                        .font(Font.hq(.caption))
+                        .font(Font.inkBot(.caption))
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") {
@@ -577,8 +577,8 @@ struct OpenClawSwiftTermRepresentable: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
-    func makeUIView(context: Context) -> HQTerminalView {
-        let view = HQTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), font: TerminalSettings.font())
+    func makeUIView(context: Context) -> InkBotTerminalView {
+        let view = InkBotTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), font: TerminalSettings.font())
         TerminalSettings.applyFont(to: view)
         view.nativeBackgroundColor = TerminalViewController.background
         view.nativeForegroundColor = TerminalViewController.foreground
@@ -606,7 +606,7 @@ struct OpenClawSwiftTermRepresentable: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: HQTerminalView, context: Context) {
+    func updateUIView(_ uiView: InkBotTerminalView, context: Context) {
         uiView.showsKeyboard = model.needsKeyboard
         if model.needsKeyboard && !uiView.isFirstResponder {
             _ = uiView.becomeFirstResponder()
@@ -659,7 +659,7 @@ struct OpenClawSwiftTermRepresentable: UIViewRepresentable {
             TerminalOSCPolicy.presentClipboardCopyAlert(for: text, byteCount: content.count, from: host, onConfirm: {
                 TerminalOSCPolicy.copyLocalOnly(text)
                 AppLog.trace("openclaw-terminal", "a program copied \(content.count) bytes (local-only)")
-                HQToast.copied("Copied by the Shell", in: host)
+                InkBotToast.copied("Copied by the Shell", in: host)
             })
         }
     }

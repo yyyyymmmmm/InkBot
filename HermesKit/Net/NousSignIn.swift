@@ -22,7 +22,7 @@ extension NousBrowser {
     }
 }
 
-/// ASWebAuthenticationSession with the `hermeshq-native` callback scheme (D5). The callback never fires: the gateway
+/// ASWebAuthenticationSession with the `inkbot` callback scheme (D5). The callback never fires: the gateway
 /// redirects to loopback and the relay closes the sheet.
 ///
 /// AuthenticationServices is loaded only here, when Sign in with Nous opens its sheet, and driven through the

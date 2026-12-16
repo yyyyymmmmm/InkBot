@@ -96,11 +96,11 @@ struct TasksSmartTileModel: Identifiable, Hashable {
 
     var uiTint: UIColor {
         switch view {
-        case .today: return HQPalette.tint
-        case .upcoming: return HQPalette.red
-        case .inbox: return HQPalette.label2
+        case .today: return InkBotPalette.tint
+        case .upcoming: return InkBotPalette.red
+        case .inbox: return InkBotPalette.label2
         case .goals: return ChatPalette.green
-        default: return HQPalette.tint
+        default: return InkBotPalette.tint
         }
     }
 
@@ -186,7 +186,7 @@ struct TasksSmartGridView: View {
                 } label: {
                     tileBody(tile)
                 }
-                .buttonStyle(HQPressStyle.tile)
+                .buttonStyle(InkBotPressStyle.tile)
                 .accessibilityLabel(tile.spoken)
                 .accessibilityIdentifier(tile.identifier)
             }
@@ -207,15 +207,15 @@ struct TasksSmartGridView: View {
                 Spacer(minLength: 6)
                 if let count = tile.count {
                     Text("\(count)")
-                        .font(Font.hq(.title3, weight: .bold))
+                        .font(Font.inkBot(.title3, weight: .bold))
                         .monospacedDigit()
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                 }
             }
             HStack(alignment: .center, spacing: dp(6)) {
                 Text(tile.title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Circle()
@@ -227,7 +227,7 @@ struct TasksSmartGridView: View {
         .padding(.horizontal, dp(12))
         .padding(.vertical, dp(12))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .hqEditorialCard(.card, softOverBackdrop: true)
+        .inkBotEditorialCard(.card, softOverBackdrop: true)
         .contentShape(shape)
     }
 }
@@ -240,9 +240,9 @@ struct TasksOverviewSectionHeader: View {
     var action: (() -> Void)?
 
     var body: some View {
-        // [design-study step 2] The one section header (`HQSectionHeader`): mixed case in the Native look (it forced
+        // [design-study step 2] The one section header (`InkBotSectionHeader`): mixed case in the Native look (it forced
         // capitals in every look), the desktop's tracked capitals in the Desktop Look.
-        HQSectionHeader(title, inset: ListGutter.side + dp(HQSpace.s2), top: dp(HQSpace.s14)) {
+        InkBotSectionHeader(title, inset: ListGutter.side + dp(InkBotSpace.s2), top: dp(InkBotSpace.s14)) {
             if let actionTitle, let action {
                 Button {
                     PagesHaptics.selection()
@@ -250,12 +250,12 @@ struct TasksOverviewSectionHeader: View {
                 } label: {
                     HStack(spacing: dp(4)) {
                         Image(systemName: "plus")
-                            .font(Font.hq(.caption2, weight: .bold))
+                            .font(Font.inkBot(.caption2, weight: .bold))
                             .accessibilityHidden(true)
                         Text(actionTitle)
-                            .font(Font.hq(.footnote, weight: .semibold))
+                            .font(Font.inkBot(.footnote, weight: .semibold))
                     }
-                    .foregroundStyle(Color.hqTintText)
+                    .foregroundStyle(Color.inkBotTintText)
                     .padding(.vertical, dp(4))
                     .contentShape(Rectangle())
                 }
@@ -283,14 +283,14 @@ struct TasksOverviewListsCard: View {
                         actions.newList()
                     } label: {
                         HStack(spacing: dp(12)) {
-                            EditorialIconWell(symbol: "plus", color: HQPalette.tintText, side: dp(30))
+                            EditorialIconWell(symbol: "plus", color: InkBotPalette.tintText, side: dp(30))
                             VStack(alignment: .leading, spacing: dp(2)) {
                                 Text("New List")
-                                    .font(Font.hq(.body, weight: .medium))
-                                    .foregroundStyle(Color.hqTintText)
+                                    .font(Font.inkBot(.body, weight: .medium))
+                                    .foregroundStyle(Color.inkBotTintText)
                                 Text("Group tasks your way, like Home, Work or Errands.")
-                                    .font(Font.hq(.footnote))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(.footnote))
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 4)
@@ -300,12 +300,12 @@ struct TasksOverviewListsCard: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(HQPressStyle.row)
+                    .buttonStyle(InkBotPressStyle.row)
                     .accessibilityIdentifier("tasks.view.new-list")
                 } else {
                     Text("No lists yet.")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.horizontal, dp(14))
                         .padding(.vertical, dp(14))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -318,7 +318,7 @@ struct TasksOverviewListsCard: View {
                     } label: {
                         listRowBody(list)
                     }
-                    .buttonStyle(HQPressStyle.row)
+                    .buttonStyle(InkBotPressStyle.row)
                     .contextMenu {
                         let key = TodoView.list(list.id).key
                         let onFav = FavoritesPinAction.contains { $0.known == .tasks && ($0.taskView ?? "today") == key }
@@ -351,43 +351,43 @@ struct TasksOverviewListsCard: View {
 
                     if idx < lists.count - 1 {
                         Rectangle()
-                            .fill(Color(uiColor: HQPalette.separator))
-                            .frame(height: HQShape.line(Theme.isDesktop ? 1 : 0.5))
+                            .fill(Color(uiColor: InkBotPalette.separator))
+                            .frame(height: InkBotShape.line(Theme.isDesktop ? 1 : 0.5))
                             .padding(.leading, dp(54))
                     }
                 }
             }
         }
-        .hqEditorialCard(.card, softOverBackdrop: true)
+        .inkBotEditorialCard(.card, softOverBackdrop: true)
         .padding(.horizontal, ListGutter.side)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tasks.overview.lists")
     }
 
     private func listRowBody(_ list: TasksOverviewListModel) -> some View {
-        let tint = list.color?.uiInk ?? HQPalette.tint
+        let tint = list.color?.uiInk ?? InkBotPalette.tint
         return HStack(spacing: dp(12)) {
             EditorialIconWell(symbol: list.icon, color: tint, side: dp(30))
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(list.name)
-                    .font(Font.hq(.body, weight: .medium))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.body, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                 if let subtitle = list.subtitle, !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
             Text("\(list.count)")
-                .font(Font.hq(.subheadline))
+                .font(Font.inkBot(.subheadline))
                 .monospacedDigit()
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
             Image(systemName: "chevron.right")
-                .font(Font.hq(.caption, weight: .semibold))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.caption, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, dp(12))
@@ -406,13 +406,13 @@ struct TasksOverviewSuggestedHeader: View {
         let _ = Theme.touch()
         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
             Image(systemName: "sparkle")
-                .font(Font.hq(.caption2, weight: .bold))
-                .foregroundStyle(Color.hqOrange)
+                .font(Font.inkBot(.caption2, weight: .bold))
+                .foregroundStyle(Color.inkBotOrange)
                 .accessibilityHidden(true)
             Text("Suggested · \(count)")
-                .font(Font.hq(.footnote, weight: .semibold))
+                .font(Font.inkBot(.footnote, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
                 .textCase(.uppercase)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
@@ -422,12 +422,12 @@ struct TasksOverviewSuggestedHeader: View {
             } label: {
                 HStack(spacing: dp(4)) {
                     Text("See All")
-                        .font(Font.hq(.footnote, weight: .semibold))
+                        .font(Font.inkBot(.footnote, weight: .semibold))
                     Image(systemName: "chevron.right")
-                        .font(Font.hq(.caption2, weight: .bold))
+                        .font(Font.inkBot(.caption2, weight: .bold))
                         .accessibilityHidden(true)
                 }
-                .foregroundStyle(Color.hqTintText)
+                .foregroundStyle(Color.inkBotTintText)
                 .padding(.vertical, dp(4))
                 .contentShape(Rectangle())
             }
@@ -476,13 +476,13 @@ struct TasksOverviewSuggestedCard: View {
 
                 if idx < model.cards.count - 1 {
                     Rectangle()
-                        .fill(Color(uiColor: HQPalette.separator))
-                        .frame(height: HQShape.line(Theme.isDesktop ? 1 : 0.5))
+                        .fill(Color(uiColor: InkBotPalette.separator))
+                        .frame(height: InkBotShape.line(Theme.isDesktop ? 1 : 0.5))
                         .padding(.leading, dp(14))
                 }
             }
         }
-        .hqEditorialCard(.card, softOverBackdrop: true)
+        .inkBotEditorialCard(.card, softOverBackdrop: true)
         .padding(.horizontal, ListGutter.side)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tasks.overview.suggested")
@@ -500,10 +500,10 @@ struct TasksOverviewSuggestedCard: View {
 
     private func helpLine(for card: TaskIdeaCardModel) -> Text {
         let idea = card.idea
-        let name = Text(card.botName).hqWeight(.semibold, in: .footnote).foregroundStyle(Color.hqLabel)
-        let can = Text(idea.who == "bot" ? " can do this" : " can help").foregroundStyle(Color.hqLabel)
+        let name = Text(card.botName).inkBotWeight(.semibold, in: .footnote).foregroundStyle(Color.inkBotLabel)
+        let can = Text(idea.who == "bot" ? " can do this" : " can help").foregroundStyle(Color.inkBotLabel)
         guard !idea.help.isEmpty else { return Text("\(name)\(can)") }
-        return Text("\(name)\(can)\(Text(" · \(idea.help)").foregroundStyle(Color.hqLabel2))")
+        return Text("\(name)\(can)\(Text(" · \(idea.help)").foregroundStyle(Color.inkBotLabel2))")
     }
 
     @ViewBuilder
@@ -513,8 +513,8 @@ struct TasksOverviewSuggestedCard: View {
         VStack(alignment: .leading, spacing: expanded ? dp(8) : dp(4)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                 Text(idea.title.isEmpty ? String(localized: "Untitled Idea") : idea.title)
-                    .font(Font.hq(.callout, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.callout, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(expanded ? nil : (large ? 4 : 2))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -524,14 +524,14 @@ struct TasksOverviewSuggestedCard: View {
                             if card.busy { ProgressView().controlSize(.mini) }
                             Text("Add")
                         }
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .padding(.horizontal, dp(12))
                         .padding(.vertical, dp(6))
                         .background {
                             Capsule()
                                 .fill(Color(uiColor: EditorialCard.wellFill))
-                                .overlay { Capsule().strokeBorder(Color(uiColor: EditorialCard.wellEdge), lineWidth: HQShape.hairline) }
+                                .overlay { Capsule().strokeBorder(Color(uiColor: EditorialCard.wellEdge), lineWidth: InkBotShape.hairline) }
                         }
                         .contentShape(Rectangle().inset(by: -8))
                         .padding(.vertical, -dp(4))
@@ -543,22 +543,22 @@ struct TasksOverviewSuggestedCard: View {
                 }
                 Button { onDismiss(idea.id) } label: {
                     Image(systemName: "xmark")
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .frame(width: dp(22), height: dp(22))
                         .contentShape(Rectangle().inset(by: -10))
                 }
                 .buttonStyle(.plain)
                 .disabled(!enabled || card.busy)
-                .hqIconLabel(String(localized: "Dismiss"))
+                .inkBotIconLabel(String(localized: "Dismiss"))
                 .accessibilityIdentifier("tasks.overview.idea.dismiss.\(idea.title)")
             }
 
             if expanded {
                 if !idea.why.isEmpty {
                     Text(idea.why)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if idea.botHelps {
@@ -566,10 +566,10 @@ struct TasksOverviewSuggestedCard: View {
                         let size = min(26, faceSize).rounded()
                         HeadImage(raw: card.head, profile: idea.bot, size: size)
                             .frame(width: size, height: size)
-                            .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + HQFont.preferred(.footnote).capHeight / 2 }
+                            .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + InkBotFont.preferred(.footnote).capHeight / 2 }
                             .accessibilityHidden(true)
                         helpLine(for: card)
-                            .font(Font.hq(.footnote))
+                            .font(Font.inkBot(.footnote))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -581,8 +581,8 @@ struct TasksOverviewSuggestedCard: View {
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel3)
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: dp(8)) { expandedButtons(card) }
@@ -594,8 +594,8 @@ struct TasksOverviewSuggestedCard: View {
                 let line = subtitle(for: card)
                 if !line.isEmpty {
                     Text(line)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(large ? 4 : 2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -614,11 +614,11 @@ struct TasksOverviewSuggestedCard: View {
                 if card.busy { ProgressView().controlSize(.mini) } else { Image(systemName: "plus") }
                 Text("Add")
             }
-            .font(Font.hq(.footnote, weight: .semibold))
-            .foregroundStyle(Color.hqTintText)
+            .font(Font.inkBot(.footnote, weight: .semibold))
+            .foregroundStyle(Color.inkBotTintText)
             .padding(.horizontal, dp(12))
             .padding(.vertical, dp(6))
-            .background(Capsule().fill(Color.hqTint.opacity(0.18)))
+            .background(Capsule().fill(Color.inkBotTint.opacity(0.18)))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -628,12 +628,12 @@ struct TasksOverviewSuggestedCard: View {
         if idea.botHelps {
             Button { onAdd(idea.id, true) } label: {
                 Text("Add & Let \(card.botName) Start")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqTintText)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotTintText)
                     .lineLimit(1)
                     .padding(.horizontal, dp(12))
                     .padding(.vertical, dp(6))
-                    .background(Capsule().fill(Color.hqFill3))
+                    .background(Capsule().fill(Color.inkBotFill3))
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -656,29 +656,29 @@ struct TasksOverviewAgentsCard: View {
                     onPick(.suggested)
                 } label: {
                     HStack(spacing: dp(12)) {
-                        EditorialIconWell(symbol: "sparkle", color: HQPalette.orange, side: dp(30))
+                        EditorialIconWell(symbol: "sparkle", color: InkBotPalette.orange, side: dp(30))
                         VStack(alignment: .leading, spacing: dp(2)) {
                             Text("Suggested")
-                                .font(Font.hq(.body, weight: .medium))
-                                .foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.body, weight: .medium))
+                                .foregroundStyle(Color.inkBotLabel)
                                 .lineLimit(1)
                             if let subtitle = suggested.subtitle {
                                 Text(subtitle)
-                                    .font(Font.hq(.footnote))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(.footnote))
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .lineLimit(1)
                             }
                         }
                         Spacer(minLength: 8)
                         if suggested.isOn {
                             Text("\(suggested.count)")
-                                .font(Font.hq(.subheadline))
+                                .font(Font.inkBot(.subheadline))
                                 .monospacedDigit()
-                                .foregroundStyle(Color.hqLabel2)
+                                .foregroundStyle(Color.inkBotLabel2)
                         }
                         Image(systemName: "chevron.right")
-                            .font(Font.hq(.caption, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel3)
+                            .font(Font.inkBot(.caption, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel3)
                             .accessibilityHidden(true)
                     }
                     .padding(.horizontal, dp(12))
@@ -686,15 +686,15 @@ struct TasksOverviewAgentsCard: View {
                     .frame(minHeight: dp(48))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(HQPressStyle.row)
+                .buttonStyle(InkBotPressStyle.row)
                 .accessibilityLabel(suggested.spoken)
                 .accessibilityIdentifier(suggested.identifier)
             }
 
             if agents.suggested != nil && agents.botsCount != nil {
                 Rectangle()
-                    .fill(Color(uiColor: HQPalette.separator))
-                    .frame(height: HQShape.line(Theme.isDesktop ? 1 : 0.5))
+                    .fill(Color(uiColor: InkBotPalette.separator))
+                    .frame(height: InkBotShape.line(Theme.isDesktop ? 1 : 0.5))
                     .padding(.leading, dp(54))
             }
 
@@ -704,19 +704,19 @@ struct TasksOverviewAgentsCard: View {
                     onPick(.bots)
                 } label: {
                     HStack(spacing: dp(12)) {
-                        EditorialIconWell(symbol: "person.2", color: HQPalette.label2, side: dp(30))
+                        EditorialIconWell(symbol: "person.2", color: InkBotPalette.label2, side: dp(30))
                         Text("Bots’ Tasks")
-                            .font(Font.hq(.body, weight: .medium))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.body, weight: .medium))
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(1)
                         Spacer(minLength: 8)
                         Text("\(botsCount)")
-                            .font(Font.hq(.subheadline))
+                            .font(Font.inkBot(.subheadline))
                             .monospacedDigit()
-                            .foregroundStyle(Color.hqLabel2)
+                            .foregroundStyle(Color.inkBotLabel2)
                         Image(systemName: "chevron.right")
-                            .font(Font.hq(.caption, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel3)
+                            .font(Font.inkBot(.caption, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel3)
                             .accessibilityHidden(true)
                     }
                     .padding(.horizontal, dp(12))
@@ -724,12 +724,12 @@ struct TasksOverviewAgentsCard: View {
                     .frame(minHeight: dp(48))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(HQPressStyle.row)
+                .buttonStyle(InkBotPressStyle.row)
                 .accessibilityLabel(agents.botsSpoken)
                 .accessibilityIdentifier(agents.botsIdentifier)
             }
         }
-        .hqEditorialCard(.card, softOverBackdrop: true)
+        .inkBotEditorialCard(.card, softOverBackdrop: true)
         .padding(.horizontal, ListGutter.side)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tasks.overview.agents")
@@ -782,7 +782,7 @@ struct TasksSidebarView: View {
                         spoken: list.spoken,
                         identifier: list.identifier,
                         icon: {
-                            rowIcon(list.icon, list.color?.ink ?? Color.hqLabel2)
+                            rowIcon(list.icon, list.color?.ink ?? Color.inkBotLabel2)
                         },
                         action: { onPick(.list(list.id)) }
                     )
@@ -808,13 +808,13 @@ struct TasksSidebarView: View {
                         actions.newList()
                     } label: {
                         HStack(spacing: dp(8)) {
-                            rowIcon("plus", Color.hqTintText)
+                            rowIcon("plus", Color.inkBotTintText)
                             Text("New List")
-                                .font(Font.hq(.body))
+                                .font(Font.inkBot(.body))
                                 .lineLimit(1)
                             Spacer(minLength: 0)
                         }
-                        .foregroundStyle(Color.hqTintText)
+                        .foregroundStyle(Color.inkBotTintText)
                         .padding(.horizontal, dp(10))
                         .frame(maxWidth: .infinity, minHeight: TasksSidebarMetrics.rowHeight, alignment: .leading)
                         .contentShape(RoundedRectangle(cornerRadius: TasksSidebarMetrics.radius, style: .continuous))
@@ -836,7 +836,7 @@ struct TasksSidebarView: View {
                             spoken: suggested.spoken,
                             identifier: suggested.identifier,
                             icon: {
-                                rowIcon("sparkle", Color.hqOrange)
+                                rowIcon("sparkle", Color.inkBotOrange)
                             },
                             action: { onPick(.suggested) }
                         )
@@ -850,7 +850,7 @@ struct TasksSidebarView: View {
                             spoken: agents.botsSpoken,
                             identifier: agents.botsIdentifier,
                             icon: {
-                                rowIcon("person.2", Color.hqLabel2)
+                                rowIcon("person.2", Color.inkBotLabel2)
                             },
                             action: { onPick(.bots) }
                         )
@@ -862,7 +862,7 @@ struct TasksSidebarView: View {
         }
         .scrollIndicators(.hidden)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(uiColor: HQPalette.paneGroupedPage))
+        .background(Color(uiColor: InkBotPalette.paneGroupedPage))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Views")
         .accessibilityIdentifier("tasks.views")
@@ -870,8 +870,8 @@ struct TasksSidebarView: View {
 
     private func sectionHeading(_ title: String) -> some View {
         Text(title)
-            .font(Font.hq(.subheadline, weight: .semibold))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.subheadline, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel2)
             .padding(.horizontal, dp(10))
             .padding(.top, dp(4))
             .padding(.bottom, dp(4))
@@ -901,15 +901,15 @@ struct TasksSidebarView: View {
             HStack(spacing: dp(8)) {
                 icon().accessibilityHidden(true)
                 Text(title)
-                    .font(Font.hq(.body))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                 Spacer(minLength: 6)
                 if let count, count > 0 {
                     Text("\(count)")
-                        .font(Font.hq(.subheadline))
+                        .font(Font.inkBot(.subheadline))
                         .monospacedDigit()
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
             }
             .padding(.horizontal, dp(10))
@@ -937,7 +937,7 @@ struct TasksSidebarView: View {
         #if targetEnvironment(macCatalyst)
         return Color(uiColor: MacSelection.fill(selected: true, pressed: false, in: .list) ?? MacSelection.accent)
         #else
-        return Color.hqTint.opacity(0.24)
+        return Color.inkBotTint.opacity(0.24)
         #endif
     }
 }
@@ -952,7 +952,7 @@ private struct TasksSidebarRowButtonStyle: ButtonStyle {
         configuration.label
             .background { if picked { shape.fill(TasksSidebarMetrics.selected) } }
             // The lists' own hover and press fills (`MacHover.rowFill`, `rowPressFill`); the chosen row has its mark.
-            .hqPointerFill(shape, on: !picked)
+            .inkBotPointerFill(shape, on: !picked)
             #if targetEnvironment(macCatalyst)
             .onReceive(NotificationCenter.default.publisher(for: MacSelection.focusDidChange)) { _ in
                 focusTick &+= 1
@@ -965,8 +965,8 @@ private struct TasksSidebarRowButtonStyle: ButtonStyle {
 /// resizes it. Its width (points at 100 % UI Scale) and whether the person hid it are kept across launches.
 @MainActor
 final class TasksSidebarHost {
-    static let widthKey = MacSavedWidth.key("HQMacTasksSidebarWidth")
-    static let hiddenKey = "HQMacTasksSidebarHidden"
+    static let widthKey = MacSavedWidth.key("InkBotMacTasksSidebarWidth")
+    static let hiddenKey = "InkBotMacTasksSidebarHidden"
 
     let model = TasksSidebarModel()
     private let onPick: (TodoView) -> Void
@@ -1017,7 +1017,7 @@ final class TasksSidebarHost {
         }
         #else
         let line = UIView()
-        line.backgroundColor = HQPalette.separator
+        line.backgroundColor = InkBotPalette.separator
         line.isUserInteractionEnabled = false
         #endif
         controller.view.addSubview(line)

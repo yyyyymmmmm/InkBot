@@ -378,7 +378,7 @@ enum TasksHub {
     }
 }
 
-/// Which chat is a task's own: the task's `chat` (add-on 0.9.37), else the one this device made for it (an older
+/// Which chat is a task's own: the task's `chat` (add-on 0.1.0), else the one this device made for it (an older
 /// add-on drops the field), else none yet.
 @MainActor
 enum TaskChatLinks {
@@ -390,9 +390,9 @@ enum TaskChatLinks {
     }
 
     #if DEBUG
-    /// `-HQDebugResetTaskChats YES`: this device's task-chat links go at launch (a UI test's task starts with none).
+    /// `-InkBotDebugResetTaskChats YES`: this device's task-chat links go at launch (a UI test's task starts with none).
     private static let debugReset: Void = {
-        guard UserDefaults.standard.bool(forKey: "HQDebugResetTaskChats") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugResetTaskChats") else { return }
         for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("tasks.chats.") {
             UserDefaults.standard.removeObject(forKey: key)
         }

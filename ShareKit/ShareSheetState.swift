@@ -38,8 +38,8 @@ nonisolated enum ShareSheetState {
     }
 
     static let preparing = String(localized: "Preparing…")
-    static let noBots = String(localized: "Open HQ once so your bots appear here.")
-    static let noChat = String(localized: "Open this bot in HQ first")
+    static let noBots = String(localized: "Open InkBot once so your bots appear here.")
+    static let noChat = String(localized: "Open this bot in InkBot first")
     static let botChat = String(localized: "Bot Chat")
     static let photoPrivacy = String(localized: "Sent without location or camera details")
     static let blockedTitle = String(localized: "Can’t Share Yet")

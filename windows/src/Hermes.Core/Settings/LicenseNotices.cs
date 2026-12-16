@@ -12,7 +12,7 @@ public sealed record LicenseNotice(string Name, string Version, string License, 
 }
 
 /// The notices of what ships inside the Windows app: `licenses.json` beside this file, embedded in Hermes.Core. The
-/// Mac's page structure and words; the Windows app's own third-party packages (HermesHQ.Windows.csproj's
+/// Mac's page structure and words; the Windows app's own third-party packages (InkBot.Windows.csproj's
 /// PackageReferences that reach the installed app, plus the self-contained .NET runtime). Hermes first, then by name.
 /// Windows-only entries: Markdig (formatted replies), .NET Runtime, Windows App SDK (WinUI 3). The Mac's Swift, font,
 /// React and Tailwind entries are not listed because the Windows app does not ship them. Microsoft.Windows.SDK.BuildTools

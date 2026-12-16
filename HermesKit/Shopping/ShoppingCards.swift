@@ -1,14 +1,14 @@
-// [shopping] Product cards and the order card (docs/spec/3x-shopping.md): two tools of the Hermes HQ add-on,
+// [shopping] Product cards and the order card (docs/spec/3x-shopping.md): two tools of the InkBot add-on,
 // `show_products` and `order_card`, whose arguments the app draws as cards, as it draws `draft_message` (DraftCards).
 // The tools wait for nothing: the card is the tool call, and what the person taps goes back as an ordinary message
 // whose first line names the product or the order:
 //
-//     [Hermes HQ shopping p-1a2b3c4d: buy]
+//     [InkBot shopping p-1a2b3c4d: buy]
 //     Buy this for me: Trail Runner 2 (Colour: Navy) from Example Outfitters for $129.99.
 //     https://example.com/p/trail-runner-2
 //     Check the price and that it is in stock, …
 //
-//     [Hermes HQ order o-1a2b3c4d: pay]
+//     [InkBot order o-1a2b3c4d: pay]
 //     Place this order now: Example Outfitters, total $140.39. Pay exactly this total. …
 //
 // Everything here reads the transcript alone, so a card shows the same state after a relaunch and on another device.
@@ -118,7 +118,7 @@ nonisolated enum ShoppingCards {
         var arrives: String
         var note: String
         /// [shopping] A payment service's page where you approve this payment (a Stripe Link spend request), from
-        /// `approve_url` (add-on 0.9.98): the card's Pay becomes Approve in Link, which opens it. Not part of the id.
+        /// `approve_url` (add-on 0.1.0): the card's Pay becomes Approve in Link, which opens it. Not part of the id.
         var approveURL: URL? = nil
 
         /// "Link" or "PayPal" (an `approveURL` is only ever kept for a service it names).
@@ -521,7 +521,7 @@ nonisolated enum ShoppingCards {
     /// What Buy sends.
     static func buyMessage(_ p: Product) -> String {
         let cost = priceText(p, locale: messageLocale).map { " for \($0)" } ?? ""
-        return ["[Hermes HQ shopping \(p.id): buy]",
+        return ["[InkBot shopping \(p.id): buy]",
                 "Buy this for me: \(named(p)) from \(p.store)\(cost).",
                 p.url.absoluteString,
                 "Check the price and that it is in stock, take it to the last step of checkout, then show me the order with "
@@ -530,7 +530,7 @@ nonisolated enum ShoppingCards {
 
     /// What Notify Me (out of stock) sends.
     static func watchStockMessage(_ p: Product) -> String {
-        ["[Hermes HQ shopping \(p.id): watch stock]",
+        ["[InkBot shopping \(p.id): watch stock]",
          "Tell me when this is back in stock: \(named(p)) at \(p.store).",
          p.url.absoluteString,
          watchJob + " and tells me once when it is available, then removes the job."].joined(separator: "\n")
@@ -539,7 +539,7 @@ nonisolated enum ShoppingCards {
     /// What Notify Me of a Price Drop sends; nil for a product without a price.
     static func watchPriceMessage(_ p: Product) -> String? {
         guard let cost = priceText(p, locale: messageLocale) else { return nil }
-        return ["[Hermes HQ shopping \(p.id): watch price]",
+        return ["[InkBot shopping \(p.id): watch price]",
                 "Tell me when the price of this drops below \(cost): \(p.title) at \(p.store).",
                 p.url.absoluteString,
                 watchJob + " and tells me once when it drops below \(cost), then removes the job."].joined(separator: "\n")
@@ -558,11 +558,11 @@ nonisolated enum ShoppingCards {
     static func payMessage(_ o: Order) -> String {
         let total = totalText(o, locale: messageLocale)
         guard o.approveURL != nil else {
-            return "[Hermes HQ order \(o.id): pay]\nPlace this order now: \(o.store), total \(total). "
+            return "[InkBot order \(o.id): pay]\nPlace this order now: \(o.store), total \(total). "
                 + "Pay exactly this total. If the total on the page is different now, stop and show me a new order card."
         }
         let at = o.approveService.map { " in \($0)" } ?? ""
-        return "[Hermes HQ order \(o.id): pay]\n\(approveLead)\(at): \(o.store), total \(total). "
+        return "[InkBot order \(o.id): pay]\n\(approveLead)\(at): \(o.store), total \(total). "
             + "I'm approving it\(at.isEmpty ? " now" : at + " now"). Once it says approved, place the order at exactly this total."
     }
 
@@ -570,13 +570,13 @@ nonisolated enum ShoppingCards {
 
     /// What Cancel sends.
     static func cancelMessage(_ o: Order) -> String {
-        "[Hermes HQ order \(o.id): cancel]\nDon't place this order. Nothing should be charged."
+        "[InkBot order \(o.id): cancel]\nDon't place this order. Nothing should be charged."
     }
 
     /// How every answer starts.
-    static let productLead = "[Hermes HQ shopping ", orderLead = "[Hermes HQ order "
-    private static let productMark = TRx(#"^\s*\[Hermes HQ shopping (p-[0-9a-f]{8}): (buy|watch stock|watch price)\]"#)
-    private static let orderMark = TRx(#"^\s*\[Hermes HQ order (o-[0-9a-f]{8}): (pay|cancel)\]"#)
+    static let productLead = "[InkBot shopping ", orderLead = "[InkBot order "
+    private static let productMark = TRx(#"^\s*\[InkBot shopping (p-[0-9a-f]{8}): (buy|watch stock|watch price)\]"#)
+    private static let orderMark = TRx(#"^\s*\[InkBot order (o-[0-9a-f]{8}): (pay|cancel)\]"#)
 
     /// The product a message of yours asks about, and what it asks.
     static func productAnswer(in text: String) -> (id: String, ask: Ask)? {

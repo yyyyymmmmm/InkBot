@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import UIKit
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Spec 02 §10.3 and §10.4.9: vectors computed by the web app's ref238 renderer. The web's default (a plain Shapes
 /// head) is `defaultShapeHead`; the app's own default is a dot-matrix head (MatrixHeadTests).

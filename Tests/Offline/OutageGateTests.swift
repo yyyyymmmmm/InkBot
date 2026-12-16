@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [offline] The outage gate (docs/spec/3x-offline.md §6.1): the web app's `connection-reachability.test.ts` and
 /// `connection-reachability-stall.test.ts` cases, plus the window ladder.

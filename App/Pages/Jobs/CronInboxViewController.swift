@@ -45,11 +45,11 @@ struct CronInboxView: View {
     var body: some View {
         List {
             Section {
-                HQSegmentedPicker(String(localized: "Filter"), options: [
+                InkBotSegmentedPicker(String(localized: "Filter"), options: [
                     (title: Filter.all.displayLabel, value: Filter.all),
                     (title: store.unreadCount > 0 ? String(localized: "Unread (\(store.unreadCount))") : Filter.unread.displayLabel, value: Filter.unread),
                 ], selection: $filter)
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
                 .accessibilityIdentifier("cron-inbox.filter")
             }
 
@@ -57,11 +57,11 @@ struct CronInboxView: View {
                 Section {
                     VStack(alignment: .leading, spacing: dp(6)) {
                         Text("Couldn’t Load Inbox")
-                            .font(Font.hq(.headline))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.headline))
+                            .foregroundStyle(Color.inkBotLabel)
                         Text(error)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                     .padding(.vertical, dp(6))
                 }
@@ -69,13 +69,13 @@ struct CronInboxView: View {
                 Section {
                     VStack(alignment: .leading, spacing: dp(6)) {
                         Text(filter == .unread ? "All Caught Up" : "No Inbox Deliveries Yet")
-                            .font(Font.hq(.headline))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.headline))
+                            .foregroundStyle(Color.inkBotLabel)
                         Text(filter == .unread
                              ? "You have no unread scheduled job deliveries."
                              : "Scheduled jobs delivering to Inbox will appear here.")
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                     .padding(.vertical, dp(8))
                 }
@@ -96,7 +96,7 @@ struct CronInboxView: View {
                             Button(SwipeTitle.short(item.unread ? String(localized: "Mark Read") : String(localized: "Mark Unread"))) {
                                 Task { await store.setRead(sessionId: item.sessionId, read: item.unread, profile: item.profile) }
                             }
-                            .tint(Color.hqTint)
+                            .tint(Color.inkBotTint)
                             .accessibilityLabel(item.unread ? "Mark Read" : "Mark Unread")
                         }
                         .contextMenu {
@@ -138,7 +138,7 @@ private struct CronInboxRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: dp(10)) {
             Circle()
-                .fill(item.unread ? Color.hqTint : Color.clear)
+                .fill(item.unread ? Color.inkBotTint : Color.clear)
                 .frame(width: dp(8), height: dp(8))
                 .padding(.top, dp(6))
                 .accessibilityHidden(true)
@@ -146,26 +146,26 @@ private struct CronInboxRow: View {
             VStack(alignment: .leading, spacing: dp(4)) {
                 HStack(spacing: dp(6)) {
                     Text(item.jobName)
-                        .font(Font.hq(.body, weight: item.unread ? .semibold : .regular))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: item.unread ? .semibold : .regular))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
                     if item.running {
                         Text("Running")
-                            .font(Font.hq(.caption2, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption2, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                     Spacer(minLength: 4)
                     if !timeLabel.isEmpty {
                         Text(timeLabel)
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .monospacedDigit()
                     }
                 }
                 if !item.preview.isEmpty {
                     Text(item.preview)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(2)
                 }
             }

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct CodingPipelineTests {
     private func row(_ id: String, cwd: String = "/app", status: SessionStatus = .idle,

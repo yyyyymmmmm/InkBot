@@ -1,6 +1,6 @@
 // desktoplook2: grouped lists in the Desktop Look (phone-ui-desktop.css:139-155): a group of rows is a flat 4 pt
-// outlined box on the page ([portal] 15 pt in Portal, the desktop's settings card: `DesktopRows.groupRadius`, and its
-// fill with no line round it: `HQPalette.groupStroke`), not a filled iOS card. One mechanism for the app's own UIKit lists and SwiftUI's List /
+// outlined box on the page (`DesktopRows.groupRadius`, and its
+// fill with no line round it: `InkBotPalette.groupStroke`), not a filled iOS card. One mechanism for the app's own UIKit lists and SwiftUI's List /
 // Form (whose sections cannot be reshaped from outside): the rows draw no card (clear background, the press as the
 // desktop's inset box) and one stroke per section is laid over the list, following its items' frames as it scrolls.
 // Public API only (layout attributes, cell background configurations, KVO on the scroll view). Nothing here is
@@ -38,7 +38,7 @@ import UIKit
         super.init()
         stroke.name = "hq.desktop.outline"
         stroke.fillColor = nil
-        stroke.lineWidth = HQShape.hairline
+        stroke.lineWidth = InkBotShape.hairline
         stroke.zPosition = 50
         stroke.actions = ["path": NSNull(), "position": NSNull(), "bounds": NSNull()]
         list.layer.addSublayer(stroke)
@@ -95,7 +95,7 @@ import UIKit
         #if !targetEnvironment(macCatalyst)
         // [press-corners] The app's own lists too (More, Tasks, Jobs…): their rows clip to the outline's corners.
         if !foreign {
-            for cell in list.visibleCells { DesktopCardCorners.fitLater(cell, bare: (cell as? UICollectionViewListCell)?.hqBareRow ?? false) }
+            for cell in list.visibleCells { DesktopCardCorners.fitLater(cell, bare: (cell as? UICollectionViewListCell)?.inkBotBareRow ?? false) }
         }
         #endif
         let visible = list.bounds.insetBy(dx: 0, dy: -dp(400))
@@ -116,7 +116,7 @@ import UIKit
         }
         let contentSize = list.contentSize
         let radius = Self.cardRadius
-        let ink = Self.openClaw ? HQPalette.label.withAlphaComponent(HQAlpha.border) : HQPalette.groupStroke
+        let ink = Self.openClaw ? InkBotPalette.label.withAlphaComponent(InkBotAlpha.border) : InkBotPalette.groupStroke
         let color = ink.resolvedColor(with: list.traitCollection).cgColor
         if strokeBoxes != lastStrokeBoxes || contentSize != lastStrokeContentSize || radius != lastRadius {
             lastRadius = radius
@@ -134,14 +134,14 @@ import UIKit
             stroke.strokeColor = color
         }
         #if DEBUG
-        // [press-corners] UI tests (`-HQDebugDesktopPress YES`): each boxed section's first and last row drawn pressed,
+        // [press-corners] UI tests (`-InkBotDebugDesktopPress YES`): each boxed section's first and last row drawn pressed,
         // so a screenshot shows the press box against the outline's corners.
-        if UserDefaults.standard.bool(forKey: "HQDebugDesktopPress") {
+        if UserDefaults.standard.bool(forKey: "InkBotDebugDesktopPress") {
             for section in 0..<list.numberOfSections where boxes(section) {
                 let count = list.numberOfItems(inSection: section)
                 for item in Set([0, max(0, count - 1)]) where count > 0 {
                     guard let cell = list.cellForItem(at: IndexPath(item: item, section: section)) as? UICollectionViewListCell,
-                          !cell.hqBareRow, !cell.isHighlighted else { continue }
+                          !cell.inkBotBareRow, !cell.isHighlighted else { continue }
                     cell.isHighlighted = true
                 }
             }
@@ -156,7 +156,7 @@ import UIKit
         guard count <= 8 else { return false }
         for item in 0..<count {
             guard let cell = list.cellForItem(at: IndexPath(item: item, section: section)) as? UICollectionViewListCell,
-                  cell.hqBareRow else { return false }
+                  cell.inkBotBareRow else { return false }
         }
         return true
     }
@@ -170,8 +170,8 @@ import UIKit
             let pressed = cell.isHighlighted || cell.isSelected
             // A row SwiftUI drew clear on purpose (listRowBackground(Color.clear)) stays bare.
             // Checked before fitting corners so the very first pass leaves bare rows unclipped.
-            if background.backgroundColor == .clear, background.customView == nil, !cell.hqDesktopCleared {
-                cell.hqBareRow = true
+            if background.backgroundColor == .clear, background.customView == nil, !cell.inkBotDesktopCleared {
+                cell.inkBotBareRow = true
             }
             BareRowCorners.apply(cell)
             #if targetEnvironment(macCatalyst)
@@ -179,16 +179,16 @@ import UIKit
             // large ones (which cut the ends off a segmented strip standing in a one-row section: Import Sessions, and
             // Command Center while it had tabs); a bare row isn't clipped.
             // Mac download 447 crash: this runs on every scroll, inside the list's layout pass; the write waits for it.
-            MacSelection.fitCardCornersLater(cell, bare: cell.hqBareRow)
+            MacSelection.fitCardCornersLater(cell, bare: cell.inkBotBareRow)
             #else
             // 2026-10-30 (job page): a bare row keeps the list's 26 pt card ends as a clip, which cut the first glyph of
             // a title on the first row and the outer corners of action tiles on the last. Bare rows aren't clipped;
             // [press-corners] the others clip to the outline's 4 pt.
-            DesktopCardCorners.fitLater(cell, bare: cell.hqBareRow)
+            DesktopCardCorners.fitLater(cell, bare: cell.inkBotBareRow)
             #endif
             let boxed = list.indexPath(for: cell).map { boxes($0.section) } ?? true
-            let fillPane = boxed && !cell.hqBareRow
-            let wanted: UIColor = pressed ? HQPalette.cellPressed : (fillPane ? HQPalette.card : .clear)
+            let fillPane = boxed && !cell.inkBotBareRow
+            let wanted: UIColor = pressed ? InkBotPalette.cellPressed : (fillPane ? InkBotPalette.card : .clear)
             let insetPress = pressed && !(DeviceWord.isMac && fillPane)
             let targetRadius: CGFloat = insetPress ? DesktopRows.radius : 0
             let targetInsets: NSDirectionalEdgeInsets = insetPress ? DesktopRows.pressInset : .zero
@@ -199,7 +199,7 @@ import UIKit
                 background.backgroundInsets = targetInsets
                 background.visualEffect = nil
                 cell.backgroundConfiguration = background
-                cell.hqDesktopCleared = true
+                cell.inkBotDesktopCleared = true
             }
         }
     }
@@ -214,12 +214,12 @@ import UIKit
 /// list's corners (Mac download 447).
 @MainActor enum DesktopCardCorners {
     static func fitLater(_ cell: UIView, bare: Bool) {
-        guard !cell.hqCornerFitPending else { return }
-        cell.hqCornerFitPending = true
+        guard !cell.inkBotCornerFitPending else { return }
+        cell.inkBotCornerFitPending = true
         DispatchQueue.main.async { [weak cell] in
             MainActor.assumeIsolated {
                 guard let cell else { return }
-                cell.hqCornerFitPending = false
+                cell.inkBotCornerFitPending = false
                 guard Theme.isDesktop, cell.window != nil else { return }
                 fit(cell, bare: bare)
             }
@@ -233,19 +233,19 @@ import UIKit
         let want: [CGFloat]
         if bare {
             want = [0, 0, 0, 0]
-        } else if let outer = sectionOuterCorners(of: cell), cell.hqCornerFitApplied || now.contains(where: { $0 > 0.01 }) {
+        } else if let outer = sectionOuterCorners(of: cell), cell.inkBotCornerFitApplied || now.contains(where: { $0 > 0.01 }) {
             want = corners.map { outer.contains($0) ? target : 0 }
         } else {
             want = now.map { $0 > 0.01 ? min($0, target) : 0 }
         }
         guard zip(now, want).contains(where: { abs($0 - $1) > 0.01 }) else { return }
         let time = CACurrentMediaTime()
-        var budget = cell.hqCornerFitBudget
+        var budget = cell.inkBotCornerFitBudget
         if time - budget.since > 2 { budget = (time, 0) }
         budget.count += 1
-        cell.hqCornerFitBudget = budget
+        cell.inkBotCornerFitBudget = budget
         guard budget.count <= 8 else { return }
-        cell.hqCornerFitApplied = true
+        cell.inkBotCornerFitApplied = true
         cell.cornerConfiguration = .corners(topLeftRadius: .fixed(want[0]), topRightRadius: .fixed(want[1]),
                                             bottomLeftRadius: .fixed(want[2]), bottomRightRadius: .fixed(want[3]))
     }
@@ -275,15 +275,15 @@ private let cornerFitPendingKey = malloc(1)!
 private let cornerFitBudgetKey = malloc(1)!
 private let cornerFitAppliedKey = malloc(1)!
 extension UIView {
-    fileprivate var hqCornerFitPending: Bool {
+    fileprivate var inkBotCornerFitPending: Bool {
         get { (objc_getAssociatedObject(self, cornerFitPendingKey) as? Bool) ?? false }
         set { objc_setAssociatedObject(self, cornerFitPendingKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
     }
-    fileprivate var hqCornerFitApplied: Bool {
+    fileprivate var inkBotCornerFitApplied: Bool {
         get { (objc_getAssociatedObject(self, cornerFitAppliedKey) as? Bool) ?? false }
         set { objc_setAssociatedObject(self, cornerFitAppliedKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
     }
-    fileprivate var hqCornerFitBudget: (since: CFTimeInterval, count: Int) {
+    fileprivate var inkBotCornerFitBudget: (since: CFTimeInterval, count: Int) {
         get { (objc_getAssociatedObject(self, cornerFitBudgetKey) as? [Double]).map { ($0[0], Int($0[1])) } ?? (0, 0) }
         set { objc_setAssociatedObject(self, cornerFitBudgetKey, [newValue.since, Double(newValue.count)], .OBJC_ASSOCIATION_RETAIN) }
     }
@@ -292,12 +292,12 @@ extension UIView {
 private let clearedKey = malloc(1)!
 private let bareKey = malloc(1)!
 extension UICollectionViewListCell {
-    var hqDesktopCleared: Bool {
+    var inkBotDesktopCleared: Bool {
         get { (objc_getAssociatedObject(self, clearedKey) as? Bool) ?? false }
         set { objc_setAssociatedObject(self, clearedKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
     }
-    /// Set by `.hqDesktopBareRow()` (or found by the outliner): the section draws no box.
-    var hqBareRow: Bool {
+    /// Set by `.inkBotDesktopBareRow()` (or found by the outliner): the section draws no box.
+    var inkBotBareRow: Bool {
         get { (objc_getAssociatedObject(self, bareKey) as? Bool) ?? false }
         set { objc_setAssociatedObject(self, bareKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
     }
@@ -342,7 +342,7 @@ struct DesktopListProbe: UIViewRepresentable {
     }
 }
 
-/// `.hqDesktopBareRow()`: marks the list cell it sits in as bare.
+/// `.inkBotDesktopBareRow()`: marks the list cell it sits in as bare.
 struct DesktopBareRowMarker: UIViewRepresentable {
     func makeUIView(context: Context) -> Marker { Marker() }
     func updateUIView(_ view: Marker, context: Context) { view.mark() }
@@ -370,8 +370,8 @@ struct DesktopBareRowMarker: UIViewRepresentable {
             var view = superview
             while let current = view {
                 if let cell = current as? UICollectionViewListCell {
-                    guard !cell.hqBareRow else { return }
-                    cell.hqBareRow = true
+                    guard !cell.inkBotBareRow else { return }
+                    cell.inkBotBareRow = true
                     BareRowCorners.apply(cell)
                     // The list's outline may already be drawn round this row: draw it again without.
                     var up = cell.superview
@@ -409,7 +409,7 @@ struct DesktopBareRowMarker: UIViewRepresentable {
         super.init()
         stroke.name = "hq.desktop.outline"
         stroke.fillColor = nil
-        stroke.lineWidth = HQShape.hairline
+        stroke.lineWidth = InkBotShape.hairline
         stroke.zPosition = 50
         stroke.actions = ["path": NSNull(), "position": NSNull(), "bounds": NSNull()]
         table.layer.addSublayer(stroke)
@@ -497,7 +497,7 @@ struct DesktopBareRowMarker: UIViewRepresentable {
             strokeBoxes.append(box.insetBy(dx: 0.5, dy: 0.5))
         }
         let contentSize = table.contentSize
-        let color = HQPalette.groupStroke.resolvedColor(with: table.traitCollection).cgColor   // [portal] as the list's
+        let color = InkBotPalette.groupStroke.resolvedColor(with: table.traitCollection).cgColor
         if strokeBoxes != lastStrokeBoxes || contentSize != lastStrokeContentSize {
             lastStrokeBoxes = strokeBoxes
             lastStrokeContentSize = contentSize

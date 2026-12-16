@@ -13,7 +13,7 @@ extension SessionsOrganizer {
         let model = OpenClawGroupsManagerModel(client: client, readOnly: store.readOnlyGateway, onChanged: { [weak store] in
             store?.readInFull()
         })
-        let sheet = UIHostingController(rootView: HQScaledRoot(OpenClawGroupsManagerSheet(model: model)))
+        let sheet = UIHostingController(rootView: InkBotScaledRoot(OpenClawGroupsManagerSheet(model: model)))
         sheet.modalPresentationStyle = .formSheet
         surface?.present(sheet, animated: true)
     }
@@ -365,7 +365,7 @@ struct OpenClawGroupsManagerSheet: View {
                 OCCard {
                     HStack(spacing: dp(10)) {
                         ProgressView()
-                        Text("Loading groups…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text("Loading groups…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             } else if model.groups.isEmpty && model.loaded {
@@ -397,8 +397,8 @@ struct OpenClawGroupsManagerSheet: View {
                     groupActions(group, index: index)
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(Font.hq(.body))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.body))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .frame(width: dp(44), height: dp(44))
                         .contentShape(Rectangle())
                 }
@@ -442,11 +442,11 @@ private struct OpenClawGroupRowLabel: View {
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(group.name)
                     .font(OCLook.rowTitle.weight(.medium))
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                 Text(group.cwd ?? String(localized: "No default folder"))
                     .font(OCLook.mono)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -455,8 +455,8 @@ private struct OpenClawGroupRowLabel: View {
                 OCChip(String(localized: "Auto-worktree"), tone: .accent)
             }
             Image(systemName: "chevron.right")
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
         .padding(.leading, dp(16))
@@ -489,7 +489,7 @@ private struct OpenClawGroupEditCard: View {
                         .ocField(mono: true)
                 }
                 Toggle(isOn: $model.worktreeDraft) {
-                    Text("Create git worktree by default").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                    Text("Create git worktree by default").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                 }
                 .ocSwitch()
             }

@@ -18,8 +18,8 @@
 //   (chat-background/, app-background/), plus the `hqn.chatBackground.*` and `hqn.appBackground.*` keys. Never sent.
 // - [backdrop-still] Two pages with the same picture keep it still between them as one slides over the other
 //   (`BackdropStill`): one wall behind the app, not a copy per page.
-// - DEBUG: `-HQDebugChatBackground` / `-HQDebugAppBackground <abs path | picture id>` set them at launch, with `…Dim
-//   <percent>` and `…Blur YES`; `-HQDebugChatBackgroundSame YES|NO` (App/Debug/ThemeDebugHooks.swift).
+// - DEBUG: `-InkBotDebugChatBackground` / `-InkBotDebugAppBackground <abs path | picture id>` set them at launch, with `…Dim
+//   <percent>` and `…Blur YES`; `-InkBotDebugChatBackgroundSame YES|NO` (App/Debug/ThemeDebugHooks.swift).
 
 import CoreImage
 import ImageIO
@@ -124,7 +124,7 @@ final class Backdrop {
     /// Monotonically incremented on every source change so an in-flight `setPhoto` can never adopt a superseded file.
     @ObservationIgnored private var generation: UInt64 = 0
     /// Serial queue ordering all backdrop photo writes and removals in `folder`.
-    private nonisolated static let ioQueue = DispatchQueue(label: "ai.hermes.hq.backdrop-io", qos: .userInitiated)
+    private nonisolated static let ioQueue = DispatchQueue(label: "com.inkbot.app.backdrop-io", qos: .userInitiated)
     /// Test seam overriding the disk write step inside `setPhoto`.
     @ObservationIgnored var photoWriter: @Sendable (CGImage, URL) throws -> String = Backdrop.write
 
@@ -461,7 +461,7 @@ nonisolated struct BackdropPicture: Hashable, Sendable {
 
     /// The theme's tint for Theme Glow and Theme Tint; nothing for the others, so a theme change never draws them again.
     @MainActor static func accent(_ preset: BackdropPreset, _ traits: UITraitCollection) -> BackdropPreset.Ink {
-        preset.usesAccent ? ink(HQPalette.tint.resolvedColor(with: traits)) : noAccent
+        preset.usesAccent ? ink(InkBotPalette.tint.resolvedColor(with: traits)) : noAccent
     }
 
     static func ink(_ color: UIColor) -> BackdropPreset.Ink {
@@ -671,7 +671,7 @@ final class BackdropView: UIView {
         isHidden = true
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
-        veil.backgroundColor = HQPalette.page
+        veil.backgroundColor = InkBotPalette.page
         for child in [imageView, veil] {
             child.frame = bounds
             addSubview(child)
@@ -737,7 +737,7 @@ final class BackdropView: UIView {
             dim: backdrop.shownDim,
             cards: Backdrop.app.cards,
             dark: traitCollection.userInterfaceStyle == .dark,
-            contrast: traitCollection.accessibilityContrast == .high || HQAccessibility.overrides.contrast,
+            contrast: traitCollection.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast,
             themeGen: ThemeTable.generation
         )
         if key == lastInkKey { return }
@@ -792,7 +792,7 @@ final class BackdropView: UIView {
             isHidden = false
             if imageView.image !== image {
                 if holding, window != nil {
-                    UIView.transition(with: imageView, duration: HQMotion.pane, options: [.transitionCrossDissolve, .allowUserInteraction]) {   // motion-ok: a cross-fade, nothing moves
+                    UIView.transition(with: imageView, duration: InkBotMotion.pane, options: [.transitionCrossDissolve, .allowUserInteraction]) {   // motion-ok: a cross-fade, nothing moves
                         self.imageView.image = image
                     }
                 } else {
@@ -833,8 +833,8 @@ final class BackdropView: UIView {
     /// Called by a page's picture as it comes on screen: a slide between two pages starts with the arriving one.
     static func follow(_ view: BackdropView) {
         #if DEBUG
-        // `-HQDebugBackdropSlides YES`: as before, each page's picture slides with it (the before picture).
-        if UserDefaults.standard.bool(forKey: "HQDebugBackdropSlides") { return }
+        // `-InkBotDebugBackdropSlides YES`: as before, each page's picture slides with it (the before picture).
+        if UserDefaults.standard.bool(forKey: "InkBotDebugBackdropSlides") { return }
         #endif
         let owner = sequence(first: view as UIResponder, next: \.next).first { $0 is UIViewController } as? UIViewController
         guard let coordinator = owner?.transitionCoordinator, coordinator.isAnimated, running?.coordinator !== coordinator,
@@ -863,9 +863,9 @@ final class BackdropView: UIView {
     private func begin() {
         guard link == nil, Self.running === self else { return }
         hold(presented: false)
-        let proxy = HQDisplayLinkProxy(owner: self) { still, _ in still.tick() }
-        let link = CADisplayLink(target: proxy, selector: #selector(HQDisplayLinkProxy.tick(_:)))   // motion-ok: follows the system's page slide frame by frame, which Reduce Motion already shortens
-        link.preferredFrameRateRange = HQMotion.interactiveFrameRate
+        let proxy = InkBotDisplayLinkProxy(owner: self) { still, _ in still.tick() }
+        let link = CADisplayLink(target: proxy, selector: #selector(InkBotDisplayLinkProxy.tick(_:)))   // motion-ok: follows the system's page slide frame by frame, which Reduce Motion already shortens
+        link.preferredFrameRateRange = InkBotMotion.interactiveFrameRate
         link.add(to: .main, forMode: .common)
         self.link = link
     }
@@ -913,13 +913,13 @@ final class BackdropView: UIView {
 }
 
 #if DEBUG
-/// `-HQDebugBackdropStill YES`: logs how far the pictures were from still on screen through a slide (0 is still), as
+/// `-InkBotDebugBackdropStill YES`: logs how far the pictures were from still on screen through a slide (0 is still), as
 /// the layers stood when each frame was set.
 @MainActor enum BackdropStillProbe {
     private static var worst: CGFloat = 0, frames = 0
 
     static func note(_ views: [BackdropView]) {
-        guard UserDefaults.standard.bool(forKey: "HQDebugBackdropStill") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugBackdropStill") else { return }
         frames += 1
         for view in views {
             guard let image = view.subviews.first, view.window != nil else { continue }
@@ -931,7 +931,7 @@ final class BackdropView: UIView {
     }
 
     static func done() {
-        guard UserDefaults.standard.bool(forKey: "HQDebugBackdropStill") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugBackdropStill") else { return }
         NSLog("[backdrop-still] slide done: %d frames, furthest from still %.1f pt", frames, worst)
         worst = 0
         frames = 0
@@ -1076,17 +1076,17 @@ nonisolated(unsafe) private var pageBackdropKey: UInt8 = 0
     }
 }
 
-/// [backdrop] The same behind a SwiftUI grouped page (`hqGroupedPage`): the app's picture, or the grouped page colour
+/// [backdrop] The same behind a SwiftUI grouped page (`inkBotGroupedPage`): the app's picture, or the grouped page colour
 /// where none is drawn (a sheet, or while the picture is made).
 struct PageBackdropLayer: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let holder = Holder()
-        holder.backgroundColor = HQPalette.groupedPage
+        holder.backgroundColor = InkBotPalette.groupedPage
         let backdrop = BackdropView(place: .app, frame: holder.bounds)
         backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         backdrop.hidesInSheets = true
         backdrop.onShowChange = { [weak holder] shows in
-            holder?.backgroundColor = shows ? .clear : HQPalette.groupedPage
+            holder?.backgroundColor = shows ? .clear : InkBotPalette.groupedPage
             BackdropPlates.refresh(holder?.list)   // [backdrop-cards]
         }
         backdrop.onInkChange = { [weak holder, weak backdrop] in   // [backdrop-ink]
@@ -1166,7 +1166,7 @@ struct PageBackdropLayer: UIViewRepresentable {
         let picker = BackdropPicker(place: place, busy: busy)
         current = picker
         #if DEBUG
-        if let path = UserDefaults.standard.string(forKey: "HQDebugChatBackgroundPick"), !path.isEmpty {
+        if let path = UserDefaults.standard.string(forKey: "InkBotDebugChatBackgroundPick"), !path.isEmpty {
             picker.read(PhotoLoad(file: URL(fileURLWithPath: path), owned: false, maxPixel: Backdrop.maxPixel))
             return
         }
@@ -1205,7 +1205,7 @@ struct PageBackdropLayer: UIViewRepresentable {
                     do {
                         try await (place == .app ? Backdrop.app : Backdrop.chats).setPhoto(photo)
                         Haptics.play(.success)   // your own photo is the background (a preset tile ticks as it's picked)
-                        HQAnnounce.say(place == .app ? String(localized: "App background set.") : String(localized: "Chat background set."))
+                        InkBotAnnounce.say(place == .app ? String(localized: "App background set.") : String(localized: "Chat background set."))
                     } catch {
                         AppLog.trace("backdrop", "\(place.rawValue) background not stored: \(error)")
                         BotPhotoPicker.explain(.unreadable, from: Self.activeHost)
@@ -1269,7 +1269,7 @@ struct PageBackdropLayer: UIViewRepresentable {
             let ink = BackdropPreset.Ink(hex: initial)
             controller.selectedColor = UIColor(red: ink.r, green: ink.g, blue: ink.b, alpha: 1)
         } else {
-            controller.selectedColor = HQPalette.tint
+            controller.selectedColor = InkBotPalette.tint
         }
         host.present(controller, animated: true)
     }
@@ -1308,7 +1308,7 @@ struct PageBackdropLayer: UIViewRepresentable {
             apply(hex)
         }
         if lastApplied != nil {
-            HQAnnounce.say(place == .app ? String(localized: "App background: Custom Color.") : String(localized: "Chat background: Custom Color."))
+            InkBotAnnounce.say(place == .app ? String(localized: "App background: Custom Color.") : String(localized: "Chat background: Custom Color."))
         }
         if Self.current === self { Self.current = nil }
     }

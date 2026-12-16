@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [offline] Caches on the first frame (docs/spec/3x-offline.md §6.10): the order chat tails are read ahead in, the
 /// Capabilities warm-up's timing, the 30-minute keep, and the Jobs list's size cap.

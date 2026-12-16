@@ -110,8 +110,8 @@ struct OpenClawSkillDetailSheet: View {
                 SkillIcon(name: current.name, category: nil, size: 54).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text(current.displayTitle)
-                        .font(Font.hq(.body, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     OCHint(sourceLine)
                     if current.displayTitle != current.skillKey { OCHint(current.skillKey) }
                 }
@@ -386,8 +386,8 @@ struct OpenClawClawHubDetailSheet: View {
                     OCSection(String(localized: "Changelog")) {
                         OCCard {
                             Text(LocalizedStringKey(changelog))
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel)
                                 .textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -420,8 +420,8 @@ struct OpenClawClawHubDetailSheet: View {
                 SkillIcon(name: item.slug, category: nil, size: 54).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text(detail.displayName)
-                        .font(Font.hq(.body, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     OCHint(sourceLine)
                 }
                 Spacer(minLength: 0)
@@ -452,8 +452,8 @@ struct OpenClawClawHubDetailSheet: View {
         if model.isAdmin {
             let target = model.selectedAgentId.isEmpty ? String(localized: "Default agent") : model.selectedAgentId
             Label(target, systemImage: "person.crop.circle")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
             Button(model.busyKey == detail.installRef ? String(localized: "Working…") : String(localized: "Install to Workspace")) {
                 Task { await model.installFromClawHub(hubItem) }
             }
@@ -571,8 +571,8 @@ struct OpenClawLibraryEditorContent: View {
         VStack(alignment: .leading, spacing: dp(10)) {
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(detail.slug)
-                    .font(Font.hqSystem(.body, design: .monospaced).weight(.semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBotSystem(.body, design: .monospaced).weight(.semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                 OCHint(headLine)
             }
@@ -611,7 +611,7 @@ struct OpenClawLibraryEditorContent: View {
         OCSection(String(localized: "Support files"), count: detail.files.count) {
             if detail.canEdit {
                 Button(addingFile ? String(localized: "Cancel") : String(localized: "Add Support File")) { addingFile.toggle() }
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .foregroundStyle(OCColor.accentText)
                     .buttonStyle(.plain)
             }
@@ -638,10 +638,10 @@ struct OpenClawLibraryEditorContent: View {
                     if isOpen { openFiles.remove(path) } else { openFiles.insert(path) }
                 } label: {
                     HStack(spacing: dp(8)) {
-                        Image(systemName: "doc").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+                        Image(systemName: "doc").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
                         Text(path)
                             .font(OCLook.mono)
-                            .foregroundStyle(Color.hqLabel)
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Spacer(minLength: 0)
@@ -656,8 +656,8 @@ struct OpenClawLibraryEditorContent: View {
                         openFiles.remove(path)
                         detail.files.removeAll { $0.path == path }
                     }
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqRed)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotRed)
                     .buttonStyle(.plain)
                 }
             }
@@ -669,7 +669,7 @@ struct OpenClawLibraryEditorContent: View {
                         .onChange(of: file.wrappedValue.content) { _, _ in file.wrappedValue.isExistingUnchanged = false }
                     Toggle("Executable", isOn: file.executable)
                         .font(OCLook.rowTitle)
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                         .ocSwitch()
                         .onChange(of: file.wrappedValue.executable) { _, _ in file.wrappedValue.isExistingUnchanged = false }
                 }
@@ -693,7 +693,7 @@ struct OpenClawLibraryEditorContent: View {
             }
             Toggle("Executable", isOn: $newFileExec)
                 .font(OCLook.rowTitle)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .ocSwitch()
             HStack {
                 Button("Add Support File") {

@@ -1,4 +1,4 @@
-// Interactive OpenClaw Managed Browser viewer reusing HQ's `BrowserStageView` + off-main-thread `BrowserFrameDecoder`.
+// Interactive OpenClaw Managed Browser viewer reusing InkBot's `BrowserStageView` + off-main-thread `BrowserFrameDecoder`.
 // Implements OpenClaw 2026.10.2 `browser.request` routes (`GET /`, `POST /start`, `POST /stop`, `GET /profiles`,
 // `GET /tabs`, `POST /tabs/open`, `POST /tabs/focus`, `DELETE /tabs/:id`, `POST /navigate`, `POST /act`, `POST /screencast`)
 // plus authenticated view-only screencast WebSocket (`/browser/screencast?token=...`, binary `[uint32be len][JSON][JPEG]`)
@@ -475,7 +475,7 @@ final class OpenClawBrowserControllerModel: BrowserStageHost {
         return resolved
     }
 
-    // MARK: BrowserStageHost (Translates touches/scrolls on HQ's `BrowserStageView` into `browser.request POST /act`)
+    // MARK: BrowserStageHost (Translates touches/scrolls on InkBot's `BrowserStageView` into `browser.request POST /act`)
 
     func stageSend(_ input: BrowserInput) {
         guard stageHasControl, let tid = activeTargetId else { return }
@@ -602,8 +602,8 @@ struct OpenClawBrowserPane: View {
                 .accessibilityValue(model.selectedProfile)
             } else {
                 Text(words)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
             }
         }
@@ -613,8 +613,8 @@ struct OpenClawBrowserPane: View {
     private var controlSwitch: some View {
         HStack(spacing: dp(8)) {
             Text("Control")
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .accessibilityHidden(true)
             Toggle("Control", isOn: $model.interactiveControl)
                 .labelsHidden()

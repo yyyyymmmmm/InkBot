@@ -30,4 +30,4 @@ done
 [[ -s $FIX/e2e-botslist.json && -s $FIX/e2e-sessions.json ]] || { echo "fixtures did not start (see windows/$FIX/e2e-*.log)"; exit 1; }
 DOTNET=${DOTNET:-$(command -v dotnet || echo $HOME/.dotnet/dotnet)}
 HQW_E2E_BOTSLIST=$PWD/$FIX/e2e-botslist.json HQW_E2E_SESSIONS=$PWD/$FIX/e2e-sessions.json DOTNET_CLI_TELEMETRY_OPTOUT=1 \
-  $DOTNET test HermesHQ.sln --filter "Category=E2E&FullyQualifiedName~ListsEndToEnd" --logger "console;verbosity=normal"
+  $DOTNET test InkBot.sln --filter "Category=E2E&FullyQualifiedName~ListsEndToEnd" --logger "console;verbosity=normal"

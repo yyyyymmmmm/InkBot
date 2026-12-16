@@ -5,10 +5,10 @@ using System.Threading.Channels;
 using Hermes.Core.Offline;
 using Hermes.Core.Rpc;
 using Hermes.Core.Shell;
-using HermesHQ;
-using HermesHQ.Features.Gateways;
-using HermesHQ.Services;
-using Client = HermesHQ.HermesClient;
+using InkBot;
+using InkBot.Features.Gateways;
+using InkBot.Services;
+using Client = InkBot.HermesClient;
 
 namespace Hermes.Core.Tests;
 

@@ -63,7 +63,7 @@ final class ProfilesUITests: MorePagesCase {
     // MARK: §10 acceptance 2
 
     @MainActor func testU9_Profiles() throws {
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         let started = Date()
         openMore("profiles")
         let first = app.buttons["profiles.row.default"], inbox = app.buttons["profiles.row.inbox"]
@@ -133,7 +133,7 @@ final class ProfilesUITests: MorePagesCase {
     }
 
     @MainActor func testU9_CancelDiscardAndSwipeBack() throws {
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         openEditor("inbox")
         XCTAssertTrue(waitUntil(10) { self.textValue.contains("You are Inbox") })
         let original = textValue
@@ -176,7 +176,7 @@ final class ProfilesUITests: MorePagesCase {
     }
 
     @MainActor func testU9_SaveFailureThenTryAgain() throws {
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         openEditor("deploys")
         XCTAssertTrue(waitUntil(10) { self.textValue.contains("You are Deploys") })
         startEditing()
@@ -203,7 +203,7 @@ final class ProfilesUITests: MorePagesCase {
     }
 
     @MainActor func testU9_ChangedOnGateway() throws {
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         openEditor("research")
         XCTAssertTrue(waitUntil(10) { self.textValue.contains("You are Research") })
         startEditing()
@@ -227,7 +227,7 @@ final class ProfilesUITests: MorePagesCase {
     // MARK: §10 acceptance 3: Rename, Delete, the default profile
 
     @MainActor func testU9_Rename() throws {
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         openDetail("inbox")
         found("profiles.detail.rename").tap()
         let field = app.textFields["profiles.rename.field"]
@@ -307,7 +307,7 @@ final class ProfilesUITests: MorePagesCase {
     }
 
     @MainActor func testU9_DeleteDefaultAndMissingSoul() throws {
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         // The default profile: no Rename, no Delete, and it says why.
         openDetail("default")
         XCTAssertFalse(app.buttons["profiles.detail.rename"].exists)
@@ -358,7 +358,7 @@ final class ProfilesUITests: MorePagesCase {
     }
 
     @MainActor func testU9_ReadOnlyGateway() throws {
-        launchSignedIn(["-HQPagesReadOnly", "YES", "-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotPagesReadOnly", "YES", "-InkBotSoulDraftsReset", "YES"])
         openList()
         app.buttons["profiles.row.inbox"].swipeLeft()
         XCTAssertFalse(app.buttons["profiles.swipe.delete.inbox"].exists, "no swipe actions on a read-only gateway")
@@ -373,7 +373,7 @@ final class ProfilesUITests: MorePagesCase {
     }
 
     @MainActor func testU9_Offline() throws {
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         openEditor("inbox")
         XCTAssertTrue(waitUntil(10) { self.textValue.contains("You are Inbox") })
         XCTAssertTrue(edit.isEnabled)
@@ -397,7 +397,7 @@ final class ProfilesUITests: MorePagesCase {
 
     @MainActor func testU9_Stress_SixtyProfilesSearchAndBadRows() throws {
         try knob(["count": 60, "duplicate": "inbox", "junk": true])
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         openList()
         XCTAssertTrue(app.staticTexts["61 profiles"].waitForExistence(timeout: 10) || {
             for _ in 0..<12 where !self.app.staticTexts["61 profiles"].exists { self.app.swipeUp(velocity: .fast) }
@@ -432,7 +432,7 @@ final class ProfilesUITests: MorePagesCase {
         try knob(["soul_kb": 400, "profile": "inbox"])
         let before = try soul("inbox")
         XCTAssertGreaterThan(before["bytes"] as? Int ?? 0, 400 * 1024)
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         openDetail("inbox")
         let opened = Date()
         found("profiles.detail.soul").tap()
@@ -454,7 +454,7 @@ final class ProfilesUITests: MorePagesCase {
     }
 
     @MainActor func testU9_Stress_RapidEditCancelAndSave() throws {
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         openEditor("inbox")
         XCTAssertTrue(waitUntil(10) { self.textValue.contains("You are Inbox") })
         let original = textValue
@@ -485,7 +485,7 @@ final class ProfilesUITests: MorePagesCase {
     }
 
     @MainActor func testU9_Stress_RelaunchMidEditRestoresTheDraft() throws {
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         openEditor("deploys")
         XCTAssertTrue(waitUntil(10) { self.textValue.contains("You are Deploys") })
         startEditing()
@@ -531,7 +531,7 @@ final class ProfilesUITests: MorePagesCase {
 
     @MainActor func testU9_Stress_SlowAndFailingFirstRead() throws {
         try fail("GET", "/api/profiles", status: 500, detail: "The profile folder couldn’t be read.")
-        launchSignedIn(["-HQSoulDraftsReset", "YES"])
+        launchSignedIn(["-InkBotSoulDraftsReset", "YES"])
         openMore("profiles")
         XCTAssertTrue(app.staticTexts["Couldn’t Load Profiles"].waitForExistence(timeout: 15), "the error state")
         XCTAssertTrue(app.staticTexts["The profile folder couldn’t be read."].exists)

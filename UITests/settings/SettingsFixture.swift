@@ -52,14 +52,14 @@ struct SettingsFixture {
 
     func state() -> [String: Any] { (try? control("/__settings/state")) ?? [:] }
 
-    /// Writes of one method, oldest first: their params. [main-e2e] The synced documents' own writes (`hermes-hq-sync.*`
+    /// Writes of one method, oldest first: their params. [main-e2e] The synced documents' own writes (`inkbot-sync.*`
     /// on the default bot: pins, orders and settings travelling to the owner's other devices, b5d94705) are left out
     /// unless `synced`: the tests count what is written onto the bots.
     func writes(_ method: String, synced: Bool = false) -> [[String: Any]] {
         ((state()["writes"] as? [[String: Any]]) ?? []).filter { $0["method"] as? String == method }.compactMap { $0["params"] as? [String: Any] }
             .filter { write in
                 guard !synced, let meta = write["ui_meta"] as? [String: Any], !meta.isEmpty else { return true }
-                return meta.keys.contains { !$0.hasPrefix("hermes-hq-sync.") }
+                return meta.keys.contains { !$0.hasPrefix("inkbot-sync.") }
             }
     }
 

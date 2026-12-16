@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Regression: opening a photo in `MediaViewerController` shows the cached 256 px thumbnail first,
 /// which sets `scroll.minimumZoomScale > 1`; when the full-size decode lands, `fit()` tried `scroll.zoomScale = 1`

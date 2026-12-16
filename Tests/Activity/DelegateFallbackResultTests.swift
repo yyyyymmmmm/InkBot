@@ -1,5 +1,5 @@
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Activity · delegate fallback results")
 struct DelegateFallbackResultTests {

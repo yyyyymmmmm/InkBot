@@ -736,10 +736,10 @@ final class AppModel: AppServices {
         let client = promoted?.client ?? signIn.client(for: account)
         self.client = client
         // [offline] (review) A read-only gateway session writes nothing at all, the app's own performance log included.
-        // Both read-only switches are DEBUG launch arguments today (`-HQDebugReadOnly`, the pages' `-HQPagesReadOnly`).
+        // Both read-only switches are DEBUG launch arguments today (`-InkBotDebugReadOnly`, the pages' `-InkBotPagesReadOnly`).
         var readOnly = readOnlyGateway
         #if DEBUG
-        readOnly = readOnly || UserDefaults.standard.bool(forKey: "HQPagesReadOnly")
+        readOnly = readOnly || UserDefaults.standard.bool(forKey: "InkBotPagesReadOnly")
         #endif
         if readOnly || !client.capabilities.contains(.diagnosticsUpload) {
             LogUploader.shared.setSender(nil, account: account.id)
@@ -973,8 +973,8 @@ final class AppModel: AppServices {
         warmer.sessionRows = { [weak self] in self?.sessionStore?.sessions ?? [] }
         self.warmer = warmer
         #if DEBUG
-        // Probes of a first open with nothing saved (`-HQDebugNoWarmer YES`): no chat tails are saved ahead of a tap.
-        if UserDefaults.standard.bool(forKey: "HQDebugNoWarmer") { self.warmer = nil }
+        // Probes of a first open with nothing saved (`-InkBotDebugNoWarmer YES`): no chat tails are saved ahead of a tap.
+        if UserDefaults.standard.bool(forKey: "InkBotDebugNoWarmer") { self.warmer = nil }
         #endif
         sessions.profileDisplayNames = Self.displayNames(bots.bots)
         sessions.projectBots = Self.projectBots(bots.bots)
@@ -1186,7 +1186,7 @@ final class AppModel: AppServices {
         // [diagnostics] §14: only claim a background task when performance logging is enabled and actually has bytes
         // waiting to upload — avoids holding the app awake for up to 20 s on every switch away when nothing is queued.
         if LogUploader.isEnabled && LogUploader.shared.pendingBytes > 0 {
-            let upload = BackgroundTime.begin("Hermes HQ performance log")
+            let upload = BackgroundTime.begin("InkBot performance log")
             LogUploader.shared.kick("background", force: true) { Task { @MainActor in upload.end() } }
             DispatchQueue.main.asyncAfter(deadline: .now() + 20) { upload.end() }
         }
@@ -1206,7 +1206,7 @@ final class AppModel: AppServices {
         HistoryFlights.shared.removeAll()
         // Debounced transcript writes reach the disk before the app may be killed (a relaunch paints from them).
         // [diagnostics] §14: `BackgroundTime` always ends, by its owner or when iOS takes the time back.
-        let task = BackgroundTime.begin("Hermes HQ cache flush")
+        let task = BackgroundTime.begin("InkBot cache flush")
         if let account { AttachmentCenter.existing(account.id)?.flush() }   // [attachments] drafts reach the disk
         QueueStash.shared.flush()                                          // verify round 3: queued messages too
         LostSends.shared.flush()                                           // [sessions-m9]

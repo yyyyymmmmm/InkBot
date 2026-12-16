@@ -1,5 +1,5 @@
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// UX study 2026-10-19 #65: Import says how many settings change before it writes, and says so plainly after.
 @Suite struct SettingsImportWordsTests {

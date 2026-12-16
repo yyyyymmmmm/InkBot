@@ -3,10 +3,10 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 private func set(look: Bool, scale: Int = 100) -> ThemeSet {
-    ThemeResolver.resolve(ThemeState(skinID: "midnight", desktopLook: look, highContrast: false, uiScalePercent: scale))
+    ThemeResolver.resolve(ThemeState(skinID: "github", desktopLook: look, highContrast: false, uiScalePercent: scale))
 }
 
 @MainActor @Suite struct DesktopLayoutTests {
@@ -24,7 +24,7 @@ private func set(look: Bool, scale: Int = 100) -> ThemeSet {
     /// [desktop-density] Density › Standard in the look: taller rows, larger faces and type, two lines of preview.
     /// Compact, the look's default, is the rows above.
     @Test func standardDensityGivesTheLookRoomierRows() {
-        var state = ThemeState(skinID: "midnight", desktopLook: true, highContrast: false, uiScalePercent: 100)
+        var state = ThemeState(skinID: "github", desktopLook: true, highContrast: false, uiScalePercent: 100)
         state.desktopDensity = .standard
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
             #expect(DesktopRows.roomy && DesktopRows.height == 74 && DesktopRows.face == 42 && DesktopRows.gap == 12)
@@ -69,43 +69,42 @@ private func set(look: Bool, scale: Int = 100) -> ThemeSet {
 
     @Test func uikitButtonsAreGlassWithTheLookOffAndOutlinedWithItOn() {
         ThemeTable.$testSet.withValue(set(look: false)) {
-            #expect(UIButton.Configuration.hqGlass().background.strokeWidth == UIButton.Configuration.glass().background.strokeWidth)
-            #expect(UIButton.Configuration.hqGlass().cornerStyle == UIButton.Configuration.glass().cornerStyle)
+            #expect(UIButton.Configuration.inkBotGlass().background.strokeWidth == UIButton.Configuration.glass().background.strokeWidth)
+            #expect(UIButton.Configuration.inkBotGlass().cornerStyle == UIButton.Configuration.glass().cornerStyle)
         }
         ThemeTable.$testSet.withValue(set(look: true)) {
-            let outlined = UIButton.Configuration.hqGlass()
+            let outlined = UIButton.Configuration.inkBotGlass()
             #expect(outlined.background.strokeWidth == 1)
             #expect(outlined.background.cornerRadius == 4)
-            #expect(UIButton.Configuration.hqProminentGlass().background.cornerRadius == 4)
+            #expect(UIButton.Configuration.inkBotProminentGlass().background.cornerRadius == 4)
         }
     }
 
     @Test func segmentsAreOutlinedOnlyInTheLook() {
         let control = UISegmentedControl(items: ["Head", "Upload"])
-        HQSegmentStyle.apply(control, desktop: true)
+        InkBotSegmentStyle.apply(control, desktop: true)
         #expect(control.backgroundImage(for: .normal, barMetrics: .default) != nil)
         #expect(control.backgroundImage(for: .selected, barMetrics: .default) != nil)
-        HQSegmentStyle.apply(control, desktop: false)
+        InkBotSegmentStyle.apply(control, desktop: false)
         #expect(control.backgroundImage(for: .normal, barMetrics: .default) == nil)
         #expect(control.dividerImage(forLeftSegmentState: .normal, rightSegmentState: .normal, barMetrics: .default) == nil)
     }
 
     // A skin with one look pins the windows to it and the Appearance row says so; other skins give the choice back.
-    @Test func aOneLookSkinForcesTheWindowsAndTheAppearanceRowSaysSo() {
-        let midnight = ThemeResolver.resolve(ThemeState(skinID: "midnight", desktopLook: true))
-        ThemeTable.$testSet.withValue(midnight) {
-            #expect(AppearanceSetting.forcedBySkin == .dark)
-            #expect(AppearanceSetting.shown == .dark)
-            for chosen in [UIUserInterfaceStyle.unspecified, .light, .dark] {
-                #expect(Theme.shared.style(for: chosen) == .dark, "light or system, Midnight is dark")
+    /// Every current theme has Light and Dark, so Appearance always follows the person's choice.
+    @Test func everyCurrentThemeLeavesAppearanceToThePerson() {
+        for skin in SkinCatalog.all {
+            let set = ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: true))
+            #expect(set.forcedDark == nil, "\(skin.id)")
+            ThemeTable.$testSet.withValue(set) {
+                #expect(AppearanceSetting.forcedBySkin == nil, "\(skin.id)")
+                #expect(Theme.shared.style(for: .light) == .light, "\(skin.id)")
+                #expect(Theme.shared.style(for: .dark) == .dark, "\(skin.id)")
+                #expect(Theme.shared.style(for: .unspecified) == .unspecified, "\(skin.id)")
             }
         }
-        let github = ThemeResolver.resolve(ThemeState(skinID: "github", desktopLook: true))
-        ThemeTable.$testSet.withValue(github) {
-            #expect(AppearanceSetting.forcedBySkin == nil)
-            #expect(Theme.shared.style(for: .light) == .light, "the person's choice comes back")
-            #expect(Theme.shared.style(for: .unspecified) == .unspecified)
-        }
         #expect(AppearanceSetting.forced(by: false) == .light)
+        #expect(AppearanceSetting.forced(by: true) == .dark)
+        #expect(AppearanceSetting.forced(by: nil) == nil)
     }
 }

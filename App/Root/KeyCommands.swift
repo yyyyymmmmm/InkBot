@@ -16,36 +16,36 @@ extension SessionsViewController: KeySearchable {}
 extension MoreViewController: KeySearchable {}
 
 @MainActor enum KeyCommands {
-    static let newChat = #selector(AppDelegate.hqNewChat(_:))
-    static let newChatWith = #selector(AppDelegate.hqNewChatWith(_:))   // [cmd-n] ⇧⌘N: the bot and project chooser
-    static let newChatHere = #selector(AppDelegate.hqNewChatHere(_:))   // [cmd-n] ⌥⌘N: the open chat's bot and project
-    static let closeChat = #selector(AppDelegate.hqCloseChat(_:))
-    static let find = #selector(AppDelegate.hqFind(_:))
-    static let searchSessions = #selector(AppDelegate.hqSearchSessions(_:))
-    static let nextChat = #selector(AppDelegate.hqNextChat(_:))
-    static let previousChat = #selector(AppDelegate.hqPreviousChat(_:))
-    static let selectTab = #selector(AppDelegate.hqSelectTab(_:))
-    static let settings = #selector(AppDelegate.hqSettings(_:))
-    static let refresh = #selector(AppDelegate.hqRefresh(_:))
-    static let escape = #selector(AppDelegate.hqEscape(_:))
-    static let send = #selector(AppDelegate.hqSend(_:))
-    static let messageActions = #selector(AppDelegate.hqMessageActions(_:))   // [transcript] L366
-    static let back = #selector(AppDelegate.hqBack(_:))
-    static let closeWindow = #selector(AppDelegate.hqCloseWindow(_:))   // [mac]
+    static let newChat = #selector(AppDelegate.inkBotNewChat(_:))
+    static let newChatWith = #selector(AppDelegate.inkBotNewChatWith(_:))   // [cmd-n] ⇧⌘N: the bot and project chooser
+    static let newChatHere = #selector(AppDelegate.inkBotNewChatHere(_:))   // [cmd-n] ⌥⌘N: the open chat's bot and project
+    static let closeChat = #selector(AppDelegate.inkBotCloseChat(_:))
+    static let find = #selector(AppDelegate.inkBotFind(_:))
+    static let searchSessions = #selector(AppDelegate.inkBotSearchSessions(_:))
+    static let nextChat = #selector(AppDelegate.inkBotNextChat(_:))
+    static let previousChat = #selector(AppDelegate.inkBotPreviousChat(_:))
+    static let selectTab = #selector(AppDelegate.inkBotSelectTab(_:))
+    static let settings = #selector(AppDelegate.inkBotSettings(_:))
+    static let refresh = #selector(AppDelegate.inkBotRefresh(_:))
+    static let escape = #selector(AppDelegate.inkBotEscape(_:))
+    static let send = #selector(AppDelegate.inkBotSend(_:))
+    static let messageActions = #selector(AppDelegate.inkBotMessageActions(_:))   // [transcript] L366
+    static let back = #selector(AppDelegate.inkBotBack(_:))
+    static let closeWindow = #selector(AppDelegate.inkBotCloseWindow(_:))   // [mac]
     // [mac] Stress test 2026-10-28: More's search (sessions, pages, actions) from anywhere, the caret into the message
     // field, and Archive as Messages' ⌘⌫.
-    static let openQuickly = #selector(AppDelegate.hqOpenQuickly(_:))
+    static let openQuickly = #selector(AppDelegate.inkBotOpenQuickly(_:))
     /// [quick-actions] DECISION I22: the Quick Actions page as a sheet (⇧⌘K, beside Open Quickly's ⌘K).
-    static let quickActions = #selector(AppDelegate.hqQuickActions(_:))
-    static let messageField = #selector(AppDelegate.hqMessageField(_:))
+    static let quickActions = #selector(AppDelegate.inkBotQuickActions(_:))
+    static let messageField = #selector(AppDelegate.inkBotMessageField(_:))
     #if targetEnvironment(macCatalyst)
-    static let expandComposer = #selector(AppDelegate.hqExpandComposer(_:))
+    static let expandComposer = #selector(AppDelegate.inkBotExpandComposer(_:))
     #endif
-    static let archiveChat = #selector(AppDelegate.hqArchiveChat(_:))
+    static let archiveChat = #selector(AppDelegate.inkBotArchiveChat(_:))
     /// [mac] Tester 2026-11-09: "Cmd+Delete currently archives the conversation. On Mac this shortcut usually means
     /// delete, so I keep archiving chats by accident." On the Mac ⌘⌫ is Delete Chat… (it asks first, as Messages'
     /// does) and Archive is Mail's ⌃⌘A; an iPad's keyboard keeps ⌘⌫ for Archive.
-    static let deleteChat = #selector(AppDelegate.hqDeleteChat(_:))
+    static let deleteChat = #selector(AppDelegate.inkBotDeleteChat(_:))
 
     private static func command(_ title: String, _ action: Selector, _ input: String, _ flags: UIKeyModifierFlags,
                                 list: Any? = nil) -> UIKeyCommand {
@@ -243,7 +243,7 @@ extension MoreViewController: KeySearchable {}
 
     #if targetEnvironment(macCatalyst)
     /// [Mac AAA 2026-11-17] Owner's call Q9: the Chat menu's Delete Chat… with File's old key, ⌘⌫ (it asks first,
-    /// `hqDeleteChat`), the one place it is listed.
+    /// `inkBotDeleteChat`), the one place it is listed.
     static func deleteItem() -> UIKeyCommand { command(String(localized: "Delete Chat…"), deleteChat, UIKeyCommand.inputDelete, .command) }
     #endif
 
@@ -291,14 +291,14 @@ extension MoreViewController: KeySearchable {}
     }
 
     #if targetEnvironment(macCatalyst)
-    static let findNext = #selector(AppDelegate.hqFindNext(_:))
-    static let findPrevious = #selector(AppDelegate.hqFindPrevious(_:))
-    static let textBigger = #selector(AppDelegate.hqTextBigger(_:))
-    static let textNormal = #selector(AppDelegate.hqTextNormal(_:))
-    static let textSmaller = #selector(AppDelegate.hqTextSmaller(_:))
-    static let toggleSidebar = #selector(AppDelegate.hqToggleSidebar(_:))
-    static let toggleList = #selector(AppDelegate.hqToggleList(_:))
-    static let toggleTasksSidebar = #selector(AppDelegate.hqToggleTasksSidebar(_:))
+    static let findNext = #selector(AppDelegate.inkBotFindNext(_:))
+    static let findPrevious = #selector(AppDelegate.inkBotFindPrevious(_:))
+    static let textBigger = #selector(AppDelegate.inkBotTextBigger(_:))
+    static let textNormal = #selector(AppDelegate.inkBotTextNormal(_:))
+    static let textSmaller = #selector(AppDelegate.inkBotTextSmaller(_:))
+    static let toggleSidebar = #selector(AppDelegate.inkBotToggleSidebar(_:))
+    static let toggleList = #selector(AppDelegate.inkBotToggleList(_:))
+    static let toggleTasksSidebar = #selector(AppDelegate.inkBotToggleTasksSidebar(_:))
     /// Tasks, while it is the place on show in the main window or in its own Mac window with nothing over it.
     static var tasksOnShow: TasksViewController? {
         if let tasksWin = tasksInFront {
@@ -307,7 +307,7 @@ extension MoreViewController: KeySearchable {}
         guard settingsInFront == nil, fileInFront == nil, let root, presented(root) == nil else { return nil }
         return listOnShow(root) as? TasksViewController
     }
-    static let keyboardShortcuts = #selector(AppDelegate.hqKeyboardShortcuts(_:))
+    static let keyboardShortcuts = #selector(AppDelegate.inkBotKeyboardShortcuts(_:))
     /// Help's items. [keys] 2026-11-14 (round 3): Keyboard Shortcuts has a key of its own, ⌘/, as in Slack, Linear and
     /// Notion (⇧⌘/ stays the system's Help search).
     static func helpItems() -> [UIMenuElement] { [command(String(localized: "Keyboard Shortcuts"), keyboardShortcuts, "/", .command)] }
@@ -316,9 +316,9 @@ extension MoreViewController: KeySearchable {}
     /// `New Tab` (⌘T) shows only while a Terminal is on screen; `Show Previous Tab` (⇧⌘[) and `Show Next Tab` (⇧⌘])
     /// walk the Terminal's tabs while it is in front, and otherwise the window's own tabs: the row at its very top
     /// (`MacWorkspaceBar`), as Safari's do. Never the bot's chats under a chat's bar (owner 2026-11-27).
-    static let terminalNewTab = #selector(AppDelegate.hqTerminalNewTab(_:))
-    static let terminalNextTab = #selector(AppDelegate.hqTerminalNextTab(_:))
-    static let terminalPreviousTab = #selector(AppDelegate.hqTerminalPreviousTab(_:))
+    static let terminalNewTab = #selector(AppDelegate.inkBotTerminalNewTab(_:))
+    static let terminalNextTab = #selector(AppDelegate.inkBotTerminalNextTab(_:))
+    static let terminalPreviousTab = #selector(AppDelegate.inkBotTerminalPreviousTab(_:))
     static let terminalActions: Set<Selector> = [terminalNewTab, terminalNextTab, terminalPreviousTab]
     static func windowItems() -> [UIKeyCommand] {
         let previous = command(String(localized: "Show Previous Tab"), terminalPreviousTab, "[", [.command, .shift])
@@ -328,7 +328,7 @@ extension MoreViewController: KeySearchable {}
         return [command(String(localized: "New Tab"), terminalNewTab, "t", .command), previous, next]
     }
     /// [mac-feel D30] Page Up, Page Down, Home and End scroll the chat on show (`ChatViewController.keyScroll`).
-    static let scrollChat = #selector(AppDelegate.hqScrollChat(_:))
+    static let scrollChat = #selector(AppDelegate.inkBotScrollChat(_:))
     private static let scrollInputs = [UIKeyCommand.inputPageUp, UIKeyCommand.inputPageDown, UIKeyCommand.inputHome, UIKeyCommand.inputEnd]
     /// With no field taking them (a text field's own use, and a focused list's, come first).
     static let scrollKeys: [UIKeyCommand] = scrollInputs.map { UIKeyCommand(action: scrollChat, input: $0, modifierFlags: []) }
@@ -356,7 +356,7 @@ extension MoreViewController: KeySearchable {}
         }
     }
     #else
-    static let toggleList = #selector(AppDelegate.hqToggleList(_:))
+    static let toggleList = #selector(AppDelegate.inkBotToggleList(_:))
     #endif
 
     /// The second key of three commands (⌃Tab, ⌃⇧Tab, ⌘period): the same actions, not listed twice in the menu or in
@@ -494,7 +494,7 @@ extension MoreViewController: KeySearchable {}
     #endif
 
     #if targetEnvironment(macCatalyst)
-    /// [mac-audit K] View's Escape item, named for the step of the ladder a press takes now (`hqEscape`).
+    /// [mac-audit K] View's Escape item, named for the step of the ladder a press takes now (`inkBotEscape`).
     static func escapeTitle(_ root: MainTabController, action: EscapeAction? = nil, pageStep: EscapeRule.Outcome? = nil) -> String {
         if dictatingKanbanTask(root) != nil { return String(localized: "Cancel Dictation") }
         let decided = action ?? EscapeAction.decide(escapeState(root))
@@ -835,7 +835,7 @@ extension MoreViewController: KeySearchable {}
         }
         #endif
         let shown = root.paneChatOnShow
-        let tab: HQTab? = if let shown { shown.tab } else { root.shownTab }   // [taborder]
+        let tab: InkBotTab? = if let shown { shown.tab } else { root.shownTab }   // [taborder]
         let live = shown?.chat.session as? LiveChatSession
         switch tab {
         case .bots:
@@ -882,8 +882,8 @@ extension MoreViewController: KeySearchable {}
     #if targetEnvironment(macCatalyst)
     /// [macpass] A text field or text view in the window holds the caret (the arrows are its own).
     static func typing(_ root: MainTabController) -> Bool {
-        guard let first = root.view.window?.hqFirstResponder else { return false }
-        return first.hqTypingInput != nil   // [search-keys] a search bar holding the keyboard counts
+        guard let first = root.view.window?.inkBotFirstResponder else { return false }
+        return first.inkBotTypingInput != nil   // [search-keys] a search bar holding the keyboard counts
     }
 
     /// [Mac AAA 2026-11-16] The list row the keyboard's focus is on in the main window (a grey mark after ↓ or Tab).
@@ -898,9 +898,9 @@ extension MoreViewController: KeySearchable {}
     /// [macpass] The plain arrow walks a chat list now (see `keyCommands`).
     static func arrowsWalk(forward: Bool) -> Bool {
         // [perf] Fast path while typing in any input field: never walk arrows or probe windows/lists.
-        if ChatFirstResponder.current()?.hqTypingInput != nil { return false }
+        if ChatFirstResponder.current()?.inkBotTypingInput != nil { return false }
         if let tasksWin = tasksInFront {
-            guard presented(tasksWin) == nil, tasksWin.view.window?.hqFirstResponder?.hqTypingInput == nil else { return false }
+            guard presented(tasksWin) == nil, tasksWin.view.window?.inkBotFirstResponder?.inkBotTypingInput == nil else { return false }
             return !tasksWin.tasksController.walkOrder.isEmpty
         }
         guard let root, presented(root) == nil, !MacSettingsWindow.isKey, !MacFileWindow.isKey, !MacTasksWindow.isKey,
@@ -1103,7 +1103,7 @@ extension AppDelegate {
             // [Mac AAA 2026-11-16] Nor ⌘↑ / ⌘↓ while a field holds words: they are the caret's (start / end of the text),
             // as `walkFromEmptyField` says. The menu's item went first, so ⌘↓ in a half-typed message switched the chat
             // (seen in the running app); an empty field still walks the chats.
-            if KeyCommands.typing(root), root.view.window?.hqFirstResponder?.hqTypingInput?.hasText == true { enabled = false }
+            if KeyCommands.typing(root), root.view.window?.inkBotFirstResponder?.inkBotTypingInput?.hasText == true { enabled = false }
             #endif
         case KeyCommands.selectTab:
             let place = KeyCommands.namePlace(command, root)
@@ -1114,7 +1114,7 @@ extension AppDelegate {
         case KeyCommands.settings:
             #if targetEnvironment(macCatalyst)
             // [mac] Mac polish #19: Settings is a window of its own; an alert or an unsaved editor in this one doesn't
-            // need to close first (`hqSettings`), so neither dims it.
+            // need to close first (`inkBotSettings`), so neither dims it.
             enabled = true
             #else
             enabled = (enabled || givesWay) && root.pages?.more != nil
@@ -1125,7 +1125,7 @@ extension AppDelegate {
             enabled = enabled && (root.chatOnShow?.composer.primary == .send)
             #if targetEnvironment(macCatalyst)
             // [mac] AppKit's menu takes ⌘Return before the sheet sees it, even with Send dimmed, so over an editor sheet
-            // the item is that sheet's Save (Create, Add…) and passes the key on (`hqSend`).
+            // the item is that sheet's Save (Create, Add…) and passes the key on (`inkBotSend`).
             if covered, let save = KeyCommands.sheetSave(root) {
                 enabled = true
                 command.title = KeyCommands.saveTitle(save)
@@ -1168,7 +1168,7 @@ extension AppDelegate {
             #if targetEnvironment(macCatalyst)
             // [Mac AAA 2026-11-17] While a field holds words ⌘⌫ is the text's (delete to the start of the line), as ⌘↑ /
             // ⌘↓ are: the item took it and asked to delete the chat mid-message (seen in the running app).
-            if KeyCommands.typing(root), root.view.window?.hqFirstResponder?.hqTypingInput?.hasText == true { enabled = false }
+            if KeyCommands.typing(root), root.view.window?.inkBotFirstResponder?.inkBotTypingInput?.hasText == true { enabled = false }
             #endif
         case KeyCommands.escape:
             if !covered, root.split?.inkBotPanelPresented == true {
@@ -1287,7 +1287,7 @@ extension AppDelegate {
         UIApplication.shared.requestSceneSessionActivation(main.session, userActivity: nil, options: nil)
         window.makeKey()
         // Ordered inside the menu's action, the window the menu was chosen from took the front back after it.
-        DispatchQueue.main.async { [weak window] in window?.hqMacOrderFront(activating: false) }
+        DispatchQueue.main.async { [weak window] in window?.inkBotMacOrderFront(activating: false) }
     }
 
     /// [mac] Mac polish #12: the app's commands while the Settings window is in front (`KeyCommands.settingsInFront`):
@@ -1315,7 +1315,7 @@ extension AppDelegate {
         case KeyCommands.back:
             enabled = top == nil && (MacSettingsWindow.controller != nil || KeyCommands.canGoBack(settings))
         case KeyCommands.find:
-            // A page with no search of its own takes ⌘F to the sidebar's Search Settings field (`hqFind`).
+            // A page with no search of its own takes ⌘F to the sidebar's Search Settings field (`inkBotFind`).
             let column = top == nil && (MacSettingsWindow.controller != nil || MacSettingsWindow.root?.paneStack != nil)
                 && !KeyCommands.canSearch(settings.topViewController)
             enabled = column || KeyCommands.settingsSearchPage(settings) != nil
@@ -1493,7 +1493,7 @@ extension AppDelegate {
         case .cancelSearch:
             KeyCommands.cancelSearch(settings.topViewController?.navigationItem.searchController)
         default:
-            if settings.view.hqFirstResponder?.hqTypingInput != nil {
+            if settings.view.inkBotFirstResponder?.inkBotTypingInput != nil {
                 settings.view.endEditing(true)
             } else if let controller = MacSettingsWindow.controller {
                 controller.backOrClose()
@@ -1512,7 +1512,7 @@ extension AppDelegate {
 
     private static func refreshControl(_ screen: UIViewController) -> UIRefreshControl? {
         func find(_ view: UIView, depth: Int) -> UIRefreshControl? {
-            if let scroll = view as? UIScrollView, let control = scroll.hqKeyRefresh { return control }
+            if let scroll = view as? UIScrollView, let control = scroll.inkBotKeyRefresh { return control }
             guard depth > 0 else { return nil }
             for child in view.subviews { if let found = find(child, depth: depth - 1) { return found } }
             return nil
@@ -1551,8 +1551,8 @@ extension AppDelegate {
         // UI tests and the stress sweep: ⌃⌥⌘P flips the stand-in window between 420 pt wide (phone layout) and the
         // real window, ⌃⌥⌘O sweeps it 1,100 → 400 → 1,100 pt over 2 s (docs/spec/3x-ipad.md §11).
         return alternates + [
-            UIKeyCommand(action: #selector(hqDebugTogglePane(_:)), input: "p", modifierFlags: [.control, .alternate, .command]),
-            UIKeyCommand(action: #selector(hqDebugSweepPane(_:)), input: "o", modifierFlags: [.control, .alternate, .command])]
+            UIKeyCommand(action: #selector(inkBotDebugTogglePane(_:)), input: "p", modifierFlags: [.control, .alternate, .command]),
+            UIKeyCommand(action: #selector(inkBotDebugSweepPane(_:)), input: "o", modifierFlags: [.control, .alternate, .command])]
         #else
         return alternates
         #endif
@@ -1560,12 +1560,12 @@ extension AppDelegate {
 
     #if DEBUG
 
-    @objc func hqDebugTogglePane(_ sender: Any?) {
+    @objc func inkBotDebugTogglePane(_ sender: Any?) {
         guard let split = KeyCommands.root?.split else { return }
         split.setDebugSize(width: RootSplitController.debugWidth == nil ? 420 : nil, height: nil)
     }
 
-    @objc func hqDebugSweepPane(_ sender: Any?) {
+    @objc func inkBotDebugSweepPane(_ sender: Any?) {
         guard let split = KeyCommands.root?.split else { return }
         let full = split.view.bounds.width, steps = 60
         for step in 0...steps {
@@ -1588,7 +1588,7 @@ extension AppDelegate {
         presenter.dismiss(animated: true) { act(root) }
     }
 
-    @objc func hqNewChat(_ sender: Any?) {
+    @objc func inkBotNewChat(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         mainWindowForward()   // [macpass-settings2]
         #endif
@@ -1610,7 +1610,7 @@ extension AppDelegate {
     }
 
     /// [cmd-n] ⌥⌘N: a new chat like the one on show (its bot, its project).
-    @objc func hqNewChatHere(_ sender: Any?) {
+    @objc func inkBotNewChatHere(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         mainWindowForward()   // [macpass-settings2]
         #endif
@@ -1623,7 +1623,7 @@ extension AppDelegate {
     }
 
     /// [cmd-n] ⇧⌘N: New Chat's chooser (a bot, and a project under All), as the Sessions Compose button opens it.
-    @objc func hqNewChatWith(_ sender: Any?) {
+    @objc func inkBotNewChatWith(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         mainWindowForward()   // [macpass-settings2]
         #endif
@@ -1634,7 +1634,7 @@ extension AppDelegate {
         }
     }
 
-    @objc func hqCloseChat(_ sender: Any?) {
+    @objc func inkBotCloseChat(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         if MacSettingsWindow.isKey { MacSettingsWindow.close(); return }   // [mac-layout] ⌘W in Settings closes it
         if let file = KeyCommands.fileInFront { MacFileWindow.close(file); return }   // [mac-files] and a file window
@@ -1643,11 +1643,11 @@ extension AppDelegate {
             if tasksWin.hasDetail { tasksWin.closeDetail(animated: true) } else { MacTasksWindow.close() }
             return
         }
-        if KeyCommands.root == nil { hqCloseWindow(sender); return }   // [mac] Mac polish #21: the sign-in form's window
+        if KeyCommands.root == nil { inkBotCloseWindow(sender); return }   // [mac] Mac polish #21: the sign-in form's window
         #endif
         guard let root = uncovered else { return }
         #if targetEnvironment(macCatalyst)
-        if !KeyCommands.closeChatCloses(root) { hqCloseWindow(sender); return }   // [mac]
+        if !KeyCommands.closeChatCloses(root) { inkBotCloseWindow(sender); return }   // [mac]
         #endif
         AppLog.note("keys", "close chat")
         if root.split?.isDouble == true {
@@ -1660,7 +1660,7 @@ extension AppDelegate {
         }
     }
 
-    @objc func hqBack(_ sender: Any?) {
+    @objc func inkBotBack(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         if let settings = KeyCommands.settingsInFront {   // [mac] Mac polish #12
             guard KeyCommands.presented(settings) == nil else { return }
@@ -1681,7 +1681,7 @@ extension AppDelegate {
     }
 
     /// [mac] The window's red button: the scene goes, the app stays (a click on its Dock icon opens it again).
-    @objc func hqCloseWindow(_ sender: Any?) {
+    @objc func inkBotCloseWindow(_ sender: Any?) {
         guard let scene = KeyCommands.root?.view.window?.windowScene
                 ?? UIApplication.shared.connectedScenes.first(where: { $0 is UIWindowScene }) else { return }
         AppLog.note("keys", "close window")
@@ -1698,7 +1698,7 @@ extension AppDelegate {
         UIApplication.shared.requestSceneSessionDestruction(scene.session, options: nil)
     }
 
-    @objc func hqFind(_ sender: Any?) {
+    @objc func inkBotFind(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         if let tasksWin = KeyCommands.tasksInFront {
             if let page = KeyCommands.sheetSearchPage(tasksWin) {
@@ -1755,14 +1755,14 @@ extension AppDelegate {
 
     #if targetEnvironment(macCatalyst)
     /// [mac] Stress test 2026-10-28 #15: ⌘G / ⇧⌘G, the Find bar's ↓ and ↑.
-    @objc func hqFindNext(_ sender: Any?) {
+    @objc func inkBotFindNext(_ sender: Any?) {
         if let tasksWin = KeyCommands.tasksInFront {
             if KeyCommands.presented(tasksWin) == nil { tasksWin.chatOnShow?.findController?.step(forward: true) }
             return
         }
         uncovered?.chatOnShow?.findController?.step(forward: true)
     }
-    @objc func hqFindPrevious(_ sender: Any?) {
+    @objc func inkBotFindPrevious(_ sender: Any?) {
         if let tasksWin = KeyCommands.tasksInFront {
             if KeyCommands.presented(tasksWin) == nil { tasksWin.chatOnShow?.findController?.step(forward: false) }
             return
@@ -1771,7 +1771,7 @@ extension AppDelegate {
     }
     #endif
 
-    @objc func hqSearchSessions(_ sender: Any?) {
+    @objc func inkBotSearchSessions(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         mainWindowForward()   // [macpass-settings2]
         #endif
@@ -1780,7 +1780,7 @@ extension AppDelegate {
         // sessions, without changing the user's pins or switching to the Bots list.
         if root.controller(for: .sessions) == nil {
             AppLog.note("keys", "search sessions: no Sessions place, open quickly")
-            hqOpenQuickly(sender)
+            inkBotOpenQuickly(sender)
             return
         }
         AppLog.note("keys", "search sessions")
@@ -1802,7 +1802,7 @@ extension AppDelegate {
     }
 
     /// [quick-actions] ⇧⌘K: the Quick Actions page as a sheet, as every shortcut opens it (DECISION I22).
-    @objc func hqQuickActions(_ sender: Any?) {
+    @objc func inkBotQuickActions(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         mainWindowForward()
         #endif
@@ -1811,7 +1811,7 @@ extension AppDelegate {
     }
 
     /// ⌘K: More's search, which finds sessions, pages and actions, opened with the caret in it.
-    @objc func hqOpenQuickly(_ sender: Any?) {
+    @objc func inkBotOpenQuickly(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         mainWindowForward()   // [macpass-settings2]
         if MacOpenQuickly.refocusIfShown() { return }
@@ -1840,13 +1840,13 @@ extension AppDelegate {
 
     #if targetEnvironment(macCatalyst)
     /// [Mac AAA 2026-11-17] Owner's call Q10: Window › New Tab, Show Previous Tab, Show Next Tab (the Terminal in front).
-    @objc func hqTerminalNewTab(_ sender: Any?) {
+    @objc func inkBotTerminalNewTab(_ sender: Any?) {
         guard let terminal = TerminalViewController.front else { return }
         AppLog.note("keys", "terminal: new tab")
         terminal.menuNewTab()
     }
 
-    @objc func hqTerminalNextTab(_ sender: Any?) {
+    @objc func inkBotTerminalNextTab(_ sender: Any?) {
         if let terminal = TerminalViewController.front {
             AppLog.note("keys", "terminal: next tab")
             terminal.menuCycle(1)
@@ -1857,7 +1857,7 @@ extension AppDelegate {
         }
     }
 
-    @objc func hqTerminalPreviousTab(_ sender: Any?) {
+    @objc func inkBotTerminalPreviousTab(_ sender: Any?) {
         if let terminal = TerminalViewController.front {
             AppLog.note("keys", "terminal: previous tab")
             terminal.menuCycle(-1)
@@ -1869,7 +1869,7 @@ extension AppDelegate {
     }
 
     /// [mac-feel D30] Page Up, Page Down, Home, End: the chat on show scrolls (which key: `KeyCommands.scrollKey`).
-    @objc func hqScrollChat(_ sender: Any?) {
+    @objc func inkBotScrollChat(_ sender: Any?) {
         guard let key = KeyCommands.scrollKey(input: (sender as? UIKeyCommand)?.input) else { return }
         scrollChat(key)
     }
@@ -1883,7 +1883,7 @@ extension AppDelegate {
     }
     #endif
 
-    @objc func hqMessageField(_ sender: Any?) {
+    @objc func inkBotMessageField(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         if let root = uncovered, root.chatOnShow == nil, let (list, path) = KeyCommands.focusedRow(root) {
             AppLog.note("keys", "return: open the focused row")
@@ -1901,20 +1901,20 @@ extension AppDelegate {
     }
 
     /// [mac] ⌘⌫ on the Mac: the chat's own ⋯ › Delete, which asks first.
-    @objc func hqDeleteChat(_ sender: Any?) {
+    @objc func inkBotDeleteChat(_ sender: Any?) {
         guard let menus = uncovered?.chatOnShow?.menus, menus.canDelete else { return }
         AppLog.note("keys", "delete chat (asks)")
         menus.performListAction(.delete)
     }
 
     /// ⌘⌫ (⌃⌘A on the Mac): the chat's own ⋯ › Archive (or Unarchive), with its "Archived · Undo" note.
-    @objc func hqArchiveChat(_ sender: Any?) {
+    @objc func inkBotArchiveChat(_ sender: Any?) {
         guard let menus = uncovered?.chatOnShow?.menus, menus.canArchive else { return }
         AppLog.note("keys", "archive chat")
         menus.performListAction(.archive)
     }
 
-    @objc func hqNextChat(_ sender: Any?) {
+    @objc func inkBotNextChat(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         if (sender as? UIKeyCommand)?.input == "\t", let root = uncovered, KeyCommands.cycleWindowTabs(root, step: 1) {
             AppLog.note("keys", "window tabs: next tab (⌃Tab)")
@@ -1924,7 +1924,7 @@ extension AppDelegate {
         walk(forward: true)
     }
 
-    @objc func hqPreviousChat(_ sender: Any?) {
+    @objc func inkBotPreviousChat(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         if (sender as? UIKeyCommand)?.input == "\t", let root = uncovered, KeyCommands.cycleWindowTabs(root, step: -1) {
             AppLog.note("keys", "window tabs: previous tab (⌃⇧Tab)")
@@ -1960,7 +1960,7 @@ extension AppDelegate {
         ChatViewController.replacesTopOnNextPush = false
     }
 
-    @objc func hqSelectTab(_ sender: Any?) {
+    @objc func inkBotSelectTab(_ sender: Any?) {
         guard let index = (sender as? UICommand)?.propertyList as? Int else { return }
         #if targetEnvironment(macCatalyst)
         MacCommandHold.cancel()   // [cmd-hold] the number was used: the badges go even if ⌘ is still down
@@ -1980,7 +1980,7 @@ extension AppDelegate {
         }
     }
 
-    @objc func hqSettings(_ sender: Any?) {
+    @objc func inkBotSettings(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         if MacSettingsWindow.toggle() { return }   // [mac-settings-in-window] ⌘, toggles Settings in the main window
         #endif
@@ -1992,19 +1992,19 @@ extension AppDelegate {
         }
     }
 
-    @objc func hqToggleList(_ sender: Any?) {
+    @objc func inkBotToggleList(_ sender: Any?) {
         AppLog.note("keys", "hide or show the list")
         KeyCommands.root?.split?.toggleList()
     }
 
     #if targetEnvironment(macCatalyst)
-    @objc func hqToggleTasksSidebar(_ sender: Any?) {
+    @objc func inkBotToggleTasksSidebar(_ sender: Any?) {
         AppLog.note("keys", "hide or show the Tasks sidebar")
         KeyCommands.tasksOnShow?.toggleMacSidebar()
     }
     #endif
 
-    @objc func hqRefresh(_ sender: Any?) {
+    @objc func inkBotRefresh(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         if let tasksWin = KeyCommands.tasksInFront {
             let refresh = KeyCommands.presented(tasksWin) != nil ? KeyCommands.sheetRefresh(tasksWin)
@@ -2031,7 +2031,7 @@ extension AppDelegate {
         refresh()
     }
 
-    @objc func hqSend(_ sender: Any?) {
+    @objc func inkBotSend(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         if let tasksWin = KeyCommands.tasksInFront {
             if let top = KeyCommands.presented(tasksWin) {
@@ -2061,13 +2061,13 @@ extension AppDelegate {
         composer.hardwareSend()
     }
 
-    @objc func hqMessageActions(_ sender: Any?) {
+    @objc func inkBotMessageActions(_ sender: Any?) {
         guard let chat = uncovered?.chatOnShow else { return }
         AppLog.note("keys", "message actions")
         chat.openMessageActionsForNewest()
     }
 
-    @objc func hqEscape(_ sender: Any?) {
+    @objc func inkBotEscape(_ sender: Any?) {
         #if targetEnvironment(macCatalyst)
         if let settings = KeyCommands.settingsInFront { escapeInSettings(settings); return }   // [mac] Mac polish #12
         if let file = KeyCommands.fileInFront { escapeInFileWindow(file); return }   // [mac-files]
@@ -2143,7 +2143,7 @@ extension AppDelegate {
     }
 
     #if targetEnvironment(macCatalyst)
-    @objc func hqExpandComposer(_ sender: Any?) {
+    @objc func inkBotExpandComposer(_ sender: Any?) {
         guard let chat = KeyCommands.root?.chatOnShow, chat.composer.canToggleMacExpand else { return }
         AppLog.note("keys", "expand composer: \(!chat.composer.isMacExpanded)")
         chat.composer.toggleMacExpanded()
@@ -2175,7 +2175,7 @@ extension KanbanBoardListController: ListPaneContent {}
 /// window of its own (`_UIBridgedPresentationWindow`), and there a key command never matches, the menu bar's included
 /// (View's Close, the app's ⌘.): with nothing focused the press met no responder, and a focused field's keys go the
 /// AppKit way and never reach UIKit at all. So the app watches its own key presses (an AppKit local monitor, which
-/// sees them before any window does): Escape or ⌘. while a sheet's window is key goes to the nearest `hqEscape` in the
+/// sees them before any window does): Escape or ⌘. while a sheet's window is key goes to the nearest `inkBotEscape` in the
 /// first responder's chain below the app's (New Chat's Back), as the menu item's action would, else closes the sheet
 /// the Mac way (`closeSheet`), or takes the Cancel of an alert over it. An input method's composition keeps its Escape.
 @MainActor enum SheetKeys {
@@ -2239,7 +2239,7 @@ extension KanbanBoardListController: ListPaneContent {}
             return true
         }
         if composing() { return false }
-        if escapeInChain(from: window.hqFirstResponder, in: window) || closeSheet(in: window) {
+        if escapeInChain(from: window.inkBotFirstResponder, in: window) || closeSheet(in: window) {
             taken = code
             return true
         }
@@ -2269,14 +2269,14 @@ extension KanbanBoardListController: ListPaneContent {}
 
     /// An input method is composing (marked text) in the key window's field, UIKit's or AppKit's.
     private static func composing() -> Bool {
-        if (sheetWindow()?.hqFirstResponder?.hqTypingInput as? UITextInput)?.markedTextRange != nil { return true }
+        if (sheetWindow()?.inkBotFirstResponder?.inkBotTypingInput as? UITextInput)?.markedTextRange != nil { return true }
         guard let app = (NSClassFromString("NSApplication") as? NSObject.Type)?.value(forKey: "sharedApplication") as? NSObject,
               let first = (app.value(forKey: "keyWindow") as? NSObject)?.value(forKey: "firstResponder") as? NSObject,
               first.responds(to: NSSelectorFromString("hasMarkedText")) else { return false }
         return first.value(forKey: "hasMarkedText") as? Bool == true
     }
 
-    /// The nearest `hqEscape` in the first responder's chain inside the sheet (past it are the pages it covers, and
+    /// The nearest `inkBotEscape` in the first responder's chain inside the sheet (past it are the pages it covers, and
     /// the app's own Escape, which acts on the main window).
     private static func escapeInChain(from first: UIResponder?, in window: UIWindow) -> Bool {
         func inSheet(_ responder: UIResponder) -> Bool {

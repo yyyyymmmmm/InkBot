@@ -200,7 +200,7 @@ state.db) is left in place so it can be restarted for a simulator run later.
   streaming for prompts containing "slow" so Stop/Steer can be tried).
 - Build with its own derived data (`-derivedDataPath build/dd-e2e`) on a fresh simulator; delete it afterwards.
 - Sign in without UI: `SIMCTL_CHILD_HQN_SIGNIN_URL/USERNAME/PASSWORD` (`SignInService.debugSignInFromEnvironment`),
-  then launch args `-HQDebugResetAccounts YES -HQDebugOpenBot default -HQDebugSend "<text>"`, `-HQDebugQueue "/stop"`.
+  then launch args `-InkBotDebugResetAccounts YES -InkBotDebugOpenBot default -InkBotDebugSend "<text>"`, `-InkBotDebugQueue "/stop"`.
 - Results with the fix: new chat (session.create), send + reply, Stop (session.interrupt), Steer (session.redirect)
   and a cold relaunch (session.resume) all accepted. Still refused (not fixed): session.title, session.close,
   session.branch_stored, session.workspace.move, agents.list, and rewind/edit sends (truncate keys).

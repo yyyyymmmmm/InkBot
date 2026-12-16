@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-final class AboutController: UIHostingController<HQScaledRoot<AboutView>> {
+final class AboutController: UIHostingController<InkBotScaledRoot<AboutView>> {
     init(services: any AppServices, router: SettingsRouter) {
-        super.init(rootView: HQScaledRoot(AboutView(services: services, router: router)))
+        super.init(rootView: InkBotScaledRoot(AboutView(services: services, router: router)))
         title = String(localized: "About InkBot")
         navigationItem.largeTitleDisplayMode = .never
     }
@@ -28,11 +28,11 @@ struct AboutView: View {
                 VStack(spacing: dp(6)) {
                     WornAppIcon(side: dp(76)).padding(.bottom, dp(6))
                     Text(verbatim: AppIconChoice.inkBot.title)
-                        .font(Font.hq(.title2, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title2, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     Text(verbatim: Self.appVersion)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .accessibilityLabel(Text("Version"))
                         .accessibilityValue(Text(verbatim: Self.appVersion))
                         .textSelection(.enabled)
@@ -52,7 +52,7 @@ struct AboutView: View {
                 }
                 .accessibilityIdentifier("about.credits")
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .environment(\.openURL, LinkOpener.openURLAction)
     }
@@ -66,15 +66,14 @@ private struct InkBotCreditsView: View {
             Section {
                 projectLink("Project Repository", symbol: "chevron.left.forwardslash.chevron.right", url: InkBotLinks.repository, id: "repository")
                 projectLink("Hermes Agent", symbol: "chevron.left.forwardslash.chevron.right", url: InkBotLinks.hermesAgent, id: "hermes-agent")
-                projectLink("Hermes HQ", symbol: "chevron.left.forwardslash.chevron.right", url: InkBotLinks.hermesHQ, id: "hermes-hq")
                 NavRow(title: String(localized: "Open-Source Licenses"), systemImage: "doc.text") {
                     router.push(String(localized: "Open-Source Licenses"), LicensesView(router: router))
                 }
                 .accessibilityIdentifier("about.licenses")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("InkBot is based on Hermes HQ and connects to Hermes Agent by Nous Research. We thank the authors and contributors of both projects.")
             } }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .environment(\.openURL, LinkOpener.openURLAction)
     }
@@ -96,7 +95,7 @@ struct InkBotHelpView: View {
 
     private func expansionRow(_ title: String, symbol: String, expanded: Bool, action: @escaping () -> Void) -> some View {
         Button {
-            HQMotion.withAnimation { action() }
+            InkBotMotion.withAnimation { action() }
         } label: {
             HStack(spacing: dp(8)) {
                 SettingsRowLabel(title: title, systemImage: symbol)
@@ -107,7 +106,7 @@ struct InkBotHelpView: View {
             .multilineTextAlignment(.leading)
             .contentShape(Rectangle())
         }
-        .hqMacFormRowHeight()
+        .inkBotMacFormRowHeight()
         .accessibilityValue(expanded ? Text("Expanded") : Text("Collapsed"))
     }
 
@@ -119,8 +118,8 @@ struct InkBotHelpView: View {
         }
         if expanded {
             Text(explanation)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
                 .padding(.vertical, dp(6))
@@ -137,7 +136,7 @@ struct InkBotHelpView: View {
                        "Open Agents and tap the plus button. Give the agent a name, then follow the setup steps. If the button is missing, check whether your gateway allows creating agents.")
                 answer("cpu", "How do I choose a model?",
                        "Select your agent, then search Settings for Model. Choose a model available on the current gateway. If the list is empty, check that a provider has been configured.")
-            } header: { HQSectionLabel { Text("Getting Started") } }
+            } header: { InkBotSectionLabel { Text("Getting Started") } }
             Section {
                 answer("wifi.exclamationmark", "Why can’t I connect?",
                        "Check the gateway address and port in Manage Connections. For a timeout, check the network and server status. If sign-in is rejected, verify your credentials with the administrator.")
@@ -145,7 +144,7 @@ struct InkBotHelpView: View {
                        "Check the current connection and the selected model. After reconnecting, check whether the message arrived before retrying, especially if it starts a task.")
                 answer("clock", "Why didn’t my scheduled task run?",
                        "Check whether the task is enabled and confirm the next run time. Review its run history. If it finished but no message arrived, check where the result was sent.")
-            } header: { HQSectionLabel { Text("Frequently Asked Questions") } }
+            } header: { InkBotSectionLabel { Text("Frequently Asked Questions") } }
             let isOpenClaw = services.account?.isOpenClaw == true
             Section {
                 NavRow(title: String(localized: "Manage Connections"), systemImage: "network") {
@@ -168,13 +167,13 @@ struct InkBotHelpView: View {
                             LogUploader.shared.setEnabled(on)
                             AppLog.note("settings", "performance logs \(on ? "on" : "off")")
                         })) {
-                            Text("Send Performance Logs to Hermes").foregroundStyle(Color.hqLabel)
+                            Text("Send Performance Logs to Hermes").foregroundStyle(Color.inkBotLabel)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         // [mac] Stress test 2026-10-28 round 8: the form's one row height (this one-line switch row was 67 pt
                         // against Diagnostics' 53).
                         .padding(.vertical, DeviceWord.isMac ? 0 : dp(4))
-                        .hqMacFormRowHeight()
+                        .inkBotMacFormRowHeight()
                         .accessibilityIdentifier("about.perf-log")
                         .revealRow("about.perf-log", revealed)
                     }
@@ -187,32 +186,32 @@ struct InkBotHelpView: View {
                         detailed = on
                         AppLog.setDetailed(on)
                     })) {
-                        Text("Detailed Logging").foregroundStyle(Color.hqLabel)
+                        Text("Detailed Logging").foregroundStyle(Color.inkBotLabel)
                     }
                     .padding(.vertical, DeviceWord.isMac ? 0 : dp(4))
-                    .hqMacFormRowHeight()
+                    .inkBotMacFormRowHeight()
                     .accessibilityHint(detailedHelp)
                     .help(detailedHelp)
                     .accessibilityIdentifier("about.detailed-log")
                     .revealRow("about.detailed-log", revealed)
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 // Stress test 2026-10-28 round 7 (both): the header said "Diagnostics" right above the Diagnostics row.
                 Text("Troubleshooting")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if logsExpanded && isOpenClaw {
                     Text("Detailed logs stay on this \(DeviceWord.name) until you share them from Diagnostics.")
                 } else if logsExpanded {
                     Text(String(localized: "Timings and connection events go only to \(HostWord.localizedPhrase), never anyone else, with no message content. Detailed Logging records requests and replies in this \(DeviceWord.name)’s own log."))
                 }
             } }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .environment(\.openURL, LinkOpener.openURLAction)
         .onChange(of: logsExpanded) { _, expanded in
             // The final section can open below the fold. Keep both switches visible.
             guard expanded, revealed == nil else { return }
-            HQMotion.withAnimation { proxy.scrollTo("about.detailed-log", anchor: .center) }
+            InkBotMotion.withAnimation { proxy.scrollTo("about.detailed-log", anchor: .center) }
         }
         .task {
             guard let reveal, !revealDone else { return }
@@ -220,7 +219,7 @@ struct InkBotHelpView: View {
             revealed = reveal
             logsExpanded = true
             try? await Task.sleep(for: .milliseconds(250))   // the page in place before it scrolls
-            HQMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
+            InkBotMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
             try? await Task.sleep(for: .seconds(1.4))
             revealed = nil
         }
@@ -234,11 +233,11 @@ private func projectLink(_ title: String.LocalizationValue, symbol: String, url:
         HStack(spacing: dp(12)) {
             SettingsRowLabel(title: String(localized: title), systemImage: symbol)
             Spacer()
-            Image(systemName: "arrow.up.right").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3)
+            Image(systemName: "arrow.up.right").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
         }
         .accessibilityElement(children: .combine)
     }
-    .hqMacFormRowHeight()
+    .inkBotMacFormRowHeight()
     .accessibilityIdentifier("about." + id)
 }
 
@@ -287,7 +286,7 @@ enum InkBotDocument: String, CaseIterable {
 struct InkBotDocumentView: View {
     let document: InkBotDocument
 
-    @State private var columnInset = HQSpace.s20
+    @State private var columnInset = InkBotSpace.s20
 
     var body: some View {
         ScrollView {
@@ -295,17 +294,17 @@ struct InkBotDocumentView: View {
                 ForEach(document.sections, id: \.heading) { section in
                     VStack(alignment: .leading, spacing: dp(8)) {
                         Text(section.heading)
-                            .font(Font.hq(.headline))
+                            .font(Font.inkBot(.headline))
                             .accessibilityAddTraits(.isHeader)
                         Text(section.body)
-                            .font(Font.hq(.body))
+                            .font(Font.inkBot(.body))
                             .lineSpacing(dp(4))
                             .textSelection(.enabled)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .foregroundStyle(Color.hqLabel)
+            .foregroundStyle(Color.inkBotLabel)
             .frame(maxWidth: 680)
             .padding(.horizontal, DeviceWord.isMac ? dp(20) : dp(columnInset))
             .padding(.top, DeviceWord.isMac ? dp(20) : dp(InkBotSpacing.itemGap))
@@ -313,7 +312,7 @@ struct InkBotDocumentView: View {
             .frame(maxWidth: .infinity)
         }
         .settingsColumnInset($columnInset)
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .accessibilityIdentifier("about.document." + document.rawValue)
     }
 }
@@ -338,35 +337,35 @@ struct LicensesView: View {
                         } label: {
                             HStack(spacing: dp(12)) {
                                 VStack(alignment: .leading, spacing: dp(2)) {
-                                    Text(notice.name).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
+                                    Text(notice.name).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                                     if !notice.meta.isEmpty {
-                                        Text(notice.meta).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                                        Text(notice.meta).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                                     }
                                 }
                                 Spacer(minLength: 12)
                                 SettingsChevron()  // [mac] Stress test 2026-10-28 #51: no › on the Mac
                             }
-                            .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                            .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                             .contentShape(Rectangle())
                         }
                         .accessibilityIdentifier("license-row-\(notice.name)")
                     }
                 } else if failed {
-                    Text(LicenseNotices.failure).foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12))
+                    Text(LicenseNotices.failure).foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12))
                         .accessibilityIdentifier("licenses.failed")
                 } else {
-                    HQDelayedProgressView(label: String(localized: "Loading…"), labelFont: Font.hq(.body))
-                        .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                    InkBotDelayedProgressView(label: String(localized: "Loading…"), labelFont: Font.inkBot(.body))
+                        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text(LicenseNotices.intro)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .textCase(nil)
                     .padding(.bottom, dp(8))
                     .accessibilityIdentifier("licenses.intro")
             } }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .accessibilityIdentifier("licenses.list")
         .task {
@@ -381,17 +380,17 @@ struct LicenseTextView: View {
     let notice: LicenseNotice
     @State private var text: String?
 
-    @State private var columnInset = HQSpace.s20
+    @State private var columnInset = InkBotSpace.s20
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: dp(12)) {
                 if !notice.meta.isEmpty {
-                    Text(notice.meta).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                    Text(notice.meta).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 }
                 Text(text ?? "")
-                    .font(Font.hq(DeviceWord.isMac ? .footnote : .body))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(DeviceWord.isMac ? .footnote : .body))
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("license.text")
             }
@@ -403,8 +402,8 @@ struct LicenseTextView: View {
         .settingsColumnInset($columnInset)
         // [macpass-settings2] On the Mac the text ran the whole pane (~760 pt lines, from the sidebar's edge) while the
         // list it opened from is the centred readable column: the same column now.
-        .hqMacReadableColumn()
-        .background(Color.hqGroupedPage)
+        .inkBotMacReadableColumn()
+        .background(Color.inkBotGroupedPage)
         .task {
             let raw = notice.text
             text = await Task.detached { LicenseNotices.reflow(raw) }.value

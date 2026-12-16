@@ -96,7 +96,7 @@ nonisolated enum AppIconLook: Sendable {
 }
 
 @MainActor enum AppIcons {
-    static let changed = Notification.Name("HQAppIconChanged")
+    static let changed = Notification.Name("InkBotAppIconChanged")
     static var canChange: Bool {
         #if targetEnvironment(macCatalyst)
         true
@@ -120,7 +120,7 @@ nonisolated enum AppIconLook: Sendable {
     static func dropStaleLaunchPicture() {
         #if !targetEnvironment(macCatalyst)
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-        let key = "HQLaunchPictureDroppedBuild"
+        let key = "InkBotLaunchPictureDroppedBuild"
         guard UserDefaults.standard.string(forKey: key) != build else { return }
         UserDefaults.standard.set(build, forKey: key)
         let splash = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/SplashBoard")
@@ -162,6 +162,6 @@ private struct AppIconPreview: View {
             .interpolation(.high)
             .frame(width: side, height: side)
             .clipShape(mask)
-            .overlay(mask.strokeBorder(Color.hqStroke, lineWidth: HQShape.line(0.5)))
+            .overlay(mask.strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.line(0.5)))
     }
 }

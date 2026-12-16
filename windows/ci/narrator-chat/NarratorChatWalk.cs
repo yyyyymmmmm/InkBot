@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
-using HermesHQ.Pages;
+using InkBot.Pages;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -10,7 +10,7 @@ using Microsoft.UI.Xaml.Media;
 using Windows.System;
 using CoreVirtualKeyStates = Windows.UI.Core.CoreVirtualKeyStates;
 
-namespace HermesHQ;
+namespace InkBot;
 
 internal sealed class NarratorChatWalk(string folder, Process reader)
 {

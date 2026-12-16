@@ -59,8 +59,8 @@ final class DisabledBarTitle: UILabel {
     }
 
     private func refresh() {
-        font = HQFont.preferred(.body)
-        textColor = HQPalette.label3
+        font = InkBotFont.preferred(.body)
+        textColor = InkBotPalette.label3
         // The system's own side padding: inside the glass capsule in the iOS look, none in the Desktop Look's or Mac's plain bar.
         let pad: CGFloat = (Theme.isDesktop || DesktopBars.plainItems) ? 0 : 28
         let width = ceil((lastTitle as NSString).size(withAttributes: [.font: font as Any]).width)

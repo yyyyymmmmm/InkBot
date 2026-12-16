@@ -12,8 +12,8 @@ public class WelcomeLayoutTests
     private static XElement View()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "HermesHQ.sln"))) dir = dir.Parent;
-        return XElement.Load(Path.Combine(dir!.FullName, "src", "HermesHQ.Windows", "Features", "Onboarding", "WelcomeScreen.xaml"));
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "InkBot.sln"))) dir = dir.Parent;
+        return XElement.Load(Path.Combine(dir!.FullName, "src", "InkBot.Windows", "Features", "Onboarding", "WelcomeScreen.xaml"));
     }
     private static XElement Named(XElement root, string name) => root.Descendants().Single(e => (string?)e.Attribute(X + "Name") == name);
     private static double Number(XElement e, string key) => double.Parse((string)e.Attribute(key)!, CultureInfo.InvariantCulture);
@@ -67,7 +67,7 @@ public class WelcomeLayoutTests
             Assert.Null(text.Attribute("MaxLines"));
             Assert.Null(text.Attribute("Height"));
         });
-        Assert.Equal("{ThemeResource HQPageBrush}", (string?)Named(page, "PageGround").Attribute("Background"));
+        Assert.Equal("{ThemeResource InkBotPageBrush}", (string?)Named(page, "PageGround").Attribute("Background"));
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class WelcomeLayoutTests
     }
 
     [Theory]
-    // Detached 1245 HQFont at the ordinary OS text size, in screen points (no Windows rasterization).
+    // Detached 1245 InkBotFont at the ordinary OS text size, in screen points (no Windows rasterization).
     [InlineData(80, true, 17.71, 11.935, 11.55, 12.705, 5.775)]  // desktop floor on the detail face
     [InlineData(86, false, 25.795, 13.09, 11.55, 15.4, 11.55)]
     [InlineData(90, false, 26.95, 13.475, 11.935, 15.785, 11.55)]
@@ -173,7 +173,7 @@ public class WelcomeLayoutTests
             var mark = Assert.Single(dictionary.Elements());
             Assert.Equal("ImageBrush", mark.Name.LocalName);
             Assert.Equal("WelcomeMark", (string?)mark.Attribute(X + "Key"));
-            Assert.Equal(theme == "Dark" ? "ms-appx:///Assets/Onboarding/Welcome-dark.png" : "ms-appx:///Assets/HermesHQ-256.png", (string?)mark.Attribute("ImageSource"));
+            Assert.Equal(theme == "Dark" ? "ms-appx:///Assets/Onboarding/Welcome-dark.png" : "ms-appx:///Assets/InkBot-256.png", (string?)mark.Attribute("ImageSource"));
         }
         Assert.Equal("Level1", (string?)Named(page, "Heading").Attribute("AutomationProperties.HeadingLevel"));
         Assert.Equal("False", (string?)page.Attribute("IsTabStop"));

@@ -11,8 +11,8 @@ extension PagesTests {
 
     @MainActor func testTasks_PlainShots() throws {
         // Ready: Inbox's words whole, its draft, three answers to tap, what it ticked, and when it looks again.
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                                          "-HQPagesOpenTask", "Follow up with Ivy on the contract"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                                          "-InkBotPagesOpenTask", "Follow up with Ivy on the contract"])
         let check = app.buttons["task.check"].firstMatch
         XCTAssertTrue(check.waitForExistence(timeout: 20), "Ivy's task opens with its circle")
         XCTAssertTrue(app.buttons["task.choice.0"].firstMatch.waitForExistence(timeout: 5), "Inbox's answers are taps")
@@ -45,13 +45,13 @@ extension PagesTests {
 
         // Needs you: the question set off, and its answers.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Find 3 venues for the party"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Find 3 venues for the party"])
         XCTAssertTrue(app.buttons["task.choice.0"].firstMatch.waitForExistence(timeout: 20), "the budget's answers are taps")
         settle(); shot("plain-3-needs-you" + Self.lookName)
 
         // Working: the bot is on it; steps as a plain list.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Renew passport"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Renew passport"])
         XCTAssertTrue(who.waitForExistence(timeout: 20) && who.label.contains("Working"), "the who row says Hermes is working: \(who.label)")
         XCTAssertFalse(app.descendants(matching: .any)["task.ask"].exists, "nothing asked: no card under the who row")
         XCTAssertTrue(app.descendants(matching: .any)["task.chat-line"].firstMatch.exists, "its conversation is the last section")
@@ -59,7 +59,7 @@ extension PagesTests {
 
         // Your own task: its date, its notes and its steps; no bot section until there is something in it.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Go through the open job applications"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Go through the open job applications"])
         XCTAssertTrue(check.waitForExistence(timeout: 20), "your own task opens")
         // [tasks-first] A task of your own is a task: no bot's name, no message box; Assign is on the who row.
         XCTAssertTrue(who.exists && who.label.contains("Who: You"), "the who row: \(who.label)")
@@ -78,7 +78,7 @@ extension PagesTests {
 
         // A long needs-you task (the owner's screenshot, 2026-11-08): all of it reads on the first screen.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Follow up with Dana on Fixture Co redlines"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Follow up with Dana on Fixture Co redlines"])
         XCTAssertTrue(check.waitForExistence(timeout: 20), "Dana's task opens")
         settle(); shot("plain-5-long" + Self.lookName)
     }

@@ -113,7 +113,7 @@ struct ConfigSectionView: View {
             .task {
                 guard let reveal else { return }
                 try? await Task.sleep(for: .milliseconds(350))
-                HQMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
+                InkBotMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
                 revealed = reveal
                 try? await Task.sleep(for: .seconds(1.4))
                 revealed = nil
@@ -165,7 +165,7 @@ struct ConfigSectionView: View {
                         service: (router.services as? AppModel)?.browser, router: router)))
                 }
                 .accessibilityIdentifier("settings.browser-use-cloud")
-            } header: { HQSectionLabel { Text("Cloud Browser") } }
+            } header: { InkBotSectionLabel { Text("Cloud Browser") } }
         }
         if section.id == "workspace" {
             Section {
@@ -173,11 +173,11 @@ struct ConfigSectionView: View {
                     router.push(SettingsSearch.sessionsPageTitle, SessionsSettingsView(store: store, router: router))
                 }
                 .accessibilityIdentifier("settings.sessions")
-            } header: { HQSectionLabel { Text("Sessions & Archiving") } }
+            } header: { InkBotSectionLabel { Text("Sessions & Archiving") } }
             if let tasks = TasksSwitchRow() {
                 Section {
                     tasks.revealed(revealed)
-                } header: { HQSectionLabel { Text("Tasks") } } footer: { HQSectionFooter { Text(TasksSwitchRow.footer) } }
+                } header: { InkBotSectionLabel { Text("Tasks") } } footer: { InkBotSectionFooter { Text(TasksSwitchRow.footer) } }
             }
         }
     }
@@ -203,9 +203,9 @@ struct ConfigSectionView: View {
                         }
                         if page.key == RealBrowserProfile.pageKey { BrowserProfileConflictRow(store: store) }
                         if page.key == MacAttachmentLimitRow.page { MacAttachmentLimitRow() }
-                    } header: { HQSectionLabel {
+                    } header: { InkBotSectionLabel {
                         Text(page.title).accessibilityIdentifier("config-page.\(page.key)")
-                    } } footer: { HQSectionFooter {
+                    } } footer: { InkBotSectionFooter {
                         if page.id == pages.last?.id {
                             Text(Self.footer(section.id, defaultBot: router.services.bots.first { $0.id == "default" }?.name,
                                              otherBots: ((router.services as? SettingsServices)?.rosterCount ?? 0) > 1))
@@ -215,7 +215,7 @@ struct ConfigSectionView: View {
                 }
             }
             extraSections
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .task { await store.load() }
@@ -239,14 +239,14 @@ struct ConfigSectionView: View {
                              systemImage: page.symbol) { ConfigScreens.open(page: page, router: router) }
                         .accessibilityIdentifier("config-page.\(page.key)")
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(Self.footer(section.id, defaultBot: router.services.bots.first { $0.id == "default" }?.name,
                                  otherBots: ((router.services as? SettingsServices)?.rosterCount ?? 0) > 1))
                     .accessibilityIdentifier("config-section.\(section.id).footer")
             } }
-            .hqFormGroup(pages.map { ($0.title, pageSummary($0.key)) })
+            .inkBotFormGroup(pages.map { ($0.title, pageSummary($0.key)) })
             extraSections
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .task { await store.load() }
         .accessibilityIdentifier("config-section.\(section.id)")
@@ -299,7 +299,7 @@ struct ConfigPageView: View {
                     }
                 }
                 ConfigFieldsContent(page: page, store: store, router: router, excluding: excluding)
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsList()
             .saveFailureFeedback(store.failure?.text)
             .task {
@@ -329,7 +329,7 @@ struct ConfigPageView: View {
         pending = nil
         guard keys.contains(key) else { return }
         try? await Task.sleep(for: .milliseconds(350))
-        HQMotion.withAnimation { proxy.scrollTo(Self.rowID(key), anchor: .center) }
+        InkBotMotion.withAnimation { proxy.scrollTo(Self.rowID(key), anchor: .center) }
         marked = Self.rowID(key)
         try? await Task.sleep(for: .seconds(1.4))
         if marked == Self.rowID(key) { marked = nil }
@@ -380,8 +380,8 @@ struct ConfigFieldsContent: View {
                         Section {
                             macRows(fields, limitRow: limitRow)
                         } header: {
-                            if let sectionHeader { HQSectionLabel { Text(sectionHeader) } }
-                        } footer: { HQSectionFooter {
+                            if let sectionHeader { InkBotSectionLabel { Text(sectionHeader) } }
+                        } footer: { InkBotSectionFooter {
                             // [Mac UI check 2026-11-13] Only where these are kept: the sentence about the whole section
                             // repeated its page's footer on the page under it.
                             Text(ConfigSectionView.savedNote(section.id))
@@ -391,7 +391,7 @@ struct ConfigFieldsContent: View {
                         Section {
                             macRows(fields, limitRow: limitRow)
                         } header: {
-                            if let sectionHeader { HQSectionLabel { Text(sectionHeader) } }
+                            if let sectionHeader { InkBotSectionLabel { Text(sectionHeader) } }
                         }
                     }
                 }
@@ -402,7 +402,7 @@ struct ConfigFieldsContent: View {
             if fields.isEmpty, !limitRow, showsLoadState, excluding.isEmpty {
                 Section {
                     Text("Hermes has nothing to change on this page.")
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.vertical, dp(6))
                 }
             }
@@ -410,8 +410,8 @@ struct ConfigFieldsContent: View {
                 Section {
                     ConfigFieldRow(field: field, store: store, router: router)
                 } header: {
-                    if index == 0, let sectionHeader { HQSectionLabel { Text(sectionHeader) } }
-                } footer: { HQSectionFooter {
+                    if index == 0, let sectionHeader { InkBotSectionLabel { Text(sectionHeader) } }
+                } footer: { InkBotSectionFooter {
                     if let description = field.description { Text(description) }
                 } }
             }
@@ -471,7 +471,7 @@ struct ConfigFieldRow: View {
     }
 }
 
-/// Applies a config boolean toggle and handles `browser.use_real_profile` handback to HQ's browser add-on when turned
+/// Applies a config boolean toggle and handles `browser.use_real_profile` handback to InkBot's browser add-on when turned
 /// off after an earlier session cleared its managed loopback `cdp_url`.
 @MainActor enum ConfigToggleAction {
     static func set(_ key: String, on: Bool, store: GatewayConfigStore, router: SettingsRouter) {
@@ -516,10 +516,10 @@ private struct BrowserProfileConflictRow: View {
         if let conflict = RealBrowserProfile.conflict(in: store.config) {
             HStack(alignment: .center, spacing: dp(12)) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Color.hqOrange)
+                    .foregroundStyle(Color.inkBotOrange)
                 Text(conflict.message)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 if let actionTitle = conflict.actionTitle {
@@ -547,11 +547,11 @@ private struct BrowserProfileConflictSection: View {
             Section {
                 Label {
                     Text(conflict.message)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.vertical, dp(4))
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(Color.hqOrange)
+                        .foregroundStyle(Color.inkBotOrange)
                 }
                 .accessibilityIdentifier("browser.real-profile.conflict")
                 if let actionTitle = conflict.actionTitle {
@@ -582,13 +582,30 @@ struct ConfigFieldEditor: View {
 
     private var field: ConfigFieldModel? { store.field(key) }
 
+    private var loadFailed: Bool {
+        if case .failed = store.phase { return true }
+        return false
+    }
+
     var body: some View {
         List { Group {
             ConfigFailureSection(store: store)
+            if field == nil {
+                // Never a blank page: loading, or a key this gateway does not offer.
+                if store.config == nil, !loadFailed {
+                    LoadingSection()
+                } else {
+                    Section {
+                        Text("This setting isn’t available on this gateway.")
+                            .foregroundStyle(Color.inkBotLabel2)
+                            .accessibilityIdentifier("config-editor.unavailable")
+                    }
+                }
+            }
             if let field {
                 editor(field)
                 if let description = field.description {
-                    Section { } footer: { HQSectionFooter { Text(description) }}
+                    Section { } footer: { InkBotSectionFooter { Text(description) }}
                 }
                 if field.defaultValue != nil, !store.readOnly {
                     Section {
@@ -599,12 +616,12 @@ struct ConfigFieldEditor: View {
                         }
                         .disabled(!field.canReset)
                         .accessibilityIdentifier("config-editor.reset")
-                    } footer: { HQSectionFooter {
+                    } footer: { InkBotSectionFooter {
                         Text("Default: \(defaultText(field))")
                     } }
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         #if !targetEnvironment(macCatalyst)
@@ -713,8 +730,8 @@ struct ConfigFieldEditor: View {
                     #if targetEnvironment(macCatalyst)
                     .numberPadDone { commit() }
                     #endif
-            } footer: { HQSectionFooter {
-                if let invalid { Text(invalid).foregroundStyle(Color.hqRed) }
+            } footer: { InkBotSectionFooter {
+                if let invalid { Text(invalid).foregroundStyle(Color.inkBotRed) }
             } }
         case .text:
             Section {
@@ -737,8 +754,8 @@ struct ConfigFieldEditor: View {
                     .disabled(store.readOnly)
                     .focused($focused)
                     .accessibilityIdentifier("config-editor.field")
-            } footer: { HQSectionFooter {
-                if let invalid { Text(invalid).foregroundStyle(Color.hqRed) }
+            } footer: { InkBotSectionFooter {
+                if let invalid { Text(invalid).foregroundStyle(Color.inkBotRed) }
             } }
             #if targetEnvironment(macCatalyst)
             .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { commit(); focused = false } } }
@@ -784,7 +801,7 @@ struct ConfigFieldEditor: View {
                     .accessibilityIdentifier("config-editor.add-item")
                 }
             } footer: {
-                if items.isEmpty { HQSectionFooter { Text("Nothing listed.") } }
+                if items.isEmpty { InkBotSectionFooter { Text("Nothing listed.") } }
             }
         case .toggle:
             SwitchRow(title: field.label, isOn: Binding(get: { field.value?.bool ?? false }, set: { store.set(key, .bool($0)) }),
@@ -828,15 +845,15 @@ struct ConfigFieldEditor: View {
                     store.set(key, ConfigRenderer.choiceValue(key: key, option, current: field.value))
                     text = option
                 } label: {
-                    // [mac] Stress test 2026-10-28 #51: a radio group on the Mac (HQOptionRowLabel).
-                    HQOptionRowLabel(title: ConfigRenderer.optionLabel(key: key, option), selected: option == current)
+                    // [mac] Stress test 2026-10-28 #51: a radio group on the Mac (InkBotOptionRowLabel).
+                    InkBotOptionRowLabel(title: ConfigRenderer.optionLabel(key: key, option), selected: option == current)
                 }
                 .disabled(store.readOnly)
                 .accessibilityAddTraits(option == current ? .isSelected : [])
                 .accessibilityIdentifier("config-option.\(option.isEmpty ? "none" : option)")
-                .hqRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
+                .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             if shown.isEmpty { Text("No matches.") }
         } }
     }
@@ -908,7 +925,7 @@ struct ConfigFieldEditor: View {
 
     /// The page has gone, so the refusal is an alert over whatever is showing now.
     private func notSaved(_ label: String, reason: String) {
-        let presenter = UIApplication.shared.hqKeyWindow?.rootViewController   // [mac] the Settings window when it's in front (Mac polish #36)
+        let presenter = UIApplication.shared.inkBotKeyWindow?.rootViewController   // [mac] the Settings window when it's in front (Mac polish #36)
         guard let host = FailureAlert.topmost(presenter) else { return }
         Haptics.play(.error)
         let alert = UIAlertController(title: String(localized: "\(label) Wasn’t Saved"), message: reason, preferredStyle: .alert)
@@ -917,7 +934,7 @@ struct ConfigFieldEditor: View {
     }
 
     private func confirmToolsetsWipe(_ next: JSONValue) {
-        let presenter = UIApplication.shared.hqKeyWindow?.rootViewController   // [mac] the Settings window when it's in front (Mac polish #36)
+        let presenter = UIApplication.shared.inkBotKeyWindow?.rootViewController   // [mac] the Settings window when it's in front (Mac polish #36)
         TextPrompt.confirm(title: String(localized: "Remove All Tool Groups?"),
                            message: String(localized: "This turns off memory, terminal, web search, subagents and most other tools until you turn them on again."),
                            action: String(localized: "Remove All"), from: presenter) { [store, key] in
@@ -959,7 +976,7 @@ struct IOSAttachmentLimitSection: View {
                 router.push(String(localized: "Largest Attachment"), AttachmentLimitPage { megabytes = $0 })
             }
             .accessibilityIdentifier("settings.attachment-limit")
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             Text(AttachmentLimit.footer())
         } }
         .onReceive(NotificationCenter.default.publisher(for: AttachmentLimit.didChange)) { _ in

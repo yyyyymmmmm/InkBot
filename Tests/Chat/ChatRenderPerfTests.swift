@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // The chat screen's render-path budget: cache trims, streaming versions, the first screen, lazy VoiceOver labels.
 

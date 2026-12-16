@@ -4,7 +4,7 @@
 // HealthAccess.swift answers Mac requests itself.
 //
 // [health-all-types] Every type in HealthCatalog, each switched on by itself or a whole Health group at once (one iOS
-// sheet asks about all of a group's types). A request from an add-on of 0.9.46 or later (`format: "types"`) gets one
+// sheet asks about all of a group's types). A request from an add-on of 0.1.0 or later (`format: "types"`) gets one
 // entry per type; an older add-on's gets the four old sections (steps, sleep, workouts, heart), from whichever of their
 // types are on. Types are read a few at a time; the answer is cut down to fit what the add-on takes.
 //
@@ -88,7 +88,7 @@ nonisolated enum HealthLookup {
         return .done(result)
     }
 
-    // MARK: Every type (0.9.46's `format: "types"`)
+    // MARK: Every type (0.1.0's `format: "types"`)
 
     private static func typesSummary(_ plan: DeviceAccess.HealthPlan, start: Date, end: Date,
                                      result: [String: JSONValue]) async -> DeviceAccess.Answer {

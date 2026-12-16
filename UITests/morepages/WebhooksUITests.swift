@@ -240,7 +240,7 @@ final class WebhooksUITests: IntegrationsCase {
     }
 
     @MainActor func testReadOnlyGatewayShowsNoWriteControl() throws {
-        launchSignedIn(["-HQPagesReadOnly", "YES"])
+        launchSignedIn(["-InkBotPagesReadOnly", "YES"])
         openWebhooks()
         XCTAssertTrue(row("github-push").waitForExistence(timeout: 15))
         XCTAssertEqual(app.switches.count, 0, "no switch")
@@ -300,7 +300,7 @@ final class WebhooksOffUITests: IntegrationsCase {
     }
 
     @MainActor func testReadOnlyReceiverOff() throws {
-        launchSignedIn(["-HQPagesReadOnly", "YES"])
+        launchSignedIn(["-InkBotPagesReadOnly", "YES"])
         openMore("webhooks")
         XCTAssertTrue(app.staticTexts["Webhook Receiver Is Off"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["webhooks.turn-on"].exists)

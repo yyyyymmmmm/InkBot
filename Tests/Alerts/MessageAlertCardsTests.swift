@@ -7,7 +7,7 @@ import CryptoKit
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("Alerts: rich incoming Slack and channel notification cards")
@@ -206,7 +206,7 @@ struct MessageAlertCardsTests {
     @Test func quickReplyWireCodecRoundTripsAndTracksDeliveryState() throws {
         let alert = try #require(MessageAlertCards.parse(toolCall(slackArgs)))
         let wire = MessageAlertCards.replyMessage(alert, text: "Yes, go ahead!\nShip it.")
-        #expect(wire.hasPrefix("[Hermes HQ alert \(alert.id): reply]"))
+        #expect(wire.hasPrefix("[InkBot alert \(alert.id): reply]"))
 
         let parsed = try #require(MessageAlertCards.reply(in: wire))
         #expect(parsed.id == alert.id)
@@ -1016,7 +1016,7 @@ struct MessageAlertCardsHonestyTests {
         #expect(alert.place == "#launch")
     }
 
-    /// Vectors shared with the add-on (0.9.98): the same `notify_message` args make the same id on both sides. Trimming
+    /// Vectors shared with the add-on (0.1.98): the same `notify_message` args make the same id on both sides. Trimming
     /// is Foundation's whitespace and newlines (a no-break space and a zero-width space go, a control character stays).
     @Test(arguments: [
         (" Slack ", "Dana Reyes", "#launch\n", "  Can you review the deck by 3? \u{00a0}\n", "n-e0bd3aba"),

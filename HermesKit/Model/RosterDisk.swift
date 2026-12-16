@@ -88,7 +88,7 @@ nonisolated enum RosterDisk {
 /// Non-urgent writes to the same URL within 200 ms are coalesced into a single JSON encode + atomic write.
 nonisolated final class RosterDiskWriter: @unchecked Sendable {
     static let shared = RosterDiskWriter()
-    private let queue = DispatchQueue(label: "hermeshq.roster-disk", qos: .utility)
+    private let queue = DispatchQueue(label: "com.inkbot.app.roster-disk", qos: .utility)
     private var pending: [URL: @Sendable () -> Void] = [:]
     private var timers: [URL: DispatchWorkItem] = [:]
 

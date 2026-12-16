@@ -3,12 +3,12 @@
 # environment sign-in (never arguments). Usage:
 #   scripts/desktoplook-shots.sh <udid> <out.png> <credentials.json> [app path] -- [launch arguments…]
 # e.g. scripts/desktoplook-shots.sh $U build/shots/midnight-dark.png build/fixtures/desktoplook-a.json -- \
-#        -HQDebugSkin midnight -HQDebugDesktopLook YES -HQDebugAppearance dark -HQDebugOpenBot default
+#        -InkBotDebugSkin midnight -InkBotDebugDesktopLook YES -InkBotDebugAppearance dark -InkBotDebugOpenBot default
 # HQN_SHOT_WAIT (seconds, default 7) is how long the app gets before the picture.
 set -e
 cd "$(dirname "$0")/.."
 U=$1; OUT=$2; CRED=$3; shift 3
-APP=build/dd/Build/Products/Debug-iphonesimulator/HermesHQNative.app
+APP=build/dd/Build/Products/Debug-iphonesimulator/InkBot.app
 if [[ $1 != -- ]]; then APP=$1; shift; fi
 shift
 BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")

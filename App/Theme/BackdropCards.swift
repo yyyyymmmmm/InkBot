@@ -6,9 +6,9 @@
 // (`SoftCardSurface`, App/Theme/SoftCard.swift): its title, its rows and its note. Nothing nests.
 // - Plain lists (Bots, Sessions, Jobs, Tasks, Other Apps, Artifacts' days, Kanban): a section background
 //   (`BackdropCards.card`), `side` from the page's edges.
-// - Grouped pages (SwiftUI lists on `hqGroupedPage`, More, table pages): `BackdropPlates` draws the card behind each
+// - Grouped pages (SwiftUI lists on `inkBotGroupedPage`, More, table pages): `BackdropPlates` draws the card behind each
 //   section, and the rows give up iOS's own card on it (`SkinListCards`, which asks `BackdropPlates.softRows`).
-// - What stands alone (a count, a note, an empty or error state): `hqPictureBacking`, `BackdropStateConfiguration`.
+// - What stands alone (a count, a note, an empty or error state): `inkBotPictureBacking`, `BackdropStateConfiguration`.
 // With no picture, in a sheet, in the Desktop Look (which draws no picture) or with the switch off, nothing changes.
 
 import SwiftUI
@@ -69,14 +69,14 @@ import UIKit
     /// `perWhole` for each whole of UI Scale past 100 % (less under it). A card's ends stay even at every UI Scale: the
     /// words grow with it inside a title's or a row's fixed room, so the room over a title is tuned by this (measured
     /// at 85, 100 and 115 % on a one-colour picture, build/tools/measure.py).
-    static func grown(_ perWhole: CGFloat) -> CGFloat { perWhole * (HQFont.scale - MacIdiom.design) }   // [mac-idiom] 100 % is × 0.77 on the Mac idiom
+    static func grown(_ perWhole: CGFloat) -> CGFloat { perWhole * (InkBotFont.scale - MacIdiom.design) }   // [mac-idiom] 100 % is × 0.77 on the Mac idiom
 
     /// The same for a room that follows the words' size whatever made them bigger: UI Scale and the iPhone's own
     /// text size together (Sessions' captions, a fixed 24 pt tall, behave alike under both).
-    static func grownWithText(_ perWhole: CGFloat) -> CGFloat { perWhole * (HQFont.preferred(.body).pointSize / 17 - 1) }
+    static func grownWithText(_ perWhole: CGFloat) -> CGFloat { perWhole * (InkBotFont.preferred(.body).pointSize / 17 - 1) }
 
     /// And for the iPhone's own text size alone (1 at the standard size), where a view answers it otherwise than UI Scale.
-    static var textSize: CGFloat { HQFont.preferred(.body).pointSize / 17 / max(HQFont.scale, 0.1) }
+    static var textSize: CGFloat { InkBotFont.preferred(.body).pointSize / 17 / max(InkBotFont.scale, 0.1) }
 
     /// `room` more over `list`'s first section (so its first card stands one gap under what is over the list); a list
     /// resting at its top stays at its top.
@@ -433,7 +433,7 @@ class BackdropCardView: UICollectionReusableView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 }
 
-/// [backdrop-cards] The grouped pages (SwiftUI lists on `hqGroupedPage`, More, table pages). While the picture shows
+/// [backdrop-cards] The grouped pages (SwiftUI lists on `inkBotGroupedPage`, More, table pages). While the picture shows
 /// and Soft Cards is on, each section is one soft card from its title's top to its note's foot, `BackdropCards.side`
 /// from the page's edges, as the plain lists' sections are; its rows give up iOS's own card (`softRows`), so there is
 /// one surface, not a card on a plate. Drawn in the list behind its rows and moved with it; only the sections near the
@@ -914,7 +914,7 @@ private struct BackdropLineBacking: ViewModifier {
 
 extension View {
     /// [backdrop-cards] See `BackdropLineBacking`.
-    func hqPictureBacking(capsule: Bool = false) -> some View { modifier(BackdropLineBacking(capsule: capsule)) }
+    func inkBotPictureBacking(capsule: Bool = false) -> some View { modifier(BackdropLineBacking(capsule: capsule)) }
 }
 
 // MARK: - Empty and error states

@@ -6,7 +6,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated enum TalkFixture {
     static var config: (base: URL, username: String, password: String)? {
@@ -517,7 +517,7 @@ struct VoiceGatewayLiveTests {
         let client = try await signIn()
         defer { finish(client) }
         let name = VoiceWire.leaseName(.conversation, installId: VoiceWire.installId())
-        #expect(name.hasPrefix("hqnative:conversation:"))
+        #expect(name.hasPrefix("inkbot:conversation:"))
         VoiceGateway.lease(client: client, kind: .tts, lease: .conversation, active: true, profile: "ivy")
         VoiceGateway.lease(client: client, kind: .stt, lease: .conversation, active: true, profile: "ivy")
         #expect(await waitUntilAsync(timeout: .seconds(5)) {

@@ -4,7 +4,7 @@ using Hermes.Core.Shell;
 
 namespace Hermes.Core.Tests;
 
-/// [WIN-06] The checks behind the settings-file walk (HermesHQ.Windows Services/ProofWalks.SettingsFile.cs) on
+/// [WIN-06] The checks behind the settings-file walk (InkBot.Windows Services/ProofWalks.SettingsFile.cs) on
 /// settings-gateway.py's `GET /__settings/state` record, and the Mac's words its dialogs must read
 /// (App/Settings/SettingsNavigator.swift, HermesKit/Settings/SettingsImportWords.swift at 93f984bb1). All data synthetic.
 public class SettingsFileWalkProofTests

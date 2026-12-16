@@ -29,10 +29,10 @@ final class TasksWidgetWriter {
         return false
         #else
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugTasksWidgetOff") { return false }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugTasksWidgetOff") { return false }
         #endif
         guard let plugins = Bundle.main.builtInPlugInsURL else { return false }
-        return FileManager.default.fileExists(atPath: plugins.appending(path: "HermesHQTalkActivity.appex").path)
+        return FileManager.default.fileExists(atPath: plugins.appending(path: "InkBotTalkActivity.appex").path)
         #endif
     }()
 
@@ -78,7 +78,7 @@ final class TasksWidgetWriter {
     private weak var watched: TasksStore?
     private var writePending = false
     /// Serial background queue for routine Keychain writes so `scheduleWrite()` never blocks the main thread.
-    private static let ioQueue = DispatchQueue(label: "ai.hermes.hq.tasks-widget-io", qos: .utility)
+    private static let ioQueue = DispatchQueue(label: "com.inkbot.app.tasks-widget-io", qos: .utility)
     /// Tasks ticked on a widget whose save is on its way: shown ticked where they stood (as the page's `ticking`).
     private var ticking: [String: TodoTask] = [:]
     /// [battery] Deduplicates `SessionStrip.listChanged` so 250 ms tool-step pushes don't rebuild 24 widget frames
@@ -525,7 +525,7 @@ final class TasksWidgetWriter {
     }
 
     /// Cold-launch background fallback: verifies the saved Keychain account matches `accountKey`, loads the task list
-    /// via `ShareSender.rest`, sends `PATCH /api/plugins/hermes-hq-push/tasks/<id>` with `status: "done"`, and updates
+    /// via `ShareSender.rest`, sends `PATCH /api/plugins/inkbot-bridge/tasks/<id>` with `status: "done"`, and updates
     /// `TasksWidgetStore` + reloads widget timelines.
     private func checkOffHeadless(_ id: String, account accountKey: String) async -> Bool {
         let resolved = headlessResolver?(accountKey) ?? Self.liveHeadlessContext(expectedAccountKey: accountKey)
@@ -702,9 +702,9 @@ final class TasksWidgetWriter {
     #if DEBUG
     private static weak var probeView: UIView?
 
-    /// `-HQDebugWidgetProbe YES` (UI tests): what the widget store holds, read back from it, on a 1 pt element
+    /// `-InkBotDebugWidgetProbe YES` (UI tests): what the widget store holds, read back from it, on a 1 pt element
     static func showProbe() {
-        guard UserDefaults.standard.bool(forKey: "HQDebugWidgetProbe") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugWidgetProbe") else { return }
         let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
         guard let window else { return }
         let view = probeView ?? {
@@ -733,7 +733,7 @@ final class TasksWidgetWriter {
 
     /// The theme's tint in each look, 0xRRGGBB.
     private static func tints() -> (Int?, Int?) {
-        let tint = UIColor(Color.hqTint)
+        let tint = UIColor(Color.inkBotTint)
         return (hex(tint.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))),
                 hex(tint.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))))
     }

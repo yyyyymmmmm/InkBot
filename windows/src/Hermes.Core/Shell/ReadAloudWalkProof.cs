@@ -1,6 +1,6 @@
 namespace Hermes.Core.Shell;
 
-/// [WIN-54] What the read-aloud walk (HermesHQ.Windows/Services/ProofWalks.ReadAloud.cs) checks on the composer
+/// [WIN-54] What the read-aloud walk (InkBot.Windows/Services/ProofWalks.ReadAloud.cs) checks on the composer
 /// stand-in's Trip planning chat: the reply's right-click menu carries Read Aloud between Copy and Share… (the Mac's
 /// MessageMenuModel.tiles), it reads Stop Reading while that reply is read, and Stop Reading stops it. Each check answers
 /// null when right, otherwise the words of what is wrong.

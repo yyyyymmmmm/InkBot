@@ -66,8 +66,8 @@ final class MacInspector: UIViewController {
     /// [preview-tab] The docked In-App Browser gets a wider default and drag range beside the chat.
     static let browserDefaultWidth: CGFloat = MacIdiom.pt(540)
     static let browserWidest: CGFloat = MacIdiom.pt(880)
-    private static let widthKey = MacSavedWidth.key("HQMacInspectorWidth")
-    private static let browserWidthKey = MacSavedWidth.key("HQMacBrowserPaneWidth")
+    private static let widthKey = MacSavedWidth.key("InkBotMacInspectorWidth")
+    private static let browserWidthKey = MacSavedWidth.key("InkBotMacBrowserPaneWidth")
     /// The width the person left it at.
     static var chosenWidth: CGFloat {
         get {
@@ -105,9 +105,9 @@ final class MacInspector: UIViewController {
     private var dragging = false
     private var gripHovered = false
 
-    private static let shownKey = "HQMacInspectorShown"
-    private static let tabKey = "HQMacInspectorTab"
-    private static let openPanesKey = "HQMacInspectorOpenPanes"
+    private static let shownKey = "InkBotMacInspectorShown"
+    private static let tabKey = "InkBotMacInspectorTab"
+    private static let openPanesKey = "InkBotMacInspectorOpenPanes"
 
     /// Ordered open inspector panes (OpenBot side-panel model: start calm, add more with `+`).
     private(set) var openPanes: [Tab] = {
@@ -316,9 +316,9 @@ final class MacInspector: UIViewController {
     /// bot's name, in place of the tabs.
     private var taskChat: ChatViewController?
     private static var taskMode = false
-    static let taskShownKey = "HQMacTaskChatShown"
+    static let taskShownKey = "InkBotMacTaskChatShown"
     /// [goals step 5] Beside a goal with a lead: its own open state, apart from a task's.
-    static let goalShownKey = "HQMacGoalChatShown"
+    static let goalShownKey = "InkBotMacGoalChatShown"
     private static var paneKey = taskShownKey
     private let taskTitle = UILabel()
 
@@ -549,10 +549,9 @@ final class MacInspector: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.panePage
+        view.backgroundColor = InkBotPalette.panePage
         view.accessibilityIdentifier = "mac.inspector"
-        PortalGrainView.install(.panel, in: view)   // [portal] the desktop's file and review panes carry its panel grain
-        edge.backgroundColor = HQPalette.paneLine
+        edge.backgroundColor = InkBotPalette.paneLine
         edge.isUserInteractionEnabled = false
         if !openPanes.contains(shownTab) {
             openPanes.insert(shownTab, at: 0)
@@ -565,8 +564,8 @@ final class MacInspector: UIViewController {
         dynamicTabs.accessibilityIdentifier = "mac.inspector.tabs"
         MacTitleBarClick.markInteractive(dynamicTabs)
         tabsRow.addArrangedSubview(dynamicTabs)
-        taskTitle.font = HQFont.preferred(.subheadline).pagesWeight(.semibold)   // [Mac AAA 2026-11-16] the theme's face, not the system's
-        taskTitle.textColor = HQPalette.label
+        taskTitle.font = InkBotFont.preferred(.subheadline).pagesWeight(.semibold)   // [Mac AAA 2026-11-16] the theme's face, not the system's
+        taskTitle.textColor = InkBotPalette.label
         taskTitle.textAlignment = .center
         taskTitle.isHidden = true
         taskTitle.accessibilityIdentifier = "mac.inspector.task-title"
@@ -579,13 +578,13 @@ final class MacInspector: UIViewController {
         grip.addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:))))
         grip.accessibilityIdentifier = "mac.inspector.grip"
         // [inspector] Owner 2026-11-09: a rule under the tabs, so the tab's rows start under a line, not under air.
-        rule.backgroundColor = HQPalette.paneLine
+        rule.backgroundColor = InkBotPalette.paneLine
         rule.isUserInteractionEnabled = false
         for sub in [holder, tabsRow, rule, edge, empty, grip] {
             sub.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(sub)
         }
-        let pixel = HQShape.pixel(traitCollection.displayScale)
+        let pixel = InkBotShape.pixel(traitCollection.displayScale)
         let tabBarHeight = dynamicTabs.heightAnchor.constraint(equalToConstant: dp(32))
         tabBarHeight.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
@@ -626,7 +625,7 @@ final class MacInspector: UIViewController {
     private lazy var holderTop = holder.topAnchor.constraint(equalTo: rule.bottomAnchor, constant: dp(8))
 
     private func followLook() {
-        taskTitle.font = HQFont.preferred(.subheadline).pagesWeight(.semibold)
+        taskTitle.font = InkBotFont.preferred(.subheadline).pagesWeight(.semibold)
         empty.refreshFonts()
         rule.isHidden = false
         holderTop.isActive = true
@@ -984,8 +983,8 @@ private final class DynamicInspectorTabsView: UIView {
 
     private let scroll = UIScrollView()
     private let stack = UIStackView()
-    private let addButton = UIButton(type: .system).hqPad()
-    private let popOutButton = UIButton(type: .system).hqPad()
+    private let addButton = UIButton(type: .system).inkBotPad()
+    private let popOutButton = UIButton(type: .system).inkBotPad()
     private lazy var scrollToAdd = scroll.trailingAnchor.constraint(equalTo: addButton.leadingAnchor, constant: -dp(2))
     private lazy var scrollToPopOut = scroll.trailingAnchor.constraint(equalTo: popOutButton.leadingAnchor, constant: -dp(2))
     private var tabButtons: [DynamicInspectorTabButton] = []
@@ -1104,7 +1103,7 @@ private final class DynamicInspectorTabsView: UIView {
                 let sep = UIView()
                 sep.translatesAutoresizingMaskIntoConstraints = false
                 sep.isUserInteractionEnabled = false
-                sep.widthAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale)).isActive = true
+                sep.widthAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale)).isActive = true
                 sep.heightAnchor.constraint(equalToConstant: dp(14)).isActive = true
                 separators.append(sep)
                 stack.addArrangedSubview(sep)
@@ -1153,9 +1152,9 @@ private final class DynamicInspectorTabsView: UIView {
     }
 
     func recolor() {
-        addButton.tintColor = HQPalette.label2
-        popOutButton.tintColor = HQPalette.label2
-        let sepColor = HQPalette.label.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.16 : 0.14)
+        addButton.tintColor = InkBotPalette.label2
+        popOutButton.tintColor = InkBotPalette.label2
+        let sepColor = InkBotPalette.label.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.16 : 0.14)
         for sep in separators { sep.backgroundColor = sepColor }
         for btn in tabButtons { btn.recolor() }
     }
@@ -1192,7 +1191,7 @@ private final class DynamicInspectorTabButton: UIControl {
     private let pillBg = UIView()
     private let leadBox = UIView()
     private let iconView = UIImageView()
-    private let closeButton = UIButton(type: .system).hqPad()
+    private let closeButton = UIButton(type: .system).inkBotPad()
     private let titleLabel = UILabel()
     private var hovered = false
 
@@ -1292,10 +1291,10 @@ private final class DynamicInspectorTabButton: UIControl {
         let dark = traitCollection.userInterfaceStyle == .dark
         let active = descriptor.isActive
         let chrome = min(ChatTitleView.macChrome, 1.12)
-        titleLabel.font = HQFont.face(ofSize: max(HQFont.macSmallest, (15.5 * chrome).rounded()), weight: active ? .semibold : .medium)
-        titleLabel.textColor = (active || hovered) ? HQPalette.label : HQPalette.label2
-        iconView.tintColor = (active || hovered) ? HQPalette.label : HQPalette.label2
-        closeButton.tintColor = HQPalette.label
+        titleLabel.font = InkBotFont.face(ofSize: max(InkBotFont.macSmallest, (15.5 * chrome).rounded()), weight: active ? .semibold : .medium)
+        titleLabel.textColor = (active || hovered) ? InkBotPalette.label : InkBotPalette.label2
+        iconView.tintColor = (active || hovered) ? InkBotPalette.label : InkBotPalette.label2
+        closeButton.tintColor = InkBotPalette.label
 
         // Leading icon <-> ✕ hover swap (OpenBot zero-reflow pattern).
         let swapToClose = descriptor.closable && hovered
@@ -1304,10 +1303,10 @@ private final class DynamicInspectorTabButton: UIControl {
 
         if active {
             pillBg.backgroundColor = dark ? UIColor(white: 1, alpha: 0.10) : UIColor(white: 0, alpha: 0.06)
-            pillBg.layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
+            pillBg.layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
             pillBg.layer.borderColor = (dark ? UIColor(white: 1, alpha: 0.12) : UIColor(white: 0, alpha: 0.08)).cgColor
         } else if hovered {
-            pillBg.backgroundColor = HQPalette.label.withAlphaComponent(dark ? 0.07 : 0.05)
+            pillBg.backgroundColor = InkBotPalette.label.withAlphaComponent(dark ? 0.07 : 0.05)
             pillBg.layer.borderWidth = 0
         } else {
             pillBg.backgroundColor = .clear

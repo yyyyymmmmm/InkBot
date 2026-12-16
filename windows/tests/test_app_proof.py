@@ -73,7 +73,7 @@ class AppProofTests(unittest.TestCase):
                 for walk in suite.walks:
                     events.extend([f'{tag} walk {walk}', f'{tag} walk {walk} finished'])
                 (root / 'automation.log').write_text('\n'.join(events + ['done']), encoding='utf-8')
-                (root / 'hermes-hq.log').write_text('[automation] app-only: desktop notifications excluded\n', encoding='utf-8')
+                (root / 'inkbot.log').write_text('[automation] app-only: desktop notifications excluded\n', encoding='utf-8')
                 def pixels(name): return self.png(edge=170 if name.endswith('-expanded') else 255)
                 for name in {*suite.shots, *frames}:
                     (root / ('02-' + name + '.png')).write_bytes(pixels(name))
@@ -108,7 +108,7 @@ class AppProofTests(unittest.TestCase):
             def record(lines):
                 (out / 'automation.log').write_text(''.join('12:34:56.123 ' + row + '\n' for row in lines), encoding='utf-8')
             record(events + ['done'])
-            app = out / 'hermes-hq.log'
+            app = out / 'inkbot.log'
             isolated = '[automation] app-only: desktop notifications excluded\n'
             app.write_text(isolated, encoding='utf-8')
             for i, name in enumerate(s.shots):
@@ -131,7 +131,7 @@ class AppProofTests(unittest.TestCase):
                 with self.assertRaises(ValueError): proof.check_evidence(out, (s,))
 
     def test_app_only_neither_registers_desktop_alerts_nor_sends_input_outside_its_window(self):
-        app = CI.parent / 'src/HermesHQ.Windows'
+        app = CI.parent / 'src/InkBot.Windows'
         run = (CI / 'app_proof.py').read_text(encoding='utf-8')
         automation = (app / 'Services/Automation.cs').read_text(encoding='utf-8')
         notify = (app / 'Features/Notifications/NotificationsFeature.cs').read_text(encoding='utf-8')

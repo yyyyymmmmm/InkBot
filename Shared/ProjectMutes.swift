@@ -83,7 +83,7 @@ nonisolated enum ProjectMutes {
 
 /// The list in the dedicated `.push` Keychain group shared by the app and its notification extension.
 nonisolated enum ProjectMuteKeychain {
-    static let service = "ai.hermes.hq.project-mutes"
+    static let service = "com.inkbot.app.project-mutes"
     static let account = "levels"
     private static func item(group: String? = KeychainGroups.group(for: .push)) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,

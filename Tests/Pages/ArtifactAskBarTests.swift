@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor struct ArtifactDraftTests {
     private func file(_ path: String, session: String = "s1", profile: String? = nil) -> ArtifactRecord {

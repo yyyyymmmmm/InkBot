@@ -74,7 +74,7 @@ public class ModelSheetRowTests
     [Fact]
     public void AppNeverSetsANullForeground()
     {
-        var src = Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows");
+        var src = Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows");
         var nullBrush = new Regex(@"Foreground\s*=\s*(null\b|[^;\n]*\?[^;\n]*:\s*null\b)");
         var hits = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
             .SelectMany(f => File.ReadAllLines(f).Select((line, i) => (f, i, line)))
@@ -87,7 +87,7 @@ public class ModelSheetRowTests
     private static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln")))
                 return dir.FullName;
         throw new InvalidOperationException("repo root not found");
     }

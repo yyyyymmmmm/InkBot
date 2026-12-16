@@ -1,10 +1,10 @@
 using Hermes.Core.Chat;
 using Hermes.Core.Net;
 using Hermes.Core.Shell;
-using HermesHQ.Features.Bots;
-using HermesHQ.Pages;
-using HermesHQ.Services;
-using HermesHQ.ViewModels;
+using InkBot.Features.Bots;
+using InkBot.Pages;
+using InkBot.Services;
+using InkBot.ViewModels;
 using Microsoft.UI.Xaml;
 
 namespace Hermes.Core.Tests;

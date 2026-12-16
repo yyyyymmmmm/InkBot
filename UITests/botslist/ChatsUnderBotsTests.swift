@@ -14,7 +14,7 @@ final class ChatsUnderBotsTests: XCTestCase {
 
     @MainActor private func launch(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugAppearance", env["HQN_SHOTS_DARK"] == "1" ? "dark" : "light"] + extra
+        app.launchArguments = ["-InkBotDebugAppearance", env["HQN_SHOTS_DARK"] == "1" ? "dark" : "light"] + extra
         if let path = env["HQN_CHATS_CRED"], let data = FileManager.default.contents(atPath: path),
            let cred = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             app.launchEnvironment["HQN_SIGNIN_URL"] = cred["url"] as? String
@@ -62,7 +62,7 @@ final class ChatsUnderBotsTests: XCTestCase {
 
     @MainActor func testChatsUnderBots() throws {
         // This path uses context menus only. A pending drag makes XCTest wait for its whole timeout.
-        let app = launch(["-HQDebugNoDrag", "YES"])
+        let app = launch(["-InkBotDebugNoDrag", "YES"])
         // Off is where everyone starts (the unit tests check the first launch; earlier runs leave a choice behind).
         openFilterSubmenu(app)
         item(app, "Off").tap()
@@ -165,8 +165,8 @@ final class ChatsUnderBotsTests: XCTestCase {
 
     /// No Sessions tab and no edge gesture. The toolbar and N more both reach the full chat list.
     @MainActor func testDrawerWithSessionsHidden() {
-        let app = launch(["-HQDebugResetTabs", "YES", "-hqn.tabOrder", "(bots, jobs, workspace)",
-                          "-hqn.chatSwipeLeft", "off", "-HQDebugNoDrag", "YES", "-hq.bots.chatsUnder", "recent:2"])
+        let app = launch(["-InkBotDebugResetTabs", "YES", "-hqn.tabOrder", "(bots, jobs, workspace)",
+                          "-hqn.chatSwipeLeft", "off", "-InkBotDebugNoDrag", "YES", "-hq.bots.chatsUnder", "recent:2"])
         XCTAssertFalse(app.buttons["tab-sessions"].exists)
         let all = app.buttons["bots.all-chats"]
         XCTAssertTrue(all.waitForExistence(timeout: 5))
@@ -240,9 +240,9 @@ final class ChatsUnderBotsTests: XCTestCase {
         item(first, "Pinned + Recent").tap()
         XCTAssertTrue(first.cells["bot-chats-more-app"].waitForExistence(timeout: 10))
         first.terminate()
-        let again = launch(["-HQDebugOpenSettings", "YES"])
+        let again = launch(["-InkBotDebugOpenSettings", "YES"])
         again.buttons["tab-more"].tap()
-        let row = again.hqAppearance(again.buttons["settings.chats-under-row"])   // [appearance-groups]
+        let row = again.inkBotAppearance(again.buttons["settings.chats-under-row"])   // [appearance-groups]
         _ = row.waitForExistence(timeout: 8)
         XCTAssertTrue(row.exists, "Appearance has Chats Under Bots")
         row.tap()

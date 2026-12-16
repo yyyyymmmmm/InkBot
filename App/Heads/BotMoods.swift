@@ -146,7 +146,7 @@ import UIKit
     }
 
     #if DEBUG
-    /// DEBUG (`-HQDemoFaces`): `profile` is in `mood` now, as if its events said so.
+    /// DEBUG (`-InkBotDemoFaces`): `profile` is in `mood` now, as if its events said so.
     func show(_ mood: BotMood, for profile: String, accountId: String? = nil) {
         let key = resolvedKey(profile, accountId: accountId)
         let now = clock()

@@ -2,31 +2,31 @@
 // compiled out of Release). The simulator has no dependable microphone and this Mac must stay silent, so UI tests hear
 // through a scripted stand-in microphone and speak through a muted or stand-in speaker:
 //
-// - `-HQDebugTalkFixture granted|undetermined|denied`   the stand-in microphone (simulator only)
-// - `-HQDebugTalkScript "say:2;quiet;barge:1.5;barge-speaking:1;hold;meterfail;fail"`   what it hears, one step per take
+// - `-InkBotDebugTalkFixture granted|undetermined|denied`   the stand-in microphone (simulator only)
+// - `-InkBotDebugTalkScript "say:2;quiet;barge:1.5;barge-speaking:1;hold;meterfail;fail"`   what it hears, one step per take
 //                                                       or per armed barge-in
-// - `-HQDebugTalkSpeaker silent|fixture|audible`        silent (the DEBUG simulator default): the real speaker at
+// - `-InkBotDebugTalkSpeaker silent|fixture|audible`        silent (the DEBUG simulator default): the real speaker at
 //                                                       volume 0; fixture: no audio objects, timing from the bytes;
 //                                                       audible: real sound, for a person at the Mac only
-// - `-HQDebugPhoneVoice fails`                         the iPhone's own voice fails too (§7.7's last rule)
-// - `-HQDebugTalkClock <factor>`                       divides the 30 s, 120 s, 12 s and 60 s windows
-// - `-HQDebugTalkInterruptAfter <s>`, `-HQDebugTalkInterruptReason interrupted|route-lost|reset|config|background`
+// - `-InkBotDebugPhoneVoice fails`                         the iPhone's own voice fails too (§7.7's last rule)
+// - `-InkBotDebugTalkClock <factor>`                       divides the 30 s, 120 s, 12 s and 60 s windows
+// - `-InkBotDebugTalkInterruptAfter <s>`, `-InkBotDebugTalkInterruptReason interrupted|route-lost|reset|config|background`
 //                                                       raises that system event after a conversation starts
-// - `-HQDebugTalkIntroSeen YES|NO`, `-HQDebugReadRepliesAloud YES|NO`   preset the keys (Read Replies Aloud also sets a
+// - `-InkBotDebugTalkIntroSeen YES|NO`, `-InkBotDebugReadRepliesAloud YES|NO`   preset the keys (Read Replies Aloud also sets a
 //                                                                        conversation's Speak Replies)
-// - `-HQDebugTalkListenHintSeen YES|NO`                 preset the bar's one-time "Go ahead…" hint
-// - `-HQDebugTalkRoute airpods|headphones|car`          the bar's route reads as that external route
-// - `-HQDebugResetVoice YES`                            also forgets the intro, Read Replies Aloud and Speak Replies
-// - `-HQDebugTalkProbe YES`                             an element `talk.debug` whose value is JSON (status, muted,
+// - `-InkBotDebugTalkListenHintSeen YES|NO`                 preset the bar's one-time "Go ahead…" hint
+// - `-InkBotDebugTalkRoute airpods|headphones|car`          the bar's route reads as that external route
+// - `-InkBotDebugResetVoice YES`                            also forgets the intro, Read Replies Aloud and Speak Replies
+// - `-InkBotDebugTalkProbe YES`                             an element `talk.debug` whose value is JSON (status, muted,
 //                                                       conversations, keep-awake holds, session owner, speech, takes
 //                                                       on disk, the last events)
-// - `-HQDebugMemoryWarningAfter <s>`                    posts a memory warning
-// - `-HQDebugTrayAudio <seconds>`                       a recording of that length lands in the tray of the first chat
+// - `-InkBotDebugMemoryWarningAfter <s>`                    posts a memory warning
+// - `-InkBotDebugTrayAudio <seconds>`                       a recording of that length lands in the tray of the first chat
 //                                                       that opens (0: a file named .m4a that is not audio)
-// - `-HQDebugSettingsScroll <pt>`                       where the `settings-root` shot scrolls the Settings list to
+// - `-InkBotDebugSettingsScroll <pt>`                       where the `settings-root` shot scrolls the Settings list to
 //                                                       (and, when given, the `settings-conversation` page)
-// - `-HQDebugTalkShot <state>` (with -HQDebugOpenBot)   shows one state for screenshots (the list is `shots` below),
-//                                                       after `-HQDebugTalkShotDelay <s>` (default 1.2)
+// - `-InkBotDebugTalkShot <state>` (with -InkBotDebugOpenBot)   shows one state for screenshots (the list is `shots` below),
+//                                                       after `-InkBotDebugTalkShotDelay <s>` (default 1.2)
 
 #if DEBUG
 import UIKit
@@ -34,8 +34,8 @@ import UIKit
 enum TalkDebugHooks {
     private static var defaults: UserDefaults { .standard }
 
-    static let probe = UserDefaults.standard.bool(forKey: "HQDebugTalkProbe")
-    /// The states `-HQDebugTalkShot` knows.
+    static let probe = UserDefaults.standard.bool(forKey: "InkBotDebugTalkProbe")
+    /// The states `-InkBotDebugTalkShot` knows.
     static let shots = ["starting", "listening", "still", "muted", "reconnecting", "transcribing", "thinking", "speaking", "lost",
                         "problem", "problem-raw", "paused-silence", "paused-interrupted", "paused-background", "paused-route", "stopped",
                         "stopped-denied", "intro", "info", "ended", "circle", "read-preparing", "read-speaking", "pill", "pill-problem", "pill-paused", "pill-stopped",
@@ -48,41 +48,41 @@ enum TalkDebugHooks {
     static var extraShots: [String: @MainActor (ChatViewController) -> Void] = [:]
 
     static func applyBeforeLaunch() {
-        if defaults.bool(forKey: "HQDebugResetVoice") {
+        if defaults.bool(forKey: "InkBotDebugResetVoice") {
             for key in [TalkIntroSheet.seenKey, TalkController.readRepliesAloudKey, TalkController.readRepliesAloudGatewayKey,
                         TalkController.conversationSpeaksKey,
                         TalkBarView.listenHintKey] { defaults.removeObject(forKey: key) }
             TalkCaptureCore.emptyTakesFolder()
         }
-        if defaults.object(forKey: "HQDebugTalkIntroSeen") != nil { TalkIntroSheet.seen = defaults.bool(forKey: "HQDebugTalkIntroSeen") }
-        if defaults.object(forKey: "HQDebugTalkListenHintSeen") != nil { TalkBarView.listenHintSeen = defaults.bool(forKey: "HQDebugTalkListenHintSeen") }
-        switch defaults.string(forKey: "HQDebugTalkRoute") {
+        if defaults.object(forKey: "InkBotDebugTalkIntroSeen") != nil { TalkIntroSheet.seen = defaults.bool(forKey: "InkBotDebugTalkIntroSeen") }
+        if defaults.object(forKey: "InkBotDebugTalkListenHintSeen") != nil { TalkBarView.listenHintSeen = defaults.bool(forKey: "InkBotDebugTalkListenHintSeen") }
+        switch defaults.string(forKey: "InkBotDebugTalkRoute") {
         case "airpods": TalkRouteButton.debugRoute = (.other, "BluetoothA2DPOutput", "AirPods Pro")
         case "headphones": TalkRouteButton.debugRoute = (.headphones, "Headphones", "Headphones")
         case "car": TalkRouteButton.debugRoute = (.other, "CarAudio", "CarPlay")
         default: break
         }
-        if defaults.object(forKey: "HQDebugReadRepliesAloud") != nil {
-            TalkController.readsRepliesAloud = defaults.bool(forKey: "HQDebugReadRepliesAloud")
+        if defaults.object(forKey: "InkBotDebugReadRepliesAloud") != nil {
+            TalkController.readsRepliesAloud = defaults.bool(forKey: "InkBotDebugReadRepliesAloud")
             // The UI tests' "speaks" is both switches: a conversation's own Speak Replies is on until switched off.
-            TalkController.speaksInConversation = defaults.bool(forKey: "HQDebugReadRepliesAloud")
+            TalkController.speaksInConversation = defaults.bool(forKey: "InkBotDebugReadRepliesAloud")
         }
-        switch defaults.string(forKey: "HQDebugTalkSpeaker") {
+        switch defaults.string(forKey: "InkBotDebugTalkSpeaker") {
         case "fixture": TalkSpeaker.shared.output = FixtureSpeechOutput()
         case "audible": EngineSpeechOutput.silent.withLock { $0 = false }
         case "silent": EngineSpeechOutput.silent.withLock { $0 = true }
         default: break
         }
         // §7.7: the iPhone's voice fails too, so a failing computer voice ends the reading with its reason (§7.6).
-        if defaults.string(forKey: "HQDebugPhoneVoice") == "fails" {
+        if defaults.string(forKey: "InkBotDebugPhoneVoice") == "fails" {
             TalkSpeaker.shared.makePhoneRenderer = {
                 let renderer = FixturePhoneSpeechRenderer()
                 renderer.fails = true
                 return renderer
             }
         }
-        if defaults.object(forKey: "HQDebugTalkClock") != nil {
-            let factor = defaults.double(forKey: "HQDebugTalkClock")
+        if defaults.object(forKey: "InkBotDebugTalkClock") != nil {
+            let factor = defaults.double(forKey: "InkBotDebugTalkClock")
             if factor > 0 {
                 TalkController.shared.clock = TalkClock(scale: factor)
                 DictationController.shared.clockScale = factor
@@ -90,20 +90,20 @@ enum TalkDebugHooks {
             }
         }
         #if targetEnvironment(simulator)
-        if let permission = defaults.string(forKey: "HQDebugTalkFixture"), ["granted", "undetermined", "denied"].contains(permission) {
-            useFixtureMicrophone(permission: permission, script: defaults.string(forKey: "HQDebugTalkScript") ?? "")
+        if let permission = defaults.string(forKey: "InkBotDebugTalkFixture"), ["granted", "undetermined", "denied"].contains(permission) {
+            useFixtureMicrophone(permission: permission, script: defaults.string(forKey: "InkBotDebugTalkScript") ?? "")
         }
         #endif
-        if defaults.object(forKey: "HQDebugMemoryWarningAfter") != nil {
-            let seconds = max(0.1, defaults.double(forKey: "HQDebugMemoryWarningAfter"))
+        if defaults.object(forKey: "InkBotDebugMemoryWarningAfter") != nil {
+            let seconds = max(0.1, defaults.double(forKey: "InkBotDebugMemoryWarningAfter"))
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
                 VoiceEvents.note("debug: memory warning")
                 NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: UIApplication.shared)
             }
         }
-        if defaults.object(forKey: "HQDebugTalkInterruptAfter") != nil {
-            let seconds = max(0.1, defaults.double(forKey: "HQDebugTalkInterruptAfter"))
-            let reason = defaults.string(forKey: "HQDebugTalkInterruptReason") ?? "interrupted"
+        if defaults.object(forKey: "InkBotDebugTalkInterruptAfter") != nil {
+            let seconds = max(0.1, defaults.double(forKey: "InkBotDebugTalkInterruptAfter"))
+            let reason = defaults.string(forKey: "InkBotDebugTalkInterruptReason") ?? "interrupted"
             var armed = true
             interruptObserver = NotificationCenter.default.addObserver(forName: TalkController.didChange, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated {
@@ -136,7 +136,7 @@ enum TalkDebugHooks {
         TalkController.shared.makeCapture = { FixtureTalkCapture(clock: $0) }
         // Dictation's stand-in microphone goes with it.
         FixtureDictationRecorder.permission = permission
-        FixtureDictationRecorder.failure = defaults.string(forKey: "HQDebugDictationFail")
+        FixtureDictationRecorder.failure = defaults.string(forKey: "InkBotDebugDictationFail")
         DictationController.shared.makeRecorder = { FixtureDictationRecorder() }
         // Voice Diagnostics' test take is recorded with the same stand-in.
         VoiceDiagnosticsModel.makeCapture = { FixtureTalkCapture(clock: $0) }
@@ -200,11 +200,11 @@ enum TalkDebugHooks {
 
     // MARK: Audio in the tray
 
-    /// `-HQDebugTrayAudio <seconds>`: a recording of that length lands in the open chat's tray, through the pickers'
+    /// `-InkBotDebugTrayAudio <seconds>`: a recording of that length lands in the open chat's tray, through the pickers'
     /// own import code.
     static func trayAudioIfAsked(_ chat: ChatViewController) {
-        guard defaults.object(forKey: "HQDebugTrayAudio") != nil else { return }
-        let seconds = defaults.double(forKey: "HQDebugTrayAudio")       // 0 or less: a file that is not audio
+        guard defaults.object(forKey: "InkBotDebugTrayAudio") != nil else { return }
+        let seconds = defaults.double(forKey: "InkBotDebugTrayAudio")       // 0 or less: a file that is not audio
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak chat] in
             MainActor.assumeIsolated { if let chat { trayAudio(chat, seconds: seconds) } }
         }
@@ -255,7 +255,7 @@ enum TalkDebugHooks {
                 // The Voice row sits below the fold: the list is scrolled to it.
                 after(1.0) {
                     guard let list = firstScroll(in: root.view) else { return }
-                    let wanted = CGFloat(defaults.object(forKey: "HQDebugSettingsScroll") != nil ? defaults.double(forKey: "HQDebugSettingsScroll") : 700)
+                    let wanted = CGFloat(defaults.object(forKey: "InkBotDebugSettingsScroll") != nil ? defaults.double(forKey: "InkBotDebugSettingsScroll") : 700)
                     let most = max(0, list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom)
                     list.setContentOffset(CGPoint(x: 0, y: min(wanted, most)), animated: false)
                 }
@@ -263,10 +263,10 @@ enum TalkDebugHooks {
             case "settings-conversation":
                 let conversation = page("conversation")
                 router.push([section, conversation].compactMap { $0 })
-                // The Live Words & Microphone sections sit below the fold: with -HQDebugSettingsScroll the page scrolls
+                // The Live Words & Microphone sections sit below the fold: with -InkBotDebugSettingsScroll the page scrolls
                 // twice so lazy SwiftUI List sizing settles before reaching the bottom.
-                if defaults.object(forKey: "HQDebugSettingsScroll") != nil {
-                    let wanted = CGFloat(defaults.double(forKey: "HQDebugSettingsScroll"))
+                if defaults.object(forKey: "InkBotDebugSettingsScroll") != nil {
+                    let wanted = CGFloat(defaults.double(forKey: "InkBotDebugSettingsScroll"))
                     @MainActor func scrollNow() {
                         guard let view = conversation?.view, let list = firstScroll(in: view) else { return }
                         let most = max(0, list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom)
@@ -325,8 +325,8 @@ enum TalkDebugHooks {
 
     static func chatShown(_ chat: ChatViewController) {
         trayAudioIfAsked(chat)
-        guard let shot = defaults.string(forKey: "HQDebugTalkShot") else { return }
-        let delay = defaults.object(forKey: "HQDebugTalkShotDelay") != nil ? defaults.double(forKey: "HQDebugTalkShotDelay") : 1.2
+        guard let shot = defaults.string(forKey: "InkBotDebugTalkShot") else { return }
+        let delay = defaults.object(forKey: "InkBotDebugTalkShotDelay") != nil ? defaults.double(forKey: "InkBotDebugTalkShotDelay") : 1.2
         func after(_ seconds: Double, _ work: @escaping @MainActor () -> Void) {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { work() } }
         }

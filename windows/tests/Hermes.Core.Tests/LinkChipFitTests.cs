@@ -9,7 +9,7 @@ namespace Hermes.Core.Tests;
 /// source coverage: how the card actually looks at a real Windows DPI and UI Scale still needs a Windows run.
 public class LinkChipFitTests
 {
-    private const string View = "HermesHQ.Windows/Features/Transcript/LinkChipView.cs";
+    private const string View = "InkBot.Windows/Features/Transcript/LinkChipView.cs";
 
     [Theory]
     [InlineData(760, 300)]     // the full reply column: the cap
@@ -125,7 +125,7 @@ public class LinkChipFitTests
     private static string Source(string relative)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return File.ReadAllText(Path.Combine(dir, "src", relative));
     }
 }

@@ -13,9 +13,9 @@ import UIKit
     }
 
     /// What the bubble and the queue row say (QUEUE_TITLE).
-    nonisolated static let browserTitle = String(localized: "Install the HQ browser add-on on this Hermes.")
+    nonisolated static let browserTitle = String(localized: "Install the InkBot browser add-on on this Hermes.")
     /// The same for Watch Browser's offer to update an add-on too old for popups.
-    nonisolated static let browserUpdateTitle = String(localized: "Update the HQ browser add-on on this Hermes.")
+    nonisolated static let browserUpdateTitle = String(localized: "Update the InkBot browser add-on on this Hermes.")
 
     // The web's words, one per way it can fail.
     nonisolated static let noMainBot = String(localized: "Couldn’t find the main bot on \(HostWord.phrase). Open Bots and try again.")

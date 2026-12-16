@@ -13,8 +13,8 @@ final class OpenClawSideChatsShots: XCTestCase {
 
     @MainActor func launch(dark: Bool) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugNoSwipePeek", "YES", "-HQDebugResetSessionsView", "YES", "-dispatch.notifications.asked", "YES",
-                               "-HQDebugResetAccounts", "YES", "-HQDebugAppearance", dark ? "dark" : "light"]
+        app.launchArguments = ["-InkBotDebugNoSwipePeek", "YES", "-InkBotDebugResetSessionsView", "YES", "-dispatch.notifications.asked", "YES",
+                               "-InkBotDebugResetAccounts", "YES", "-InkBotDebugAppearance", dark ? "dark" : "light"]
         app.launchEnvironment["HQN_SIGNIN_URL"] = env["HQN_OC_URL"]
         app.launchEnvironment["HQN_SIGNIN_OPENCLAW_TOKEN"] = env["HQN_OC_TOKEN"] ?? "demo-token-123"
         app.launchEnvironment["HQN_SIGNIN_LABEL"] = "Demo Claw"

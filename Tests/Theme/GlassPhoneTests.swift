@@ -4,11 +4,11 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 private func set(look: Bool, composer: DesktopComposer = .box) -> ThemeSet {
     // [desktop-composer] Text Box › Desktop: the look's flat composer pieces (the glass default keeps the iOS look's).
-    ThemeResolver.resolve(ThemeState(skinID: "midnight", desktopLook: look, highContrast: false, uiScalePercent: 100, desktopComposer: composer))
+    ThemeResolver.resolve(ThemeState(skinID: "github", desktopLook: look, highContrast: false, uiScalePercent: 100, desktopComposer: composer))
 }
 
 /// A window whose theme generation moves to `generation`: the views' trait handlers run as it lays out.

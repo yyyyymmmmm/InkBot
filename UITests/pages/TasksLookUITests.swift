@@ -8,8 +8,8 @@ import XCTest
 
 extension PagesTests {
     @MainActor func testTasks_WorkReadsWellAndEveryTapIsFelt() throws {
-        app = launchSignedIn(Self.look + ["-HQDebugHapticsProbe", "YES", "-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                              "-HQPagesOpenTask", "Pick a spot for Friday’s team lunch"])
+        app = launchSignedIn(Self.look + ["-InkBotDebugHapticsProbe", "YES", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                              "-InkBotPagesOpenTask", "Pick a spot for Friday’s team lunch"])
         XCTAssertTrue(app.otherElements["task.sheet"].waitForExistence(timeout: 20) || app.descendants(matching: .any)["task.sheet"].exists,
                       "the lunch task opens")
         let note = app.buttons["task.made.note"].firstMatch
@@ -80,8 +80,8 @@ extension PagesTests {
 
         // A task of yours: its notes read formatted, with Edit; the file Hermes names reads by its name.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQDebugHapticsProbe", "YES", "-HQPagesTab", "4", "-HQPagesMore", "tasks",
-                              "-HQPagesOpenTask", "Go through the open job applications"])
+        app = launchSignedIn(Self.look + ["-InkBotDebugHapticsProbe", "YES", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks",
+                              "-InkBotPagesOpenTask", "Go through the open job applications"])
         let notes = app.textViews["task.notes.text"].firstMatch
         for _ in 0..<4 where !notes.exists { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(notes.waitForExistence(timeout: 15), "the notes read formatted")
@@ -153,7 +153,7 @@ extension PagesTests {
         }
     }
 
-    /// The DEBUG probe's count of cues that would have played (`-HQDebugHapticsProbe YES`).
+    /// The DEBUG probe's count of cues that would have played (`-InkBotDebugHapticsProbe YES`).
     @MainActor private func hapticCount() -> Int {
         let probe = app.descendants(matching: .any)["debug.haptics"]
         guard probe.waitForExistence(timeout: 5), let value = probe.value as? String,

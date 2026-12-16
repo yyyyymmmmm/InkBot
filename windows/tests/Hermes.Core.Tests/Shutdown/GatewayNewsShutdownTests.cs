@@ -2,7 +2,7 @@ using Hermes.Core.Auth;
 using Hermes.Core.Gateways;
 using Hermes.Core.Model;
 using Hermes.Core.Shell;
-using HermesHQ.Services;
+using InkBot.Services;
 
 namespace Hermes.Core.Tests;
 

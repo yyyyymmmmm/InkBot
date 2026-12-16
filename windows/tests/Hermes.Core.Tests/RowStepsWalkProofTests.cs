@@ -134,7 +134,7 @@ public sealed class RowStepsWalkProofTests
     private static string WindowsDir()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln")))
                 return Path.Combine(dir.FullName, "windows");
         throw new InvalidOperationException("repo root not found");
     }
@@ -183,8 +183,8 @@ public sealed class RowStepsWalkProofTests
     [Fact]
     public void TheAppRegistersTheWalkAndTakesEveryPicture()
     {
-        Assert.Contains("        RegisterRowStepsWalks();", Read("src", "HermesHQ.Windows", "Services", "ProofWalks.cs"));
-        var walk = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.RowSteps.cs");
+        Assert.Contains("        RegisterRowStepsWalks();", Read("src", "InkBot.Windows", "Services", "ProofWalks.cs"));
+        var walk = Read("src", "InkBot.Windows", "Services", "ProofWalks.RowSteps.cs");
         // Literal names: WalkProofTests reads windows.yml's walks against the source as written.
         Assert.Contains("Automation.NamedWalks[\"row-steps\"] = RowStepsAsync;", walk);
         foreach (var name in Proof.Shots) Assert.Contains($"await shot(\"{name}\");", walk);

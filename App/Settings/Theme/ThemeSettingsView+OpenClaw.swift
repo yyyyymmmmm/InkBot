@@ -20,10 +20,10 @@ final class OpenClawThemeSyncViewModel {
     private(set) var busy = false
     private(set) var unavailable = false
     private(set) var errorMessage: String? {
-        didSet { HQAnnounce.say(errorMessage, priority: .high, coalesce: true) }
+        didSet { InkBotAnnounce.say(errorMessage, priority: .high, coalesce: true) }
     }
     private(set) var noticeMessage: String? {
-        didSet { HQAnnounce.say(noticeMessage, coalesce: true) }
+        didSet { InkBotAnnounce.say(noticeMessage, coalesce: true) }
     }
 
     var showingImport = false
@@ -31,7 +31,7 @@ final class OpenClawThemeSyncViewModel {
     var importJson = ""
     var importApply = true
     var importError: String? {
-        didSet { HQAnnounce.say(importError, priority: .high, coalesce: true) }
+        didSet { InkBotAnnounce.say(importError, priority: .high, coalesce: true) }
     }
 
     convenience init(services: (any AppServices)?) {
@@ -207,12 +207,12 @@ final class OpenClawThemeSyncViewModel {
         guard let skin = fresh.localSkin else {
             noticeMessage = fresh.currentId == nil
                 ? String(localized: "The gateway didn’t return a theme.")
-                : String(localized: "This theme is available only in the Control UI. HQ kept its current theme.")
+                : String(localized: "This theme is available only in the Control UI. InkBot kept its current theme.")
             return
         }
         guard skinID == ThemeTable.current.state.skinID, mode == AppearanceSetting.current else { return }
         apply(skin.id, fresh.currentMode.flatMap(AppearanceSetting.init(rawValue:)))
-        if manual { noticeMessage = String(localized: "Applied \(skin.label) in HQ.") }
+        if manual { noticeMessage = String(localized: "Applied \(skin.label) in InkBot.") }
     }
 }
 
@@ -240,9 +240,9 @@ struct OpenClawThemeSyncSection: View {
                     Section {
                         rows
                     } header: {
-                        HQSectionLabel { Text("Gateway Theme Sync") }
+                        InkBotSectionLabel { Text("Gateway Theme Sync") }
                     } footer: {
-                        if let footer { HQSectionFooter { Text(footer) } }
+                        if let footer { InkBotSectionFooter { Text(footer) } }
                     }
                 }
             }
@@ -253,10 +253,10 @@ struct OpenClawThemeSyncSection: View {
     @ViewBuilder private var rows: some View {
         if model.unavailable {
             Text("This gateway doesn’t support theme sync. You can still choose a theme above.")
-                .font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                .font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
         } else if let catalog = model.catalog {
             Toggle("Follow Gateway Theme", isOn: $model.syncEnabled)
-                .hqInkSwitches()
+                .inkBotInkSwitches()
                 .disabled(model.busy && !model.syncEnabled)
                 .onChange(of: model.syncEnabled) { _, on in
                     if on { Task { await model.perform(.follow) } }
@@ -264,20 +264,20 @@ struct OpenClawThemeSyncSection: View {
                 .accessibilityIdentifier("theme.gateway.follow")
             if let name = catalog.currentName {
                 let mode = catalog.currentMode.flatMap(AppearanceSetting.init(rawValue:))
-                HQFormRow(value: name + (mode.map { " · \($0.title)" } ?? "")) { Text("Gateway Theme") }
+                InkBotFormRow(value: name + (mode.map { " · \($0.title)" } ?? "")) { Text("Gateway Theme") }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("theme.gateway.current")
             }
-            HQResponsiveRow {
+            InkBotResponsiveRow {
                 Button("Use Here") { Task { await model.perform(.pull) } }
-                    .hqRowActionButtonStyle()
-                    .accessibilityHint("Apply the gateway’s built-in theme and appearance in HQ.")
+                    .inkBotRowActionButtonStyle()
+                    .accessibilityHint("Apply the gateway’s built-in theme and appearance in InkBot.")
                     .accessibilityIdentifier("theme.gateway.pull")
             } trailing: {
                 if model.canSave {
                     Button("Save to Gateway") { Task { await model.perform(.push) } }
-                        .hqRowActionButtonStyle()
-                        .accessibilityHint("Use the current HQ theme and appearance in the OpenClaw Control UI.")
+                        .inkBotRowActionButtonStyle()
+                        .accessibilityHint("Use the current InkBot theme and appearance in the OpenClaw Control UI.")
                         .accessibilityIdentifier("theme.gateway.push")
                 }
             }
@@ -286,7 +286,7 @@ struct OpenClawThemeSyncSection: View {
             let extras = catalog.themes.filter { $0.source != "builtin" }
             if !extras.isEmpty && model.canSave {
                 Text("These themes change only the OpenClaw Control UI.")
-                    .font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                    .font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                 ForEach(extras) { item in
                     let selected = catalog.currentId == item.id
                     let sourceLabel = item.source == "plugin" ? String(localized: "Plugin") : item.source == "user" ? String(localized: "User") : item.source.capitalized
@@ -294,11 +294,11 @@ struct OpenClawThemeSyncSection: View {
                         Task { await model.perform(.select(item)) }
                     } label: {
                         HStack(spacing: dp(8)) {
-                            HQFormRow(value: sourceLabel) {
-                                Text(item.name).foregroundStyle(Color.hqLabel)
+                            InkBotFormRow(value: sourceLabel) {
+                                Text(item.name).foregroundStyle(Color.inkBotLabel)
                             }
                             if selected {
-                                Image(systemName: "checkmark").foregroundStyle(Color.hqTintText)
+                                Image(systemName: "checkmark").foregroundStyle(Color.inkBotTintText)
                                     .accessibilityHidden(true)
                             }
                         }
@@ -316,7 +316,7 @@ struct OpenClawThemeSyncSection: View {
                     model.importError = nil
                     model.showingImport = true
                 }
-                .hqRowActionButtonStyle()
+                .inkBotRowActionButtonStyle()
                 .disabled(model.busy)
                 .accessibilityIdentifier("theme.gateway.import")
             }
@@ -324,13 +324,13 @@ struct OpenClawThemeSyncSection: View {
         if model.busy {
             ProgressView("Updating gateway theme…").controlSize(.small)
         } else if let error = model.errorMessage {
-            Text(error).font(Font.hq(.footnote)).foregroundStyle(Color.hqRed)
+            Text(error).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
             if model.catalog == nil {
                 Button("Try Again") { Task { await model.perform(model.syncEnabled ? .follow : .refresh) } }
-                    .hqRowActionButtonStyle()
+                    .inkBotRowActionButtonStyle()
             }
         } else if let notice = model.noticeMessage {
-            Text(notice).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+            Text(notice).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
         }
     }
 
@@ -340,7 +340,7 @@ struct OpenClawThemeSyncSection: View {
         return NavigationStack {
             Form {
                 Section {
-                    HQField(label: String(localized: "Theme ID"), description: String(localized: "Use 1–64 letters or digits. Hyphens and underscores are allowed after the first character."),
+                    InkBotField(label: String(localized: "Theme ID"), description: String(localized: "Use 1–64 letters or digits. Hyphens and underscores are allowed after the first character."),
                             error: model.importId.isEmpty || id != nil ? nil : String(localized: "Enter a valid theme ID.")) {
                         TextField("my-theme", text: $model.importId)
                             .textInputAutocapitalization(.never)
@@ -349,19 +349,19 @@ struct OpenClawThemeSyncSection: View {
                     }
                     Toggle("Use in Control UI after import", isOn: $model.importApply)
                 } footer: {
-                    HQSectionFooter { Text("Custom themes are available in the OpenClaw Control UI only.") }
+                    InkBotSectionFooter { Text("Custom themes are available in the OpenClaw Control UI only.") }
                 }
                 Section {
                     TextEditor(text: $model.importJson)
-                        .font(Font.hqSystem(.caption, design: .monospaced))
+                        .font(Font.inkBotSystem(.caption, design: .monospaced))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .frame(minHeight: dp(160))
                         .accessibilityLabel("Theme definition JSON")
-                } header: { HQSectionLabel { Text("Theme Definition JSON") } }
+                } header: { InkBotSectionLabel { Text("Theme Definition JSON") } }
                 Section {
                     if let error = model.importError {
-                        Text(error).font(Font.hq(.footnote)).foregroundStyle(Color.hqRed)
+                        Text(error).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
                     }
                     Button(model.busy ? String(localized: "Importing…") : replacing ? String(localized: "Replace Theme") : String(localized: "Import Theme")) {
                         Task { await model.perform(.importTheme) }
@@ -371,7 +371,7 @@ struct OpenClawThemeSyncSection: View {
             }
             .disabled(model.busy)
             .inkBotSettingsSpacing()
-            .hqGroupedPage()
+            .inkBotGroupedPage()
             .navigationTitle("Import OpenClaw Theme")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

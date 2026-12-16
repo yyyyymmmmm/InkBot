@@ -27,7 +27,7 @@ struct JobRowView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .callout) private var textFaceSize: CGFloat = 22
     /// [ui-sizing] × UI Scale too: a ScaledMetric follows only the text size, and at 150 % the text grew around it.
-    private var faceSize: CGFloat { HQFont.scaled(textFaceSize) }
+    private var faceSize: CGFloat { InkBotFont.scaled(textFaceSize) }
     private var large: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
@@ -36,11 +36,11 @@ struct JobRowView: View {
                 ScheduleMark(icon: icon)
                 VStack(alignment: .leading, spacing: InkBotSpacing.titleGap) {
                     Text(verbatim: icon.title(row.title))
-                        .font(Font.hq(.body, weight: .medium))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: .medium))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(large ? nil : 2)
                     subtitle
-                        .font(Font.hq(.subheadline))
+                        .font(Font.inkBot(.subheadline))
                         .lineLimit(large ? nil : (row.wrapsSchedule ? 3 : 2))
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -81,13 +81,13 @@ struct JobRowView: View {
             VStack(alignment: .leading, spacing: dp(4)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                     Text(row.title)
-                        .font(Font.hq(.callout))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.callout))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(large ? 4 : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if !large, let edge = row.edge {
                         Text(edge.text)
-                            .font(Font.hq(.footnote))
+                            .font(Font.inkBot(.footnote))
                             .monospacedDigit()
                             .foregroundStyle(edgeColor(edge))
                             .lineLimit(1)
@@ -95,7 +95,7 @@ struct JobRowView: View {
                     }
                 }
                 subtitle
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .lineLimit(large ? nil : (row.wrapsSchedule ? 2 : 1))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -118,7 +118,7 @@ struct JobRowView: View {
             let size = min(32, faceSize).rounded()
             HeadImage(raw: row.head, profile: row.owner, size: size)
                 .frame(width: size, height: size)
-                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + HQFont.preferred(.callout).capHeight / 2 }
+                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + InkBotFont.preferred(.callout).capHeight / 2 }
                 .accessibilityHidden(true)
         }
     }
@@ -127,30 +127,30 @@ struct JobRowView: View {
         let leadWords = row.lead.title
         let lead: Text
         switch row.lead {
-        case .running: lead = Text(leadWords).foregroundStyle(Color.hqLabel2)
-        case .failed: lead = Text(leadWords).foregroundStyle(Color.hqRed)
-        case .overdue: lead = Text(leadWords).foregroundStyle(Color.hqOrange)
-        case .paused: lead = Text(leadWords).foregroundStyle(Color.hqLabel2).hqWeight(.semibold, in: .footnote)
+        case .running: lead = Text(leadWords).foregroundStyle(Color.inkBotLabel2)
+        case .failed: lead = Text(leadWords).foregroundStyle(Color.inkBotRed)
+        case .overdue: lead = Text(leadWords).foregroundStyle(Color.inkBotOrange)
+        case .paused: lead = Text(leadWords).foregroundStyle(Color.inkBotLabel2).inkBotWeight(.semibold, in: .footnote)
         case .none: lead = Text("")
         }
-        let words = Text("\(lead)\(Text(row.subtitle).foregroundStyle(Color.hqLabel2))")
+        let words = Text("\(lead)\(Text(row.subtitle).foregroundStyle(Color.inkBotLabel2))")
         guard let edge = row.edge else { return words }
         if UIDevice.current.userInterfaceIdiom == .phone {
             // Recurring schedules already spell out the weekday and time.
             if edge.tone == .plain && !row.subtitle.isEmpty && row.subtitle != "—" { return words }
             let time = Text(edge.text).foregroundStyle(edgeColor(edge))
-            let dot = Text("\u{00A0}· ").foregroundStyle(Color.hqLabel2)
-            let schedule = Text(row.subtitle).foregroundStyle(Color.hqLabel2)
+            let dot = Text("\u{00A0}· ").foregroundStyle(Color.inkBotLabel2)
+            let schedule = Text(row.subtitle).foregroundStyle(Color.inkBotLabel2)
             return row.subtitle.isEmpty ? Text("\(lead)\(time)") : Text("\(lead)\(time)\(dot)\(schedule)")
         }
         guard large else { return words }
-        return Text("\(words)\(Text("\u{00A0}· ").foregroundStyle(Color.hqLabel2))\(Text(edge.text).foregroundStyle(edgeColor(edge)))")
+        return Text("\(words)\(Text("\u{00A0}· ").foregroundStyle(Color.inkBotLabel2))\(Text(edge.text).foregroundStyle(edgeColor(edge)))")
     }
 
     private func edgeColor(_ edge: JobWords.RowEdge) -> Color {
         switch edge.tone {
-        case .plain, .running: Color.hqLabel2
-        case .late: Color.hqOrange
+        case .plain, .running: Color.inkBotLabel2
+        case .late: Color.inkBotOrange
         }
     }
 
@@ -171,7 +171,7 @@ private struct JobCardOutline: ViewModifier {
             .contentShape(Rectangle())
             .overlay {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(Color(uiColor: HQPalette.separator),
+                    .strokeBorder(Color(uiColor: InkBotPalette.separator),
                                   style: StrokeStyle(lineWidth: 1, dash: template ? [6, 5] : []))
                     .allowsHitTesting(false)
             }
@@ -188,9 +188,9 @@ struct UIMenuButton: UIViewRepresentable {
     func makeUIView(context: Context) -> UIButton {
         var config = UIButton.Configuration.plain()
         config.image = UIImage(systemName: "ellipsis")
-        config.baseForegroundColor = HQPalette.label2
+        config.baseForegroundColor = InkBotPalette.label2
         config.contentInsets = .zero
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.showsMenuAsPrimaryAction = true
         button.accessibilityLabel = label
         button.setContentHuggingPriority(.required, for: .horizontal)
@@ -202,7 +202,7 @@ struct UIMenuButton: UIViewRepresentable {
     /// 20 pt at the default text size, growing with the text up to 28: the same ⋯ as every other row's
     /// (`RowMoreButton`, the Bots and Sessions rows), where a fixed 20 stayed small beside Extra Large words.
     private static func sizeGlyph(_ button: UIButton) {
-        let size = HQFont.symbolSize(20, cap: 28, category: button.traitCollection.preferredContentSizeCategory)
+        let size = InkBotFont.symbolSize(20, cap: 28, category: button.traitCollection.preferredContentSizeCategory)
         button.configuration?.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: size, weight: .semibold)
     }
 
@@ -231,10 +231,10 @@ struct JobSectionHeaderView: View {
             // start on one edge (the spinner's name stood 8 pt left of the triangle's).
             switch section {
             case .needsAttention:
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.hqRed).font(Font.hq(.subheadline))
-                    .frame(width: HQFont.scaled(18))
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.inkBotRed).font(Font.inkBot(.subheadline))
+                    .frame(width: InkBotFont.scaled(18))
             case .running:
-                ProgressView().controlSize(.mini).frame(width: HQFont.scaled(18))
+                ProgressView().controlSize(.mini).frame(width: InkBotFont.scaled(18))
             default:
                 EmptyView()
             }
@@ -257,8 +257,8 @@ struct JobSectionHeaderView: View {
                         .fixedSize().padding(.top, dp(20)).padding(.bottom, dp(6)).contentShape(Rectangle())
                 }
                     .buttonStyle(.plain)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqTint)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotTint)
                     .padding(.top, -dp(20)).padding(.bottom, -dp(6))
                     .accessibilityLabel(dismiss == nil ? String(localized: "Hide") : String(localized: "Dismiss Failures"))
                     .accessibilityIdentifier(dismiss == nil ? "jobs.hide-completed" : "jobs.dismiss-failures")
@@ -277,11 +277,11 @@ struct ShowCompletedRowView: View {
     var count: Int
     var body: some View {
         HStack(spacing: dp(6)) {
-            Text("Show \(count) Completed").font(Font.hq(.callout))
-            Image(systemName: "chevron.down").font(DeviceWord.isMac ? MacGlyph.accessoryFont() : Font.hq(.footnote, weight: .semibold))
+            Text("Show \(count) Completed").font(Font.inkBot(.callout))
+            Image(systemName: "chevron.down").font(DeviceWord.isMac ? MacGlyph.accessoryFont() : Font.inkBot(.footnote, weight: .semibold))
             Spacer()
         }
-        .foregroundStyle(Color.hqTint)
+        .foregroundStyle(Color.inkBotTint)
         .padding(.vertical, dp(12))
         .padding(.horizontal, ListGutter.side)
         .frame(minHeight: dp(48))
@@ -301,7 +301,7 @@ final class ScopeBarItem {
     private var signature: String?
     /// [desktoplook] In the look the item has no capsule, so its words alone read as the page's title (UX study #123):
     /// there it is drawn as the desktop's quiet control, the words and a chevron in the secondary colour.
-    private let lookButton = UIButton(configuration: .plain()).hqPad()
+    private let lookButton = UIButton(configuration: .plain()).inkBotPad()
     private var themeWatch: NSObjectProtocol?
     /// A page pushed from More (Artifacts with Kanban in tab 3): the scope as a glyph, so the bar's trailing group is
     /// narrow enough for the small title to centre beside Back, as on the other pushed More pages (UX study #88).
@@ -340,7 +340,7 @@ final class ScopeBarItem {
             #if targetEnvironment(macCatalyst)
             // [mac] The bar button's own title carries no UI Scale: "All Bots" came out smaller than the page under it.
             for state in [UIControl.State.normal, .highlighted] {
-                item.setTitleTextAttributes([.font: HQFont.system(ofSize: 15, weight: .medium)], for: state)
+                item.setTitleTextAttributes([.font: InkBotFont.system(ofSize: 15, weight: .medium)], for: state)
             }
             #endif
             return
@@ -355,13 +355,13 @@ final class ScopeBarItem {
         // [mac] Stress test 2026-10-28 round 9: measured again, the + and magnifier beside it peak at (176,181,187), the
         // look's label 2, and the round 7 grey drew "All Bots" at 148, darker than they are. The Desktop Look's words
         // are label 2 on the Mac too, and the chevron (which came out brighter, 214) takes the same ink.
-        let ink: UIColor = !isEnabled ? HQPalette.label3 : !DeviceWord.isMac || Theme.isDesktop ? HQPalette.label2 : HQPalette.label
+        let ink: UIColor = !isEnabled ? InkBotPalette.label3 : !DeviceWord.isMac || Theme.isDesktop ? InkBotPalette.label2 : InkBotPalette.label
         if compact {
             config.image = item.image
             config.preferredSymbolConfigurationForImage = DeviceWord.isMac ? MacGlyph.bar() : UIImage.SymbolConfiguration(textStyle: .subheadline)
         } else {
             config.attributedTitle = AttributedString(item.title ?? "", attributes: AttributeContainer([
-                .font: HQFont.preferred(.subheadline), .foregroundColor: ink,
+                .font: InkBotFont.preferred(.subheadline), .foregroundColor: ink,
             ]))
             config.image = UIImage(systemName: "chevron.down")
             #if targetEnvironment(macCatalyst)
@@ -460,10 +460,10 @@ struct PageCountView: View {
     var text: String
     var body: some View {
         Text(text)
-            .font(Font.hq(.footnote))
+            .font(Font.inkBot(.footnote))
             .monospacedDigit()
-            .foregroundStyle(Color.hqLabel2)
-            .hqPictureBacking(capsule: true)   // [backdrop-cards]
+            .foregroundStyle(Color.inkBotLabel2)
+            .inkBotPictureBacking(capsule: true)   // [backdrop-cards]
             .frame(maxWidth: .infinity)
             // [ui-sizing 2026-11-09] A quiet line close under the list, not a ~62 pt footer row (owner: no footer rows).
             .padding(.top, dp(8))
@@ -517,13 +517,13 @@ enum ScopeMenu {
 /// label-2, as readable text (UX study #167). [desktoplook2] In the look,
 /// "SCHEDULED · 4" at the desktop's label size, as Bots' "WORK · 2" (UX study #196: a font set on the Text beat the
 /// label's own, so the look drew large tracked capitals).
-/// [design-study step 2] A Jobs header's words: the one section header's (`HQSectionTitle`).
+/// [design-study step 2] A Jobs header's words: the one section header's (`InkBotSectionTitle`).
 struct JobsHeaderWords: View {
     var title: String
     /// Nil: the name alone (folded Completed).
     var count: Int?
 
-    var body: some View { HQSectionTitle(title, count: count, lines: nil) }
+    var body: some View { InkBotSectionTitle(title, count: count, lines: nil) }
 }
 
 // MARK: - [jobs] Blueprints in the Jobs list (docs/spec/3x-jobs.md §6.6)
@@ -535,7 +535,7 @@ struct JobsPlainHeaderView: View {
     var onCard = false
 
     var body: some View {
-        HQSectionHeader(title, count: count, inset: onCard ? 0 : ListGutter.side)   // [design-study step 2]
+        InkBotSectionHeader(title, count: count, inset: onCard ? 0 : ListGutter.side)   // [design-study step 2]
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -619,7 +619,7 @@ nonisolated enum ScheduleIcon: Hashable {
         case .mail, .backup: .blue
         case .evening, .report: .purple
         case .news, .reading: .teal
-        default: .hqTintText
+        default: .inkBotTintText
         }
     }
 }
@@ -629,7 +629,7 @@ struct ScheduleMark: View {
     var size: CGFloat = 44
 
     var body: some View {
-        let side = min(HQFont.scaled(size), size * 1.25)
+        let side = min(InkBotFont.scaled(size), size * 1.25)
         Group {
             switch icon {
             case .brand(let brand):
@@ -676,13 +676,13 @@ struct BlueprintRowView: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: dp(4)) {
             Text(blueprint.displayTitle)
-                .font(Font.hq(.body, weight: .medium))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.body, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.leading)
             if !blueprint.displayDescription.isEmpty {
                 Text(blueprint.displayDescription)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
@@ -696,9 +696,9 @@ struct JobsEmptyNoteView: View {
     var text: String
 
     var body: some View {
-        // [design-study step 2] The one empty state (`HQEmptyStateView`), as a row over the blueprints.
-        HQEmptyStateView(symbol: "clock.arrow.circlepath", title: String(localized: "No Jobs"), text: text, placement: .inline)
-        .hqPictureBacking()   // [backdrop-cards]
+        // [design-study step 2] The one empty state (`InkBotEmptyStateView`), as a row over the blueprints.
+        InkBotEmptyStateView(symbol: "clock.arrow.circlepath", title: String(localized: "No Jobs"), text: text, placement: .inline)
+        .inkBotPictureBacking()   // [backdrop-cards]
         .frame(maxWidth: .infinity)
         .padding(.horizontal, dp(32))
         .padding(.top, dp(40))

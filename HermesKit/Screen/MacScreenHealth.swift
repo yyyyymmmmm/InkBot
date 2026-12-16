@@ -13,7 +13,7 @@ nonisolated struct MacScreen: Equatable, Sendable {
 
     /// Use the installed helper's name in macOS permission prompts, including older gateways.
     static func helperName(_ health: JSONValue?) -> String {
-        health?["plugin"]?.string == "inkbot-screen" ? "InkBot-Screen" : "Hermes HQ Screen"
+        health?["plugin"]?.string == "inkbot-screen" ? "InkBot-Screen" : "InkBot Screen"
     }
 
     /// nil unless the plugin is installed (`installed === true`).
@@ -26,16 +26,11 @@ nonisolated struct MacScreen: Equatable, Sendable {
     }
 }
 
-/// Reads the health route, remembering which name answered. One per account.
+/// Reads the health route. One per account.
 actor MacScreenHealthReader {
-    enum Route: String, Sendable {
-        case current = "/api/plugins/inkbot-screen/health"
-        case hq = "/api/plugins/hermes-hq-screen/health"
-        case legacy = "/api/plugins/dispatch-screen/health"
-    }
+    static let route = "/api/plugins/inkbot-screen/health"
 
     private let rest: any GatewayClient
-    private(set) var remembered: Route?
     private var inFlight: Task<JSONValue?, Error>?
 
     init(rest: any GatewayClient) { self.rest = rest }
@@ -51,19 +46,12 @@ actor MacScreenHealthReader {
     }
 
     private func fetch() async throws -> JSONValue? {
-        let first = remembered ?? .current
-        let order = [first] + [Route.current, .hq, .legacy].filter { $0 != first }
-        for route in order {
-            do {
-                let data = try await ScreenTimeout.run(.seconds(8)) { [rest] in try await rest.rest("GET", route.rawValue, query: [], body: nil) }
-                remembered = route
-                return (try? JSONValue.parse(data)) ?? .null
-            } catch let error as HTTPError where error.status == 404 {
-                continue
-            }
+        do {
+            let data = try await ScreenTimeout.run(.seconds(8)) { [rest] in try await rest.rest("GET", Self.route, query: [], body: nil) }
+            return (try? JSONValue.parse(data)) ?? .null
+        } catch let error as HTTPError where error.status == 404 {
+            return nil
         }
-        remembered = nil
-        return nil
     }
 }
 

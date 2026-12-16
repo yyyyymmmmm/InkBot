@@ -1,5 +1,5 @@
 // [plugin-pages] Opening a plugin's page from Capabilities › Plugins (a plugin's Open button, its Marketplace card's
-// Open <Label>): the page in Hermes HQ (PluginWebPage.swift).
+// Open <Label>): the page in InkBot (PluginWebPage.swift).
 
 import SwiftUI
 import UIKit

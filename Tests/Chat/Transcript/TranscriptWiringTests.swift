@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct TranscriptWiringTests {
     static let ivy = DeliveryMessages.Seat(profile: "ivy", name: "Ivy", head: nil)

@@ -93,7 +93,7 @@ Every call below exists in the gateway as it is installed (`AG/hermes_cli/web_ro
   `GatewayClient.call`. **Hermes answers error 4000 for any param key it does not know**: send exactly the keys
   listed here, nothing more. Profile scope on REST is the query item `profile=<id>` (`V/api/client.ts:49-80`); leave it
   out for the default bot.
-- A read-only gateway (`PagesServices.readOnlyGateway`, or `-HQPagesReadOnly YES` in DEBUG) hides every write control
+- A read-only gateway (`PagesServices.readOnlyGateway`, or `-InkBotPagesReadOnly YES` in DEBUG) hides every write control
   in this spec; pages still read.
 - Offline: a page that has shown data keeps showing it with the link subtitle ("Offline" / "Reconnecting…"); writes
   are disabled while offline and say why in a footer ("You can change this once your gateway is back.").
@@ -143,7 +143,7 @@ per-session `found[key]` guard (`:408-418`) already keep one record per key. The
   skipping silently. In `unique`, when a duplicate key is dropped across pages of the same session, add its count to
   the kept (newest) record.
 - Row (`ArtifactsViewController` file/link rows, kinds `.file` and `.link` only): a trailing secondary label
-  `×N` (footnote, `HQPalette.label2`, monospaced digits), left of the ⋯ button, only when `repeats > 1`. It never
+  `×N` (footnote, `InkBotPalette.label2`, monospaced digits), left of the ⋯ button, only when `repeats > 1`. It never
   truncates the name: name wraps to two lines first.
 - VoiceOver: the row's label ends ", N times".
 - No wire change: the data comes from the same `GET /api/sessions/<id>/messages` pages the index already reads.
@@ -301,7 +301,7 @@ the existing `GET /attachments/<id>`. `POST /__fixture/fail {"method":"POST","pa
 1. Unit: the multipart body is byte-exact (golden file); unsafe names are refused; a 26 MB file is refused before
    upload; 413/400/404 map to the texts above; the body file is always removed.
 2. UI (`testU3_AddAttachment`): task sheet → Add Attachment → Choose File (the test seeds a file in the app's
-   Documents through `-HQPagesSeedFile`) → row reads "Adding…" → the file appears in the list → tapping it opens
+   Documents through `-InkBotPagesSeedFile`) → row reads "Adding…" → the file appears in the list → tapping it opens
    Quick Look. The fixture's state shows exactly one POST with a `file` part and no other field.
 3. Uploading the same name twice lists `brief.pdf` and `brief (1).pdf`.
 4. Read-only gateway: no Add Attachment row.
@@ -417,7 +417,7 @@ bundle, Hermes first, then by name.
 
 **Design (D-M8).**
 - The list is **generated**, so it cannot fall behind: `scripts/licenses.py` reads
-  `HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` (every resolved Swift package,
+  `InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` (every resolved Swift package,
   direct and transitive: today swift-markdown and swift-cmark) plus `App/Resources/Licenses/extra.json` (things that
   ship another way) and writes `App/Resources/Licenses/licenses.json`:
   `[{"name","version","license","text"}]`, Hermes first, then by name, `text` = the package's own LICENSE / COPYING /
@@ -980,7 +980,7 @@ and memories for your work, they appear here." More's row is "Star Map" (`S/ui-n
   category names as labels at each cluster's centre. One-finger pan, pinch zoom (0.5×–4×), double-tap zoom to a
   cluster; labels of stars appear above 1.6×. Tapping a star (44 pt hit target at any zoom, nearest wins) opens its
   sheet. Reduce Motion: no fly-in. The canvas draws only what is in view; target 60 fps with 2,000 nodes on the
-  simulator's iPhone 17 Pro (`-HQStarMapProbe` prints frame times, as `ChatPerfProbe` does).
+  simulator's iPhone 17 Pro (`-InkBotStarMapProbe` prints frame times, as `ChatPerfProbe` does).
 - **List**: sections by category ("Category · N"), rows "label" with "Used N times" / "Not used yet" and a pin mark;
   then a **Memory** section with the `memory` cards (title, body folded at 4 lines with Show More). This is also the
   VoiceOver path: with VoiceOver on, the page opens on List, and the Map exposes one element per cluster ("Coding,
@@ -1091,7 +1091,7 @@ python3 scripts/fixtures/settings-gateway.py --port 10051 --hermes-cookies --cre
 ```
 
 `scripts/e2e-morepages.sh <UDID>` (a copy of `scripts/e2e-pages.sh` with these ports; it refuses a busy port, never
-prints credentials, stops every fixture it started) runs `-only-testing:HermesHQNativeUITests/MorePagesTests`
+prints credentials, stops every fixture it started) runs `-only-testing:InkBotUITests/MorePagesTests`
 (`HQN_MOREPAGES_ONLY="testU3_AddAttachment,…"` narrows it). Simulators: `HQN-m9-morepages` for builders,
 `HQN-m9-morepages-s` for the stress tester, created with
 `xcrun simctl create "HQN-m9-morepages" "iPhone 17 Pro" com.apple.CoreSimulator.SimRuntime.iOS-27-0`; never the
@@ -1251,7 +1251,7 @@ by the shortcut, with tiles. It replaced Favorites (§24) on 2026-11-22. The int
 | Q4 | Set Up: the action's own details first (bot; project, message and Send It for New Chat; message and Open the Chat for Send a Message; bot or none for Add Task; job for Run Job), then Look (Name, an icon grid, nine colours) under a live preview of the tile; Add (or Save when editing), ⌘S, and Cancel, which asks before throwing away changes. The name follows the bot or job until it is typed over. | `QuickActionSetup.swift` (`QuickActionDraft`, `QuickActionSetupHost`, `QuickActionSetupView`) |
 | Q5 | Routes are the Shortcuts twins (3x-intents I17–I21): New Chat → `NewChatRouter.open`; Talk → `NewChatRouter.talk`; Voice Memo → `RecordVoiceNoteIntent.queue`; Open a Chat → `OpenBotChatIntent.open`; Send a Message → `NewChatRouter.send` (Open the Chat on) or `AskBotIntent.send` (off); Add Task → `TasksHub.newTask`; Run Job → `RunJobIntent.run(wait: false)`; a page → its tab, or More's stack; Search Chats → the Sessions search. Nothing new is sent to the gateway. | `HermesKit/Intents/QuickTiles.swift` (`QuickTileRoute.make`), `QuickActionsRouter.run` |
 | Q6 | A tile that opens something closes the sheet and goes; a background tile (Run Job, Send a Message with Open the Chat off) keeps the page and says "✓ Running …" / "✓ Sent to …" for four seconds (or the error's own words), spoken to VoiceOver too. | `QuickActionsRouter.run`, `QuickActionsViewController.say` |
-| Q7 | A tile whose bot, job or page this gateway lacks, or a kind this build doesn't know, is drawn at 40 % and a tap says why in one sentence ("Juno isn’t on this gateway.", "Choose a job for this action in Edit.", "This action needs a newer version of Hermes HQ."); the page stays. It is never removed by itself. | `QuickTileRules.missing`, `QuickActionsViewController.collectionView(_:didSelectItemAt:)` |
+| Q7 | A tile whose bot, job or page this gateway lacks, or a kind this build doesn't know, is drawn at 40 % and a tap says why in one sentence ("Juno isn’t on this gateway.", "Choose a job for this action in Edit.", "This action needs a newer version of InkBot."); the page stays. It is never removed by itself. | `QuickTileRules.missing`, `QuickActionsViewController.collectionView(_:didSelectItemAt:)` |
 | Q8 | The list is this device's (`hqn.quickActions`): versioned JSON; a tile this build cannot read is kept as written and stays in its place; a list it cannot read at all is copied to `hqn.quickActions.unreadable` and never written over; a newer version number is kept. | `QuickTileStore` |
 | Q9 | The starter set is offered once, for the roster's first bot: Voice Memo, Talk, New Chat (Wide), Add Task, Search Chats. A list the person emptied stays empty: "No Quick Actions", one line, and an Add Action button. | `QuickTileStore.listToShow`, `.starter`, `QuickActionsViewController.loadList` |
 | Q10 | Entry points: the App Shortcut and `OpenQuickActionsIntent` (Siri, Spotlight, the Action Button, the Shortcuts app); `<scheme>://quick-actions`; the Home Screen menu's first item (no Control Center control: see 3x-intents I22); More › Quick Actions, first in the Settings group (not on the Mac); a tab of its own (`TabChoice.pageIDs`, last, leaving More); More search ("quick actions", "shortcuts", "launcher", "favorites"); the Mac Dock menu and ⌘⇧K on the Mac and iPad. A cold launch from any of them shows the page without the last chat restored under it. | `HomeWidgetsKit/OpenQuickActionsIntent.swift`, `AppDelegate.open(url:)`, `QuickActions.plan`, `PagesTabs.moreSections`, `TabOrder.swift`, `MoreSearch.pageKeywords`, `MacDockMenu`, `KeyCommands.quickActions` |

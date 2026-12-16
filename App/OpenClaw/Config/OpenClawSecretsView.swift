@@ -486,14 +486,14 @@ struct OpenClawSecretsView: View {
         return HStack(alignment: .center, spacing: dp(6)) {
             OCLabel(String(localized: "Secrets"))
             Text(count.formatted())
-                .font(Font.hq(.caption2, weight: .semibold))
+                .font(Font.inkBot(.caption2, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
                 .padding(.horizontal, dp(6))
                 .padding(.vertical, dp(1))
                 .background(OCColor.inset, in: Capsule())
                 .overlay {
-                    if OCLook.on { Capsule().strokeBorder(OCColor.edge, lineWidth: HQShape.hairline) }
+                    if OCLook.on { Capsule().strokeBorder(OCColor.edge, lineWidth: InkBotShape.hairline) }
                 }
                 .accessibilityHidden(true)
         }
@@ -536,7 +536,7 @@ struct OpenClawSecretsView: View {
             OCCard {
                 VStack(spacing: dp(8)) {
                     ProgressView()
-                    Text("Loading secrets…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("Loading secrets…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, dp(32))
@@ -611,23 +611,23 @@ struct OpenClawSecretsView: View {
     private func accessChip(_ entry: Entry, name: String) -> some View {
         let look = OCLook.on
         let warn = entry.kind == "env"
-        let ink = warn ? OCTone.warn.color : Color.hqLabel
+        let ink = warn ? OCTone.warn.color : Color.inkBotLabel
         return HStack(spacing: dp(6)) {
             Image(systemName: OpenClawSecretsModel.accessSymbol(entry.kind)).accessibilityHidden(true)
             Text(name).lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             Image(systemName: look ? "chevron.down" : "chevron.up.chevron.down")
-                .font(Font.hq(.caption2, weight: .semibold))
-                .foregroundStyle(warn ? ink.opacity(0.68) : Color.hqLabel3)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(warn ? ink.opacity(0.68) : Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
-        .font(Font.hq(.caption))
+        .font(Font.inkBot(.caption))
         .foregroundStyle(ink)
         .padding(.horizontal, dp(10))
         .padding(.vertical, dp(4))
         .background(warn ? OCTone.warn.color.opacity(look ? 0.08 : 0.14) : (look ? Color.clear : OCColor.inset), in: Capsule())
         .overlay {
             if look {
-                Capsule().strokeBorder(warn ? OCTone.warn.color.opacity(0.32) : OCColor.strongEdge, lineWidth: HQShape.hairline)
+                Capsule().strokeBorder(warn ? OCTone.warn.color.opacity(0.32) : OCColor.strongEdge, lineWidth: InkBotShape.hairline)
             }
         }
         .contentShape(Capsule())
@@ -644,8 +644,8 @@ struct OpenClawSecretsView: View {
             rowActions(entry)
         } label: {
             Image(systemName: "ellipsis")
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(width: dp(44), height: dp(36))
                 .contentShape(Rectangle())
         }
@@ -665,7 +665,7 @@ struct OpenClawSecretsView: View {
             HStack(alignment: .center, spacing: dp(8)) {
                 Text(entry.name)
                     .font(OCLook.mono.weight(.semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -673,7 +673,7 @@ struct OpenClawSecretsView: View {
             }
             let value = Text(Self.valueText(entry))
                 .font(OCLook.mono)
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 .truncationMode(.tail)
             ViewThatFits(in: .horizontal) {
@@ -703,12 +703,12 @@ struct OpenClawSecretsView: View {
         let hasHosts = entry.kind == "secret" && !entry.allowedHosts.isEmpty
         let updated = Self.updatedText(entry)
         var hosts = AttributedString(Self.hostsText(entry))
-        if hasHosts && OCLook.on { hosts.font = Font.hqSystem(.caption, design: .monospaced) }
+        if hasHosts && OCLook.on { hosts.font = Font.inkBotSystem(.caption, design: .monospaced) }
         var line = hasHosts ? AttributedString(String(localized: "Hosts: ")) + hosts : AttributedString()
         if !updated.isEmpty { line += AttributedString((hasHosts ? " · " : "") + updated) }
         return Text(line)
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotLabel2)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -739,7 +739,7 @@ struct OpenClawSecretsView: View {
             } label: {
                 Text(entry.name)
                     .font(OCLook.mono)
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -753,19 +753,19 @@ struct OpenClawSecretsView: View {
             accessMenu(entry)
             Text(Self.valueText(entry))
                 .font(OCLook.mono)
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .contextMenu { rowActions(entry) }
             Text(Self.hostsText(entry))
-                .font(entry.kind == "secret" && !entry.allowedHosts.isEmpty ? OCLook.mono : Font.hq(.subheadline))
-                .foregroundStyle(entry.kind == "secret" && !entry.allowedHosts.isEmpty ? Color.hqLabel : Color.hqLabel2)
+                .font(entry.kind == "secret" && !entry.allowedHosts.isEmpty ? OCLook.mono : Font.inkBot(.subheadline))
+                .foregroundStyle(entry.kind == "secret" && !entry.allowedHosts.isEmpty ? Color.inkBotLabel : Color.inkBotLabel2)
                 .lineLimit(2)
                 .contextMenu { rowActions(entry) }
             Text(Self.updatedText(entry))
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 .contextMenu { rowActions(entry) }
             actionsMenu(entry)
@@ -789,11 +789,11 @@ private struct OpenClawSecretAccessNote: View {
         OCCard(spacing: 6) {
             HStack(spacing: dp(8)) {
                 Image(systemName: OpenClawSecretsModel.accessSymbol(kind))
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityHidden(true)
                 Text(OpenClawSecretsModel.accessName(kind))
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 if kind == "env" { OCChip(String(localized: "High risk"), tone: .warn) }
             }
             OCHint(kind == "secret" ? OpenClawSecretsModel.protectedHint : OpenClawSecretsModel.readableHint)
@@ -870,7 +870,7 @@ struct OpenClawSecretEditorSheet: View {
 
     private var accessModes: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
-            Text("Access mode").font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel)
+            Text("Access mode").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel)
             modeCard("secret", hint: String(localized: "Hidden after save and inert unless referenced by a SecretRef or used through destination-bound Gateway egress. Never directly readable."))
             modeCard("env", hint: String(localized: "Visible to admins and plaintext to Gateway-hosted agent commands. Applies from the next run."))
         }
@@ -885,14 +885,14 @@ struct OpenClawSecretEditorSheet: View {
         } label: {
             HStack(alignment: .top, spacing: dp(10)) {
                 Image(systemName: chosen ? "largecircle.fill.circle" : "circle")
-                    .font(Font.hq(.body))
-                    .foregroundStyle(chosen ? OCColor.accentText : Color.hqLabel3)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(chosen ? OCColor.accentText : Color.inkBotLabel3)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(4)) {
                     HStack(spacing: dp(8)) {
                         Text(OpenClawSecretsModel.accessName(kind))
-                            .font(Font.hq(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                         if kind == "env" { OCChip(String(localized: "High risk"), tone: .warn) }
                     }
                     OCHint(hint)
@@ -917,7 +917,7 @@ struct OpenClawSecretEditorSheet: View {
                 HStack(spacing: dp(8)) {
                     Text(locked).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "lock").foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
+                    Image(systemName: "lock").foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
                 }
                 .ocField(mono: true)
                 .accessibilityElement(children: .combine)
@@ -956,7 +956,7 @@ struct OpenClawSecretEditorSheet: View {
                     Button {
                         revealValue.toggle()
                     } label: {
-                        Image(systemName: revealValue ? "eye.slash" : "eye").foregroundStyle(Color.hqLabel2)
+                        Image(systemName: revealValue ? "eye.slash" : "eye").foregroundStyle(Color.inkBotLabel2)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(revealValue ? "Hide value" : "Show value")
@@ -975,7 +975,7 @@ struct OpenClawSecretEditorSheet: View {
         ) {
             TextEditor(text: $model.draftAllowedHosts)
                 .font(OCLook.mono)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .scrollContentBackground(.hidden)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
@@ -1059,7 +1059,7 @@ struct OpenClawSecretsBulkSheet: View {
             OCFieldGroup(String(localized: "Paste .env lines"), hint: String(localized: "Reads # comments, export KEY=VALUE and quoted values.")) {
                 TextEditor(text: $model.bulkEnvText)
                     .font(OCLook.mono)
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .scrollContentBackground(.hidden)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -1072,8 +1072,8 @@ struct OpenClawSecretsBulkSheet: View {
             }
             Toggle(isOn: $model.bulkAutoProtect) {
                 Text("Protect credential-like names automatically")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
             }
             .ocSwitch()
             OCHint(String(localized: "Names that look like keys, tokens or passwords are saved as Protected secret. You can change each one in the list."))
@@ -1086,8 +1086,8 @@ struct OpenClawSecretsBulkSheet: View {
         return VStack(alignment: .leading, spacing: dp(10)) {
             HStack(alignment: .center, spacing: dp(8)) {
                 Text(entries.count == 1 ? "1 entry" : "\(entries.count) entries")
-                    .font(Font.hq(.footnote, weight: .medium))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: 0)
                 if protected > 0 {
                     OCChip(protected == 1 ? "1 protected secret detected" : "\(protected) protected secrets detected", tone: .ok)
@@ -1113,7 +1113,7 @@ struct OpenClawSecretsBulkSheet: View {
         HStack(alignment: .center, spacing: dp(8)) {
             Text(item.name)
                 .font(OCLook.mono)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)

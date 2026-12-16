@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare NousResearch/hermes-agent releases against Hermes HQ (Swift + Windows).
+"""Compare NousResearch/hermes-agent releases against InkBot (Swift + Windows).
 
 Checks OpenRPC methods, WebSocket event maps, FastAPI REST routes, and client-facing
 commits between two upstream tags (default: last audited tag in
@@ -503,7 +503,7 @@ def format_markdown(report: AuditReport) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Audit Hermes Agent upstream releases against Hermes HQ.")
+    parser = argparse.ArgumentParser(description="Audit Hermes Agent upstream releases against InkBot.")
     parser.add_argument("--repo", type=Path, help="Path to a local/bare NousResearch/hermes-agent git repository.")
     parser.add_argument("--fetch", action="store_true", help="Clone or refresh the blobless bare upstream cache.")
     parser.add_argument("--from", dest="from_tag", help="Baseline upstream tag (defaults to docs/hermes-upstream-parity.md).")

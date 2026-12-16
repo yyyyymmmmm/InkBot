@@ -242,7 +242,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             self.view.setNeedsLayout()
             self.view.layoutIfNeeded()
         }
-        if HQMotion.reduced { place() }
+        if InkBotMotion.reduced { place() }
         else {
             UIView.animate(withDuration: 0.19, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction],
                            animations: place)
@@ -454,7 +454,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
     /// The chat is on an OpenClaw gateway.
     private var isOpenClawChat: Bool { (session as? LiveChatSession)?.client.account.isOpenClaw == true }
-    /// [openclaw-look] Owner's Main chat mockup (chat.html, "Kept from HQ"): "The top of the chat fades softly under
+    /// [openclaw-look] Owner's Main chat mockup (chat.html, "Kept from InkBot"): "The top of the chat fades softly under
     /// the bar. No hard band." In the OpenClaw Look the iPhone's chat top is the iOS look's soft edge (`edgeStandIn`
     /// kept, the system's edge off), not the Desktop Look's frosted band cut off on a hairline; its buttons stand on
     /// discs (`applyChatLook`). Every other chat in the Desktop Look keeps the hard band; the Mac is untouched.
@@ -480,11 +480,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// A still (non-scrolling) scroll view holding the inverted table. The bar's scroll edge effect needs a
     /// scroll view whose top is the screen's top; the flipped table's own top is the screen's bottom.
     private let edgeHost = UIScrollView()
-    /// [portal] The stage under the message box on the iPhone and iPad (`PortalDockBand`); hidden in every other state.
-    private let portalDock = PortalDockBand()
-    private var portalDockTop: NSLayoutConstraint?
-    /// [portal] Extra visual-bottom inset anchoring short Portal chats to the top of the stage (`PortalTranscript.topAnchorSlack`).
-    private var portalTopSlack: CGFloat = 0
     /// [status-bar-top] Takes the status bar's tap (the flipped table can't) and goes to the oldest message loaded.
     private let topCatcher = StatusBarTopCatcher()
     /// [status-bar-top] A tap's climb to the top: the old end's rows come into the table only as the reader nears them,
@@ -1014,7 +1009,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         var messages = session.messages
         ensureMessageFeatures(for: messages)
         #if DEBUG
-        messages = HostileContent.lengthen(messages)   // [Mac glass 2026-11-17] -HQDebugHostile: long own messages
+        messages = HostileContent.lengthen(messages)   // [Mac glass 2026-11-17] -InkBotDebugHostile: long own messages
         #endif
         if !(session is ChatRoomSurface) {
             let roster = DeliveryRoster.seats
@@ -1082,8 +1077,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         input.media = (session as? ChatAttachmentSending)?.mediaSnapshot ?? .empty             // [attachments]
         input.openClaw = (session as? LiveChatSession)?.client.account.isOpenClaw == true      // [openclaw-chat] work line counts
         #if DEBUG
-        if let demo = ChatDemo.pageContext { input.media.context = demo }   // -HQDemoPage: page cards read this Mac's disk
-        input.media.attachments.merge(ChatDemo.photoAttachments) { mine, _ in mine }   // -HQDemoPhotos: your photos
+        if let demo = ChatDemo.pageContext { input.media.context = demo }   // -InkBotDemoPage: page cards read this Mac's disk
+        input.media.attachments.merge(ChatDemo.photoAttachments) { mine, _ in mine }   // -InkBotDemoPhotos: your photos
         #endif
         input.ownFace = ChatSender(key: session.profile, name: input.speakerName, head: session.head,
                                    profile: session.profile, colorHex: nil)
@@ -1307,7 +1302,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                     let reflowed = place.map { p in valid.contains { $0.0 == p.index } } ?? false
                     if changedHeight || reflowed {
                         if place.map(self.restore) != true && changedHeight { self.restore(anchor) }
-                        if ThemeTable.portalDesktop || self.portalTopSlack > 0 { self.updateInsets() }
                         self.landOnReplyIfAsked()
                     }
                 }
@@ -1337,11 +1331,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         claimLandsNext()   // [notify] the chat a tapped alert named
         applyChatColour()   // [bot-colour] before the first row is drawn
         watchChatColour()
-        view.backgroundColor = HQPalette.panePage
+        view.backgroundColor = InkBotPalette.panePage
         backdrop.frame = view.bounds
         backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.insertSubview(backdrop, at: 0)
-        PortalGrainView.install(.stage, in: view, above: backdrop)   // [portal] the desktop stage's grain, under the messages
         if !DeviceWord.isMac {
             // [status-bar-top] Under everything (the backdrop covers it, so it never takes a touch), along the top.
             topCatcher.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: 1)
@@ -1523,19 +1516,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         sendHasAttachments = { [weak self] in self?.attachments?.hasAttachments == true }       // MENUS × [attachments]
         // On iPhone and iPad the composer owns the system scroll edge.
         if !DeviceWord.isMac {
-            // [portal] Under the desktop's card the stage takes that edge's place (`PortalDockBand`), from a fade
-            // above the box to the screen's foot.
-            portalDock.translatesAutoresizingMaskIntoConstraints = false
-            portalDock.isHidden = !ComposerView.portalCard
-            view.insertSubview(portalDock, aboveSubview: edgeHost)
-            let dockTop = portalDock.topAnchor.constraint(equalTo: composer.topAnchor, constant: -(PortalDockBand.fade + PortalDockBand.boxRise))
-            portalDockTop = dockTop
-            NSLayoutConstraint.activate([
-                portalDock.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                portalDock.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-                dockTop,
-                portalDock.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            ])
             let composerEdge = UIScrollEdgeElementContainerInteraction()
             composerEdge.scrollView = edgeHost
             composerEdge.edge = .bottom
@@ -1587,8 +1567,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         queueCard.onResize = { [weak self] in
             guard let self else { return }
             let apply = { self.view.layoutIfNeeded() }
-            if self.view.window != nil && !HQMotion.reduced {
-                UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: apply) { _ in self.updateInsets() }   // motion-ok: off under Reduce Motion
+            if self.view.window != nil && !InkBotMotion.reduced {
+                UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: apply) { _ in self.updateInsets() }   // motion-ok: off under Reduce Motion
             } else {
                 apply(); self.updateInsets()
             }
@@ -1622,8 +1602,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                     self.activity.shelf.layoutIfNeeded()
                 }
             }
-            if animated && self.view.window != nil && !HQMotion.reduced {
-                UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction], animations: apply)
+            if animated && self.view.window != nil && !InkBotMotion.reduced {
+                UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction], animations: apply)
             } else {
                 apply()
             }
@@ -1825,7 +1805,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             }
         }
         // [a11y] Bold Text flipped while the chat is open: the drawn text is re-measured with the other weights.
-        a11yToken = NotificationCenter.default.addObserver(forName: HQAccessibility.didChange, object: nil, queue: .main) { [weak self] _ in
+        a11yToken = NotificationCenter.default.addObserver(forName: InkBotAccessibility.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 // Either the app's own step (the DEBUG switch, or a system that leaves drawn text alone) or the
@@ -2030,7 +2010,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         #endif
         let wasSkeleton = placeholder.mode == .loading && !placeholder.isHidden
-        let fade = animated && view.window != nil && !HQMotion.reduced && UIView.areAnimationsEnabled
+        let fade = animated && view.window != nil && !InkBotMotion.reduced && UIView.areAnimationsEnabled
         if let mode {
             placeholderHiding = false
             let wasShowing = !placeholder.isHidden && placeholder.mode != nil
@@ -2041,7 +2021,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                 placeholder.alpha = fade ? 0 : 1
                 placeholder.isHidden = false
                 updatePlaceholderFrame()   // [perf] its frame isn't kept while hidden
-                if fade { UIView.animate(withDuration: HQMotion.fade) { self.placeholder.alpha = 1 } }   // motion-ok: opacity only
+                if fade { UIView.animate(withDuration: InkBotMotion.fade) { self.placeholder.alpha = 1 } }   // motion-ok: opacity only
             } else {
                 placeholder.alpha = 1
             }
@@ -2053,7 +2033,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             placeholderHiding = true
             // Not from the current state: the rows' 0 → 1 must start at 0 (the presentation layer still says 1).
             tableView.alpha = 0
-            UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.allowUserInteraction, .curveEaseOut]) {   // motion-ok: opacity only
+            UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.allowUserInteraction, .curveEaseOut]) {   // motion-ok: opacity only
                 self.placeholder.alpha = 0
                 self.tableView.alpha = 1
             } completion: { _ in
@@ -2083,7 +2063,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                 #endif
             }
         }
-        guard animated, view.window != nil, !HQMotion.reduced, UIView.areAnimationsEnabled else { return placeStartLift() }
+        guard animated, view.window != nil, !InkBotMotion.reduced, UIView.areAnimationsEnabled else { return placeStartLift() }
         view.layoutIfNeeded()
         UIView.animate(withDuration: 0.34, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: the box settles to its place once
             self.placeStartLift()
@@ -2097,12 +2077,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         guard let composerRest else { return }
         let room = view.bounds.height
         // The face, the name and the box read as one group a little above the pane's middle.
-        var down = startLifted && room > 480 ? max(ChatMetrics.composerBottomDown, (room * 0.52).rounded() - dp(84)) : ChatMetrics.composerBottomDown
-        if startLifted, room > 480, PortalComposer.drawsCard(ThemeTable.current.state) {
-            // [portal] The desktop centres its card 15 px above the stage's middle (app/chat/stage.css:61-66).
-            let rise = ChatMetrics.portalPoints(PortalComposer.landingRise - PortalComposer.cardHeight / 2)
-            down = max(ChatMetrics.composerBottomDown, (room / 2).rounded() + rise + composer.boxRise)
-        }
+        let down = startLifted && room > 480 ? max(ChatMetrics.composerBottomDown, (room * 0.52).rounded() - dp(84)) : ChatMetrics.composerBottomDown
         if composerRest.constant != -down { composerRest.constant = -down }
     }
 
@@ -2370,7 +2345,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             UIView.performWithoutAnimation { self.view.layoutIfNeeded() }
         case .expandToggle:
             stopComposerExpandAnimation(finish: false)
-            if HQMotion.reduced {
+            if InkBotMotion.reduced {
                 UIView.performWithoutAnimation { self.view.layoutIfNeeded() }
                 composer.finishHeightAnimation()
                 return
@@ -2395,15 +2370,15 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             animator.startAnimation()
         case .line:
             // [a11y] The composer growing a line moves the transcript: at once under Reduce Motion.
-            HQMotion.animate(HQMotion.fade, changes: { self.view.layoutIfNeeded() })
+            InkBotMotion.animate(InkBotMotion.fade, changes: { self.view.layoutIfNeeded() })
         }
     }
 
     private func startComposerMaskLink() {
         guard composerMaskLink == nil else { return }
-        let proxy = HQDisplayLinkProxy(owner: self) { vc, link in vc.composerMaskStep(link) }
-        let link = CADisplayLink(target: proxy, selector: #selector(HQDisplayLinkProxy.tick(_:)))   // motion-ok: only started when !HQMotion.reduced
-        link.preferredFrameRateRange = HQMotion.interactiveFrameRate
+        let proxy = InkBotDisplayLinkProxy(owner: self) { vc, link in vc.composerMaskStep(link) }
+        let link = CADisplayLink(target: proxy, selector: #selector(InkBotDisplayLinkProxy.tick(_:)))   // motion-ok: only started when !InkBotMotion.reduced
+        link.preferredFrameRateRange = InkBotMotion.interactiveFrameRate
         link.add(to: .main, forMode: .common)
         composerMaskLink = link
     }
@@ -2487,7 +2462,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         // pinned to the window's light or dark as well, so nothing else can redraw them for what lies under them.
         for item in pinned where item.overrideUserInterfaceStyle != style { item.overrideUserInterfaceStyle = style }
         if let bar = navigationController?.navigationBar, navigationController?.topViewController === self {
-            bar.hqPinOwnStyle()
+            bar.inkBotPinOwnStyle()
         }
         // These follow the chat's own view (the window's style, or a style the chat page itself was given on purpose).
         let own = view.traitCollection.userInterfaceStyle
@@ -2566,15 +2541,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         // [m9/ipad] Rows are laid out for the readable column (the pane's width up to 760 pt), centred in the pane.
         let column = ReadableColumn.fit(pane: tableView.bounds.width)
         // [start-page] In the middle of the pane the box is a narrower one (at most 680 pt), as a search field is.
-        var boxMargin = startLifted
+        let boxMargin = startLifted
             ? max(column.margin, ((tableView.bounds.width - 680) / 2).rounded() - ChatMetrics.composerSideDown) : column.margin
-        if DeviceWord.isMac, PortalComposer.drawsCard(ThemeTable.current.state) {
-            // [portal] The desktop's card: its conversation column (960) inside a 16 pt gutter, and its landing
-            // column (640) on the start page (`PortalComposer.cardWidth`). The box reaches `boxOutset` past the row.
-            let pane = tableView.bounds.width, screen = ChatMetrics.portalScreen
-            let card = PortalComposer.cardWidth(pane: pane * screen, landing: startLifted) / screen
-            boxMargin = max(0, ((pane - card) / 2).rounded() + composer.boxOutset - ChatMetrics.composerSideDown)
-        }
         if composer.columnMargin != boxMargin {
             composer.columnMargin = boxMargin
             // The composer and the cards on its edges (the Talk tip, the docks) take the new column in this same pass:
@@ -2686,7 +2654,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     override func viewWillDisappear(_ animated: Bool) {
         #if targetEnvironment(macCatalyst)
         // [Mac AAA 2026-11-17] Keep the navigation bar pinned cleanly to its holder's appearance.
-        navigationController?.navigationBar.hqPinOwnStyle()
+        navigationController?.navigationBar.inkBotPinOwnStyle()
         #endif
         super.viewWillDisappear(animated)
         TalkAwayPill.setHorizontalOffset(0, animated: false)
@@ -2733,16 +2701,16 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             // leaves the chat's bar as it was.
             coordinator.notifyWhenInteractionChanges { context in
                 guard !context.isCancelled else { return }
-                HQMotion.animate(HQMotion.quick, changes: { bar.forEach { $0.alpha = 0 } })
+                InkBotMotion.animate(InkBotMotion.quick, changes: { bar.forEach { $0.alpha = 0 } })
             }
             coordinator.animate(alongsideTransition: nil, completion: { _ in restore() })
         } else {
             // A pop by the Back button (or under the Desktop Look's own bar): the tab bar shows from the start, so the
             // chat's bar goes on the clock. A cancelled swipe drops the tab bar at its end: the chat's bar comes back
             // after it.
-            HQMotion.animate(HQMotion.quick, changes: { bar.forEach { $0.alpha = 0 } })
+            InkBotMotion.animate(InkBotMotion.quick, changes: { bar.forEach { $0.alpha = 0 } })
             coordinator.animate(alongsideTransition: nil, completion: { context in
-                if context.isCancelled { HQMotion.animate(HQMotion.fade, changes: restore) } else { restore() }
+                if context.isCancelled { InkBotMotion.animate(InkBotMotion.fade, changes: restore) } else { restore() }
             })
         }
     }
@@ -3082,7 +3050,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
     #if targetEnvironment(macCatalyst)
     /// [mac-polish-1209] The chat header's glyph ink on the Mac, both looks: the theme's secondary label.
-    static var headerInk: UIColor { HQPalette.label2 }
+    static var headerInk: UIColor { InkBotPalette.label2 }
     #endif
     /// The UI Scale the bar's buttons were made at (`themeWatch` makes them again when it changes).
     private var barButtonsChrome: CGFloat = 1
@@ -3539,7 +3507,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// (owner 2026-12-08). A Hermes gateway's chat keeps its card in the chat.
     var docksLiveApprovals: Bool {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugDockApprovals") { return true }   // the demo chat, for a look at the card
+        if UserDefaults.standard.bool(forKey: "InkBotDebugDockApprovals") { return true }   // the demo chat, for a look at the card
         #endif
         return (session as? LiveChatSession)?.client.account.isOpenClaw == true
     }
@@ -3563,7 +3531,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let changed = approvalCard.update(row)
         let show = approvalCard.hasContent
         guard changed || show == approvalCard.isHidden else { return }
-        let animate = view.window != nil && !HQMotion.reduced && UIView.areAnimationsEnabled
+        let animate = view.window != nil && !InkBotMotion.reduced && UIView.areAnimationsEnabled
         let wasShown = !approvalCollapsed.isActive
         if show && approvalCard.isHidden { approvalCard.alpha = 0; approvalCard.isHidden = false }
         approvalCollapsed.isActive = !show
@@ -3584,7 +3552,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             self.updateInsets()
         }
         if animate {
-            UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: `animate` is false under Reduce Motion
+            UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: `animate` is false under Reduce Motion
         } else {
             changes(); done(true)
         }
@@ -3629,7 +3597,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let visible = DeviceWord.isMac || progressIsHeld ? nil : store?.shownCard
         guard progressCard.update(visible) else { return }
         let show = visible != nil
-        let animate = view.window != nil && !HQMotion.reduced && UIView.areAnimationsEnabled
+        let animate = view.window != nil && !InkBotMotion.reduced && UIView.areAnimationsEnabled
         if show && progressCard.isHidden { progressCard.alpha = 0; progressCard.isHidden = false }
         progressCollapsed.isActive = !show
         syncDockGaps()
@@ -3647,7 +3615,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             self.updateInsets()
         }
         if animate {
-            UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: `animate` is false under Reduce Motion
+            UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: `animate` is false under Reduce Motion
         } else {
             changes(); done(true)
         }
@@ -3662,7 +3630,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let changed = queueCard.update(local, parked: queue.isQueueParked, running: queue.isReplyRunning, sending: sending,
                                        editing: queue.queueEditingId, server: server, serverHeld: queue.serverQueueHeld)
         guard changed || show == queueCard.isHidden else { return }
-        let animate = view.window != nil && !HQMotion.reduced && UIView.areAnimationsEnabled
+        let animate = view.window != nil && !InkBotMotion.reduced && UIView.areAnimationsEnabled
         if show && queueCard.isHidden { queueCard.alpha = 0; queueCard.isHidden = false }
         queueCollapsed.isActive = !show
         syncDockGaps()   // [questions] the queue card sits 8 pt above the dock too (Q13)
@@ -3678,7 +3646,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         // reply starts, then a send) was hidden again by this completion, its card gone with a message waiting.
         let done: (Bool) -> Void = { _ in if !show, self.queueCollapsed.isActive { self.queueCard.isHidden = true; self.updateInsets() } }
         if animate {
-            UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: `animate` is false under Reduce Motion
+            UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: `animate` is false under Reduce Motion
         } else {
             changes(); done(true)
         }
@@ -3712,12 +3680,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// on the Mac the chat's is frosted too, mac-audit #5)
     /// and the jump is a flat round button (the glass circle off the look, same place).
     #if targetEnvironment(macCatalyst)
-    /// The Desktop Look's chat bar on the Mac: the look's frost, [portal] and in Portal the stage's own fill down to a
-    /// hairline, not the look's lighter band (`DesktopFrost.portalChatBar`).
+    /// The Desktop Look's chat bar on the Mac: the look's frost.
     private func macDesktopBar() -> UINavigationBarAppearance {
-        let bar = ThemeChrome.solidBar(frosted: true)
-        if ThemeTable.portalDesktop { DesktopFrost.portalChatBar(bar) }
-        return bar
+        ThemeChrome.solidBar(frosted: true)
     }
     #endif
 
@@ -3780,7 +3745,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         navigationItem.scrollEdgeAppearance = clear
         navigationItem.compactAppearance = clear
         navigationItem.compactScrollEdgeAppearance = clear
-        updatePortalDockFade()
         if viewIfLoaded?.window != nil { updateInsets() }
     }
 
@@ -3815,7 +3779,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     private func updateMobileTopEdgeLook() {
-        portalDock.isHidden = !ComposerView.portalCard || inkHeader != nil
         updateBottomEdge()
         // The chat uses an inverted table. Its upright scroll host draws both
         // native edges, so the avatar and input need no page-coloured backdrop.
@@ -3881,12 +3844,11 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         #endif
         let under = tableView.contentOffset.y - minOffset - ChatMetrics.composerContentGap > 0.5
         // The Mac field floats over the rows and supplies its own surface.
-        // [portal] Nor under the desktop's card, which stands on the stage itself (`portalDock`).
-        let hide = (following && glideLink == nil) || !under || DeviceWord.isMac || (ComposerView.portalCard && inkHeader == nil)
+        let hide = (following && glideLink == nil) || !under || DeviceWord.isMac
         guard edgeHost.bottomEdgeEffect.isHidden != hide else { return }
         if Self.traceScroll { print("[Scroll] bottom edge \(hide ? "hidden" : "shown")") }
-        if view.window != nil && !HQMotion.reduced && UIView.areAnimationsEnabled {
-            UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+        if view.window != nil && !InkBotMotion.reduced && UIView.areAnimationsEnabled {
+            UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
                 self.edgeHost.bottomEdgeEffect.isHidden = hide
             }
         } else {
@@ -3926,11 +3888,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let findRoom = findInset > 0 && findGap < 0 ? max(0, findInset + findGap) : findInset
         let top = max(view.safeAreaInsets.top + macTitleOverhang + ChatMetrics.statusLineHeight - dp(4) + ChatMetrics.transcriptTopGap + findRoom,
                       earlierRoom)
-        let viewport = max(0, tableView.bounds.height - dockBottom - top)
-        let slack = PortalTranscript.topAnchorSlack(portal: ThemeTable.portalDesktop, hasLead: lead != nil, hasRows: !rows.isEmpty,
-                                                    contentHeight: tableView.contentSize.height, viewportHeight: viewport)
-        let bottom = dockBottom + slack
-        portalTopSlack = slack
+        let bottom = dockBottom
         let old = tableView.contentInset
         // The scroll bar runs the whole height the rows can show in: down behind the composer to the screen's bottom
         // edge (above the home indicator), or to the keys when they're up. Owner 2026-11-01: ended at the composer's
@@ -4163,7 +4121,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     // MARK: Changes from the session
 
     #if DEBUG
-    private static let traceRows = ProcessInfo.processInfo.arguments.contains("-HQDemoTraceRows")
+    private static let traceRows = ProcessInfo.processInfo.arguments.contains("-InkBotDemoTraceRows")
     #else
     private static let traceRows = false
     #endif
@@ -4840,7 +4798,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     #if DEBUG
-    private static let traceApply = ProcessInfo.processInfo.arguments.contains("-HQDemoTraceApply")
+    private static let traceApply = ProcessInfo.processInfo.arguments.contains("-InkBotDemoTraceApply")
     private var heightQueries = 0
     #endif
 
@@ -4990,7 +4948,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             } else {
                 growth = restore(anchor, carry: glideCarry)
             }
-            if ThemeTable.portalDesktop || portalTopSlack > 0 { updateInsets() }
             landOnReplyIfAsked()   // [notify] a reply's alert: its top, as the rows come
         }
         AppLog.trace("chatui", "apply \(logTag): \(d.inserts.count) inserted, \(d.deletes.count) removed, \(d.changed.count) updated, "
@@ -5012,7 +4969,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         } else if case .bottom = anchor, following, glideLink == nil {
             if pendingLift != nil, beginLift(growth: max(0, growth) + glideCarry) {
                 // The send lift carries the rows above and the new bubble (spec 06 §5.2: no stream glide during it).
-            } else if portalTopSlack == 0, growth > 0.5 && isLiveForGlide {
+            } else if growth > 0.5 && isLiveForGlide {
                 startStreamGlide(carry: glideCarry, growth: growth)
             } else if glideCarry > 0 {
                 startStreamGlide(carry: glideCarry, growth: 0)
@@ -5053,7 +5010,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// turn runs rises 0.375 rem into place over 180 ms on cubic-bezier(0.16, 1, 0.3, 1). A move only, never a fade or
     /// a height, once per line (a reply's later paragraphs don't replay it); none under Reduce Motion.
     private func slideIn(_ inserts: [Int]) {
-        guard session.isRunning, !HQMotion.reduced else { return }
+        guard session.isRunning, !InkBotMotion.reduced else { return }
         for i in inserts where i < rows.count {
             let row = rows[i]
             let key: String
@@ -5064,7 +5021,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             }
             guard !entered.contains(key), let cell = tableView.cellForRow(at: IndexPath(row: i, section: 0)) else { continue }
             entered.insert(key)
-            let rise = CABasicAnimation(keyPath: "transform.translation.y")   // HQMotion.reduced checked above
+            let rise = CABasicAnimation(keyPath: "transform.translation.y")   // InkBotMotion.reduced checked above
             rise.fromValue = -6                                             // the table is flipped: below on screen
             rise.toValue = 0
             rise.duration = 0.18
@@ -5084,7 +5041,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// mid-glide carries on from where the text is.
     private func startStreamGlide(carry: CGFloat, growth: CGFloat) {
         let total = carry + growth
-        guard total > 0.5, total <= 280, !HQMotion.reduced, !PowerState.shared.saving, viewOnScreen, !AppVisibility.shared.isOccludedOrAway else { stopStreamGlide(); return }
+        guard total > 0.5, total <= 280, !InkBotMotion.reduced, !PowerState.shared.saving, viewOnScreen, !AppVisibility.shared.isOccludedOrAway else { stopStreamGlide(); return }
         streamTarget = nil
         if growth > 0.5 {
             streamDuration = total <= 44 ? 0.2 : total <= 110 ? 0.32 : 0.42
@@ -5095,9 +5052,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         ensureHeadroom(for: minOffset + total)
         tableView.contentOffset.y = minOffset + total
         if streamLink == nil {
-            let proxy = HQDisplayLinkProxy(owner: self) { vc, link in vc.streamStep(link) }
-            let link = CADisplayLink(target: proxy, selector: #selector(HQDisplayLinkProxy.tick(_:)))   // motion-ok: the glide is refused under Reduce Motion in the guard above
-            link.preferredFrameRateRange = HQMotion.interactiveFrameRate
+            let proxy = InkBotDisplayLinkProxy(owner: self) { vc, link in vc.streamStep(link) }
+            let link = CADisplayLink(target: proxy, selector: #selector(InkBotDisplayLinkProxy.tick(_:)))   // motion-ok: the glide is refused under Reduce Motion in the guard above
+            link.preferredFrameRateRange = InkBotMotion.interactiveFrameRate
             link.add(to: .main, forMode: .common)
             streamLink = link
         }
@@ -5129,7 +5086,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// timing for that distance (spec 06 §5.4: growth up to 280 pt glides).
     private func startHoldGlide(from start: CGFloat, to hold: CGFloat) {
         let distance = start - hold
-        guard distance > 0.5, distance <= 280, !HQMotion.reduced, !PowerState.shared.saving, viewOnScreen, !AppVisibility.shared.isOccludedOrAway else {
+        guard distance > 0.5, distance <= 280, !InkBotMotion.reduced, !PowerState.shared.saving, viewOnScreen, !AppVisibility.shared.isOccludedOrAway else {
             stopStreamGlide()
             tableView.contentOffset.y = hold
             return
@@ -5142,9 +5099,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         ensureHeadroom(for: start)
         tableView.contentOffset.y = start
         if streamLink == nil {
-            let proxy = HQDisplayLinkProxy(owner: self) { vc, link in vc.streamStep(link) }
-            let link = CADisplayLink(target: proxy, selector: #selector(HQDisplayLinkProxy.tick(_:)))   // motion-ok: the glide is refused under Reduce Motion in the guard above
-            link.preferredFrameRateRange = HQMotion.interactiveFrameRate
+            let proxy = InkBotDisplayLinkProxy(owner: self) { vc, link in vc.streamStep(link) }
+            let link = CADisplayLink(target: proxy, selector: #selector(InkBotDisplayLinkProxy.tick(_:)))   // motion-ok: the glide is refused under Reduce Motion in the guard above
+            link.preferredFrameRateRange = InkBotMotion.interactiveFrameRate
             link.add(to: .main, forMode: .common)
             streamLink = link
         }
@@ -5219,7 +5176,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         } else {
             ChatBubbleCell.textBox(b)
         }
-        guard let text = target, view.window != nil, !HQMotion.reduced,
+        guard let text = target, view.window != nil, !InkBotMotion.reduced,
               !(hasMedia && layouts[index].height > view.bounds.height * 0.6),
               layouts[index].height < (composer.frame.minY - view.safeAreaInsets.top) * 0.7 else { return false }
         let indexPath = IndexPath(row: index, section: 0)
@@ -5249,9 +5206,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         lift = Lift(rowId: rows[index].id, rowIndex: index, layoutKey: layouts[index].key, standIn: standIn, delta: delta, growth: growth, startInsets: startInsets)
         ensureHeadroom(for: minOffset + growth)
         renderLift(progress: 0)
-        let proxy = HQDisplayLinkProxy(owner: self) { vc, link in vc.liftStep(link) }
-        let link = CADisplayLink(target: proxy, selector: #selector(HQDisplayLinkProxy.tick(_:)))   // motion-ok: the lift is refused under Reduce Motion in the guard above
-        link.preferredFrameRateRange = HQMotion.interactiveFrameRate
+        let proxy = InkBotDisplayLinkProxy(owner: self) { vc, link in vc.liftStep(link) }
+        let link = CADisplayLink(target: proxy, selector: #selector(InkBotDisplayLinkProxy.tick(_:)))   // motion-ok: the lift is refused under Reduce Motion in the guard above
+        link.preferredFrameRateRange = InkBotMotion.interactiveFrameRate
         link.add(to: .main, forMode: .common)
         liftLink = link
         updateJumpButton()
@@ -5801,7 +5758,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var muteWatch: UUID?                   // UX study #248: the title's muted bell
 
     #if DEBUG
-    /// [mac-audit B] Full relayouts so far, for `-HQDebugMacShotsResize`.
+    /// [mac-audit B] Full relayouts so far, for `-InkBotDebugMacShotsResize`.
     static var debugRelayouts = 0
     func debugRelayout() { relayoutEverything(reason: "debug") }
     #endif
@@ -6065,28 +6022,17 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         view.insertSubview(jumpButton, belowSubview: panel)
     }
 
-    private func updatePortalDockFade() {
-        #if !targetEnvironment(macCatalyst)
-        guard !portalDock.isHidden else { return }
-        let wantScrolled = jumpButton.isShown
-        let target = -((wantScrolled ? PortalDockBand.scrolledFade : PortalDockBand.fade) + PortalDockBand.boxRise)
-        if portalDock.scrolled != wantScrolled { portalDock.scrolled = wantScrolled }
-        if portalDockTop?.constant != target { portalDockTop?.constant = target }
-        #endif
-    }
-
     private func updateJumpButton() {
         defer {
             voice.talkTipCheck()   // [talk] the Talk tip steps aside for the jump button
-            updatePortalDockFade()
         }
         if streamLink != nil || lift != nil { jumpButton.setShown(false); return }
         if promptDockCrowdsJump { jumpButton.setShown(false); return }   // [questions]
         if transcriptCovered { jumpButton.setShown(false); return }   // [tasks] the task covers the chat
         if lead != nil, rows.isEmpty { jumpButton.setShown(false); return }   // [tasks] a task's page, no chat yet: nothing newer
         #if DEBUG
-        // [desktop-frost] Screenshots of the approval state: `-HQDebugJumpApproval YES` shows it as if one waited.
-        if UserDefaults.standard.bool(forKey: "HQDebugJumpApproval") { jumpButton.setApproval(true); jumpButton.setShown(true); return }
+        // [desktop-frost] Screenshots of the approval state: `-InkBotDebugJumpApproval YES` shows it as if one waited.
+        if UserDefaults.standard.bool(forKey: "InkBotDebugJumpApproval") { jumpButton.setApproval(true); jumpButton.setShown(true); return }
         #endif
         let approvalOut = approvalOutOfSight
         if approvalOut {
@@ -6170,8 +6116,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         tableView.setContentOffset(tableView.contentOffset, animated: false)
         let path = IndexPath(row: index, section: 0)
         following = index == 0
-        tableView.scrollToRow(at: path, at: .middle, animated: !HQMotion.reduced)
-        DispatchQueue.main.asyncAfter(deadline: .now() + (HQMotion.reduced ? 0.05 : 0.35)) { [weak self] in
+        tableView.scrollToRow(at: path, at: .middle, animated: !InkBotMotion.reduced)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (InkBotMotion.reduced ? 0.05 : 0.35)) { [weak self] in
             self?.updateJumpButton()
         }
     }
@@ -6212,11 +6158,11 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let delta = rect.maxY - (composer.frame.minY - dp(16))
         let target = max(minOffset, tableView.contentOffset.y - delta)
         following = target <= minOffset + 2
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             tableView.contentOffset.y = target
             updateJumpButton()
         } else {
-            UIView.animate(withDuration: HQMotion.move, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            UIView.animate(withDuration: InkBotMotion.move, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
                 self.tableView.contentOffset.y = target
             } completion: { _ in self.updateJumpButton() }
         }
@@ -6237,15 +6183,15 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         stopStreamGlide()
         #if DEBUG
         let began = CACurrentMediaTime()   // [a11y] UI test E1 reads how long the jump took to be at the end
-        HQA11yAudit.jumpSettleMs = nil
+        InkBotA11yAudit.jumpSettleMs = nil
         #endif
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             tableView.contentOffset.y = minOffset
             following = true
             updateJumpButton()
             scheduleTrim()
             #if DEBUG
-            HQA11yAudit.jumpSettleMs = (CACurrentMediaTime() - began) * 1000
+            InkBotA11yAudit.jumpSettleMs = (CACurrentMediaTime() - began) * 1000
             #endif
             return
         }
@@ -6256,9 +6202,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if tableView.contentOffset.y - minOffset > cut { tableView.contentOffset.y = minOffset + cut }
         glideStart = (GlideClock.started(), tableView.contentOffset.y)
         glideLink?.invalidate()
-        let proxy = HQDisplayLinkProxy(owner: self) { vc, link in vc.glideStep(link) }
-        let link = CADisplayLink(target: proxy, selector: #selector(HQDisplayLinkProxy.tick(_:)))   // motion-ok: Reduce Motion returned above (at the end at once)
-        link.preferredFrameRateRange = HQMotion.interactiveFrameRate
+        let proxy = InkBotDisplayLinkProxy(owner: self) { vc, link in vc.glideStep(link) }
+        let link = CADisplayLink(target: proxy, selector: #selector(InkBotDisplayLinkProxy.tick(_:)))   // motion-ok: Reduce Motion returned above (at the end at once)
+        link.preferredFrameRateRange = InkBotMotion.interactiveFrameRate
         link.add(to: .main, forMode: .common)
         glideLink = link
         following = true
@@ -6302,7 +6248,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         // to the newest end does the same), not every row in between drawn in one blur.
         let cut = tableView.bounds.height * 1.5
         if target - tableView.contentOffset.y > cut { tableView.contentOffset.y = target - cut }
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             tableView.contentOffset.y = target
             updateJumpButton()
             scheduleTrim()
@@ -6363,7 +6309,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     #if DEBUG
-    private static let traceScroll = ProcessInfo.processInfo.arguments.contains("-HQDemoTraceScroll")
+    private static let traceScroll = ProcessInfo.processInfo.arguments.contains("-InkBotDemoTraceScroll")
     #else
     private static let traceScroll = false
     #endif
@@ -6395,7 +6341,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             stopGlide()
             following = true
             #if DEBUG
-            if let began = jumpBegan { HQA11yAudit.jumpSettleMs = (CACurrentMediaTime() - began) * 1000; jumpBegan = nil }
+            if let began = jumpBegan { InkBotA11yAudit.jumpSettleMs = (CACurrentMediaTime() - began) * 1000; jumpBegan = nil }
             #endif
             holdReplyTopIfNeeded()
             updateJumpButton()
@@ -6728,7 +6674,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// Shows or hides the memo notice card above the queue card, moving the dock and the transcript's bottom with it.
     private func setMemoNotice(shown: Bool) {
         let card = voice.notice
-        let animate = view.window != nil && !HQMotion.reduced
+        let animate = view.window != nil && !InkBotMotion.reduced
         if shown && card.isHidden { card.alpha = 0; card.isHidden = false }
         noticeCollapsed.isActive = !shown
         noticeGap.constant = shown ? dp(-8) : 0
@@ -6738,7 +6684,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         let done: (Bool) -> Void = { _ in if !shown, self.noticeCollapsed.isActive { card.isHidden = true; self.updateInsets() } }   // as the queue card's
         if animate {
-            UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: `animate` is false under Reduce Motion
+            UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: `animate` is false under Reduce Motion
         } else {
             changes(); done(true)
         }
@@ -6820,7 +6766,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                 // [locked-chat] The gateway won't open this chat: the same bot's new chat opens in its place, with the
                 // words that couldn't go here in its field.
                 guard let live = self.session as? LiveChatSession, let open = live.slashHooks.newChat else { return }
-                if !open(self.composer.text) { HQAnnounce.say(String(localized: "Couldn’t open a new chat."), priority: .high, coalesce: true) }
+                if !open(self.composer.text) { InkBotAnnounce.say(String(localized: "Couldn’t open a new chat."), priority: .high, coalesce: true) }
             }
         }
         sendFailureCard.onClose = { [weak self] in (self?.session as? ChatComposerNotices)?.dismissSendFailure() }
@@ -6841,20 +6787,20 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         guard problem != problemCard.shownContent || failure != sendFailureCard.shownContent
                 || wait != ownerWaitCard.shownContent else { return }
         if let wait, wait != ownerWaitCard.shownContent {
-            HQAnnounce.say("\(wait.title). \(wait.body)", priority: .high, coalesce: true)
+            InkBotAnnounce.say("\(wait.title). \(wait.body)", priority: .high, coalesce: true)
             AppLog.trace("chatui", "owner-wait card shown \(logTag)")
         } else if wait == nil, ownerWaitCard.shownContent != nil {
             AppLog.trace("chatui", "owner-wait card cleared \(logTag)")
         }
         if let problem, problem != problemCard.shownContent {
-            HQAnnounce.say("\(problem.title). \(problem.body)", priority: .high, coalesce: true)
+            InkBotAnnounce.say("\(problem.title). \(problem.body)", priority: .high, coalesce: true)
             AppLog.note("chatui", "problem card shown \(logTag): \(problem.title)")
         } else if problem == nil, problemCard.shownContent != nil {
             AppLog.trace("chatui", "problem card cleared \(logTag)")
         }
         if let failure, failure != sendFailureCard.shownContent {
             Haptics.play(.error)
-            HQAnnounce.say("\(failure.title). \(failure.body)", priority: .high, coalesce: true)
+            InkBotAnnounce.say("\(failure.title). \(failure.body)", priority: .high, coalesce: true)
             AppLog.note("chatui", "send failure card shown \(logTag): \(failure.title)")
         } else if failure == nil, sendFailureCard.shownContent != nil {
             AppLog.trace("chatui", "send failure card cleared \(logTag)")
@@ -6877,7 +6823,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// The stack above the composer comes or goes with its notices and minimized question.
     private func layoutComposerNotices() {
         let shown = composerNotices.arrangedSubviews.contains { !$0.isHidden }
-        let animate = view.window != nil && !HQMotion.reduced && UIView.areAnimationsEnabled
+        let animate = view.window != nil && !InkBotMotion.reduced && UIView.areAnimationsEnabled
         if shown && composerNotices.isHidden { composerNotices.alpha = 0; composerNotices.isHidden = false }
         composerNoticesCollapsed.isActive = !shown
         composerNoticesGap.constant = shown ? dp(-8) : 0
@@ -6895,7 +6841,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             self.updateInsets()
         }
         if animate {
-            UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: `animate` is false under Reduce Motion
+            UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: `animate` is false under Reduce Motion
         } else {
             changes(); done(true)
         }
@@ -7164,9 +7110,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let label = EnvKeys.title(EnvVarInfo(key: key))
         let page = SettingsPageController(title: label, EnvKeyEditor(key: key, label: label, model: model))
         let nav = UINavigationController(rootViewController: page)
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak nav] _ in nav?.dismiss(animated: true) })
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak nav] _ in nav?.dismiss(animated: true) })
         close.accessibilityIdentifier = "sheet.close"
-        page.navigationItem.hqPlaceClose(close)
+        page.navigationItem.inkBotPlaceClose(close)
         page.navigationItem.largeTitleDisplayMode = .never
         SheetStyle.apply(nav, from: self, detents: [.large()])
         present(nav, animated: true)
@@ -7184,9 +7130,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let nav = UINavigationController()
         let router = SettingsRouter(services: services, navigation: nav)
         let page = SettingsPageController(title: String(localized: "Providers"), ProvidersPageView(router: router))
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak nav] _ in nav?.dismiss(animated: true) })
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak nav] _ in nav?.dismiss(animated: true) })
         close.accessibilityIdentifier = "sheet.close"
-        page.navigationItem.hqPlaceClose(close)
+        page.navigationItem.inkBotPlaceClose(close)
         page.navigationItem.largeTitleDisplayMode = .never
         nav.viewControllers = [page]
         SheetStyle.apply(nav, from: nil, detents: [.large()])
@@ -7349,10 +7295,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     private func closePromptGap(_ growth: CGFloat) {
         guard growth < -0.5, following, glideLink == nil, streamLink == nil, lift == nil, view.window != nil,
-              !HQMotion.reduced else { return }
+              !InkBotMotion.reduced else { return }
         let end = minOffset
         tableView.contentOffset.y = end + growth
-        UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) {
+        UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) {
             self.tableView.contentOffset.y = end
         }
     }
@@ -7416,8 +7362,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             if self.placeJumpButton() { self.view.layoutIfNeeded() }
             self.updateInsets()
         }
-        if animated, view.window != nil, !HQMotion.reduced, UIView.areAnimationsEnabled {
-            UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes)
+        if animated, view.window != nil, !InkBotMotion.reduced, UIView.areAnimationsEnabled {
+            UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes)
         } else {
             changes()
         }
@@ -7439,7 +7385,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         guard isViewLoaded else { return }
         let old = promptDock
         guard old !== dock else { return }
-        let fade = animated && view.window != nil && !HQMotion.reduced && UIView.areAnimationsEnabled
+        let fade = animated && view.window != nil && !InkBotMotion.reduced && UIView.areAnimationsEnabled
         #if DEBUG
         activity.motionProbe?.note(String(format: "dock %@ fade=%d composer=%.1f hidden=%d", dock == nil ? "leaves" : "shows", fade ? 1 : 0,
                                           composer.frame.minY, composer.isHidden ? 1 : 0))
@@ -7557,7 +7503,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         roomChrome?.stateChanged()   // [groups] its dock gives way to the question dock
         if fade {
-            UIView.animate(withDuration: HQMotion.move, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0,   // motion-ok: `fade` is false under Reduce Motion
+            UIView.animate(withDuration: InkBotMotion.move, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0,   // motion-ok: `fade` is false under Reduce Motion
                            options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)
         } else {
             changes(); done(true)
@@ -7616,20 +7562,20 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             earlierPillTop.constant = earlierGap
             updateInsets()
             if view.window != nil, !earlierPill.isHidden {
-                HQMotion.animate(HQMotion.fade, options: [.beginFromCurrentState], changes: { self.view.layoutIfNeeded() })
+                InkBotMotion.animate(InkBotMotion.fade, options: [.beginFromCurrentState], changes: { self.view.layoutIfNeeded() })
             }
         }
         if let findBarTop, findBarTop.constant != findGap {
             findBarTop.constant = findGap
             updateInsets()
-            if view.window != nil { HQMotion.animate(HQMotion.fade, options: [.beginFromCurrentState], changes: { self.view.layoutIfNeeded() }) }
+            if view.window != nil { InkBotMotion.animate(InkBotMotion.fade, options: [.beginFromCurrentState], changes: { self.view.layoutIfNeeded() }) }
         }
         guard let top = noticeToastTop, let anchor = top.secondItem as? UIView else { return }
         let gap = noticeGap(under: anchor)
         guard top.constant != gap else { return }
         top.constant = gap
         guard noticeToast.isShowing, view.window != nil else { return }
-        HQMotion.animate(HQMotion.fade, options: [.beginFromCurrentState], changes: { self.view.layoutIfNeeded() })
+        InkBotMotion.animate(InkBotMotion.fade, options: [.beginFromCurrentState], changes: { self.view.layoutIfNeeded() })
     }
 
     func showFindBar(_ bar: ChatFindBar) {
@@ -7657,7 +7603,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             self.updateInsets()
         }
         updateInsets()
-        UIView.animate(withDuration: HQMotion.reduced ? 0 : 0.2) { bar.alpha = 1 }
+        UIView.animate(withDuration: InkBotMotion.reduced ? 0 : 0.2) { bar.alpha = 1 }
     }
 
     func hideFindBar(_ bar: ChatFindBar) {
@@ -7666,7 +7612,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         pendingFindRow = nil
         updatesFound = nil
         updateInsets()
-        UIView.animate(withDuration: HQMotion.reduced ? 0 : 0.2, animations: { bar.alpha = 0 }) { _ in
+        UIView.animate(withDuration: InkBotMotion.reduced ? 0 : 0.2, animations: { bar.alpha = 0 }) { _ in
             bar.removeFromSuperview()
         }
     }
@@ -7869,8 +7815,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             self.additionalSafeAreaInsets.top = self.inkHeaderInset + inset
             self.view.layoutIfNeeded()
         }
-        if animated, view.window != nil, !HQMotion.reduced, UIView.areAnimationsEnabled {
-            UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { change() }   // motion-ok: off under Reduce Motion
+        if animated, view.window != nil, !InkBotMotion.reduced, UIView.areAnimationsEnabled {
+            UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { change() }   // motion-ok: off under Reduce Motion
         } else {
             change()
         }
@@ -8060,8 +8006,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         return { gate.signal() }
     }
 
-    /// [updates] Opens the sheet of a grouped line (screenshots: `-HQDemoOpenGroups`): the newest one, or with
-    /// `-HQDemoOpenGroup <n>` the n-th newest (1 = the newest). `-HQDemoOpenMember <n>` opens it at its n-th member.
+    /// [updates] Opens the sheet of a grouped line (screenshots: `-InkBotDemoOpenGroups`): the newest one, or with
+    /// `-InkBotDemoOpenGroup <n>` the n-th newest (1 = the newest). `-InkBotDemoOpenMember <n>` opens it at its n-th member.
     func debugOpenGroups(group: Int?, member: Int?) {
         let lines = model.allRows.filter { $0.id.hasSuffix(UpdateGroups.lineSuffix) }   // newest first
         let n = max(1, group ?? 1)

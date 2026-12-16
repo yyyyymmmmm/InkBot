@@ -46,7 +46,7 @@ public sealed record WorkspaceTabRecord(WorkspaceTabKind Kind, string Profile, s
 /// - Re-opening an already-open tab updates its title in place without moving it (stable spatial order).
 /// - Closing the active tab selects the neighboring tab (right if present, otherwise left; null if last tab).
 /// - Closing an inactive tab leaves the current view untouched.
-/// - Open tabs persist per gateway account under `HQMacWorkspaceTabs.<gatewayId>`.
+/// - Open tabs persist per gateway account under `InkBotMacWorkspaceTabs.<gatewayId>`.
 public sealed class WorkspaceTabList
 {
     private readonly List<WorkspaceTabRecord> _tabs = [];
@@ -147,7 +147,7 @@ public sealed class WorkspaceTabList
 
     // ------------------------------------------------------------------ Persistence (per gateway)
 
-    public const string StoragePrefix = "HQMacWorkspaceTabs.";
+    public const string StoragePrefix = "InkBotMacWorkspaceTabs.";
 
     public static string StorageKey(string? gatewayId)
     {

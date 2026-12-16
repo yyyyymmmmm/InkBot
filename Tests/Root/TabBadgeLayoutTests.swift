@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct TabBadgeLayoutTests {
     @Test func badgeDigitsStayReadableAcrossThemes() {
@@ -16,16 +16,16 @@ import UIKit
     @Test func pendingBadgeKeepsItsWarningWhenNativeBadgeIsHidden() {
         let item = UITabBarItem()
         let label = UILabel()
-        for color in [HQPalette.orange, UIColor.clear] {
+        for color in [InkBotPalette.orange, UIColor.clear] {
             item.badgeColor = color
             TabBadgeStyle.apply(to: label, item: item)
-            #expect(label.backgroundColor == HQPalette.orange)
+            #expect(label.backgroundColor == InkBotPalette.orange)
             #expect(label.textColor == TabBadgeStyle.pendingInk)
         }
         item.badgeColor = nil
         TabBadgeStyle.apply(to: label, item: item)
-        #expect(label.backgroundColor == HQPalette.tintFill)
-        #expect(label.textColor == HQPalette.onTintFill)
+        #expect(label.backgroundColor == InkBotPalette.tintFill)
+        #expect(label.textColor == InkBotPalette.onTintFill)
     }
 
     /// Exhaustive sweep across every phone width (SE/mini through Pro Max), 1–5 tabs, narrow through wide icons

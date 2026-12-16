@@ -56,7 +56,7 @@ namespace Microsoft.UI.Xaml
         public double ActualHeight => Frame.Height;
         public HorizontalAlignment HorizontalAlignment { get; set; }
         public VerticalAlignment VerticalAlignment { get; set; }
-        public ElementTheme ActualTheme => HermesHQ.Features.Settings.ThemeService.Dark ? ElementTheme.Dark : ElementTheme.Light;
+        public ElementTheme ActualTheme => InkBot.Features.Settings.ThemeService.Dark ? ElementTheme.Dark : ElementTheme.Light;
         public event Action<object, object>? ActualThemeChanged;
         public event Action<object, SizeChange>? SizeChanged;
         public void ApplyTheme() => ActualThemeChanged?.Invoke(this, this);

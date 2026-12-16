@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [offline] The launch screen's machine (docs/spec/3x-offline.md §3.1, §3.2): the web app's `launch-screen.test.ts`
 /// cases with a hand-driven clock.
@@ -281,7 +281,7 @@ import Testing
         #expect(probe.shown == ["Can’t reach the computer running Hermes. Check your network or VPN connection. Reconnecting…"])
     }
 
-    @Test func onceTheHeaderReadsOfflineItSaysHermesHQKeepsTrying() async {
+    @Test func onceTheHeaderReadsOfflineItSaysInkBotKeepsTrying() async {
         let clock = Clock(), probe = Probe()
         let banner = make(probe, clock: clock)
         banner.socketError(attempt: 0)

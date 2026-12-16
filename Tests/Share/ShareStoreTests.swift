@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ShareStoreTests {
     private func store() -> ShareStore { ShareStore(folder: ShareTemp.folder("store")) }
@@ -153,7 +153,7 @@ import Testing
     }
 
     @Test func noGroupMeansNoStoreInTheNativeIdentity() {
-        // The native identity has no App Group: every hook is a no-op there.
+        // Without an App Group every hook is a no-op.
         if AppIdentity.current.appGroup == nil { #expect(ShareStore() == nil && ShareIdentity.folder() == nil) }
     }
 }

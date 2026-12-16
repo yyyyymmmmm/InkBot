@@ -1,9 +1,9 @@
-// [Mac AAA 2026-11-17] DEBUG: `-HQDebugMacShotsRest <stops>` photographs the leftovers of the Mac polish ("the rest"), in
+// [Mac AAA 2026-11-17] DEBUG: `-InkBotDebugMacShotsRest <stops>` photographs the leftovers of the Mac polish ("the rest"), in
 // one run. Stops, comma separated:
 //   pane     the right pane with nothing open (More) and the folded Bots list's offline state, at the window's size and
-//            at 1000 × 680 (run with `-HQDebugUIScale 150` for the laptop case)
+//            at 1000 × 680 (run with `-InkBotDebugUIScale 150` for the laptop case)
 //   states   UIKit empty states with a long line: Sessions and Artifacts searching for nothing
-//   more     Sessions' "Show N More" row (run with `-HQDebugSessionsGroupBy bot`), its 2× crop
+//   more     Sessions' "Show N More" row (run with `-InkBotDebugSessionsGroupBy bot`), its 2× crop
 //   sidebar  the sidebar's own menu as text (Add to Sidebar), now and with every page placed
 //   under    a chat with a long own message under the title's stack: Find; Find with the status words; Find, status
 //            and a notice; Search Earlier; each with a 2× crop of the strip under the bar
@@ -150,7 +150,7 @@ extension MacShots {
 
         func openChat() async -> ChatViewController? {
             await go(tabs.controller(for: .bots))
-            let wanted = UserDefaults.standard.string(forKey: "HQDebugFloatBot") ?? "default"
+            let wanted = UserDefaults.standard.string(forKey: "InkBotDebugFloatBot") ?? "default"
             guard let bot = tabs.services.bots.first(where: { $0.id == wanted }) ?? tabs.services.bots.first else { return nil }
             tabs.botsViewController.open(bot.id)
             try? await Task.sleep(for: .seconds(3.5))
@@ -283,7 +283,7 @@ extension MacShots {
             await resize(1280, 800)
         }
 
-        // `taskmodel`: run with `-HQPagesTab 116 -HQPagesOpenTask "<title>"` (morepages): the task's chat beside it, where
+        // `taskmodel`: run with `-InkBotPagesTab 116 -InkBotPagesOpenTask "<title>"` (morepages): the task's chat beside it, where
         // the model's name has stepped aside; Chat › Choose Model… there.
         if wanted.contains("taskmodel") {
             try? await Task.sleep(for: .seconds(4))
@@ -323,7 +323,7 @@ extension MacShots {
             let page = UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 1000)).image { context in
                 UIColor.white.setFill()
                 context.fill(CGRect(x: 0, y: 0, width: 1600, height: 1000))
-                let words: [NSAttributedString.Key: Any] = [.font: HQFont.face(size: 44, weight: .semibold, family: nil), .foregroundColor: UIColor.darkGray]
+                let words: [NSAttributedString.Key: Any] = [.font: InkBotFont.face(size: 44, weight: .semibold, family: nil), .foregroundColor: UIColor.darkGray]
                 ("A white page edge to edge" as NSString).draw(at: CGPoint(x: 40, y: 20), withAttributes: words)
                 ("Its foot" as NSString).draw(at: CGPoint(x: 40, y: 920), withAttributes: words)
             }

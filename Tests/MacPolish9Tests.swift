@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct MacPolish9Tests {
     // MARK: #11 The way back to a refused permission
@@ -94,7 +94,7 @@ import UIKit
     // MARK: #49 A hang line keeps the app's own frames readable
 
     @Test func hangFramesAreNotTakenForIds() {
-        let line = "main thread stalled 851 ms in libsystem_kernel.dylib mach_msg2_trap ← QuartzCore _ZN2CA11Transaction6commitEv ← Hermes HQ.debug.dylib +0x1a2b3c4 ← Hermes HQ +0x83e4dc0"
+        let line = "main thread stalled 851 ms in libsystem_kernel.dylib mach_msg2_trap ← QuartzCore _ZN2CA11Transaction6commitEv ← InkBot.debug.dylib +0x1a2b3c4 ← InkBot +0x83e4dc0"
         #expect(AppLog.logged(line, code: true) == line, "no frame turned into a #tag")
         #expect(AppLog.logged(line, code: false) != line, "an ordinary line still tags id-like words")
         let chat = "resume 20251027_101010_ab12cd"
@@ -137,8 +137,8 @@ import UIKit
 
     @Test func whatsNewLinesLeaveOutCodeNames() {
         let lines = AddOnChanges.changes(subjects: [
-            "hermes-hq-browser 3.8.0: works on Hermes 0.22.6 and newer (browser_exec only) and still on 0.22.5 and older; a plugin reload runs the changed code",
-        ], plugin: "hermes-hq-browser", after: "3.7.0")
+            "inkbot-browser 0.1.0: works on Hermes 0.22.6 and newer (browser_exec only) and still on 0.22.5 and older; a plugin reload runs the changed code",
+        ], plugin: "inkbot-browser", after: "0.1.0")
         #expect(lines.first?.line == "Works on Hermes 0.22.6 and newer and still on 0.22.5 and older")
         #expect(AddOnChanges.tidy("faster restarts (see `hermes_cli.plugins`)") == "Faster restarts")
         #expect(AddOnChanges.tidy("fewer reads (e.g. on launch)") == "Fewer reads (e.g. on launch)")

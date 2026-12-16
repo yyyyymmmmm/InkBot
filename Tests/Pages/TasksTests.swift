@@ -5,7 +5,7 @@ import EventKit
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 struct TasksTests {
@@ -197,7 +197,7 @@ struct TasksTests {
         #expect(TodoCardWords.line(tomorrow, now: Self.now, calendar: Self.calendar) { _ in "" } == "You · Tomorrow")
     }
 
-    /// [tasks] Owner, build 755 ("it just added it to my to-do list"): 0.9.33 splits a task Hermes can help with into
+    /// [tasks] Owner, build 755 ("it just added it to my to-do list"): 0.1.33 splits a task Hermes can help with into
     /// steps and starts its own; the card lists them, and a task of yours alone offers help.
     @Test func tasksAddCardWithStepsAndHelp() {
         let result: JSONValue = .string(#"""
@@ -308,7 +308,7 @@ struct TasksTests {
     @Test func readsTheListAndPaintsItFromDiskNextTime() async throws {
         let one = task("t_1", "Call the dentist", status: "ready")
         let client = PagesFakeClient { request in
-            #expect(request.path == "/api/plugins/hermes-hq-push/tasks")
+            #expect(request.path == "/api/plugins/inkbot-bridge/tasks")
             return .object(["rev": 9, "tasks": .array([Self.wire(one)]), "settings": ["capture": "ask", "prep_per_day": 2]])
         }
         let directory = scratch()
@@ -451,7 +451,7 @@ struct TasksTests {
         let sent = try JSONValue.parse(JSONEncoder().encode(s.settings))
         #expect(sent["ideas_bot"]?.string == "atlas")
 
-        // An add-on before 0.9.39 sends neither: no count (no switch count), and Ideas' settings are never sent back.
+        // An add-on before 0.1.39 sends neither: no count (no switch count), and Ideas' settings are never sent back.
         let older = PagesFakeClient { _ in .object(["rev": 2, "tasks": [], "settings": ["capture": "ask"]]) }
         let o = store(older, directory: nil)
         await o.refresh()
@@ -504,7 +504,7 @@ struct TasksTests {
 
     @Test func anAddOnWithoutTasksAsksForTheUpdate() async throws {
         let client = PagesFakeClient { request in
-            if request.path.hasSuffix("/status") { return .object(["seal": true, "pluginVersion": "0.9.31"]) }
+            if request.path.hasSuffix("/status") { return .object(["seal": true, "pluginVersion": "0.1.31"]) }
             throw httpError(404, "Not Found")
         }
         let s = store(client, directory: nil)
@@ -726,7 +726,7 @@ struct TasksTests {
         #expect(TodoRemindersImport.repeatRule([workdays]) == "weekdays")
     }
 
-    // MARK: Your own sections (hermes-hq-push 0.9.36)
+    // MARK: Your own sections (inkbot-bridge 0.1.36)
 
     // [13-17] One malformed section is dropped; the others stay (and the add-on isn't called too old).
     @Test func oneBadSectionKeepsTheOthers() throws {
@@ -1110,7 +1110,7 @@ struct TaskNowTests {
         #expect(TodoWords.stateSince(task([:])) == nil)
     }
 
-    /// The bot's words: its Task Page's summary when it sent one (0.9.43), else its line; Next, else what it watches.
+    /// The bot's words: its Task Page's summary when it sent one (0.1.43), else its line; Next, else what it watches.
     @Test func botWordsAndNext() throws {
         let plain = task(["status": "ready", "status_note": "No reply yet; a nudge is drafted", "watch": "A reply from Ivy"])
         #expect(TodoWords.botWords(plain) == "No reply yet; a nudge is drafted")
@@ -1145,7 +1145,7 @@ struct TaskNowTests {
     }
 }
 
-/// [tasks] The plain task view (owner 2026-11-09, hermes-hq-push 0.9.47): one-tap answers, what the bot just changed,
+/// [tasks] The plain task view (owner 2026-11-09, inkbot-bridge 0.1.47): one-tap answers, what the bot just changed,
 /// and when it looks again.
 struct TaskPlainTests {
     private static let calendar: Calendar = {

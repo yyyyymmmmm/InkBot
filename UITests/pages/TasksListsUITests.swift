@@ -8,7 +8,7 @@ import XCTest
 
 extension PagesTests {
     @MainActor func testTasks_Lists() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let name = Self.lookName
         let today = app.buttons["tasks.view.today"].firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 20), "Tasks opens on Grouped Overview")
@@ -133,7 +133,7 @@ extension PagesTests {
         default: ["-hqn.appearance", "light"]
         }
         func title(_ page: String, _ words: String) -> CGRect {
-            app = launchSignedIn(arguments + ["-HQPagesTab", "4", "-HQPagesMore", page])
+            app = launchSignedIn(arguments + ["-InkBotPagesTab", "4", "-InkBotPagesMore", page])
             let text = app.navigationBars.staticTexts.matching(NSPredicate(format: "label ==[c] %@", words)).firstMatch
             XCTAssertTrue(text.waitForExistence(timeout: 20), "\(words) title")
             shot("tasks-title-\(page)" + name)

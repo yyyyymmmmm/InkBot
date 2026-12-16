@@ -365,7 +365,7 @@ final class ChatTextSelector: NSObject, UIGestureRecognizerDelegate {
                 responder = next.next
             }
         }
-        guard let owner, !owner.isFirstResponder, !(ChatFirstResponder.current()?.hqTypingInput is UITextInput) else { return }
+        guard let owner, !owner.isFirstResponder, !(ChatFirstResponder.current()?.inkBotTypingInput is UITextInput) else { return }
         owner.becomeFirstResponder()
     }
 
@@ -443,13 +443,13 @@ enum ChatFirstResponder {
 
     static func current() -> UIResponder? {
         found = nil
-        UIApplication.shared.sendAction(#selector(UIResponder.hqNoteFirstResponder(_:)), to: nil, from: nil, for: nil)
+        UIApplication.shared.sendAction(#selector(UIResponder.inkBotNoteFirstResponder(_:)), to: nil, from: nil, for: nil)
         return found
     }
 }
 
 extension UIResponder {
-    @objc fileprivate func hqNoteFirstResponder(_ sender: Any?) { ChatFirstResponder.found = self }
+    @objc fileprivate func inkBotNoteFirstResponder(_ sender: Any?) { ChatFirstResponder.found = self }
 }
 
 // ⌘C and Edit › Copy with the composer holding the keyboard: the chat copies the selected words. The composer's own

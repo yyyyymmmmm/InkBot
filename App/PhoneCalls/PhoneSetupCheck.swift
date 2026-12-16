@@ -246,17 +246,17 @@ struct PhoneSetupCheckView: View {
                             .accessibilityLabel(label(row.state))
                         VStack(alignment: .leading, spacing: dp(4)) {
                             Text(row.sentence)
-                            if let fix = row.fix { Text(fix).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2) }
+                            if let fix = row.fix { Text(fix).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2) }
                         }
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("phone.check." + row.id)
                 }
             } footer: {
-                Text("HQ reads these from samplehost with your key. Checking changes nothing.")
+                Text("InkBot reads these from samplehost with your key. Checking changes nothing.")
             }
             if let actionError {
-                Section { Text(actionError).foregroundStyle(Color.hqRed) }
+                Section { Text(actionError).foregroundStyle(Color.inkBotRed) }
             }
             Section {
                 if canFixConnection, targetNumber != nil {
@@ -277,12 +277,12 @@ struct PhoneSetupCheckView: View {
                 .accessibilityIdentifier("phone.check.guide")
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .task { await run() }
         .alert(item: $confirmation) { action in
             let message: String
             switch action {
-            case .connection: message = String(localized: "HQ may update or create a Voice API application and outbound profile. Linking the number can change incoming call routing.")
+            case .connection: message = String(localized: "InkBot may update or create a Voice API application and outbound profile. Linking the number can change incoming call routing.")
             case .link: message = String(localized: "This moves \(phoneShown(checked?.fromNumber ?? "")) to the saved voice connection and can change incoming call routing.")
             case .optimize: message = PhoneSetupCheck.optimizationNotice
             case .recording: message = checked?.records == true ? String(localized: "Enable recording for this samplehost assistant everywhere it’s used?") : String(localized: "Disable recording for this samplehost assistant everywhere it’s used?")
@@ -356,7 +356,7 @@ struct PhoneSetupCheckView: View {
         case .pass: return .green
         case .fail: return .red
         case .warn: return .orange
-        case .unknown: return Color.hqLabel2
+        case .unknown: return Color.inkBotLabel2
         }
     }
     private func label(_ state: PhoneSetupCheck.State) -> String {

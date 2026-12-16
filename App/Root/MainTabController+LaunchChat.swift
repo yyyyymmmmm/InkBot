@@ -107,9 +107,9 @@ extension MainTabController {
                                   page: { [weak self] tab, kind in self?.pageNavigation(tab, kind: kind) != nil })
     }
 
-    /// [taborder] `tab` is the page tab's tag (`HQTab`), which is also the place it had when older builds saved it.
+    /// [taborder] `tab` is the page tab's tag (`InkBotTab`), which is also the place it had when older builds saved it.
     private func pageNavigation(_ tab: Int, kind: String) -> UINavigationController? {
-        guard tab >= HQTab.jobs.rawValue, let page = HQTab(rawValue: tab),
+        guard tab >= InkBotTab.jobs.rawValue, let page = InkBotTab(rawValue: tab),
               let navigation = controller(for: page) as? UINavigationController,
               navigation.tabBarItem.accessibilityIdentifier == kind else { return nil }
         return navigation

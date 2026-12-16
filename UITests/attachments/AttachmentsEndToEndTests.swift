@@ -3,8 +3,8 @@
 // passes its credentials file (TEST_RUNNER_HQN_UI_CREDENTIALS), the test media folder (TEST_RUNNER_HQN_ATTACH_MEDIA)
 // and the screenshot folder (TEST_RUNNER_HQN_UI_SHOTS), and stops the fixture afterwards. Without them every test skips.
 //
-// Attachments are injected with the DEBUG hook `-HQDebugAttach "<abs path>,…"`, which runs the pickers' own import
-// code. Every test starts from a clean phone (`-HQDebugResetAccounts YES`) and signs in through the form.
+// Attachments are injected with the DEBUG hook `-InkBotDebugAttach "<abs path>,…"`, which runs the pickers' own import
+// code. Every test starts from a clean phone (`-InkBotDebugResetAccounts YES`) and signs in through the form.
 
 import UIKit
 import XCTest
@@ -13,7 +13,7 @@ final class AttachmentsEndToEndTests: XCTestCase {
     private var account: FixtureAccount!
     private var media: URL!
     private var shots: URL?
-    /// The app was launched with `-HQDebugAppearance dark` (screenshot names say so).
+    /// The app was launched with `-InkBotDebugAppearance dark` (screenshot names say so).
     private var dark = false
 
     override func setUpWithError() throws {
@@ -51,7 +51,7 @@ final class AttachmentsEndToEndTests: XCTestCase {
         let ups = uploads()
         for u in ups {
             let path = u["path"] as? String ?? ""
-            XCTAssertNotNil(path.range(of: #"^/fixture/uploads/\.dispatch-attachments/[0-9A-F-]{36}/[^/]+$"#, options: .regularExpression), path)
+            XCTAssertNotNil(path.range(of: #"^/fixture/uploads/\.inkbot-attachments/[0-9A-F-]{36}/[^/]+$"#, options: .regularExpression), path)
         }
         let photo = try XCTUnwrap(ups.first { ($0["path"] as? String)?.hasSuffix("/photo-gps.jpg") == true }, "the HEIC arrives as photo-gps.jpg")
         XCTAssertEqual(photo["jpeg"] as? Bool, true)
@@ -170,7 +170,7 @@ final class AttachmentsEndToEndTests: XCTestCase {
 
     @MainActor func test05_BusyQueuesWithItsPhoto() throws {
         try account.control("/__fixture/plan", ["plans": [["replyText": NSNull()]]])
-        let app = launch(attach: [path("chart.png")], extra: ["-HQDebugSend", "first", "-HQDebugAttachDelay", "5"])
+        let app = launch(attach: [path("chart.png")], extra: ["-InkBotDebugSend", "first", "-InkBotDebugAttachDelay", "5"])
         // The reply runs (the composer shows Stop until the photo's tile lands, then Send, which queues).
         XCTAssertTrue(waitUntil(timeout: 20) { ((try? self.state())?["running"] as? [String: Any])?["default"] as? Bool == true },
                       "the first reply runs")
@@ -266,7 +266,7 @@ final class AttachmentsEndToEndTests: XCTestCase {
         XCTAssertTrue(retried, "downloadFailures:1 shows a retry tile (downloads: \(list("downloads").map { "\($0["path"] ?? "") \($0["status"] ?? "")" }))")
         // Reopened from the cache (in dark): every image keeps its frame (sizes learnt and cached).
         app.terminate()
-        let again = launch(extra: ["-HQDebugAppearance", "dark"], reset: false)
+        let again = launch(extra: ["-InkBotDebugAppearance", "dark"], reset: false)
         dark = true
         XCTAssertTrue(media(again).firstMatch.waitForExistence(timeout: 10))
         sleep(2)
@@ -439,7 +439,7 @@ final class AttachmentsEndToEndTests: XCTestCase {
             ["mediaReply": "/fixture/media/result.png"],
             ["imageGenerate": ["aspect_ratio": "square", "delay": 0.5, "image": "/fixture/media/lost.png", "text": "Done."]],
         ]])
-        let app = launch(extra: ["-HQDebugSend", "draw a fox"])
+        let app = launch(extra: ["-InkBotDebugSend", "draw a fox"])
         let rendering = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Rendering image'")).firstMatch
         XCTAssertTrue(rendering.waitForExistence(timeout: 15), "the card shows while it renders (prompts \(prompts().count))")
         let frame = rendering.frame
@@ -511,7 +511,7 @@ final class AttachmentsEndToEndTests: XCTestCase {
 
     @MainActor func test14_TrayAndBubbleInDark() throws {
         dark = true
-        let app = launch(attach: [path("photo-gps.heic"), path("badge.png"), path("report.pdf")], extra: ["-HQDebugAppearance", "dark"])
+        let app = launch(attach: [path("photo-gps.heic"), path("badge.png"), path("report.pdf")], extra: ["-InkBotDebugAppearance", "dark"])
         XCTAssertTrue(waitUntil(timeout: 20) { self.uploads().count == 3 })
         sleep(1)
         shot(app, "a24-tray-dark")
@@ -535,12 +535,12 @@ final class AttachmentsEndToEndTests: XCTestCase {
         sleep(2)
         shot(app, "a16-captioned-screenshot")
         XCTAssertGreaterThan(tile.frame.width, 200, "the photo spans the bubble's normal width (\(tile.frame))")
-        let steer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hermes HQ:'"))
+        let steer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'InkBot:'"))
         XCTAssertFalse(steer.firstMatch.exists, "the plugin's steer stays hidden")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'remote control setup page'"))
                         .firstMatch.exists, "the caption shows")
         app.terminate()
-        let darkApp = launch(extra: ["-HQDebugAppearance", "dark"], reset: false)
+        let darkApp = launch(extra: ["-InkBotDebugAppearance", "dark"], reset: false)
         dark = true
         XCTAssertTrue(media(darkApp).firstMatch.waitForExistence(timeout: 10))
         sleep(2)
@@ -555,7 +555,7 @@ final class AttachmentsEndToEndTests: XCTestCase {
         try account.control("/__fixture/agent-images-history", ["profile": "default"])
         for mode in ["light", "dark"] {
             dark = mode == "dark"
-            let app = launch(extra: dark ? ["-HQDebugAppearance", "dark"] : [], reset: !dark)
+            let app = launch(extra: dark ? ["-InkBotDebugAppearance", "dark"] : [], reset: !dark)
             let table = app.tables["chat.table"]
             XCTAssertTrue(waitUntil(timeout: 20) { media(app).count >= 2 }, "the bare and quoted paths are pictures")
             let refused = files(app).matching(NSPredicate(format: "label CONTAINS 'gone-shot.png'")).firstMatch
@@ -602,8 +602,8 @@ final class AttachmentsEndToEndTests: XCTestCase {
         for mode in desktop ? ["light", "dark", "dl-light", "dl-dark"] : ["light", "dark"] {
             dark = mode.hasSuffix("dark")
             let tag = mode.hasPrefix("dl-") ? "dl-" : ""
-            var extra = dark ? ["-HQDebugAppearance", "dark"] : []
-            if !tag.isEmpty { extra += ["-HQDebugDesktopLook", "YES"] }
+            var extra = dark ? ["-InkBotDebugAppearance", "dark"] : []
+            if !tag.isEmpty { extra += ["-InkBotDebugDesktopLook", "YES"] }
             let app = launch(extra: extra, reset: mode == "light")
             let table = app.tables["chat.table"]
             // The photo-only reply's two pictures, side by side.
@@ -654,8 +654,8 @@ final class AttachmentsEndToEndTests: XCTestCase {
         for mode in desktop ? ["light", "dark", "dl-light", "dl-dark"] : ["light", "dark"] {
             dark = mode.hasSuffix("dark")
             let tag = mode.hasPrefix("dl-") ? "dl-" : ""
-            var extra = dark ? ["-HQDebugAppearance", "dark"] : []
-            if !tag.isEmpty { extra += ["-HQDebugDesktopLook", "YES"] }
+            var extra = dark ? ["-InkBotDebugAppearance", "dark"] : []
+            if !tag.isEmpty { extra += ["-InkBotDebugDesktopLook", "YES"] }
             let app = launch(extra: extra, reset: mode == "light")
             let table = app.tables["chat.table"]
             let tiles = table.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'chat.media.'"))
@@ -691,7 +691,7 @@ final class AttachmentsEndToEndTests: XCTestCase {
         // HQN_ATTACH_LOOK=desktop-dark: the same walk in the Desktop Look, in dark (check every look).
         let desktop = ProcessInfo.processInfo.environment["HQN_ATTACH_LOOK"] == "desktop-dark"
         dark = desktop
-        let app = launch(extra: desktop ? ["-HQDebugDesktopLook", "YES", "-HQDebugAppearance", "dark"] : [])
+        let app = launch(extra: desktop ? ["-InkBotDebugDesktopLook", "YES", "-InkBotDebugAppearance", "dark"] : [])
         let table = app.tables["chat.table"]
         let notes = files(app).matching(NSPredicate(format: "label CONTAINS 'My Notes.md'")).firstMatch
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
@@ -763,15 +763,15 @@ final class AttachmentsEndToEndTests: XCTestCase {
 
     // MARK: 21. Files held on a bot's row open its chat; let go there, they're in its tray
 
-    /// [spring-drop] Owner 2026-11-22. `-HQDebugSpringDrop` walks the Bots list's own file-drop code with a drop session
+    /// [spring-drop] Owner 2026-11-22. `-InkBotDebugSpringDrop` walks the Bots list's own file-drop code with a drop session
     /// carrying a real file (a UI test cannot start a drag in another app): held on the row, the chat opens by itself;
     /// let go on the row, the chat opens with the file in its tray and the file uploads.
     @MainActor func test21_FilesHeldOnABotRowOpenItsChat() throws {
         let table = { (app: XCUIApplication) in app.tables["chat.table"] }
         let open = { (mode: String) -> XCUIApplication in
             let app = XCUIApplication()
-            app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugSpringDrop", self.path("report.pdf"),
-                                   "-HQDebugSpringDropMode", mode]
+            app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugSpringDrop", self.path("report.pdf"),
+                                   "-InkBotDebugSpringDropMode", mode]
             app.launch()
             let form = app.textFields["sign-in-address"]
             _ = self.waitUntil(timeout: 15) { table(app).exists || form.exists || app.cells["bot-row-default"].exists }
@@ -810,9 +810,9 @@ final class AttachmentsEndToEndTests: XCTestCase {
 
     @MainActor private func launch(attach: [String] = [], extra: [String] = [], reset: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        var args = ["-HQDebugOpenBot", "default"]
-        if reset { args += ["-HQDebugResetAccounts", "YES"] }
-        if !attach.isEmpty { args += ["-HQDebugAttach", attach.joined(separator: ",")] }
+        var args = ["-InkBotDebugOpenBot", "default"]
+        if reset { args += ["-InkBotDebugResetAccounts", "YES"] }
+        if !attach.isEmpty { args += ["-InkBotDebugAttach", attach.joined(separator: ",")] }
         app.launchArguments = args + extra
         app.launch()
         let table = app.tables["chat.table"]

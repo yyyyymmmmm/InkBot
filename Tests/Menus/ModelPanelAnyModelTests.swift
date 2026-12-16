@@ -6,7 +6,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Ids as providers send them: hosted APIs, aggregators, clouds, local servers, fine-tunes, and nonsense.
 private let corpus: [(id: String, provider: String, providerName: String?)] = [
@@ -409,7 +409,7 @@ struct ModelPanelAnyModelTests {
                         failures.append("\(place) draws the effort")
                     }
                     // The name whole whenever it fits the room.
-                    let whole = NSAttributedString(string: name, attributes: [.font: HQFont.system(ofSize: 15)])
+                    let whole = NSAttributedString(string: name, attributes: [.font: InkBotFont.system(ofSize: 15)])
                     if TextFit.oneLineWidth(whole) * TextFit.oneLineFloor <= label.bounds.width, words != name {
                         failures.append("\(place) shortened a name that fit")
                     }
@@ -431,7 +431,7 @@ struct ModelPanelAnyModelTests {
         let chip = ModelChip(frame: .zero)
         #expect(chip.fittedWidth(in: 157, height: 36) == 0, "no title, no bubble")
         chip.title = ModelChip.Title(name: "Opus 5.5", effort: "High")
-        let words = ceil(TextFit.oneLineWidth(NSAttributedString(string: "Opus 5.5", attributes: [.font: HQFont.system(ofSize: 15)])))
+        let words = ceil(TextFit.oneLineWidth(NSAttributedString(string: "Opus 5.5", attributes: [.font: InkBotFont.system(ofSize: 15)])))
         #expect(chip.fittedWidth(in: 157, height: 36) == (words + 44).rounded(), "the name and 22 pt either side")
         chip.title = ModelChip.Title(name: "o3", effort: nil)
         #expect(chip.fittedWidth(in: 157, height: 36) == 72, "a short name keeps a capsule's shape")

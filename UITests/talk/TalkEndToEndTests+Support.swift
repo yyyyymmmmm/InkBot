@@ -15,17 +15,17 @@ extension TalkEndToEndTests {
                            introSeen: Bool? = true, tips: Bool = false, speaker: String = "fixture",
                            speaks: Bool = false, opens: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
-        var arguments = ["-HQDebugTalkFixture", permission, "-HQDebugMemoFixture", permission == "denied" ? "denied" : "granted",
-                         "-HQDebugTalkSpeaker", speaker, "-HQDebugTalkProbe", "YES"]
-        if !script.isEmpty { arguments += ["-HQDebugTalkScript", script] }
-        if reset { arguments += ["-HQDebugResetAccounts", "YES", "-HQDebugResetVoice", "YES"] }
-        if let introSeen { arguments += ["-HQDebugTalkIntroSeen", introSeen ? "YES" : "NO"] }
+        var arguments = ["-InkBotDebugTalkFixture", permission, "-InkBotDebugMemoFixture", permission == "denied" ? "denied" : "granted",
+                         "-InkBotDebugTalkSpeaker", speaker, "-InkBotDebugTalkProbe", "YES"]
+        if !script.isEmpty { arguments += ["-InkBotDebugTalkScript", script] }
+        if reset { arguments += ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetVoice", "YES"] }
+        if let introSeen { arguments += ["-InkBotDebugTalkIntroSeen", introSeen ? "YES" : "NO"] }
         // Both switches: a conversation speaks until told not to, so a fresh launch says "NO" too. A relaunch without
         // `reset` keeps the launch before's, and a test's own flag wins.
-        if !extra.contains("-HQDebugReadRepliesAloud"), speaks || reset {
-            arguments += ["-HQDebugReadRepliesAloud", speaks ? "YES" : "NO"]
+        if !extra.contains("-InkBotDebugReadRepliesAloud"), speaks || reset {
+            arguments += ["-InkBotDebugReadRepliesAloud", speaks ? "YES" : "NO"]
         }
-        if let opens { arguments += ["-HQDebugOpenBot", opens] }
+        if let opens { arguments += ["-InkBotDebugOpenBot", opens] }
         if !tips { arguments += ["-hq.voice.tip.nowHold", "YES", "-hq.voice.tip.holdToRecord", "YES"] }
         app.launchArguments = arguments + extra
         app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username,

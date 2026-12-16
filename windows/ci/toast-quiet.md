@@ -65,7 +65,7 @@ In the **per-extra** catch, put `catch (QuietWalkStopped) { throw; }` **before**
 
 ### 4. Readback before the separate cold step
 
-Read only the current full walk's `hermes-hq.log.1` then `hermes-hq.log` (not prior runs or the contrast/cold app); `automation.log` also records the terminal stop through `RunAsync.Note`. Match complete `[automation] walk toasts: …` messages, not substring hits. For a walk that continued require exactly **one `entry` followed by `before-first`, `before-away`, `after-away`**, in order, all for the exact mirror SHA and `<GITHUB_RUN_ID>.<GITHUB_RUN_ATTEMPT>`:
+Read only the current full walk's `inkbot.log.1` then `inkbot.log` (not prior runs or the contrast/cold app); `automation.log` also records the terminal stop through `RunAsync.Note`. Match complete `[automation] walk toasts: …` messages, not substring hits. For a walk that continued require exactly **one `entry` followed by `before-first`, `before-away`, `after-away`**, in order, all for the exact mirror SHA and `<GITHUB_RUN_ID>.<GITHUB_RUN_ATTEMPT>`:
 
 ```
 toast-quiet/v1 run=<run.attempt> sha=<mirror-sha> phase=<phase> quns=<state> focus=<profile> app=<setting> writes=0 restore=not-needed banner=unverified gap=<reason>

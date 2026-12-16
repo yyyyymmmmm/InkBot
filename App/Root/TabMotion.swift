@@ -80,10 +80,10 @@ enum TabMotion {
     /// app's bars' redrawn outline). Fast-paths synchronously when both frames and tinted frames are cached; otherwise
     /// builds frames and runs InkMap off `@MainActor` and applies once ready.
     static func play(in view: UIImageView, source: UIImage?) {
-        guard !HQMotion.reduced, view.window != nil, let source, let kind = kind(of: source),
+        guard !InkBotMotion.reduced, view.window != nil, let source, let kind = kind(of: source),
               let req = artRequest(kind, source: source, in: view) else {
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "HQDebugTabMotionDump") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugTabMotionDump") {
                 let name = source.map { TabIcons.symbolName(of: $0) ?? "\($0.size)" } ?? "nil"
                 NSLog("[tabmotion] none for %@ (%@)", name, source.flatMap { kind(of: $0) }.map { "\($0)" } ?? "no kind")
                 if let contents = view.layer.contents, CFGetTypeID(contents as CFTypeRef) == CGImage.typeID {
@@ -115,7 +115,7 @@ enum TabMotion {
                 storeMotion(prepared.motion, source: source, size: req.size, scale: req.scale, bold: req.bold)
             }
             storeTints(prepared.frames, for: prepared.motion, colour: colour)
-            guard let view, !HQMotion.reduced, view.window != nil, currentGeneration(for: view) == token else { return }
+            guard let view, !InkBotMotion.reduced, view.window != nil, currentGeneration(for: view) == token else { return }
             installAndStart(prepared.motion, frames: prepared.frames, kind: kind, in: view)
         }
     }
@@ -148,7 +148,7 @@ enum TabMotion {
         overlay.startAnimating()
         finish(overlay, over: view, blank: motion.blank, after: motion.duration + 0.05)
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugTabMotionDump") { dump(motion, kind: kind, view: view) }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugTabMotionDump") { dump(motion, kind: kind, view: view) }
         #endif
     }
 
@@ -216,7 +216,7 @@ enum TabMotion {
     }
 
     #if DEBUG
-    /// `-HQDebugTabMotionDump YES`: each motion played, as a strip of its frames in black on white, and beside it the
+    /// `-InkBotDebugTabMotionDump YES`: each motion played, as a strip of its frames in black on white, and beside it the
     /// view's still image as the view draws it, in tmp/tab-motion/ (frames checked against the icon at rest).
     private static func dump(_ motion: Motion, kind: Kind, view: UIImageView) {
         let size = motion.size, gap: CGFloat = 4
@@ -1076,7 +1076,7 @@ nonisolated extension TabMotion {
         }
     }
 
-    /// [terminal] Terminal (a tab since 0.9.25, found with no motion by TabMotionTests 2026-11-03): the window is typed
+    /// [terminal] Terminal (a tab since 0.1.0, found with no motion by TabMotionTests 2026-11-03): the window is typed
     /// on, pressing down three times like a key, quicker each time, then hops up and springs back.
     private static func terminal(_ art: SymbolArt) -> Motion? {
         guard let whole = art.probe(), let box = whole.bounds() else { return nil }

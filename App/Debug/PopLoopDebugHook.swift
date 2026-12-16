@@ -3,10 +3,10 @@
 // thread more than the pop itself on the simulator). FrameMeter measures each pop as on a phone; the buckets are sent
 // at the end (scripts/perf-botspop.sh `--loop` reads them from the fixture).
 //
-// - `-HQDebugPopLoop <n>`            n opens and pops once the list is up (after `-HQDebugOpenBot`'s chat, when given:
-//                                    it is left with Back first, so `-HQDebugSend "slow: …"` keeps a bot working)
-// - `-HQDebugPopBots <id,id,…>`      the chats it opens, in turn (default ivy,writer)
-// - `-HQDebugPopGap <s>`             seconds between each push and pop (default 2)
+// - `-InkBotDebugPopLoop <n>`            n opens and pops once the list is up (after `-InkBotDebugOpenBot`'s chat, when given:
+//                                    it is left with Back first, so `-InkBotDebugSend "slow: …"` keeps a bot working)
+// - `-InkBotDebugPopBots <id,id,…>`      the chats it opens, in turn (default ivy,writer)
+// - `-InkBotDebugPopGap <s>`             seconds between each push and pop (default 2)
 
 #if DEBUG
 import UIKit
@@ -15,12 +15,12 @@ import UIKit
     private static let defaults = UserDefaults.standard
 
     static func start(_ root: MainTabController) {
-        let count = defaults.integer(forKey: "HQDebugPopLoop")
+        let count = defaults.integer(forKey: "InkBotDebugPopLoop")
         guard count > 0 else { return }
-        let bots = (defaults.string(forKey: "HQDebugPopBots") ?? "ivy,writer").split(separator: ",").map(String.init)
-        let gap = defaults.object(forKey: "HQDebugPopGap") != nil ? defaults.double(forKey: "HQDebugPopGap") : 2
-        // With -HQDebugOpenBot the first chat opens (and sends) by itself: back from it once the send has gone.
-        let first: Double = defaults.string(forKey: "HQDebugOpenBot") != nil ? 9 : 4
+        let bots = (defaults.string(forKey: "InkBotDebugPopBots") ?? "ivy,writer").split(separator: ",").map(String.init)
+        let gap = defaults.object(forKey: "InkBotDebugPopGap") != nil ? defaults.double(forKey: "InkBotDebugPopGap") : 2
+        // With -InkBotDebugOpenBot the first chat opens (and sends) by itself: back from it once the send has gone.
+        let first: Double = defaults.string(forKey: "InkBotDebugOpenBot") != nil ? 9 : 4
         DispatchQueue.main.asyncAfter(deadline: .now() + first) {
             if root.botsViewController.navigationController?.topViewController is ChatViewController { pop(root) }
             DispatchQueue.main.asyncAfter(deadline: .now() + gap) {

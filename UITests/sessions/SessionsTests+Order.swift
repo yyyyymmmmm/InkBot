@@ -218,7 +218,7 @@ extension SessionsTests {
 
     /// The same screens under Desktop Look: a favorite's star, the header menu, the Reorder page, Group By Bot.
     @MainActor func test99c_OrderInDesktopLook() throws {
-        let app = launch(extra: ["-HQDebugDesktopLook", "YES"])
+        let app = launch(extra: ["-InkBotDebugDesktopLook", "YES"])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         openFilter(app)
         tapFilter(app, "group", "group.project")
@@ -292,7 +292,7 @@ extension SessionsTests {
 
     /// The same two under Desktop Look: the row menu, and a chat dragged onto another project.
     @MainActor func test99e_MenuAndDragInDesktopLook() throws {
-        let app = launch(drag: true, extra: ["-HQDebugDesktopLook", "YES"])
+        let app = launch(drag: true, extra: ["-InkBotDebugDesktopLook", "YES"])
         let garden = row(app, "s-garden")
         XCTAssertTrue(garden.waitForExistence(timeout: 15))
         openFilter(app)

@@ -296,7 +296,7 @@ import UIKit
     }
 
     #if DEBUG
-    /// Screenshots (`-HQDebugMemoShot`): a touch-down on the mic without a finger, and review's Play.
+    /// Screenshots (`-InkBotDebugMemoShot`): a touch-down on the mic without a finger, and review's Play.
     func debugDown() { micDown(a11y: false) }
     func debugPlayReview() { toggleReviewPlayback() }
     #endif
@@ -466,7 +466,7 @@ import UIKit
     func memoFocusStatus() {
         composer?.textView.resignFirstResponder()
         DispatchQueue.main.async { [lockedRow] in
-            HQAnnounce.layoutChanged(lockedRow.statusElement)
+            InkBotAnnounce.layoutChanged(lockedRow.statusElement)
         }
     }
 
@@ -649,13 +649,13 @@ import UIKit
         screen.view.insertSubview(bubble, belowSubview: screen.composer)
         layoutTalkTip()
         bubble.alpha = 0
-        if HQMotion.reduced { screen.view.setNeedsLayout(); screen.view.layoutIfNeeded() }   // the list is simply at its new place; the tip fades
-        UIView.animate(withDuration: HQMotion.fade) {
+        if InkBotMotion.reduced { screen.view.setNeedsLayout(); screen.view.layoutIfNeeded() }   // the list is simply at its new place; the tip fades
+        UIView.animate(withDuration: InkBotMotion.fade) {
             bubble.alpha = 1
             screen.view.setNeedsLayout()   // the transcript's end makes room
             screen.view.layoutIfNeeded()
         }
-        if Self.announcedTips.insert(tip).inserted { HQAnnounce.say(bubble.spoken) }
+        if Self.announcedTips.insert(tip).inserted { InkBotAnnounce.say(bubble.spoken) }
     }
 
     /// Takes the tip away. Not finished, it waits for the next settle.
@@ -670,8 +670,8 @@ import UIKit
             screen?.view.setNeedsLayout()
             return
         }
-        if HQMotion.reduced { screen.view.setNeedsLayout(); screen.view.layoutIfNeeded() }   // the list is simply at its new place; the tip fades
-        UIView.animate(withDuration: HQMotion.fade, animations: {
+        if InkBotMotion.reduced { screen.view.setNeedsLayout(); screen.view.layoutIfNeeded() }   // the list is simply at its new place; the tip fades
+        UIView.animate(withDuration: InkBotMotion.fade, animations: {
             bubble.alpha = 0
             screen.view.setNeedsLayout()
             screen.view.layoutIfNeeded()
@@ -713,9 +713,7 @@ import UIKit
         let top = safe.top + dp(8)
         let limit = max(120, (base - safe.top) * 0.35)
         let height = bubble.height(for: width, limit: limit)
-        // [portal] Over the desktop's card it keeps the dock's clearance from the card's own top
-        // (`PortalComposer.dockClear`): at 8 pt from the row, two outlined boxes stood 5 pt apart.
-        let gap = ComposerView.portalCard && !DeviceWord.isMac ? PortalComposer.dockClear + PortalDockBand.boxRise : dp(8)
+        let gap = dp(8)
         return CGRect(x: safe.left + side, y: max(top, base - height - gap), width: width, height: height)
     }
 

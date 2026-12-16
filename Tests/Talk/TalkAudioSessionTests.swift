@@ -6,7 +6,7 @@ import AVKit
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Audio session coordination", .serialized)
 @MainActor

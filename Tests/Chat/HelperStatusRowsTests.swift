@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Invented requests, tools and reports. Helper disclosure ownership follows the user's request, including later
 /// batches and helper-triggered continuations; another person's delivery or another request is never that request.
@@ -316,15 +316,15 @@ struct HelperStatusRowsTests {
         report.helperReport = try #require(HelperReport.parse(batchEnvelope))
         let savedAt = Date(timeIntervalSince1970: epoch + 5)
         let data = TranscriptEntry(messages: [report], meta: [:], savedAt: savedAt).encoded()
-        #expect(Array(data.prefix(4)) == Array("HQT7".utf8))
+        #expect(Array(data.prefix(4)) == Array("InkBotT7".utf8))
         let decoded = try TranscriptEntry.decode(data)
         #expect(decoded.messages.first?.helperReport == report.helperReport)
         #expect(decoded.messages.first?.parts == report.parts)
         #expect(TranscriptEntry.peekSavedAt(data) == savedAt)
-        // A message with no report flag has the unchanged HQT5 layout; the prior magic remains readable.
+        // A message with no report flag has the unchanged InkBotT5 layout; the prior magic remains readable.
         let plain = prompt("legacy", 0)
         var legacy = TranscriptEntry(messages: [plain], meta: [:], savedAt: savedAt).encoded()
-        legacy.replaceSubrange(0..<4, with: Array("HQT5".utf8))
+        legacy.replaceSubrange(0..<4, with: Array("InkBotT5".utf8))
         let older = try TranscriptEntry.decode(legacy)
         #expect(older.messages.first?.parts == plain.parts)
         #expect(older.messages.first?.helperReport == nil)

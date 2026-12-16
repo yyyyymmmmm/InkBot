@@ -1,4 +1,4 @@
-// [island-fit] DEBUG only: `-HQDebugIsland "<what>:<seconds ago it began>,…"` puts Live Activities in the Dynamic
+// [island-fit] DEBUG only: `-InkBotDebugIsland "<what>:<seconds ago it began>,…"` puts Live Activities in the Dynamic
 // Island two seconds after the app is in front, with no gateway and no sign-in, so every shape of the island's small
 // views can be looked at (scripts/island-shots.sh). What: `turn` (a reply, running), `job`, `done` and `failed` (a reply, over),
 // `talk` (a voice conversation), `talkended`. "turn:970,talk:30" asks for two at once.
@@ -10,10 +10,10 @@ import UIKit
 
 @MainActor enum IslandDebugHook {
     static func start() {
-        guard let spec = UserDefaults.standard.string(forKey: "HQDebugIsland"), !spec.isEmpty else { return }
+        guard let spec = UserDefaults.standard.string(forKey: "InkBotDebugIsland"), !spec.isEmpty else { return }
         Task { @MainActor in
-            for activity in Activity<HQLiveAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
-            for activity in Activity<HQGroupedLiveAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
+            for activity in Activity<InkBotLiveAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
+            for activity in Activity<InkBotGroupedLiveAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
             for activity in Activity<TalkActivityAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
             // iOS starts one only for an app in front: a first launch can take a while to get there.
             for _ in 0..<40 where UIApplication.shared.applicationState != .active { try? await Task.sleep(for: .seconds(0.5)) }
@@ -37,10 +37,10 @@ import UIKit
                 let items: [LiveGroupedItem] = switch what {
                 case "grouped1":
                     [
-                        LiveGroupedItem(subject: LiveActivitySubject(kind: .turn, id: "default"), title: "HQ",
+                        LiveGroupedItem(subject: LiveActivitySubject(kind: .turn, id: "default"), title: "InkBot",
                                         subtitle: "Running build verification across iOS targets…", phase: .working,
                                         startedAt: began, endedAt: nil, link: "\(scheme)://session/s-default", session: "s-default",
-                                        botName: "HQ", detail: nil,
+                                        botName: "InkBot", detail: nil,
                                         trail: LiveStepTrail(step: "running build verification across iOS targets",
                                                              recent: ["reading LiveActivityCenter.swift"], steps: 3)),
                     ]
@@ -117,9 +117,9 @@ import UIKit
                 }
                 let state = LiveGroupedContent(items: LiveGroupedContent.sorted(items))
                 let staleDate: Date? = what == "groupedstale" ? Date().addingTimeInterval(3) : nil
-                let attributes = HQGroupedLiveAttributes(appName: AppIdentity.current.displayName,
+                let attributes = InkBotGroupedLiveAttributes(appName: AppIdentity.current.displayName,
                                                          link: "\(scheme)://",
-                                                         accent: HQPalette.cardAccent)
+                                                         accent: InkBotPalette.cardAccent)
                 _ = try Activity.request(attributes: attributes, content: ActivityContent(state: state, staleDate: staleDate), pushType: nil)
             case "talk", "talkended", "talklong", "talkmuted", "talkpaused":
                 let ended = what == "talkended" || what == "talkpaused"
@@ -166,7 +166,7 @@ import UIKit
                 default: nil
                 }
                 let staleDate: Date? = isStale ? Date().addingTimeInterval(3) : nil
-                let attributes = HQLiveAttributes(subject: subject, botName: botName, detail: detail, link: nil)
+                let attributes = InkBotLiveAttributes(subject: subject, botName: botName, detail: detail, link: nil)
                 _ = try Activity.request(attributes: attributes, content: ActivityContent(state: content, staleDate: staleDate), pushType: nil)
             }
         } catch {

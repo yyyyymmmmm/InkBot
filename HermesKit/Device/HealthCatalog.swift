@@ -9,7 +9,7 @@
 // systolic, diastolic and every nutrient).
 //
 // The four switches before this (steps, sleep, workouts, heart) are `legacy`: saved settings turn into their types, and
-// the add-on still hears them, since an add-on before 0.9.46 knows only those four.
+// the add-on still hears them, since an add-on before 0.1.0 knows only those four.
 
 import Foundation
 
@@ -392,7 +392,7 @@ nonisolated enum HealthCatalog {
         return version.majorVersion * 100 + min(version.minorVersion, 99)
     }
 
-    // MARK: The four switches before 0.9.46
+    // MARK: The four switches before 0.1.0
 
     /// The old switch keys, in their old order, and the types each one stood for.
     static let legacy: KeyValuePairs<String, [String]> = [

@@ -112,7 +112,7 @@ public enum SettingsWindowKeyAction
     BringForward,
 }
 
-/// The keys while the Settings window is in front (KeyCommands.settingsInFront): ⌘W closes it (hqCloseChat), Escape
+/// The keys while the Settings window is in front (KeyCommands.settingsInFront): ⌘W closes it (inkBotCloseChat), Escape
 /// takes one step of the ladder (settingsEscape: a sheet, the search, then back a page) and never closes it, ⌘, opens
 /// Settings (it is already here). While a sheet is up only Escape acts.
 public static class SettingsWindowKeys

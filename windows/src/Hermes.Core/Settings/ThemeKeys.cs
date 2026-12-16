@@ -4,7 +4,7 @@ namespace Hermes.Core.Settings;
 /// `Application.Current.Resources[key]` resolves in the APPLICATION's theme (the system's, fixed at launch), not the
 /// window root's RequestedTheme that Settings › Appearance sets: on a light Windows with Appearance › Dark it handed
 /// back the light theme's near-black text and light ground (CI run 45095225249, shot 194). The app looks keys up in
-/// the theme dictionary named for the mode on show instead (HermesHQ.Windows/Services/ThemeBrushes.cs).
+/// the theme dictionary named for the mode on show instead (InkBot.Windows/Services/ThemeBrushes.cs).
 public static class ThemeKeys
 {
     /// The theme dictionaries that hold a key in this mode, in the order WinUI reads them: XamlControlsResources keeps

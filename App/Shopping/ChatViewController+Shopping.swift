@@ -105,8 +105,8 @@ extension ChatViewController {
     }
 
     #if DEBUG
-    /// `-HQDemoShoppingOpen <n>`: the n-th product of the chat (1 = the first, counting every card) on its page;
-    /// `-HQDemoShoppingBuy <n>`: its Buy, as tapped.
+    /// `-InkBotDemoShoppingOpen <n>`: the n-th product of the chat (1 = the first, counting every card) on its page;
+    /// `-InkBotDemoShoppingBuy <n>`: its Buy, as tapped.
     func debugOpenProduct(_ n: Int, buy: Bool = false) {
         var seen = 0
         for m in session.messages where m.role == .assistant {

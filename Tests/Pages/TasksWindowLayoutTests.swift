@@ -2,7 +2,7 @@
 
 import CoreGraphics
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct TasksWindowLayoutTests {
     @Test func initialFrameRestoresSavedAndFitsInsideVisibleScreen() {

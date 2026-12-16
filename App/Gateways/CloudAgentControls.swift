@@ -3,7 +3,7 @@
 // (HermesKit/Cloud/HermesCloudClient.swift), then the agent's live status is watched until it settles (Nous stops and
 // starts the machine for most of them), with what Nous says shown under the agent's name. Costs come from the same
 // table as the New Agent form (HermesKit/Cloud/CloudPrices.swift). Deleting an agent also removes its saved gateway on
-// this phone (unless HQ is using it); renaming one renames its gateway if it still had the agent's old name.
+// this phone (unless InkBot is using it); renaming one renames its gateway if it still had the agent's old name.
 
 import SwiftUI
 import UIKit
@@ -16,10 +16,10 @@ struct CloudBusy: Equatable {
 }
 
 /// The page of one agent: a hosting controller that knows which, so a rename can retitle it.
-final class CloudAgentHost: UIHostingController<HQScaledRoot<CloudAgentPage>> {
+final class CloudAgentHost: UIHostingController<InkBotScaledRoot<CloudAgentPage>> {
     let agentId: String
 
-    init(rootView: HQScaledRoot<CloudAgentPage>, agentId: String) {
+    init(rootView: InkBotScaledRoot<CloudAgentPage>, agentId: String) {
         self.agentId = agentId
         super.init(rootView: rootView)
     }
@@ -70,7 +70,7 @@ extension CloudGatewayModel {
     /// Whether this Portal offers an action (everything shows until its schema is read).
     func can(_ action: CloudAction) -> Bool { offered.isEmpty || offered.contains(action) }
 
-    /// HQ is signed in to this agent right now: stopping or deleting it quiets the app.
+    /// InkBot is signed in to this agent right now: stopping or deleting it quiets the app.
     func isCurrent(_ agent: CloudAgent) -> Bool { savedGateway(agent)?.isCurrent ?? false }
 
     /// The variable names known for an agent: Nous's row, and the ones this phone set.
@@ -323,7 +323,7 @@ extension CloudGatewayModel {
         try await Task.sleep(for: .seconds(2))
         while Date() < deadline {
             // Portal's live status reads the machine, and can drop while Nous stops and starts it (a resize to Max,
-            // 2026-11-04, came back fine but HQ gave up on "The connection to Nous Portal dropped"): keep watching.
+            // 2026-11-04, came back fine but InkBot gave up on "The connection to Nous Portal dropped"): keep watching.
             let read: CloudAgent?
             do {
                 read = try await client.agent(agent.id, live: true)
@@ -390,7 +390,7 @@ extension CloudGatewayModel {
         AccessibilityNotification.Announcement(CloudCopy.did(action, name, enabling: extra["enabled"]?.bool)).post()
     }
 
-    /// The deleted agent's saved gateway goes too, unless HQ is using it (that one is removed after switching away).
+    /// The deleted agent's saved gateway goes too, unless InkBot is using it (that one is removed after switching away).
     private func forgetGateway(_ saved: GatewayAccountRow?) {
         guard let saved, !saved.isCurrent, let gateways else { return }
         Task {
@@ -537,7 +537,7 @@ extension CloudCopy {
             text += " Stopped, it costs \(CloudPrices.dollars(size.stoppedPerDay)) a day instead of \(CloudPrices.dollars(size.perDay))."
         }
         #endif
-        if current { text += " HQ is using it now: its chats go quiet until it’s back." }
+        if current { text += " InkBot is using it now: its chats go quiet until it’s back." }
         return text
     }
     static func restartTitle(_ name: String) -> String { "Restart \(name)?" }
@@ -576,7 +576,7 @@ extension CloudCopy {
     static func changeTo(_ size: String) -> String { "Change to \(sizeWord(size))" }
 
     // Variables
-    static let variablesLead = "Settings Hermes reads when it starts, like API keys. Nous keeps the values; HQ shows only the names. Changing one restarts the agent."
+    static let variablesLead = "Settings Hermes reads when it starts, like API keys. Nous keeps the values; InkBot shows only the names. Changing one restarts the agent."
     static let variablesNone = "None yet."
     static var variablesFoot: String { "Nous may not list every name. Ones you set from this \(DeviceWord.name) show here." }
     static let addVariable = "Add or Replace"
@@ -595,9 +595,9 @@ extension CloudCopy {
     static let deleteLead = "This can’t be undone. Its chats, memory, files, jobs and settings on Nous are deleted, and Nous stops billing for it."
     static func deleteType(_ name: String) -> String { "Type “\(name)” to confirm" }
     static var deleteAlsoGateway: String { "It’s removed from your gateways on this \(DeviceWord.name) too." }
-    static var deleteCurrent: String { "HQ is using it now. Afterwards, switch to another gateway from the name at the top of \(GatewaySwitchWords.whereSwitcher)." }
+    static var deleteCurrent: String { "InkBot is using it now. Afterwards, switch to another gateway from the name at the top of \(GatewaySwitchWords.whereSwitcher)." }
     static func renameTitle(_ name: String) -> String { "Rename \(name)" }
-    static let renameMessage = "The name on Nous Portal and in HQ."
+    static let renameMessage = "The name on Nous Portal and in InkBot."
 
     /// "Open Research Bot", "Start and Connect", "Connect".
     static func connectTitle(_ agent: CloudAgent, saved: Bool) -> String {

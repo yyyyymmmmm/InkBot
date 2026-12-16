@@ -104,14 +104,14 @@ struct OpenClawSetupCodeSheet: View {
             VStack(alignment: .leading, spacing: dp(4)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                     Text(typeTitle(profile))
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .multilineTextAlignment(.leading)
-                    if profile == .voiceNode { OCChip("HQ", mono: true) }
+                    if profile == .voiceNode { OCChip("InkBot", mono: true) }
                 }
                 Text(typeHint(profile))
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -163,7 +163,7 @@ struct OpenClawSetupCodeSheet: View {
                     if let code = model.generatedSetupCode {
                         Text(String(code.prefix(12)) + "••••••••" + String(code.suffix(6)))
                             .font(OCLook.mono)
-                            .foregroundStyle(Color.hqLabel)
+                            .foregroundStyle(Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                         OCHint(String(localized: "Masked so nobody can read it over your shoulder."))
                     } else {
@@ -174,8 +174,8 @@ struct OpenClawSetupCodeSheet: View {
                             remaining > 0 ? "Expires in \(remaining / 60):\(String(format: "%02d", remaining % 60))" : "Expired",
                             systemImage: "clock"
                         )
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(remaining > 0 ? Color.hqOrange : Color.hqRed)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(remaining > 0 ? Color.inkBotOrange : Color.inkBotRed)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -387,7 +387,7 @@ struct OpenClawDeviceDetailsSheet: View {
             if live.isSelf { OCChip(String(localized: "This device"), systemImage: "iphone.radiowaves.left.and.right") }
             let facts = ([live.platform, live.modelIdentifier].compactMap { $0 } + live.roles).joined(separator: " · ")
             if !facts.isEmpty {
-                Text(facts).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                Text(facts).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
         }
     }
@@ -447,18 +447,18 @@ struct OpenClawDeviceDetailsSheet: View {
         return OCCard(spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Text(token.role)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 OCChip(token.isRevoked ? "revoked" : "active", tone: token.isRevoked ? .neutral : .ok)
                 if let age = tokenAge(token) {
-                    Text(age).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                    Text(age).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                 }
                 Spacer(minLength: 0)
             }
             if !token.scopes.isEmpty {
                 Text(token.scopes.joined(separator: ", "))
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -537,14 +537,14 @@ struct OpenClawUpdateReportSheet: View {
                         LabeledContent("Attempt ID", value: preview.attemptId)
                         LabeledContent("Title", value: preview.title)
                     } header: {
-                        HQSectionLabel { Text("Sanitized Report Preview") }
+                        InkBotSectionLabel { Text("Sanitized Report Preview") }
                     }
                     Section {
                         Text(preview.body)
-                            .font(Font.hqSystem(.caption2, design: .monospaced))
+                            .font(Font.inkBotSystem(.caption2, design: .monospaced))
                             .textSelection(.enabled)
                     } header: {
-                        HQSectionLabel { Text("Report Body") }
+                        InkBotSectionLabel { Text("Report Body") }
                     }
                     Section {
                         Button(model.busy ? String(localized: "Submitting…") : String(localized: "Submit Failure Report")) {
@@ -559,7 +559,7 @@ struct OpenClawUpdateReportSheet: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .hqGroupedPage()
+            .inkBotGroupedPage()
             .navigationTitle("Report Update Failure")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func defaults() -> UserDefaults {
     let name = "hqn.theme.openclaw.tests.\(UUID().uuidString)"
@@ -143,8 +143,8 @@ private func defaults() -> UserDefaults {
         #expect(openClaw.allSatisfy { !$0.keywords.contains("hermes look") })
     }
 
-    /// [portal] A search on an OpenClaw gateway is run on that side's rows whatever side was saved last, so the Hermes
-    /// side's theme names never find Theme there: "nous portal" matched it once Hermes Portal joined Nous in the list.
+    /// A search on an OpenClaw gateway is run on that side's rows whatever side was saved last, so retired Hermes
+    /// theme names never find Theme there.
     @Test func aSearchIndexBuiltForOpenClawCarriesNoHermesThemeNames() throws {
         let index = SettingsSearch.index(side: .openClaw).filter(SettingsSearch.isAvailableOnOpenClaw)
         let theme = try #require(index.first { $0.id == "app:theme" })

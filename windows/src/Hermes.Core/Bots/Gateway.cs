@@ -45,7 +45,7 @@ public sealed class ClientGateway(HermesClient client) : IListsGateway
 }
 
 /// Device-local state, by gateway account (the iPhone app's per-account device file). The app keeps it in
-/// %LOCALAPPDATA%\HermesHQ\lists; tests keep it in memory.
+/// %LOCALAPPDATA%\InkBot\lists; tests keep it in memory.
 public interface IDeviceStore
 {
     string? Read(string key);

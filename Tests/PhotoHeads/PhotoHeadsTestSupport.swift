@@ -4,7 +4,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated enum PhotoTest {
     struct RGBA: Equatable, Sendable, CustomStringConvertible {

@@ -6,7 +6,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("SSH: what is typed and shown")
 nonisolated struct SSHWordsTests {
@@ -47,7 +47,7 @@ nonisolated struct SSHWordsTests {
         #expect(SSHKey.publicLine(privateKey: Data([1, 2, 3])) == nil)
         let made = SSHKey.generate()
         #expect(made.count == 32 && SSHKey.publicLine(privateKey: made)?.hasPrefix("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI") == true)
-        #expect(SSHKey.comment.hasPrefix("hermes-hq-") && !SSHKey.comment.contains(" "))
+        #expect(SSHKey.comment.hasPrefix("inkbot-") && !SSHKey.comment.contains(" "))
     }
 
     @Test func aFingerprintReadsAsSSHKeygenPrintsIt() {
@@ -218,7 +218,7 @@ struct SSHSignInTests {
             vault = Fixtures.testVault("ssh-\(name)")
             vault.removeAll()
             tunnels = SSHTunnels(observesForeground: false)
-            identity = SSHIdentity(service: "ai.hermes.hqnative.gateway.tests.ssh-\(name)")
+            identity = SSHIdentity(service: "com.inkbot.app.gateway.tests.ssh-\(name)")
             identity.remove()
             service = SignInService(store: AccountStore(vault: vault), tunnels: tunnels, identity: identity)
         }

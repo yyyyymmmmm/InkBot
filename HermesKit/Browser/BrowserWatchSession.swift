@@ -13,7 +13,7 @@ import Synchronization
 nonisolated final class BrowserFrameDecoder: Sendable {
     struct Stats: Sendable { var decoded = 0; var mainThreadDecodes = 0; var skipped = 0; var failed = 0 }
 
-    private let queue = DispatchQueue(label: "ai.hermes.hqnative.browser.decode", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.inkbot.app.browser.decode", qos: .userInitiated)
     private let state = Mutex<(busy: Bool, waiting: BrowserFrame?, lastSeq: Int, closed: Bool, stats: Stats)>((false, nil, 0, false, Stats()))
     private let decoded: @Sendable (BrowserFrame, CGImage) -> Void
     private let skipped: @Sendable (Int) -> Void

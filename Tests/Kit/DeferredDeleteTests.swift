@@ -3,7 +3,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct DeferredDeleteTests {
     private struct Refused: Error {}
@@ -101,12 +101,12 @@ import UIKit
         let pending = run(in: host, ledger)
         let toast = try #require(pending.toast)
         let clock = toast.clock
-        let copied = HQToast.copied(in: host)
+        let copied = InkBotToast.copied(in: host)
         #expect(copied?.isOnShow == true)
-        #expect(HQToast.recovery(in: host.view) === toast)
+        #expect(InkBotToast.recovery(in: host.view) === toast)
         host.view.layoutIfNeeded()
         if let copied { #expect(copied.frame.maxY <= toast.frame.minY) }
-        let notice = HQToast.show("Saved", in: host)
+        let notice = InkBotToast.show("Saved", in: host)
         #expect(pending.state == .pending && ledger.sent == 0)
         #expect(toast.clock == clock)
         toast.undoFromMenu()
@@ -120,13 +120,13 @@ import UIKit
         let pending = run(in: host, Ledger())
         let recovery = try #require(pending.toast)
         let clock = recovery.clock
-        let first = try #require(HQToast.copied(in: host))
+        let first = try #require(InkBotToast.copied(in: host))
         first.setHold(.voiceOver, true)
-        let repeated = HQToast.copied(in: host)
+        let repeated = InkBotToast.copied(in: host)
         #expect(repeated === first)
         #expect(first.clock.holds.contains(.voiceOver))
         #expect(recovery.clock == clock)
-        let changed = try #require(HQToast.show("Saved", detail: "Available offline", in: host))
+        let changed = try #require(InkBotToast.show("Saved", detail: "Available offline", in: host))
         #expect(changed !== first)
         #expect(changed.accessibilityLabel?.contains("Available offline") == true)
         changed.dismiss(animated: false)
@@ -134,10 +134,10 @@ import UIKit
     }
 
     @Test func readingTimeIncludesDetailAndIdeographs() {
-        #expect(HQToast.seconds(for: "Copied", action: false) == 2)
-        #expect(HQToast.seconds(for: "Saved", detail: "Offline", action: false) == 3)
-        #expect(HQToast.seconds(for: String(repeating: "字", count: 13), action: false) == 3)
-        #expect(HQToast.seconds(for: "Saved", action: true) == 4)
+        #expect(InkBotToast.seconds(for: "Copied", action: false) == 2)
+        #expect(InkBotToast.seconds(for: "Saved", detail: "Offline", action: false) == 3)
+        #expect(InkBotToast.seconds(for: String(repeating: "字", count: 13), action: false) == 3)
+        #expect(InkBotToast.seconds(for: "Saved", action: true) == 4)
     }
 
     @Test func consecutiveDeletesRestartOneClockAndUndoTogether() throws {
@@ -188,10 +188,10 @@ import UIKit
         var archived = true
         let archive = try #require(UndoPill.show(label: "Archived", in: firstHost) { archived = false })
         #expect(first.state == .pending && second.state == .pending)
-        #expect(HQToast.recovery(in: firstHost.view) === archive)
-        #expect(HQToast.recovery(in: secondHost.view) === second.toast)
+        #expect(InkBotToast.recovery(in: firstHost.view) === archive)
+        #expect(InkBotToast.recovery(in: secondHost.view) === second.toast)
         archive.undoFromMenu()
-        #expect(!archived && HQToast.recovery(in: firstHost.view) === first.toast)
+        #expect(!archived && InkBotToast.recovery(in: firstHost.view) === first.toast)
         first.toast?.undoFromMenu()
         #expect(first.state == .undone && second.state == .pending)
         second.toast?.undoFromMenu()
@@ -210,7 +210,7 @@ import UIKit
         let clock = toast.clock
         var archived = true
         let archive = try #require(UndoPill.show(label: "Archived", in: drawer) { archived = false })
-        HQToast.moveRecovery(from: drawer, to: page)
+        InkBotToast.moveRecovery(from: drawer, to: page)
         drawer.view.removeFromSuperview()
         page.view.layoutIfNeeded()
         #expect(toast.superview === page.view && archive.superview === page.view)
@@ -230,7 +230,7 @@ import UIKit
         let ledger = Ledger()
         let pending = run(in: page, ledger)
         let toast = try #require(pending.toast)
-        HQToast.moveRecovery(from: page, to: other)
+        InkBotToast.moveRecovery(from: page, to: other)
         #expect(toast.superview === page.view)
         toast.removeFromSuperview()
         #expect(pending.state == .undone && ledger.sent == 0)
@@ -253,22 +253,22 @@ import UIKit
         let tabs = UITabBarController()
         tabs.viewControllers = [page, next]
         let (_, window) = host(tabs)
-        let previous = HQToast.awayPillShowing
-        defer { HQToast.awayPillShowing = previous; window.isHidden = true }
-        HQToast.awayPillShowing = { true }
+        let previous = InkBotToast.awayPillShowing
+        defer { InkBotToast.awayPillShowing = previous; window.isHidden = true }
+        InkBotToast.awayPillShowing = { true }
         let ledger = Ledger()
         let pending = run(in: page, ledger)
         let toast = try #require(pending.toast)
         #expect(toast.clock.holds.contains(.away))
         tabs.selectedViewController = next
-        let notice = HQToast.copied(in: next)
+        let notice = InkBotToast.copied(in: next)
         tabs.view.layoutIfNeeded()
         #expect(toast.frame.maxY <= tabs.contentLayoutGuide.layoutFrame.maxY)
         if let notice { #expect(notice.frame.maxY <= toast.frame.minY) }
-        HQToast.awayPillShowing = { false }
+        InkBotToast.awayPillShowing = { false }
         toast.awayChanged()
         #expect(toast.isOnShow && toast.clock.isRunning)
-        #expect(HQToast.recovery(in: tabs.view) === toast)
+        #expect(InkBotToast.recovery(in: tabs.view) === toast)
         #expect(pending.state == .pending && ledger.sent == 0)
         toast.undoFromMenu()
         #expect(ledger.restored == 1 && ledger.sent == 0)

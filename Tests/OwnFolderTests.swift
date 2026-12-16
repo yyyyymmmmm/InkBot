@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [own-folder] New Chat's list: saved projects, the folders Hermes found, and a bot's own working folder left out
 /// (SessionStore+OwnFolder.swift; a tester, 2026-11-14).

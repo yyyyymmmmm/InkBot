@@ -2,69 +2,69 @@
 import ImageIO
 import UIKit
 
-/// DEBUG harness: `-HQDemoChat <N>` launches into a plain list that pushes a chat with N generated messages, so the
+/// DEBUG harness: `-InkBotDemoChat <N>` launches into a plain list that pushes a chat with N generated messages, so the
 /// push, the scroll and the composer can be judged without a gateway.
 ///
 /// Other launch arguments:
-/// - `-HQDemoAutoOpen` push the chat 1.2 s after launch (`-HQDemoOpenDelay <s>` to change)
-/// - `-HQDemoFocusComposer` focus the composer once open (keyboard up); `-HQDemoFocusAfter <s>` /
-///   `-HQDemoDismissAfter <s>` focus it / dismiss the keyboard that long after opening
-/// - `-HQDemoScrollUp <points>` scroll that far up from the newest end once open (`-HQDemoScrollAfter <s>`: later)
-/// - `-HQDemoAutoScroll` run the scroll probe (newest → oldest → newest) and log dropped frames
-/// - `-HQDemoSend <text>` send a message once open (streams a fake reply)
-/// - `-HQDemoExpandTools` open the newest tool rows
-/// - `-HQDemoInitial <n>` only the newest n messages are present at open (the rest page in)
-/// - `-HQDemoLong` add the long cases (25k-character reply, 300-line fence, 200 KB tool arguments, long message)
-/// - `-HQDemoFastStream` stream the sent reply fast (60 characters per 16 ms, a long reply)
-/// - `-HQDemoHoldStep` the sent reply's first step runs on (the thinking row stays, its timer counts)
-/// - `-HQDemoOpenIndex <i>` which list entry `-HQDemoAutoOpen` opens; `-HQDemoThenOpen <i>` pops and opens another
+/// - `-InkBotDemoAutoOpen` push the chat 1.2 s after launch (`-InkBotDemoOpenDelay <s>` to change)
+/// - `-InkBotDemoFocusComposer` focus the composer once open (keyboard up); `-InkBotDemoFocusAfter <s>` /
+///   `-InkBotDemoDismissAfter <s>` focus it / dismiss the keyboard that long after opening
+/// - `-InkBotDemoScrollUp <points>` scroll that far up from the newest end once open (`-InkBotDemoScrollAfter <s>`: later)
+/// - `-InkBotDemoAutoScroll` run the scroll probe (newest → oldest → newest) and log dropped frames
+/// - `-InkBotDemoSend <text>` send a message once open (streams a fake reply)
+/// - `-InkBotDemoExpandTools` open the newest tool rows
+/// - `-InkBotDemoInitial <n>` only the newest n messages are present at open (the rest page in)
+/// - `-InkBotDemoLong` add the long cases (25k-character reply, 300-line fence, 200 KB tool arguments, long message)
+/// - `-InkBotDemoFastStream` stream the sent reply fast (60 characters per 16 ms, a long reply)
+/// - `-InkBotDemoHoldStep` the sent reply's first step runs on (the thinking row stays, its timer counts)
+/// - `-InkBotDemoOpenIndex <i>` which list entry `-InkBotDemoAutoOpen` opens; `-InkBotDemoThenOpen <i>` pops and opens another
 ///   (entry 3 "Other bot" has the same message ids as entry 1 with different words: the cache-scope check)
-/// - `-HQDemoUpdates` / `-HQDemoBotTalk` the [updates] threads (BotTalk: Inbox's chat with Hermes, the owner's
-///   2026-10-28 screenshots); `-HQDemoOpenGroups` opens the newest grouped line's sheet (`-HQDemoOpenGroup <n>` the
-///   n-th newest), `-HQDemoOpenMember <n>` at its n-th member (1 = the top one); `-HQDemoBotExchange` Hermes and Home's back-and-forth (2026-10-29)
-/// - `-HQDemoIdle` [idle] a bot left alone for ten days: scheduled runs and background updates, one a day (2026-11-10)
-/// - `-HQDemoWorkFold` [files] a long turn of wordless replies that each changed files, between helpers' deliveries (2026-11-10)
-/// - `-HQDemoRestated` Hermes's chat with a request it restated after compressing the chat (2026-10-30)
-/// - `-HQDemoShot <name>` the window as tmp/<name>.png 8 s after the chat opens
-/// - `-HQDemoPage <path>` (`-HQDemoOpenPage` opens it) Otto's reply with a `::preview` page card for the HTML file at <path> on this Mac (2026-10-31)
-/// - `-HQDemoWideTable` [wide-tables] a reply with a three-column table of long rows (tester 2026-11-06)
-/// - `-HQDemoTables` [tables] four replies with the tables bots send most (comparison, numbers, status, wide)
-/// - `-HQDemoDrafts` [drafts] two replies that each hold a draft card (a Slack message, a long email)
-/// - `-HQDemoSkippedQuestion` [questions] a question that went unanswered, then the reply waiting on it (Answer Now);
-///   `-HQDemoAnswerNow` taps Answer Now, `-HQDemoAnswerSend <text>` sends that answer
-/// - `-HQDemoShopping` [shopping] replies with 1, 2, 5 and 12 product cards, then an order card;
-///   `-HQDemoShoppingOpen <n>` opens the n-th product's page (`-HQDemoShoppingPageScroll <points>` scrolls it),
-///   `-HQDemoOrderState waiting|approved|cancelled|replaced`, `-HQDemoShoppingShow <row id prefix>` scrolls that
+/// - `-InkBotDemoUpdates` / `-InkBotDemoBotTalk` the [updates] threads (BotTalk: Inbox's chat with Hermes, the owner's
+///   2026-10-28 screenshots); `-InkBotDemoOpenGroups` opens the newest grouped line's sheet (`-InkBotDemoOpenGroup <n>` the
+///   n-th newest), `-InkBotDemoOpenMember <n>` at its n-th member (1 = the top one); `-InkBotDemoBotExchange` Hermes and Home's back-and-forth (2026-10-29)
+/// - `-InkBotDemoIdle` [idle] a bot left alone for ten days: scheduled runs and background updates, one a day (2026-11-10)
+/// - `-InkBotDemoWorkFold` [files] a long turn of wordless replies that each changed files, between helpers' deliveries (2026-11-10)
+/// - `-InkBotDemoRestated` Hermes's chat with a request it restated after compressing the chat (2026-10-30)
+/// - `-InkBotDemoShot <name>` the window as tmp/<name>.png 8 s after the chat opens
+/// - `-InkBotDemoPage <path>` (`-InkBotDemoOpenPage` opens it) Otto's reply with a `::preview` page card for the HTML file at <path> on this Mac (2026-10-31)
+/// - `-InkBotDemoWideTable` [wide-tables] a reply with a three-column table of long rows (tester 2026-11-06)
+/// - `-InkBotDemoTables` [tables] four replies with the tables bots send most (comparison, numbers, status, wide)
+/// - `-InkBotDemoDrafts` [drafts] two replies that each hold a draft card (a Slack message, a long email)
+/// - `-InkBotDemoSkippedQuestion` [questions] a question that went unanswered, then the reply waiting on it (Answer Now);
+///   `-InkBotDemoAnswerNow` taps Answer Now, `-InkBotDemoAnswerSend <text>` sends that answer
+/// - `-InkBotDemoShopping` [shopping] replies with 1, 2, 5 and 12 product cards, then an order card;
+///   `-InkBotDemoShoppingOpen <n>` opens the n-th product's page (`-InkBotDemoShoppingPageScroll <points>` scrolls it),
+///   `-InkBotDemoOrderState waiting|approved|cancelled|replaced`, `-InkBotDemoShoppingShow <row id prefix>` scrolls that
 ///   row near the top (shop-a1|shop the one product, shop-a2|shop the pair, shop-a5|order the order card),
-///   `-HQDemoShoppingShowTop <points>` puts its top there instead of 110 pt down (negative: above the screen),
-///   `-HQDemoShoppingExpand` opens the twelve's "7 more"
-///   `-HQDemoLinkApprove` gives the order an approve_url (Approve in Link)
-/// - `-HQDemoDeck` [proactive-deck] a reply that holds the "Tasks I could help with:" deck; `-HQDemoDeckPeek <points>` holds
+///   `-InkBotDemoShoppingShowTop <points>` puts its top there instead of 110 pt down (negative: above the screen),
+///   `-InkBotDemoShoppingExpand` opens the twelve's "7 more"
+///   `-InkBotDemoLinkApprove` gives the order an approve_url (Approve in Link)
+/// - `-InkBotDemoDeck` [proactive-deck] a reply that holds the "Tasks I could help with:" deck; `-InkBotDemoDeckPeek <points>` holds
 ///   its top card slid that far (`L130`: left) to show the swipe lane
-/// - `-HQDemoAskCard` [asks] a reply that ends with an ask-to-act card; `-HQDemoAskState waiting|answered|other|sent`
-///   adds your answer after it; `-HQDemoAskOther` taps its "Something else…" (`-HQDemoAskOtherText <words>` types them);
-///   `-HQDemoAskPick <n>` picks choice n (1-based), showing its ready reply
-/// - `-HQDemoClarifyContext running|settled|media` [clarify-context] a reply whose clarify call carries a `context`: its bubble
-///   above the question (`running` pairs with `-HQDemoPrompts ask`)
-/// - `-HQDemoLinks` [mac-audit] short plain replies and two bare links (one page without a title)
-/// - `-HQDemoProse` [type] multi-paragraph replies, a heading and a list: the typography pass's reading test
-/// - `-HQDemoRichReply` [portal] one reply with bold, italic, inline code, a list, a shell block, a table and a quote
-/// - `-HQDemoThreads [later]` [threads] a bot's chat with threads (Threads/ThreadsDemo.swift lists its flags);
-///   `-HQDemoDraft <text>` leaves words typed once `-HQDemoSend`'s message is out
-/// - `-HQDemoVoiceRecord` [voice record] a chat that ends with a live voice chat's line (`-HQDemoVoiceRecordOpen` opens it)
-/// - `-HQDemoPhotos <folder>` [photo-grid] messages made from the pictures in <folder> on this Mac: `<set>-<n>.png`
+/// - `-InkBotDemoAskCard` [asks] a reply that ends with an ask-to-act card; `-InkBotDemoAskState waiting|answered|other|sent`
+///   adds your answer after it; `-InkBotDemoAskOther` taps its "Something else…" (`-InkBotDemoAskOtherText <words>` types them);
+///   `-InkBotDemoAskPick <n>` picks choice n (1-based), showing its ready reply
+/// - `-InkBotDemoClarifyContext running|settled|media` [clarify-context] a reply whose clarify call carries a `context`: its bubble
+///   above the question (`running` pairs with `-InkBotDemoPrompts ask`)
+/// - `-InkBotDemoLinks` [mac-audit] short plain replies and two bare links (one page without a title)
+/// - `-InkBotDemoProse` [type] multi-paragraph replies, a heading and a list: the typography pass's reading test
+/// - `-InkBotDemoRichReply` one reply with bold, italic, inline code, a list, a shell block, a table and a quote
+/// - `-InkBotDemoThreads [later]` [threads] a bot's chat with threads (Threads/ThreadsDemo.swift lists its flags);
+///   `-InkBotDemoDraft <text>` leaves words typed once `-InkBotDemoSend`'s message is out
+/// - `-InkBotDemoVoiceRecord` [voice record] a chat that ends with a live voice chat's line (`-InkBotDemoVoiceRecordOpen` opens it)
+/// - `-InkBotDemoPhotos <folder>` [photo-grid] messages made from the pictures in <folder> on this Mac: `<set>-<n>.png`
 ///   files are one message per set, in name order; a set whose name starts with "me" is yours, any other the bot's,
 ///   and `<set>.txt` beside them is its words (2026-11-16)
 enum ChatDemo {
-    /// `-HQDemoPage`, `-HQDemoPhotos`: a media context whose files are read from this Mac's disk (`MediaLoader`).
+    /// `-InkBotDemoPage`, `-InkBotDemoPhotos`: a media context whose files are read from this Mac's disk (`MediaLoader`).
     static var pageContext: MediaContext? {
-        argument("-HQDemoPage") == nil && argument("-HQDemoPhotos") == nil ? nil
+        argument("-InkBotDemoPage") == nil && argument("-InkBotDemoPhotos") == nil ? nil
             : MediaContext(accountId: MediaContext.demoAccount, profile: "default")
     }
 
-    /// `-HQDemoPhotos`: the folder's sets, in name order (each set's pictures in name order, and its words).
+    /// `-InkBotDemoPhotos`: the folder's sets, in name order (each set's pictures in name order, and its words).
     static let photoSets: [(name: String, mine: Bool, files: [String], words: String)] = {
-        guard var folder = argument("-HQDemoPhotos") else { return [] }
+        guard var folder = argument("-InkBotDemoPhotos") else { return [] }
         if folder == "generated" { folder = generatedPhotos() }   // [Mac AAA 2026-11-16] the sandboxed Mac app can't read a folder of ours
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder) else { return [] }
         var sets: [String: [String]] = [:]
@@ -79,7 +79,7 @@ enum ChatDemo {
         }
     }()
 
-    /// `-HQDemoPhotos generated`: drawn stand-in photos in the app's own temporary folder (a bot's single photo, a
+    /// `-InkBotDemoPhotos generated`: drawn stand-in photos in the app's own temporary folder (a bot's single photo, a
     /// bot's two, your three with words, a bot's six with words, your four), so a sandboxed Mac build can show them.
     private static func generatedPhotos() -> String {
         let folder = (NSTemporaryDirectory() as NSString).appendingPathComponent("demo-photos")
@@ -118,7 +118,7 @@ enum ChatDemo {
         return folder
     }
 
-    /// `-HQDemoPhotos`: your messages' photos by message id (a reply's are `MEDIA:` lines in its words).
+    /// `-InkBotDemoPhotos`: your messages' photos by message id (a reply's are `MEDIA:` lines in its words).
     static let photoAttachments: [String: [MessageAttachment]] = {
         var out: [String: [MessageAttachment]] = [:]
         for set in photoSets where set.mine {
@@ -163,7 +163,7 @@ final class BlankProbeViewController: UIViewController {
 
 final class ChatDemoListViewController: UITableViewController {
     private let count: Int
-    private var entries: [(String, Int)] { [(ChatDemo.flag("-HQDemoBotTalk") ? "Inbox" : "Hermes", count), ("Short chat", 12), ("Empty chat", 0), ("Other bot", 12)] }
+    private var entries: [(String, Int)] { [(ChatDemo.flag("-InkBotDemoBotTalk") ? "Inbox" : "Hermes", count), ("Short chat", 12), ("Empty chat", 0), ("Other bot", 12)] }
 
     init(count: Int) {
         self.count = count
@@ -181,17 +181,17 @@ final class ChatDemoListViewController: UITableViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if !prewarmed && !ChatDemo.flag("-HQDemoNoPrewarm") {
+        if !prewarmed && !ChatDemo.flag("-InkBotDemoNoPrewarm") {
             prewarmed = true
             let t = CACurrentMediaTime()
             ChatViewController.prewarm()
             print(String(format: "[ChatPerf] prewarm (main part) %.1f ms", (CACurrentMediaTime() - t) * 1000))
         }
-        if ChatDemo.flag("-HQDemoAutoOpen"), presentedChatOnce == false {
+        if ChatDemo.flag("-InkBotDemoAutoOpen"), presentedChatOnce == false {
             presentedChatOnce = true
-            let index = ChatDemo.argument("-HQDemoOpenIndex").flatMap(Int.init) ?? 0
+            let index = ChatDemo.argument("-InkBotDemoOpenIndex").flatMap(Int.init) ?? 0
             // After the idle prewarm (0.6 s), as a person's first tap would be.
-            let delay = ChatDemo.argument("-HQDemoOpenDelay").flatMap(Double.init) ?? 1.2
+            let delay = ChatDemo.argument("-InkBotDemoOpenDelay").flatMap(Double.init) ?? 1.2
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self.open(min(max(0, index), self.entries.count - 1), touch: false) }
         }
     }
@@ -231,7 +231,7 @@ final class ChatDemoListViewController: UITableViewController {
     }
 
     private func open(_ index: Int, touch: Bool) {
-        if ChatDemo.flag("-HQDemoBlankFirst") && !reopened {
+        if ChatDemo.flag("-InkBotDemoBlankFirst") && !reopened {
             // Experiment: the cost of a first push of a plain view controller.
             ChatPerf.pushStart = CACurrentMediaTime()
             let blank = BlankProbeViewController()
@@ -242,25 +242,25 @@ final class ChatDemoListViewController: UITableViewController {
         if touch { Haptics.play(.soft) }
         ChatPerf.pushStart = CACurrentMediaTime()
         ChatPerf.mark("demo.push.start")
-        let initial = ChatDemo.argument("-HQDemoInitial").flatMap(Int.init)
-        let sessionTitle = (index == 2 && ChatDemo.argument("-HQDemoProject") != nil) ? "New Chat" : entry.0
-        let session = FakeChatSession(count: entry.1, initial: initial, title: sessionTitle, long: ChatDemo.flag("-HQDemoLong") && index == 0,
+        let initial = ChatDemo.argument("-InkBotDemoInitial").flatMap(Int.init)
+        let sessionTitle = (index == 2 && ChatDemo.argument("-InkBotDemoProject") != nil) ? "New Chat" : entry.0
+        let session = FakeChatSession(count: entry.1, initial: initial, title: sessionTitle, long: ChatDemo.flag("-InkBotDemoLong") && index == 0,
                                       textPrefix: index == 3 ? "OTHER BOT: " : nil)
-        session.fastStream = ChatDemo.flag("-HQDemoFastStream")
+        session.fastStream = ChatDemo.flag("-InkBotDemoFastStream")
         ChatPerf.mark("demo.session.made")
-        if ChatDemo.flag("-HQDemoBotTalk") { FakeChatSession.botTalkRoster() }
-        if ChatDemo.flag("-HQDemoBotExchange") || ChatDemo.flag("-HQDemoRestated") { FakeChatSession.botExchangeRoster() }
+        if ChatDemo.flag("-InkBotDemoBotTalk") { FakeChatSession.botTalkRoster() }
+        if ChatDemo.flag("-InkBotDemoBotExchange") || ChatDemo.flag("-InkBotDemoRestated") { FakeChatSession.botExchangeRoster() }
         let chat = ChatViewController(session: session)
-        if let project = ChatDemo.argument("-HQDemoProject"), !project.isEmpty {
-            let color = ChatDemo.argument("-HQDemoProjectColor").flatMap(Int.init).map { SessionsOrganizer.uiColor($0) }
-            chat.sessionProject = ChatProjectBadge(name: project, emoji: ChatDemo.argument("-HQDemoProjectEmoji"), color: color)
+        if let project = ChatDemo.argument("-InkBotDemoProject"), !project.isEmpty {
+            let color = ChatDemo.argument("-InkBotDemoProjectColor").flatMap(Int.init).map { SessionsOrganizer.uiColor($0) }
+            chat.sessionProject = ChatProjectBadge(name: project, emoji: ChatDemo.argument("-InkBotDemoProjectEmoji"), color: color)
         }
         // MENUS (spec 1x §4.2): the demo chat isn't live, so ⋯ holds Share and Info only.
         ChatMenus.install(on: chat, account: nil) { [weak chat] in
             guard let chat else { return }
             chat.present(ChatInfoSheet.make(model: chat.session, account: nil, modelName: "hermes-4"), animated: true)
         }
-        ChatDemo.installThreads(on: chat)   // [threads] -HQDemoThreads
+        ChatDemo.installThreads(on: chat)   // [threads] -InkBotDemoThreads
         navigationController?.pushViewController(chat, animated: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { Self.afterOpen(chat) }
     }
@@ -270,9 +270,9 @@ final class ChatDemoListViewController: UITableViewController {
 
     private static func afterOpen(_ chat: ChatViewController) {
         #if targetEnvironment(macCatalyst)
-        // [Mac AAA 2026-11-17] `-HQDemoWindowWidth <points>`: the window that wide (as far as its smallest size lets
+        // [Mac AAA 2026-11-17] `-InkBotDemoWindowWidth <points>`: the window that wide (as far as its smallest size lets
         // it), to see the chat's rows in a narrow column; the scroll waits for the new width.
-        if let width = ChatDemo.argument("-HQDemoWindowWidth").flatMap(Double.init), let scene = chat.view.window?.windowScene,
+        if let width = ChatDemo.argument("-InkBotDemoWindowWidth").flatMap(Double.init), let scene = chat.view.window?.windowScene,
            !resized {
             resized = true
             scene.requestGeometryUpdate(.Mac(systemFrame: CGRect(x: 80, y: 60, width: width, height: 800))) { _ in }
@@ -280,46 +280,46 @@ final class ChatDemoListViewController: UITableViewController {
             return
         }
         #endif
-        if let up = ChatDemo.argument("-HQDemoScrollUp").flatMap(Double.init) {
-            // [Mac AAA 2026-11-17] `-HQDemoScrollAfter <s>`: that much later (after `-HQDemoSend`'s message is in), so
+        if let up = ChatDemo.argument("-InkBotDemoScrollUp").flatMap(Double.init) {
+            // [Mac AAA 2026-11-17] `-InkBotDemoScrollAfter <s>`: that much later (after `-InkBotDemoSend`'s message is in), so
             // your newest message passes under the message box.
-            let after = ChatDemo.argument("-HQDemoScrollAfter").flatMap(Double.init) ?? 0
+            let after = ChatDemo.argument("-InkBotDemoScrollAfter").flatMap(Double.init) ?? 0
             DispatchQueue.main.asyncAfter(deadline: .now() + after) { chat.debugScroll(by: CGFloat(up)) }
         }
-        if ChatDemo.flag("-HQDemoExpandTools") {
+        if ChatDemo.flag("-InkBotDemoExpandTools") {
             chat.debugExpandNewestTools()
         }
-        if ChatDemo.flag("-HQDemoVoiceRecordOpen") { chat.debugOpenVoiceRecords() }   // [voice record]
-        if ChatDemo.flag("-HQDemoShoppingExpand"), let list = chat.rows.first(where: { $0.id.hasPrefix("shop-a4|shop") }) {
+        if ChatDemo.flag("-InkBotDemoVoiceRecordOpen") { chat.debugOpenVoiceRecords() }   // [voice record]
+        if ChatDemo.flag("-InkBotDemoShoppingExpand"), let list = chat.rows.first(where: { $0.id.hasPrefix("shop-a4|shop") }) {
             chat.draftCardToggle(rowId: list.id)   // [shopping] the twelve's "7 more", as tapped
         }
-        if let row = ChatDemo.argument("-HQDemoShoppingShow") {   // [shopping] e.g. shop-a1|shop: that row near the top
-            let top = ChatDemo.argument("-HQDemoShoppingShowTop").flatMap(Double.init).map { CGFloat($0) } ?? 110
+        if let row = ChatDemo.argument("-InkBotDemoShoppingShow") {   // [shopping] e.g. shop-a1|shop: that row near the top
+            let top = ChatDemo.argument("-InkBotDemoShoppingShowTop").flatMap(Double.init).map { CGFloat($0) } ?? 110
             chat.debugScrollToRow(prefix: row, top: top)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { chat.debugScrollToRow(prefix: row, top: top) }   // after late measures
         }
-        if let n = ChatDemo.argument("-HQDemoShoppingOpen").flatMap(Int.init) {   // [shopping]
-            let after: Double = ChatDemo.argument("-HQDemoShoppingBuy") == nil ? 1 : 3   // after a demo Buy has landed
+        if let n = ChatDemo.argument("-InkBotDemoShoppingOpen").flatMap(Int.init) {   // [shopping]
+            let after: Double = ChatDemo.argument("-InkBotDemoShoppingBuy") == nil ? 1 : 3   // after a demo Buy has landed
             DispatchQueue.main.asyncAfter(deadline: .now() + after) { chat.debugOpenProduct(n) }
         }
-        if let n = ChatDemo.argument("-HQDemoShoppingBuy").flatMap(Int.init) {   // [shopping] the n-th product's Buy, as tapped
+        if let n = ChatDemo.argument("-InkBotDemoShoppingBuy").flatMap(Int.init) {   // [shopping] the n-th product's Buy, as tapped
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { chat.debugOpenProduct(n, buy: true) }
         }
-        if ChatDemo.flag("-HQDemoAskOther") {   // [asks] the card's "Something else…", as tapped
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chat.debugAskOther(typing: ChatDemo.argument("-HQDemoAskOtherText")) }
+        if ChatDemo.flag("-InkBotDemoAskOther") {   // [asks] the card's "Something else…", as tapped
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chat.debugAskOther(typing: ChatDemo.argument("-InkBotDemoAskOtherText")) }
         }
-        if let n = ChatDemo.argument("-HQDemoAskPick").flatMap(Int.init) {   // [asks v2] choice n picked (its ready reply shows)
+        if let n = ChatDemo.argument("-InkBotDemoAskPick").flatMap(Int.init) {   // [asks v2] choice n picked (its ready reply shows)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chat.debugAskPick(n) }
         }
-        if ChatDemo.flag("-HQDemoOpenGroups") {   // [updates]
-            chat.debugOpenGroups(group: ChatDemo.argument("-HQDemoOpenGroup").flatMap(Int.init),
-                                 member: ChatDemo.argument("-HQDemoOpenMember").flatMap(Int.init))
+        if ChatDemo.flag("-InkBotDemoOpenGroups") {   // [updates]
+            chat.debugOpenGroups(group: ChatDemo.argument("-InkBotDemoOpenGroup").flatMap(Int.init),
+                                 member: ChatDemo.argument("-InkBotDemoOpenMember").flatMap(Int.init))
         }
-        // Sheets (screenshots): -HQDemoInfoSheet, -HQDemoStepSheet (the newest tool call, with a demo detail).
-        if ChatDemo.flag("-HQDemoInfoSheet") {
+        // Sheets (screenshots): -InkBotDemoInfoSheet, -InkBotDemoStepSheet (the newest tool call, with a demo detail).
+        if ChatDemo.flag("-InkBotDemoInfoSheet") {
             chat.present(ChatInfoSheet.make(model: chat.session, account: nil, modelName: "hermes-4"), animated: true)
         }
-        if ChatDemo.flag("-HQDemoStepSheet"), let call = chat.session.messages.reversed().lazy.compactMap({ m in
+        if ChatDemo.flag("-InkBotDemoStepSheet"), let call = chat.session.messages.reversed().lazy.compactMap({ m in
             m.parts.lazy.compactMap { part -> ToolCall? in if case .tool(let c) = part { return c } else { return nil } }.first
         }).first {
             var detail = ToolDetail()
@@ -328,16 +328,16 @@ final class ChatDemoListViewController: UITableViewController {
             detail.exitCode = 0
             chat.present(ChatStepSheet.make(title: "Ran git log", call: call, detail: detail), animated: true)
         }
-        if ChatDemo.flag("-HQDemoFootprint") {
+        if ChatDemo.flag("-InkBotDemoFootprint") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                 print(String(format: "[ChatPerf] footprint %.0f MB, table rows %d", ChatPerf.footprintMB(), chat.debugCounts.shown))
             }
         }
-        if ChatDemo.flag("-HQDemoOpenPage"), let path = ChatDemo.argument("-HQDemoPage"),
+        if ChatDemo.flag("-InkBotDemoOpenPage"), let path = ChatDemo.argument("-InkBotDemoPage"),
            let url = MarkdownMedia.linkURL(MediaRef(kind: .file, attachment: MessageAttachment(kind: .file, source: .gateway(path: path), name: (path as NSString).lastPathComponent), label: "")) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { _ = chat.openMediaLink(url) }   // the page card's tap
         }
-        if let name = ChatDemo.argument("-HQDemoShot") {   // the window as a picture (the Mac's screen can't be recorded)
+        if let name = ChatDemo.argument("-InkBotDemoShot") {   // the window as a picture (the Mac's screen can't be recorded)
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                 guard let window = chat.view.window else { return }
                 // An open sheet on its own (the Mac hosts sheets where the window's picture doesn't reach).
@@ -349,18 +349,18 @@ final class ChatDemoListViewController: UITableViewController {
                 }
                 let url = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "\(name).png")
                 try? image.pngData()?.write(to: url)
-                print("[HQDemoShot] \(url.path)")
-                // The Mac app's folder is closed to scripts: `-HQDemoShotPost <url>` sends the picture to a listener.
-                if let post = ChatDemo.argument("-HQDemoShotPost").flatMap(URL.init(string:)), let data = image.pngData() {
+                print("[InkBotDemoShot] \(url.path)")
+                // The Mac app's folder is closed to scripts: `-InkBotDemoShotPost <url>` sends the picture to a listener.
+                if let post = ChatDemo.argument("-InkBotDemoShotPost").flatMap(URL.init(string:)), let data = image.pngData() {
                     var request = URLRequest(url: post.appending(path: "\(name).png"))
                     request.httpMethod = "POST"
                     URLSession.shared.uploadTask(with: request, from: data).resume()
                 }
             }
         }
-        // [questions] -HQDemoAnswerNow: Answer Now on the newest question card that has a blank; -HQDemoAnswerSend <text>:
+        // [questions] -InkBotDemoAnswerNow: Answer Now on the newest question card that has a blank; -InkBotDemoAnswerSend <text>:
         // its Send with that answer (as a pick and Send would).
-        if ChatDemo.flag("-HQDemoAnswerNow") || ChatDemo.argument("-HQDemoAnswerSend") != nil,
+        if ChatDemo.flag("-InkBotDemoAnswerNow") || ChatDemo.argument("-InkBotDemoAnswerSend") != nil,
            let found = chat.session.messages.reversed().lazy.compactMap({ m -> (ChatMessage, [ClarifyQA])? in
                for case .tool(let c) in m.parts where c.name == "clarify" {
                    if let rows = ClarifySettled.rows(fromSummary: c.summary), !rows.isEmpty { return (m, rows) }
@@ -371,7 +371,7 @@ final class ChatDemoListViewController: UITableViewController {
             let card = SettledClarifyCard(rows: rows, key: ClarifyLate.key(rows.map(\.question)), messageId: message.id,
                                           answerable: true, answeredLater: false)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                if let answer = ChatDemo.argument("-HQDemoAnswerSend") {
+                if let answer = ChatDemo.argument("-InkBotDemoAnswerSend") {
                     let open = rows.filter { $0.answer.isEmpty }.map { (question: $0.question, answer: answer) }
                     chat.sendLateAnswer(ClarifyLate.message(key: card.key, answers: open), messageId: message.id)
                 } else {
@@ -379,33 +379,33 @@ final class ChatDemoListViewController: UITableViewController {
                 }
             }
         }
-        if ChatDemo.flag("-HQDemoFocusComposer") { chat.focusComposer() }
-        if let after = ChatDemo.argument("-HQDemoFocusAfter").flatMap(Double.init) {
+        if ChatDemo.flag("-InkBotDemoFocusComposer") { chat.focusComposer() }
+        if let after = ChatDemo.argument("-InkBotDemoFocusAfter").flatMap(Double.init) {
             DispatchQueue.main.asyncAfter(deadline: .now() + after) { chat.focusComposer() }
         }
-        if let after = ChatDemo.argument("-HQDemoDismissAfter").flatMap(Double.init) {
+        if let after = ChatDemo.argument("-InkBotDemoDismissAfter").flatMap(Double.init) {
             DispatchQueue.main.asyncAfter(deadline: .now() + after) { chat.view.endEditing(true) }
         }
-        if ChatDemo.flag("-HQDemoTraceScroll") {
+        if ChatDemo.flag("-InkBotDemoTraceScroll") {
             // Where the newest reply's first row sits on screen, twice a second (keyboard checks).
             Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
                 MainActor.assumeIsolated { if let top = chat.debugAnchorRowTop { print(String(format: "[Scroll] anchor row top %.1f", top)) } }
             }
         }
-        if let text = ChatDemo.argument("-HQDemoSend") {
+        if let text = ChatDemo.argument("-InkBotDemoSend") {
             chat.composer.text = text
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { chat.debugSendComposer() }
-            // -HQDemoStopAfter <s>: Stop that long after the send (0.5 s: before the reply's first token).
-            if let after = ChatDemo.argument("-HQDemoStopAfter").flatMap(Double.init) {
+            // -InkBotDemoStopAfter <s>: Stop that long after the send (0.5 s: before the reply's first token).
+            if let after = ChatDemo.argument("-InkBotDemoStopAfter").flatMap(Double.init) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3 + after) { chat.session.stop() }
             }
-            // [threads] -HQDemoDraft <text>: words left typed in the field once the send is out (with -HQDemoHoldStep:
+            // [threads] -InkBotDemoDraft <text>: words left typed in the field once the send is out (with -InkBotDemoHoldStep:
             // a reply running and words typed, the state the thread button shows in).
-            if let draft = ChatDemo.argument("-HQDemoDraft") {
+            if let draft = ChatDemo.argument("-InkBotDemoDraft") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { chat.composer.text = draft }
             }
         }
-        if let next = ChatDemo.argument("-HQDemoThenOpen").flatMap(Int.init), !thenOpened, let nav = chat.navigationController,
+        if let next = ChatDemo.argument("-InkBotDemoThenOpen").flatMap(Int.init), !thenOpened, let nav = chat.navigationController,
            let list = nav.viewControllers.first as? ChatDemoListViewController {
             thenOpened = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
@@ -413,19 +413,19 @@ final class ChatDemoListViewController: UITableViewController {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { list.openOnce(next) }
             }
         }
-        if ChatDemo.flag("-HQDemoReopen"), let nav = chat.navigationController, let list = nav.viewControllers.first as? ChatDemoListViewController {
+        if ChatDemo.flag("-InkBotDemoReopen"), let nav = chat.navigationController, let list = nav.viewControllers.first as? ChatDemoListViewController {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                 nav.popViewController(animated: true)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { list.reopen() }
             }
         }
-        if ChatDemo.flag("-HQDemoReset"), let fake = chat.session as? FakeChatSession {
-            let after = ChatDemo.argument("-HQDemoResetAfter").flatMap(Double.init) ?? 0.5
+        if ChatDemo.flag("-InkBotDemoReset"), let fake = chat.session as? FakeChatSession {
+            let after = ChatDemo.argument("-InkBotDemoResetAfter").flatMap(Double.init) ?? 0.5
             DispatchQueue.main.asyncAfter(deadline: .now() + after) { fake.debugReset() }
         }
-        if ChatDemo.flag("-HQDemoAutoScroll") {
-            let speed = ChatDemo.argument("-HQDemoScrollSpeed").flatMap(Double.init) ?? 4000
-            let seconds = ChatDemo.argument("-HQDemoScrollSeconds").flatMap(Double.init) ?? 12
+        if ChatDemo.flag("-InkBotDemoAutoScroll") {
+            let speed = ChatDemo.argument("-InkBotDemoScrollSpeed").flatMap(Double.init) ?? 4000
+            let seconds = ChatDemo.argument("-InkBotDemoScrollSeconds").flatMap(Double.init) ?? 12
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                 ChatScrollProbe(chat: chat, speed: CGFloat(speed), legSeconds: seconds).start()
             }

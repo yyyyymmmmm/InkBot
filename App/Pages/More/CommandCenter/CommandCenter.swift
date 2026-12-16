@@ -270,14 +270,14 @@ struct CommandCenterView: View {
                 }
             }
         }
-        .background(Color.hqGroupedPage)
+        .background(Color.inkBotGroupedPage)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
     }
 
     private func page(@ViewBuilder _ sections: () -> some View) -> some View {
         List { sections() }
-            .hqMacForm()   // [mac] Stress test 2026-10-28 #8: the rows at a readable width
-            .hqGroupedPage()
+            .inkBotMacForm()   // [mac] Stress test 2026-10-28 #8: the rows at a readable width
+            .inkBotGroupedPage()
             .listStyle(.insetGrouped)
             .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // [mac] Stress test 2026-10-28 #53
             .refreshable { await model.refresh() }
@@ -294,15 +294,15 @@ struct CommandCenterStatusFailed: View {
         Section {
             VStack(alignment: .leading, spacing: dp(8)) {
                 Label("Couldn’t Load Status", systemImage: "exclamationmark.triangle")
-                    .font(Font.hq(.headline))
-                Text(reason).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.headline))
+                Text(reason).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Try Again", action: retry)
-                    .hqBorderedButtonStyle()
+                    .inkBotBorderedButtonStyle()
                     .accessibilityIdentifier("more.page.retry")
             }
             .padding(.vertical, dp(6))
-        } header: { HQSectionLabel { Text("Status") } }
+        } header: { InkBotSectionLabel { Text("Status") } }
     }
 }
 
@@ -317,9 +317,9 @@ struct CommandCenterSystem: View {
             if model.statusRefreshFailed {
                 Section {
                     HStack(spacing: dp(12)) {
-                        Text("Couldn’t refresh. Showing the last status.").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text("Couldn’t refresh. Showing the last status.").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Button("Try Again") { Task { await model.loadStatus() } }.hqBorderedButtonStyle()
+                        Button("Try Again") { Task { await model.loadStatus() } }.inkBotBorderedButtonStyle()
                     }
                     .padding(.vertical, dp(4))
                     .accessibilityIdentifier("command-center.refresh-failed")
@@ -333,19 +333,19 @@ struct CommandCenterSystem: View {
                 let stacked = typeSize.isAccessibilitySize
                 let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4))) : AnyLayout(HStackLayout())
                 layout {
-                    Text("Messaging").foregroundStyle(Color.hqLabel)
+                    Text("Messaging").foregroundStyle(Color.inkBotLabel)
                     if !stacked { Spacer(minLength: 12) }
                     if let running = status.gatewayRunning {
-                        MoreStatusLine(text: status.gatewayWords, color: running ? .green : Color.hqRed)
+                        MoreStatusLine(text: status.gatewayWords, color: running ? .green : Color.inkBotRed)
                     } else {
-                        Text("—").foregroundStyle(Color.hqLabel2)
+                        Text("—").foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("command-center.gateway")
                 LabeledContent("Active Sessions", value: status.sessionsWords)
                     .accessibilityIdentifier("command-center.sessions")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Status")
             } }
             if !status.platforms.isEmpty {
@@ -371,9 +371,9 @@ struct CommandCenterSystem: View {
                             .accessibilityIdentifier("command-center.platform.\(platform.id)")
                         }
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text("Messaging Platforms")
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     // The scope: Messaging shows each bot's own apps.
                     Text("For the whole gateway, all bots together. Each bot’s apps are set up in Messaging.")
                 } }
@@ -386,7 +386,7 @@ struct CommandCenterSystem: View {
                     if !model.readOnly { restartRow }
                     NavRow(title: String(localized: "Recent Logs")) { model.openLogs() }
                         .accessibilityIdentifier("command-center.logs")
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     if !model.readOnly, !model.online, !model.anyActionBusy { Text(MorePages.offlineFooter) }
                 } }
                 updateSection(status)
@@ -403,15 +403,15 @@ struct CommandCenterSystem: View {
         VStack(alignment: .leading, spacing: dp(4)) {
             HStack(spacing: dp(12)) {
                 Text(platform.name)
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .layoutPriority(1)
                 Spacer(minLength: 8)
-                MoreStatusLine(text: platform.words, color: platform.isUp ? .green : (platform.isDown ? Color.hqRed : Color.hqLabel2))
+                MoreStatusLine(text: platform.words, color: platform.isUp ? .green : (platform.isDown ? Color.inkBotRed : Color.inkBotLabel2))
                 SettingsChevron().opacity(chevron ? 1 : 0)
             }
             if let error = platform.error {
-                Text(error).font(Font.hq(.footnote)).foregroundStyle(Color.hqRed).fixedSize(horizontal: false, vertical: true)
+                Text(error).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, platform.error == nil ? 0 : dp(6))
@@ -422,22 +422,22 @@ struct CommandCenterSystem: View {
             // Uniform 1-line Gateway row matching Recent Logs below it; restart explanation lives in tooltip & hint.
             let note = String(localized: "Restarting stops replies for a moment.")
             HStack(spacing: dp(12)) {
-                Text("Gateway").foregroundStyle(Color.hqLabel)
+                Text("Gateway").foregroundStyle(Color.inkBotLabel)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Restart Gateway…") { model.askRestart() }
-                    .hqMacBordered()   // [mac] Stress test 2026-10-28 #55 (round 6): the Mac push button
+                    .inkBotMacBordered()   // [mac] Stress test 2026-10-28 #55 (round 6): the Mac push button
                     .fixedSize()       // [mac] Mac polish 2026-11-06 #105: one line, as every other button; the words wrap
                     .disabled(!model.canStartAction)
                     .help(note)
                     .accessibilityHint(note)
                     .accessibilityIdentifier("command-center.restart")
             }
-            .hqMacFormRowHeight()
+            .inkBotMacFormRowHeight()
         } else if model.restart.phase == .idle {
             Button { model.askRestart() } label: {
                 HStack(spacing: dp(12)) {
                     MaintenanceMark(symbol: "arrow.clockwise")
-                    Text("Restart Gateway").foregroundStyle(Color.hqLabel)
+                    Text("Restart Gateway").foregroundStyle(Color.inkBotLabel)
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
@@ -450,7 +450,7 @@ struct CommandCenterSystem: View {
                 if !DeviceWord.isMac { MaintenanceMark(symbol: "arrow.clockwise") }
                 VStack(alignment: .leading, spacing: dp(8)) {
                     if model.restart.isBusy {
-                        Text("Restart Gateway").foregroundStyle(Color.hqLabel2)
+                        Text("Restart Gateway").foregroundStyle(Color.inkBotLabel2)
                     } else {
                         Button("Restart Gateway") { model.askRestart() }
                             .disabled(!model.canStartAction)
@@ -466,9 +466,9 @@ struct CommandCenterSystem: View {
     @ViewBuilder private func updateSection(_ status: GatewayStatusReport) -> some View {
         Section {
             updateRows(stacked: typeSize.isAccessibilitySize)
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Hermes")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if let message = updateFootnote { Text(message) }
         } }
         .onChange(of: model.updateRun?.end) { _, end in if end != nil { model.updateEnded() } }
@@ -507,7 +507,7 @@ struct CommandCenterSystem: View {
                     // [mac] Stress test 2026-10-28 round 7: `.bordered` is the system's tinted capsule on iOS 26 and on the
                     // Mac too, in both looks; the shared push button, as Restart Gateway… above it.
                     Button("Check Again") { model.retryUpdateCheck() }
-                        .hqMacPushOnly()
+                        .inkBotMacPushOnly()
                         .disabled(!model.online)
                         .accessibilityIdentifier("command-center.update.retry")
                 }
@@ -542,10 +542,10 @@ struct CommandCenterSystem: View {
                     if !DeviceWord.isMac { MaintenanceMark(symbol: "arrow.up.circle", tint: tint) }
                     VStack(alignment: .leading, spacing: dp(4)) {
                         Text("Update Hermes")
-                            .foregroundStyle(tint ? Color.hqTint : Color.hqLabel)
+                            .foregroundStyle(tint ? Color.inkBotTint : Color.inkBotLabel)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(status)
-                            .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -556,20 +556,20 @@ struct CommandCenterSystem: View {
                     HStack(spacing: dp(12)) {
                         if !DeviceWord.isMac { MaintenanceMark(symbol: "arrow.up.circle", tint: tint) }
                         Text("Update Hermes")
-                            .foregroundStyle(tint ? Color.hqTint : Color.hqLabel)
+                            .foregroundStyle(tint ? Color.inkBotTint : Color.inkBotLabel)
                             .lineLimit(1)
                     }
                     .layoutPriority(1)
                     Spacer(minLength: 8)
                     Text(status)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .hqMacFormRowHeight()
+        .inkBotMacFormRowHeight()
         .contentShape(Rectangle())
     }
 }
@@ -596,14 +596,14 @@ struct CommandCenterMaintenance: View {
                     HStack(spacing: dp(12)) {
                         if !DeviceWord.isMac { MaintenanceMark(symbol: action.symbol) }
                         Text(action.title)
-                            .foregroundStyle(DeviceWord.isMac ? Color.hqTint : Color.hqLabel)
+                            .foregroundStyle(DeviceWord.isMac ? Color.inkBotTint : Color.inkBotLabel)
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if model.maintenance.isBusy, model.maintenanceAction == action { ProgressView().controlSize(.small) }
                     }
                     .contentShape(Rectangle())
                 }
-                .hqMacFormRowHeight()
+                .inkBotMacFormRowHeight()
                 .disabled(!model.canStartMaintenance)
                 .accessibilityHint(action.detail)
                 .help(action.detail)
@@ -613,7 +613,7 @@ struct CommandCenterMaintenance: View {
                 Button { model.openLogs() } label: {
                     HStack(spacing: dp(12)) {
                         MaintenanceMark(symbol: "doc.text")
-                        Text("Recent Logs").foregroundStyle(Color.hqLabel)
+                        Text("Recent Logs").foregroundStyle(Color.inkBotLabel)
                         Spacer(minLength: 0)
                         SettingsChevron()
                     }
@@ -621,9 +621,9 @@ struct CommandCenterMaintenance: View {
                 }
                 .accessibilityIdentifier("command-center.logs")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Maintenance")   // [status-page] the page's own word for its second part (was "Diagnostics" on its tab)
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             VStack(alignment: .leading, spacing: dp(6)) {
                 if oneList, let message = system.updateFootnote { Text(message) }
                 if !model.online {
@@ -653,10 +653,10 @@ struct MaintenanceMark: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(Font.hq(.subheadline, weight: .medium))
-            .foregroundStyle(tint ? Color.hqTint : Color.hqLabel2)
-            .frame(width: HQFont.scaled(28), height: HQFont.scaled(28))
-            .background(RoundedRectangle(cornerRadius: dp(8), style: .continuous).fill(Color.hqFill3))
+            .font(Font.inkBot(.subheadline, weight: .medium))
+            .foregroundStyle(tint ? Color.inkBotTint : Color.inkBotLabel2)
+            .frame(width: InkBotFont.scaled(28), height: InkBotFont.scaled(28))
+            .background(RoundedRectangle(cornerRadius: dp(8), style: .continuous).fill(Color.inkBotFill3))
             .accessibilityHidden(true)
     }
 }

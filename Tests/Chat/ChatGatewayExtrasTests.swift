@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The context estimate, running commands and Tapback reactions (ChatGatewayExtras.swift, polish sweep 2026-10-24).
 @Suite("Chat gateway extras", .serialized)
@@ -408,13 +408,13 @@ struct ChatGatewayExtrasTests {
         m.reactionRow = 12
         let plain = ChatMessage(id: "stored-row-13-assistant", role: .assistant, parts: [.text("yo")], timestamp: nil, rowId: 13)
         let data = TranscriptEntry(messages: [m, plain], meta: [:], savedAt: Date(timeIntervalSince1970: 9)).encoded()
-        #expect(Array(data.prefix(4)) == Array("HQT7".utf8))
+        #expect(Array(data.prefix(4)) == Array("InkBotT7".utf8))
         let back = try TranscriptEntry.decode(data)
         #expect(back.messages[0].reactions == m.reactions && back.messages[0].reactionRow == 12)
         #expect(back.messages[1].reactions.isEmpty && back.messages[1].reactionRow == nil)
-        // An HQT3 file (no message sets the reactions bit) still reads.
+        // An InkBotT3 file (no message sets the reactions bit) still reads.
         var old = TranscriptEntry(messages: [plain], meta: [:], savedAt: Date(timeIntervalSince1970: 9)).encoded()
-        old.replaceSubrange(0..<4, with: Array("HQT3".utf8))
+        old.replaceSubrange(0..<4, with: Array("InkBotT3".utf8))
         #expect(try TranscriptEntry.decode(old).messages.first?.parts == plain.parts)
     }
 

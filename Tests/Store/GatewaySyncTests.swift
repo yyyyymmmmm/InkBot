@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The default bot's `ui_meta` with per-key revisions, as `profiles.list` / `profiles.configure` keep it.
 nonisolated final class SyncFakeServer: @unchecked Sendable {
@@ -204,8 +204,8 @@ struct GatewaySyncTests {
         // The phone writes between the Mac's read and its write.
         phone.pin("/x/phone.html")
         await phone.round()
-        let phoneCopy = server.value("hermes-hq-sync.pins")!
-        server.beforeNextWrite = { server.put("hermes-hq-sync.pins", phoneCopy) }   // a revision the Mac's read did not see
+        let phoneCopy = server.value("inkbot-sync.pins")!
+        server.beforeNextWrite = { server.put("inkbot-sync.pins", phoneCopy) }   // a revision the Mac's read did not see
         await mac.sync.flushNow()                                    // refused, tried again after the back-off
         try? await Task.sleep(nanoseconds: 50_000_000)
         await mac.sync.flushNow()
@@ -318,7 +318,7 @@ struct GatewaySyncTests {
         pins.pin(ArtifactPin(kind: .file, value: "/x/late.html", label: "", profile: nil, sessionId: "s", sessionTitle: ""))
         sync = launch(pins)
         await sync.flushNow()
-        let data = server.value("hermes-hq-sync.pins")?["data"]?["pins"]?.array ?? []
+        let data = server.value("inkbot-sync.pins")?["data"]?["pins"]?.array ?? []
         #expect(data.compactMap { $0["value"]?.string } == ["/x/late.html"])
     }
 

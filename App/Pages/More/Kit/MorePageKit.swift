@@ -12,10 +12,10 @@ enum MorePageMetrics {
     static let topGap: CGFloat = MoreMetrics.sectionGap / 2
 }
 
-/// `MorePageController`'s rootView: `HQScaledRoot` (shared well beyond More) plus the one top inset every pushed
+/// `MorePageController`'s rootView: `InkBotScaledRoot` (shared well beyond More) plus the one top inset every pushed
 /// More page uses, applied here so individual pages don't each pick their own (item 9).
 struct MorePageRoot<Content: View>: View {
-    var content: HQScaledRoot<Content>
+    var content: InkBotScaledRoot<Content>
     var openClaw: Bool
 
     var body: some View {
@@ -39,7 +39,7 @@ final class MorePageController<Content: View>: UIHostingController<MorePageRoot<
 
     init(title: String, identifier: String? = nil, _ content: Content) {
         let openClaw = identifier?.hasPrefix("openclaw") == true
-        super.init(rootView: MorePageRoot(content: HQScaledRoot(content), openClaw: openClaw))
+        super.init(rootView: MorePageRoot(content: InkBotScaledRoot(content), openClaw: openClaw))
         self.title = title
         navigationItem.largeTitleDisplayMode = .never
         if let identifier { view.accessibilityIdentifier = identifier }
@@ -52,7 +52,7 @@ final class MorePageController<Content: View>: UIHostingController<MorePageRoot<
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage   // [glass] clear while shown in a glass sheet (Prompts)
+        view.backgroundColor = InkBotPalette.sheetPage   // [glass] clear while shown in a glass sheet (Prompts)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -97,10 +97,10 @@ struct MoreSkeleton: View {
             try? await Task.sleep(for: .seconds(RosterStateCopy.slowAfter))
             guard !Task.isCancelled else { return }
             slow = true
-            HQAnnounce.say(RosterStateCopy.slowPage)
+            InkBotAnnounce.say(RosterStateCopy.slowPage)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color.hqGroupedPage)
+        .background(Color.inkBotGroupedPage)
     }
 }
 
@@ -128,24 +128,24 @@ struct MoreErrorState: View {
     }
 
     private var failure: some View {
-        // [design-study step 2] The one empty state (`HQEmptyStateView`).
-        HQEmptyStateView(symbol: "exclamationmark.triangle", title: title, text: reason, background: Color.hqGroupedPage) {
+        // [design-study step 2] The one empty state (`InkBotEmptyStateView`).
+        InkBotEmptyStateView(symbol: "exclamationmark.triangle", title: title, text: reason, background: Color.inkBotGroupedPage) {
             Button("Try Again", action: retry)
-                .hqEmptyActionButtonStyle()   // [mac] Stress test 2026-10-28 #55 (round 6): the plain push button on the Mac
+                .inkBotEmptyActionButtonStyle()   // [mac] Stress test 2026-10-28 #55 (round 6): the plain push button on the Mac
                 .buttonBorderShape(.capsule)
                 .accessibilityIdentifier("more.page.retry")
             Button("Copy Details") {
                 UIPasteboard.general.string = "\(title)\n\(PageStates.scrubbed(reason))"
                 PagesHaptics.success()
-                HQToast.copied()   // [toast] the one "Copied"
+                InkBotToast.copied()   // [toast] the one "Copied"
             }
-            .hqMacPushOnly()   // [mac] Stress test 2026-10-28 #55 (round 6): a push button beside Try Again, not a link
+            .inkBotMacPushOnly()   // [mac] Stress test 2026-10-28 #55 (round 6): a push button beside Try Again, not a link
         }
         .accessibilityIdentifier("more.page.error")
     }
 }
 
-/// [design-study step 2] A More page's empty state: the one empty state (`HQEmptyStateView`) on the grouped page.
+/// [design-study step 2] A More page's empty state: the one empty state (`InkBotEmptyStateView`) on the grouped page.
 struct MoreEmptyState<Actions: View>: View {
     var symbol: String
     var title: String
@@ -153,7 +153,7 @@ struct MoreEmptyState<Actions: View>: View {
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
-        HQEmptyStateView(symbol: symbol, title: title, text: text, background: Color.hqGroupedPage, actions: actions)
+        InkBotEmptyStateView(symbol: symbol, title: title, text: text, background: Color.inkBotGroupedPage, actions: actions)
             .accessibilityIdentifier("more.page.empty")
     }
 }
@@ -177,7 +177,7 @@ struct MoreStateUnderPicker<State: View>: View {
             state()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.hqGroupedPage)
+        .background(Color.inkBotGroupedPage)
     }
 }
 
@@ -230,17 +230,17 @@ struct MoreBotPicker: View {
             }
             .accessibilityIdentifier(identifier)
         }
-        .font(Font.hq(.body))
+        .font(Font.inkBot(.body))
         .frame(minHeight: Self.macHeight)
         .accessibilityElement(children: .contain)
         if card {
             let radius = Theme.isDesktop ? DesktopRows.radius : Self.macCardRadius
             line
                 .padding(.horizontal, Self.macSide)
-                .background(Theme.isDesktop ? Color.hqPage : Color(uiColor: HQPalette.card),
+                .background(Theme.isDesktop ? Color.inkBotPage : Color(uiColor: InkBotPalette.card),
                             in: RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Theme.isDesktop ? Color.hqStroke : Color.clear, lineWidth: HQShape.hairline))
+                    .strokeBorder(Theme.isDesktop ? Color.inkBotStroke : Color.clear, lineWidth: InkBotShape.hairline))
         } else if row {
             // The cell's hosting margins are 0: the row's own sides.
             line.padding(.horizontal, Self.macSide)
@@ -272,12 +272,12 @@ struct MoreBotPicker: View {
             .padding(.trailing, dp(6))
             .padding(.vertical, dp(6))
             .frame(minHeight: dp(52))
-            // A List row's own card (hqGroupedCard is the page's grey in light, so the card vanished: UX study #94);
+            // A List row's own card (inkBotGroupedCard is the page's grey in light, so the card vanished: UX study #94);
             // in the Desktop Look the flat outlined box its lists draw.
-            .background(Theme.isDesktop ? Color.hqPage : Color(uiColor: HQPalette.card),
+            .background(Theme.isDesktop ? Color.inkBotPage : Color(uiColor: InkBotPalette.card),
                         in: RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: cardRadius, style: .continuous)
-                .strokeBorder(Theme.isDesktop ? Color.hqStroke : Color.clear, lineWidth: HQShape.hairline))
+                .strokeBorder(Theme.isDesktop ? Color.inkBotStroke : Color.clear, lineWidth: InkBotShape.hairline))
             .accessibilityElement(children: .contain)
         } else {
             picker
@@ -297,7 +297,7 @@ struct MoreBotPicker: View {
         } label: {
             label
         }
-        .hqMenuPicker()
+        .inkBotMenuPicker()
         .accessibilityIdentifier(identifier)
     }
 
@@ -306,7 +306,7 @@ struct MoreBotPicker: View {
             if let bot = bots.first(where: { $0.id == selection }) {
                 HeadImage(raw: bot.head, profile: bot.id, size: dp(28))
             }
-            Text(title).foregroundStyle(Color.hqLabel)
+            Text(title).foregroundStyle(Color.inkBotLabel)
         }
     }
 }
@@ -338,10 +338,10 @@ struct MoreStatusLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
             Image(systemName: "circle.fill")
-                .font(Theme.isDesktop ? Font.hq(.caption2) : Font.system(size: min(dotPoint, 14)))
+                .font(Theme.isDesktop ? Font.inkBot(.caption2) : Font.system(size: min(dotPoint, 14)))
                 .foregroundStyle(color)
                 .accessibilityHidden(true)
-            Text(text).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+            Text(text).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
         }
     }
 }

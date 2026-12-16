@@ -152,8 +152,8 @@ public class StarMapClusterAccessTests
     private static string Canvas()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        return File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "Features", "Insights", "StarMapCanvas.cs")).ReplaceLineEndings("\n");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        return File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "Features", "Insights", "StarMapCanvas.cs")).ReplaceLineEndings("\n");
     }
 
     [Fact]

@@ -7,7 +7,7 @@ import Foundation
 import Intents
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// (`Thread.isMainThread` cannot be read in an async function.)
 nonisolated private func intentsOnMainThread() -> Bool { Thread.isMainThread }
@@ -402,7 +402,7 @@ nonisolated private func intentsOnMainThread() -> Bool { Thread.isMainThread }
         let epoch = ShortcutPolicy.epoch(box.defaults)
         #expect(epoch != nil && ShortcutPolicy.digest(box.defaults) == ShortcutPolicy.accountDigest(url: "https://hq.example.com", username: "owner"))
         // The same account, its address written the other ways a build may have stored it: the epoch stays.
-        for url in ["https://hq.example.com", "https://hq.example.com/", "https://HQ.Example.com", "HTTPS://hq.example.com/"] {
+        for url in ["https://hq.example.com", "https://hq.example.com/", "https://InkBot.Example.com", "HTTPS://hq.example.com/"] {
             #expect(ShortcutPolicy.activate(url: url, username: "owner", box.defaults) == .same)
             #expect(ShortcutPolicy.epoch(box.defaults) == epoch)
         }
@@ -681,7 +681,7 @@ nonisolated private func intentsOnMainThread() -> Bool { Thread.isMainThread }
 @Suite struct IntentsWordingTests {
     // A50
     @Test func nothingTheOwnerReadsSaysDispatch() {
-        for app in ["Hermes HQ", "HQ Native", AppIdentity.current.displayName] {
+        for app in ["InkBot", "InkBot Native", AppIdentity.current.displayName] {
             for sentence in IntentsText.table(app: app, bot: "Ivy") {
                 #expect(!sentence.localizedCaseInsensitiveContains("dispatch"), "\(sentence)")
                 #expect(!sentence.isEmpty)
@@ -702,12 +702,12 @@ nonisolated private func intentsOnMainThread() -> Bool { Thread.isMainThread }
     }
 
     @Test func theWordsAreTheWebApps() {
-        #expect(IntentsText.refreshBots(app: "HQ") == "Open HQ to refresh your bots, then choose a bot in this shortcut.")
-        #expect(IntentsText.legacyUnavailable(app: "HQ") == "Open HQ and choose the bot again. This shortcut is no longer available.")
+        #expect(IntentsText.refreshBots(app: "InkBot") == "Open InkBot to refresh your bots, then choose a bot in this shortcut.")
+        #expect(IntentsText.legacyUnavailable(app: "InkBot") == "Open InkBot and choose the bot again. This shortcut is no longer available.")
         #expect(IntentsText.botUnavailable("Ivy") == "“Ivy” is unavailable. Reconnect to the computer running Hermes and try again.")
         #expect(IntentsText.savedNoteWaiting("Ivy") == "Your memo for Ivy is waiting to be added to its chat.")
-        #expect(IntentsText.chatGone(app: "HQ") == "That chat is no longer available. Open HQ and choose it again.")
-        #expect(IntentsText.openAppFirst(app: "HQ") == "Open HQ to use this shortcut.")
+        #expect(IntentsText.chatGone(app: "InkBot") == "That chat is no longer available. Open InkBot and choose it again.")
+        #expect(IntentsText.openAppFirst(app: "InkBot") == "Open InkBot to use this shortcut.")
         let saved = IntentsNoticeContent.savedNote(bot: "Ivy")
         #expect(saved.title == "Saved Voice Memo" && saved.buttons.map(\.title) == ["Open Chat", "Discard and Record", "Cancel"])
         #expect(saved.buttons.map(\.role) == [.preferred, .destructive, .cancel])

@@ -580,7 +580,7 @@ public static class PluginUpdateWords
     public static string BotUpdateTitle(IReadOnlyList<string> names) =>
         $"Update {AddOnReminder.Names(names)} on this Hermes.";
 
-    public static string BotUpdatePrompt(IReadOnlyList<(string Name, string Packages, IReadOnlyList<string> Profiles)> rows, string appName = "Hermes HQ")
+    public static string BotUpdatePrompt(IReadOnlyList<(string Name, string Packages, IReadOnlyList<string> Profiles)> rows, string appName = "InkBot")
     {
         var list = string.Join("\n", rows.Select(row =>
             $"- {row.Name}{(string.IsNullOrEmpty(row.Packages) ? "" : $" (adds: {row.Packages})")}, for {(row.Profiles.Count == 1 ? "the profile" : "the profiles")} {string.Join(", ", row.Profiles)}"));
@@ -599,7 +599,7 @@ public static class PluginUpdateWords
     public static string RestartTitle(IReadOnlyList<string> names) =>
         $"Restart Hermes so the updated {(names.Count == 1 ? "plugin loads" : "plugins load")}.";
 
-    public static string RestartPrompt(IReadOnlyList<string> names, IReadOnlyList<string> profiles, string appName = "Hermes HQ")
+    public static string RestartPrompt(IReadOnlyList<string> names, IReadOnlyList<string> profiles, string appName = "InkBot")
     {
         var what = names.Count == 1 ? $"the plugin {names[0]}" : $"these plugins: {AddOnReminder.Names(names)}";
         var whose = profiles.Any(p => p != "default") ? $" (for the profiles {string.Join(", ", profiles)})" : "";

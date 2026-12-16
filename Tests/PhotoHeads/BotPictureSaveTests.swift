@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A stand-in gateway with the roster, `profiles.configure` and the avatar store.
 nonisolated final class PictureSaveGateway: @unchecked Sendable {

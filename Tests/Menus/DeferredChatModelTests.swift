@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("A task chat's default model", .serialized)
 struct DeferredChatModelTests {

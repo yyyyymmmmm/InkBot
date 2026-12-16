@@ -7,7 +7,7 @@
 import AppIntents
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Security app logic", .serialized) struct SecurityAppLogicTests {
 
@@ -203,7 +203,7 @@ import Testing
         #expect(AskBotIntent.authenticationPolicy == .requiresAuthentication)
         #if !targetEnvironment(macCatalyst)
         if #available(iOS 27.0, *) {
-            #expect(CreateHQReminderIntent.authenticationPolicy == .requiresAuthentication)
+            #expect(CreateInkBotReminderIntent.authenticationPolicy == .requiresAuthentication)
         }
         #expect(TaskCheckOffIntent.authenticationPolicy == .requiresAuthentication)
         #endif

@@ -701,7 +701,7 @@ extension OpenClawAgentFilesModel {
         }
     }
 
-    // MARK: Hand-offs to pages HQ already has
+    // MARK: Hand-offs to pages InkBot already has
 
     private func push(_ page: UIViewController) {
         host?.navigationController?.pushViewController(page, animated: true)
@@ -768,7 +768,7 @@ extension OpenClawAgentFilesModel {
         noticeMessage = String(localized: "Copied \(selectedAgentId).")
     }
 
-    /// "Active 12 min. ago", "Working now", or nothing when HQ has not seen this agent in a chat.
+    /// "Active 12 min. ago", "Working now", or nothing when InkBot has not seen this agent in a chat.
     func activityLine(for agentId: String) -> String? {
         guard let bot = bot(for: agentId) else { return nil }
         if bot.isWorking { return String(localized: "Working now") }
@@ -907,7 +907,7 @@ struct OpenClawAgentFilesView: View {
                 .mask {
                     HStack(spacing: 0) {
                         Rectangle()
-                        LinearGradient(colors: [Color.hqLabel, Color.hqLabel.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: [Color.inkBotLabel, Color.inkBotLabel.opacity(0)], startPoint: .leading, endPoint: .trailing)
                             .frame(width: dp(24))
                     }
                 }
@@ -928,14 +928,14 @@ struct OpenClawAgentFilesView: View {
             HStack(spacing: dp(6)) {
                 OpenClawAgentFace(model: model, agent: agent, size: 20)
                 Text(agent.label)
-                    .font(Font.hq(.footnote, weight: on ? .semibold : .regular))
-                    .foregroundStyle(on ? OCColor.accentText : Color.hqLabel)
+                    .font(Font.inkBot(.footnote, weight: on ? .semibold : .regular))
+                    .foregroundStyle(on ? OCColor.accentText : Color.inkBotLabel)
                     .lineLimit(1)
                 // The default agent (the phone's summary card has no room for the "default" chip).
                 if agent.isDefault {
                     Image(systemName: "star.fill")
-                        .font(Font.hq(.caption2))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.caption2))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .accessibilityHidden(true)
                 }
             }
@@ -946,7 +946,7 @@ struct OpenClawAgentFilesView: View {
             .background(on ? OCColor.accent.opacity(OCLook.on ? 0.12 : 0.16) : (OCLook.on ? OCColor.card : OCColor.inset), in: Capsule())
             .overlay {
                 if OCLook.on {
-                    Capsule().strokeBorder(on ? OCColor.accent.opacity(0.56) : OCColor.edge, lineWidth: HQShape.hairline)
+                    Capsule().strokeBorder(on ? OCColor.accent.opacity(0.56) : OCColor.edge, lineWidth: InkBotShape.hairline)
                 }
             }
             .frame(minHeight: DeviceWord.isMac ? nil : dp(44))
@@ -962,13 +962,13 @@ struct OpenClawAgentFilesView: View {
             HStack(spacing: dp(10)) {
                 OCRowIcon(systemName: "slider.horizontal.3", tone: .neutral)
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text("Agent defaults").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                    Text("Agent defaults").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                     Text(wide ? String(localized: "Defaults every agent inherits unless overridden.") : String(localized: "inherited unless overridden"))
                         .font(OCLook.rowNote)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
             }
             .padding(.horizontal, dp(14))
             .padding(.vertical, dp(12))
@@ -1048,7 +1048,7 @@ struct OpenClawAgentFilesView: View {
             OCCard {
                 HStack(spacing: dp(10)) {
                     ProgressView()
-                    Text("Loading agent files…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("Loading agent files…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
         } else {
@@ -1124,12 +1124,12 @@ struct OpenClawAgentFilesView: View {
         return Button { open(.core(file.name)) } label: {
             HStack(spacing: dp(6)) {
                 Text(short)
-                    .font(Font.hqSystem(.footnote, design: .monospaced).weight(on ? .semibold : .regular))
-                    .foregroundStyle(on ? OCColor.accentText : Color.hqLabel)
+                    .font(Font.inkBotSystem(.footnote, design: .monospaced).weight(on ? .semibold : .regular))
+                    .foregroundStyle(on ? OCColor.accentText : Color.inkBotLabel)
                 if model.openingFile == file.name {
                     ProgressView().controlSize(.small)
                 } else if file.missing {
-                    Text("missing").font(Font.hq(.caption2)).foregroundStyle(Color.hqOrange)
+                    Text("missing").font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotOrange)
                 }
             }
             .padding(.horizontal, dp(12))
@@ -1137,7 +1137,7 @@ struct OpenClawAgentFilesView: View {
             .background(on ? OCColor.accent.opacity(0.12) : OCColor.card, in: RoundedRectangle(cornerRadius: OCLook.radius(.control), style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: OCLook.radius(.control), style: .continuous)
-                    .strokeBorder(on ? OCColor.accent.opacity(0.56) : OCColor.edge, lineWidth: HQShape.hairline)
+                    .strokeBorder(on ? OCColor.accent.opacity(0.56) : OCColor.edge, lineWidth: InkBotShape.hairline)
             )
             .frame(minHeight: DeviceWord.isMac ? nil : dp(44))
             .contentShape(Rectangle())
@@ -1166,8 +1166,8 @@ struct OpenClawAgentFilesView: View {
                     if let parent = model.parentPath { upRow(parent) }
                     if model.workspaceEntries.isEmpty {
                         Text("Workspace folder is empty.")
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .padding(.horizontal, dp(16))
                             .padding(.vertical, dp(12))
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1206,8 +1206,8 @@ struct OpenClawAgentFilesView: View {
             }
             if !model.workspaceRoot.isEmpty {
                 Text(model.currentPath.isEmpty ? model.workspaceRoot : "\(model.workspaceRoot)/\(model.currentPath)")
-                    .font(Font.hqSystem(.caption2, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .lineLimit(2)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
@@ -1263,7 +1263,7 @@ struct OpenClawAgentFilesView: View {
 
 // MARK: - Team pieces
 
-/// The agent's face: its HQ head when HQ knows the bot, else its emoji or first letter on a tile.
+/// The agent's face: its InkBot head when InkBot knows the bot, else its emoji or first letter on a tile.
 private struct OpenClawAgentFace: View {
     var model: OpenClawAgentFilesModel
     var agent: OpenClawAgentFilesModel.AgentChoice
@@ -1274,7 +1274,7 @@ private struct OpenClawAgentFace: View {
             HeadImage(raw: bot.head, profile: bot.id, size: dp(size), working: bot.isWorking)
         } else {
             Text(agent.emoji ?? String(agent.name.prefix(1)).uppercased())
-                .font(Font.hq(.caption, weight: .semibold))
+                .font(Font.inkBot(.caption, weight: .semibold))
                 .foregroundStyle(OCColor.accentText)
                 .frame(width: dp(size), height: dp(size))
                 .background(OCColor.accent.opacity(0.18), in: Circle())
@@ -1321,17 +1321,17 @@ private struct OpenClawAgentTeamCard: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: dp(10)) {
                     if let name = agent.model { OCChip(name, mono: true) }
-                    if let line = model.activityLine(for: agent.id) { Text(line).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2) }
+                    if let line = model.activityLine(for: agent.id) { Text(line).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2) }
                     Spacer(minLength: 0)
                     chatButton
                 }
                 VStack(alignment: .leading, spacing: dp(8)) {
                     if let name = agent.model {
-                        Text(name).font(OCLook.mono).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                        Text(name).font(OCLook.mono).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                     }
                     HStack(spacing: dp(8)) {
                         if let line = model.activityLine(for: agent.id) {
-                            Text(line).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                            Text(line).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                                 .layoutPriority(1)
                         }
                         Spacer(minLength: 0)
@@ -1340,7 +1340,7 @@ private struct OpenClawAgentTeamCard: View {
                 }
             }
             if let preview = bot?.preview, !preview.isEmpty {
-                Text(preview).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).lineLimit(2)
+                Text(preview).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(2)
             }
         }
     }
@@ -1358,9 +1358,9 @@ private struct OpenClawAgentTeamCard: View {
             HStack(spacing: dp(8)) {
                 OpenClawAgentFace(model: model, agent: agent, size: 28)
                 VStack(alignment: .leading, spacing: dp(1)) {
-                    Text(agent.label).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel).lineLimit(1)
+                    Text(agent.label).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                     if let line = model.activityLine(for: agent.id) {
-                        Text(line).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                        Text(line).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1370,7 +1370,7 @@ private struct OpenClawAgentTeamCard: View {
                 OCChip(modelName, mono: true)
             }
             if let preview = bot?.preview, !preview.isEmpty {
-                Text(preview).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                Text(preview).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
             }
             Button("Open chat") { model.openChat(agent.id) }
                 .ocButton(.primary)
@@ -1481,7 +1481,7 @@ private struct OpenClawAgentToolsTab: View {
                 if model.toolsLoading {
                     HStack(spacing: dp(10)) {
                         ProgressView()
-                        Text("Loading tools…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text("Loading tools…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 } else {
                     OCEmpty(String(localized: "No tools reported for this agent."), systemImage: "wrench.and.screwdriver")
@@ -1515,7 +1515,7 @@ private struct OpenClawAgentAutomationsTab: View {
                 if model.automationsLoading {
                     HStack(spacing: dp(10)) {
                         ProgressView()
-                        Text("Loading automations…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text("Loading automations…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 } else {
                     OCEmpty(String(localized: "No automations for this agent."), message: String(localized: "Jobs are made and edited on the Jobs tab."), systemImage: "calendar.badge.clock")
@@ -1563,8 +1563,8 @@ private struct OpenClawAgentFileEditorBody: View {
             if let conflict = model.conflictMessage {
                 VStack(alignment: .leading, spacing: dp(10)) {
                     Label(conflict, systemImage: "exclamationmark.triangle.fill")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: dp(8)) {
                         Button("Reload from Gateway") { Task { await model.reloadConflictedFile() } }
@@ -1582,8 +1582,8 @@ private struct OpenClawAgentFileEditorBody: View {
                 OCNotice(err, tone: .bad)
             }
             Text(statsText)
-                .font(Font.hq(.caption2))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption2))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: dp(8)) {
                 if file.readOnly {
@@ -1605,15 +1605,15 @@ private struct OpenClawAgentFileEditorBody: View {
                 if file.name.lowercased().hasSuffix(".md"),
                    let attr = try? AttributedString(markdown: file.content, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
                     Text(attr)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(dp(14))
                         .textSelection(.enabled)
                 } else {
                     Text(file.content)
-                        .font(Font.hqSystem(.footnote, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBotSystem(.footnote, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(dp(14))
                         .textSelection(.enabled)
@@ -1629,8 +1629,8 @@ private struct OpenClawAgentFileEditorBody: View {
             .disabled(model.saving || model.openingFile != nil)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
-            .font(Font.hqSystem(.footnote, design: .monospaced))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBotSystem(.footnote, design: .monospaced))
+            .foregroundStyle(Color.inkBotLabel)
             .scrollContentBackground(.hidden)
             .padding(dp(8))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1652,7 +1652,7 @@ private struct OpenClawAgentFileInlineEditor: View {
             HStack(spacing: dp(8)) {
                 Text(file.id.components(separatedBy: ":ws:").dropFirst().first ?? "workspace/\(file.name)")
                     .font(OCLook.mono)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1753,8 +1753,8 @@ private struct OpenClawWorkspaceImageSheet: View {
                         .accessibilityLabel(preview.name)
                     let sizeStr = preview.size.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
                     Text([preview.mimeType, sizeStr].compactMap { $0 }.joined(separator: " · "))
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 .padding(dp(16))
             }

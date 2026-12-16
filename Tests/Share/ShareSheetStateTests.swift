@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct ShareSheetStateTests {
     private func bot(_ profile: String, active: Double? = nil, session: String = "s_1") -> ShareBot {

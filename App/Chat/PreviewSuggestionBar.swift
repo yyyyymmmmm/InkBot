@@ -82,11 +82,11 @@ import UIKit
             config.titleLineBreakMode = .byTruncatingMiddle
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { input in
                 var output = input
-                output.font = HQFont.preferred(.footnote)
+                output.font = InkBotFont.preferred(.footnote)
                 return output
             }
             config.baseForegroundColor = ChatPalette.label
-            let open = UIButton(configuration: config).hqPad()
+            let open = UIButton(configuration: config).inkBotPad()
             open.contentHorizontalAlignment = .leading
             open.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             open.accessibilityIdentifier = "composer.preview.open.\(index)"
@@ -98,7 +98,7 @@ import UIKit
             close.baseForegroundColor = ChatPalette.label2
             close.image = UIImage(systemName: "xmark", withConfiguration: mac ? MacGlyph.close() : UIImage.SymbolConfiguration(textStyle: .footnote))
             close.contentInsets = .zero
-            let dismiss = UIButton(configuration: close).hqPad()
+            let dismiss = UIButton(configuration: close).inkBotPad()
             dismiss.accessibilityLabel = String(localized: "Dismiss preview for \(item.label)")
             dismiss.accessibilityIdentifier = "composer.preview.dismiss.\(index)"
             dismiss.toolTip = String(localized: "Dismiss Preview")
@@ -116,10 +116,10 @@ import UIKit
 
     private func style(_ card: UIView) {
         card.backgroundColor = ChatPalette.promptCard
-        card.layer.cornerRadius = HQShape.radius(dp(14), .card)
+        card.layer.cornerRadius = InkBotShape.radius(dp(14), .card)
         card.layer.cornerCurve = .continuous
         card.clipsToBounds = true
-        card.layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
+        card.layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
         card.layer.borderColor = ChatPalette.promptEdge.resolvedColor(with: traitCollection).cgColor
     }
 }

@@ -8,7 +8,7 @@
 // selection carries it; 11 pt semibold secondary headings; counts, times and the gateway's name one 11 pt regular
 // secondary size; 28 pt rows with smaller faces and icons to match).
 // `native` shipped from Mac 1002 to 1009 and read too small; `current` ships again (`shipping`). Debug builds can
-// still draw either with `-HQSidebarType current|native`
+// still draw either with `-InkBotSidebarType current|native`
 // (the launch arguments, read once a launch, never saved), to compare.
 
 import UIKit
@@ -34,7 +34,7 @@ struct SidebarType {
     var time: CGFloat
     var status: CGFloat
     var gatewayName: CGFloat
-    /// The foot's gateway name in the secondary ink (`HQPalette.label2`), as the counts and times; else 74 % label.
+    /// The foot's gateway name in the secondary ink (`InkBotPalette.label2`), as the counts and times; else 74 % label.
     var gatewaySecondary: Bool
     var hint: CGFloat
     /// "N more" under a bot's chats.
@@ -81,12 +81,12 @@ struct SidebarType {
     /// tiny and hard to read"). Don't size the sidebar's names under 15 pt on the screen again.
     static let shipping = current
 
-    /// The scheme in use: `shipping`, or in a Debug build the one `-HQSidebarType current|native` names.
+    /// The scheme in use: `shipping`, or in a Debug build the one `-InkBotSidebarType current|native` names.
     static let active: SidebarType = {
         #if DEBUG
         // The launch's own arguments, not the defaults: nothing a run of the app saves can pick the scheme.
         let arguments = ProcessInfo.processInfo.arguments
-        let named = arguments.firstIndex(of: "-HQSidebarType").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
+        let named = arguments.firstIndex(of: "-InkBotSidebarType").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
         switch named {
         case "native": return native
         case "current": return current

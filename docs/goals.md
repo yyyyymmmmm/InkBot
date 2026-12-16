@@ -337,7 +337,7 @@ answered elsewhere says so, "Answered" after a day.
   when the goal changes while it is open; Share sends "<title>.html"; **Ask for an Update** asks the lead in the goal's
   chat as a hidden turn (`GoalBots.updateRequest`). Only with `goal_pages`.
 - **The Mac's two panes**: a goal with a lead opens with the goal in the centre and its chat as the right-hand pane
-  (`MacInspector.followTask`'s pattern, ◨ and ⌘I close it, its own open state `HQMacGoalChatShown`); a goal with no bot
+  (`MacInspector.followTask`'s pattern, ◨ and ⌘I close it, its own open state `InkBotMacGoalChatShown`); a goal with no bot
   has no pane.
 
 ## Step 6: a goal gets a bot planning it, and bots are one tap away (2026-11-19)

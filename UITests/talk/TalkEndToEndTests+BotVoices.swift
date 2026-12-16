@@ -63,7 +63,7 @@ extension TalkEndToEndTests {
         shot(app, "E31-bot-info-voice-row-after")
 
         // Settings › Voice: a pick for all bots asks before it takes Ivy's voice away.
-        app = launch(engine + ["-HQDebugOpenVoice", "conversation"], reset: false)
+        app = launch(engine + ["-InkBotDebugOpenVoice", "conversation"], reset: false)
         let delta = app.buttons["voice.settings.voice.delta"], bossa = app.buttons["voice.settings.voice.bossa"]
         XCTAssertTrue(delta.waitForExistence(timeout: 15), "GPT-Live's voices are listed")
         XCTAssertFalse(delta.isSelected)

@@ -1,6 +1,6 @@
 // [goals] What your tasks are for (docs/goals.md, owner 2026-11-18: "an area for goals … things that I want to achieve
 // over time"). A goal is a finish line, an optional date, a one-line why, milestones, and ordinary tasks under them. The
-// hermes-hq-push add-on keeps goals beside the list (0.9.65's `goals` in `GET /tasks`, `POST/PATCH/DELETE /goals`);
+// inkbot-bridge add-on keeps goals beside the list (0.1.0's `goals` in `GET /tasks`, `POST/PATCH/DELETE /goals`);
 // the app draws them. Decoding is lenient as a task's is: an unknown status or colour, or a field missing, never loses
 // the goal, and one bad goal never loses the list (TodoListAnswer decodes each on its own).
 // Plain data and rules, tested in Tests/Pages/GoalViewsTests and Tests/Pages/GoalsStoreTests.
@@ -13,7 +13,7 @@ nonisolated enum GoalState: String, CaseIterable, Sendable {
     case letGo = "let_go"
 }
 
-/// [goals step 3] Who reads the goal's number (hermes-hq-push 0.9.66): you, or one bot and what it reads ("TestFlight
+/// [goals step 3] Who reads the goal's number (inkbot-bridge 0.1.0): you, or one bot and what it reads ("TestFlight
 /// public testers"). On the wire `"you"` or `{bot, what}`; anything else reads as you.
 nonisolated enum GoalSource: Codable, Hashable, Sendable, ExpressibleByStringLiteral {
     case you
@@ -58,9 +58,9 @@ nonisolated struct GoalMeasure: Codable, Hashable, Sendable {
     var now: Double
     /// When `now` last changed.
     var at: String?
-    /// You, or the bot that reads it (0.9.66; an older add-on always says "you").
+    /// You, or the bot that reads it (0.1.0; an older add-on always says "you").
     var source: GoalSource
-    /// [goals step 4] When its bot last looked, moved or not (0.9.66); cleared by a new source.
+    /// [goals step 4] When its bot last looked, moved or not (0.1.0); cleared by a new source.
     var checkedAt: String?
     /// Every change of `now`, newest last, 60 at most.
     var history: [GoalReading]
@@ -145,7 +145,7 @@ nonisolated struct Goal: Codable, Hashable, Sendable, Identifiable {
     var createdAt: String?
     var updatedAt: String?
     var log: [TodoLogEntry]
-    // [goals step 3] A bot on a goal (hermes-hq-push 0.9.66; an older add-on sends none of these, read as no bot).
+    // [goals step 3] A bot on a goal (inkbot-bridge 0.1.0; an older add-on sends none of these, read as no bot).
     /// The bot that plans it, checks in and keeps its page (a profile), or nil.
     var lead: String?
     /// Bots that take its tasks (never the lead), 5 at most.
@@ -321,7 +321,7 @@ nonisolated struct GoalDoneOffer: Codable, Hashable, Sendable {
     }
 }
 
-/// Goals' routes (hermes-hq-push 0.9.65): beside `/tasks`, with the same sign-in.
+/// Goals' routes (inkbot-bridge 0.1.0): beside `/tasks`, with the same sign-in.
 nonisolated struct GoalsAPI: Sendable {
     static let base = PushPolicy.route + "/goals"
     let client: any GatewayClient
@@ -481,7 +481,7 @@ nonisolated enum GoalWire {
                     return GoalMilestone(id: id, title: String(title.prefix(120)), due: object["due"]?.string.flatMap { $0.isEmpty ? nil : $0 },
                                          done: done, doneAt: doneAt)
                 }
-            // [goals step 3] A bot on the goal (0.9.66).
+            // [goals step 3] A bot on the goal (0.1.0).
             case "lead":
                 let lead = value.string.flatMap { $0.isEmpty ? nil : $0 }
                 if lead != out.lead {

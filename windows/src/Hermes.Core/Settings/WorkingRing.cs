@@ -54,7 +54,7 @@ public static class WorkingRing
     /// The chat row's `showsArc`: running, not waiting on the person.
     public static bool ShowsChatRing(SessionSummary chat, bool ringOn) => ringOn && chat.Status == SessionStatus.Working;
 
-    /// The ring laps unless the system asks for less motion (`HQMotion.reduced`); then it stands still at its start.
+    /// The ring laps unless the system asks for less motion (`InkBotMotion.reduced`); then it stands still at its start.
     public static bool Travels(bool animationsEnabled) => animationsEnabled;
 
     /// A sidebar chat's spoken name: its title, then its live state ("Working", its step) so the state is heard with or

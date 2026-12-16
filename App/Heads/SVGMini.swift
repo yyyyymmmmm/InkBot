@@ -315,7 +315,7 @@ nonisolated enum SVGMini {
     /// The system's rounded face (`ui-rounded`), heavy or regular.
     private static func roundedSystemFont(size: Double, heavy: Bool) -> CTFont {
         #if canImport(UIKit)
-        let base = HQFont.system(ofSize: size, weight: heavy ? .heavy : .regular)
+        let base = InkBotFont.system(ofSize: size, weight: heavy ? .heavy : .regular)
         return (base.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? base) as CTFont
         #else
         let base = NSFont.systemFont(ofSize: size, weight: heavy ? .heavy : .regular)

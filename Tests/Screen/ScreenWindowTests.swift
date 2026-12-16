@@ -6,7 +6,7 @@ import CoreGraphics
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor struct ScreenWindowTests {
     private let framebuffer = (1600, 1000)

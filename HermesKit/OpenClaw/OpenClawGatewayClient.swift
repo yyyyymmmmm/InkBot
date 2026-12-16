@@ -1,5 +1,5 @@
 // `GatewayClient` implementation for an OpenClaw Gateway (Protocol v4).
-// Connects directly to any stock OpenClaw gateway (no server plugin required) and translates HQ's core
+// Connects directly to any stock OpenClaw gateway (no server plugin required) and translates InkBot's core
 // REST/RPC/event calls into OpenClaw WebSocket RPCs (`agents.list`, `sessions.*`, `chat.*`, `exec.approval.*`,
 // `models.list`, `cron.*`, `skills.status`, `config.get`).
 
@@ -41,7 +41,7 @@ nonisolated final class OpenClawGatewayClient: OpenClawNativeRPC, ServerRequestA
         var chat = OpenClawChatRuns()
         /// requestId -> pending OpenClaw approval (exec / plugin / system-agent)
         var pendingApprovals: [String: PendingApproval] = [:]
-        /// questionId -> pending OpenClaw question bridged to HQ's native Clarify dock
+        /// questionId -> pending OpenClaw question bridged to InkBot's native Clarify dock
         var pendingQuestions: [String: PendingQuestion] = [:]
         /// sessionKey -> pending inline image attachments staged before `prompt.submit`
         var stagedAttachments: [String: [StagedAttachment]] = [:]
@@ -261,7 +261,7 @@ nonisolated final class OpenClawGatewayClient: OpenClawNativeRPC, ServerRequestA
         return try await connection.request(method, params: params, timeout: timeout, requestId: requestId)
     }
 
-    // MARK: ServerRequestAnswering (bridges OpenClaw `question.*` into HQ's native QuestionDockView)
+    // MARK: ServerRequestAnswering (bridges OpenClaw `question.*` into InkBot's native QuestionDockView)
 
     var declinesNotShown: Bool { false }
 
@@ -270,7 +270,7 @@ nonisolated final class OpenClawGatewayClient: OpenClawNativeRPC, ServerRequestA
         if closed.value { throw RPCError.notSent(.connectionChanged) }
         guard id.hasPrefix("ocq:") else { return 0 }
         let qid = String(id.dropFirst(4))
-        // Empty result object `{}` is HQ's `skipClarify` signal -> cancel the OpenClaw question.
+        // Empty result object `{}` is InkBot's `skipClarify` signal -> cancel the OpenClaw question.
         if (result.object ?? [:]).isEmpty {
             _ = try await connection.request("question.resolve", params: .object([
                 "id": .string(qid),
@@ -811,7 +811,7 @@ nonisolated final class OpenClawGatewayClient: OpenClawNativeRPC, ServerRequestA
             throw HTTPError(status: 404, body: String(localized: "Workspace writes are not supported on OpenClaw gateway"))
         }
 
-        // Local no-op preferences sync (OpenClaw doesn't host HQ UI prefs).
+        // Local no-op preferences sync (OpenClaw doesn't host InkBot UI prefs).
         if path == "/api/ui-preferences" {
             return Data("{}".utf8)
         }
@@ -1373,7 +1373,7 @@ nonisolated final class OpenClawGatewayClient: OpenClawNativeRPC, ServerRequestA
             if let sessionKey = params["session_id"]?.string, !sessionKey.isEmpty {
                 emitOpenRequestsSnapshot(for: sessionKey, method: "session.events.since")
             }
-            // v4 has no replay ring for HQ's locally assigned event numbers. Ask the
+            // v4 has no replay ring for InkBot's locally assigned event numbers. Ask the
             // existing reconnect path to read the authoritative transcript.
             return .object(["events": .array([]), "truncated": .bool(true)])
 

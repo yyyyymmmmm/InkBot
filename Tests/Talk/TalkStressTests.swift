@@ -6,7 +6,7 @@ import AVFoundation
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Talk stress (conversation)", .serialized)
 @MainActor

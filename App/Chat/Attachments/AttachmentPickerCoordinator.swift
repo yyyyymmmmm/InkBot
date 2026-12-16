@@ -70,7 +70,7 @@ import UniformTypeIdentifiers
 
     static var cameraAvailable: Bool {
         #if DEBUG && targetEnvironment(simulator)
-        if UserDefaults.standard.bool(forKey: "HQDebugInlineCameraPreview") { return true }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugInlineCameraPreview") { return true }
         #endif
         return UIImagePickerController.isSourceTypeAvailable(.camera)
     }
@@ -95,7 +95,7 @@ import UniformTypeIdentifiers
         case .notDetermined:
             // Request camera permission cleanly before opening the inline live viewfinder on iPhone.
             if InlineCameraLogic.shouldUseInlineCamera(isMac: DeviceWord.isMac,
-                                                       isPad: UIDevice.current.userInterfaceIdiom.hqPadLike,
+                                                       isPad: UIDevice.current.userInterfaceIdiom.inkBotPadLike,
                                                        hasCamera: true) {
                 Task { @MainActor [weak self] in
                     let granted = await AVCaptureDevice.requestAccess(for: .video)
@@ -112,7 +112,7 @@ import UniformTypeIdentifiers
             break
         }
         if InlineCameraLogic.shouldUseInlineCamera(isMac: DeviceWord.isMac,
-                                                   isPad: UIDevice.current.userInterfaceIdiom.hqPadLike,
+                                                   isPad: UIDevice.current.userInterfaceIdiom.inkBotPadLike,
                                                    hasCamera: true) {
             presentInlineCamera()
         } else {

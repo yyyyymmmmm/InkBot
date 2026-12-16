@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 nonisolated enum PushFaces {
-    static let service = "ai.hermes.ios.push-face"
+    static let service = "com.inkbot.app.push-face"
     private static func name(_ account: String, _ profile: String) -> String { account + "\n" + profile.lowercased() }
     private static func query(_ account: String, _ profile: String, group: String? = KeychainGroups.group(for: .push)) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,

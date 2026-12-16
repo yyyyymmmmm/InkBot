@@ -1,7 +1,7 @@
 // [WIN-SCREEN-SERVICE] The setup request's words and the installer the app carries (docs/spec/3x-screen.md §5.13; the
 // web's `bot-screen-setup.test.ts` and `screen-setup-bundle.test.ts`): the Mac's Tests/Screen/ScreenSetupTests.swift
 // at 93f984bb1, case for case. [WIN-SCREEN-SETUP-SEND] theInstallerInTheAppIsTheReviewedOne reads the copy the Windows
-// app ships (src/HermesHQ.Windows/Screen/HermesHQScreenSetup.zip, a Content item beside the app).
+// app ships (src/InkBot.Windows/Screen/InkBotScreenSetup.zip, a Content item beside the app).
 
 using System.Text;
 using System.Text.Json.Nodes;
@@ -41,8 +41,8 @@ public sealed class ScreenSetupTests
     public async Task TheInstallerInTheAppIsTheReviewedOne()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        var shipped = Path.Combine(dir, "src", "HermesHQ.Windows", "Screen", ScreenSetupBundle.Resource + ".zip");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        var shipped = Path.Combine(dir, "src", "InkBot.Windows", "Screen", ScreenSetupBundle.Resource + ".zip");
         var bundle = await ScreenSetupBundle.Load(shipped);
         Assert.Equal("hermes-hq-screen-setup.zip", bundle.File);
         Assert.Equal("71ff241d0a3e803b8a457a9df5f91c14df48c1f227893d785974837af0c8de09", bundle.Sha256);
@@ -51,10 +51,10 @@ public sealed class ScreenSetupTests
         var bytes = Convert.FromBase64String(bundle.DataUrl["data:application/zip;base64,".Length..]);
         Assert.Equal(550_200, bytes.Length);
         Assert.Equal(ScreenSetupBundle.ExpectedSha256, ScreenSetupBundle.Hex(bytes));
-        // Where the app looks for it once installed: Screen/HermesHQScreenSetup.zip beside the app (the csproj's Content).
-        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "Screen", "HermesHQScreenSetup.zip"), ScreenSetupBundle.DefaultPath);
-        var project = File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "HermesHQ.Windows.csproj"));
-        Assert.Contains(@"<Content Include=""Screen\HermesHQScreenSetup.zip"" CopyToOutputDirectory=""PreserveNewest"" />", project);
+        // Where the app looks for it once installed: Screen/InkBotScreenSetup.zip beside the app (the csproj's Content).
+        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "Screen", "InkBotScreenSetup.zip"), ScreenSetupBundle.DefaultPath);
+        var project = File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "InkBot.Windows.csproj"));
+        Assert.Contains(@"<Content Include=""Screen\InkBotScreenSetup.zip"" CopyToOutputDirectory=""PreserveNewest"" />", project);
     }
 
     [Fact]

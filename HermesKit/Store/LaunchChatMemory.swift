@@ -25,7 +25,7 @@ nonisolated struct RememberedChat: Codable, Equatable, Sendable {
     /// The bot's own chat (opened from its Bots row, a tap or an alert): reopened through the bot as a row tap opens it,
     /// so it is the bot's current Bot Chat (Bot Chats are never on the Sessions list).
     var botChat: Bool
-    /// `.page`: the tab it was opened on (its `HQTab` tag, 2…; the same number as its place before tabs could move) and
+    /// `.page`: the tab it was opened on (its `InkBotTab` tag, 2…; the same number as its place before tabs could move) and
     /// that tab's identity ("tab-jobs", "tab-artifacts", …).
     var pageTab: Int? = nil
     var pageKind: String? = nil

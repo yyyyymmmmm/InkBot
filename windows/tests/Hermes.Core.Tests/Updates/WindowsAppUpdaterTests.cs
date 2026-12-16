@@ -43,7 +43,7 @@ public class WindowsAppUpdaterTests
             "prerelease": false,
             "html_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/tag/win-v0.3.0",
             "assets": [
-              { "name": "HermesHQ-win-x64.zip", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v0.3.0/HermesHQ-win-x64.zip", "size": 100 }
+              { "name": "InkBot-win-x64.zip", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v0.3.0/InkBot-win-x64.zip", "size": 100 }
             ]
           },
           {
@@ -53,7 +53,7 @@ public class WindowsAppUpdaterTests
             "prerelease": true,
             "html_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/tag/win-v0.2.5-rc1",
             "assets": [
-              { "name": "HermesHQ-win-x64.zip", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v0.2.5-rc1/HermesHQ-win-x64.zip", "size": 100 }
+              { "name": "InkBot-win-x64.zip", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v0.2.5-rc1/InkBot-win-x64.zip", "size": 100 }
             ]
           },
           {
@@ -63,7 +63,7 @@ public class WindowsAppUpdaterTests
             "prerelease": false,
             "html_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/tag/ios-v9.9.9",
             "assets": [
-              { "name": "HermesHQ-iOS.ipa", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/ios-v9.9.9/HermesHQ-iOS.ipa", "size": 100 }
+              { "name": "InkBot-iOS.ipa", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/ios-v9.9.9/InkBot-iOS.ipa", "size": 100 }
             ]
           },
           {
@@ -74,8 +74,8 @@ public class WindowsAppUpdaterTests
             "prerelease": false,
             "html_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/tag/win-v0.1.2",
             "assets": [
-              { "name": "HermesHQ-win-x64.zip", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v0.1.2/HermesHQ-win-x64.zip", "size": 12345 },
-              { "name": "HermesHQ-win-arm64.zip", "browser_download_url": "https://objects.githubusercontent.com/hermes/012-arm64.zip", "size": 12000 },
+              { "name": "InkBot-win-x64.zip", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v0.1.2/InkBot-win-x64.zip", "size": 12345 },
+              { "name": "InkBot-win-arm64.zip", "browser_download_url": "https://objects.githubusercontent.com/hermes/012-arm64.zip", "size": 12000 },
               { "name": "SHA256SUMS.txt", "browser_download_url": "https://release-assets.githubusercontent.com/hermes/SHA256SUMS.txt", "size": 200 }
             ]
           },
@@ -87,7 +87,7 @@ public class WindowsAppUpdaterTests
             "prerelease": false,
             "html_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/tag/win-v0.2.0",
             "assets": [
-              { "name": "HermesHQ-win-x64.zip", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v0.2.0/HermesHQ-win-x64.zip", "size": 22345 },
+              { "name": "InkBot-win-x64.zip", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v0.2.0/InkBot-win-x64.zip", "size": 22345 },
               { "name": "SHA256SUMS.txt", "browser_download_url": "https://github.com/mrcharlesiv/hermes-hq-app/releases/download/win-v0.2.0/SHA256SUMS.txt", "size": 150 }
             ]
           }
@@ -98,14 +98,14 @@ public class WindowsAppUpdaterTests
         Assert.NotNull(x64);
         Assert.Equal("win-v0.2.0", x64.Tag);
         Assert.Equal(new Version(0, 2, 0), x64.Version);
-        Assert.Equal("HermesHQ-win-x64.zip", x64.ZipAsset.Name);
+        Assert.Equal("InkBot-win-x64.zip", x64.ZipAsset.Name);
         Assert.Equal("SHA256SUMS.txt", x64.ChecksumsAsset?.Name);
 
         // ARM64 is only present on 0.1.2, so ARM64 picks 0.1.2 rather than failing on 0.2.0.
         var arm64 = WindowsAppUpdater.PickLatestRelease(json, Architecture.Arm64);
         Assert.NotNull(arm64);
         Assert.Equal("win-v0.1.2", arm64.Tag);
-        Assert.Equal("HermesHQ-win-arm64.zip", arm64.ZipAsset.Name);
+        Assert.Equal("InkBot-win-arm64.zip", arm64.ZipAsset.Name);
     }
 
     [Fact]
@@ -115,17 +115,17 @@ public class WindowsAppUpdaterTests
         Directory.CreateDirectory(tempDir);
         try
         {
-            var zipPath = Path.Combine(tempDir, "HermesHQ-win-x64.zip");
+            var zipPath = Path.Combine(tempDir, "InkBot-win-x64.zip");
             File.WriteAllBytes(zipPath, "hermes-windows-release-bytes"u8.ToArray());
             var actualHex = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(zipPath))).ToLowerInvariant();
 
             var sums = $"""
                 # Windows checksums
-                {actualHex}  dist/HermesHQ-win-x64.zip
-                aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa *HermesHQ-win-arm64.zip
+                {actualHex}  dist/InkBot-win-x64.zip
+                aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa *InkBot-win-arm64.zip
                 """;
 
-            var parsed = WindowsAppUpdater.ParseChecksumForFile(sums, "HermesHQ-win-x64.zip");
+            var parsed = WindowsAppUpdater.ParseChecksumForFile(sums, "InkBot-win-x64.zip");
             Assert.Equal(actualHex, parsed);
             Assert.True(WindowsAppUpdater.VerifyFileSha256(zipPath, parsed!));
             Assert.False(WindowsAppUpdater.VerifyFileSha256(zipPath, new string('0', 64)));
@@ -146,13 +146,13 @@ public class WindowsAppUpdaterTests
         {
             var flat = Path.Combine(root, "flat");
             Directory.CreateDirectory(flat);
-            File.WriteAllText(Path.Combine(flat, "HermesHQ.exe"), "stub");
+            File.WriteAllText(Path.Combine(flat, "InkBot.exe"), "stub");
             Assert.Equal(flat, WindowsAppUpdater.ResolveStagedContentRoot(flat));
 
             var nested = Path.Combine(root, "nested");
-            var inner = Path.Combine(nested, "HermesHQ-win-x64");
+            var inner = Path.Combine(nested, "InkBot-win-x64");
             Directory.CreateDirectory(inner);
-            File.WriteAllText(Path.Combine(inner, "HermesHQ.exe"), "stub");
+            File.WriteAllText(Path.Combine(inner, "InkBot.exe"), "stub");
             Assert.Equal(inner, WindowsAppUpdater.ResolveStagedContentRoot(nested));
 
             var empty = Path.Combine(root, "empty");
@@ -160,7 +160,7 @@ public class WindowsAppUpdaterTests
             Assert.Throws<InvalidDataException>(() => WindowsAppUpdater.ResolveStagedContentRoot(empty));
 
             // Round-trip zip extraction check
-            var zipPath = Path.Combine(root, "HermesHQ-win-x64.zip");
+            var zipPath = Path.Combine(root, "InkBot-win-x64.zip");
             ZipFile.CreateFromDirectory(flat, zipPath);
             var extracted = Path.Combine(root, "extracted");
             ZipFile.ExtractToDirectory(zipPath, extracted);
@@ -192,17 +192,17 @@ public class WindowsAppUpdaterTests
         Assert.DoesNotContain("Copy-Item -Path", script);
 
         var args = WindowsAppUpdater.BuildApplyArguments(
-            scriptPath: @"C:\Users\O'Brien\AppData\Local\HermesHQ\updates\0.2.0\apply-update.ps1",
+            scriptPath: @"C:\Users\O'Brien\AppData\Local\InkBot\updates\0.2.0\apply-update.ps1",
             waitPid: 4242,
-            stagedDir: @"C:\Users\O'Brien\AppData\Local\HermesHQ\updates\0.2.0\extracted",
-            installDir: @"C:\Users\O’Brien[1]\Apps\HermesHQ",
-            stagingRoot: @"C:\Users\O'Brien\AppData\Local\HermesHQ\updates\0.2.0");
+            stagedDir: @"C:\Users\O'Brien\AppData\Local\InkBot\updates\0.2.0\extracted",
+            installDir: @"C:\Users\O’Brien[1]\Apps\InkBot",
+            stagingRoot: @"C:\Users\O'Brien\AppData\Local\InkBot\updates\0.2.0");
 
         Assert.Contains("-WaitPid", args);
         Assert.Contains("4242", args);
-        Assert.Contains(@"C:\Users\O’Brien[1]\Apps\HermesHQ", args);
+        Assert.Contains(@"C:\Users\O’Brien[1]\Apps\InkBot", args);
         Assert.Contains("-ExeName", args);
-        Assert.Contains("HermesHQ.exe", args);
+        Assert.Contains("InkBot.exe", args);
     }
 
     [Fact]

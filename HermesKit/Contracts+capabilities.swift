@@ -523,7 +523,7 @@ nonisolated struct PluginResult: Sendable, Hashable {
     var scanVerdict: String? = nil
     var scanFindings: [String] = []
     /// [update-consent-match] The same findings as Hermes reported them, for the add-on to compare with what Hermes's
-    /// own terminal update prints before its "Update anyway?" (hermes-hq-push 0.9.58).
+    /// own terminal update prints before its "Update anyway?" (inkbot-bridge 0.1.0).
     var scanFound: [PluginScanFinding] = []
     /// [v1.0.0] Per-plugin check rows returned by `plugins.manage { action: "check" }`.
     var checkResults: [PluginCheckRow] = []
@@ -562,7 +562,7 @@ nonisolated struct PluginResult: Sendable, Hashable {
 }
 
 /// [update-consent-match] One thing Hermes's security scan found in an update: what the owner is shown before Update
-/// Anyway, and what the add-on checks Hermes still finds before it answers yes (hermes-hq-plugins#3).
+/// Anyway, and what the add-on checks Hermes still finds before it answers yes (inkbot-plugins#3).
 nonisolated struct PluginScanFinding: Sendable, Hashable {
     var severity: String
     var category: String

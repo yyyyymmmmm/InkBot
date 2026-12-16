@@ -1,7 +1,7 @@
 import SwiftUI
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The gateway card on More and Settings: the address wraps between its parts and the status line never ends a line
 /// on a dangling " · " (UI hunt 2026-10-15: "127.0.0.1:995" / "1" and "Connected · 6 Bots ·" at large text).

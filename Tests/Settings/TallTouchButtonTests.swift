@@ -1,6 +1,6 @@
 import CoreGraphics
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// UX study 2026-10-19 #76: the gateway subtitle under the Bots and Sessions titles takes a 44 pt touch, not 20.
 struct TallTouchButtonTests {

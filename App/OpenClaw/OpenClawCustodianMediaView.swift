@@ -62,7 +62,7 @@ final class OpenClawCustodianModel {
         var allowFreeText: Bool
         /// The web page answers a skipped "other" question with the words "Skip for now", any other with `cancel`.
         var isOther = false
-        /// `skipAction == "exit"`: skipping leaves setup on the web page, which HQ has no twin of (no Skip is shown).
+        /// `skipAction == "exit"`: skipping leaves setup on the web page, which InkBot has no twin of (no Skip is shown).
         var skipExits = false
     }
 
@@ -584,7 +584,7 @@ struct OpenClawCustodianView: View {
         HStack(spacing: 0) {
             conversation
             if wide && showChanges {
-                Rectangle().fill(OCColor.divider).frame(width: HQShape.hairline)
+                Rectangle().fill(OCColor.divider).frame(width: InkBotShape.hairline)
                 OpenClawRecentChangesView(model: model, inSheet: false) { showChanges = false }
                     .environment(\.horizontalSizeClass, .compact)
                     .frame(width: dp(320))
@@ -667,12 +667,12 @@ private struct CustodianHead: View {
                 CustodianMascot(size: 38)
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text("OpenClaw")
-                        .font(Font.hq(.title3, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title3, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .accessibilityAddTraits(.isHeader)
                     Text("System setup and care.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 Spacer(minLength: 0)
                 if wide {
@@ -722,8 +722,8 @@ private struct CustodianHead: View {
                     .lineLimit(1)
                 if fill { Spacer(minLength: 0) }
                 Image(systemName: "chevron.down")
-                    .font(Font.hq(.caption2, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.caption2, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .accessibilityHidden(true)
             }
             .ocField()
@@ -760,8 +760,8 @@ private struct CustodianTurns: View {
             HStack(alignment: .top, spacing: dp(10)) {
                 CustodianMascot(size: wide ? 30 : 26)
                 Text(model.loading ? String(localized: "Connecting to OpenClaw…") : String(localized: "Ask OpenClaw's caretaker to configure channels, diagnose health, or update gateway settings."))
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -801,18 +801,18 @@ private struct CustodianTurnRow: View {
                         Image(systemName: "lock").accessibilityHidden(true)
                         Text(turn.text)
                     }
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                 } else {
                     Text(turn.text)
-                        .font(Font.hq(.body))
-                        .foregroundStyle(Color.hqMeText)
+                        .font(Font.inkBot(.body))
+                        .foregroundStyle(Color.inkBotMeText)
                         .textSelection(.enabled)
                 }
             }
             .padding(.horizontal, dp(14))
             .padding(.vertical, dp(10))
-            .background(turn.masked ? OCColor.inset : Color.hqMeBubble, in: RoundedRectangle(cornerRadius: dp(18), style: .continuous))
+            .background(turn.masked ? OCColor.inset : Color.inkBotMeBubble, in: RoundedRectangle(cornerRadius: dp(18), style: .continuous))
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("You: \(turn.text)")
@@ -823,8 +823,8 @@ private struct CustodianTurnRow: View {
             CustodianMascot(size: wide ? 30 : 26)
             VStack(alignment: .leading, spacing: dp(6)) {
                 Text(LocalizedStringKey(turn.text))
-                    .font(Font.hq(.body))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: dp(8)) {
@@ -841,8 +841,8 @@ private struct CustodianTurnRow: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Copy message")
                 }
-                .font(Font.hq(.caption2))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.caption2))
+                .foregroundStyle(Color.inkBotLabel3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -886,9 +886,9 @@ private struct CustodianPending: View {
             HStack(alignment: .center, spacing: dp(10)) {
                 CustodianMascot(size: wide ? 30 : 26)
                 Text("•••")
-                    .font(Font.hq(.title3))
+                    .font(Font.inkBot(.title3))
                     .tracking(dp(3))
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("OpenClaw is thinking")
@@ -907,8 +907,8 @@ private struct CustodianQuestionCard: View {
             if let header = question.header { OCLabel(header) }
             if !question.question.isEmpty {
                 Text(question.question)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if wide {
@@ -921,8 +921,8 @@ private struct CustodianQuestionCard: View {
                 if question.allowFreeText {
                     // One line beside Skip: the hint takes the row's width first.
                     Text("Or type your own answer below.")
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                         .layoutPriority(1)
@@ -933,8 +933,8 @@ private struct CustodianQuestionCard: View {
                         Task { await model.skipQuestion() }
                     } label: {
                         Text("Skip for now")
-                            .font(Font.hq(.footnote, weight: .semibold))
-                            .foregroundStyle(OCLook.on ? Color.hqLabel : OCColor.accentText)
+                            .font(Font.inkBot(.footnote, weight: .semibold))
+                            .foregroundStyle(OCLook.on ? Color.inkBotLabel : OCColor.accentText)
                             .lineLimit(1)
                             .fixedSize()
                             .frame(minHeight: dp(36))
@@ -971,13 +971,13 @@ private struct CustodianOptionTile: View {
         HStack(alignment: .center, spacing: dp(8)) {
             if let picked {
                 Image(systemName: picked ? "checkmark.square.fill" : "square")
-                    .foregroundStyle(picked ? OCColor.accentText : Color.hqLabel3)
+                    .foregroundStyle(picked ? OCColor.accentText : Color.inkBotLabel3)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(title).font(Font.hq(.subheadline, weight: .medium)).foregroundStyle(Color.hqLabel)
+                Text(title).font(Font.inkBot(.subheadline, weight: .medium)).foregroundStyle(Color.inkBotLabel)
                 if let note, !note.isEmpty {
-                    Text(note).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                    Text(note).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -994,7 +994,7 @@ private struct CustodianOptionTile: View {
         .overlay {
             if recommended {
                 RoundedRectangle(cornerRadius: OCLook.radius(.control), style: .continuous)
-                    .strokeBorder(OCColor.accent.opacity(0.56), lineWidth: HQShape.hairline)
+                    .strokeBorder(OCColor.accent.opacity(0.56), lineWidth: InkBotShape.hairline)
             }
         }
         .contentShape(Rectangle())
@@ -1013,15 +1013,15 @@ private struct CustodianStepCard: View {
             OCLabel(String(localized: "Guided step · \(step.title)"))
             if !step.message.isEmpty {
                 Text(step.message)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let code = step.deviceCode {
                 Text(code)
-                    .font(Font.hqSystem(.title3, design: .monospaced).weight(.bold))
+                    .font(Font.inkBotSystem(.title3, design: .monospaced).weight(.bold))
                     .tracking(dp(3))
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, dp(12))
@@ -1150,8 +1150,8 @@ private struct CustodianApprovalCard: View {
                 OCHint("system-agent")
             }
             Text(approval.title)
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
             if !approval.description.isEmpty { OCHint(approval.description) }
             HStack(spacing: dp(8)) {
@@ -1165,7 +1165,7 @@ private struct CustodianApprovalCard: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: OCLook.radius(.card), style: .continuous)
-                .strokeBorder(Color.hqOrange.opacity(0.32), lineWidth: HQShape.hairline)
+                .strokeBorder(Color.inkBotOrange.opacity(0.32), lineWidth: InkBotShape.hairline)
                 .allowsHitTesting(false)
         }
     }
@@ -1184,8 +1184,8 @@ private struct CustodianComposer: View {
         HStack(spacing: dp(8)) {
             if model.sensitiveInput {
                 Image(systemName: "lock.fill")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqOrange)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotOrange)
                     .accessibilityHidden(true)
                 SecureField("Enter sensitive value…", text: $model.draft)
                     .accessibilityHint("Your entry is masked and is not shown in the chat")
@@ -1196,12 +1196,12 @@ private struct CustodianComposer: View {
                 Task { await model.send() }
             } label: {
                 Image(systemName: "arrow.up")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(canSend ? Color.hqOnTint : Color.hqLabel2)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(canSend ? Color.inkBotOnTint : Color.inkBotLabel2)
                     .frame(width: dp(30), height: dp(30))
                     .background(canSend ? OCColor.accent : OCColor.inset, in: Circle())
                     // With nothing to send the disc still shows on the field: a hairline ring in the look.
-                    .overlay { if !canSend && OCLook.on { Circle().strokeBorder(OCColor.strongEdge, lineWidth: HQShape.hairline) } }
+                    .overlay { if !canSend && OCLook.on { Circle().strokeBorder(OCColor.strongEdge, lineWidth: InkBotShape.hairline) } }
             }
             .buttonStyle(.plain)
             .disabled(!canSend)
@@ -1209,8 +1209,8 @@ private struct CustodianComposer: View {
             .accessibilityIdentifier("openclaw.custodian.send")
         }
         .textFieldStyle(.plain)
-        .font(Font.hq(.body))
-        .foregroundStyle(Color.hqLabel)
+        .font(Font.inkBot(.body))
+        .foregroundStyle(Color.inkBotLabel)
         .submitLabel(.send)
         .onSubmit { if canSend { Task { await model.send() } } }
         .padding(.leading, dp(16))
@@ -1238,8 +1238,8 @@ private struct OpenClawRecentChangesView: View {
             if !inSheet {
                 HStack(alignment: .center) {
                     Text("Recent changes")
-                        .font(Font.hq(.headline))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.headline))
+                        .foregroundStyle(Color.inkBotLabel)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
                     Button(action: close) { Image(systemName: "xmark") }
@@ -1255,7 +1255,7 @@ private struct OpenClawRecentChangesView: View {
             }
             if model.changes.isEmpty {
                 if model.loadingMoreChanges {
-                    HQDelayedProgressView(label: String(localized: "Loading changes…"))
+                    InkBotDelayedProgressView(label: String(localized: "Loading changes…"))
                 } else if model.changesError == nil {
                     OCEmpty(String(localized: "No recorded changes yet"), systemImage: "clock.arrow.circlepath")
                 }
@@ -1301,18 +1301,18 @@ private struct CustodianChangeBlock: View {
                 Spacer(minLength: 0)
                 if let ms = change.atMs, ms > 0 {
                     Text(Date(timeIntervalSince1970: ms / 1000.0).formatted(.relative(presentation: .named)))
-                        .font(Font.hq(.caption2))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption2))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
             }
             Text(change.summary)
-                .font(Font.hq(.footnote, weight: .medium))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
             if change.invalid {
                 Text("This manual edit did not pass configuration validation.")
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqRed)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotRed)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if change.changedPaths.isEmpty {
@@ -1322,8 +1322,8 @@ private struct CustodianChangeBlock: View {
             } else {
                 OCHint(String(localized: "Changed paths (\(change.changedPaths.count))"))
                 Text(change.changedPaths.joined(separator: "\n"))
-                    .font(Font.hqSystem(.caption2, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1343,7 +1343,7 @@ enum OpenClawMeetingsLogbookScreen {
         page.retained = [model]
         page.keyRefresh = { [weak model] in Task { await model?.load() } }
         page.onAppear = { [weak model] in Task { await model?.load() } }
-        // Meeting capture has no page of its own in HQ yet: it opens the OpenClaw Config page.
+        // Meeting capture has no page of its own in InkBot yet: it opens the OpenClaw Config page.
         model.openMeetingCapture = { [weak page] in
             guard let nav = page?.navigationController else { return }
             nav.pushViewController(OpenClawConfigScreen.make(client: client, account: account), animated: true)
@@ -2011,8 +2011,8 @@ struct OpenClawMeetingsLogbookView: View {
             OCSeg(String(localized: "View"), options: tabOptions, selection: $model.tab, fills: true)
                 .labelsHidden()
             Text(subtitle)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let notice = model.noticeMessage {
@@ -2232,7 +2232,7 @@ private struct MeetingsLibrary: View {
                              message: String(localized: "This connection needs operator read access and permission to read the shared archive. Ask a Gateway administrator to review your access."))
         } else if model.transcripts.isEmpty {
             if model.meetingsLoading {
-                HQDelayedProgressView(label: String(localized: "Loading meetings…"))
+                InkBotDelayedProgressView(label: String(localized: "Loading meetings…"))
             } else if model.transcriptsError == nil {
                 empty
             }
@@ -2241,14 +2241,14 @@ private struct MeetingsLibrary: View {
                 VStack(alignment: .leading, spacing: dp(8)) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(day.title)
-                            .font(Font.hq(.footnote, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.footnote, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .accessibilityAddTraits(.isHeader)
                         Spacer(minLength: 0)
                         Text(day.rows.count.formatted())
-                            .font(Font.hq(.footnote))
+                            .font(Font.inkBot(.footnote))
                             .monospacedDigit()
-                            .foregroundStyle(Color.hqLabel2)
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                     OCRows {
                         ForEach(day.rows) { row in
@@ -2266,8 +2266,8 @@ private struct MeetingsLibrary: View {
         if !model.transcriptsRestricted, model.transcriptsPage > 1 || model.transcriptsNextCursor != nil {
             HStack(spacing: dp(8)) {
                 Text("Page \(model.transcriptsPage)")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                 Spacer(minLength: 0)
                 Button("First page") { Task { await model.loadMeetings(append: false) } }
                     .ocButton(.ghost)
@@ -2303,28 +2303,28 @@ private struct MeetingRowView: View {
         VStack(alignment: .leading, spacing: dp(4)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Text(row.title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 if row.active { OCChip(String(localized: "Live capture"), tone: .bad, dot: true) }
             }
             Text(MeetingsText.line(row))
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             if !row.participants.isEmpty {
                 Text(row.participants.joined(separator: ", "))
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
             }
             if let overview = row.overview, !overview.isEmpty {
                 Text(overview)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
@@ -2432,21 +2432,21 @@ private struct MeetingReaderContent: View {
         VStack(alignment: .leading, spacing: dp(4)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Text(row.title)
-                    .font(Font.hq(.title3, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title3, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 if row.active { OCChip(String(localized: "Live capture"), tone: .bad, dot: true) }
             }
             Text(MeetingsText.line(row, range: true))
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             if !row.participants.isEmpty {
                 Text(row.participants.joined(separator: ", "))
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -2467,8 +2467,8 @@ private struct MeetingSummaryTab: View {
                 if !model.readerSummarySource.isEmpty { OCHint(model.readerSummarySource) }
             }
             Text(LocalizedStringKey(model.readerSummaryMarkdown))
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -2485,12 +2485,12 @@ private struct MeetingSummaryTab: View {
     private func bullets(_ title: String, _ items: [String]) -> some View {
         VStack(alignment: .leading, spacing: dp(4)) {
             Text(title)
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
             ForEach(items, id: \.self) { item in
                 Text("• \(item)")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -2519,12 +2519,12 @@ private struct MeetingTranscriptTab: View {
                     Task { await model.loadReader(appendUtterances: false) }
                 }
                 .buttonStyle(.plain)
-                .font(Font.hq(.caption))
+                .font(Font.inkBot(.caption))
                 .foregroundStyle(OCColor.accentText)
             }
         }
         if model.readerLoading && model.readerUtterances.isEmpty {
-            HQDelayedProgressView(label: String(localized: "Loading transcript…"))
+            InkBotDelayedProgressView(label: String(localized: "Loading transcript…"))
         } else if model.readerUtterances.isEmpty && model.readerError != nil {
             EmptyView()
         } else if model.readerUtterances.isEmpty {
@@ -2556,17 +2556,17 @@ private struct MeetingTranscriptTab: View {
         VStack(alignment: .leading, spacing: dp(4)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                 Text(utterance.speaker)
-                    .font(Font.hq(.caption, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.caption, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 if let started = utterance.startedAt {
                     Text(MeetingsText.clock(started))
-                        .font(Font.hqSystem(.caption2, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel3)
                 }
             }
             Text(marked(utterance.text))
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -2688,13 +2688,13 @@ private struct LogbookSetupCard: View {
                     Image(systemName: symbol).foregroundStyle(tone.color).accessibilityHidden(true)
                 }
                 Text(title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(message)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             if actionTitle != nil || note != nil {
                 HStack(alignment: .center, spacing: dp(8)) {
@@ -2747,7 +2747,7 @@ private struct LogbookDayBar: View {
             } label: {
                 Text(model.selectedDay.isEmpty ? "Today" : model.selectedDay)
                     .font(OCLook.mono)
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -2817,17 +2817,17 @@ private struct LogbookStatusChips: View {
             }
             if let vision = model.logbookVisionModel {
                 HStack(alignment: .firstTextBaseline, spacing: dp(4)) {
-                    Text("Vision model:").font(Font.hq(.caption))
-                    Text(vision).font(Font.hqSystem(.caption, design: .monospaced)).textSelection(.enabled)
+                    Text("Vision model:").font(Font.inkBot(.caption))
+                    Text(vision).font(Font.inkBotSystem(.caption, design: .monospaced)).textSelection(.enabled)
                 }
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
             } else if model.logbookStatusLoaded {
                 OCHint(String(localized: "Set plugins.entries.logbook.config.visionModel or configure tools.media models."))
             }
             if let error = model.logbookLastCaptureError {
                 Text("Last capture error: \(error)")
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqRed)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotRed)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -2843,7 +2843,7 @@ private struct LogbookTimeline: View {
         OCLabel(String(localized: "Timeline"), count: model.logbookCards.count)
         if model.logbookCards.isEmpty {
             if model.timelineLoading || !model.logbookStatusLoaded && model.logbookError == nil {
-                HQDelayedProgressView(label: String(localized: "Loading timeline…"))
+                InkBotDelayedProgressView(label: String(localized: "Loading timeline…"))
             } else if model.logbookError == nil {
                 OCCard {
                     OCEmpty(String(localized: "No timeline entries for this day"), systemImage: "calendar")
@@ -2887,18 +2887,18 @@ private struct LogbookTimelineCardView: View {
                 if let start = card.startMs { Text(LogbookText.clock(start)) }
                 if let end = card.endMs { Text(LogbookText.clock(end)) }
             }
-            .font(Font.hqSystem(.caption2, design: .monospaced))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBotSystem(.caption2, design: .monospaced))
+            .foregroundStyle(Color.inkBotLabel2)
             .frame(width: dp(58), alignment: .leading)
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(card.title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .multilineTextAlignment(.leading)
                 if !card.summary.isEmpty {
                     Text(card.summary)
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .multilineTextAlignment(.leading)
                         .lineLimit(open ? nil : 2)
                 }
@@ -2907,18 +2907,18 @@ private struct LogbookTimelineCardView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .leading) {
                 RoundedRectangle(cornerRadius: dp(2), style: .continuous)
-                    .fill(tone == .neutral ? Color.hqLabel3 : tone.color)
+                    .fill(tone == .neutral ? Color.inkBotLabel3 : tone.color)
                     .frame(width: dp(3))
             }
             VStack(alignment: .trailing, spacing: dp(4)) {
                 if !card.category.isEmpty { OCChip(card.category.capitalized, tone: tone) }
                 if let app = card.appPrimary {
-                    Text(app).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                    Text(app).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                 }
                 if let start = card.startMs, let end = card.endMs, end > start {
                     Text(LogbookText.minutes(end - start))
-                        .font(Font.hqSystem(.caption2, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
             }
         }
@@ -2932,8 +2932,8 @@ private struct LogbookTimelineCardView: View {
                     Task { await model.loadKeyframe(frameId, title: card.title) }
                 } label: {
                     Image(systemName: "photo")
-                        .font(Font.hq(.title3))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.title3))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .frame(width: dp(92), height: dp(60))
                         .ocCardBack(.control, fill: OCColor.inset)
                 }
@@ -2944,8 +2944,8 @@ private struct LogbookTimelineCardView: View {
             VStack(alignment: .leading, spacing: dp(6)) {
                 if !card.detail.isEmpty {
                     Text(card.detail)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -2953,8 +2953,8 @@ private struct LogbookTimelineCardView: View {
                     HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                         OCLabel(String(localized: "Distractions"))
                         Text(card.distractions.joined(separator: " · "))
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -2995,16 +2995,16 @@ private struct LogbookGlanceCard: View {
             let focus = max(0, stats.trackedMs - stats.distractionMs) / stats.trackedMs
             OCCard {
                 Text("Day at a glance")
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
-                LogbookBar(fraction: focus, color: Color.hqGreen)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
+                LogbookBar(fraction: focus, color: Color.inkBotGreen)
                 HStack {
                     Text("\(Int((focus * 100).rounded()))% focus")
                     Spacer(minLength: dp(8))
                     Text("\(LogbookText.minutes(stats.trackedMs)) tracked")
                 }
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
                 if stats.distractionMs > 0 {
                     OCHint(String(localized: "Distractions \(LogbookText.minutes(stats.distractionMs))"))
                 }
@@ -3028,21 +3028,21 @@ private struct LogbookGlanceCard: View {
                 let tone = LogbookText.tone(item.category)
                 HStack(spacing: dp(8)) {
                     Text(item.category.capitalized)
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
                         .frame(width: dp(78), alignment: .leading)
-                    LogbookBar(fraction: item.ms / most, color: tone == .neutral ? Color.hqLabel3 : tone.color)
+                    LogbookBar(fraction: item.ms / most, color: tone == .neutral ? Color.inkBotLabel3 : tone.color)
                     Text(LogbookText.minutes(item.ms))
-                        .font(Font.hqSystem(.caption2, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .frame(width: dp(58), alignment: .trailing)
                 }
             }
         } else if !top.isEmpty {
             Text(top.map { "\($0.category.capitalized) \(LogbookText.minutes($0.ms))" }.joined(separator: " · "))
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -3055,8 +3055,8 @@ private struct LogbookStandupCard: View {
         OCCard {
             HStack(alignment: .center, spacing: dp(8)) {
                 Text("Daily standup")
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: 0)
                 if model.canWrite {
                     Button(model.generatingStandup ? "Generating…" : (model.standupText.isEmpty ? String(localized: "Generate") : String(localized: "Regenerate"))) {
@@ -3071,8 +3071,8 @@ private struct LogbookStandupCard: View {
                 OCHint(String(localized: "Summarize this day’s timeline for a standup update."))
             } else {
                 Text(LocalizedStringKey(model.standupText))
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -3090,8 +3090,8 @@ private struct LogbookAskCard: View {
     var body: some View {
         OCCard {
             Text("Ask your day")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
             HStack(spacing: dp(8)) {
                 TextField("When did I review the gateway PR?", text: $model.askDraft)
                     .ocField()
@@ -3104,8 +3104,8 @@ private struct LogbookAskCard: View {
             }
             if !model.askAnswer.isEmpty {
                 Text(model.askAnswer)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }

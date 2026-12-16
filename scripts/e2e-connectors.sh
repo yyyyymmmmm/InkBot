@@ -31,14 +31,14 @@ echo "connectors stand-in on 127.0.0.1:$PORT; pid $PIDS"
 
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
-for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/ManagedAppsEndToEndTests/$t); done
-[[ ${#ONLY} -eq 0 ]] && ONLY=(-only-testing:HermesHQNativeUITests/ManagedAppsEndToEndTests)
+for t in ${(s:,:)HQN_E2E_ONLY}; do ONLY+=(-only-testing:InkBotUITests/ManagedAppsEndToEndTests/$t); done
+[[ ${#ONLY} -eq 0 ]] && ONLY=(-only-testing:InkBotUITests/ManagedAppsEndToEndTests)
 STATUS=0
 TEST_RUNNER_HQN_CONN_A=$PWD/$FIX/conn-a.json TEST_RUNNER_HQN_SHOTS=$SHOTS TEST_RUNNER_HQN_SHOTS_DARK=${HQN_SHOTS_DARK:-0} TEST_RUNNER_HQN_DESKTOP_LOOK=${HQN_DESKTOP_LOOK:-0} \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never test -quiet $ONLY \
   > build/last-e2e-connectors.log 2>&1 || STATUS=$?
-RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-connectors.log | tail -30
 echo "connectors e2e: xcodebuild exit $STATUS"
 exit $STATUS

@@ -6,7 +6,7 @@
 // **DECISION** (review, spec §5.1): the notice is transient and the header's subtitle ("Reconnecting…", "Offline") is
 // the lasting sign of an outage, as Telegram keeps "Connecting…" in the title and nothing else. A sentence stays
 // `stay` seconds (6) and leaves by itself; it comes back only when it has something new to say (the cause is named,
-// the network is lost, "Hermes HQ keeps trying"). While it shows it takes no touches at all: the bar buttons under it
+// the network is lost, "InkBot keeps trying"). While it shows it takes no touches at all: the bar buttons under it
 // (the account, search and compose buttons, Back in a chat) work through it. The swipe up is a pan the window
 // watches without holding any touch back. [mac] Mac stress #45: a mouse has no swipe, so on the Mac the capsule has a
 // small ✕ that hides it as the swipe does; the ✕ is the only part that takes a click.
@@ -33,9 +33,9 @@ import UIKit
     private var expired: String?
     private var stayTimer: Timer?
     private var swipe: BannerSwipe?
-    /// DEBUG (`-HQDebugNoticeStay <seconds>`): UI tests that tap under the notice need it up for longer than 6 s.
+    /// DEBUG (`-InkBotDebugNoticeStay <seconds>`): UI tests that tap under the notice need it up for longer than 6 s.
     var stayOverride: TimeInterval?
-    /// DEBUG (`-HQDebugExposeStatus`): every sentence put up (with the capsule's frame) and taken down, so a UI test
+    /// DEBUG (`-InkBotDebugExposeStatus`): every sentence put up (with the capsule's frame) and taken down, so a UI test
     /// reads when the notice showed from a record instead of trying to catch it by looking.
     var onShown: ((String, CGRect) -> Void)?
     var onGone: (() -> Void)?
@@ -70,7 +70,7 @@ import UIKit
             armStay(for: sentence)
             onShown?(sentence, banner.frame)
         }
-        HQAnnounce.say(sentence)
+        InkBotAnnounce.say(sentence)
     }
 
     /// The outage ended (or the notice stopped): the capsule fades out and a swipe is forgotten.
@@ -132,7 +132,7 @@ import UIKit
         guard let banner = view else { return }
         view = nil
         onGone?()
-        let motion = up && !HQMotion.reduced
+        let motion = up && !InkBotMotion.reduced
         UIView.animate(withDuration: Self.fade, delay: 0, options: [.beginFromCurrentState, .curveEaseIn]) {
             banner.alpha = 0
             if motion { banner.transform = CGAffineTransform(translationX: 0, y: -(banner.frame.maxY + dp(8))) }
@@ -265,14 +265,14 @@ import UIKit
             glass.translatesAutoresizingMaskIntoConstraints = false
             addSubview(glass)
             symbol.translatesAutoresizingMaskIntoConstraints = false
-            symbol.tintColor = HQPalette.label2
+            symbol.tintColor = InkBotPalette.label2
             symbol.contentMode = .scaleAspectFit
             symbol.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: Self.font(), scale: .medium)
             symbol.setContentHuggingPriority(.required, for: .horizontal)
             symbol.setContentCompressionResistancePriority(.required, for: .horizontal)
             label.translatesAutoresizingMaskIntoConstraints = false
             label.font = Self.font()
-            label.textColor = HQPalette.label
+            label.textColor = InkBotPalette.label
             // Stress round 1: the sentence is never cut. It wraps to as many lines as it needs, and the capsule's type
             // stops growing at the first accessibility size, as the system's own bars do, so it stays a notice and
             // not a wall (at the largest size it was 259 pt tall and still cut after four lines).
@@ -285,9 +285,9 @@ import UIKit
             if DeviceWord.isMac {
                 var config = UIButton.Configuration.plain()
                 config.image = UIImage(systemName: "xmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(textStyle: .body, scale: .medium))
-                config.baseForegroundColor = HQPalette.label2
+                config.baseForegroundColor = InkBotPalette.label2
                 config.contentInsets = .zero
-                let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.onClose?() }).hqPad()
+                let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.onClose?() }).inkBotPad()
                 button.accessibilityIdentifier = "connection.banner.close"
                 button.toolTip = String(localized: "Hide")
                 button.translatesAutoresizingMaskIntoConstraints = false
@@ -333,7 +333,7 @@ import UIKit
         /// The notice's type: the subheadline at the user's text size, up to the first accessibility size.
         static func font(at chosen: UIContentSizeCategory = UIApplication.shared.preferredContentSizeCategory) -> UIFont {
             let size = chosen > ConnectionBanner.largestText ? ConnectionBanner.largestText : chosen
-            return HQFont.preferred(.subheadline, compatibleWith: UITraitCollection(preferredContentSizeCategory: size))
+            return InkBotFont.preferred(.subheadline, compatibleWith: UITraitCollection(preferredContentSizeCategory: size))
         }
 
         func fill(_ text: String) {

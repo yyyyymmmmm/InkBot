@@ -140,7 +140,7 @@ private final class KeyShortcutsList: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = HQPalette.sheetPage
+        tableView.backgroundColor = InkBotPalette.sheetPage
         tableView.allowsSelection = false
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "key")
         tableView.accessibilityIdentifier = "shortcuts.list"
@@ -157,7 +157,7 @@ private final class KeyShortcutsList: UITableViewController {
     override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
         guard let header = view as? UITableViewHeaderFooterView else { return }
         let title = sections[section].title
-        var content = HQSectionHeaderStyle.content(title)   // [design-study step 2] the one section header
+        var content = InkBotSectionHeaderStyle.content(title)   // [design-study step 2] the one section header
         // [mac-polish-1209] In line with the rows' words (both looks): the header's own 16 pt sat 11 px right of them.
         content.directionalLayoutMargins.leading = Self.inner
         content.directionalLayoutMargins.trailing = Self.inner
@@ -176,10 +176,10 @@ private final class KeyShortcutsList: UITableViewController {
     /// The footer in the look's secondary words, as the sheets' other notes.
     override func tableView(_ tableView: UITableView, willDisplayFooterView view: UIView, forSection section: Int) {
         guard let footer = view as? UITableViewHeaderFooterView, let text = sections[section].footer else { return }
-        var content = UIListContentConfiguration.footer().hqScaled()
+        var content = UIListContentConfiguration.footer().inkBotScaled()
         content.text = text
-        content.textProperties.font = HQFont.preferred(.footnote)
-        content.textProperties.color = HQPalette.label2
+        content.textProperties.font = InkBotFont.preferred(.footnote)
+        content.textProperties.color = InkBotPalette.label2
         footer.contentConfiguration = content
     }
 
@@ -190,16 +190,16 @@ private final class KeyShortcutsList: UITableViewController {
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "key", for: indexPath)
         let row = sections[indexPath.section].rows[indexPath.row]
-        var content = UIListContentConfiguration.valueCell().hqScaled()
+        var content = UIListContentConfiguration.valueCell().inkBotScaled()
         content.text = row.title
-        content.textProperties.font = HQFont.preferred(.body)
-        content.textProperties.color = HQPalette.label
-        content.secondaryTextProperties.font = HQFont.preferred(.body)
-        content.secondaryTextProperties.color = HQPalette.label2
+        content.textProperties.font = InkBotFont.preferred(.body)
+        content.textProperties.color = InkBotPalette.label
+        content.secondaryTextProperties.font = InkBotFont.preferred(.body)
+        content.secondaryTextProperties.color = InkBotPalette.label2
         // [mac-polish-1209] Alternative keys joined by a quiet "or": three spaces read as a typo ("⌘↓   ↓").
         let keys = NSMutableAttributedString()
-        let keyAttributes: [NSAttributedString.Key: Any] = [.font: HQFont.preferred(.body), .foregroundColor: HQPalette.label2]
-        let orAttributes: [NSAttributedString.Key: Any] = [.font: HQFont.preferred(.footnote), .foregroundColor: HQPalette.label3]
+        let keyAttributes: [NSAttributedString.Key: Any] = [.font: InkBotFont.preferred(.body), .foregroundColor: InkBotPalette.label2]
+        let orAttributes: [NSAttributedString.Key: Any] = [.font: InkBotFont.preferred(.footnote), .foregroundColor: InkBotPalette.label3]
         for (index, key) in row.keys.enumerated() {
             if index > 0 { keys.append(NSAttributedString(string: "  or  ", attributes: orAttributes)) }
             keys.append(NSAttributedString(string: key, attributes: keyAttributes))
@@ -217,7 +217,7 @@ private final class KeyShortcutsList: UITableViewController {
 }
 
 extension AppDelegate {
-    @objc func hqKeyboardShortcuts(_ sender: Any?) {
+    @objc func inkBotKeyboardShortcuts(_ sender: Any?) {
         AppLog.note("keys", "keyboard shortcuts")
         KeyShortcutsSheet.present()
     }

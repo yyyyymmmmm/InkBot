@@ -4,13 +4,13 @@
 import SwiftUI
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct SkinListCardsTests {
     /// The Bots row's own background while pressed (`BotsViewController.configureDataSource`).
     private func pressedRow() -> UIBackgroundConfiguration {
         var background = UIBackgroundConfiguration.clear()
-        background.backgroundColor = HQPalette.cellPressed
+        background.backgroundColor = InkBotPalette.cellPressed
         return background
     }
 
@@ -27,14 +27,14 @@ import UIKit
         let cell = UICollectionViewListCell(frame: CGRect(x: 0, y: 0, width: 400, height: 74))
         cell.configurationUpdateHandler = { cell, state in
             var background = UIBackgroundConfiguration.clear()
-            background.backgroundColor = state.isHighlighted ? HQPalette.cellPressed : .clear
+            background.backgroundColor = state.isHighlighted ? InkBotPalette.cellPressed : .clear
             cell.backgroundConfiguration = background
         }
         cell.isHighlighted = true
         cell.setNeedsUpdateConfiguration()
         cell.setNeedsLayout()
         cell.layoutIfNeeded()
-        #expect(cell.backgroundConfiguration?.backgroundColor === HQPalette.cellPressed)
+        #expect(cell.backgroundConfiguration?.backgroundColor === InkBotPalette.cellPressed)
     }
 
     @Test func bareRowsInInsetGroupedListDropCornerClipWhileCardsKeepTheirs() async throws {
@@ -53,7 +53,7 @@ import UIKit
                     }
                     Section {
                         Text("Sheet card row")
-                            .listRowBackground(Color(uiColor: HQPalette.sheetCard))
+                            .listRowBackground(Color(uiColor: InkBotPalette.sheetCard))
                     }
                 }
                 .listStyle(.insetGrouped)
@@ -125,13 +125,13 @@ import UIKit
         var bg = UIBackgroundConfiguration.clear()
         bg.backgroundColor = .clear
         cell.backgroundConfiguration = bg
-        cell.hqBareRow = true
+        cell.inkBotBareRow = true
 
         BareRowCorners.apply(cell)
         #expect(!cell.clipsToBounds, "apply should disable clipsToBounds on bare cell")
 
         BareRowCorners.resetOnReuse(cell)
-        #expect(!cell.hqBareRow, "prepareForReuse should clear stale hqBareRow flag")
+        #expect(!cell.inkBotBareRow, "prepareForReuse should clear stale inkBotBareRow flag")
         #expect(cell.clipsToBounds, "prepareForReuse should restore clipsToBounds for reused card cells")
     }
 
@@ -146,7 +146,7 @@ import UIKit
         BareRowCorners.apply(cell)
         #expect(!cell.clipsToBounds, "unpainted customView row should disable clipsToBounds")
 
-        clearHost.backgroundColor = HQPalette.sheetCard
+        clearHost.backgroundColor = InkBotPalette.sheetCard
         BareRowCorners.apply(cell)
         #expect(cell.clipsToBounds, "row whose customView paints a card should restore clipsToBounds")
     }

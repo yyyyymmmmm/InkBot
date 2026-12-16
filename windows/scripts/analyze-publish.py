@@ -1,6 +1,6 @@
 """Read-only Windows publish inventory. Run after scripts/build.ps1 for each architecture.
 
-    python windows/scripts/analyze-publish.py windows/build/HermesHQ-{x64,arm64}
+    python windows/scripts/analyze-publish.py windows/build/InkBot-{x64,arm64}
 
 Compare the JSON results with cold-start traces collected on the respective devices.
 Identical files may be required in multiple locations by the runtime or resource loader.

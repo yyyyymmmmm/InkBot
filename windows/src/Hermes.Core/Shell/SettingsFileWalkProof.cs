@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 
 namespace Hermes.Core.Shell;
 
-/// [WIN-06] What the settings-file walk (HermesHQ.Windows Services/ProofWalks.SettingsFile.cs) checks: the Mac's words in
+/// [WIN-06] What the settings-file walk (InkBot.Windows Services/ProofWalks.SettingsFile.cs) checks: the Mac's words in
 /// its dialogs (spelled out here, not taken from SettingsFileWords, so a change there fails the walk), the exported file,
 /// and settings-gateway.py's own record (`GET /__settings/state`: `writes` holds each PUT with its body, `rest` each
 /// request's method and path). Each answers null when so, else what is wrong. Kept apart from WalkProof.cs so lanes

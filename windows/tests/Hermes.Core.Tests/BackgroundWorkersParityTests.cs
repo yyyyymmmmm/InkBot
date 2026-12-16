@@ -651,10 +651,10 @@ public sealed class BackgroundWorkersParityTests
     private static string WinSource(params string[] parts)
     {
         var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "HermesHQ.sln")))
+        while (dir is not null && !File.Exists(Path.Combine(dir, "InkBot.sln")))
             dir = Directory.GetParent(dir)?.FullName;
         Assert.NotNull(dir);
-        return File.ReadAllText(Path.Combine([dir!, "src", "HermesHQ.Windows", .. parts])).ReplaceLineEndings("\n");
+        return File.ReadAllText(Path.Combine([dir!, "src", "InkBot.Windows", .. parts])).ReplaceLineEndings("\n");
     }
 
     [Fact]

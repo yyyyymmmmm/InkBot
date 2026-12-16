@@ -85,7 +85,7 @@ extension AppModel {
         guard !readOnlyGateway, connection == .ready, let account, account.engine == .hermes,
               let client, client.account.id == account.id else { return }
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQPagesReadOnly") { return }
+        if UserDefaults.standard.bool(forKey: "InkBotPagesReadOnly") { return }
         #endif
         let id = account.id
         cardDeclaration = Task { @MainActor [weak self, weak client] in
@@ -94,7 +94,7 @@ extension AppModel {
                 !Task.isCancelled && self?.account?.id == id && self?.client === client && self?.connection == .ready
             }
             guard current() else { return }
-            let route = InkBotPluginRoutes.bridge
+            let route = PushPolicy.route
             let call = Self.pushCall(client)
             let status = await call(route + "/status", "GET", nil)
             guard current(), status.status == 200, let body = status.body,

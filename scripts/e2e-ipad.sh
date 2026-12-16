@@ -46,17 +46,17 @@ run() {   # run <udid> <label> <suites…>
   local sim=$1 label=$2; shift 2
   local only=()
   if [[ -n "$HQN_IPAD_ONLY" ]]; then
-    for t in ${(s:,:)HQN_IPAD_ONLY}; do only+=(-only-testing:HermesHQNativeUITests/$t); done
+    for t in ${(s:,:)HQN_IPAD_ONLY}; do only+=(-only-testing:InkBotUITests/$t); done
   else
-    for t in $@; do only+=(-only-testing:HermesHQNativeUITests/$t); done
+    for t in $@; do only+=(-only-testing:InkBotUITests/$t); done
   fi
   xcrun simctl bootstatus $sim -b >/dev/null 2>&1 || true
   xcrun simctl ui $sim appearance ${${HQN_IPAD_DARK:+dark}:-light} >/dev/null 2>&1 || true
   TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$PERF TEST_RUNNER_HQN_UI_SESSIONS_CREDENTIALS=$PWD/$SESS TEST_RUNNER_HQN_UI_PAGES_CREDENTIALS=$PWD/$PAGES TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS/$label \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$sim" -derivedDataPath $DD test -test-timeouts-enabled YES \
     -default-test-execution-time-allowance 600 ${HQN_IPAD_ITERATIONS:+-test-iterations} ${HQN_IPAD_ITERATIONS:+$HQN_IPAD_ITERATIONS} $only > build/last-e2e-ipad-$label$LOGTAG.log 2>&1 && STATUS=0 || STATUS=$?
-  RESULT=$(ls -td $DD/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td $DD/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-ipad-$label$LOGTAG.log | tail -20
   echo "ipad e2e ($label): xcodebuild exit $STATUS"
   [[ $STATUS -eq 0 ]] || FAILED=1

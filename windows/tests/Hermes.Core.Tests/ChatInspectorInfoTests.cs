@@ -93,13 +93,13 @@ public class ChatInspectorInfoTests
     private static string WindowsDir()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return dir;
     }
 
     private static string InfoMethod()
     {
-        var text = File.ReadAllText(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "Features", "Transcript", "ChatInspector.cs")).Replace("\r\n", "\n");
+        var text = File.ReadAllText(Path.Combine(WindowsDir(), "src", "InkBot.Windows", "Features", "Transcript", "ChatInspector.cs")).Replace("\r\n", "\n");
         var start = text.IndexOf("    // MARK: Info\n", StringComparison.Ordinal);
         var end = text.IndexOf("    // MARK: Steps\n", StringComparison.Ordinal);
         Assert.True(start >= 0 && end > start, "ChatInspector.cs has no MARK: Info … MARK: Steps section");

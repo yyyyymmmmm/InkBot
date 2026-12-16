@@ -204,18 +204,18 @@ final class KanbanCommentTextView: UITextView {
     var maxHeight: CGFloat { ceil((font?.lineHeight ?? 20) * CGFloat(maxLines)) }
 
     func applyStyle(panel: Bool, desktopLook: Bool) {
-        let nextFont = panel ? InspectorLook.textFont : HQFont.preferred(.body)
+        let nextFont = panel ? InspectorLook.textFont : InkBotFont.preferred(.body)
         if font != nextFont {
             font = nextFont
             placeholderLabel.font = nextFont
             updateScrollability()
             setNeedsLayout()
         }
-        textColor = HQPalette.label
-        tintColor = HQPalette.tint
+        textColor = InkBotPalette.label
+        tintColor = InkBotPalette.tint
         placeholderLabel.textColor = panel
-            ? (desktopLook ? HQPalette.label3 : HQPalette.label.withAlphaComponent(0.56))
-            : HQPalette.label3
+            ? (desktopLook ? InkBotPalette.label3 : InkBotPalette.label.withAlphaComponent(0.56))
+            : InkBotPalette.label3
     }
 
     func setPlaceholder(_ value: String) {

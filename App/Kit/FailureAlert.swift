@@ -17,7 +17,7 @@ enum FailureAlert {
             alert.addAction(UIAlertAction(title: String(localized: "Show Details"), style: .default) { [weak host] _ in
                 guard let host else { return }
                 // The shared sheet frame (✕ leading, no grabber, opaque grouped page; verify round 1).
-                let page = UIHostingController(rootView: HQScaledRoot(FailureDetailsView(title: title, text: details)))
+                let page = UIHostingController(rootView: InkBotScaledRoot(FailureDetailsView(title: title, text: details)))
                 host.present(ChatSheet.wrap(page, title: String(localized: "Details")), animated: true)
             })
         }
@@ -82,27 +82,27 @@ struct FailureDetailsView: View {
     var body: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: dp(HQSpace.s8)) {
-                    if let code = HQErrorReference.code(for: text) {
-                        HQBadge(text: code, tone: .danger, style: .soft)
+                VStack(alignment: .leading, spacing: dp(InkBotSpace.s8)) {
+                    if let code = InkBotErrorReference.code(for: text) {
+                        InkBotBadge(text: code, tone: .danger, style: .soft)
                     }
                     Text(text)
-                        .font(Font.hqMono(.body))
+                        .font(Font.inkBotMono(.body))
                         .textSelection(.enabled)
                 }
-                .padding(.vertical, dp(HQSpace.s12))
-            } header: { HQSectionLabel {
+                .padding(.vertical, dp(InkBotSpace.s12))
+            } header: { InkBotSectionLabel {
                 Text(title)
             } }
             Section {
                 Button("Copy") {
                     UIPasteboard.general.string = text
                     Haptics.play(.success)
-                    HQToast.copied()   // [toast] the one "Copied"
+                    InkBotToast.copied()   // [toast] the one "Copied"
                 }
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
     }
 }

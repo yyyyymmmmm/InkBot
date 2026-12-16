@@ -1,5 +1,5 @@
 // [openclaw-look] Cloud workers: the web page's three views. Profiles (profiles, the prepared pool, repository
-// defaults), Pool (the ready pool and HQ's running workers), Snapshots (warm images by profile). One layout from the
+// defaults), Pool (the ready pool and InkBot's running workers), Snapshots (warm images by profile). One layout from the
 // look kit; a row's buttons sit at its right in a wide pane and wrap under its facts on a phone.
 
 // solid-ok: these pages' small sheets draw the look kit's own page (OCPage), in both looks.
@@ -79,8 +79,8 @@ private struct OCCloudRow<Chips: View, Buttons: View>: View {
 
     private var name: some View {
         Text(title)
-            .font(mono ? OCLook.mono : Font.hq(.subheadline, weight: .semibold))
-            .foregroundStyle(Color.hqLabel)
+            .font(mono ? OCLook.mono : Font.inkBot(.subheadline, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel)
             .lineLimit(1)
             .truncationMode(.middle)
     }
@@ -102,8 +102,8 @@ private struct OCCloudRow<Chips: View, Buttons: View>: View {
             }
             if let facts, !facts.isEmpty {
                 Text(facts)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -213,7 +213,7 @@ private struct OCCloudProfilesView: View {
 
     private var poolWords: some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text("Prepared pool").font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+            Text("Prepared pool").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
             OCHint(String(localized: "The pool keeps workers running and incurs charges. Leave blank for 4 workers or enter 0 to release unused workers and stop refills."))
         }
     }
@@ -694,7 +694,7 @@ private struct OCCloudRepoEditor: View {
     }
 }
 
-/// HQ's "Prepare warm snapshot": a profile and the project's path on the gateway.
+/// InkBot's "Prepare warm snapshot": a profile and the project's path on the gateway.
 private struct OCCloudPrepareSheet: View {
     @Bindable var model: OpenClawSystemsWorktreesModel
 

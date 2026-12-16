@@ -173,7 +173,7 @@ public sealed class ThinkingWalkProofTests
     private static string WindowsDir()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln")))
                 return Path.Combine(dir.FullName, "windows");
         throw new InvalidOperationException("repo root not found");
     }
@@ -211,7 +211,7 @@ public sealed class ThinkingWalkProofTests
     [Fact]
     public void TheInspectorsTabKeyAndTitlesAreTheAppsOwn()
     {
-        var inspector = Read("src", "HermesHQ.Windows", "Features", "Transcript", "ChatInspector.cs");
+        var inspector = Read("src", "InkBot.Windows", "Features", "Transcript", "ChatInspector.cs");
         Assert.Contains($"private const string TabKey = \"{Proof.InspectorTabKey}\";", inspector);
         Assert.Contains("private static readonly string[] Titles = [\"Info\", \"Steps\", \"Files\", \"Helpers\", \"Chats\", \"Browser\", \"Terminal\", \"Review\"];", inspector);
         Assert.Contains("Text = steps.Count == 1 ? \"1 step\"", inspector);
@@ -220,8 +220,8 @@ public sealed class ThinkingWalkProofTests
     [Fact]
     public void TheAppRegistersTheWalkAndTakesEveryPicture()
     {
-        Assert.Contains("        RegisterThinkingWalks();", Read("src", "HermesHQ.Windows", "Services", "ProofWalks.cs"));
-        var walk = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.Thinking.cs");
+        Assert.Contains("        RegisterThinkingWalks();", Read("src", "InkBot.Windows", "Services", "ProofWalks.cs"));
+        var walk = Read("src", "InkBot.Windows", "Services", "ProofWalks.Thinking.cs");
         // Literal names: WalkProofTests reads windows.yml's walks against the source as written.
         Assert.Contains("Automation.NamedWalks[\"chat-thinking\"] = ThinkingAsync;", walk);
         foreach (var name in Proof.Shots) Assert.Contains($"await shot(\"{name}\");", walk);

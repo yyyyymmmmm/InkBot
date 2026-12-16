@@ -57,12 +57,12 @@ private extension EnvironmentValues {
     /// The page's side room: 16 pt on a phone, wider in a wide pane.
     static func gutter(_ wide: Bool) -> CGFloat { dp(wide ? 28 : 16) }
 
-    static var rowTitle: Font { Font.hq(on || DeviceWord.isMac ? .subheadline : .body) }
-    static var rowNote: Font { Font.hq(.footnote) }
-    static var mono: Font { Font.hqSystem(.footnote, design: .monospaced) }
+    static var rowTitle: Font { Font.inkBot(on || DeviceWord.isMac ? .subheadline : .body) }
+    static var rowNote: Font { Font.inkBot(.footnote) }
+    static var mono: Font { Font.inkBotSystem(.footnote, design: .monospaced) }
 }
 
-/// Theme colours the pages need beyond `Color.hq…` (one Color per token per theme generation, as those are).
+/// Theme colours the pages need beyond `Color.inkBot…` (one Color per token per theme generation, as those are).
 @MainActor enum OCColor {
     private static var generation = -1
     private static var cache: [PartialKeyPath<ThemeTokens>: Color] = [:]
@@ -78,20 +78,20 @@ private extension EnvironmentValues {
     }
 
     /// The page behind the cards.
-    static var page: Color { OCLook.on ? Color.hqPage : Color.hqGroupedPage }
+    static var page: Color { OCLook.on ? Color.inkBotPage : Color.inkBotGroupedPage }
     /// A card on the page.
-    static var card: Color { Color.hqGroupedCard }
+    static var card: Color { Color.inkBotGroupedCard }
     /// A tile, field or code block inside a card (a step lighter than the card).
     static var inset: Color { OCLook.on ? themed(\.elevated) : themed(\.fill3) }
     /// A field or search box on the page.
     static var field: Color { OCLook.on ? themed(\.editor) : themed(\.fill3) }
     /// Hairlines. In the look they are the theme's ink faded, never the accent: the look's stroke tokens mix the
     /// accent in (the desktop's own mix), which drew every card coral-edged on Claw; OpenClaw's own borders are grey.
-    static var edge: Color { OCLook.on ? Color.hqLabel.opacity(HQAlpha.border) : Color.hqStroke }
-    static var strongEdge: Color { OCLook.on ? Color.hqLabel.opacity(HQAlpha.pressed) : themed(\.strokePrimary) }
-    static var divider: Color { OCLook.on ? Color.hqLabel.opacity(0.10) : themed(\.separator) }
+    static var edge: Color { OCLook.on ? Color.inkBotLabel.opacity(InkBotAlpha.border) : Color.inkBotStroke }
+    static var strongEdge: Color { OCLook.on ? Color.inkBotLabel.opacity(InkBotAlpha.pressed) : themed(\.strokePrimary) }
+    static var divider: Color { OCLook.on ? Color.inkBotLabel.opacity(0.10) : themed(\.separator) }
     /// The chosen segment's pill on the look's segment track.
-    static var chosenSegment: Color { Color.hqLabel.opacity(HQAlpha.border) }
+    static var chosenSegment: Color { Color.inkBotLabel.opacity(InkBotAlpha.border) }
     static var pressed: Color { themed(\.cellPressed) }
     /// [openclaw-look] The mockups' `--glass` (#ffffff0d) and `--glass-bd` (#ffffff14): a capsule's fill and its 1 pt
     /// ring on the page (chats.html `.sw`, `.pill`, `.tp`); black at the same weights on a light page.
@@ -103,10 +103,10 @@ private extension EnvironmentValues {
     })
     /// [openclaw-look] The mockups' `--bg-hover` (#1f2330 on Claw dark): the raised surface a step further from the
     /// page, cool as the theme's own surfaces (a chosen segment, a group's folder tile).
-    static var hover: Color { themed(\.elevated).mix(with: Color.hqLabel, by: 0.035) }
+    static var hover: Color { themed(\.elevated).mix(with: Color.inkBotLabel, by: 0.035) }
     /// The accent: the theme's (coral on Claw) in the look, iOS's tint with it off.
-    static var accent: Color { Color.hqTint }
-    static var accentText: Color { Color.hqTintText }
+    static var accent: Color { Color.inkBotTint }
+    static var accentText: Color { Color.inkBotTintText }
 }
 
 /// What a chip, dot, notice or figure says about its subject.
@@ -115,11 +115,11 @@ enum OCTone: Equatable {
 
     @MainActor var color: Color {
         switch self {
-        case .neutral: Color.hqLabel2
-        case .ok: Color.hqGreen
-        case .warn: Color.hqOrange
-        case .bad: Color.hqRed
-        case .accent: Color.hqTintText
+        case .neutral: Color.inkBotLabel2
+        case .ok: Color.inkBotGreen
+        case .warn: Color.inkBotOrange
+        case .bad: Color.inkBotRed
+        case .accent: Color.inkBotTintText
         }
     }
 }
@@ -225,8 +225,8 @@ struct OCPageHead<Actions: View>: View {
             VStack(alignment: .leading, spacing: dp(4)) {
                 if let title {
                     Text(title)
-                        .font(Font.hq(DeviceWord.isMac ? .title3 : .title2, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(DeviceWord.isMac ? .title3 : .title2, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .accessibilityAddTraits(.isHeader)
                 }
                 if let subtitle {
@@ -254,7 +254,7 @@ struct OCPageHead<Actions: View>: View {
     @ViewBuilder private func help(_ subtitle: String) -> some View {
         let label = Text(line(subtitle))
             .font(OCLook.rowNote)
-            .foregroundStyle(Color.hqLabel2)
+            .foregroundStyle(Color.inkBotLabel2)
             .tint(OCColor.accentText)
             .fixedSize(horizontal: false, vertical: true)
         if let openHelp {
@@ -286,22 +286,22 @@ struct OCLabel: View {
         let look = OCLook.on
         HStack(spacing: dp(6)) {
             Text(look ? text.uppercased() : text)
-                .font(Font.hq(look ? .caption2 : .footnote, weight: look ? .semibold : .regular))
+                .font(Font.inkBot(look ? .caption2 : .footnote, weight: look ? .semibold : .regular))
                 .tracking(look ? 0.9 : 0)
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
             if let count {
                 if look {
                     Text(count.formatted())
-                        .font(Font.hqSystem(.caption2, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.horizontal, dp(6))
                         .padding(.vertical, dp(1))
-                        .overlay { Capsule().strokeBorder(OCColor.edge, lineWidth: HQShape.hairline) }
+                        .overlay { Capsule().strokeBorder(OCColor.edge, lineWidth: InkBotShape.hairline) }
                 } else {
                     Text(count.formatted())
-                        .font(Font.hq(.footnote))
+                        .font(Font.inkBot(.footnote))
                         .monospacedDigit()
-                        .foregroundStyle(Color.hqLabel3)
+                        .foregroundStyle(Color.inkBotLabel3)
                 }
             }
         }
@@ -318,8 +318,8 @@ struct OCHint: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotLabel2)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -335,7 +335,7 @@ private struct OCCardBack: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: OCLook.radius(corner), style: .continuous)
         content
             .background(fill ?? OCColor.card, in: shape)
-            .overlay { if look { shape.strokeBorder(OCColor.edge, lineWidth: HQShape.hairline) } }
+            .overlay { if look { shape.strokeBorder(OCColor.edge, lineWidth: InkBotShape.hairline) } }
             .clipShape(shape)
     }
 }
@@ -378,7 +378,7 @@ struct OCRows<Content: View>: View {
             Group(subviews: content) { rows in
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     if index > 0 {
-                        Rectangle().fill(OCColor.divider).frame(height: HQShape.hairline).padding(.leading, dp(16))
+                        Rectangle().fill(OCColor.divider).frame(height: InkBotShape.hairline).padding(.leading, dp(16))
                     }
                     row
                 }
@@ -479,7 +479,7 @@ struct OCRow<Leading: View, Trailing: View>: View {
     private var name: some View {
         Text(title)
             .font(OCLook.rowTitle.weight(titleWeight))
-            .foregroundStyle(titleTone?.color ?? Color.hqLabel)
+            .foregroundStyle(titleTone?.color ?? Color.inkBotLabel)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -488,8 +488,8 @@ struct OCRow<Leading: View, Trailing: View>: View {
     @ViewBuilder private var summary: some View {
         if let value, !value.isEmpty {
             let detail = Text(value)
-                .font(monoValue ? OCLook.mono : Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel2)
+                .font(monoValue ? OCLook.mono : Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
                 .textSelection(.enabled)
             ViewThatFits(in: .horizontal) {
                 if !typeSize.isAccessibilitySize {
@@ -517,7 +517,7 @@ struct OCRow<Leading: View, Trailing: View>: View {
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .font(OCLook.rowNote)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -525,8 +525,8 @@ struct OCRow<Leading: View, Trailing: View>: View {
             trailing
             if chevron {
                 Image(systemName: "chevron.right")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .accessibilityHidden(true)
             }
         }
@@ -568,7 +568,7 @@ struct OCRowIcon: View {
 
     var body: some View {
         Image(systemName: systemName)
-            .font(Font.hq(.body))
+            .font(Font.inkBot(.body))
             .foregroundStyle(tone.color)
             .frame(width: dp(24))
             .accessibilityHidden(true)
@@ -594,10 +594,10 @@ struct OCToggleRow: View {
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(title)
                     .font(OCLook.rowTitle)
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(isAX ? nil : 1)
                 if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                    Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(isAX ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -613,11 +613,11 @@ struct OCToggleRow: View {
 extension View {
     /// A switch: the accent in the look, iOS's green with it off.
     @ViewBuilder func ocSwitch() -> some View {
-        if OCLook.on { self.tint(OCColor.accentText).hqInkSwitches() } else { self.tint(nil) }
+        if OCLook.on { self.tint(OCColor.accentText).inkBotInkSwitches() } else { self.tint(nil) }
     }
 
     /// A whole row or card that is a button (no pill; it dims under the finger).
-    func ocPress() -> some View { buttonStyle(HQPressStyle.dims(0.55)) }
+    func ocPress() -> some View { buttonStyle(InkBotPressStyle.dims(0.55)) }
 }
 
 // MARK: - Tabs
@@ -646,7 +646,7 @@ struct OCTabs<Tab: Hashable>: View {
     var body: some View {
         #if DEBUG
         bar.task {
-            // `-HQDebugOpenClawTab <title>`: pictures of a page on one of its tabs (App/Debug/OpenClawPageDebugHook.swift).
+            // `-InkBotDebugOpenClawTab <title>`: pictures of a page on one of its tabs (App/Debug/OpenClawPageDebugHook.swift).
             if let tab = OpenClawPageDebugHook.wantedTab(among: tabs, bar: identifier, title: title) { selection = tab }
         }
         #else
@@ -696,7 +696,7 @@ struct OCTabs<Tab: Hashable>: View {
         let look = OCLook.on
         if !look && tabs.count <= 4 {
             // A count rides in the segment's title ("Pending 3"): iOS's segments, never loose capsules, for a few tabs.
-            HQSegmentedTabs(tabs: tabs, title: { tab in count?(tab).map { "\(title(tab)) \($0.formatted())" } ?? title(tab) },
+            InkBotSegmentedTabs(tabs: tabs, title: { tab in count?(tab).map { "\(title(tab)) \($0.formatted())" } ?? title(tab) },
                             selection: $selection, identifier: identifier)
         } else {
             let steps = steps(look: look)
@@ -709,7 +709,7 @@ struct OCTabs<Tab: Hashable>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .overlay(alignment: .bottom) {
-                if look { Rectangle().fill(OCColor.edge).frame(height: HQShape.hairline).allowsHitTesting(false) }
+                if look { Rectangle().fill(OCColor.edge).frame(height: InkBotShape.hairline).allowsHitTesting(false) }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(identifier)
@@ -745,14 +745,14 @@ struct OCTabs<Tab: Hashable>: View {
             words(tab, chosen: true, look: look).hidden()
             words(tab, chosen: chosen, look: look)
         }
-        .font(Font.hq(step.font))
+        .font(Font.inkBot(step.font))
         .lineLimit(1)
         .fixedSize()
         if look {
             // Include the space between labels in the hit areas. Keep the underline the width
             // of the selected label, and leave the outer edges flush with the page.
             words
-                .foregroundStyle(chosen ? Color(uiColor: OCLookBar.ink) : Color.hqLabel2)
+                .foregroundStyle(chosen ? Color(uiColor: OCLookBar.ink) : Color.inkBotLabel2)
                 .padding(.top, dp(8))
                 .padding(.bottom, dp(10))
                 .frame(minHeight: dp(DeviceWord.isMac ? 32 : 44))
@@ -764,7 +764,7 @@ struct OCTabs<Tab: Hashable>: View {
                 .contentShape(Rectangle())
         } else {
             words
-                .foregroundStyle(chosen ? Color.hqOnTint : Color.hqLabel)
+                .foregroundStyle(chosen ? Color.inkBotOnTint : Color.inkBotLabel)
                 .padding(.horizontal, dp(step.capsulePadding))
                 .frame(minHeight: dp(DeviceWord.isMac ? 26 : 32))
                 .background(chosen ? OCColor.accent : OCColor.inset, in: Capsule())
@@ -778,7 +778,7 @@ struct OCTabs<Tab: Hashable>: View {
         HStack(spacing: dp(6)) {
             Text(title(tab))
             if let number = count?(tab) {
-                Text(number.formatted()).monospacedDigit().foregroundStyle(chosen && !look ? Color.hqOnTint.opacity(0.8) : Color.hqLabel3)
+                Text(number.formatted()).monospacedDigit().foregroundStyle(chosen && !look ? Color.inkBotOnTint.opacity(0.8) : Color.inkBotLabel3)
             }
         }
         .fontWeight(chosen ? .semibold : .regular)
@@ -811,7 +811,7 @@ struct OCSeg<Value: Hashable>: View {
                 if OCLook.on {
                     track.fixedSize(horizontal: !fills, vertical: true)
                 } else {
-                    HQSegmentedPicker(label, options: options, selection: $selection, keepsLabelsWhole: true)
+                    InkBotSegmentedPicker(label, options: options, selection: $selection, keepsLabelsWhole: true)
                         .fixedSize(horizontal: !fills, vertical: true)
                 }
             }
@@ -827,9 +827,9 @@ struct OCSeg<Value: Hashable>: View {
                 HStack(spacing: dp(8)) {
                     Text(options.first { $0.value == selection }?.title ?? label)
                         .fixedSize(horizontal: false, vertical: true)
-                    Image(systemName: "chevron.up.chevron.down").font(Font.hq(.caption))
+                    Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.caption))
                 }
-                .font(Font.hq(.subheadline, weight: .semibold))
+                .font(Font.inkBot(.subheadline, weight: .semibold))
                 .padding(.horizontal, dp(12))
                 .padding(.vertical, dp(6))
                 .frame(maxWidth: fills ? .infinity : nil, minHeight: dp(DeviceWord.isMac ? 28 : 44))
@@ -850,15 +850,15 @@ struct OCSeg<Value: Hashable>: View {
                 Button {
                     guard selection != option.value else { return }
                     Haptics.play(.selection)
-                    if HQMotion.reduced { selection = option.value }
-                    else { withAnimation(.easeOut(duration: HQMotion.quick)) { selection = option.value } }
+                    if InkBotMotion.reduced { selection = option.value }
+                    else { withAnimation(.easeOut(duration: InkBotMotion.quick)) { selection = option.value } }
                 } label: {
                     ZStack {
                         Text(option.title).fontWeight(.semibold).hidden()
                         Text(option.title).fontWeight(chosen ? .semibold : .regular)
                     }
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(chosen ? Color.hqLabel : Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(chosen ? Color.inkBotLabel : Color.inkBotLabel2)
                         .lineLimit(1)
                         // Never cut ("Me…" for Medium): a spread track gives each label its own width first.
                         .fixedSize(horizontal: true, vertical: false)
@@ -869,7 +869,7 @@ struct OCSeg<Value: Hashable>: View {
                                 RoundedRectangle(cornerRadius: inner, style: .continuous).fill(OCColor.chosenSegment)
                                     .overlay {
                                         RoundedRectangle(cornerRadius: inner, style: .continuous)
-                                            .strokeBorder(OCColor.edge, lineWidth: HQShape.hairline)
+                                            .strokeBorder(OCColor.edge, lineWidth: InkBotShape.hairline)
                                     }
                             }
                         }
@@ -882,7 +882,7 @@ struct OCSeg<Value: Hashable>: View {
         }
         .padding(dp(4))
         .background(OCColor.inset, in: RoundedRectangle(cornerRadius: outer, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: outer, style: .continuous).strokeBorder(OCColor.edge, lineWidth: HQShape.hairline) }
+        .overlay { RoundedRectangle(cornerRadius: outer, style: .continuous).strokeBorder(OCColor.edge, lineWidth: InkBotShape.hairline) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
     }
@@ -913,18 +913,18 @@ struct OCStat: View {
         let look = OCLook.on
         VStack(alignment: .leading, spacing: dp(6)) {
             Text(look ? label.uppercased() : label)
-                .font(look ? Font.hqSystem(.caption2, design: .monospaced) : Font.hq(.caption))
+                .font(look ? Font.inkBotSystem(.caption2, design: .monospaced) : Font.inkBot(.caption))
                 .tracking(look ? 0.8 : 0)
-                .foregroundStyle(Color.hqLabel2)
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             Text(value)
-                .font(look ? Font.hqSystem(.title3, design: .monospaced) : Font.hq(.title3, weight: .semibold))
-                .foregroundStyle(tone == .neutral ? Color.hqLabel : tone.color)
+                .font(look ? Font.inkBotSystem(.title3, design: .monospaced) : Font.inkBot(.title3, weight: .semibold))
+                .foregroundStyle(tone == .neutral ? Color.inkBotLabel : tone.color)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.82)
                 .fixedSize(horizontal: false, vertical: true)
             if let note, !note.isEmpty {
-                Text(note).font(Font.hq(.caption2)).foregroundStyle(Color.hqLabel2)
+                Text(note).font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -964,7 +964,7 @@ struct OCDot: View {
     init(_ tone: OCTone) { self.tone = tone }
 
     var body: some View {
-        Circle().fill(tone == .neutral ? Color.hqLabel3 : tone.color).frame(width: dp(7), height: dp(7)).accessibilityHidden(true)
+        Circle().fill(tone == .neutral ? Color.inkBotLabel3 : tone.color).frame(width: dp(7), height: dp(7)).accessibilityHidden(true)
     }
 }
 
@@ -986,19 +986,19 @@ struct OCChip: View {
 
     var body: some View {
         let look = OCLook.on
-        let ink = tone == .neutral ? Color.hqLabel : tone.color
+        let ink = tone == .neutral ? Color.inkBotLabel : tone.color
         HStack(spacing: dp(6)) {
             if dot { OCDot(tone) }
             if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
             Text(text).lineLimit(1)
         }
-        .font(mono ? Font.hqSystem(.caption, design: .monospaced) : Font.hq(.caption))
+        .font(mono ? Font.inkBotSystem(.caption, design: .monospaced) : Font.inkBot(.caption))
         .foregroundStyle(ink)
         .padding(.horizontal, dp(10))
         .padding(.vertical, dp(4))
         .background((tone == .neutral ? (look ? Color.clear : OCColor.inset) : tone.color.opacity(look ? 0.08 : 0.14)), in: Capsule())
         .overlay {
-            if look { Capsule().strokeBorder(tone == .neutral ? OCColor.strongEdge : tone.color.opacity(0.32), lineWidth: HQShape.hairline) }
+            if look { Capsule().strokeBorder(tone == .neutral ? OCColor.strongEdge : tone.color.opacity(0.32), lineWidth: InkBotShape.hairline) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -1084,15 +1084,15 @@ private struct OCButtonBody<Label: View>: View {
         // A switched-off main action is a grey box with grey words: the accent faded to 40 % read as a smudge.
         let greyed = !enabled && kind == .primary
         label
-            .font(Font.hq(.subheadline, weight: .semibold))
+            .font(Font.inkBot(.subheadline, weight: .semibold))
             .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(greyed ? Color.hqLabel3 : ink(look))
+            .foregroundStyle(greyed ? Color.inkBotLabel3 : ink(look))
             .padding(.horizontal, iconOnly ? 0 : dp(13))
             .frame(minWidth: iconOnly ? height : nil, maxWidth: fullWidth ? .infinity : nil, minHeight: height)
             .background(greyed ? OCColor.inset : fill(look), in: shape)
-            .overlay { if let edge = edge(look) { shape.stroke(edge, lineWidth: HQShape.hairline) } }
+            .overlay { if let edge = edge(look) { shape.stroke(edge, lineWidth: InkBotShape.hairline) } }
             .contentShape(shape)
             .opacity(enabled ? (pressed ? 0.6 : 1) : (greyed ? 1 : 0.4))
             .frame(minWidth: dp(DeviceWord.isMac ? 28 : 44))
@@ -1102,11 +1102,11 @@ private struct OCButtonBody<Label: View>: View {
 
     private func ink(_ look: Bool) -> Color {
         switch kind {
-        case .primary: Color.hqOnTint
-        case .secondary: look ? Color.hqLabel : OCColor.accentText
+        case .primary: Color.inkBotOnTint
+        case .secondary: look ? Color.inkBotLabel : OCColor.accentText
         case .outline: OCColor.accentText
-        case .ghost: look ? Color.hqLabel : OCColor.accentText
-        case .danger: Color.hqRed
+        case .ghost: look ? Color.inkBotLabel : OCColor.accentText
+        case .danger: Color.inkBotRed
         }
     }
 
@@ -1116,7 +1116,7 @@ private struct OCButtonBody<Label: View>: View {
         case .secondary: OCColor.inset
         case .outline: look ? Color.clear : OCColor.accent.opacity(0.18)
         case .ghost: Color.clear
-        case .danger: look ? Color.clear : Color.hqRed.opacity(0.12)
+        case .danger: look ? Color.clear : Color.inkBotRed.opacity(0.12)
         }
     }
 
@@ -1124,9 +1124,9 @@ private struct OCButtonBody<Label: View>: View {
         guard look else { return nil }
         switch kind {
         case .primary, .ghost: return nil
-        case .secondary: return contrast == .increased ? Color.hqLabel2 : OCColor.strongEdge
+        case .secondary: return contrast == .increased ? Color.inkBotLabel2 : OCColor.strongEdge
         case .outline: return OCColor.accent
-        case .danger: return Color.hqRed.opacity(0.4)
+        case .danger: return Color.inkBotRed.opacity(0.4)
         }
     }
 }
@@ -1163,15 +1163,15 @@ struct OCSearchField: View {
 
     var body: some View {
         HStack(spacing: dp(8)) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
             TextField(prompt, text: $text)
                 .textFieldStyle(.plain)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
             if !text.isEmpty {
                 Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.hqLabel2)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.inkBotLabel2)
                         .frame(minWidth: dp(DeviceWord.isMac ? 24 : 44), minHeight: dp(DeviceWord.isMac ? 28 : 44))
                         .contentShape(Rectangle())
                 }
@@ -1179,7 +1179,7 @@ struct OCSearchField: View {
                 .accessibilityLabel("Clear search")
             }
         }
-        .font(Font.hq(.subheadline))
+        .font(Font.inkBot(.subheadline))
         .padding(.leading, dp(12))
         .padding(.trailing, text.isEmpty ? dp(12) : 0)
         .frame(minHeight: dp(DeviceWord.isMac ? 28 : 44))
@@ -1195,7 +1195,7 @@ private struct OCFieldBack: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: look ? OCLook.radius(.control) : dp(10), style: .continuous)
         content
             .background(OCColor.field, in: shape)
-            .overlay { if look { shape.strokeBorder(contrast == .increased ? Color.hqLabel2 : OCColor.strongEdge, lineWidth: HQShape.hairline) } }
+            .overlay { if look { shape.strokeBorder(contrast == .increased ? Color.inkBotLabel2 : OCColor.strongEdge, lineWidth: InkBotShape.hairline) } }
     }
 }
 
@@ -1206,8 +1206,8 @@ extension View {
     /// A plain `TextField`, `SecureField` or `Menu` label as one of the page's fields.
     func ocField(mono: Bool = false) -> some View {
         self.textFieldStyle(.plain)
-            .font(mono ? OCLook.mono : Font.hq(.subheadline))
-            .foregroundStyle(Color.hqLabel)
+            .font(mono ? OCLook.mono : Font.inkBot(.subheadline))
+            .foregroundStyle(Color.inkBotLabel)
             .padding(.horizontal, dp(12))
             .frame(minHeight: dp(DeviceWord.isMac ? 28 : 36))
             .ocFieldBack()
@@ -1228,7 +1228,7 @@ struct OCFieldGroup<Field: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: dp(6)) {
-            Text(label).font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel)
+            Text(label).font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel)
             field
             if let hint { OCHint(hint) }
         }
@@ -1247,11 +1247,11 @@ struct OCMenuLabel: View {
             if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
             Text(text).lineLimit(1)
             Image(systemName: OCLook.on ? "chevron.down" : "chevron.up.chevron.down")
-                .font(Font.hq(.caption2, weight: .semibold)).foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.caption2, weight: .semibold)).foregroundStyle(Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
-        .font(Font.hq(.subheadline))
-        .foregroundStyle(bare && !OCLook.on ? OCColor.accentText : Color.hqLabel)
+        .font(Font.inkBot(.subheadline))
+        .foregroundStyle(bare && !OCLook.on ? OCColor.accentText : Color.inkBotLabel)
         if bare {
             words.contentShape(Rectangle())
         } else {
@@ -1275,8 +1275,8 @@ struct OCCode: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hqSystem(.caption, design: .monospaced))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBotSystem(.caption, design: .monospaced))
+            .foregroundStyle(Color.inkBotLabel)
             .lineLimit(lineLimit)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1321,16 +1321,16 @@ struct OCNotice<Trailing: View>: View {
         layout {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Image(systemName: glyph).foregroundStyle(tone.color).accessibilityHidden(true)
-                Text(text).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                Text(text).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             trailing
         }
-        .font(Font.hq(.footnote))
+        .font(Font.inkBot(.footnote))
         .padding(.horizontal, dp(12))
         .padding(.vertical, dp(10))
         .background(tone == .neutral ? OCColor.card : tone.color.opacity(look ? 0.08 : 0.13), in: shape)
-        .overlay { if look { shape.strokeBorder(tone == .neutral ? OCColor.edge : tone.color.opacity(0.32), lineWidth: HQShape.hairline) } }
+        .overlay { if look { shape.strokeBorder(tone == .neutral ? OCColor.edge : tone.color.opacity(0.32), lineWidth: InkBotShape.hairline) } }
         .accessibilityElement(children: .contain)
     }
 }
@@ -1358,12 +1358,12 @@ struct OCEmpty<Action: View>: View {
     var body: some View {
         VStack(spacing: dp(6)) {
             if let systemImage {
-                Image(systemName: systemImage).font(Font.hq(.title2)).foregroundStyle(Color.hqLabel3).padding(.bottom, dp(4))
+                Image(systemName: systemImage).font(Font.inkBot(.title2)).foregroundStyle(Color.inkBotLabel3).padding(.bottom, dp(4))
                     .accessibilityHidden(true)
             }
-            Text(title).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+            Text(title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
             if let message {
-                Text(message).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).multilineTextAlignment(.center)
+                Text(message).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             action.padding(.top, dp(8))
@@ -1402,7 +1402,7 @@ struct OCFold<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                if HQMotion.reduced { isOpen.toggle() } else { withAnimation(.easeOut(duration: HQMotion.fade)) { isOpen.toggle() } }
+                if InkBotMotion.reduced { isOpen.toggle() } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { isOpen.toggle() } }
             } label: {
                 head
             }
@@ -1422,8 +1422,8 @@ struct OCFold<Content: View>: View {
             if let systemImage { OCRowIcon(systemName: systemImage, tone: .accent) }
         } trailing: {
             Image(systemName: "chevron.right")
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel3)
                 .rotationEffect(.degrees(isOpen ? 90 : 0))
                 .accessibilityHidden(true)
         }
@@ -1434,5 +1434,5 @@ struct OCFold<Content: View>: View {
 
 /// A hairline across a card (between groups of loose content in an `OCCard`).
 struct OCDivider: View {
-    var body: some View { Rectangle().fill(OCColor.divider).frame(height: HQShape.hairline) }
+    var body: some View { Rectangle().fill(OCColor.divider).frame(height: InkBotShape.hairline) }
 }

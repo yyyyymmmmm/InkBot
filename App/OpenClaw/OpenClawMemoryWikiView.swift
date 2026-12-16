@@ -1328,7 +1328,7 @@ struct OpenClawMemoryWikiView: View {
             if model.lastSearchedQuery != nil, !searchKind.isEmpty { OCHint(searchKind) }
         } content: {
             if model.searchingMemories && model.searchResults.isEmpty {
-                HQDelayedProgressView(label: String(localized: "Searching memories…"))
+                InkBotDelayedProgressView(label: String(localized: "Searching memories…"))
             } else if model.searchResults.isEmpty, let query = model.lastSearchedQuery {
                 OCEmpty(String(localized: "No memories matched “\(query)”"), systemImage: "magnifyingglass") {
                     if model.sourceFilter != .all || !model.minScoreText.isEmpty {
@@ -1369,33 +1369,33 @@ struct OpenClawMemoryWikiView: View {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Text(hit.path)
                     .font(OCLook.mono.weight(.semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 0)
                 OCChip(hit.source == "sessions" ? String(localized: "sessions") : "memory")
                 if hit.canPreviewFile {
                     Image(systemName: "chevron.right")
-                        .font(Font.hq(.caption2, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.caption2, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .accessibilityHidden(true)
                 }
             }
             let place = lineAndScore(hit)
             if !place.isEmpty {
                 Text(place)
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             Text(OCMemoryText.tinted(hit.snippet, query: model.lastSearchedQuery ?? model.query))
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             if let citation = hit.citation {
                 Text(citation)
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -1423,13 +1423,13 @@ struct OpenClawMemoryWikiView: View {
                 model.activeFilePreview = nil
             }
             .buttonStyle(.plain)
-            .font(Font.hq(.footnote))
+            .font(Font.inkBot(.footnote))
             .foregroundStyle(OCColor.accentText)
         } content: {
             OCCard {
                 Text(preview.title)
                     .font(OCLook.mono.weight(.semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .textSelection(.enabled)
                 OpenClawMemoryFilePreviewBody(preview: preview)
             }
@@ -1545,14 +1545,14 @@ struct OpenClawMemoryWikiView: View {
                 }
                 if model.activeMemoryPlugin == nil && model.memoryWikiPlugin == nil {
                     Text("The gateway did not report the active-memory or memory-wiki plugins.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .ocMemoryRowRoom()
                 }
                 OCRow(String(localized: "Enable or disable add-ons"), trailing: {
                     Button("Open Plugins") { model.openPlugins() }
                         .buttonStyle(.plain)
-                        .font(Font.hq(.subheadline))
+                        .font(Font.inkBot(.subheadline))
                         .foregroundStyle(OCColor.accentText)
                 })
             }
@@ -1621,9 +1621,9 @@ private struct OCMemorySettingRow<Control: View>: View {
         if stacked {
             VStack(alignment: .leading, spacing: dp(8)) {
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                    Text(title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                     if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                        Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

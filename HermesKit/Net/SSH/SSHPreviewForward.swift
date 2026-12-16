@@ -46,7 +46,7 @@ nonisolated struct SSHPreviewTarget: Equatable, Sendable {
 nonisolated final class SSHPreviewForward: @unchecked Sendable {
     let ssh: Channel
     let target: SSHPreviewTarget
-    private let realm = "HQ Preview " + UUID().uuidString
+    private let realm = "InkBot Preview " + UUID().uuidString
     private let secret = SSHTunnelAuth.makeToken()
     private let idle: TimeAmount
     private let port = Mutex<Int?>(nil)

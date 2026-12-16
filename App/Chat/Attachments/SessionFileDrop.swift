@@ -300,16 +300,16 @@ final class SpringLight: UIView {
 
     func appear() {
         alpha = 0
-        UIView.animate(withDuration: HQMotion.quick) { self.alpha = 1 }   // motion-ok: opacity only
+        UIView.animate(withDuration: InkBotMotion.quick) { self.alpha = 1 }   // motion-ok: opacity only
     }
 
     func fadeAway() {
-        UIView.animate(withDuration: HQMotion.quick, animations: { self.alpha = 0 }, completion: { _ in self.removeFromSuperview() })   // motion-ok: opacity only
+        UIView.animate(withDuration: InkBotMotion.quick, animations: { self.alpha = 0 }, completion: { _ in self.removeFromSuperview() })   // motion-ok: opacity only
     }
 
     /// Two quick blinks, then `done`. Under Reduce Motion `done` at once.
     func blink(_ done: @escaping () -> Void) {
-        guard !HQMotion.reduced, window != nil else { return done() }
+        guard !InkBotMotion.reduced, window != nil else { return done() }
         let blink = CAKeyframeAnimation(keyPath: "opacity")
         blink.values = [1, 0.15, 1, 0.15, 1]
         blink.duration = 0.32

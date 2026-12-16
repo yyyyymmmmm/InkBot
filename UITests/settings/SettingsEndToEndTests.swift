@@ -24,7 +24,7 @@ final class SettingsEndToEndTests: XCTestCase {
         let pin = a.writes("profiles.configure")[0]
         XCTAssertTrue(same(pin["name"], "ivy"))
         let sent = (pin["ui_meta"] as? [String: Any])?["hermes-bots"]
-        XCTAssertTrue(same(sent, ["sectionId": "hermes-hq-pinned", "sectionName": "Pinned", "created": 1790000000001, "pinned": true,
+        XCTAssertTrue(same(sent, ["sectionId": "inkbot-pinned", "sectionName": "Pinned", "created": 1790000000001, "pinned": true,
                                   "pinnedFrom": ["id": "sec-work", "name": "Work"]]), "the §5.2 example: \(String(describing: sent))")
         XCTAssertTrue(same((a.profile("ivy")["revisions"] as? [String: Any])?["hermes-bots"], 2), "revision + 1")
         shot(app, "bots-pinned")
@@ -114,7 +114,7 @@ final class SettingsEndToEndTests: XCTestCase {
         // S12: the pinned Hermes moves "home" to Clients: only pinnedFrom changes; it stays a tile. Relaunched without
         // drag (saved sign-in): a tile is draggable now, and XCUITest waits a minute per step on a held tile's pending lift.
         app.terminate()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearanceArguments
         app.launch()
         XCTAssertTrue(app.cells["bot-tile-default"].waitForExistence(timeout: 20), "signed in still")
         let before = a.writes("profiles.configure").count
@@ -122,7 +122,7 @@ final class SettingsEndToEndTests: XCTestCase {
         tapMenu(app, "Clients")
         XCTAssertTrue(waitUntil(timeout: 8) { self.a.writes("profiles.configure").count == before + 1 })
         let moved = (a.writes("profiles.configure").last?["ui_meta"] as? [String: Any])?["hermes-bots"] as? [String: Any]
-        XCTAssertTrue(same((moved?["pinnedFrom"] as? [String: Any])?["name"], "Clients") && same(moved?["sectionId"], "hermes-hq-pinned"))
+        XCTAssertTrue(same((moved?["pinnedFrom"] as? [String: Any])?["name"], "Clients") && same(moved?["sectionId"], "inkbot-pinned"))
         XCTAssertTrue(app.cells["bot-tile-default"].exists, "still a tile")
     }
 
@@ -684,7 +684,7 @@ final class SettingsEndToEndTests: XCTestCase {
     /// S30: the cue plays when a reply finishes and stays silent with the switch off; Appearance survives a relaunch.
     @MainActor func testS30_CompletionSoundAndAppearanceAfterRelaunch() throws {
         guard ProcessInfo.processInfo.environment["HQN_SHOTS_DARK"] != "1" else { throw XCTSkip("light runs only (it sets Dark itself)") }
-        let app = launchSignedIn(["-HQDebugCueCount", "YES"])
+        let app = launchSignedIn(["-InkBotDebugCueCount", "YES"])
         let probe = app.descendants(matching: .any)["debug.cue-count"]
         func cue() -> (played: Int, heard: Int) {
             let value = (probe.exists ? probe.value as? String : nil) ?? ""
@@ -723,20 +723,20 @@ final class SettingsEndToEndTests: XCTestCase {
         flip(app.switches["settings.completion-sound"])        // back on
         // Dark, then a relaunch (the saved sign-in, no reset): the first frame is dark.
         back(app)
-        app.hqAppearance(app.buttons["Dark"].firstMatch).tap()
+        app.inkBotAppearance(app.buttons["Dark"].firstMatch).tap()
         Thread.sleep(forTimeInterval: 0.6)
         shot(app, "settings-after-dark")
         app.navigationBars.buttons.element(boundBy: 0).tap()   // Back to Settings
         closeSettings(app)          // Settings is on More: the relaunch reopens the tab last shown
         app.terminate()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"]
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"]
         app.launch()
         XCTAssertTrue(app.cells["bot-row-ivy"].waitForExistence(timeout: 20), "signed in still")
         Thread.sleep(forTimeInterval: 0.5)
         XCTAssertLessThan(pageLuminance(app), 0.35, "Dark is applied after the relaunch")
         shot(app, "relaunch-dark")
         openSettings(app)
-        app.hqAppearance(app.buttons["Follow System"].firstMatch).tap()
+        app.inkBotAppearance(app.buttons["Follow System"].firstMatch).tap()
         Thread.sleep(forTimeInterval: 0.6)
         XCTAssertGreaterThan(pageLuminance(app), 0.55, "System (light on this simulator) again")
     }
@@ -765,7 +765,7 @@ final class SettingsEndToEndTests: XCTestCase {
     // MARK: - S32 read-only
 
     @MainActor func testS32_ReadOnlyRefusesEveryWrite() throws {
-        let app = launchSignedIn(["-HQDebugReadOnly", "YES"])
+        let app = launchSignedIn(["-InkBotDebugReadOnly", "YES"])
         pressMenu(app, app.cells["bot-row-ivy"], "Pin")
         let alert = app.alerts["Couldn’t Pin Ivy"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
@@ -937,7 +937,7 @@ final class SettingsEndToEndTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = appearanceArguments + ["-HQDebugNoDrag", "YES"]
+        app.launchArguments = appearanceArguments + ["-InkBotDebugNoDrag", "YES"]
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Jobs"].waitForExistence(timeout: 15))
         XCTAssertTrue(waitUntil(timeout: 5) { app.tabBars.buttons["Jobs"].isSelected }, "the relaunch reopens Jobs")
@@ -1021,7 +1021,7 @@ final class SettingsEndToEndTests: XCTestCase {
     @MainActor func launchSignedIn(_ arguments: [String] = [], fixture: SettingsFixture? = nil, drag: Bool = false,
                                    row: String = "ivy") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES"] + appearanceArguments + arguments + (drag ? [] : ["-HQDebugNoDrag", "YES"])
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES"] + appearanceArguments + arguments + (drag ? [] : ["-InkBotDebugNoDrag", "YES"])
         app.launch()
         signIn(app, fixture ?? a)
         let ivy = app.cells["bot-row-\(row)"]
@@ -1037,8 +1037,8 @@ final class SettingsEndToEndTests: XCTestCase {
     var appearanceArguments: [String] {
         let environment = ProcessInfo.processInfo.environment
         return (environment["HQN_SHOTS_DARK"] == "1" ? ["-hqn.appearance", "dark"] : [])
-            + (environment["HQN_UI_DESKTOPLOOK"] == "1" ? ["-HQDebugDesktopLook", "YES"] : [])
-            // TEST_RUNNER_HQN_UI_EXTRA_ARGS="-HQDebugAppBackground <id | path> -HQDebugAppBackgroundDim 0": more launch
+            + (environment["HQN_UI_DESKTOPLOOK"] == "1" ? ["-InkBotDebugDesktopLook", "YES"] : [])
+            // TEST_RUNNER_HQN_UI_EXTRA_ARGS="-InkBotDebugAppBackground <id | path> -InkBotDebugAppBackgroundDim 0": more launch
             // arguments, split at spaces (the suite on an app background, for looking at its bars).
             + (environment["HQN_UI_EXTRA_ARGS"].map { $0.split(separator: " ").map(String.init) } ?? [])
     }

@@ -19,7 +19,7 @@ struct AppReviewView: View {
     var body: some View {
         let _ = Theme.touch()
         ZStack {
-            Color.hqPage.ignoresSafeArea()
+            Color.inkBotPage.ignoresSafeArea()
             ambientGlow
 
             ScrollView {
@@ -32,15 +32,15 @@ struct AppReviewView: View {
 
                     VStack(spacing: dp(10)) {
                         Text("Help Us Grow")
-                            .font(Font.hq(.largeTitle, weight: .hqBold))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.largeTitle, weight: .inkBotBold))
+                            .foregroundStyle(Color.inkBotLabel)
                             .multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("review.title")
 
                         Text("Enjoying InkBot? A quick rating on the App Store helps more people discover it.")
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: dp(320))
@@ -62,10 +62,10 @@ struct AppReviewView: View {
                 .padding(.top, dp(16))
                 .padding(.trailing, dp(16))
         }
-        .opacity(appeared || HQMotion.reduced ? 1 : 0)
+        .opacity(appeared || InkBotMotion.reduced ? 1 : 0)
         .onAppear {
             guard !appeared else { return }
-            HQMotion.withAnimation(.easeOut(duration: HQMotion.move), fades: true) {
+            InkBotMotion.withAnimation(.easeOut(duration: InkBotMotion.move), fades: true) {
                 appeared = true
             }
         }
@@ -93,20 +93,20 @@ struct AppReviewView: View {
     private var laurelHero: some View {
         HStack(spacing: dp(10)) {
             Image(systemName: "laurel.leading")
-                .font(Font.hqSystem(size: min(laurelSize, 58), weight: .regular))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBotSystem(size: min(laurelSize, 58), weight: .regular))
+                .foregroundStyle(Color.inkBotLabel)
 
             HStack(spacing: dp(6)) {
                 ForEach(0..<5, id: \.self) { _ in
                     Image(systemName: "star.fill")
-                        .font(Font.hqSystem(size: min(heroStarSize, 32), weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBotSystem(size: min(heroStarSize, 32), weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                 }
             }
 
             Image(systemName: "laurel.trailing")
-                .font(Font.hqSystem(size: min(laurelSize, 58), weight: .regular))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBotSystem(size: min(laurelSize, 58), weight: .regular))
+                .foregroundStyle(Color.inkBotLabel)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("5 out of 5 stars")
@@ -120,8 +120,8 @@ struct AppReviewView: View {
                 onSendFeedback()
             } label: {
                 Text("Not happy? Send feedback")
-                    .font(Font.hq(.footnote, weight: .medium))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .padding(.vertical, dp(4))
                     .padding(.horizontal, dp(8))
             }
@@ -134,18 +134,18 @@ struct AppReviewView: View {
                     onClose()
                 } else {
                     onRequestRating()
-                    HQMotion.withAnimation(.easeInOut(duration: HQMotion.fade), fades: true) {
+                    InkBotMotion.withAnimation(.easeInOut(duration: InkBotMotion.fade), fades: true) {
                         hasRequestedReview = true
                     }
                 }
             } label: {
                 Text(hasRequestedReview ? String(localized: "Done") : String(localized: "Continue"))
-                    .font(Font.hq(.headline))
-                    .foregroundStyle(Color.hqPage)
+                    .font(Font.inkBot(.headline))
+                    .foregroundStyle(Color.inkBotPage)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, dp(16))
-                    .background(Color.hqLabel, in: HQPill())
-                    .contentShape(HQPill())
+                    .background(Color.inkBotLabel, in: InkBotPill())
+                    .contentShape(InkBotPill())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier(hasRequestedReview ? "review.write" : "review.continue")

@@ -17,10 +17,10 @@ public sealed class WindowsUiSecurityTests
     private static string WinRoot()
     {
         var dir = AppContext.BaseDirectory;
-        while (dir != null && !File.Exists(Path.Combine(dir, "HermesHQ.sln")))
+        while (dir != null && !File.Exists(Path.Combine(dir, "InkBot.sln")))
             dir = Directory.GetParent(dir)?.FullName;
         Assert.NotNull(dir);
-        return Path.Combine(dir!, "src", "HermesHQ.Windows");
+        return Path.Combine(dir!, "src", "InkBot.Windows");
     }
 
     private static string WinSource(params string[] parts) =>

@@ -21,7 +21,7 @@ struct TaskIdeaCardModel: Hashable {
 /// [editorial-cards] Shared Editorial Layered card backing for suggested task cards.
 private struct IdeaCardBackground: ViewModifier {
     func body(content: Content) -> some View {
-        content.hqEditorialCard(.card, softOverBackdrop: true)
+        content.inkBotEditorialCard(.card, softOverBackdrop: true)
     }
 }
 
@@ -69,14 +69,14 @@ struct TaskIdeaCell: View {
                     .accessibilityHidden(!isOpen)
             }
         }
-        .animation(HQMotion.reduced ? nil : .easeInOut(duration: 0.28), value: isOpen)
-        .animation(HQMotion.reduced ? nil : .easeInOut(duration: 0.28), value: cardMounted)
+        .animation(InkBotMotion.reduced ? nil : .easeInOut(duration: 0.28), value: isOpen)
+        .animation(InkBotMotion.reduced ? nil : .easeInOut(duration: 0.28), value: cardMounted)
         .onChange(of: isOpen, initial: true) { _, now in
             if now {
                 cardMounted = true
             } else if cardMounted {
                 let id = card.idea.id
-                DispatchQueue.main.asyncAfter(deadline: .now() + (HQMotion.reduced ? 0 : 0.32)) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + (InkBotMotion.reduced ? 0 : 0.32)) {
                     if open.id != id { cardMounted = false }
                 }
             }
@@ -100,26 +100,26 @@ struct TaskIdeaCard: View {
         VStack(alignment: .leading, spacing: dp(8)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Text(idea.title.isEmpty ? String(localized: "Untitled Idea") : idea.title)
-                    .font(Font.hq(.callout, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.callout, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: dismiss) {
                     Image(systemName: "xmark")
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .frame(width: dp(28), height: dp(22))
                         .contentShape(Rectangle().inset(by: -8))
                 }
                 .buttonStyle(.plain)
                 .disabled(!enabled || card.busy)
-                .hqIconLabel(String(localized: "Dismiss"))
+                .inkBotIconLabel(String(localized: "Dismiss"))
                 .accessibilityIdentifier("tasks.idea.dismiss.\(idea.title)")
             }
             if !idea.why.isEmpty {
                 Text(idea.why)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if idea.botHelps {
@@ -127,10 +127,10 @@ struct TaskIdeaCard: View {
                     let size = min(26, faceSize).rounded()
                     HeadImage(raw: card.head, profile: idea.bot, size: size)
                         .frame(width: size, height: size)
-                        .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + HQFont.preferred(.footnote).capHeight / 2 }
+                        .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + InkBotFont.preferred(.footnote).capHeight / 2 }
                         .accessibilityHidden(true)
                     helpLine
-                        .font(Font.hq(.footnote))
+                        .font(Font.inkBot(.footnote))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -143,8 +143,8 @@ struct TaskIdeaCard: View {
                         .lineLimit(2)   // one line cut "Chat with Inbox, yesterday" short at the largest sizes
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel3)
             }
             buttons
                 .padding(.top, dp(2))
@@ -158,10 +158,10 @@ struct TaskIdeaCard: View {
     }
 
     private var helpLine: Text {
-        let name = Text(card.botName).hqWeight(.semibold, in: .footnote).foregroundStyle(Color.hqLabel)
-        let can = Text(idea.who == "bot" ? " can do this" : " can help").foregroundStyle(Color.hqLabel)
+        let name = Text(card.botName).inkBotWeight(.semibold, in: .footnote).foregroundStyle(Color.inkBotLabel)
+        let can = Text(idea.who == "bot" ? " can do this" : " can help").foregroundStyle(Color.inkBotLabel)
         guard !idea.help.isEmpty else { return Text("\(name)\(can)") }
-        return Text("\(name)\(can)\(Text(" · \(idea.help)").foregroundStyle(Color.hqLabel2))")
+        return Text("\(name)\(can)\(Text(" · \(idea.help)").foregroundStyle(Color.inkBotLabel2))")
     }
 
     @ViewBuilder private var buttons: some View {
@@ -179,21 +179,21 @@ struct TaskIdeaCard: View {
                 Text("Add")
             }
         }
-        .buttonStyle(HQButtonStyle(.primary, size: .small))
+        .buttonStyle(InkBotButtonStyle(.primary, size: .small))
         .accessibilityLabel("Add to Tasks")
         .accessibilityIdentifier("tasks.idea.add.\(idea.title)")
         if idea.botHelps {
             Button { add(true) } label: {
                 Text("Add & Let \(card.botName) Start")
             }
-            .buttonStyle(HQButtonStyle(.secondary, size: .small))
+            .buttonStyle(InkBotButtonStyle(.secondary, size: .small))
             .accessibilityIdentifier("tasks.idea.start.\(idea.title)")
         }
     }
 }
 
 /// "Suggested by Hermes 3" over the ideas, with when it last looked at its end (a menu with Look Now, Where to Look,
-/// and Ideas Settings) and a compact 1-tap sources strip when the add-on supports Where to Look (0.9.86+).
+/// and Ideas Settings) and a compact 1-tap sources strip when the add-on supports Where to Look (0.1.0+).
 struct TaskIdeasHead: View {
     var botName: String
     var count: Int
@@ -228,29 +228,29 @@ struct TaskIdeasHead: View {
                 } label: {
                     HStack(alignment: .center, spacing: dp(8)) {
                         Image(systemName: "sparkle")
-                            .font(Font.hq(.caption, weight: .semibold))
-                            .foregroundStyle(Color.hqOrange)
+                            .font(Font.inkBot(.caption, weight: .semibold))
+                            .foregroundStyle(Color.inkBotOrange)
                             .accessibilityHidden(true)
                         Text("Checking \(sourcesSummary)")
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         HStack(spacing: dp(4)) {
                             Text("Sources")
-                                .font(Font.hq(.footnote, weight: .semibold))
+                                .font(Font.inkBot(.footnote, weight: .semibold))
                             Image(systemName: "chevron.right")
-                                .font(Font.hq(.caption2, weight: .bold))
+                                .font(Font.inkBot(.caption2, weight: .bold))
                                 .accessibilityHidden(true)
                         }
-                        .foregroundStyle(Color.hqTintText)
+                        .foregroundStyle(Color.inkBotTintText)
                     }
                     .padding(.horizontal, dp(12))
                     .padding(.vertical, dp(10))
                     .background {
-                        shape.fill(Color.hqOrange.opacity(0.08))
-                            .overlay { shape.strokeBorder(Color.hqOrange.opacity(0.24), lineWidth: HQShape.hairline) }
+                        shape.fill(Color.inkBotOrange.opacity(0.08))
+                            .overlay { shape.strokeBorder(Color.inkBotOrange.opacity(0.24), lineWidth: InkBotShape.hairline) }
                     }
                     .contentShape(shape)
                 }
@@ -267,7 +267,7 @@ struct TaskIdeasHead: View {
                 if looking {
                     HStack(spacing: dp(6)) {
                         ProgressView().controlSize(.mini)
-                        Text("Looking…").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text("Looking…").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
                     .accessibilityIdentifier("tasks.ideas.looking")
                 } else {
@@ -279,10 +279,10 @@ struct TaskIdeasHead: View {
                         Button { settings() } label: { Label("Ideas Settings…", systemImage: "gearshape") }
                     } label: {
                         HStack(spacing: dp(4)) {
-                            Text(looked).font(Font.hq(.footnote))
-                            Image(systemName: "chevron.down").font(Font.hq(.caption2, weight: .semibold))
+                            Text(looked).font(Font.inkBot(.footnote))
+                            Image(systemName: "chevron.down").font(Font.inkBot(.caption2, weight: .semibold))
                         }
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.vertical, dp(8)).padding(.leading, dp(12))
                         .contentShape(Rectangle())
                     }
@@ -328,13 +328,13 @@ struct TaskIdeaRow: View {
         VStack(alignment: .leading, spacing: dp(4)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
                 Image(systemName: "sparkle")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqTintText)
-                    .frame(width: HQFont.scaled(22))
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotTintText)
+                    .frame(width: InkBotFont.scaled(22))
                     .accessibilityHidden(true)
                 Text(idea.title.isEmpty ? String(localized: "Untitled Idea") : idea.title)
-                    .font(Font.hq(.callout))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.callout))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(large ? 4 : 2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -343,10 +343,10 @@ struct TaskIdeaRow: View {
                         if card.busy { ProgressView().controlSize(.mini) }
                         Text("Add")
                     }
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqTintText)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotTintText)
                     .padding(.horizontal, dp(12)).padding(.vertical, dp(6))
-                    .background(Capsule().fill(Color.hqTint.opacity(0.12)))
+                    .background(Capsule().fill(Color.inkBotTint.opacity(0.12)))
                     .contentShape(Rectangle().inset(by: -8))
                     // The pill counts as a line of text in the row's height, so the grey line sits as close under a
                     // one-line name as under a two-line one.
@@ -358,23 +358,23 @@ struct TaskIdeaRow: View {
                 .accessibilityIdentifier("tasks.idea.add.\(idea.title)")
                 Button(action: dismiss) {
                     Image(systemName: "xmark")
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .frame(width: dp(22), height: dp(22))
                         .contentShape(Rectangle().inset(by: -10))
                 }
                 .buttonStyle(.plain)
                 .disabled(!enabled || card.busy)
-                .hqIconLabel(String(localized: "Dismiss"))
+                .inkBotIconLabel(String(localized: "Dismiss"))
                 .accessibilityIdentifier("tasks.idea.dismiss.\(idea.title)")
             }
             if !second.isEmpty {
                 Text(second)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(large ? 4 : 2)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, HQFont.scaled(22) + 12)
+                    .padding(.leading, InkBotFont.scaled(22) + 12)
             }
         }
         .padding(.vertical, Theme.isDesktop ? dp(10) : dp(8))
@@ -407,18 +407,18 @@ struct TaskIdeasNoteView: View {
         case .off(let looker):
             HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
                 Image(systemName: "sparkle")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
-                    .frame(width: HQFont.scaled(22))
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
+                    .frame(width: InkBotFont.scaled(22))
                     .accessibilityHidden(true)
                 Text("\(looker) can suggest tasks from your chats, once a day.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Turn On", action: primary)
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqTintText)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotTintText)
                     .buttonStyle(.borderless)
                     .fixedSize()
                     .disabled(!enabled)
@@ -429,8 +429,8 @@ struct TaskIdeasNoteView: View {
             .padding(.bottom, dp(12))
         case .quiet(let text):
             Text(text)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, dp(20))
                 .padding(.vertical, dp(8))
@@ -439,13 +439,13 @@ struct TaskIdeasNoteView: View {
         case .noTasks(let text, let imports):
             VStack(spacing: dp(8)) {
                 Image(systemName: "checklist")
-                    .font(Font.hq(.largeTitle))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.largeTitle))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .padding(.bottom, dp(4))
-                Text("No Tasks").font(Font.hq(.title3, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                Text("No Tasks").font(Font.inkBot(.title3, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 Text(text)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("tasks.empty.text")
@@ -453,24 +453,24 @@ struct TaskIdeasNoteView: View {
                 // state have (New Task was the blue default button, Import a bare link).
                 if DeviceWord.isMac {
                     Button("New Task", action: primary)
-                        .hqMacPushOnly()
+                        .inkBotMacPushOnly()
                         .disabled(!enabled)
                         .padding(.top, dp(8))
                         .accessibilityIdentifier("tasks.empty.new")
                     if imports {
-                        Button("Import from Reminders", action: secondary).hqMacPushOnly().disabled(!enabled)
+                        Button("Import from Reminders", action: secondary).inkBotMacPushOnly().disabled(!enabled)
                     }
                 } else {
-                    Button(action: primary) { Text("New Task").font(Font.hq(.body, weight: .semibold)).padding(.horizontal, dp(6)) }
-                        .hqProminentButtonStyle()
+                    Button(action: primary) { Text("New Task").font(Font.inkBot(.body, weight: .semibold)).padding(.horizontal, dp(6)) }
+                        .inkBotProminentButtonStyle()
                         .buttonBorderShape(.capsule)
                         .disabled(!enabled)
                         .padding(.top, dp(8))
                         .accessibilityIdentifier("tasks.empty.new")
                     if imports {
                         Button("Import from Reminders", action: secondary)
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqTintText)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotTintText)
                             .buttonStyle(.borderless)
                             .disabled(!enabled)
                     }

@@ -5,7 +5,7 @@ using Hermes.Core.Shell;
 
 namespace Hermes.Core.Tests;
 
-/// [WIN-APPEARANCE-WALK] The checks behind the appearance-pages walk (HermesHQ.Windows Services/ProofWalks.Appearance.cs)
+/// [WIN-APPEARANCE-WALK] The checks behind the appearance-pages walk (InkBot.Windows Services/ProofWalks.Appearance.cs)
 /// and its wiring: windows.yml asks for it, with its pictures, on the settings stand-in, whose skills it expects; the
 /// app registers it and takes every picture. All data synthetic. Source reads are CRLF-normalised (the Windows runner
 /// checks the tree out with CRLF).
@@ -232,7 +232,7 @@ public class AppearanceWalkProofTests
     private static string WindowsDir()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln")))
                 return Path.Combine(dir.FullName, "windows");
         throw new InvalidOperationException("repo root not found");
     }
@@ -269,11 +269,11 @@ public class AppearanceWalkProofTests
     [Fact]
     public void TheAppRegistersTheWalkAndTakesEveryPicture()
     {
-        var walk = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.Appearance.cs");
+        var walk = Read("src", "InkBot.Windows", "Services", "ProofWalks.Appearance.cs");
         Assert.Contains($"Automation.NamedWalks[\"{AppearanceWalkProof.Walk}\"] = AppearancePagesAsync", walk);
         Assert.Contains($"shot(\"{AppearanceWalkProof.Walk}\")", walk);
         foreach (var shot in AppearanceWalkProof.Shots) Assert.Contains($"shot(\"{shot}\")", walk);
-        Assert.Contains("RegisterAppearanceWalks();", Read("src", "HermesHQ.Windows", "Services", "ProofWalks.cs"));
+        Assert.Contains("RegisterAppearanceWalks();", Read("src", "InkBot.Windows", "Services", "ProofWalks.cs"));
         // Driven through the app's own controls: no keys or pointer sent from the OS.
         Assert.DoesNotContain("Keys.Press", walk);
         Assert.DoesNotContain("Mouse.Click", walk);

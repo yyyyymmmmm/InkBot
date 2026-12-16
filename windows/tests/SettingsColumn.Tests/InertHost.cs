@@ -1,6 +1,6 @@
 using Hermes.Core.Settings;
 using Hermes.Core.Shell;
-using HermesHQ.Features.Settings;
+using InkBot.Features.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -71,19 +71,19 @@ namespace Microsoft.UI.Xaml.Input
         public void Raise(KeyboardAcceleratorInvokedEventArgs args) => Invoked?.Invoke(this, args);
     }
 }
-namespace HermesHQ.Shell
+namespace InkBot.Shell
 {
     public record PlaceArgs(object? Place, object? Argument);
     public static class Navigator { public static bool Listening => true; public static void Open(string placeId, object? arg = null) { } }
 }
-namespace HermesHQ.Services
+namespace InkBot.Services
 {
     public static class AppLog { public static void Note(string area, string message) { } }
     public static class AppState { public static object? Client { get; } = new(); }
     public static class Automation { public static bool Enabled => false; public static Brush ShotBackground() => throw new InvalidOperationException(); }
 }
-namespace HermesHQ { public static class App { public static Window? Window { get; } = new() { Content = new Grid() }; } }
-namespace HermesHQ.Features.Transcript
+namespace InkBot { public static class App { public static Window? Window { get; } = new() { Content = new Grid() }; } }
+namespace InkBot.Features.Transcript
 {
     public sealed class FilePreferences : Hermes.Core.Transcripts.IPreferences
     {
@@ -92,7 +92,7 @@ namespace HermesHQ.Features.Transcript
         public void Set(string key, string? value) { if (value == null) _values.Remove(key); else _values[key] = value; }
     }
 }
-namespace HermesHQ.Features.Settings
+namespace InkBot.Features.Settings
 {
     public static class ThemeService
     {

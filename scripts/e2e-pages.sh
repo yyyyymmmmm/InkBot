@@ -4,7 +4,7 @@
 # Usage: scripts/e2e-pages.sh [SIM_UDID]
 #   Starts the fixture on 127.0.0.1:${HQN_PAGES_PORT:-9735} (refuses a busy port), writes its invented credentials to
 #   build/fixtures/e2e-pages.json (0600, never printed), passes that path as TEST_RUNNER_HQN_UI_CREDENTIALS, runs
-#   -only-testing:HermesHQNativeUITests/PagesTests (HQN_PAGES_ONLY="testKB2_SwipeUnblock,…" narrows it), then the
+#   -only-testing:InkBotUITests/PagesTests (HQN_PAGES_ONLY="testKB2_SwipeUnblock,…" narrows it), then the
 #   --no-kanban variant (PagesNoKanbanTests) against a second fixture on ${HQN_PAGES_NOK_PORT:-9737} unless
 #   HQN_PAGES_SKIP_NOK=1, and stops every fixture it started. Screens are written to .build/shots/ (HQN_SHOTS_DIR).
 #   Use a clone of the "HQ Native" simulator, never one signed in to a real gateway.
@@ -41,18 +41,17 @@ echo "pages fixture on 127.0.0.1:$PORT (pid $FIXTURE_PID)"
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q   # integration: parallel suites share one project
 ONLY=()
 if [[ -n "$HQN_PAGES_ONLY" ]]; then
-  for t in ${(s:,:)HQN_PAGES_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/PagesTests/$t); done
+  for t in ${(s:,:)HQN_PAGES_ONLY}; do ONLY+=(-only-testing:InkBotUITests/PagesTests/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/PagesTests)
+  ONLY=(-only-testing:InkBotUITests/PagesTests)
 fi
 FAILED=0
-# HQN_URL_SCHEME: the build's own link scheme (project.yml HQ_URL_SCHEME_*), so a link a test opens reaches this app,
-# not another identity's copy on the same simulator.
-TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/e2e-pages.json TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS TEST_RUNNER_HQN_URL_SCHEME=${HQ_ORIGINAL:+hermes} \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+# HQN_URL_SCHEME: the build's own link scheme (project.yml HQ_URL_SCHEME), so a link a test opens reaches this app.
+TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/e2e-pages.json TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS TEST_RUNNER_HQN_URL_SCHEME=inkbot \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
   -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ${HQN_DD:-build/dd} test -quiet $ONLY \
   > build/last-e2e-pages.log 2>&1 && STATUS=0 || STATUS=$?
-RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-pages.log | tail -20
 echo "pages e2e: xcodebuild exit $STATUS"
 [[ $STATUS -eq 0 ]] || FAILED=1
@@ -62,10 +61,10 @@ if [[ "$HQN_PAGES_SKIP_NOK" != "1" && -z "$HQN_PAGES_ONLY" ]]; then
   PIDS+=($FIXTURE_PID)
   echo "no-kanban fixture on 127.0.0.1:$NOK_PORT (pid $FIXTURE_PID)"
   TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/e2e-pages-nok.json TEST_RUNNER_HQN_UI_NO_KANBAN=1 \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ${HQN_DD:-build/dd} test -quiet \
-    -only-testing:HermesHQNativeUITests/PagesNoKanbanTests > build/last-e2e-pages-nok.log 2>&1 && STATUS=0 || STATUS=$?
-  RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+    -only-testing:InkBotUITests/PagesNoKanbanTests > build/last-e2e-pages-nok.log 2>&1 && STATUS=0 || STATUS=$?
+  RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-pages-nok.log | tail -20
   echo "no-kanban e2e: xcodebuild exit $STATUS"
   [[ $STATUS -eq 0 ]] || FAILED=1

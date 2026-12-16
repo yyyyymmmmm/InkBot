@@ -6,7 +6,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated enum ShareTestMedia {
     static let location = "+37.3349-122.0090+010.000/"

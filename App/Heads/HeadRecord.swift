@@ -456,7 +456,7 @@ nonisolated struct HeadRecord: Hashable, Sendable {
 
     /// A copy that desktop should draw inverted on a dark page carries this PNG text chunk ("hermes-hq" =
     /// "invert-on-dark") straight after the 33-byte header, so its data URL always holds these exact characters. The
-    /// Hermes HQ desktop theme matches them (`scripts/desktop-theme/global.css`); every image decoder skips the chunk.
+    /// InkBot desktop theme matches them (`scripts/desktop-theme/global.css`); every image decoder skips the chunk.
     static let darkFlipMark = "AAAAGHRFWHRoZXJtZXMtaHEAaW52ZXJ0LW9uLWRhcmu4VO/y"
 
     /// `png` with `darkFlipMark` after its header; unchanged when it isn't a PNG.
@@ -538,7 +538,7 @@ nonisolated enum HeadLabels {
     /// until it is given another, leads).
     static let offeredThemes = ["shape", "matrix", "robot", "dots", "orb", "pixel", "glyph"]
     static let facings: [String: String] = ["left": String(localized: "Left"), "right": String(localized: "Right")]
-    static let shapes: [String: String] = ["dome": "HQ", "blob": String(localized: "Round"), "puff": String(localized: "Block"), "pebble": String(localized: "Wide"), "shield": String(localized: "Bucket"),
+    static let shapes: [String: String] = ["dome": "InkBot", "blob": String(localized: "Round"), "puff": String(localized: "Block"), "pebble": String(localized: "Wide"), "shield": String(localized: "Bucket"),
                                            "diamond": String(localized: "Hex"), "cat": String(localized: "Cat"), "ghost": String(localized: "Ghost"), "cloud": String(localized: "Cloud"), "heart": String(localized: "Heart"),
                                            "star": String(localized: "Star"), "drop": String(localized: "Drop")]
     static let faces: [String: String] = ["visor": String(localized: "Bright"), "pill": String(localized: "Beans"), "dots": String(localized: "Dots"), "surprised": String(localized: "Wide"), "happy": String(localized: "Happy"),

@@ -9,7 +9,7 @@ import UIKit
 extension UIUserInterfaceIdiom {
     /// The iPad's layout: the iPad, and the Mac drawn with the Mac idiom, which answers `.mac` where the iPad idiom
     /// answered `.pad`.
-    nonisolated var hqPadLike: Bool { self == .pad || self == .mac }
+    nonisolated var inkBotPadLike: Bool { self == .pad || self == .mac }
 }
 
 /// [mac-idiom] `value` design points in this window's points: × 0.77 on a whole screen pixel under the Mac idiom,
@@ -38,10 +38,10 @@ nonisolated enum MacIdiom {
         return (value * design * backing).rounded() / backing
     }
     /// [mac-polish-1209] Screen pixels per point under the Mac idiom (1 on a 1x display, 2 on Retina), from the cached
-    /// `HQShape.macBacking` (refreshed when the screens or a window's backing change). 1 off the Mac.
+    /// `InkBotShape.macBacking` (refreshed when the screens or a window's backing change). 1 off the Mac.
     static var backing: CGFloat {
         #if targetEnvironment(macCatalyst)
-        return HQShape.macBacking
+        return InkBotShape.macBacking
         #else
         return 1
         #endif
@@ -55,12 +55,12 @@ nonisolated enum MacIdiom {
     /// Navigation bars, through their appearance proxy, set once at launch before any window: each bar takes the iPad
     /// style as it joins a window, before its first layout. In the Mac style a bar moves its title and buttons into the
     /// window's NSToolbar (the app has none, `MacWindow`), so the chat lost its title. Buttons can't take it this way
-    /// (a button whose style changes drops the image it was given): each is made with `hqPad()`.
+    /// (a button whose style changes drops the image it was given): each is made with `inkBotPad()`.
     static func install() {
         guard MacIdiom.on else { return }
         UINavigationBar.appearance().preferredBehavioralStyle = .pad
         // An empty state's buttons (`UIContentUnavailableConfiguration.button`) are made inside the system's view, out
-        // of reach of `hqPad()`: in the Mac style they dropped their configuration's fill and edge (Terminal's Turn On,
+        // of reach of `inkBotPad()`: in the Mac style they dropped their configuration's fill and edge (Terminal's Turn On,
         // Jobs' New Job… came out as bare words). They are configuration buttons, which keep their look through the
         // change.
         UIButton.appearance(whenContainedInInstancesOf: [UIContentUnavailableView.self]).preferredBehavioralStyle = .pad
@@ -75,11 +75,11 @@ nonisolated enum MacIdiom {
 nonisolated enum MacSavedWidth {
     /// Every saved width, by its iPad-idiom key.
     static let legacyKeys = [
-        "HQListPaneWidth", "HQListPaneWidthNarrow", "HQMacInspectorWidth", "HQMacBrowserPaneWidth",
-        "HQMacKanbanPanelWidth", "HQMacSidebarOpenWidth", "HQMacTasksWindowListWidth", "HQMacTasksSidebarWidth",
+        "InkBotListPaneWidth", "InkBotListPaneWidthNarrow", "InkBotMacInspectorWidth", "InkBotMacBrowserPaneWidth",
+        "InkBotMacKanbanPanelWidth", "InkBotMacSidebarOpenWidth", "InkBotMacTasksWindowListWidth", "InkBotMacTasksSidebarWidth",
     ]
     static let suffix = ".macpt"
-    static let migratedKey = "HQMacSavedWidthsInMacPoints"
+    static let migratedKey = "InkBotMacSavedWidthsInMacPoints"
 
     /// The key a width is kept under in this build.
     static func key(_ legacy: String) -> String { MacIdiom.on ? legacy + suffix : legacy }
@@ -102,7 +102,7 @@ extension UIButton {
     /// [mac-idiom] One of the app's own buttons: the iPad's behaviour on the Mac too (Mac-style, a menu button draws
     /// AppKit's pop-up chevron and a configured one AppKit's push button). Asked for as the button is made: changed
     /// later, a button drops the image it was already given. A no-op on the iPhone and iPad.
-    @discardableResult func hqPad() -> Self {
+    @discardableResult func inkBotPad() -> Self {
         preferredBehavioralStyle = .pad
         return self
     }
@@ -113,7 +113,7 @@ extension UISlider {
     /// `_UICatalystUnsupportedMacIdiomBehavior` on `minimumTrackTintColor`, `maximumTrackTintColor`, `thumbTintColor`,
     /// and custom track/thumb images. Set before customising so the slider uses the iPad style on Mac too. A no-op on
     /// the iPhone and iPad.
-    @discardableResult func hqPad() -> Self {
+    @discardableResult func inkBotPad() -> Self {
         preferredBehavioralStyle = .pad
         return self
     }
@@ -124,7 +124,7 @@ extension UIHostingConfiguration {
     /// idiom's 77 % made them 15.4 pt on the screen, so every hosted card and row stood about 5 pt further in. Set first,
     /// so a site's own `.margins` still wins. Unchanged on the iPhone and iPad. `side`: the iPad idiom's own margin
     /// there, 16 in a grouped list's card (More's cards).
-    func hqMargins(_ side: CGFloat = 20) -> Self {
+    func inkBotMargins(_ side: CGFloat = 20) -> Self {
         MacIdiom.on ? margins(.horizontal, side * MacIdiom.design) : self
     }
 }
@@ -133,7 +133,7 @@ extension UIHostingConfiguration {
 /// set them side by side (Terminal's Turn On and Not Now). After the system's own layout, the second button goes under
 /// the first with the iPad idiom's gaps, both centred, and the whole column moves so it stays centred. A plain
 /// `UIContentUnavailableView` on the iPhone and iPad.
-final class HQStackedEmptyStateView: UIContentUnavailableView {
+final class InkBotStackedEmptyStateView: UIContentUnavailableView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard MacIdiom.on, let column = subviews.first(where: { $0 is UIScrollView }) else { return }
@@ -146,7 +146,7 @@ final class HQStackedEmptyStateView: UIContentUnavailableView {
         let others = column.subviews.filter { ($0 is UILabel || $0 is UIImageView) && !$0.isHidden && $0.alpha > 0 }
         guard let words = others.map(\.frame.maxY).max(), let top = others.map(\.frame.minY).min() else { return }
         // The iPad idiom's gaps on the screen, measured against it (points, as drawn): the Mac idiom's own defaults,
-        // which `hqScaled()` carried over, left 3.5 pt less above the buttons, and its push buttons' frames stand 1 pt
+        // which `inkBotScaled()` carried over, left 3.5 pt less above the buttons, and its push buttons' frames stand 1 pt
         // outside the bezel, so 10.5 here shows the iPad idiom's 11 pt between them.
         let above = (config?.textToButtonPadding ?? 8) + 3.5, between: CGFloat = 10.5
         let height = words - top + above + first.height + between + second.height
@@ -160,9 +160,9 @@ final class HQStackedEmptyStateView: UIContentUnavailableView {
 }
 
 extension View {
-    /// `.buttonStyle(.borderedProminent)` (or `.bordered`): the button family's primary or secondary (`hqButton`), so
+    /// `.buttonStyle(.borderedProminent)` (or `.bordered`): the button family's primary or secondary (`inkBotButton`), so
     /// the Mac idiom draws its push button, not an AppKit one that went grey whenever the window wasn't in front.
-    func hqBorderedButtonStyle(prominent: Bool) -> some View {
-        hqButton(prominent ? .primary : .secondary)
+    func inkBotBorderedButtonStyle(prominent: Bool) -> some View {
+        inkBotButton(prominent ? .primary : .secondary)
     }
 }

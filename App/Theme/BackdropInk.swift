@@ -154,14 +154,14 @@ struct BackdropInk: Equatable {
     @MainActor static func make(picture: Double, dim: Double, traits: UITraitCollection) -> BackdropInk {
         let dark = traits.userInterfaceStyle == .dark
         let flipped = traits.modifyingTraits { $0.userInterfaceStyle = dark ? .light : .dark }
-        let ground = BackdropInkMath.ground(picture: picture, dim: dim, page: SoftCard.luminance(HQPalette.page.resolvedColor(with: traits)))
+        let ground = BackdropInkMath.ground(picture: picture, dim: dim, page: SoftCard.luminance(InkBotPalette.page.resolvedColor(with: traits)))
         func landed(_ color: UIColor) -> Double {
             var alpha: CGFloat = 1
             color.getRed(nil, green: nil, blue: nil, alpha: &alpha)
             return BackdropInkMath.landed(ink: SoftCard.luminance(color.withAlphaComponent(1)), alpha: Double(alpha), on: ground)
         }
         func reads(_ color: UIColor) -> Bool { BackdropInkMath.ratio(landed(color), ground) >= BackdropInkMath.contrast }
-        let own = HQPalette.label.resolvedColor(with: traits), other = HQPalette.label.resolvedColor(with: flipped)
+        let own = InkBotPalette.label.resolvedColor(with: traits), other = InkBotPalette.label.resolvedColor(with: flipped)
         let label: UIColor, style: UIUserInterfaceStyle
         switch BackdropInkMath.pick(ground: ground, own: landed(own), other: landed(other)) {
         case .own: (label, style) = (own, .unspecified)
@@ -170,7 +170,7 @@ struct BackdropInk: Equatable {
         case .white: (label, style) = (.white, dark ? .unspecified : .dark)
         case .black: (label, style) = (.black, dark ? .light : .unspecified)
         }
-        let second = HQPalette.label2.resolvedColor(with: style == .unspecified ? traits : flipped)
+        let second = InkBotPalette.label2.resolvedColor(with: style == .unspecified ? traits : flipped)
         let secondReads = reads(second)
         var ink = BackdropInk(label: label, label2: secondReads ? second : label, style: style)
         ink.replacesLabel2 = !secondReads
@@ -183,10 +183,10 @@ struct BackdropInk: Equatable {
     /// never under the person's own `dim`. Every other skin, and Soft Cards: `dim` itself.
     @MainActor static func dimNeeded(picture: Double, dim: Double, cards: Bool, traits: UITraitCollection) -> Double {
         guard !cards, ThemeTable.set(generation: traits[ThemeGenerationTrait.self]).forcedDark != nil else { return dim }
-        let ink = HQPalette.label2.resolvedColor(with: traits)
+        let ink = InkBotPalette.label2.resolvedColor(with: traits)
         var alpha: CGFloat = 1
         ink.getRed(nil, green: nil, blue: nil, alpha: &alpha)
-        return BackdropInkMath.leastDim(from: dim, picture: picture, page: SoftCard.luminance(HQPalette.page.resolvedColor(with: traits)),
+        return BackdropInkMath.leastDim(from: dim, picture: picture, page: SoftCard.luminance(InkBotPalette.page.resolvedColor(with: traits)),
                                         ink: SoftCard.luminance(ink.withAlphaComponent(1)), alpha: Double(alpha))
     }
 }

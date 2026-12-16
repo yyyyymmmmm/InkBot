@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor private final class Roster {
     var bots: [Bot]
@@ -140,7 +140,7 @@ private func hexId(_ n: Int) -> String { String(format: "%024x", n) }
     /// very long host, an id that is none, a list far too long.
     @Test func listRowsThatMakeNoSense() async throws {
         func parse(_ rows: [[String: Any]]) throws -> [BrowserRow] {
-            let data = try JSONSerialization.data(withJSONObject: ["schema": "dispatch-browser.list.v3", "browsers": rows])
+            let data = try JSONSerialization.data(withJSONObject: ["schema": "inkbot-browser.list.v3", "browsers": rows])
             return try #require(BrowserRow.parseList(try JSONValue.parse(data)))
         }
         let now = Date().timeIntervalSince1970
@@ -181,9 +181,9 @@ private func hexId(_ n: Int) -> String { String(format: "%024x", n) }
         let many = try parse((0..<500).map { ["id": hexId(100 + $0), "profile": "p\($0)", "active": true] })
         #expect(many.count == 64)
         #expect(BrowserRow.parseList(.null) == nil)
-        #expect(BrowserRow.parseList(["schema": "dispatch-browser.list.v3"]) == nil)
-        #expect(BrowserRow.parseList(["schema": "dispatch-browser.list.v3", "browsers": "none"]) == nil)
-        #expect(BrowserRow.parseList(["schema": "dispatch-browser.list.v3", "browsers": [1, "two", .null, [:]]]) == [])
+        #expect(BrowserRow.parseList(["schema": "inkbot-browser.list.v3"]) == nil)
+        #expect(BrowserRow.parseList(["schema": "inkbot-browser.list.v3", "browsers": "none"]) == nil)
+        #expect(BrowserRow.parseList(["schema": "inkbot-browser.list.v3", "browsers": [1, "two", .null, [:]]]) == [])
         center.shutdown()
         service.shutdown()
     }

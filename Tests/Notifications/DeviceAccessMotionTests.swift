@@ -4,7 +4,7 @@
 import CoreMotion
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor struct DeviceAccessMotionTests {
     private let id = String(repeating: "a", count: 32)

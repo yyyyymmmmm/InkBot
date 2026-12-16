@@ -112,7 +112,7 @@ import CoreGraphics
 }
 
 extension PushRegistrar {
-    /// PUT /viewing/<device>. False when the add-on has no such route (older than 0.9.66: asked again in an hour) or
+    /// PUT /viewing/<device>. False when the add-on has no such route (older than 0.1.0: asked again in an hour) or
     /// can't be reached. Works whether or not this device takes alerts itself.
     func reportViewing(_ chat: ViewingRules.Chat) async -> Bool {
         guard let call, let owner, Date() >= viewingAbsentUntil else { return false }

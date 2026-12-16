@@ -12,7 +12,7 @@ extension SessionsTests {
     }
 
     @MainActor func test99_PasswordChatRefusalSaysWhyInDesktopLook() throws {
-        try passwordChatRound(launch(extra: ["-HQDebugDesktopLook", "YES"]), "desktop")
+        try passwordChatRound(launch(extra: ["-InkBotDebugDesktopLook", "YES"]), "desktop")
     }
 
     @MainActor private func passwordChatRound(_ first: XCUIApplication, _ look: String) throws {
@@ -20,7 +20,7 @@ extension SessionsTests {
         setRow("s-recipes", ["user_id": "basic:fleet"])
         setRow("s-trip", ["user_id": "nous:someone-else"])
         fixture("/__fixture/fail", ["method": "PATCH", "path": "/api/sessions/s-trip", "status": 403, "detail": "permission_denied", "count": 1])
-        let app = launch(extra: look == "desktop" ? ["-HQDebugDesktopLook", "YES"] : [])
+        let app = launch(extra: look == "desktop" ? ["-InkBotDebugDesktopLook", "YES"] : [])
         let recipes = row(app, "s-recipes")
         XCTAssertTrue(recipes.waitForExistence(timeout: 15))
 

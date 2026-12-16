@@ -2,7 +2,7 @@ using Hermes.Core.Transcripts;
 
 namespace Hermes.Core.Shell;
 
-/// [WIN-MATH-UI] What the chat-math walk (HermesHQ.Windows/Services/ProofWalks.Math.cs) checks on the pages stand-in run
+/// [WIN-MATH-UI] What the chat-math walk (InkBot.Windows/Services/ProofWalks.Math.cs) checks on the pages stand-in run
 /// with `--chat-math` (pages-fixture-gateway.py's s-chat-math: a synthetic reply holding an inline fraction, an aligned
 /// block, cases, a pmatrix, a sum with limits and one formula the Mac's typesetter can't set). Each check answers null
 /// when right, otherwise the words of what is wrong.

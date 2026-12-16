@@ -6,7 +6,7 @@ import UIKit
 
 enum TaskLogbookSheet {
     static func make(store: TasksStore, bots: [Bot], onOpen: @escaping (String) -> Void) -> UIViewController {
-        let host = UIHostingController(rootView: HQScaledRoot(TaskLogbookView(store: store, bots: bots, onOpen: onOpen)))
+        let host = UIHostingController(rootView: InkBotScaledRoot(TaskLogbookView(store: store, bots: bots, onOpen: onOpen)))
         let nav = ChatSheet.wrap(host, title: String(localized: "Completed Logbook"), detents: [.large()])
         nav.sheetPresentationController?.selectedDetentIdentifier = .large
         return nav
@@ -47,16 +47,16 @@ struct TaskLogbookView: View {
                 Section {
                     VStack(spacing: dp(8)) {
                         Image(systemName: searching ? "magnifyingglass" : "checkmark.circle")
-                            .font(Font.hq(.largeTitle))
-                            .foregroundStyle(Color.hqLabel3)
+                            .font(Font.inkBot(.largeTitle))
+                            .foregroundStyle(Color.inkBotLabel3)
                         Text(searching ? String(localized: "No Matching Tasks") : String(localized: "No Completed Tasks"))
-                            .font(Font.hq(.headline))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.headline))
+                            .foregroundStyle(Color.inkBotLabel)
                         Text(!searching
                              ? String(localized: "Tasks you and your bots finish show up here, grouped by when they were done.")
                              : String(localized: "Try a different word or clear your search."))
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
@@ -70,13 +70,13 @@ struct TaskLogbookView: View {
                             row(task)
                         }
                     } header: {
-                        HQSectionLabel { Text("\(group.title)  \(group.tasks.count)") }
+                        InkBotSectionLabel { Text("\(group.title)  \(group.tasks.count)") }
                     }
-                    .hqSheetRows()
+                    .inkBotSheetRows()
                 }
             }
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .searchable(text: $query, prompt: String(localized: "Search Completed Tasks"))
         .accessibilityIdentifier("tasks.logbook")
     }
@@ -88,8 +88,8 @@ struct TaskLogbookView: View {
                 Task { if await !store.setDone(task.id, false) { PagesHaptics.error() } }
             } label: {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(Font.hq(.title3, weight: .light))
-                    .foregroundStyle(Color.hqTint)
+                    .font(Font.inkBot(.title3, weight: .light))
+                    .foregroundStyle(Color.inkBotTint)
                     .contentShape(Rectangle().inset(by: -8))
             }
             .buttonStyle(.plain)
@@ -103,15 +103,15 @@ struct TaskLogbookView: View {
             } label: {
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text(task.title.isEmpty ? String(localized: "Untitled Task") : task.title)
-                        .font(Font.hq(.callout))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.callout))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     let meta = metadataLine(task)
                     if !meta.isEmpty {
                         Text(meta)
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(1)
                     }
                 }
@@ -122,9 +122,9 @@ struct TaskLogbookView: View {
             let when = finishedLabel(task)
             if !when.isEmpty {
                 Text(when)
-                    .font(Font.hq(.caption))
+                    .font(Font.inkBot(.caption))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
             }
         }

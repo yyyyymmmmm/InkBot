@@ -40,7 +40,7 @@ extension PagesTests {
         // [tasks-first] The task's own page: a task of yours has nothing of a bot's on it. Assign on its who row gives
         // it to a bot; the page comes back with that bot's conversation, asking which parts it should take.
         app.terminate()
-        app = launchSignedIn(["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Fix the porch light"])
+        app = launchSignedIn(["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Fix the porch light"])
         let who = app.descendants(matching: .any)["task.who"].firstMatch
         XCTAssertTrue(who.waitForExistence(timeout: 15), "the task opens with its who row")
         XCTAssertTrue(who.label.contains("Who: You"), who.label)

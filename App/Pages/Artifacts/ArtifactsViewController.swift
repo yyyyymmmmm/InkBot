@@ -242,7 +242,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             collectionView.contentOffset = CGPoint(x: 0, y: max(-inset.top, min(target, bottom)))
             collectionView.layoutIfNeeded()
         }
-        guard !HQMotion.reduced else { return }
+        guard !InkBotMotion.reduced else { return }
         // Match the reference grid/list spring. Animate real cells by identity, leaving
         // filters, the header and any in-flight preview requests in place.
         for path in collectionView.indexPathsForVisibleItems where sections.contains(snapshot.sectionIdentifiers[path.section]) {
@@ -316,7 +316,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         clock.onSlow = { [weak self] in self?.reload(animated: false) }
         return clock
     }()
-    private lazy var skeleton = HQDelayedShow(after: RosterStateCopy.indicatorAfter, onShow: { [weak self] in self?.reload(animated: false) })
+    private lazy var skeleton = InkBotDelayedShow(after: RosterStateCopy.indicatorAfter, onShow: { [weak self] in self?.reload(animated: false) })
 
     init(store: ArtifactsStore, scope: PagesScope, services: PagesServices, fixedProfile: String? = nil,
          makeChat: @escaping (any ChatSessionModel) -> UIViewController) {
@@ -379,7 +379,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             navigationItem.largeTitleDisplayMode = .never
             scopeItem.compact = !barFilterHost   // UX study #88: "All Bots ⌄" beside search pushed the title off centre
         }
-        let page = HQPalette.panePage
+        let page = InkBotPalette.panePage
         view.backgroundColor = page
         collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: makeLayout())
         collectionView.backgroundColor = page
@@ -411,7 +411,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         notices = PageNoticeHost(in: view)
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.pulled() }, for: .valueChanged)
-        collectionView.hqInstallRefresh(refresh)
+        collectionView.inkBotInstallRefresh(refresh)
         searchCapsule = PageBarCapsule.search(on: self, page: "artifacts",
                                               placeholder: isInkBotLibrary ? String(localized: "Search Library") : String(localized: "Search Artifacts"), updater: self)   // [morepages] §5
         if isInkBotLibrary, let app = services as? any AppServices {
@@ -443,13 +443,13 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             }
         }
         // [mac] UI Scale (⌘+ / ⌘−) or the look changed: the Grid's cells and the pages in them follow the app's scale.
-        drawnScale = HQFont.scale
+        drawnScale = InkBotFont.scale
         themeObserver = NotificationCenter.default.addObserver(forName: Theme.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.barFilterWidth?.constant = (320 * max(MacIdiom.design, HQFont.scale)).rounded()
-                if HQFont.scale != self.drawnScale {
-                    self.drawnScale = HQFont.scale
+                self.barFilterWidth?.constant = (320 * max(MacIdiom.design, InkBotFont.scale)).rounded()
+                if InkBotFont.scale != self.drawnScale {
+                    self.drawnScale = InkBotFont.scale
                     self.collectionView.collectionViewLayout.invalidateLayout()
                     self.reload(animated: false)
                 } else if self.viewIfLoaded?.window != nil {
@@ -585,7 +585,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             default:
                 var config = UICollectionLayoutListConfiguration(appearance: .plain)
                 config.backgroundColor = .clear
-                config.separatorConfiguration.color = HQPalette.separator
+                config.separatorConfiguration.color = InkBotPalette.separator
                 config.itemSeparatorHandler = { [weak self] path, separator in
                     var s = separator
                     s.topSeparatorVisibility = .hidden
@@ -669,8 +669,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         // Give every column its own bounded width, including the gaps in the budget.
         let scale = max(1, environment.traitCollection.displayScale)
         let slot = max(1, floor((available - CGFloat(columns - 1) * gap) * scale / CGFloat(columns)) / scale)
-        let titleHeight = HQFont.preferred(.subheadline, compatibleWith: environment.traitCollection).lineHeight
-        let captionHeight = HQFont.preferred(.caption1, compatibleWith: environment.traitCollection).lineHeight
+        let titleHeight = InkBotFont.preferred(.subheadline, compatibleWith: environment.traitCollection).lineHeight
+        let captionHeight = InkBotFont.preferred(.caption1, compatibleWith: environment.traitCollection).lineHeight
         let textHeight = 2 * ceil(titleHeight) + ceil(captionHeight) * (accessibility ? 2 : 1)
         let height = InkBotLibraryItem.previewHeight + 3 * InkBotSpacing.itemGap + InkBotSpacing.titleGap + textHeight
         let size = NSCollectionLayoutSize(widthDimension: .absolute(slot), heightDimension: .absolute(height))
@@ -739,7 +739,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         if barFilterView == nil {
             let made = ArtifactFilterBar { [weak self] index in self?.pickSegment(index) }
             made.translatesAutoresizingMaskIntoConstraints = false
-            let width = made.widthAnchor.constraint(equalToConstant: (320 * max(MacIdiom.design, HQFont.scale)).rounded())
+            let width = made.widthAnchor.constraint(equalToConstant: (320 * max(MacIdiom.design, InkBotFont.scale)).rounded())
             width.priority = .init(999)   // the stack's own zero width wins while it is hidden
             width.isActive = true
             barFilterWidth = width
@@ -763,7 +763,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
 
     private nonisolated static let cardEdge = UIColor { @Sendable traits in
         let desktop = ThemeTable.withSet(generation: traits[ThemeGenerationTrait.self]) { $0.state.desktopLook }
-        return desktop || traits.userInterfaceStyle != .dark ? HQPalette.separator.resolvedColor(with: traits) : .clear
+        return desktop || traits.userInterfaceStyle != .dark ? InkBotPalette.separator.resolvedColor(with: traits) : .clear
     }
 
     /// [mac-tools] `page` shows beside the grid for `record`: its card is marked and the page gets a ✕ that closes it.
@@ -824,7 +824,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             done(true)
         }
         action.image = UIImage(systemName: pinned ? "pin.slash.fill" : "pin.fill")
-        action.backgroundColor = pinned ? HQPalette.muted : HQPalette.orange
+        action.backgroundColor = pinned ? InkBotPalette.muted : InkBotPalette.orange
         let config = UISwipeActionsConfiguration(actions: [action])
         config.performsFirstActionWithFullSwipe = true
         return config
@@ -892,9 +892,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                                     HStack(spacing: 4) {
                                         ForEach(categories, id: \.self) { choice in
                                             Button { self?.chooseCategory(choice) } label: {
-                                                Text(choice.title).font(Font.hq(.subheadline).weight(.medium))
+                                                Text(choice.title).font(Font.inkBot(.subheadline).weight(.medium))
                                                     .padding(.horizontal, InkBotSpacing.itemGap).padding(.vertical, InkBotSpacing.controlGap)
-                                                    .foregroundStyle(choice == selected ? Color.accentColor : Color.hqLabel2)
+                                                    .foregroundStyle(choice == selected ? Color.accentColor : Color.inkBotLabel2)
                                                     .background(choice == selected ? Color.accentColor.opacity(0.12) : Color.clear, in: Capsule())
                                             }.accessibilityIdentifier("library.category." + choice.rawValue)
                                         }
@@ -929,13 +929,13 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             #endif
             if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }
             var background = UIBackgroundConfiguration.clear()
-            background.backgroundColor = state.isHighlighted ? HQPalette.cellPressed : .clear
+            background.backgroundColor = state.isHighlighted ? InkBotPalette.cellPressed : .clear
             cell.backgroundConfiguration = background
         }
         let showAllCell = UICollectionView.CellRegistration<SoftCardListCell, Int> { cell, _, count in
-            var content = UIListContentConfiguration.cell().hqScaled()
+            var content = UIListContentConfiguration.cell().inkBotScaled()
             content.text = String(localized: "Show All \(count) Images")
-            content.textProperties.color = HQPalette.tint
+            content.textProperties.color = InkBotPalette.tint
             cell.contentConfiguration = content
             cell.accessories = [Self.showAllChevron]
             cell.accessibilityIdentifier = "artifacts.show-all-images"
@@ -950,9 +950,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             self.configureRow(cell, record, missing: true)
         }
         let toggleCell = UICollectionView.CellRegistration<SoftCardListCell, Int> { [weak self] cell, _, count in
-            var content = UIListContentConfiguration.cell().hqScaled()
+            var content = UIListContentConfiguration.cell().inkBotScaled()
             content.text = String(localized: "Unavailable (\(count))")
-            content.textProperties.color = HQPalette.label2
+            content.textProperties.color = InkBotPalette.label2
             if DeviceWord.isMac {
                 // [mac-ten] Owner 2026-11-11 ("weird UI issues"): it folds a group, as Images, Today and Sunday name
                 // theirs, but drew as a body-size row with a line under it that started 56 pt in. The headings' type
@@ -981,7 +981,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             // by its own flag, so the arrow kept pointing right with the group open. Its own arrow, turned by that flag.
             let arrow = UIImageView(image: UIImage(systemName: "chevron.right",
                                                    withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote).applying(UIImage.SymbolConfiguration(weight: .semibold))))
-            arrow.tintColor = HQPalette.label3
+            arrow.tintColor = InkBotPalette.label3
             arrow.isAccessibilityElement = false   // the row says open or closed
             arrow.transform = Self.unavailableArrowTurn(open: self?.unavailableOpen ?? false)
             cell.accessories = [.customView(configuration: .init(customView: arrow, placement: .leading(displayed: .always),
@@ -992,7 +992,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             cell.configurationUpdateHandler = actionRowBackground
         }
         let moreCell = UICollectionView.CellRegistration<SoftCardListCell, String> { cell, _, _ in
-            cell.contentConfiguration = UIHostingConfiguration { ProgressView().frame(maxWidth: .infinity).padding(.vertical, dp(12)) }.hqMargins()
+            cell.contentConfiguration = UIHostingConfiguration { ProgressView().frame(maxWidth: .infinity).padding(.vertical, dp(12)) }.inkBotMargins()
             cell.backgroundConfiguration = .clear()
         }
         let stateCell = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, _ in
@@ -1001,7 +1001,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             cell.backgroundConfiguration = .clear()
         }
         let countCell = UICollectionView.CellRegistration<SoftCardListCell, String> { cell, _, text in
-            cell.contentConfiguration = UIHostingConfiguration { PageCountView(text: text) }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { PageCountView(text: text) }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let skeletonCell = UICollectionView.CellRegistration<SoftCardListCell, Int> { [weak self] cell, _, stage in
@@ -1016,22 +1016,22 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                         self.store.refresh(explicit: true)
                     }, identifier: "artifacts.slow")
                 }
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
             elementKind: UICollectionView.elementKindSectionHeader) { [weak self] header, _, path in
             guard let self else { return }
-            var content = UIListContentConfiguration.header().hqScaled()
+            var content = UIListContentConfiguration.header().inkBotScaled()
             switch self.dataSource.sectionIdentifier(for: path.section) {
             case .day(let day)?: content.text = day
             case .library?: content.text = String(localized: "Pinned")
             case .images?: content.text = String(localized: "Images")
             default: return
             }
-            // [design-study step 2] The one section header's type and ink (`HQSectionHeaderStyle`); the look's capitals below.
-            content.textProperties.font = HQSectionHeaderStyle.uiFont
-            content.textProperties.color = HQPalette.label2
+            // [design-study step 2] The one section header's type and ink (`InkBotSectionHeaderStyle`); the look's capitals below.
+            content.textProperties.font = InkBotSectionHeaderStyle.uiFont
+            content.textProperties.color = InkBotPalette.label2
             content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: dp(8), leading: Self.gridInset, bottom: dp(6), trailing: Self.gridInset)
             // [soft-cards] Owner 2026-11-13 ("Recheck everything"): on a card the name stands as far under the card's
             // top as the last row's words stand over its foot (17 pt).
@@ -1048,10 +1048,10 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             } else if Theme.isDesktop {
                 content.attributedText = NSAttributedString(string: DesktopLayout.labelText(content.text ?? ""), attributes: DesktopLayout.labelAttributes())
             }
-            header.contentConfiguration = content.hqMacSectionHeader()   // [mac] Stress test 2026-10-28 #52
+            header.contentConfiguration = content.inkBotMacSectionHeader()   // [mac] Stress test 2026-10-28 #52
             header.accessories = []
             var background = UIBackgroundConfiguration.clear()
-            background.backgroundColor = BackdropCards.on(self) ? .clear : HQPalette.page
+            background.backgroundColor = BackdropCards.on(self) ? .clear : InkBotPalette.page
             header.backgroundConfiguration = background
         }
         let libraryCell = UICollectionView.CellRegistration<SoftCardListCell, Item> { [weak self] cell, _, item in
@@ -1082,7 +1082,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
 
     /// Show All and See All end in the tinted chevron; [mac] Mac polish #119: the Mac's quiet one, as its other rows.
     private static var showAllChevron: UICellAccessory {
-        DeviceWord.isMac ? .hqDisclosure() : .disclosureIndicator(options: .init(tintColor: HQPalette.tint))
+        DeviceWord.isMac ? .inkBotDisclosure() : .disclosureIndicator(options: .init(tintColor: InkBotPalette.tint))
     }
 
     private var libraryFilterSummary: String {
@@ -1184,7 +1184,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private func processSelection() {
         let files = chosen
         guard Set(files.map(\.id)) == selection else {
-            HQToast.show(String(localized: "File unavailable"), in: self)
+            InkBotToast.show(String(localized: "File unavailable"), in: self)
             return
         }
         process(files)
@@ -1243,7 +1243,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             result.insert(UIAction(title: String(localized: "Add to Chat"), image: UIImage(systemName: "bubble.left.and.text.bubble.right")) { [weak self] _ in
                 guard let self else { return }
                 if let issue = self.openLibraryDraft([record], request: "", agent: nil) {
-                    HQToast.show(issue, in: self)
+                    InkBotToast.show(issue, in: self)
                 }
             }, at: 1)
         }
@@ -1280,7 +1280,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private func process(_ files: [ArtifactRecord]) {
         guard let services, !files.isEmpty, services.account?.id == store.account.id else { return }
         guard !services.readOnlyGateway else {
-            HQToast.show(String(localized: "This gateway is read-only."), in: self)
+            InkBotToast.show(String(localized: "This gateway is read-only."), in: self)
             return
         }
         let agents = services is any AppServices ? services.bots.filter { !$0.hidden } : []
@@ -1396,16 +1396,16 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             contents.overlay(alignment: .topTrailing) {
                 if mark {
                     Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                        .font(Font.hq(.title3)).foregroundStyle(Color.accentColor).background(.background, in: Circle()).padding(6)
+                        .font(Font.inkBot(.title3)).foregroundStyle(Color.accentColor).background(.background, in: Circle()).padding(6)
                 }
             }
         }.margins(.vertical, 0).margins(.horizontal, inset).minSize(width: 0)
         cell.configurationUpdateHandler = { cell, state in
             var background = UIBackgroundConfiguration.clear()
-            background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear
+            background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
             if card {
                 background.cornerRadius = 16
-                background.strokeColor = HQPalette.separator
+                background.strokeColor = InkBotPalette.separator
                 background.strokeWidth = 1
             }
             cell.backgroundConfiguration = background
@@ -1438,7 +1438,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             + (pinned ? String(localized: ", pinned") : "")
         cell.accessibilityTraits = .button
         #if targetEnvironment(macCatalyst)
-        MacHover.ownsHover(cell) { _ in }   // ArtifactThumbnailView paints its own clipped hover via hqPointerFill
+        MacHover.ownsHover(cell) { _ in }   // ArtifactThumbnailView paints its own clipped hover via inkBotPointerFill
         cell.backgroundConfiguration = .clear()
         #endif
     }
@@ -1453,22 +1453,22 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                             edge: ArtifactListWords.parts(sessionTitle: record.sessionTitle, timestamp: record.timestamp)) { [weak self, weak cell] in
                 self?.menu(for: record, missing: missing, anchor: cell) ?? UIMenu(children: [])
             }
-        }.hqMargins().margins(.all, 0)
+        }.inkBotMargins().margins(.all, 0)
         cell.accessibilityIdentifier = "artifact-row-\(record.label)"
         cell.configurationUpdateHandler = { cell, state in
             #if targetEnvironment(macCatalyst)
             if card {
                 // [mac-tools] A card of the grid: the open file's wears the list's mark, a press its grey.
                 var background = UIBackgroundConfiguration.clear()
-                background.cornerRadius = HQShape.radius(10, .card)
-                background.backgroundColor = HQPalette.card
+                background.cornerRadius = InkBotShape.radius(10, .card)
+                background.backgroundColor = InkBotPalette.card
                 // Where the card is the page's colour (the Desktop Look, the iOS look in light) an outline is its edge.
                 background.strokeColor = Self.cardEdge
                 background.strokeWidth = 1
                 if let mark = MacSelection.fill(selected: state.isSelected, pressed: state.isHighlighted, in: .list) {
                     // [Mac UI check 2026-11-13] The open file's card is the list's soft mark on its own edge: the tint
                     // ring it also wore read heavy beside every other selection.
-                    background.backgroundColor = state.isSelected ? mark : HQPalette.cellPressed
+                    background.backgroundColor = state.isSelected ? mark : InkBotPalette.cellPressed
                 }
                 cell.backgroundConfiguration = background
                 return
@@ -1477,7 +1477,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             #endif
             if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }
             var background = UIBackgroundConfiguration.clear()
-            background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear
+            background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
             cell.backgroundConfiguration = background
         }
     }
@@ -1662,7 +1662,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         lastPinKeys = pinKeys
         lastOpeningRow = openingRow
         thumbnailsRounded = filter == nil || isGrid
-        dataSource.apply(snapshot, animatingDifferences: animated && !HQMotion.reduced)
+        dataSource.apply(snapshot, animatingDifferences: animated && !InkBotMotion.reduced)
         refreshCountedHeads()
         restoreMark()
         // UX study #89: the empty or can't-load state is a cell here; the iPad placeholder beside hears when it comes or goes.
@@ -1708,12 +1708,12 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             config.image = UIImage(systemName: words.isEmpty ? "folder" : "magnifyingglass")
             config.secondaryText = !libraryFilterSummary.isEmpty || !words.isEmpty ? String(localized: "Try a different category or search.") :
                 String(localized: "Files and links from your conversations will appear here.")
-            config.textProperties.font = HQFont.preferred(.callout)
-            config.textProperties.color = HQPalette.label2
+            config.textProperties.font = InkBotFont.preferred(.callout)
+            config.textProperties.color = InkBotPalette.label2
             config.directionalLayoutMargins = stateMargins(for: config)
             return config
         }
-        var config = words.isEmpty ? UIContentUnavailableConfiguration.empty().hqScaled() : UIContentUnavailableConfiguration.search().hqScaled()
+        var config = words.isEmpty ? UIContentUnavailableConfiguration.empty().inkBotScaled() : UIContentUnavailableConfiguration.search().inkBotScaled()
         if words.isEmpty { config.image = UIImage(systemName: "photo.on.rectangle") }
         config.text = text.title
         config.secondaryText = text.description
@@ -1737,7 +1737,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         let visible = collectionView.bounds.height - collectionView.adjustedContentInset.top - collectionView.adjustedContentInset.bottom
         // The segments' row over it: where the list last laid the state out, else about its height.
         let laid = dataSource?.indexPath(for: .state).flatMap { collectionView.layoutAttributesForItem(at: $0)?.frame.minY }
-        let above = laid.map { max(0, $0) } ?? HQFont.scaled(52)
+        let above = laid.map { max(0, $0) } ?? InkBotFont.scaled(52)
         let parts = MacEmptyTitle.parts(config, width: collectionView.bounds.width - margins.leading - margins.trailing)
         margins.top = max(40, visible / 2 - MacInset.emptyLift - above - parts.above - parts.title / 2)
         let whole = parts.above + parts.title + parts.below
@@ -1807,9 +1807,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         if Theme.isDesktop {
             return NSAttributedString(string: DesktopLayout.labelText("\(name) · \(count)"), attributes: DesktopLayout.labelAttributes())
         }
-        let head = NSMutableAttributedString(string: name, attributes: [.font: MacType.sectionHeader, .foregroundColor: HQPalette.label2])
-        head.append(NSAttributedString(string: " \(count)", attributes: [.font: HQFont.preferred(.subheadline),
-                                                                         .foregroundColor: HQPalette.headCount()]))
+        let head = NSMutableAttributedString(string: name, attributes: [.font: MacType.sectionHeader, .foregroundColor: InkBotPalette.label2])
+        head.append(NSAttributedString(string: " \(count)", attributes: [.font: InkBotFont.preferred(.subheadline),
+                                                                         .foregroundColor: InkBotPalette.headCount()]))
         return head
     }
 
@@ -1881,10 +1881,10 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     /// [Mac AAA 2026-11-16] The Mac's Unavailable head, as Sessions' folding captions: "Unavailable ⌄" open,
     /// "Unavailable › 1" folded (the caret in the third grey, the count after it).
     static func unavailableHead(count: Int, open: Bool) -> NSAttributedString {
-        let head = NSMutableAttributedString(string: String(localized: "Unavailable"), attributes: [.font: MacType.sectionHeader, .foregroundColor: HQPalette.label2])
-        let caretFont = HQFont.preferred(.caption1).pagesWeight(.semibold)
+        let head = NSMutableAttributedString(string: String(localized: "Unavailable"), attributes: [.font: MacType.sectionHeader, .foregroundColor: InkBotPalette.label2])
+        let caretFont = InkBotFont.preferred(.caption1).pagesWeight(.semibold)
         if let caret = UIImage(systemName: open ? "chevron.down" : "chevron.right",
-                               withConfiguration: UIImage.SymbolConfiguration(font: caretFont))?.withTintColor(HQPalette.label3, renderingMode: .alwaysOriginal) {
+                               withConfiguration: UIImage.SymbolConfiguration(font: caretFont))?.withTintColor(InkBotPalette.label3, renderingMode: .alwaysOriginal) {
             let attachment = NSTextAttachment(image: caret)
             // On the words' middle, as the caret sits beside "Recent".
             let lift = (MacType.sectionHeader.capHeight - caret.size.height) / 2
@@ -1893,7 +1893,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             head.append(NSAttributedString(attachment: attachment))
         }
         if !open {
-            head.append(NSAttributedString(string: "  \(count)", attributes: [.font: HQFont.preferred(.subheadline), .foregroundColor: HQPalette.headCount(phone: HQPalette.label3)]))
+            head.append(NSAttributedString(string: "  \(count)", attributes: [.font: InkBotFont.preferred(.subheadline), .foregroundColor: InkBotPalette.headCount(phone: InkBotPalette.label3)]))
         }
         return head
     }
@@ -2025,7 +2025,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         UIAction(title: link ? String(localized: "Copy Link") : String(localized: "Copy Path"), image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
             UIPasteboard.general.string = value
             PagesHaptics.success()
-            if let self { HQToast.copied(in: self) }
+            if let self { InkBotToast.copied(in: self) }
         }
     }
 
@@ -2349,21 +2349,21 @@ struct ArtifactThumbnailView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let thumbnailShape = RoundedRectangle(cornerRadius: rounded ? HQShape.radius(10, .card) : 0, style: .continuous)
+            let thumbnailShape = RoundedRectangle(cornerRadius: rounded ? InkBotShape.radius(10, .card) : 0, style: .continuous)
             ZStack {
-                Rectangle().fill(Color.hqFill3)
+                Rectangle().fill(Color.inkBotFill3)
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill().frame(width: geo.size.width, height: geo.size.height).clipped()
                 } else if failed {
-                    Image(systemName: hosted ? "globe" : "photo.badge.exclamationmark").font(Font.hq(.title2)).foregroundStyle(Color.hqLabel3)
+                    Image(systemName: hosted ? "globe" : "photo.badge.exclamationmark").font(Font.inkBot(.title2)).foregroundStyle(Color.inkBotLabel3)
                 }
             }
             .clipShape(thumbnailShape)   // Mac polish #118: the look's 4 pt
-            .hqPointerFill(thumbnailShape)
+            .inkBotPointerFill(thumbnailShape)
             .overlay(alignment: .topTrailing) {
                 if pinned {
-                    Image(systemName: "pin.fill").hqSymbolFont(10, weight: .semibold, cap: 14).foregroundStyle(.white)
-                        .frame(width: dp(20), height: dp(20)).background(Circle().fill(Color.hqOrange)).padding(dp(6))
+                    Image(systemName: "pin.fill").inkBotSymbolFont(10, weight: .semibold, cap: 14).foregroundStyle(.white)
+                        .frame(width: dp(20), height: dp(20)).background(Circle().fill(Color.inkBotOrange)).padding(dp(6))
                         .accessibilityHidden(true)
                 }
             }
@@ -2413,10 +2413,10 @@ struct ArtifactRowView: View {
         let large = typeSize.isAccessibilitySize
         HStack(spacing: dp(12)) {
             ZStack {
-                RoundedRectangle(cornerRadius: HQShape.radius(10, .card), style: .continuous).fill(Color.hqFill3)   // Mac polish #118
+                RoundedRectangle(cornerRadius: InkBotShape.radius(10, .card), style: .continuous).fill(Color.inkBotFill3)   // Mac polish #118
                 if busy { ProgressView() }
                 else { Image(systemName: missing && record.kind == .image ? "photo.badge.exclamationmark" : Self.glyph(record))
-                    .hqSymbolFont(Density.compact ? 16 : 17, cap: 28).foregroundStyle(missing ? Color.hqLabel3 : Color.hqTint) }
+                    .inkBotSymbolFont(Density.compact ? 16 : 17, cap: 28).foregroundStyle(missing ? Color.inkBotLabel3 : Color.inkBotTint) }
             }
             // [ui-sizing 2026-11-09] A 36 pt icon (30 in Compact) × UI Scale, as Tasks' and Jobs' rows: the 44 pt icon and
             // ⋯ made a one-line name's row 64 pt.
@@ -2424,13 +2424,13 @@ struct ArtifactRowView: View {
             VStack(alignment: .leading, spacing: dp(2)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                     Text(record.label.isEmpty ? record.value : record.label)
-                        .font(Font.hq(DeviceWord.isMac ? .callout : .body))   // [type] Mac: every list's row title
-                        .foregroundStyle(missing ? Color.hqLabel2 : Color.hqLabel)
+                        .font(Font.inkBot(DeviceWord.isMac ? .callout : .body))   // [type] Mac: every list's row title
+                        .foregroundStyle(missing ? Color.inkBotLabel2 : Color.inkBotLabel)
                         .lineLimit(large ? 3 : (record.repeatBadge == nil || card || edged ? 1 : 2))   // [morepages] the name wraps before the badge squeezes it
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if edged, let when = edge?.when, !when.isEmpty {
-                        Text(when).font(Font.hq(.footnote)).monospacedDigit().foregroundStyle(Color.hqLabel2).lineLimit(1).fixedSize()
+                        Text(when).font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel2).lineLimit(1).fixedSize()
                     }
                     if card, let badge = record.repeatBadge { badgeText(badge) }
                 }
@@ -2455,7 +2455,7 @@ struct ArtifactRowView: View {
             // Mac polish #117: the pin after the count, beside ⋯, so the pins stand in one column whether a row has a
             // count or not.
             if pinned {
-                Image(systemName: "pin.fill").hqSymbolFont(12, cap: 18).foregroundStyle(Color.hqOrange)
+                Image(systemName: "pin.fill").inkBotSymbolFont(12, cap: 18).foregroundStyle(Color.inkBotOrange)
                     .accessibilityLabel("Pinned").accessibilityIdentifier("artifact-pinned")
             }
             if !edged {
@@ -2473,15 +2473,15 @@ struct ArtifactRowView: View {
 
     private func secondLine(_ words: String, large: Bool) -> some View {
         Text(words)
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color.inkBotLabel2)
             .lineLimit(large ? 3 : 1)
     }
 
     private func badgeText(_ badge: String) -> some View {
         Text(badge)
-            .font(Font.hq(.footnote).monospacedDigit())
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.footnote).monospacedDigit())
+            .foregroundStyle(Color.inkBotLabel2)
             .fixedSize()
             .accessibilityLabel(record.repeatSpoken ?? badge)
             .accessibilityIdentifier("artifact-repeats")
@@ -2560,7 +2560,7 @@ final class ArtifactFilterBar: UIView {
         }
         let rows = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? [[0, 1], [2, 3]] : [[0, 1, 2, 3]]
         controls = rows.enumerated().map { number, indices in
-            let control = HQSegmentedControl(items: indices.map { Self.titles[$0] })
+            let control = InkBotSegmentedControl(items: indices.map { Self.titles[$0] })
             control.autoWidths = false
             // [mac] Stress test 2026-10-28 #68: segments sized by content drew the selected thumb narrower than its
             // segment on the Mac's control. The Mac never runs out of room for four short words: equal segments.
@@ -2569,7 +2569,7 @@ final class ArtifactFilterBar: UIView {
             // than that "Images" no longer fits its half of the row and was cut off (stress round 1, AX5).
             let category = traitCollection.preferredContentSizeCategory
             let capped = UITraitCollection(preferredContentSizeCategory: category > .accessibilityLarge ? .accessibilityLarge : category)
-            let font = HQFont.preferred(.subheadline, compatibleWith: capped)
+            let font = InkBotFont.preferred(.subheadline, compatibleWith: capped)
             control.maximumContentSizeCategory = .accessibilityLarge
             // The control keeps its 32 pt height whatever the font: taller text needs a taller control.
             control.heightAnchor.constraint(greaterThanOrEqualToConstant: ceil(font.lineHeight) + MacIdiom.pt(14)).isActive = true
@@ -2616,7 +2616,7 @@ private struct ArtifactFilterStrip: View {
 
 #if DEBUG
 extension ArtifactsViewController {
-    /// [mac-audit] `-HQDebugMacShotsFiles` (MacShots): the menus the first rows open, and what each would hand a
+    /// [mac-audit] `-InkBotDebugMacShotsFiles` (MacShots): the menus the first rows open, and what each would hand a
     /// drop out of the app, as (label, menu, provider).
     func debugMenus() -> [(String, UIMenu, NSItemProvider?)] {
         var out: [(String, UIMenu, NSItemProvider?)] = []
@@ -2634,7 +2634,7 @@ extension ArtifactsViewController {
         return out
     }
 
-    /// [mac-tools] `-HQDebugMacShotsGrids` (MacShots): opens the file or link named `label`, as a click on its card.
+    /// [mac-tools] `-InkBotDebugMacShotsGrids` (MacShots): opens the file or link named `label`, as a click on its card.
     func debugOpen(_ label: String) {
         guard let record = records.values.first(where: { $0.label == label }), let path = dataSource.indexPath(for: .row(record.id)) else {
             print("grids tour: no card \(label)"); return
@@ -2706,10 +2706,10 @@ private struct InkBotDocumentIcon: View {
                 switch type.mark {
                 case .text(let label):
                     Text(verbatim: label)
-                        .font(Font.hqSystem(size: height * (label.count > 2 ? 0.205 : 0.30), weight: .bold, design: .rounded))
+                        .font(Font.inkBotSystem(size: height * (label.count > 2 ? 0.205 : 0.30), weight: .bold, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.7)
                 case .symbol(let name):
-                    Image(systemName: name).font(Font.hqSystem(size: height * 0.30, weight: .bold))
+                    Image(systemName: name).font(Font.inkBotSystem(size: height * 0.30, weight: .bold))
                 }
             }
             .foregroundStyle(.white)
@@ -2766,25 +2766,25 @@ private struct InkBotLibraryItem: View {
 
     private var listSymbol: (name: String, tint: Color) {
         switch record.kind {
-        case .image: return ("photo", .hqTintText)
-        case .link: return ("link", .hqTintText)
+        case .image: return ("photo", .inkBotTintText)
+        case .link: return ("link", .inkBotTintText)
         case .file:
             switch ArtifactFiles.fileExtension(record.value) {
-            case "xls", "xlsx", "xlsm", "ods", "numbers", "csv", "tsv": return ("tablecells", .hqGreen)
-            case "pdf": return ("doc.richtext", .hqRed)
-            case "ppt", "pptx", "pptm", "odp", "key": return ("rectangle.on.rectangle", .hqOrange)
-            case "zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar": return ("doc.zipper", .hqLabel2)
-            case "mp3", "wav", "ogg", "opus", "m4a", "flac", "m2a": return ("music.note", .hqTintText)
-            case "mp4", "mov", "avi", "mkv", "webm", "3gp": return ("film", .hqTintText)
-            default: return ("doc", .hqTintText)
+            case "xls", "xlsx", "xlsm", "ods", "numbers", "csv", "tsv": return ("tablecells", .inkBotGreen)
+            case "pdf": return ("doc.richtext", .inkBotRed)
+            case "ppt", "pptx", "pptm", "odp", "key": return ("rectangle.on.rectangle", .inkBotOrange)
+            case "zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar": return ("doc.zipper", .inkBotLabel2)
+            case "mp3", "wav", "ogg", "opus", "m4a", "flac", "m2a": return ("music.note", .inkBotTintText)
+            case "mp4", "mov", "avi", "mkv", "webm", "3gp": return ("film", .inkBotTintText)
+            default: return ("doc", .inkBotTintText)
             }
         }
     }
 
     private var preview: some View {
-        let shape = RoundedRectangle(cornerRadius: HQRadius.control, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: InkBotRadius.control, style: .continuous)
         return ZStack {
-            shape.fill(grid || image != nil ? Color.hqFill3 : Color.clear)
+            shape.fill(grid || image != nil ? Color.inkBotFill3 : Color.clear)
             if let image {
                 GeometryReader { proxy in
                     Image(uiImage: image).resizable().scaledToFill()
@@ -2792,7 +2792,7 @@ private struct InkBotLibraryItem: View {
                         .clipped()
                 }
             } else if grid, let snippet, !snippet.isEmpty {
-                Text(verbatim: snippet).font(Font.hq(.caption)).lineLimit(5).foregroundColor(.hqLabel2)
+                Text(verbatim: snippet).font(Font.inkBot(.caption)).lineLimit(5).foregroundColor(.inkBotLabel2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(10)
             } else if !busy {
                 if record.kind == .file && listSymbol.name != "music.note" && listSymbol.name != "film" {
@@ -2800,7 +2800,7 @@ private struct InkBotLibraryItem: View {
                 } else {
                     let symbol = listSymbol
                     Image(systemName: symbol.name == "music.note" ? "waveform" : symbol.name)
-                        .font(Font.hqSystem(size: grid ? 34 : 18, weight: .medium))
+                        .font(Font.inkBotSystem(size: grid ? 34 : 18, weight: .medium))
                         .foregroundStyle(symbol.tint)
                 }
             }
@@ -2808,19 +2808,19 @@ private struct InkBotLibraryItem: View {
         }
         .clipShape(shape)
         .overlay {
-            if !grid { shape.strokeBorder(Color.hqStroke, lineWidth: 1) }
+            if !grid { shape.strokeBorder(Color.inkBotStroke, lineWidth: 1) }
         }
         .overlay(alignment: .bottomTrailing) {
             if failed && !busy {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(Font.hqSystem(size: grid ? 13 : 10, weight: .semibold))
-                    .foregroundStyle(.orange).padding(HQSpace.s4).background(.regularMaterial, in: Circle())
+                    .font(Font.inkBotSystem(size: grid ? 13 : 10, weight: .semibold))
+                    .foregroundStyle(.orange).padding(InkBotSpace.s4).background(.regularMaterial, in: Circle())
                     .padding(grid ? 6 : 0)
             }
         }
         .overlay(alignment: .topTrailing) {
             if pinned {
-                Image(systemName: "pin.fill").font(Font.hqSystem(size: grid ? 11 : 9, weight: .semibold))
+                Image(systemName: "pin.fill").font(Font.inkBotSystem(size: grid ? 11 : 9, weight: .semibold))
                     .padding(grid ? 5 : 3).background(.regularMaterial, in: Circle())
                     .padding(grid ? 6 : 2)
             }
@@ -2831,11 +2831,11 @@ private struct InkBotLibraryItem: View {
     private var labels: some View {
         VStack(alignment: .leading, spacing: InkBotSpacing.titleGap) {
             Text(record.label)
-                .font(grid ? Font.hq(.subheadline, weight: .semibold) : Font.hq(.body, weight: .medium))
-                .foregroundStyle(Color.hqLabel)
+                .font(grid ? Font.inkBot(.subheadline, weight: .semibold) : Font.inkBot(.body, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(grid || typeSize.isAccessibilitySize ? 2 : 1).truncationMode(.middle)
-            Text(caption).font(grid ? Font.hq(.caption) : Font.hq(.footnote))
-                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1).foregroundStyle(Color.hqLabel2)
+            Text(caption).font(grid ? Font.inkBot(.caption) : Font.inkBot(.footnote))
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1).foregroundStyle(Color.inkBotLabel2)
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
@@ -2855,7 +2855,7 @@ private struct InkBotLibraryItem: View {
                     preview.frame(width: InkBotSpacing.iconSlot, height: InkBotSpacing.iconSlot)
                     labels
                 }
-                .padding(.vertical, HQSpace.s8)
+                .padding(.vertical, InkBotSpace.s8)
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: InkBotSpacing.rowHeight)
             }
         }
@@ -2926,7 +2926,7 @@ private struct InkBotFileRequest: View {
                     Text("Review the file references in chat before sending. The agent needs access to the original files.")
                 }
             }
-            .hqGroupedPage()
+            .inkBotGroupedPage()
             .navigationTitle("Continue with Agent").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

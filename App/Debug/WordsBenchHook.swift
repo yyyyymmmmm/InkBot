@@ -1,4 +1,4 @@
-// DEBUG-only: `-HQDebugWordsBench <speed> -HQDebugWordsBenchURL http://127.0.0.1:<port>` plays recordings through More
+// DEBUG-only: `-InkBotDebugWordsBench <speed> -InkBotDebugWordsBenchURL http://127.0.0.1:<port>` plays recordings through More
 // Accurate Words (the real model, as a memo would be heard: fed as it "arrives", `speed` times faster than life). The
 // Mac app is sandboxed, so the recordings come from a stand-in server on this machine (scripts/fixtures/words-bench.py):
 // GET /list.txt names the 16 kHz mono WAVs, GET /<name> gives one, POST /status and POST /out.json take the progress
@@ -11,8 +11,8 @@ import Foundation
 
 @MainActor enum WordsBenchHook {
     static func applyBeforeLaunch() {
-        let speed = UserDefaults.standard.double(forKey: "HQDebugWordsBench")
-        guard speed > 0, let base = UserDefaults.standard.string(forKey: "HQDebugWordsBenchURL").flatMap(URL.init(string:)) else { return }
+        let speed = UserDefaults.standard.double(forKey: "InkBotDebugWordsBench")
+        guard speed > 0, let base = UserDefaults.standard.string(forKey: "InkBotDebugWordsBenchURL").flatMap(URL.init(string:)) else { return }
         Task { await run(speed: speed, base: base) }
     }
 

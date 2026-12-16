@@ -110,7 +110,7 @@ nonisolated enum FieldHistory {
     }
 
     #if DEBUG
-    /// `-HQDebugFieldFixture week`: seven made-up days and three reports, so the page's sections can be seen on a
+    /// `-InkBotDebugFieldFixture week`: seven made-up days and three reports, so the page's sections can be seen on a
     /// simulator (MetricKit delivers nothing there).
     static func seedFixture(build: String, now: Date = Date()) {
         for back in (0..<7).reversed() {
@@ -123,7 +123,7 @@ nonisolated enum FieldHistory {
             if back == 2 { values["exits.background.memoryLimit"] = 1 }
             record(values, day: day(date), build: build, at: date)
         }
-        let frames = (0..<4).map { "    \($0) HermesHQNative +0x\(String(0x1a2b0 + $0 * 0x40, radix: 16))" }.joined(separator: "\n")
+        let frames = (0..<4).map { "    \($0) InkBot +0x\(String(0x1a2b0 + $0 * 0x40, radix: 16))" }.joined(separator: "\n")
         CrashLog.replace([
             CrashLog.Entry(kind: "Crash", at: now.addingTimeInterval(-90_000), text: "Crash\n  build: \(build)\n  exception type: 1\n  signal: 11\n  Thread:\n\(frames)"),
             CrashLog.Entry(kind: "Hang", at: now.addingTimeInterval(-50_000), text: "Hang\n  build: \(build)\n  hang: 2.4 sec\n  Thread:\n\(frames)"),

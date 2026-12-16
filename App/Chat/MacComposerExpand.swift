@@ -175,7 +175,7 @@ final class MacComposerExpandButton: UIControl {
         tooltip.defaultToolTip = "\(label) (⌃⌘E)"
         #endif
         guard let image = UIImage(systemName: symbol, withConfiguration: Self.symbolConfig) else { return }
-        if animated && changed && !HQMotion.reduced {
+        if animated && changed && !InkBotMotion.reduced {
             iconView.setSymbolImage(image, contentTransition: .replace)
         } else {
             iconView.image = image
@@ -251,8 +251,8 @@ final class MacComposerResizeGrip: UIView {
     private func updatePill(animated: Bool) {
         let target: CGFloat = dragging ? 0.65 : hovering ? 0.5 : showsRestingPill ? 0.28 : 0
         guard abs(pill.alpha - target) > 0.01 else { return }
-        if animated && !HQMotion.reduced {
-            UIView.animate(withDuration: HQMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: opacity only
+        if animated && !InkBotMotion.reduced {
+            UIView.animate(withDuration: InkBotMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: opacity only
                 self.pill.alpha = target
             }
         } else {

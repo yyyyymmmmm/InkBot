@@ -9,9 +9,9 @@ enum QuickTileLook {
     /// The colours a tile can take, in the setup form's order. Accent, red, orange and green are the theme's own.
     static func color(_ color: QuickTileColor) -> UIColor {
         switch color {
-        case .accent: HQPalette.tint
-        case .red: HQPalette.red
-        case .orange: HQPalette.orange
+        case .accent: InkBotPalette.tint
+        case .red: InkBotPalette.red
+        case .orange: InkBotPalette.orange
         case .yellow: .systemYellow
         case .green: .systemGreen
         case .teal: .systemTeal
@@ -83,7 +83,7 @@ struct QuickTileFace: View {
     var feedback: FavoritesLiveModel.ActionFeedback? = nil
 
     var body: some View {
-        let side = HQFont.scaled(short ? 28 : 34)
+        let side = InkBotFont.scaled(short ? 28 : 34)
         Group {
             if short {
                 HStack(alignment: .center, spacing: dp(10)) {
@@ -138,8 +138,8 @@ struct QuickTileFace: View {
             ProgressView().controlSize(.small)
         } else if let feedback {
             Image(systemName: feedback.ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(feedback.ok ? Color.hqGreen : Color.hqRed)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(feedback.ok ? Color.inkBotGreen : Color.inkBotRed)
                 .accessibilityHidden(true)
         } else if let badge {
             TileBadgePill(badge: badge)
@@ -164,13 +164,13 @@ struct QuickTileFace: View {
     private func lines(name: String, subtitle: String, limit: Int = 2) -> some View {
         VStack(alignment: .leading, spacing: dp(2)) {
             Text(name)
-                .font(Font.hq(.headline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.headline))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(limit)
                 .multilineTextAlignment(.leading)
             Text(subtitle)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(feedback.map { $0.ok ? Color.hqGreen : Color.hqRed } ?? Color.hqLabel2)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(feedback.map { $0.ok ? Color.inkBotGreen : Color.inkBotRed } ?? Color.inkBotLabel2)
                 .lineLimit(limit <= 2 ? 1 : nil)
         }
     }

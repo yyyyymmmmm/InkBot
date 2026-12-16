@@ -44,8 +44,8 @@ extension AppModel {
     func registerTerminal() {
         TerminalHooks.model = self
         #if DEBUG
-        // UI tests (`-HQDebugResetTerminal YES`): the first-time question again, a new shell, the default text size.
-        if UserDefaults.standard.bool(forKey: "HQDebugResetTerminal") {
+        // UI tests (`-InkBotDebugResetTerminal YES`): the first-time question again, a new shell, the default text size.
+        if UserDefaults.standard.bool(forKey: "InkBotDebugResetTerminal") {
             for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("hq.terminal.") {
                 UserDefaults.standard.removeObject(forKey: key)
             }
@@ -68,11 +68,11 @@ private struct TerminalInfoRow: View {
                 // An icon, a title and a line under it, as the Screen and Watch Browser rows.
                 Label {
                     VStack(alignment: .leading, spacing: dp(2)) {
-                        Text("Terminal").foregroundStyle(Color.hqLabel)
-                        Text("Type commands on its computer").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text("Terminal").foregroundStyle(Color.inkBotLabel)
+                        Text("Type commands on its computer").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 } icon: {
-                    Image(systemName: "apple.terminal").foregroundStyle(Color.hqLabel)
+                    Image(systemName: "apple.terminal").foregroundStyle(Color.inkBotLabel)
                 }
                 Spacer(minLength: 8)
                 SettingsChevron()

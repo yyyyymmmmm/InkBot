@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private func key(_ name: String, set: Bool, provider: String? = nil, primary: Bool = false, password: Bool = true) -> EnvVarInfo {
     EnvVarInfo(key: name, category: "provider", isPassword: password, isSet: set, provider: provider, providerPrimary: primary)
@@ -412,7 +412,7 @@ nonisolated private func account(_ id: String, _ name: String, connected: Bool, 
         await round(phoneSync); await round(macSync)
         #expect(mac.prefs.providerName("anthropic") == "Work Claude")
         #expect(mac.prefs.isHidden(provider: "anthropic", model: "claude-sonnet-5"))
-        #expect(server.value("hermes-hq-sync.providers") != nil, "kept on the gateway")
+        #expect(server.value("inkbot-sync.providers") != nil, "kept on the gateway")
         mac.update { $0.setHidden(false, provider: "anthropic", model: "claude-sonnet-5") }
         await round(macSync); await round(phoneSync)
         #expect(!phone.prefs.isHidden(provider: "anthropic", model: "claude-sonnet-5"), "shown again on the Mac, shown on the phone")

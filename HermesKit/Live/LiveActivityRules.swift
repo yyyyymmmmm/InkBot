@@ -95,7 +95,7 @@ nonisolated struct LiveActivityPlanner: Sendable {
         content.isOver ? nil : now.addingTimeInterval(staleAfter)
     }
 
-    /// `defaultTurnThreshold`; a UI test shortens it (`-HQDebugLiveThreshold`, Debug builds only).
+    /// `defaultTurnThreshold`; a UI test shortens it (`-InkBotDebugLiveThreshold`, Debug builds only).
     var turnThreshold = LiveActivityPlanner.defaultTurnThreshold
     /// Settings › Notifications › Show Progress on Lock Screen (on unless turned off).
     private(set) var enabled = true

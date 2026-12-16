@@ -21,7 +21,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     }
 
     /// Stops the app and lets its exit settle before anything launches it again. On this shared Mac the harness
-    /// reported the test's own stop as "Critical process HermesHQNative crashed in (null)" when the next launch began
+    /// reported the test's own stop as "Critical process InkBot crashed in (null)" when the next launch began
     /// within a second of it (stress round 1, repair run 1: the simulator's log shows that exit as SIGTERM from the
     /// test's terminate, and no crash log was written). No assertion depends on this.
     @MainActor func stop(_ app: XCUIApplication) { Self.stopNow(app) }
@@ -36,7 +36,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     // MARK: - A1–A3, B2, B4, B8, C1, D1–D3: the Theme page
 
     @MainActor func testL1_SkinsLookContrastScaleAndRelaunch() throws {
-        let app = launchSignedIn(["-HQDebugOpenTheme", "YES"])
+        let app = launchSignedIn(["-InkBotDebugOpenTheme", "YES"])
         let look = app.switches["theme.desktopLook"]
         XCTAssertTrue(themeOpens(app), "the Theme page opens")
         showLook(app)
@@ -105,7 +105,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
         // Relaunch: everything is on the first frame and still stored (A2, B6, C5, D3).
         stop(app)
         let again = XCUIApplication()
-        again.launchArguments = ["-HQDebugOpenTheme", "YES"]
+        again.launchArguments = ["-InkBotDebugOpenTheme", "YES"]
         again.launch()
         XCTAssertTrue(themeOpens(again, timeout: 20), "the Theme page opens, on Themes")
         showLook(again)
@@ -182,7 +182,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     // MARK: - B4: the Nous hand-off
 
     @MainActor func testL2_IOSSystemHandsOverToNousAndBack() throws {
-        let app = launchSignedIn(["-HQDebugSkin", "ios", "-HQDebugOpenTheme", "YES"])
+        let app = launchSignedIn(["-InkBotDebugSkin", "ios", "-InkBotDebugOpenTheme", "YES"])
         XCTAssertTrue(themeOpens(app), "the Theme page opens")
         XCTAssertTrue(card(app, "ios").isSelected, "iOS System is selected")
         shot(app, "theme-ios-system")
@@ -205,7 +205,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     }
 
     @MainActor func testL3_ThemeChoicesStayLocal() throws {
-        let app = launchSignedIn(["-HQDebugOpenTheme", "YES"])
+        let app = launchSignedIn(["-InkBotDebugOpenTheme", "YES"])
         XCTAssertTrue(themeOpens(app), "the Theme page opens")
         for _ in 0..<8 {
             XCTAssertFalse(app.buttons["theme.desktop.copyLink"].exists)
@@ -221,7 +221,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     // MARK: - Stress 1: toggling many times
 
     @MainActor func testL5_ToggleTheLookFortyTimes() throws {
-        let app = launchSignedIn(["-HQDebugSkin", "catppuccin", "-HQDebugOpenTheme", "YES"])
+        let app = launchSignedIn(["-InkBotDebugSkin", "catppuccin", "-InkBotDebugOpenTheme", "YES"])
         XCTAssertTrue(themeOpens(app), "the Theme page opens")
         for _ in 0..<40 { flip(app, "theme.desktopLook") }
         XCTAssertEqual(app.switches["theme.desktopLook"].value as? String, "0", "an even number of flips ends off")
@@ -238,7 +238,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
 
     @MainActor func testL7_ChatInTheLookAtEveryScale() throws {
         for percent in ["100", "150"] {
-            let app = launchSignedIn(["-HQDebugSkin", "midnight", "-HQDebugDesktopLook", "YES", "-HQDebugUIScale", percent])
+            let app = launchSignedIn(["-InkBotDebugSkin", "midnight", "-InkBotDebugDesktopLook", "YES", "-InkBotDebugUIScale", percent])
             XCTAssertTrue(app.otherElements["desktop-tab-bar"].waitForExistence(timeout: 20), "the look is on")
             shot(app, "look-bots-\(percent)")
             app.cells["bot-row-ivy"].tap()
@@ -257,7 +257,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     @MainActor func testL10_DesktopLayoutOnAndOff() throws {
         var heights: [Bool: CGFloat] = [:]
         for on in [true, false] {
-            let app = launchSignedIn(["-HQDebugSkin", "midnight", "-HQDebugDesktopLook", on ? "YES" : "NO"])
+            let app = launchSignedIn(["-InkBotDebugSkin", "midnight", "-InkBotDebugDesktopLook", on ? "YES" : "NO"])
             let row = app.cells["bot-row-ivy"]
             XCTAssertTrue(row.waitForExistence(timeout: 20), "the Bots list shows")
             heights[on] = row.frame.height
@@ -282,7 +282,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     // MARK: - desktoplook3: no glass in the look; Back is a flat stand-in that keeps tap, swipe and the history menu
 
     @MainActor func testL11_FlatBackKeepsTapSwipeAndHistory() throws {
-        let app = launchSignedIn(["-HQDebugSkin", "midnight", "-HQDebugDesktopLook", "YES"])
+        let app = launchSignedIn(["-InkBotDebugSkin", "midnight", "-InkBotDebugDesktopLook", "YES"])
         let row = app.cells["bot-row-ivy"]
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the Bots list shows")
         let composer = app.textViews["composer.text"]
@@ -316,7 +316,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     // MARK: - Owner 2026-10-20: the docked bar never stays drawn over a chat's composer
 
     @MainActor func testL12_BarNeverCoversTheComposer() throws {
-        let app = launchSignedIn(["-HQDebugSkin", "midnight", "-HQDebugDesktopLook", "YES"])
+        let app = launchSignedIn(["-InkBotDebugSkin", "midnight", "-InkBotDebugDesktopLook", "YES"])
         let row = app.cells["bot-row-ivy"]
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the Bots list shows")
         let composer = app.textViews["composer.text"]
@@ -345,7 +345,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     /// 16 pt gutter (the box is drawn 4 pt outside the row's 20 pt sides); over the keys it keeps its 11 pt.
     @MainActor func testL13_ComposerBoxMeetsTheMessageColumn() throws {
         // [desktop-composer] The box is Text Box › Desktop now; the look starts with the glass bar.
-        let app = launchSignedIn(["-HQDebugSkin", "midnight", "-HQDebugDesktopLook", "YES", "-HQDebugDesktopComposer", "box",
+        let app = launchSignedIn(["-InkBotDebugSkin", "midnight", "-InkBotDebugDesktopLook", "YES", "-InkBotDebugDesktopComposer", "box",
                                   "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXL"])
         let row = app.cells["bot-row-ivy"]
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the Bots list shows")
@@ -364,7 +364,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     /// their own under Appearance (they were Theme's tabs). [appearance-groups] In the Desktop Look too, where Chat
     /// Bubbles holds that look's Corners; the iOS look's choice is still there when the look goes off again.
     @MainActor func testL14_BubbleCornersSaveOnReleaseAndStayOutOfTheLook() throws {
-        let app = launchSignedIn(["-HQDebugOpenTheme", "YES", "-HQDebugThemeBubbles", "YES"])
+        let app = launchSignedIn(["-InkBotDebugOpenTheme", "YES", "-InkBotDebugThemeBubbles", "YES"])
         XCTAssertTrue(themeOpens(app), "Chat Bubbles opens")
         let slider = app.sliders["theme.bubbleCorners"]
         reveal(app, slider)
@@ -376,7 +376,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
 
         stop(app)
         let again = XCUIApplication()
-        again.launchArguments = ["-HQDebugOpenTheme", "YES", "-HQDebugThemeBubbles", "YES"]
+        again.launchArguments = ["-InkBotDebugOpenTheme", "YES", "-InkBotDebugThemeBubbles", "YES"]
         again.launch()
         let kept = again.sliders["theme.bubbleCorners"]
         XCTAssertTrue(kept.waitForExistence(timeout: 20))
@@ -386,7 +386,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
         // (they were on Theme); Backgrounds says the look keeps its plain pages.
         stop(again)
         let look = XCUIApplication()
-        look.launchArguments = ["-HQDebugDesktopLook", "YES", "-HQDebugOpenSettings", "YES"]
+        look.launchArguments = ["-InkBotDebugDesktopLook", "YES", "-InkBotDebugOpenSettings", "YES"]
         look.launch()
         showAppearance(look)
         let lookBubbles = look.buttons["settings.chat-bubbles-row"]
@@ -402,7 +402,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
         // The iOS look again: both rows, each opening its own page; the corners kept while the look was on.
         stop(look)
         let back = XCUIApplication()
-        back.launchArguments = ["-HQDebugDesktopLook", "NO", "-HQDebugOpenSettings", "YES"]
+        back.launchArguments = ["-InkBotDebugDesktopLook", "NO", "-InkBotDebugOpenSettings", "YES"]
         back.launch()
         showAppearance(back)
         let bubblesRow = back.buttons["settings.chat-bubbles-row"]
@@ -513,7 +513,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     }
 
     static let notHermesWords = "Something answered, but it wasn’t Hermes. Check the address of the computer running Hermes in Settings › Gateway, then try again."
-    static let lookNote = "Draws HQ like the Hermes desktop app: your theme’s own colors on every screen, square corners and solid bars instead of glass. Set on this iPhone only."
+    static let lookNote = "Draws InkBot like the Hermes desktop app: your theme’s own colors on every screen, square corners and solid bars instead of glass. Set on this iPhone only."
     static let contrastNote = "Sets your messages, boxes, lines and secondary text further apart from the page, in your theme’s own colors. For themes that look flat."
     static let scaleNote = "Makes text, faces and rows larger or smaller, in both looks, on top of the text size set in iOS Settings. Set on this iPhone only."   // DeviceWord.onlyHere on the iPhone
 
@@ -616,7 +616,7 @@ final class DesktopLookEndToEndTests: XCTestCase {
     @MainActor func launchSignedIn(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         let dark = ProcessInfo.processInfo.environment["HQN_SHOTS_DARK"] == "1"
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugNoDrag", "YES"] + (dark ? ["-hqn.appearance", "dark"] : []) + arguments
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugNoDrag", "YES"] + (dark ? ["-hqn.appearance", "dark"] : []) + arguments
         app.launch()
         signIn(app)
         return app

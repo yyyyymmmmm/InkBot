@@ -1,10 +1,10 @@
 import Foundation
 
 // [openclaw-chat] Where a message came from and which message a reply answers (owner, 2026-12-08). The OpenClaw web
-// chat prints "Replying to" on every reply and names every message's sender; HQ carries both only when they help:
+// chat prints "Replying to" on every reply and names every message's sender; InkBot carries both only when they help:
 //
 // - The source line ("Ivy · via Telegram") stands under a message that came in from another channel. A message typed
-//   in this app (or the gateway's own web chat, which HQ can't tell from itself) gets no line.
+//   in this app (or the gateway's own web chat, which InkBot can't tell from itself) gets no line.
 // - "Replying to" stands over a reply only when the message it answers is not the one right above it.
 //
 // Only an OpenClaw gateway's history sets these fields (`OpenClawTranslation.historyPage`), so a Hermes gateway's chat
@@ -43,12 +43,12 @@ nonisolated enum MessageThreading {
     /// Sources that are this app, the gateway's own web chat, or the gateway talking to itself: no line.
     private static let ownSources: Set<String> = [
         "", "webchat", "web", "webchat-ui", "control-ui", "openclaw-control-ui", "ui", "app", "ios", "macos", "internal",
-        "system", "hq", "hermes-hq", "gateway", "api", "rpc", "heartbeat", "cron", "unknown", "none",
+        "system", "inkbot", "inkbot-bridge", "gateway", "api", "rpc", "heartbeat", "cron", "unknown", "none",
     ]
 
     /// A channel id as the line names it ("telegram" → "Telegram"); nil for this app's own sources and for nothing.
-    /// `open`: an id HQ has no name for (a plugin's channel) is named by its own word, capitalised. Only a field that
-    /// can hold nothing but a channel is read that way: a provider or a sender's name must be a channel HQ knows.
+    /// `open`: an id InkBot has no name for (a plugin's channel) is named by its own word, capitalised. Only a field that
+    /// can hold nothing but a channel is read that way: a provider or a sender's name must be a channel InkBot knows.
     static func channelName(_ raw: String?, open: Bool = false) -> String? {
         guard let raw else { return nil }
         let key = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

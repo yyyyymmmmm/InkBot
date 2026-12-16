@@ -42,7 +42,7 @@ final class DictationRow: UIView {
         } else {
             cancelButton = MemoRecorderStyle.button(symbol: "xmark", size: 15, color: ChatPalette.label2, label: String(localized: "Cancel dictation"),
                                                     id: "dictation.cancel")
-            doneButton = UIButton(configuration: .plain()).hqPad()
+            doneButton = UIButton(configuration: .plain()).inkBotPad()
         }
         super.init(frame: frame)
         accessibilityIdentifier = "dictation.row"
@@ -266,7 +266,7 @@ final class DictationBars: UIView {
 
     func setLevel(_ level: Double) {
         self.level = max(0, min(1, level.isFinite ? level : 0))
-        place(animated: !HQMotion.reduced)
+        place(animated: !InkBotMotion.reduced)
     }
 
     override func layoutSubviews() {

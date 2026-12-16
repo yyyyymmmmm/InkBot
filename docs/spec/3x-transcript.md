@@ -40,8 +40,8 @@ on a first pass; this is a continuation, and wiping seen results would be a fals
 
 1. **Value rows only.** Every new thing in the transcript is a new `ChatRow.Kind` case or a new field on an
    existing payload, with an exact height from `TextLayout`. No cell measures itself. New kinds must be
-   added to the HQT3 cache coder; unknown kinds from an older cache decode to nothing (never a crash). Bump
-   the cache tag to `HQT4` if any stored row shape changes (DECISION: bump, so an older cache is simply
+   added to the InkBotT3 cache coder; unknown kinds from an older cache decode to nothing (never a crash). Bump
+   the cache tag to `InkBotT4` if any stored row shape changes (DECISION: bump, so an older cache is simply
    refetched instead of half-decoded).
 2. **Pure logic lives in `HermesKit/Chat/Transcript/`** (new folder), each file a port of one web helper
    with the web's own test vectors as XCTest cases. View code goes in `App/Chat/`.
@@ -105,7 +105,7 @@ spec writer did not run it; the builder's first step for that row is to seed the
 
 | Area | What is on the train now | Consequence for this stream |
 |---|---|---|
-| Accessibility kit (a11y) | `App/Kit/Accessibility/`: `HQFont` (scaled fonts), `HQMotion` (`reduced`, `animate`, `spring`), `HQAnnounce.say(_:priority:coalesce:)`, `HQA11yAudit`. `Tests/Accessibility/A11yLintTests.swift` scans all of `App/` and `Shared/` and now FAILS the unit run on: a fixed `.systemFont(ofSize:)` (use `HQFont.scaled(_, like:)` or mark `// a11y-font-ok: <why>`), a direct `UIAccessibility.is…` read or `UIAccessibility.post(.announcement…)` (use `HQMotion.reduced` / `HQAnnounce.say`), and an animation not routed through `HQMotion` (or marked `// motion-ok: <why>`). | Every "Reduce Motion", "announce", "caption size", "cross-dissolve" in this spec means those helpers. Wherever a section below says `UIAccessibility.isVoiceOverRunning`, `.announcement` or `UIView.animate`, write it through the kit. `scripts/e2e-a11y.sh` and `HQA11yAudit` must stay clean with every new row kind on screen. |
+| Accessibility kit (a11y) | `App/Kit/Accessibility/`: `InkBotFont` (scaled fonts), `InkBotMotion` (`reduced`, `animate`, `spring`), `InkBotAnnounce.say(_:priority:coalesce:)`, `InkBotA11yAudit`. `Tests/Accessibility/A11yLintTests.swift` scans all of `App/` and `Shared/` and now FAILS the unit run on: a fixed `.systemFont(ofSize:)` (use `InkBotFont.scaled(_, like:)` or mark `// a11y-font-ok: <why>`), a direct `UIAccessibility.is…` read or `UIAccessibility.post(.announcement…)` (use `InkBotMotion.reduced` / `InkBotAnnounce.say`), and an animation not routed through `InkBotMotion` (or marked `// motion-ok: <why>`). | Every "Reduce Motion", "announce", "caption size", "cross-dissolve" in this spec means those helpers. Wherever a section below says `UIAccessibility.isVoiceOverRunning`, `.announcement` or `UIView.animate`, write it through the kit. `scripts/e2e-a11y.sh` and `InkBotA11yAudit` must stay clean with every new row kind on screen. |
 | a11y spec §4.5 (`docs/spec/3x-a11y.md:714-720`) | Its contract for a message: "<Bot> said: <text>" with the time as the value and the hold menu's items as custom actions; tool row "<title>, <state>" with Expanded / Collapsed; code block "Code, <language>, N lines"; table "Table, N rows, M columns". a11y left L300 and L366 to this stream and did not build the bubble's custom actions (`ChatCells.swift:291-295` still reads `copyText` and offers only "Show More"). | §1.1 and §1.2 are still wholly this stream's. Use a11y's spoken shapes for code and tables (§1.1 corrected). |
 | iPad (ipad) | `RootSplitController` (two panes), `AppRoot.tabs(window)`, `PaneNavigationController` (routes pushes), `App/Root/KeyCommands.swift` (every shortcut is a menu command whose action is on the app delegate, disabled by `validate` when it cannot act), `DeviceWord.name` ("iPhone" / "iPad"). `.actionSheet` alerts crash on iPad without a popover anchor (`3x-ipad.md` §4.8). | Deep links and the link opener find the tabs through `AppRoot.tabs`, never `window.rootViewController as? MainTabController`. Device nouns come from `DeviceWord.name`. The keyboard shortcut for message actions is a `KeyCommands` entry (§1.2 corrected). Any action sheet this stream presents sets `popoverPresentationController.sourceView` to the bubble. Every sheet and card here is opened once in each layout. |
 | Groups (groups) | `ChatSender` (`HermesKit/Contracts+groups.swift:7`), `ChatMessage.sender`, the byline on a run's first bubble and the 28 pt face by its last (`ChatRow.swift:80-87, 131`), `HermesKit/Groups/DeliveryMessages.swift` + `DeliverySender` (row L301: "Message from …" from another bot becomes that bot's incoming bubble; applied in `ChatViewController.swift:315` and the hold menu at `ChatMenus.swift:383`). | L302 (cron) reuses this plumbing instead of a new `Delivery` payload: a cron delivery is a message with a `ChatSender` plus a job name (§2.1 corrected). `agentDelivery` is NOT ported again; groups owns it. |
@@ -115,7 +115,7 @@ spec writer did not run it; the builder's first step for that row is to seed the
 | Talk (talk) | Read Aloud on the reply's action row (`ChatCells.swift:1058-1073`) and `ChatReadAloudHost`; `HermesKit/Voice/SpeechText.swift` turns a reply into speakable words (no markup, no emoji) for the voice. | §1.1's `spokenText` is a different thing (VoiceOver label, block-aware) but must reuse `SpeechText`'s inline clean-up for a text block instead of a second Markdown stripper. The turn duration mark (§6.6) shares the action row with Copy · Read Aloud · Regenerate · More: it goes at the trailing edge and gives way (hidden) when the row is too narrow at accessibility sizes. Reply reveal (§3.9) must not delay Talk: the model has the whole text at once, which is what Talk reads. |
 | Intents (intents) | `App/Intents/IntentsRuntime.route(...)` opens chats for Siri / Shortcuts / quick actions; `IntentsNotice`. | The deep-link router (§7.1) opens a chat through the same door the notifications code uses (`AppModel.openNotifiedChat(stored:profile:)`, `AppModel+Notifications.swift:251`); it does not add a third way to open a chat. |
 | Refused sends (already there before the merge; first revision described it wrongly) | `LiveChatSession.refuseSend` (`LiveChatSession.swift:1007-1025`) removes the user bubble, appends an assistant ERROR CARD `local-error-N` carrying the reason, returns the words to the draft, and `AppModel.swift:773-777` puts them in the field when it is empty. There is no toast for a refused send. | §6.3 corrected: the composer card replaces that transcript error card. |
-| Transcript cache | Still `HQT3` (`HermesKit/Store/TranscriptCoding.swift:119-124`; `readableMagics` lists what may be read). | Ground rule 1 stands: bump to `HQT4`, leave `readableMagics = [HQT4]` so an HQT3 file is a miss and is refetched. |
+| Transcript cache | Still `InkBotT3` (`HermesKit/Store/TranscriptCoding.swift:119-124`; `readableMagics` lists what may be read). | Ground rule 1 stands: bump to `InkBotT4`, leave `readableMagics = [InkBotT4]` so an InkBotT3 file is a miss and is refetched. |
 | Line anchors that moved | `ChatCells.swift:190` → `:291`; `ChatViewController.chatCellOpen(url:)` → `:2432`; `loadOlderIfNear()` → `:2046`; `LiveChatSession+Sync.loadOlderPage(fill:)` → `:154`; `refuseSend` → `:1007`; `computeStatus()` → `:1340`; `resumeNow()` → `LiveChatSession.swift:614`; `ChatRow` system → notice → `:340-353`; link routing → `AppDelegate.swift:143-160`. | Corrected below. |
 
 DECISION (sheet close button): `ChatSheet.wrap` (`App/Chat/ChatSheets.swift:14`) gives every chat sheet the
@@ -159,7 +159,7 @@ this as it was (§0.2).
   flatten the bubble into a static label.
 
 **States.** Streaming reply: label updates at most once per second and only when VoiceOver is running
-(read through the accessibility kit, `HQAccessibility` settings, not `UIAccessibility.isVoiceOverRunning`
+(read through the accessibility kit, `InkBotAccessibility` settings, not `UIAccessibility.isVoiceOverRunning`
 directly: the lint in §0.2 fails a direct read), so the reader is not restarted on every delta.
 
 **Acceptance.** Unit: `spokenText` for a message with bold, inline code, a fenced block, a table and a
@@ -185,7 +185,7 @@ menu key, open the same menu a hold opens, after scrolling the bubble into the u
   an unanchored action sheet crashes on iPad, §0.2). DECISION: both, because the rotor covers power users
   and the named action matches the web wording word for word.
 - Hardware keyboard: one more entry in `App/Root/KeyCommands.swift`, in the Edit menu after "Send":
-  **"Message Actions"**, Control-Return, action `AppDelegate.hqMessageActions(_:)`, enabled by `validate`
+  **"Message Actions"**, Control-Return, action `AppDelegate.inkBotMessageActions(_:)`, enabled by `validate`
   only while a chat is on show, no sheet is up and the chat has at least one message (the ipad stream's
   rule: a command that cannot act is disabled, never dead). It acts on the bubble that has keyboard or
   VoiceOver focus, else on the newest message. The **Menu** key (`UIKeyboardHIDUsage.keyboardApplication`,
@@ -193,8 +193,8 @@ menu key, open the same menu a hold opens, after scrolling the bubble into the u
   same. Both present the same anchored sheet. iPhone with no keyboard: nothing new is drawn.
 - `accessibilityHint` on a bubble: "Double tap and hold, or use the Actions rotor, for message actions."
 
-**Acceptance.** UI test launched with the a11y kit's `-HQA11yVoiceOver YES` (it switches on the app's
-own VoiceOver-dependent behaviour; `HQAccessibility.swift:27-40`) and `HQA11yAudit` clean: bubble exposes custom
+**Acceptance.** UI test launched with the a11y kit's `-InkBotA11yVoiceOver YES` (it switches on the app's
+own VoiceOver-dependent behaviour; `InkBotAccessibility.swift:27-40`) and `InkBotA11yAudit` clean: bubble exposes custom
 action "Message actions" and one per menu item; invoking "Copy" puts the Markdown on the pasteboard.
 
 ---
@@ -358,7 +358,7 @@ Owner note `smooth-chat-transitions.md` applies to the slide-in.
   rows that will be on screen in the first viewport plus 160 pt, with a budget of 60 ms on a background
   task joined at `viewWillAppear`. Whatever finishes is drawn coloured from the first frame; the rest
   dissolve in. This is the "sliding in counts as on screen" rule.
-- Restored chats (cache HQT4) follow the same path, which fixes the reopened-chat-stays-plain bug by
+- Restored chats (cache InkBotT4) follow the same path, which fixes the reopened-chat-stays-plain bug by
   construction: colouring no longer depends on the "settled live reply" path.
 - Streaming replies stay plain until `message.complete`, as today.
 
@@ -680,7 +680,7 @@ with the constants above) and `App/Chat/ReplyRevealDriver.swift` (a `CADisplayLi
   that is when `RootSplitController` is the root and is not collapsed; an iPad in a narrow Split View or
   Slide Over window draws the phone layout and reveals like a phone). A group room (`GroupRoomSession`)
   never reveals: its messages arrive whole by design and several can land together.
-  Reduce Motion is read through `HQMotion.reduced`.
+  Reduce Motion is read through `InkBotMotion.reduced`.
 - Finish instantly on: any touch in the transcript, scroll begin, app resigning active, Stop, a second
   delta, or `message.complete` arriving more than 1500 ms (`CLAIM_MS`) late.
 - Haptics: none.
@@ -777,7 +777,7 @@ compiling; the fake gains a way to fail a page for the UI test.
   itself.
 - r1-34: if the page cursor is rejected because the tail was replaced (history resync), page again once
   from the new oldest row before reporting failure.
-- VoiceOver: when a page lands, `HQAnnounce.say("Earlier messages loaded")` only if focus was on the
+- VoiceOver: when a page lands, `InkBotAnnounce.say("Earlier messages loaded")` only if focus was on the
   earlier row.
 
 - **DECISION (owner, 2026-11-22): where the pill stands and its shape** [earlier-pill-place]. As built it is a
@@ -1056,7 +1056,7 @@ dismiss ×; cleared on a send, on a model change, on dismiss; docked above the c
 - Bot name: "Hermes reported a problem" uses the bot's own name when the chat's bot is not Hermes
   ("<Bot> reported a problem"). DECISION: the web says "Hermes" as the product; a named bot reads better
   and matches the native error card's "<Bot> couldn’t finish this reply".
-- VoiceOver: said once through `HQAnnounce.say` when it appears; the card is the first element above the
+- VoiceOver: said once through `InkBotAnnounce.say` when it appears; the card is the first element above the
   composer.
 - The composer stays usable: the user can type and send (which clears the card).
 
@@ -1219,7 +1219,7 @@ duration, so the client measures it.
   not send) to `message.complete`, on the monotonic clock. Turns that were only replayed from history get
   no mark (unknown is shown as nothing, never as a guess).
 - Shown in the reply's **action row** (`ChatRow.Kind.actions`; it now holds Copy · Read Aloud ·
-  Regenerate · More in 48 pt steps, `ChatCells.swift:1058-1160`), at the trailing edge, `HQFont.scaled`
+  Regenerate · More in 48 pt steps, `ChatCells.swift:1058-1160`), at the trailing edge, `InkBotFont.scaled`
   caption size, secondary colour; when the row is too narrow for the buttons plus the mark (accessibility
   sizes, a narrow iPad pane) the mark is left out of the row and stays in VoiceOver's value for the reply:
   "4s", "1m 12s", "1h 3m" (under 1 s → nothing). VoiceOver: "Took 1 minute 12 seconds".
@@ -1568,7 +1568,7 @@ simulator; otherwise fixture delays only.)
 - Images: `../../etc/passwd` as a relative image (the gateway refuses; caption shown), a 60 MB image
   (existing media cap), zero-byte file, wrong extension.
 - Deep links: every bound at limit and limit+1; control characters; percent-encoded slashes in the id.
-- Unknown `ChatRow.Kind` in an old cache (HQT3 → HQT4): refetch, no crash.
+- Unknown `ChatRow.Kind` in an old cache (InkBotT3 → InkBotT4): refetch, no crash.
 
 ### S5. Interruption
 - During a reveal: lock the phone, take a call banner, pull Control Centre, rotate, switch chats, press
@@ -1589,7 +1589,7 @@ simulator; otherwise fixture delays only.)
 ### S6. Relaunch
 - Kill and relaunch with: an error card, a changed-files card, inline diffs, cron rows, a duration mark,
   a mid-history scroll position, an unread reply waiting. After relaunch from cache (fixture stopped, so
-  offline): all of those are drawn from HQT4 exactly as before, code is coloured, the duration mark is
+  offline): all of those are drawn from InkBotT4 exactly as before, code is coloured, the duration mark is
   present, and the unread landing rule applies once the fixture is back.
 - Kill during a reveal and during a send that then fails: after relaunch the reply is whole; the draft is
   in the composer (existing draft persistence) and no stale "Couldn’t Send" card is shown (DECISION: the
@@ -1597,7 +1597,7 @@ simulator; otherwise fixture delays only.)
 - Kill with a preview stack up: relaunch shows the chat, no sheet.
 - Cold-start deep link (`simctl openurl` on a terminated app) for session, blueprint and an unsupported
   kind.
-- Upgrade path: launch a build that writes HQT3, then this build: chats reload without a crash.
+- Upgrade path: launch a build that writes InkBotT3, then this build: chats reload without a crash.
 
 ### S8. Together with the rest of the train (added in revision 2)
 - **iPad.** Run presets `cron`, `diffs`, `errors`, `table`, `links` on an iPad simulator of this

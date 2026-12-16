@@ -52,7 +52,7 @@ nonisolated struct ShareRoster: Codable, Equatable, Sendable {
     }
 }
 
-/// What the extension leaves for the app after a send: which chat to open next time Hermes HQ comes to the front.
+/// What the extension leaves for the app after a send: which chat to open next time InkBot comes to the front.
 nonisolated struct ShareSent: Codable, Equatable, Sendable {
     let id: String
     let account: String

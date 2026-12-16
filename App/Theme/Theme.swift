@@ -17,8 +17,6 @@ final class Theme {
     private(set) var textSizeTick = 0
     @ObservationIgnored private let store: ThemeStore
     @ObservationIgnored private var textSizeWatch: NSObjectProtocol?
-    @ObservationIgnored private var boldTextWatch: NSObjectProtocol?
-    @ObservationIgnored private var boldTextDrawn = HQFont.portalBoldText
     @ObservationIgnored private var watchedWindows = Set<ObjectIdentifier>()
     #if !targetEnvironment(macCatalyst)
     @ObservationIgnored private var pendingRefresh: (link: UIUpdateLink, from: ThemeState)?
@@ -35,34 +33,10 @@ final class Theme {
         textSizeWatch = NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil,
                                                                queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                // [density] The iOS look at a UI Scale makes its fonts at a fixed size too (`HQFont.preferred`).
+                // [density] The iOS look at a UI Scale makes its fonts at a fixed size too (`InkBotFont.preferred`).
                 guard let self, self.state.desktopLook || self.state.scale != 1 else { return }
                 self.textSizeTick &+= 1
             }
-        }
-        boldTextWatch = NotificationCenter.default.addObserver(forName: HQAccessibility.didChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.boldTextChanged() }
-        }
-    }
-
-    /// [portal] Bold Text went on or off while text is set in Mona Sans. iOS does not make a bundled face heavier, so
-    /// the app makes its fonts again a step up (`HQFont.portalWeight`) and lays the screens out as for any change of
-    /// typeface. Every other state: nothing, the system's fonts are iOS's to change.
-    private func boldTextChanged() {
-        let bold = HQFont.portalBoldText
-        guard bold != boldTextDrawn else { return }
-        boldTextDrawn = bold
-        guard HQFont.sansStepsItself else { return }
-        textSizeTick &+= 1
-        generation = ThemeTable.install(ThemeResolver.resolve(state))
-        UIView.performWithoutAnimation {
-            for window in windows {
-                adopt(window)
-                window.updateTraitsIfNeeded()
-                ThemeChrome.restyle(window, layoutChanged: true)
-            }
-            NotificationCenter.default.post(name: Theme.didChange, object: self, userInfo: ["layout": true, "look": false])
-            for window in windows { window.layoutIfNeeded() }
         }
     }
 
@@ -78,7 +52,7 @@ final class Theme {
     /// [paper-icons] How a skin with ink icons (Paper) draws Settings' and More's row icons in the iOS look: the glyph
     /// alone in the theme's text (`plain`, the owner's pick of 2026-11-16 over ink on a soft tile, "most like Claude"),
     /// or on a tile of the theme's own (`tiles`). nil: iOS's coloured tiles (every other skin, and the Desktop Look,
-    /// which draws its own glyphs). A DEBUG build draws the other with `-HQDebugInkIcons tiles`, to compare.
+    /// which draws its own glyphs). A DEBUG build draws the other with `-InkBotDebugInkIcons tiles`, to compare.
     enum InkIcons { case tiles, plain }
 
     /// [paper-ink] A switch that is on, in a skin whose switch tint is too bright for iOS's white thumb (Paper dark
@@ -88,15 +62,14 @@ final class Theme {
     private nonisolated static let plainInkSwitchColor = UIColor { @Sendable traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0x9C / 255, green: 0x9B / 255, blue: 0x93 / 255, alpha: 1)
-            : HQPalette.tintText.resolvedColor(with: traits)
+            : InkBotPalette.tintText.resolvedColor(with: traits)
     }
 
     private nonisolated static let contrastInkSwitchColor = UIColor { @Sendable traits in
         let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let tokens = set.tokens(dark: traits.userInterfaceStyle == .dark, increaseContrast: high)
         // Start from the brand `tint` (not lightened `tintText`) so switches stay rich in the skin's own hue.
-        // [portal] The fill accent: the desktop's switch track is its brand fill in both modes (portal-controls.css:604).
         let raw = tokens.tintFill.over(tokens.page.over(.white))
         if RGBA.white.contrast(with: raw) >= 3.0 { return raw.uiColor }
         var track = raw
@@ -134,12 +107,12 @@ final class Theme {
     /// `outlined`: every pill on the card with a hairline, the picked one the solid ink. `solid`: no outlines, the picked
     /// one the solid ink. `soft`: no outlines, the picked one a soft grey pill with the ink's words (as Claude's filters).
     /// `glass`: iOS's Liquid Glass, as every other skin. nil: not a flat-pill skin, or the Desktop Look. A DEBUG build
-    /// draws another with `-HQDebugPaperPills outlined|solid|soft|glass` (owner 2026-11-16: "Show me all options").
+    /// draws another with `-InkBotDebugPaperPills outlined|solid|soft|glass` (owner 2026-11-16: "Show me all options").
     enum PaperPills: String { case outlined, solid, soft, glass }
     static var paperPills: PaperPills? {
         guard !isDesktop, ThemeTable.current.light.ownLook?.flatPills == true else { return nil }
         #if DEBUG
-        if let pick = UserDefaults.standard.string(forKey: "HQDebugPaperPills").flatMap(PaperPills.init(rawValue:)) { return pick }
+        if let pick = UserDefaults.standard.string(forKey: "InkBotDebugPaperPills").flatMap(PaperPills.init(rawValue:)) { return pick }
         #endif
         // Owner 2026-11-17 ("The pills do [need to be glass]… TOO much like paper and not like a Claude mimic"): glass, as
         // Claude's own app. The flat styles stay for comparison in a DEBUG build.
@@ -149,10 +122,10 @@ final class Theme {
     /// text box. Off: build 1051 shipped it and the owner rejected it the next morning (2026-11-17: "We ruined the paper
     /// theme… The text input needs to be glass. The pills do, too… TOO much like paper and not like a Claude mimic").
     /// Claude's own app keeps iOS's glass chrome, so Paper does too. A DEBUG build still shows it with
-    /// `-HQDebugPaperSolid YES`, to compare.
+    /// `-InkBotDebugPaperSolid YES`, to compare.
     static var solidChrome: Bool {
         #if DEBUG
-        guard UserDefaults.standard.bool(forKey: "HQDebugPaperSolid") else { return false }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugPaperSolid") else { return false }
         return !isDesktop && !DeviceWord.isMac && ThemeTable.current.light.ownLook?.flatPills == true
         #else
         return false
@@ -161,16 +134,16 @@ final class Theme {
     /// The pills are drawn flat, not on glass.
     static var flatPills: Bool { paperPills.map { $0 != .glass } ?? false }
     /// A picked pill's words: the ink's own on a soft pill, the on-accent ink on the solid accent.
-    static var pickedPillInk: Color { paperPills == .soft ? .hqLabel : .hqOnTint }
+    static var pickedPillInk: Color { paperPills == .soft ? .inkBotLabel : .inkBotOnTint }
     static var inkIcons: InkIcons? {
         guard !isDesktop, let own = ThemeTable.current.light.ownLook, own.iconTile != nil else { return nil }
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "HQDebugInkIcons") == "tiles" { return .tiles }
+        if UserDefaults.standard.string(forKey: "InkBotDebugInkIcons") == "tiles" { return .tiles }
         #endif
         return own.plainIcons ? .plain : .tiles
     }
 
-    /// SwiftUI bodies that pick a font, a shape or a colour call this (through `Font.hq`, `Color.hq…`), so they run
+    /// SwiftUI bodies that pick a font, a shape or a colour call this (through `Font.inkBot`, `Color.inkBot…`), so they run
     /// again when the theme changes.
     static func touch() { _ = shared.generation; _ = shared.textSizeTick }
 
@@ -187,7 +160,7 @@ final class Theme {
         #endif
         // Only legacy Nous inherits the system window tint.
         // Use readable `tintText` on themed skins so nav bar buttons and tinted text actions meet contrast on light pages.
-        window.tintColor = state.skinID == "nous" && !state.desktopLook ? nil : HQPalette.tintText
+        window.tintColor = state.skinID == "nous" && !state.desktopLook ? nil : InkBotPalette.tintText
         // [desktoplook] The look's outlines and borders are layer colours, resolved when drawn: light/dark or Increase
         // Contrast changing on its own (not through `reload`) repaints them too.
         if watchedWindows.insert(ObjectIdentifier(window)).inserted {
@@ -228,7 +201,7 @@ final class Theme {
 
     /// [openclaw-themes] The active account's side: OpenClaw's themes and look name on an OpenClaw gateway, Hermes's
     /// otherwise (no account too). Saved, so the next launch opens on it before the account is back. A DEBUG build
-    /// launched with `-HQDebugThemeSide openclaw` stays on OpenClaw whatever the account (ThemeDebugHooks).
+    /// launched with `-InkBotDebugThemeSide openclaw` stays on OpenClaw whatever the account (ThemeDebugHooks).
     func follow(openClaw: Bool) {
         var side = ThemeSide(openClaw: openClaw)
         #if DEBUG
@@ -327,11 +300,11 @@ final class Theme {
             refresh(targets, restyle: restyle, layout: layoutChanged, look: lookChanged, forceLayout: true)
         }
         let live = targets.filter { !$0.isHidden }
-        guard animated, !HQMotion.reduced, let window = live.first(where: \.isKeyWindow) ?? live.first else {
+        guard animated, !InkBotMotion.reduced, let window = live.first(where: \.isKeyWindow) ?? live.first else {
             apply()
             return
         }
-        UIView.transition(with: window, duration: HQMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction]) { apply() }
+        UIView.transition(with: window, duration: InkBotMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction]) { apply() }
     }
 
     private func refresh(_ targets: [UIWindow], restyle: Bool, layout: Bool, look: Bool, forceLayout: Bool) {

@@ -35,7 +35,7 @@ import UIKit
     private var pooledClients: [String: any GatewayClient] = [:]
     private var signingIn = false
     #if DEBUG
-    /// Optional client factory for DEBUG demo harnesses (`-HQDemoAllGateways`) using real `AppModel` + `MultiGatewayPool`.
+    /// Optional client factory for DEBUG demo harnesses (`-InkBotDemoAllGateways`) using real `AppModel` + `MultiGatewayPool`.
     var debugClientFactory: ((GatewayAccount) -> (any GatewayClient)?)?
     #endif
 

@@ -5,7 +5,7 @@ import Foundation
 import QuartzCore
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor final class FakeCapture: MemoCapturing {
     var onEvent: ((MemoCaptureEvent) -> Void)?
@@ -146,7 +146,7 @@ struct MemoControllerTests {
         #expect(MemoNotice.savedAsDraft(bot: "Ivy").detail == nil)
         #expect(GroupRoomSession.memoRefusal(.refused(.noMembers(room: "Team")), room: "Team") == "Team has no members to send to.")
         #expect(GroupRoomSession.memoRefusal(.ignored, room: "Team") == "The group chat closed before it went.")
-        #expect(MemoNotice.appName == AppIdentity.current.displayName)   // "Hermes HQ" on every identity
+        #expect(MemoNotice.appName == AppIdentity.current.displayName)   // "InkBot" on every identity
     }
 
     #if targetEnvironment(simulator)

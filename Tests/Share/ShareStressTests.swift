@@ -6,7 +6,7 @@
 import Foundation
 import Testing
 import UniformTypeIdentifiers
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The same "random" choices on every run (SplitMix64), so a failing round can be run again.
 nonisolated struct ShareDice: RandomNumberGenerator {

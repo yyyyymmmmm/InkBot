@@ -219,15 +219,15 @@ private struct OpenClawSetupRow<Trailing: View>: View {
         HStack(alignment: .center, spacing: dp(12)) {
             VStack(alignment: .leading, spacing: dp(2)) {
                 HStack(spacing: dp(8)) {
-                    Text(title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                    Text(title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                     if let mark { OCChip(mark, tone: .accent) }
                 }
                 if let code, !code.isEmpty {
-                    Text(code).font(OCLook.mono).foregroundStyle(Color.hqLabel2).textSelection(.enabled)
+                    Text(code).font(OCLook.mono).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
                 }
                 if let detail, !detail.isEmpty {
                     Text(detail).font(OCLook.rowNote)
-                        .foregroundStyle(detailTone == .neutral ? Color.hqLabel2 : detailTone.color)
+                        .foregroundStyle(detailTone == .neutral ? Color.inkBotLabel2 : detailTone.color)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -250,7 +250,7 @@ struct OpenClawGuidedSetupContent: View {
 
     var body: some View {
         OpenClawModelsSectionHead(String(localized: "On this gateway"),
-                                  hint: String(localized: "What HQ found on this gateway. Activate a ready model, or sign in to finish one.")) {
+                                  hint: String(localized: "What InkBot found on this gateway. Activate a ready model, or sign in to finish one.")) {
             Button {
                 Task { await setup.detect() }
             } label: {
@@ -267,7 +267,7 @@ struct OpenClawGuidedSetupContent: View {
             OCCard {
                 HStack(spacing: dp(10)) {
                     ProgressView()
-                    Text("Detecting local and cloud providers…").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("Detecting local and cloud providers…").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
         }

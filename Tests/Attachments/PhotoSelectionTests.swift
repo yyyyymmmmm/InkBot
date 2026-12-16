@@ -2,7 +2,7 @@ import Testing
 import SwiftUI
 import UIKit
 @preconcurrency import PhotosUI
-@testable import HermesHQNative
+@testable import InkBot
 
 struct PhotoSelectionTests {
     @Test func togglesAndPreservesTapOrder() {

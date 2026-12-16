@@ -161,7 +161,7 @@ import UserNotifications
     }
 
     #if DEBUG
-    /// `-HQDebugUpdateShot <state>`: a made-up run in that state.
+    /// `-InkBotDebugUpdateShot <state>`: a made-up run in that state.
     func demo(_ state: String, name: String, place: String = "Gateway in use · studio.tail1234.ts.net") -> HermesUpdate? {
         let cloud = state.hasPrefix("cloud-")
         let run = HermesUpdate(key: cloud ? "cloud:demo" : "demo", kind: cloud ? .cloud : .gateway, name: cloud ? String(localized: "Research Bot") : name,
@@ -628,8 +628,8 @@ import UserNotifications
         guard let action, let sheet else { return }
         let page = ActionOutput.make(title: String(localized: "Update Output"), run: action, words: ActionWords.update)
         let nav = UINavigationController(rootViewController: page)
-        // [mac] Mac polish #123: Done in words on the Mac (`hqClose`), not a ✓ in a circle; the iPhone's system Done as before.
-        page.navigationItem.rightBarButtonItem = .hqClose(.done, action: UIAction { [weak nav] _ in nav?.dismiss(animated: true) })
+        // [mac] Mac polish #123: Done in words on the Mac (`inkBotClose`), not a ✓ in a circle; the iPhone's system Done as before.
+        page.navigationItem.rightBarButtonItem = .inkBotClose(.done, action: UIAction { [weak nav] _ in nav?.dismiss(animated: true) })
         sheet.present(nav, animated: true)
     }
 
@@ -652,14 +652,14 @@ import UserNotifications
         Haptics.play(.success)
         // [rest-hands 2026-11-17] On the Mac the sheet's foot is its button row: "Copied" sat on Show Update Output and
         // Done (real click on Copy Details); it stands inside the steps card above the row instead, clear of the card's edge.
-        if let sheet { HQToast.copied(in: sheet, lift: DeviceWord.isMac ? 76 : 0) }
+        if let sheet { InkBotToast.copied(in: sheet, lift: DeviceWord.isMac ? 76 : 0) }
     }
 
     func copyCommand() {
         guard case .cantUpdateHere(_, let command?)? = end else { return }
         UIPasteboard.general.string = command
         Haptics.play(.success)
-        if let sheet { HQToast.copied(in: sheet, lift: DeviceWord.isMac ? 76 : 0) }   // as `copyDetails`
+        if let sheet { InkBotToast.copied(in: sheet, lift: DeviceWord.isMac ? 76 : 0) }   // as `copyDetails`
     }
 
     // MARK: Words
@@ -773,7 +773,7 @@ import UserNotifications
                 if kind == .cloud { return Self.cloudUnchanged(name: name, version: version) }
                 return note ?? String(localized: "The update finished, but \(name) still reports the same version.")
             case .unconfirmed:
-                return kind == .cloud ? "Nous restarted \(name), but HQ couldn’t read its Hermes version, so it can’t say whether it changed."
+                return kind == .cloud ? "Nous restarted \(name), but InkBot couldn’t read its Hermes version, so it can’t say whether it changed."
                     : String(localized: "The update finished, but \(name) didn’t answer with its version. Check Status & Maintenance in a minute.")
             case .failed(let reason): return reason
             }
@@ -806,7 +806,7 @@ import UserNotifications
     var symbol: (name: String, color: Color)? {
         switch phase {
         case .checking, .working: return nil
-        case .asking: return (kind == .cloud ? "cloud" : "arrow.down.circle", .hqTint)
+        case .asking: return (kind == .cloud ? "cloud" : "arrow.down.circle", .inkBotTint)
         case .ended(let end):
             switch end {
             case .updated, .upToDate: return ("checkmark.circle.fill", .green)
@@ -901,21 +901,21 @@ extension CloudCopy {
 
 // MARK: - The sheet
 
-final class HermesUpdateController: UIHostingController<HQScaledRoot<HermesUpdateView>> {
+final class HermesUpdateController: UIHostingController<InkBotScaledRoot<HermesUpdateView>> {
     private let update: HermesUpdate
 
     init(update: HermesUpdate) {
         self.update = update
-        super.init(rootView: HQScaledRoot(HermesUpdateView(update: update)))
+        super.init(rootView: InkBotScaledRoot(HermesUpdateView(update: update)))
         if let sheet = sheetPresentationController {
             let fit = UISheetPresentationController.Detent.custom(identifier: .init("hermes-update.fit")) { [weak self] context in
                 guard let self else { return nil }
                 return min(context.maximumDetentValue, self.measuredHeight() ?? 520)
             }
             sheet.detents = [fit, .large()]
-            sheet.hqPreferLargeAtAccessibilitySizes()   // [a11y]
+            sheet.inkBotPreferLargeAtAccessibilitySizes()   // [a11y]
             sheet.prefersGrabberVisible = false
-            sheet.hqGlassPage()   // glass below full height, its words on cards (as the add-on sheet)
+            sheet.inkBotGlassPage()   // glass below full height, its words on cards (as the add-on sheet)
         }
         refitOnChange()
     }
@@ -1014,18 +1014,18 @@ struct HermesUpdateView: View {
                 Section { header }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: dp(4), leading: dp(20), bottom: dp(4), trailing: dp(20)))
-                    .hqDesktopBareRow()
+                    .inkBotDesktopBareRow()
                 if case .ended(.cantUpdateHere(_, let command?)) = update.phase {
                     Section {
                         Text(command)
-                            .font(Font.hqSystem(.callout, design: .monospaced))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBotSystem(.callout, design: .monospaced))
+                            .foregroundStyle(Color.inkBotLabel)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("hermes-update.command")
                     }
-                    .hqSheetRows()
-                    .hqUpdateSheetRowFit()
+                    .inkBotSheetRows()
+                    .inkBotUpdateSheetRowFit()
                 }
                 if update.kind == .gateway, update.channelSelectable, update.phase != .working {
                     channelSection
@@ -1038,14 +1038,14 @@ struct HermesUpdateView: View {
                             elapsed(since: started)
                         }
                     }
-                    .hqSheetRows()
-                    .hqUpdateSheetRowFit()
+                    .inkBotSheetRows()
+                    .inkBotUpdateSheetRowFit()
                 }
                 if update.showsWhatsNew { whatsNew }
             }
-            .hqUpdateSheetFit()   // [sheet-fit]
-            .hqUpdateSheetClearOfButtons()   // [Mac UI check 2026-11-13]
-            .hqGroupedPage()
+            .inkBotUpdateSheetFit()   // [sheet-fit]
+            .inkBotUpdateSheetClearOfButtons()   // [Mac UI check 2026-11-13]
+            .inkBotGroupedPage()
             // The buttons stay pinned under the list: Update is on screen however long What's New is, and clear of
             // the sheet's bottom edge (a button flush with it in the list didn't take taps).
             // Not safeAreaBar: its soft edge ate the add-on sheet's taps (that sheet moved to an inset on 2026-11-06).
@@ -1064,9 +1064,9 @@ struct HermesUpdateView: View {
             .navigationTitle(update.kind == .cloud ? "Update Agent" : "Update Hermes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { SheetCloseToolbar(word: closeWord, id: "hermes-update.close") { update.close() } }   // [mac] Mac polish #123
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: update.phase)
+            .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: update.phase)
         }
-        .hqGlassSheetPage()
+        .inkBotGlassSheetPage()
         .accessibilityIdentifier("hermes-update")
     }
 
@@ -1086,7 +1086,7 @@ struct HermesUpdateView: View {
                     Image(systemName: symbol.name)
                         .font(.system(size: symbolSize))   // a11y-font-ok: a symbol sized with Dynamic Type (@ScaledMetric)
                         .foregroundStyle(symbol.color)
-                        .transition(.hqMotion(.scale.combined(with: .opacity)))
+                        .transition(.inkBotMotion(.scale.combined(with: .opacity)))
                 } else {
                     ProgressView().controlSize(.large)
                 }
@@ -1094,28 +1094,28 @@ struct HermesUpdateView: View {
             .frame(height: symbolSize + 4)
             .accessibilityHidden(true)
             Text(update.headline)
-                .font(Font.hq(.title2, weight: .hqBold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title2, weight: .inkBotBold))
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("hermes-update.headline")
             // Which machine this is, so a gateway is never taken for a Nous agent (or the other way round).
             Label(update.place, systemImage: update.kind == .cloud ? "cloud" : "server.rack")
-                .font(Font.hq(.footnote, weight: .medium))
-                .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                .font(Font.inkBot(.footnote, weight: .medium))
+                .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("hermes-update.place")
             if let versions = update.versions {
                 Text(versions)
-                    .font(Font.hq(.headline).monospacedDigit())
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.headline).monospacedDigit())
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityLabel(versions.replacingOccurrences(of: "→", with: "to"))
                     .accessibilityIdentifier("hermes-update.versions")
             }
             if let line = update.line {
                 Text(line)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: DeviceWord.isMac ? dp(440) : nil)   // [mac] a reading width, not the sheet's whole width
@@ -1134,8 +1134,8 @@ struct HermesUpdateView: View {
         return Section {
             HStack {
                 Text("Update Channel")
-                    .font(Font.hq(.body))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(Color.inkBotLabel)
                 Spacer()
                 if update.changingChannel {
                     ProgressView().controlSize(.small)
@@ -1155,11 +1155,11 @@ struct HermesUpdateView: View {
                     } label: {
                         HStack(spacing: dp(4)) {
                             Text(currentTitle)
-                                .font(Font.hq(.subheadline, weight: .medium))
-                                .foregroundStyle(Color.hqTintText)
+                                .font(Font.inkBot(.subheadline, weight: .medium))
+                                .foregroundStyle(Color.inkBotTintText)
                             Image(systemName: "chevron.up.chevron.down")
-                                .font(Font.hq(.caption2))
-                                .foregroundStyle(Color.hqLabel3)
+                                .font(Font.inkBot(.caption2))
+                                .foregroundStyle(Color.inkBotLabel3)
                         }
                     }
                     .accessibilityIdentifier("hermes-update.channel")
@@ -1168,12 +1168,12 @@ struct HermesUpdateView: View {
         } footer: {
             if let channelError = update.channelError {
                 Text(channelError)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqRed)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotRed)
             }
         }
-        .hqSheetRows()
-        .hqUpdateSheetRowFit()
+        .inkBotSheetRows()
+        .inkBotUpdateSheetRowFit()
     }
 
     private var whatsNew: some View {
@@ -1181,8 +1181,8 @@ struct HermesUpdateView: View {
         return Section {
             ForEach(shown) { commit in
                 HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
-                    Text("•").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
-                    Text(commit.summary).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                    Text("•").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
+                    Text(commit.summary).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -1191,23 +1191,23 @@ struct HermesUpdateView: View {
             // one line left under Update at larger text sizes.
             let more = update.commits.count > shown.count
             Text(more && UpdateSheetFit.on ? String(localized: "What’s New · \(shown.count) of \(update.commits.count)") : String(localized: "What’s New"))
-                .font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                .font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
         } footer: {
             if update.commits.count > shown.count && !UpdateSheetFit.on {
-                Text("And \(update.commits.count - shown.count) more.").font(Font.hq(.footnote)).foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                Text("And \(update.commits.count - shown.count) more.").font(Font.inkBot(.footnote)).foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
             }
         }
-        .hqSheetRows()
-        .hqUpdateSheetRowFit()
+        .inkBotSheetRows()
+        .inkBotUpdateSheetRowFit()
         .accessibilityIdentifier("hermes-update.whats-new")
     }
 
     private func elapsed(since started: Date) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             Text("\(CloudCopy.elapsed(max(0, Int(context.date.timeIntervalSince(started))))) so far")
-                .font(Font.hq(.footnote))
+                .font(Font.inkBot(.footnote))
                 .monospacedDigit()
-                .foregroundStyle(Color(uiColor: HQPalette.glassInk2))
+                .foregroundStyle(Color(uiColor: InkBotPalette.glassInk2))
                 .frame(maxWidth: .infinity, alignment: .center)
         }
         .accessibilityHidden(true)
@@ -1278,10 +1278,10 @@ struct HermesUpdateView: View {
                 let minWidth: CGFloat? = DeviceWord.isMac ? (row ? dp(120) : dp(200)) : nil
                 if prominent {
                     Button(action: perform) { Text(title).frame(minWidth: minWidth).frame(maxWidth: GlassSheetKit.designed ? .infinity : nil) }
-                        .hqProminentButtonStyle()
+                        .inkBotProminentButtonStyle()
                 } else {
                     Button(action: perform) { Text(title).frame(minWidth: minWidth).frame(maxWidth: GlassSheetKit.designed ? .infinity : nil) }
-                        .hqBorderedButtonStyle()
+                        .inkBotBorderedButtonStyle()
                 }
             }
             .controlSize(.large)
@@ -1302,31 +1302,31 @@ private struct HermesUpdateStepRow: View {
             ZStack {
                 switch step.state {
                 case .done:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.hqGreen).transition(.hqMotion(.scale.combined(with: .opacity)))
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.inkBotGreen).transition(.inkBotMotion(.scale.combined(with: .opacity)))
                 case .active:
                     ProgressView().controlSize(.small)
                 case .skipped:
-                    Image(systemName: "minus.circle").foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "minus.circle").foregroundStyle(Color.inkBotLabel3)
                 case .waiting:
-                    Image(systemName: "circle").foregroundStyle(Color.hqLabel3)
+                    Image(systemName: "circle").foregroundStyle(Color.inkBotLabel3)
                 case .failed:
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.hqRed)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.inkBotRed)
                 }
             }
-            .font(Font.hq(.title3))
+            .font(Font.inkBot(.title3))
             // [Mac AAA 2026-11-16] The glyph's box as Update Add-on sizes its own (`AddOnStepRow`): as big as the glyph it
             // holds. The fixed 24 pt box put these titles 3 pt left of the add-on's, and let the glyph spill into the
             // title at 150 %.
-            .frame(width: max(24, HQFont.preferred(.title3).lineHeight), height: max(24, HQFont.preferred(.title3).lineHeight))
+            .frame(width: max(24, InkBotFont.preferred(.title3).lineHeight), height: max(24, InkBotFont.preferred(.title3).lineHeight))
             .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(step.title)
-                    .font(Font.hq(.body))
-                    .foregroundStyle(step.state == .waiting || step.state == .skipped ? Color.hqLabel2 : Color.hqLabel)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(step.state == .waiting || step.state == .skipped ? Color.inkBotLabel2 : Color.inkBotLabel)
                 if let detail = step.state == .skipped ? HermesUpdate.skippedWords(step.id) : step.detail, step.state != .done {
                     Text(detail)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .contentTransition(.opacity)
                         .accessibilityIdentifier("hermes-update.detail.\(step.id.rawValue)")
                 }
@@ -1335,14 +1335,14 @@ private struct HermesUpdateStepRow: View {
             Spacer(minLength: 8)
             if step.state == .done, let started = step.started, let finished = step.finished {
                 Text(CloudCopy.elapsed(max(0, Int(finished.timeIntervalSince(started)))))
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
         .padding(.vertical, dp(4))
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move)), value: step.state)
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.move), fades: true), value: step.detail)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move)), value: step.state)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.move), fades: true), value: step.detail)
         .accessibilityElement(children: .combine)
         .accessibilityValue(step.state == .done ? "Done" : step.state == .active ? "In progress" : step.state == .skipped ? "Not needed"
                             : step.state == .failed ? "Failed" : "Waiting")
@@ -1369,9 +1369,9 @@ struct HermesUpdateRow: View {
         Button { run.show(from: nil) } label: {
             HStack(spacing: dp(12)) {
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(run.isRunning ? run.rowTitle : run.headline).foregroundStyle(Color.hqTintText)
+                    Text(run.isRunning ? run.rowTitle : run.headline).foregroundStyle(Color.inkBotTintText)
                     if let status = run.isRunning ? run.rowStatus : run.line {
-                        Text(status).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        Text(status).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -1388,7 +1388,7 @@ struct HermesUpdateRow: View {
 }
 
 #if DEBUG
-// MARK: - Pictures of each state (`-HQDebugUpdateShot <state>`, App/Debug/DebugHooks.swift)
+// MARK: - Pictures of each state (`-InkBotDebugUpdateShot <state>`, App/Debug/DebugHooks.swift)
 
 extension HermesUpdate {
     /// asking, waiting, installing, restarting, updated, unchanged, cant, failed, uptodate; for a Nous agent (`cloud-`

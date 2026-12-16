@@ -17,9 +17,9 @@
 在独立 iPhone 17 Pro 模拟器中运行 `fc32a95` 的 Debug 版，保留默认松烟绿。参照 `UITests/InkBotNavigationTests.swift` 使用下列参数和 `App/Debug/AllGatewaysDemo.swift` 演示数据。依次点击会话、智能体、任务、资料库，等待内容加载后用 XCTest 采集应用截图。将 light 改成 dark 重复一次。八张 WebP 均为 1206 × 2622，已移除元数据。
 
 ```text
--HQDemoAllGateways YES -InkBotDemoSessions YES -InkBotListPreview YES
--HQDebugSessionsRunning demo-chat-1 -HQDebugSessionsPreview YES
--InkBotWorkReview YES -HQDebugAppearance light
+-InkBotDemoAllGateways YES -InkBotDemoSessions YES -InkBotListPreview YES
+-InkBotDebugSessionsRunning demo-chat-1 -InkBotDebugSessionsPreview YES
+-InkBotWorkReview YES -InkBotDebugAppearance light
 -AppleLanguages (zh-Hans) -AppleLocale zh_CN
 ```
 

@@ -15,7 +15,7 @@ private final class PointerFillView: UIView {}
 @MainActor enum PointerEffects {
     /// Rows of the screen's lists and its small round controls answer the pointer from now on.
     static func install(in screen: UIViewController) {
-        guard UIDevice.current.userInterfaceIdiom.hqPadLike, let view = screen.viewIfLoaded else { return }
+        guard UIDevice.current.userInterfaceIdiom.inkBotPadLike, let view = screen.viewIfLoaded else { return }
         walk(view, depth: 6)
     }
 
@@ -48,10 +48,10 @@ private final class PointerFillView: UIView {}
     /// everything); `host`: the view the fill is drawn in and takes its size from, when that is not the view itself (a
     /// glass view's content view, the circle inside a larger tap area).
     /// Nothing on the iPhone and the iPad, which draw the system's effect.
-    /// [Mac AAA 2026-11-17] `pill`: as `capsule`, but in the Desktop Look the look's 4 pt box (`HQPill`'s rule).
-    static func surface(_ view: UIView, radius: CGFloat? = nil, capsule: Bool = false, pill: Bool = false, modelPill: Bool = false, above: UIView? = nil, host: UIView? = nil) {
+    /// [Mac AAA 2026-11-17] `pill`: as `capsule`, but in the Desktop Look the look's 4 pt box (`InkBotPill`'s rule).
+    static func surface(_ view: UIView, radius: CGFloat? = nil, capsule: Bool = false, pill: Bool = false, above: UIView? = nil, host: UIView? = nil) {
         #if targetEnvironment(macCatalyst)
-        MacHover.surface(view, shape: modelPill ? .modelPill : pill ? .pill : capsule ? .capsule : radius.map { .rounded($0) } ?? .own, above: above, host: host)
+        MacHover.surface(view, shape: pill ? .pill : capsule ? .capsule : radius.map { .rounded($0) } ?? .own, above: above, host: host)
         #endif
     }
 
@@ -146,7 +146,7 @@ private final class PointerFillView: UIView {}
     static func outline(_ view: UIView, _ make: @escaping @MainActor () -> Outline?) {
         objc_setAssociatedObject(view, &outlineKey, OutlineBox(make), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         if let control = view as? UIControl {
-            if UIDevice.current.userInterfaceIdiom.hqPadLike || DeviceWord.isMac { button(control) }
+            if UIDevice.current.userInterfaceIdiom.inkBotPadLike || DeviceWord.isMac { button(control) }
         } else {
             #if targetEnvironment(macCatalyst)
             MacHover.surface(view, shape: .button)
@@ -245,7 +245,7 @@ private final class PointerFillView: UIView {}
             let resolved = resolvedCorners(plate: plate, frame: frame)
             return Outline(rect: frame, radius: resolved.radius, corners: resolved.corners, plate: plate)
         }
-        // Outlined configured button (Desktop Look `.hqGlass()`, secondary outlined actions) without an opaque backing layer.
+        // Outlined configured button (Desktop Look `.inkBotGlass()`, secondary outlined actions) without an opaque backing layer.
         if let config = buttonConfig, config.background.strokeWidth > 0,
            let stroke = config.background.strokeColor,
            stroke.resolvedColor(with: view.traitCollection).cgColor.alpha > 0.01 {
@@ -355,7 +355,7 @@ private final class PointerFillView: UIView {}
             }
             if button.clipsToBounds { rect = rect.intersection(box) }
             guard rect.width > 0.5, rect.height > 0.5 else { return nil }
-            let radius = min(HQShape.radius(8, .control), min(rect.width, rect.height) / 2)
+            let radius = min(InkBotShape.radius(8, .control), min(rect.width, rect.height) / 2)
             return Outline(rect: rect, radius: radius)
         }
 
@@ -373,7 +373,7 @@ private final class PointerFillView: UIView {}
             var rect = CGRect(x: img.midX - side / 2, y: img.midY - side / 2, width: side, height: side)
             if button.clipsToBounds { rect = rect.intersection(box) }
             guard rect.width > 0.5, rect.height > 0.5 else { return nil }
-            let radius = HQShape.radius(min(rect.width, rect.height) / 2, .control)
+            let radius = InkBotShape.radius(min(rect.width, rect.height) / 2, .control)
             return Outline(rect: rect, radius: radius)
         }
 
@@ -385,7 +385,7 @@ private final class PointerFillView: UIView {}
     static func bareOutline(in box: CGRect, discovered: Bool) -> Outline? {
         guard !box.isEmpty else { return nil }
         if box.width > 72 || box.height > 72 {
-            return discovered ? nil : Outline(rect: box, radius: HQShape.radius(8, .control))
+            return discovered ? nil : Outline(rect: box, radius: InkBotShape.radius(8, .control))
         }
         if box.width > box.height * 1.25 { return Outline(rect: box, radius: box.height / 2) }
         let side = min(box.width, box.height)
@@ -464,7 +464,7 @@ private final class ButtonPointer: NSObject, UIPointerInteractionDelegate {
     /// [Mac AAA 2026-11-16] Under Increase Contrast a 5 % fill is all but invisible: the fills there are twice as deep.
     private nonisolated static func tone(_ alpha: CGFloat) -> UIColor {
         UIColor { @Sendable traits in
-            let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             return UIColor.label.resolvedColor(with: traits).withAlphaComponent(high ? alpha * 2 : alpha)
         }
     }
@@ -473,9 +473,7 @@ private final class ButtonPointer: NSObject, UIPointerInteractionDelegate {
     /// What a control's fill is cut to: a disc round an icon button (a capsule when it is clearly wider than tall), the
     /// view's own corners, a capsule, or corners of a given radius.
     /// `pill`: a capsule with the Desktop Look off, its 4 pt box with it on (read when shown, so it follows the look).
-    /// `modelPill` is `pill` in every look but Portal, where the composer's model pill has its own 8 pt corner
-    /// (`HQShape.Role.pill`).
-    enum Shape { case button, scouted, own, capsule, pill, modelPill, rounded(CGFloat) }
+    enum Shape { case button, scouted, own, capsule, pill, rounded(CGFloat) }
 
     private weak var list: UIScrollView?
     private weak var hovered: UIView?
@@ -655,7 +653,7 @@ private final class ButtonPointer: NSObject, UIPointerInteractionDelegate {
             return
         }
         guard let row else {
-            UIView.animate(withDuration: HQMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { // motion-ok: hover fill fades opacity only
+            UIView.animate(withDuration: InkBotMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { // motion-ok: hover fill fades opacity only
                 self.fill.alpha = 0
             } completion: { [weak self] done in if done, self?.hovered == nil { self?.fill.removeFromSuperview() } }
             return
@@ -840,7 +838,7 @@ private final class ButtonPointer: NSObject, UIPointerInteractionDelegate {
 
     private func hide() {
         guard fill.alpha > 0 else { return }
-        UIView.animate(withDuration: HQMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.fill.alpha = 0 }   // motion-ok: hover fill fades opacity only
+        UIView.animate(withDuration: InkBotMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.fill.alpha = 0 }   // motion-ok: hover fill fades opacity only
     }
 
     private func show() {
@@ -904,11 +902,7 @@ private final class ButtonPointer: NSObject, UIPointerInteractionDelegate {
             case .pill:
                 small = true
                 fill.frame = box
-                fill.layer.cornerRadius = HQShape.radius(box.height / 2, .capsule)
-            case .modelPill:
-                small = true
-                fill.frame = box
-                fill.layer.cornerRadius = HQShape.radius(box.height / 2, .pill)
+                fill.layer.cornerRadius = InkBotShape.radius(box.height / 2, .pill)
             case .rounded(let radius):
                 small = false
                 fill.frame = box
@@ -946,8 +940,8 @@ extension View {
     /// [mac] Feel list B (2026-11-13): a SwiftUI button, card or row lit under the pointer, as the app's lists are
     /// (`.hoverEffect` only shapes the iPad's pointer; the Mac draws nothing for it). `on` false: no fill (the chosen
     /// row of a column, which has its own mark). Nothing on the iPhone and the iPad.
-    func hqPointerFill(_ radius: CGFloat = 8, on: Bool = true) -> some View {
-        hqPointerFill(RoundedRectangle(cornerRadius: radius, style: .continuous), on: on)
+    func inkBotPointerFill(_ radius: CGFloat = 8, on: Bool = true) -> some View {
+        inkBotPointerFill(RoundedRectangle(cornerRadius: radius, style: .continuous), on: on)
     }
 
     /// [Mac AAA 2026-11-16] An icon-only SwiftUI button's name: what VoiceOver says, and on the Mac the tip shown under
@@ -955,7 +949,7 @@ extension View {
     /// view the window can find, so an `accessibilityLabel` alone showed no tip.
     /// [Mac AAA rest 2026-11-17] The tip on the Mac only: on the iPhone and iPad `help` is also VoiceOver's hint, so the
     /// button read its name twice; there it is the plain `accessibilityLabel` it was before the polish.
-    @ViewBuilder func hqIconLabel(_ label: String) -> some View {
+    @ViewBuilder func inkBotIconLabel(_ label: String) -> some View {
         #if targetEnvironment(macCatalyst)
         accessibilityLabel(label).help(label)
         #else
@@ -963,7 +957,7 @@ extension View {
         #endif
     }
 
-    @ViewBuilder func hqPointerFill<Outline: Shape>(_ shape: Outline, on: Bool = true) -> some View {
+    @ViewBuilder func inkBotPointerFill<Outline: Shape>(_ shape: Outline, on: Bool = true) -> some View {
         #if targetEnvironment(macCatalyst)
         modifier(MacPointerFill(shape: shape, on: on))
         #else
@@ -981,7 +975,7 @@ private struct MacPointerFill<Outline: Shape>: ViewModifier {
     /// the app's mouse button (`MacMouseButton`), never from a gesture: a zero-distance drag on the row was tried with
     /// the real pointer and took the click and the drag from a Kanban card's list (the card neither opened nor moved).
     /// [perf] Only the hovered view subscribes to mouse-button transitions (zero SwiftUI invalidations for every other
-    /// mounted `.hqPointerFill` view on screen during clicks).
+    /// mounted `.inkBotPointerFill` view on screen during clicks).
     @State private var pressed = false
     @State private var token = UUID()
 
@@ -1013,7 +1007,7 @@ private struct MacPointerFill<Outline: Shape>: ViewModifier {
 /// [rest-hands 2026-11-17] Whether the mouse's main button is down in this app: an AppKit local monitor that only
 /// looks (every event goes on unchanged), installed the first time a SwiftUI row is under the pointer.
 /// [perf] Dispatches directly to the active hovered subscriber(s) (typically 0 or 1 view) instead of broadcasting
-/// `ObservableObject.objectWillChange` to every mounted `.hqPointerFill` view in the app on every click.
+/// `ObservableObject.objectWillChange` to every mounted `.inkBotPointerFill` view in the app on every click.
 @MainActor final class MacMouseButton {
     static let shared = MacMouseButton()
     private(set) var down = false

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [diagnostics] Build 293: the hitch math, the buckets and records `FrameMeter` sends, the Diagnostics rows and the
 /// MetricKit daily event.
@@ -123,7 +123,7 @@ import Testing
 
     @Test func genericScreensAreNamedByWhatTheyHold() {
         #expect(DiagnosticsTimeline.fixedName("show SettingsPageController<DiagnosticsView> (depth 3)") == "show DiagnosticsView")
-        #expect(DiagnosticsTimeline.fixedName("show Wrapper<HermesHQNative.Inner<Deep>, Other>") == "show Inner")
+        #expect(DiagnosticsTimeline.fixedName("show Wrapper<InkBot.Inner<Deep>, Other>") == "show Inner")
         #expect(DiagnosticsTimeline.fixedName("show ChatViewController (depth 2)") == "show ChatViewController")
         #expect(DiagnosticsTimeline.fixedName("tab 0: BotsViewController") == "tab 0")
         #expect(DiagnosticsTimeline.fixedName("open chat (12 messages)") == "open chat")

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to publish (e.g. 0.1.2; leave blank to read from HermesHQ.Windows.csproj)'
+        description: 'Version to publish (e.g. 0.1.2; leave blank to read from InkBot.Windows.csproj)'
         required: false
         default: ''
       prerelease:
@@ -53,7 +53,7 @@ jobs:
             $version = $tag -replace '^win-v', ''
           } else {
             if (-not $version) {
-              [xml]$csproj = Get-Content windows/src/HermesHQ.Windows/HermesHQ.Windows.csproj
+              [xml]$csproj = Get-Content windows/src/InkBot.Windows/InkBot.Windows.csproj
               $version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
             }
             $version = $version -replace '^win-v', '' -replace '^v', ''
@@ -67,22 +67,22 @@ jobs:
           Write-Host "Building InkBot for Windows $version (tag: $tag)"
 
       - name: Run unit tests
-        run: dotnet test windows/HermesHQ.sln --filter "Category!=E2E" --logger "console;verbosity=minimal"
+        run: dotnet test windows/InkBot.sln --filter "Category!=E2E" --logger "console;verbosity=minimal"
 
       - name: Publish win-x64
-        run: dotnet publish windows/src/HermesHQ.Windows -c Release -r win-x64 -p:Platform=x64 -p:Version=${{ steps.meta.outputs.version }} -o dist/win-x64
+        run: dotnet publish windows/src/InkBot.Windows -c Release -r win-x64 -p:Platform=x64 -p:Version=${{ steps.meta.outputs.version }} -o dist/win-x64
 
       - name: Publish win-arm64
-        run: dotnet publish windows/src/HermesHQ.Windows -c Release -r win-arm64 -p:Platform=ARM64 -p:Version=${{ steps.meta.outputs.version }} -o dist/win-arm64
+        run: dotnet publish windows/src/InkBot.Windows -c Release -r win-arm64 -p:Platform=ARM64 -p:Version=${{ steps.meta.outputs.version }} -o dist/win-arm64
 
       - name: Package archives and SHA256SUMS.txt
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release | Out-Null
-          Compress-Archive -Path dist/win-x64/* -DestinationPath release/HermesHQ-win-x64.zip -Force
-          Compress-Archive -Path dist/win-arm64/* -DestinationPath release/HermesHQ-win-arm64.zip -Force
+          Compress-Archive -Path dist/win-x64/* -DestinationPath release/InkBot-win-x64.zip -Force
+          Compress-Archive -Path dist/win-arm64/* -DestinationPath release/InkBot-win-arm64.zip -Force
           $sums = @()
-          foreach ($file in @('HermesHQ-win-x64.zip', 'HermesHQ-win-arm64.zip')) {
+          foreach ($file in @('InkBot-win-x64.zip', 'InkBot-win-arm64.zip')) {
             $hash = (Get-FileHash -Path "release/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
             $sums += "$hash  $file"
           }
@@ -94,8 +94,8 @@ jobs:
         with:
           name: inkbot-windows-${{ steps.meta.outputs.version }}
           path: |
-            release/HermesHQ-win-x64.zip
-            release/HermesHQ-win-arm64.zip
+            release/InkBot-win-x64.zip
+            release/InkBot-win-arm64.zip
             release/SHA256SUMS.txt
           retention-days: 30
 
@@ -111,7 +111,7 @@ jobs:
             "InkBot for Windows **$version**",
             "",
             "### Installation",
-            '- **Manual zip:** Download `HermesHQ-win-x64.zip` (or `HermesHQ-win-arm64.zip`) below, extract to a user-writable folder, and run `HermesHQ.exe`.'
+            '- **Manual zip:** Download `InkBot-win-x64.zip` (or `InkBot-win-arm64.zip`) below, extract to a user-writable folder, and run `InkBot.exe`.'
           ) -join "`n"
 
           $exists = $true
@@ -119,12 +119,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { $exists = $false }
 
           if ($exists) {
-            gh release upload $tag release/HermesHQ-win-x64.zip release/HermesHQ-win-arm64.zip release/SHA256SUMS.txt --clobber
+            gh release upload $tag release/InkBot-win-x64.zip release/InkBot-win-arm64.zip release/SHA256SUMS.txt --clobber
           } else {
             $ghArgs = @(
               'release', 'create', $tag,
-              'release/HermesHQ-win-x64.zip',
-              'release/HermesHQ-win-arm64.zip',
+              'release/InkBot-win-x64.zip',
+              'release/InkBot-win-arm64.zip',
               'release/SHA256SUMS.txt',
               '--title', "InkBot for Windows $version",
               '--notes', $notes

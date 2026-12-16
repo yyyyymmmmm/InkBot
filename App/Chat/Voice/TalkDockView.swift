@@ -119,7 +119,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
     // The notice line (only for a problem).
     private let strip = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
     private let noticeLabel = UILabel()
-    private let copyButton = UIButton(type: .system).hqPad()
+    private let copyButton = UIButton(type: .system).inkBotPad()
     private var stripCopiedTask: Task<Void, Never>?
     // The bar.
     private let box = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
@@ -128,10 +128,10 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
     /// The second line: the bot's name, then the time (`elapsedLabel`).
     private let nameLabel = UILabel()
     private let elapsedLabel = UILabel()
-    private let speakerButton = UIButton(type: .system).hqPad()
-    private let muteButton = UIButton(type: .system).hqPad()
-    private let centerButton = UIButton(type: .system).hqPad()
-    private let endButton = UIButton(type: .system).hqPad()
+    private let speakerButton = UIButton(type: .system).inkBotPad()
+    private let muteButton = UIButton(type: .system).inkBotPad()
+    private let centerButton = UIButton(type: .system).inkBotPad()
+    private let endButton = UIButton(type: .system).inkBotPad()
     /// [live words] What the person is saying, on a row of its own above the controls (docs/spec/3x-live-words.md §4).
     private let wordsView = LiveWordsView()
 
@@ -156,7 +156,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
         accessibilityContainerType = .semanticGroup
         accessibilityLabel = String(localized: "Voice conversation with \(name)")
 
-        noticeLabel.font = HQFont.preferred(.footnote)
+        noticeLabel.font = InkBotFont.preferred(.footnote)
         noticeLabel.adjustsFontForContentSizeCategory = true
         noticeLabel.lineBreakMode = .byTruncatingTail
         noticeLabel.accessibilityIdentifier = "talk.dock.problem"
@@ -175,7 +175,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
             UIAccessibilityCustomAction(name: String(localized: "Audio Output")) { [weak self] _ in self?.route.openPicker() ?? false },
             UIAccessibilityCustomAction(name: TalkDockState.speakRepliesLabel) { _ in
                 TalkController.speaksInConversation.toggle()
-                HQAnnounce.say(String(localized: "\(TalkDockState.speakRepliesLabel) \(TalkDockState.speakRepliesValue(TalkController.speaksInConversation))"))
+                InkBotAnnounce.say(String(localized: "\(TalkDockState.speakRepliesLabel) \(TalkDockState.speakRepliesValue(TalkController.speaksInConversation))"))
                 return true
             },
         ]
@@ -261,7 +261,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
                 DesktopLayout.keepOwnLook(glass)
                 if glass.effect != nil { glass.effect = nil }
                 glass.backgroundColor = ChatPalette.editor
-                glass.layer.borderWidth = HQShape.hairline
+                glass.layer.borderWidth = InkBotShape.hairline
                 glass.layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: traitCollection).cgColor
             } else {
                 if glass.effect == nil { glass.effect = UIGlassEffect(style: .regular) }
@@ -313,7 +313,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
         end.titleLineBreakMode = .byClipping
         end.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming
-            outgoing.font = HQFont.preferred(.subheadline).withWeight(.semibold)
+            outgoing.font = InkBotFont.preferred(.subheadline).withWeight(.semibold)
             return outgoing
         }
         end.contentInsets = NSDirectionalEdgeInsets(top: dp(8), leading: dp(12), bottom: dp(8), trailing: dp(12))
@@ -407,11 +407,11 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
 
     private func applyFonts() {
         let capped = UITraitCollection(preferredContentSizeCategory: min(traitCollection.preferredContentSizeCategory, .accessibilityMedium))
-        titleLabel.font = HQFont.preferred(showsHint ? .footnote : .subheadline, compatibleWith: capped)
+        titleLabel.font = InkBotFont.preferred(showsHint ? .footnote : .subheadline, compatibleWith: capped)
         titleLabel.textColor = showsHint ? ChatPalette.label2 : ChatPalette.label
-        nameLabel.font = HQFont.preferred(.footnote, compatibleWith: capped)
-        wordsView.baseFont = HQFont.preferred(.body, compatibleWith: capped)
-        elapsedLabel.font = HQFont.monoDigitFace(ofSize: HQFont.preferred(.footnote, compatibleWith: capped).pointSize)
+        nameLabel.font = InkBotFont.preferred(.footnote, compatibleWith: capped)
+        wordsView.baseFont = InkBotFont.preferred(.body, compatibleWith: capped)
+        elapsedLabel.font = InkBotFont.monoDigitFace(ofSize: InkBotFont.preferred(.footnote, compatibleWith: capped).pointSize)
     }
 
     /// [live words] New words: true when the bar's height may have changed (the owner lays the screen out again).
@@ -469,9 +469,9 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
             plan.strip = CGRect(x: -m.outset.left, y: 0, width: stripWidth, height: height)
             plan.notice = CGRect(x: lead, y: (height - textHeight) / 2, width: max(20, stripWidth - lead - trail), height: textHeight)
             plan.copy = copyShown ? CGRect(x: stripWidth - dp(4) - dp(32), y: (height - dp(32)) / 2, width: dp(32), height: dp(32)) : nil
-            // [portal] `card`, not `field`: the strip is a notice, the desktop's banner (tokens/shape.css:9-10). The
+            // `card`, not `field`: the strip is a notice. The
             // same corner as ever in every other look, where the two roles are one step.
-            plan.stripRadius = desktop ? min(HQShape.desktopRadius(.card), min(16, height / 2)) : min(16, height / 2)
+            plan.stripRadius = desktop ? min(InkBotShape.desktopRadius(.card), min(16, height / 2)) : min(16, height / 2)
             top = height + dp(8) + m.outset.top
         }
 
@@ -771,7 +771,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
         // Announced only when the title changes, and never over the bot's own voice (§6.1).
         if window != nil, view.phase != .speaking, announced != view.title {
             announced = view.title
-            HQAnnounce.say(view.title)
+            InkBotAnnounce.say(view.title)
         }
     }
 
@@ -784,7 +784,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
             noticeLabel.textColor = ChatPalette.label2
             return
         }
-        let font = HQFont.preferred(.footnote, compatibleWith: traitCollection)
+        let font = InkBotFont.preferred(.footnote, compatibleWith: traitCollection)
         noticeLabel.font = font
         noticeLabel.textColor = ChatPalette.label
         let line = NSMutableAttributedString()
@@ -837,7 +837,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
         guard let text = problemDetail?() else { return }
         VoiceClipboard.copy(TalkDockState.copyText(text, events: VoiceEvents.all))
         Haptics.play(.success)   // a copy, as every Copy
-        HQToast.copied(over: self)   // [toast] the one "Copied"
+        InkBotToast.copied(over: self)   // [toast] the one "Copied"
         // The icon says it too: a check for two seconds, then the copy icon again (a second tap starts over).
         copyButton.configuration = iconConfig("checkmark", color: ChatPalette.tint)
         copyButton.accessibilityLabel = String(localized: "Copied")
@@ -887,9 +887,9 @@ final class TalkNoticeDock: TalkGlassCard, UITextViewDelegate, ComposerRowDock {
     private let titleLabel = UILabel()
     private let messageLabel = UILabel()
     private let detailView = UITextView()
-    private let primaryButton = UIButton(type: .system).hqPad()
-    private let copyButton = UIButton(type: .system).hqPad()
-    private let doneButton = UIButton(type: .system).hqPad()
+    private let primaryButton = UIButton(type: .system).inkBotPad()
+    private let copyButton = UIButton(type: .system).inkBotPad()
+    private let doneButton = UIButton(type: .system).inkBotPad()
     private let buttons = UIStackView()
     private var detailHeight: NSLayoutConstraint!
     private var copiedTimer: Timer?
@@ -904,17 +904,17 @@ final class TalkNoticeDock: TalkGlassCard, UITextViewDelegate, ComposerRowDock {
         icon.contentMode = .center
         icon.setContentHuggingPriority(.required, for: .horizontal)
         icon.setContentCompressionResistancePriority(.required, for: .horizontal)
-        titleLabel.font = HQFont.preferred(.headline)
+        titleLabel.font = InkBotFont.preferred(.headline)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.numberOfLines = 0
         titleLabel.accessibilityIdentifier = "talk.notice.title"
         titleLabel.accessibilityTraits = .header
-        messageLabel.font = HQFont.preferred(.subheadline)
+        messageLabel.font = InkBotFont.preferred(.subheadline)
         messageLabel.adjustsFontForContentSizeCategory = true
         messageLabel.numberOfLines = 0
         messageLabel.accessibilityIdentifier = "talk.notice.message"
         // Selectable, and it scrolls inside itself past 120 pt, so nothing is ever cut off.
-        detailView.font = HQFont.preferred(.footnote)
+        detailView.font = InkBotFont.preferred(.footnote)
         detailView.adjustsFontForContentSizeCategory = true
         detailView.textColor = ChatPalette.label2
         detailView.backgroundColor = .clear
@@ -986,13 +986,13 @@ final class TalkNoticeDock: TalkGlassCard, UITextViewDelegate, ComposerRowDock {
     }
 
     private func pill(_ title: String, prominent: Bool) -> UIButton.Configuration {
-        var config: UIButton.Configuration = prominent ? .hqProminentGlass() : .hqGlass()
+        var config: UIButton.Configuration = prominent ? .inkBotProminentGlass() : .inkBotGlass()
         config.cornerStyle = .capsule
         config.title = title
         config.titleLineBreakMode = .byTruncatingTail
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming
-            outgoing.font = HQFont.preferred(.subheadline).withWeight(.semibold)
+            outgoing.font = InkBotFont.preferred(.subheadline).withWeight(.semibold)
             return outgoing
         }
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(10), leading: dp(10), bottom: dp(10), trailing: dp(10))
@@ -1026,7 +1026,7 @@ final class TalkNoticeDock: TalkGlassCard, UITextViewDelegate, ComposerRowDock {
         setTitles(copied: false)
         sizeDetail()
         if window != nil {
-            HQAnnounce.say("\(notice.title). \(notice.message)")
+            InkBotAnnounce.say("\(notice.title). \(notice.message)")
         }
     }
 
@@ -1061,7 +1061,7 @@ final class TalkNoticeDock: TalkGlassCard, UITextViewDelegate, ComposerRowDock {
         VoiceClipboard.copy(TalkDockState.copyText(TalkDockState.noticeText(notice), events: VoiceEvents.all))
         Haptics.play(.success)   // a copy, as every Copy
         setTitles(copied: true)
-        HQToast.copied(over: self)   // [toast] the one "Copied"
+        InkBotToast.copied(over: self)   // [toast] the one "Copied"
         copiedTimer?.invalidate()
         let timer = Timer(timeInterval: 2, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.setTitles(copied: false) } }
         RunLoop.main.add(timer, forMode: .common)
@@ -1075,7 +1075,6 @@ final class TalkNoticeDock: TalkGlassCard, UITextViewDelegate, ComposerRowDock {
 
 private extension UIFont {
     func withWeight(_ weight: UIFont.Weight) -> UIFont {
-        if let made = HQFont.portalWeighted(self, weight) { return made }   // [portal] Mona Sans, by its axis
         let descriptor = fontDescriptor.addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: weight]])
         return UIFont(descriptor: descriptor, size: 0)
     }

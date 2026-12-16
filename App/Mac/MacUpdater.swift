@@ -8,7 +8,7 @@ import UIKit
 
 #if targetEnvironment(macCatalyst)
 /// The part of Sparkle's SPUUpdater the app uses.
-@objc(HQSparkleUpdater) private protocol SparkleUpdater: NSObjectProtocol {
+@objc(InkBotSparkleUpdater) private protocol SparkleUpdater: NSObjectProtocol {
     init(hostBundle: Bundle, applicationBundle: Bundle, userDriver: AnyObject, delegate: AnyObject?)
     @objc(startUpdater:) func startUpdater() throws
     func checkForUpdates()
@@ -17,21 +17,21 @@ import UIKit
 }
 
 /// SUUpdatePermissionResponse's initializer (only asked for when SUEnableAutomaticChecks is missing from Info.plist).
-@objc(HQSparklePermissionResponse) private protocol SparklePermissionResponse: NSObjectProtocol {
+@objc(InkBotSparklePermissionResponse) private protocol SparklePermissionResponse: NSObjectProtocol {
     init(automaticUpdateChecks: Bool, sendSystemProfile: Bool)
 }
 
 @MainActor enum MacUpdater {
     private static var updater: SparkleUpdater?
     private static let driver = MacUpdateDriver()
-    static let check = #selector(AppDelegate.hqCheckForUpdates(_:))
+    static let check = #selector(AppDelegate.inkBotCheckForUpdates(_:))
 
     /// Starts Sparkle when the app has it; it then checks on its own schedule (SUEnableAutomaticChecks).
     static func start() {
         #if DEBUG
-        // `-HQDebugMacUpdateShot checking|found|downloading|unpacking|ready|restarting|stuck|onquit|uptodate|failed|failed-signature|updated|didnt`:
-        // the update sheet in that state with a made-up update (no Sparkle in a Debug build). Pair with -HQDebugMacShots.
-        if let state = UserDefaults.standard.string(forKey: "HQDebugMacUpdateShot") {
+        // `-InkBotDebugMacUpdateShot checking|found|downloading|unpacking|ready|restarting|stuck|onquit|uptodate|failed|failed-signature|updated|didnt`:
+        // the update sheet in that state with a made-up update (no Sparkle in a Debug build). Pair with -InkBotDebugMacShots.
+        if let state = UserDefaults.standard.string(forKey: "InkBotDebugMacUpdateShot") {
             UIMenuSystem.main.setNeedsRebuild()
             Task { @MainActor in
                 for _ in 0..<60 where MainTabController.current?.viewIfLoaded?.window == nil { try? await Task.sleep(for: .seconds(0.5)) }
@@ -88,7 +88,7 @@ import UIKit
         }
         AppLog.note("mac", "updates: Check for Updates…")
         #if DEBUG
-        if updater == nil, UserDefaults.standard.string(forKey: "HQDebugMacUpdateShot") != nil { update.demo("checking"); return }
+        if updater == nil, UserDefaults.standard.string(forKey: "InkBotDebugMacUpdateShot") != nil { update.demo("checking"); return }
         #endif
         guard let updater else { return }
         if !updater.canCheckForUpdates {
@@ -104,7 +104,7 @@ import UIKit
     static func addMenuItem(_ builder: UIMenuBuilder) {
         var shown = updater != nil
         #if DEBUG
-        shown = shown || UserDefaults.standard.string(forKey: "HQDebugMacUpdateShot") != nil
+        shown = shown || UserDefaults.standard.string(forKey: "InkBotDebugMacUpdateShot") != nil
         #endif
         guard shown else { return }
         let item = UICommand(title: MacAppUpdate.shared.menuTitle, action: check)
@@ -115,23 +115,23 @@ import UIKit
 #if DEBUG
 extension MacUpdater {
     /// [mac-update] DEBUG, for the end-to-end test of a real update (two Debug copies, a local feed):
-    /// `-HQDebugMacUpdateFilm YES` photographs the update sheet whenever it changes (`film-<run>-<n>-<phase>.png`, and
-    /// the window at the offer and at "Updated") through `-HQDebugMacShotsPost`, with a line per picture in
-    /// `film-<run>.txt`; `-HQDebugMacUpdateCheck YES` checks 3 s after start; `-HQDebugMacUpdateGo YES` presses Update
+    /// `-InkBotDebugMacUpdateFilm YES` photographs the update sheet whenever it changes (`film-<run>-<n>-<phase>.png`, and
+    /// the window at the offer and at "Updated") through `-InkBotDebugMacShotsPost`, with a line per picture in
+    /// `film-<run>.txt`; `-InkBotDebugMacUpdateCheck YES` checks 3 s after start; `-InkBotDebugMacUpdateGo YES` presses Update
     /// Now. Film and Post are saved so the copy Sparkle reopens (with no arguments) films too; it clears them after 25 s
     /// and quits.
     static func debugFilm() {
         let defaults = UserDefaults.standard
-        guard defaults.bool(forKey: "HQDebugMacUpdateFilm") else { return }
+        guard defaults.bool(forKey: "InkBotDebugMacUpdateFilm") else { return }
         let update = MacAppUpdate.shared
-        let startedOn = defaults.string(forKey: "HQDebugMacUpdateFilmBuild")
+        let startedOn = defaults.string(forKey: "InkBotDebugMacUpdateFilmBuild")
         let reopened = startedOn != nil && startedOn != update.currentBuild
         // Saved only when an install is coming (Go): the copy Sparkle reopens clears them. Debug copies share one data
         // folder, so a saved Film would set any later Debug launch filming.
-        if !reopened, defaults.bool(forKey: "HQDebugMacUpdateGo") {
-            defaults.set(true, forKey: "HQDebugMacUpdateFilm")
-            if let post = defaults.string(forKey: "HQDebugMacShotsPost") { defaults.set(post, forKey: "HQDebugMacShotsPost") }
-            defaults.set(update.currentBuild, forKey: "HQDebugMacUpdateFilmBuild")
+        if !reopened, defaults.bool(forKey: "InkBotDebugMacUpdateGo") {
+            defaults.set(true, forKey: "InkBotDebugMacUpdateFilm")
+            if let post = defaults.string(forKey: "InkBotDebugMacShotsPost") { defaults.set(post, forKey: "InkBotDebugMacShotsPost") }
+            defaults.set(update.currentBuild, forKey: "InkBotDebugMacUpdateFilmBuild")
         }
         let run = reopened ? "b" : "a"
         let folder = FileManager.default.temporaryDirectory.appending(path: "mac-update-film", directoryHint: .isDirectory)
@@ -139,7 +139,7 @@ extension MacUpdater {
         let notes = folder.appending(path: "film-\(run).txt")
         var lines = ["run \(run) build \(update.currentBuild) started \(Date())"]
         Task { @MainActor in
-            if !reopened, defaults.bool(forKey: "HQDebugMacUpdateCheck") {
+            if !reopened, defaults.bool(forKey: "InkBotDebugMacUpdateCheck") {
                 try? await Task.sleep(for: .seconds(3))
                 checkNow()
             }
@@ -156,7 +156,7 @@ extension MacUpdater {
                 let phase = String(describing: update.phase).components(separatedBy: "(").first ?? "?"
                 let steps = update.steps.map { "\($0.id.rawValue)=\($0.state)\($0.detail.map { ":" + $0 } ?? "")" }.joined(separator: " ")
                 let state = "\(phase) | \(update.headline) | \(update.line ?? "") | \(steps) | countdown \(update.countdown.map(String.init) ?? "-")"
-                if !reopened, !pressed, update.phase == .found, defaults.bool(forKey: "HQDebugMacUpdateGo") {
+                if !reopened, !pressed, update.phase == .found, defaults.bool(forKey: "InkBotDebugMacUpdateGo") {
                     pressed = true
                     try? await Task.sleep(for: .seconds(2.5))
                     lines.append("\(String(format: "%6.1f", Date().timeIntervalSince(start))) pressing Update Now")
@@ -179,7 +179,7 @@ extension MacUpdater {
                     }
                 }
                 if reopened, Date().timeIntervalSince(start) > 25 {
-                    for key in ["HQDebugMacUpdateFilm", "HQDebugMacShotsPost", "HQDebugMacUpdateFilmBuild"] { defaults.removeObject(forKey: key) }
+                    for key in ["InkBotDebugMacUpdateFilm", "InkBotDebugMacShotsPost", "InkBotDebugMacUpdateFilmBuild"] { defaults.removeObject(forKey: key) }
                     lines.append("done, quitting")
                     try? lines.joined(separator: "\n").write(to: notes, atomically: true, encoding: .utf8)
                     MacShots.post(notes)
@@ -291,7 +291,7 @@ final class MacUpdateDriver: NSObject {
 }
 
 extension AppDelegate {
-    @objc func hqCheckForUpdates(_ sender: Any?) { MacUpdater.checkNow() }
+    @objc func inkBotCheckForUpdates(_ sender: Any?) { MacUpdater.checkNow() }
 }
 
 /// Sparkle's updater delegate (SPUUpdaterDelegate), only to log: Sparkle asks with respondsToSelector, so these

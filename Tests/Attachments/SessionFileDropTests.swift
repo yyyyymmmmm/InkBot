@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 import UniformTypeIdentifiers
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // [spring-drop] Files dragged over a chat's row in a list: held there the row opens (owner 2026-11-22), let go there
 // they go to that chat.

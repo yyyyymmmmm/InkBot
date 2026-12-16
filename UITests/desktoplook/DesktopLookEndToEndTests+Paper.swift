@@ -1,6 +1,6 @@
 // Paper (owner 2026-11-16): the same screens in Nous and in Paper, for the side-by-side, and the page measured as
 // Claude's ivory. Run with HQN_E2E_ONLY=testL20_PaperBesideNous scripts/e2e-desktoplook.sh <udid> (HQN_SHOTS_DARK=1
-// for dark). Paper is picked on the Theme page by a tap, as the owner would: `-HQDebugSkin` is overwritten by the
+// for dark). Paper is picked on the Theme page by a tap, as the owner would: `-InkBotDebugSkin` is overwritten by the
 // synced settings once signed in.
 
 import XCTest
@@ -10,7 +10,7 @@ extension DesktopLookEndToEndTests {
     /// a side-by-side. Run with HQN_SHOTS_DARK=1.
     @MainActor func testL21_PaperDarkOptions() throws {
         for option in ["charcoal", "deep", "night", "black"] {
-            let app = launchSignedIn(["-HQDebugPaperDark", option])
+            let app = launchSignedIn(["-InkBotDebugPaperDark", option])
             openSettings(app)
             showTheme(app)   // [appearance-groups] Settings › Appearance › Theme
             XCTAssertTrue(themeOpens(app), "the Theme page opens")

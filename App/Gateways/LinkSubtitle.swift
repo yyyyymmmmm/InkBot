@@ -50,14 +50,14 @@ import UIKit
         let item = host.navigationItem
         guard item.subtitle != subtitle else { return }
         let heightChanges = (subtitle == nil) != (item.subtitle == nil)
-        guard heightChanges, host.viewIfLoaded?.window != nil, !HQMotion.reduced,
+        guard heightChanges, host.viewIfLoaded?.window != nil, !InkBotMotion.reduced,
               let navigation = host.navigationController else {
             item.subtitle = subtitle
             host.navigationController?.navigationBar.setNeedsLayout()
             return
         }
         navigation.view.layoutIfNeeded()
-        UIView.animate(withDuration: HQMotion.move, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: Reduce Motion returned in the guard above
+        UIView.animate(withDuration: InkBotMotion.move, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: Reduce Motion returned in the guard above
             item.subtitle = subtitle
             navigation.navigationBar.setNeedsLayout()
             navigation.view.setNeedsLayout()

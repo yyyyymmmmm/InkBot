@@ -1,7 +1,7 @@
-// [Mac AAA 2026-11-16] DEBUG: `-HQDebugSettingsTour <stops>` with `-HQDebugSettingsWindow <name>`: once the Settings
+// [Mac AAA 2026-11-16] DEBUG: `-InkBotDebugSettingsTour <stops>` with `-InkBotDebugSettingsWindow <name>`: once the Settings
 // window is up, each stop is opened in it and the window photographed (`<name>-s<n>-<stop>.png`, and
 // `…-end.png` scrolled to the foot when the page is taller than the window), then the app quits. Hold the main tour
-// open with `-HQDebugMacShotsWait 600`. Stops, comma separated:
+// open with `-InkBotDebugMacShotsWait 600`. Stops, comma separated:
 //   cat:<general|appearance|chat|sounds|gateway|tools|about>   a category of the column
 //   <root id>                                                  a root page (`SettingsNavigator.openRoot`: theme, about…)
 //   page:<config page key>                                     a config page (`page:model.main`)
@@ -19,7 +19,7 @@ import UIKit
                            "sessions", "auxiliary-models", "capabilities", "diagnostics", "licenses", "search:sound", "search:zzzz"]
 
     static func startIfAsked(window: UIWindow, name: String) {
-        guard let asked = UserDefaults.standard.string(forKey: "HQDebugSettingsTour"), !asked.isEmpty else { return }
+        guard let asked = UserDefaults.standard.string(forKey: "InkBotDebugSettingsTour"), !asked.isEmpty else { return }
         let stops = asked == "all" ? allStops : asked.split(separator: ",").map(String.init)
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
@@ -141,8 +141,8 @@ import UIKit
                     top?.dismiss(animated: false)
                 }
                 MacShots.shoot(window, to: base.appendingPathExtension("png"))
-                // `-HQDebugSettingsTourMain YES`: the main window too (a theme switched live: no stale colours there).
-                if UserDefaults.standard.bool(forKey: "HQDebugSettingsTourMain"), let main = MainTabController.current?.view.window {
+                // `-InkBotDebugSettingsTourMain YES`: the main window too (a theme switched live: no stale colours there).
+                if UserDefaults.standard.bool(forKey: "InkBotDebugSettingsTourMain"), let main = MainTabController.current?.view.window {
                     MacShots.shoot(main, to: URL(fileURLWithPath: base.path + "-main.png"))
                 }
                 let pane = root.paneStack?.topViewController?.view ?? root.view
@@ -173,11 +173,11 @@ import UIKit
         }
     }
 
-    /// `-HQDebugSignedOutTour <address>|<username>|<password>`: the signed-out window (the env sign-in turned down or
+    /// `-InkBotDebugSignedOutTour <address>|<username>|<password>`: the signed-out window (the env sign-in turned down or
     /// none): the form at rest, then the address typed and Return, then the username and password typed and Return,
     /// each photographed (`<name>-o<n>-….png`), and the last state again in a small window. Then the app quits.
     static func signedOutTourIfAsked(_ window: UIWindow, name: String, folder: URL) async -> Bool {
-        guard let asked = UserDefaults.standard.string(forKey: "HQDebugSignedOutTour"), !asked.isEmpty else { return false }
+        guard let asked = UserDefaults.standard.string(forKey: "InkBotDebugSignedOutTour"), !asked.isEmpty else { return false }
         let parts = asked.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
         func shot(_ n: Int, _ label: String) { MacShots.shoot(window, to: folder.appending(path: "\(name)-o\(n)-\(label).png")) }
         func fields() -> [UITextField] {
@@ -224,13 +224,13 @@ import UIKit
         return true
     }
 
-    /// `-HQDebugGuideTour all|<step>,<step>…` (with `-HQDebugMacShots <name>` and `-HQDebugWelcome YES`): each first-run
+    /// `-InkBotDebugGuideTour all|<step>,<step>…` (with `-InkBotDebugMacShots <name>` and `-InkBotDebugWelcome YES`): each first-run
     /// screen in turn (`OnboardingFlow.go`, as its buttons go), photographed as `<name>-g<nn>-<step>.png`, the welcome
     /// and the form again in a small window, then the app quits. True when asked (the caller shows the flow at once).
     /// `flow` reads the scene's flow at each step (a failed launch sign-in builds the form's flow again).
     static func guideTourIfAsked(_ flow: @escaping () -> OnboardingFlow?, window: UIWindow) -> Bool {
-        guard !guideTourStarted, let asked = UserDefaults.standard.string(forKey: "HQDebugGuideTour"), !asked.isEmpty,
-              let name = UserDefaults.standard.string(forKey: "HQDebugMacShots") else { return false }
+        guard !guideTourStarted, let asked = UserDefaults.standard.string(forKey: "InkBotDebugGuideTour"), !asked.isEmpty,
+              let name = UserDefaults.standard.string(forKey: "InkBotDebugMacShots") else { return false }
         guideTourStarted = true
         let steps = asked == "all" ? [.welcome] + OnboardingStep.guide + [.connect]
             : asked.split(separator: ",").compactMap { OnboardingStep(rawValue: String($0)) }
@@ -247,9 +247,9 @@ import UIKit
                 try? await Task.sleep(for: .seconds(1.6))
                 shot("g\(String(format: "%02d", index + 1))-\(step.rawValue)")
             }
-            // [Mac calls 2026-11-17] Every screen again at the smallest window and at a tall one (`-HQDebugGuideTourSizes
+            // [Mac calls 2026-11-17] Every screen again at the smallest window and at a tall one (`-InkBotDebugGuideTourSizes
             // YES`; without it only the welcome and the question at the small size, as before).
-            let every = UserDefaults.standard.bool(forKey: "HQDebugGuideTourSizes")
+            let every = UserDefaults.standard.bool(forKey: "InkBotDebugGuideTourSizes")
             for (label, frame) in [("small", CGRect(x: 80, y: 80, width: 700, height: 560)), ("tall", CGRect(x: 40, y: 30, width: 1100, height: 1400))]
                 where every || label == "small" {
                 window.windowScene?.requestGeometryUpdate(.Mac(systemFrame: frame)) { _ in }

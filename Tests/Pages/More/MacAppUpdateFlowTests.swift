@@ -4,11 +4,11 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct MacAppUpdateNotesTests {
     @Test func splitsTheRunInNotesOfTheLiveFeed() {
-        // The appcast for Mac 919, as gethermeshq.com serves it.
+        // The appcast for Mac 919, as the update feed serves it.
         let notes = MacAppUpdateNotes("What's new since the last Mac update: - Math in replies is drawn as real math: fractions, roots, sums, aligned steps, cases and matrices. - Command-Delete is now Delete Chat, and it asks first. Archive Chat moved to Control-Command-A. - Dragging the sidebar's edge to make it wider or narrower works again (in 915 it all but froze). - The sidebar's lists no longer slide sideways.")
         #expect(notes.intro == nil)
         #expect(notes.items == [
@@ -26,8 +26,8 @@ struct MacAppUpdateNotesTests {
     }
 
     @Test func keepsARealIntro() {
-        let notes = MacAppUpdateNotes("HQ now updates itself with a window you can watch. - It shows the download.")
-        #expect(notes.intro == "HQ now updates itself with a window you can watch.")
+        let notes = MacAppUpdateNotes("InkBot now updates itself with a window you can watch. - It shows the download.")
+        #expect(notes.intro == "InkBot now updates itself with a window you can watch.")
         #expect(notes.items == ["It shows the download."])
     }
 
@@ -105,7 +105,7 @@ struct MacAppUpdateWordsTests {
 
     @Test func failures() {
         #expect(MacAppUpdateWords.failure(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet, description: "").line.contains("isn’t connected"))
-        #expect(MacAppUpdateWords.failure(domain: "SUSparkleErrorDomain", code: 1003, description: "").headline == "Move HQ to Applications First")
+        #expect(MacAppUpdateWords.failure(domain: "SUSparkleErrorDomain", code: 1003, description: "").headline == "Move InkBot to Applications First")
         #expect(MacAppUpdateWords.failure(domain: "SUSparkleErrorDomain", code: 3001, description: "").headline == "The Update Wasn’t Signed Right")
         #expect(MacAppUpdateWords.failure(domain: "Other", code: 9, description: "It broke.").line == "It broke.")
         #expect(MacAppUpdateWords.isCancel(domain: "SUSparkleErrorDomain", code: 4007))

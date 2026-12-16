@@ -9,9 +9,9 @@ public class ShellAndListsShutdownContractTests
     private static string Read(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "HermesHQ.sln"))) dir = dir.Parent;
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "InkBot.sln"))) dir = dir.Parent;
         Assert.NotNull(dir);
-        return File.ReadAllText(Path.Combine([dir.FullName, "src", "HermesHQ.Windows", .. parts]));
+        return File.ReadAllText(Path.Combine([dir.FullName, "src", "InkBot.Windows", .. parts]));
     }
 
     [Fact]

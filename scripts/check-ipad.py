@@ -3,7 +3,7 @@
 
   python3 scripts/check-ipad.py
 
-(a) every app / extension target in project.yml (and project-original.yml) has TARGETED_DEVICE_FAMILY "1,2", or
+(a) every app / extension target in project.yml has TARGETED_DEVICE_FAMILY "1,2", or
     $(HQ_DEVICE_FAMILY) with its universal row "1,2" (the App Store build's iphone row is project-appstore.yml's choice);
 (b) App/Info.plist has the ~ipad orientations and no UIRequiresFullScreen;
 (c) no UIScreen.main and no `.screen.bounds` under App/ outside an allow-list (layout reads the view's own size);
@@ -21,7 +21,7 @@ findings = []
 def find(msg): findings.append(msg)
 
 # (a)
-for name in ['project.yml', 'project-original.yml']:
+for name in ['project.yml']:
     text = (ROOT / name).read_text()
     target = None; kind = {}; family = {}
     row = re.search(r'^\s+HQ_DEVICE_FAMILY_universal:\s*"?([\d,]+)"?', (ROOT / 'project.yml').read_text(), re.M)

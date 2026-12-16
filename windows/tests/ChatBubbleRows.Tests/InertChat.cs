@@ -2,13 +2,13 @@ using Hermes.Core.Model;
 using Hermes.Core.Settings;
 using Hermes.Core.Shell;
 using Hermes.Core.Transcripts;
-using HermesHQ.Features.Settings;
-using HermesHQ.ViewModels;
+using InkBot.Features.Settings;
+using InkBot.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
-namespace HermesHQ.Features.Settings
+namespace InkBot.Features.Settings
 {
     internal static partial class ThemeService
     {
@@ -32,14 +32,14 @@ namespace HermesHQ.Features.Settings
         public static void ContrastWords(FrameworkElement e) { if (e is TextBlock t) t.BackplateDisabled = SystemHighContrast; }
     }
 }
-namespace HermesHQ { internal static class ThemeBrushes { public static Brush Get(string key) => ThemeService.Resolve(key); } }
-namespace HermesHQ.Shell { internal static class GlassShell { public static bool SystemReduceTransparency => false; } }
-namespace HermesHQ.Features.Bots
+namespace InkBot { internal static class ThemeBrushes { public static Brush Get(string key) => ThemeService.Resolve(key); } }
+namespace InkBot.Shell { internal static class GlassShell { public static bool SystemReduceTransparency => false; } }
+namespace InkBot.Features.Bots
 {
     // No bot lookup or account exists. Exercise the renderer's ordinary seeded head fallback.
     internal class ListsHub { public static ListsHub? Current => null; public ListsHub Bots => this; public ListsHub? Bot(string key) => null; public object? Model => null; }
 }
-namespace HermesHQ.ViewModels
+namespace InkBot.ViewModels
 {
     internal sealed class MemoryPrefs : IPreferences
     {
@@ -66,7 +66,7 @@ namespace HermesHQ.ViewModels
         public double? TurnSeconds(ChatMessage prompt) => null;
     }
 }
-namespace HermesHQ.Controls
+namespace InkBot.Controls
 {
     internal class BotHead : FrameworkElement { public object? Bot { get; set; } public string? DisplayName { get; set; } }
 
@@ -93,9 +93,9 @@ namespace HermesHQ.Controls
         private static FrameworkElement ReplyActions(MessageItem m, ChatViewModel o) => new() { Id = "actions" };
     }
 }
-namespace HermesHQ.Features.Transcript
+namespace InkBot.Features.Transcript
 {
-    using HermesHQ.Controls;
+    using InkBot.Controls;
     internal static class UndeliveredActions { public static FrameworkElement CheckLine(MessageItem i, Brush ink) => new(); }
     internal static class ReplyWords
     {

@@ -60,7 +60,7 @@ final class ChatEarlierPill: UIView {
     }()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let label = UILabel()
-    private let button = UIButton(type: .system).hqPad()
+    private let button = UIButton(type: .system).inkBotPad()
     /// The spinner and the words. Hidden with "Show earlier messages" alone: left in, its 44 pt floor stood empty
     /// above the button and doubled the pill's height (owner screenshot, 2026-10-28).
     private let row = UIStackView()
@@ -101,13 +101,13 @@ final class ChatEarlierPill: UIView {
             if self.state == .idle {
                 let frame = self.button.convert(self.glass.contentView.bounds, from: self.glass.contentView)
                 guard frame.width > 0, frame.height > 0 else { return nil }
-                let radius = Theme.isDesktop ? HQShape.desktopRadius(.capsule) : frame.height / 2
+                let radius = Theme.isDesktop ? InkBotShape.desktopRadius(.capsule) : frame.height / 2
                 return PointerEffects.Outline(rect: frame, radius: radius, plate: self.glass.contentView)
             }
             guard let title = self.button.titleLabel else { return nil }
             let frame = title.convert(title.bounds, to: self.button).insetBy(dx: -dp(8), dy: -dp(5))
             guard frame.width > 0, frame.height > 0 else { return nil }
-            let radius = min(HQShape.radius(8, .control), frame.height / 2)
+            let radius = min(InkBotShape.radius(8, .control), frame.height / 2)
             return PointerEffects.Outline(rect: frame, radius: radius)
         }
         spinner.hidesWhenStopped = true
@@ -150,14 +150,14 @@ final class ChatEarlierPill: UIView {
     private func applyFonts() {
         if Self.mac {
             // [Mac AAA 2026-11-17] The status capsule's words (`ChatStatusPill.updateFont`), the action in the accent.
-            let size = min(HQFont.preferred(.subheadline, compatibleWith: traitCollection).pointSize, 22)
-            label.font = HQFont.face(ofSize: size)
-            button.titleLabel?.font = HQFont.system(ofSize: size, weight: .semibold)
+            let size = min(InkBotFont.preferred(.subheadline, compatibleWith: traitCollection).pointSize, 22)
+            label.font = InkBotFont.face(ofSize: size)
+            button.titleLabel?.font = InkBotFont.system(ofSize: size, weight: .semibold)
             return
         }
-        let size = min(HQFont.preferred(.footnote, compatibleWith: traitCollection).pointSize, 22)
-        label.font = HQFont.face(ofSize: size)
-        button.titleLabel?.font = HQFont.system(ofSize: size + 2, weight: .semibold)
+        let size = min(InkBotFont.preferred(.footnote, compatibleWith: traitCollection).pointSize, 22)
+        label.font = InkBotFont.face(ofSize: size)
+        button.titleLabel?.font = InkBotFont.system(ofSize: size + 2, weight: .semibold)
     }
 
     /// Whether the last failure came while the chat was offline (its words say so).
@@ -198,7 +198,7 @@ final class ChatEarlierPill: UIView {
             button.isHidden = false
             button.setTitle(String(localized: "Try Again"), for: .normal)
             Haptics.play(.error)   // once per failure, not per appearance
-            HQAnnounce.say(words, priority: .high, coalesce: true)
+            InkBotAnnounce.say(words, priority: .high, coalesce: true)
         }
         // One line (the button, or the spinner and its words) is a capsule like the status line above it; the wrapped
         // failure keeps the card's corners. [desktoplook] Owner 2026-11-22: the Desktop Look's 4 pt box in every state,
@@ -213,8 +213,8 @@ final class ChatEarlierPill: UIView {
         if shown { isHidden = false }
         let changes = { self.alpha = shown ? 1 : 0 }
         let done: (Bool) -> Void = { _ in if self.state == .hidden { self.isHidden = true; self.spinner.stopAnimating() } }
-        if window != nil, !HQMotion.reduced, before == .hidden || !shown {
-            UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: skipped under Reduce Motion
+        if window != nil, !InkBotMotion.reduced, before == .hidden || !shown {
+            UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: changes, completion: done)   // motion-ok: skipped under Reduce Motion
         } else {
             changes(); done(true)
         }
@@ -224,7 +224,7 @@ final class ChatEarlierPill: UIView {
 
     /// The pill's shape in a state: the Desktop Look's box, else a capsule for one line and the card's corners wrapped.
     static func corners(_ state: State) -> UICornerConfiguration {
-        if Theme.isDesktop { return .corners(radius: .fixed(HQShape.desktopRadius(.capsule))) }
+        if Theme.isDesktop { return .corners(radius: .fixed(InkBotShape.desktopRadius(.capsule))) }
         return state == .failed ? .corners(radius: .fixed(dp(18))) : .capsule()
     }
 }
@@ -254,9 +254,9 @@ final class ChatNoticeCard: UIView {
     private let glyph = UIImageView()
     private let titleLabel = UILabel()
     private let bodyLabel = UILabel()
-    private let primaryButton = UIButton(type: .system).hqPad()
-    private let copyButton = UIButton(type: .system).hqPad()
-    private let closeButton = UIButton(type: .system).hqPad()
+    private let primaryButton = UIButton(type: .system).inkBotPad()
+    private let copyButton = UIButton(type: .system).inkBotPad()
+    private let closeButton = UIButton(type: .system).inkBotPad()
     /// The action and Copy side by side; one under the other at accessibility sizes ("Continue in New Chat" beside
     /// Copy was cut off at the largest).
     private let buttons = UIStackView()
@@ -359,7 +359,7 @@ final class ChatNoticeCard: UIView {
     }
 
     private func scaled(_ style: UIFont.TextStyle, _ size: CGFloat, _ weight: UIFont.Weight, max: CGFloat) -> UIFont {
-        UIFontMetrics(forTextStyle: style).scaledFont(for: HQFont.system(ofSize: size, weight: weight), maximumPointSize: max,
+        UIFontMetrics(forTextStyle: style).scaledFont(for: InkBotFont.system(ofSize: size, weight: weight), maximumPointSize: max,
                                                       compatibleWith: traitCollection)
     }
 

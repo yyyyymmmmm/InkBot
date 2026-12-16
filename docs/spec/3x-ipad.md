@@ -136,8 +136,8 @@ The row is done only when all of §10 was seen working on an iPad simulator AND 
 ### 4.1 Project files (both identities)
 
 `project.yml`:
-- target `HermesHQNative`: `TARGETED_DEVICE_FAMILY: "1,2"`.
-- target `HermesHQNotifications`: `TARGETED_DEVICE_FAMILY: "1,2"` (an iPhone-only extension inside an iPad app is
+- target `InkBot`: `TARGETED_DEVICE_FAMILY: "1,2"`.
+- target `InkBotNotifications`: `TARGETED_DEVICE_FAMILY: "1,2"` (an iPhone-only extension inside an iPad app is
   rejected at upload).
 - `project-original.yml` only sets `HQ_IDENTITY_CHOICE` and the extension dependency, so the family comes from
   `project.yml` for both identities. The builder must still build BOTH (`scripts/build.sh build <udid>` and
@@ -173,7 +173,7 @@ Sizes are the container view's bounds (the window's), not the screen's. Half-poi
 The window's root on the pad idiom (`AppDelegate.swift:181-184`, where `MainTabController` is made).
 
 - Children: `tabs: MainTabController` (left) and `detail: UINavigationController` (right; `navigationBar.prefersLargeTitles
-  = false`, `delegate = PushedPageTitles.shared`). Between them a 1-pixel hairline in the theme's separator colour (`HQPalette.separator`).
+  = false`, `delegate = PushedPageTitles.shared`). Between them a 1-pixel hairline in the theme's separator colour (`InkBotPalette.separator`).
 - `viewDidLayoutSubviews` computes `PaneLayout.decide(size: view.bounds.size, pad: true)`. Frames are set directly
   (the sidebar is on the leading side: left in left-to-right languages, right in right-to-left ones, read from
   `effectiveUserInterfaceLayoutDirection`). `.single`: `tabs.view` fills, `detail.view` is hidden and holds no screens.
@@ -274,7 +274,7 @@ Any other stream on the train that pushes from a tab root must use `openDetail` 
   is logged once. Coming back (`UIScene.willEnterForegroundNotification`) lays out again, so a window that really is
   narrower then gets the phone layout as usual. Build 337 moved the chat for those snapshots, and a tester's iPad
   (iPadOS 26.5.2, 2026-10-24) ended the app on 46 of the 46 trips home that had a chat in the right pane. The UI test
-  `IPadBackgroundTests` replays the snapshots with `-HQDebugSnapshotResize`.
+  `IPadBackgroundTests` replays the snapshots with `-InkBotDebugSnapshotResize`.
 - `ChatViewController` must not `detach()` during a move: `didMove(toParent: nil)` → `detach()` today
   (`ChatViewController.swift:706-711`). The container sets `chat.movingBetweenPanes = true` around the move and the chat
   skips `detach`/`attach` and `voice.screenLeft()` while it is set. Unit test: a stream that is running across a
@@ -446,10 +446,10 @@ All are just size changes to the container (§4.3, §4.5). Specifics to check:
 ### 4.13 What does not change
 
 Transport, stores, caches, the chat session, every wire call. `ChatWarmer`, unread rules, badges (the left tab bar's
-badges count the same things). Debug hooks: `-HQDebugOpenBot`, `-HQDebugSessionsTab`, `-HQPages…` keep working in both
-layouts through the seam. New DEBUG launch argument: **`-HQDebugPaneWidth <points>`**: the container insets its own
+badges count the same things). Debug hooks: `-InkBotDebugOpenBot`, `-InkBotDebugSessionsTab`, `-InkBotPages…` keep working in both
+layouts through the seam. New DEBUG launch argument: **`-InkBotDebugPaneWidth <points>`**: the container insets its own
 content to that width (centred, black around), so UI tests can drive a "window" of any width on an iPad simulator
-without Stage Manager; `-HQDebugPaneHeight <points>` likewise.
+without Stage Manager; `-InkBotDebugPaneHeight <points>` likewise.
 
 ## 5. Wire calls
 
@@ -471,7 +471,7 @@ params for a shortcut as for the tap it stands for, and no call at all for a lay
 
 | State | What shows |
 |---|---|
-| Two panes, nothing open | Right pane: the background of the list beside it (`HQPalette.groupedPage` beside More, `HQPalette.page` elsewhere; UX study 2026-10-21: two shades read as two slabs), centred, the theme's secondary label colour (`HQPalette.label2`), the neutral `sidebar.right` symbol (44 pt, `HQPalette.label3`; not a chat's bubbles, since the list can be Jobs or More) over **"Nothing Selected"** (title 3, semibold) and **"Choose an item from the list."** (subheadline). The second line is left out while the list beside it shows its empty state (its `contentUnavailableConfiguration`; Sessions' list background and Artifacts' state cell through `PaneListEmptiness`, UX study #89), and comes back or goes as soon as the list fills or empties. The words name no kind of item, since the list beside it can be Jobs, Kanban or More (UX study 2026-10-19). No bar buttons. VoiceOver reads the lines as one element. DECISION: wording is new (the web's desktop layout always has a chat open); plain, no product names. |
+| Two panes, nothing open | Right pane: the background of the list beside it (`InkBotPalette.groupedPage` beside More, `InkBotPalette.page` elsewhere; UX study 2026-10-21: two shades read as two slabs), centred, the theme's secondary label colour (`InkBotPalette.label2`), the neutral `sidebar.right` symbol (44 pt, `InkBotPalette.label3`; not a chat's bubbles, since the list can be Jobs or More) over **"Nothing Selected"** (title 3, semibold) and **"Choose an item from the list."** (subheadline). The second line is left out while the list beside it shows its empty state (its `contentUnavailableConfiguration`; Sessions' list background and Artifacts' state cell through `PaneListEmptiness`, UX study #89), and comes back or goes as soon as the list fills or empties. The words name no kind of item, since the list beside it can be Jobs, Kanban or More (UX study 2026-10-19). No bar buttons. VoiceOver reads the lines as one element. DECISION: wording is new (the web's desktop layout always has a chat open); plain, no product names. |
 | Two panes, chat open | §4.6. The left row is selected. |
 | Two panes, signed in but offline with no cache | Left: the lists' own offline / skeleton states unchanged. Right: the placeholder. |
 | Two panes, a More page open | Right pane shows the page with its small title on the bar row; the More row stays selected. |
@@ -498,7 +498,7 @@ No wording anywhere contains the word the owner banned from the UI. No new alert
 ### 7.2 The screen audit (builder fills `docs/briefs/m9/ipad-report.md` with one line per screen: layout × result × screenshot file)
 
 Each of these is opened on the iPad simulator in two panes (landscape, 13-inch) AND in the phone layout
-(`-HQDebugPaneWidth 420`), and a screenshot is looked at:
+(`-InkBotDebugPaneWidth 420`), and a screenshot is looked at:
 Bots (rows, tiles, sections, search, filter menu, empty, offline, skeleton) · Sessions (list, folders, Archived, search,
 filter) · chat (cached open, cold open skeleton, failure with Retry, streaming, queue card, activity shelf, question
 dock, tucked prompt, jump button, Find, voice recorder rows and draft chip, attachment tray, media viewer, file
@@ -549,7 +549,7 @@ documents the command here.
 
 New script **`scripts/e2e-ipad.sh <PAD_UDID> [PHONE_UDID]`** (modelled on `scripts/e2e.sh`): starts the performance
 fixture on `${HQN_IPAD_PORT:-10110}`, passes `TEST_RUNNER_HQN_UI_CREDENTIALS` and `TEST_RUNNER_HQN_SHOTS_DIR`, runs
-`-only-testing:HermesHQNativeUITests/IPadLayoutTests` and `…/KeyboardShortcutTests` on the iPad simulator with derived
+`-only-testing:InkBotUITests/IPadLayoutTests` and `…/KeyboardShortcutTests` on the iPad simulator with derived
 data `${HQN_DD:-build/dd}`, then (when a phone UDID is given) `KeyboardShortcutTests` on the phone, and stops the
 fixture it started. The stress tester runs it with `HQN_IPAD_PORT=10115`.
 
@@ -583,7 +583,7 @@ UI (`UITests/ipad/`, on the iPad simulator; hardware keys via `XCUIElement.typeK
 - `IPadLayoutTests`: (1) sign in, two panes visible (`bots.list` and the placeholder both hittable), tap a bot, the chat
   appears on the right while `bots.list` is still hittable, the row is selected; (2) switch to Sessions, open one, the
   right pane changes, switch tabs, the chat stays; (3) rotate to portrait and back: same chat, same scroll position
-  (compare the top visible row's identifier), draft kept; (4) relaunch with `-HQDebugPaneWidth 420`: phone layout, the
+  (compare the top visible row's identifier), draft kept; (4) relaunch with `-InkBotDebugPaneWidth 420`: phone layout, the
   restored chat is pushed over its list, Back returns to the list; (5) More › Settings opens on the right, a sub-page
   pushes there with a back button; (6) a share sheet and an action sheet open anchored (no crash) from a Sessions row
   and from the chat's ⋯; (7) iPad mini portrait = phone layout, landscape = two panes; (8) screenshots of every state
@@ -602,7 +602,7 @@ Never loosen an assertion to pass under load: rerun, and report a flake as a fla
    `scripts/check-ipad.py` passes.
 2. iPad Pro 13-inch, landscape and portrait: two panes; the left is the phone's tab controller with its bottom glass
    tab bar; the right is the chat or the placeholder with the exact §6 wording. Screenshot looked at, light and dark.
-3. A window narrower than 768 pt (Split View half, Slide Over, `-HQDebugPaneWidth 420`, iPad mini portrait) is the
+3. A window narrower than 768 pt (Split View half, Slide Over, `-InkBotDebugPaneWidth 420`, iPad mini portrait) is the
    phone layout, indistinguishable from the iPhone's.
 4. Crossing 768 pt with a chat open, in both directions, keeps the same chat, scroll position, draft, running stream
    and Find bar; no blank frame (screen recording stepped through).
@@ -627,7 +627,7 @@ Run by the stress tester on its own simulators (`HQN-m9-ipad-s*`) and ports 1011
 - With the 2,000-message chat open and a reply streaming, rotate 20 times in a row (`simctl` / XCUIDevice orientation),
   then check: one chat screen exists (no leaked duplicates: count `ChatViewController` instances through a DEBUG
   counter), scroll position at the newest end, stream still growing, memory back within 10% of the start.
-- Drive `-HQDebugPaneWidth` through a live sweep (a DEBUG slider or a timer hook stepping 1,100 → 400 → 1,100 pt over
+- Drive `-InkBotDebugPaneWidth` through a live sweep (a DEBUG slider or a timer hook stepping 1,100 → 400 → 1,100 pt over
   2 s, 50 times), which crosses 768 and 1000 repeatedly: no crash, no blank pane, no lost draft, hitch signposts under
   the §4.6 limit. Repeat with the keyboard up, with Find open, with a voice memo recording, with a sheet presented, with
   a context menu open, and with the media viewer open.
@@ -678,7 +678,7 @@ Run by the stress tester on its own simulators (`HQN-m9-ipad-s*`) and ports 1011
 
 **Relaunch**
 - Kill and relaunch in two panes with a chat open: the same chat in the right pane before the first frame, its origin
-  tab selected. Relaunch at a different size (was two panes, now `-HQDebugPaneWidth 420`, and the reverse): the chat is
+  tab selected. Relaunch at a different size (was two panes, now `-InkBotDebugPaneWidth 420`, and the reverse): the chat is
   restored in the new layout. Relaunch in the other orientation. Relaunch offline. Relaunch after the chat was deleted
   on the gateway (returns to the placeholder quietly). Relaunch after a crash marker (the restore is skipped as today).
 - Upgrade path: install the phone-only build 250 on the iPad simulator (it runs in the compatibility window), sign in
@@ -705,7 +705,7 @@ Run by the stress tester on its own simulators (`HQN-m9-ipad-s*`) and ports 1011
 ## 12. Owner to-do
 
 Nothing in this stream needs the relay, a plugin or the real gateway. One App Store fact the owner should know is
-written in `docs/owner-todo/ipad.md`: the shipped Hermes HQ app has always been iPhone-only; this build makes it a real
+written in `docs/owner-todo/ipad.md`: the shipped InkBot app has always been iPhone-only; this build makes it a real
 iPad app. That is free for TestFlight. For an App Store release it needs iPad screenshots, and once an iPad version is
 released on the App Store, Apple does not let a later version drop the iPad. The app does not depend on the answer.
 
@@ -840,10 +840,10 @@ time since October. Where this section and an older one disagree, this one is ri
     name, New Chat at Bot. Commands, Models and Prompts keep theirs (the search field and their buttons live there).
   - It points at its button and never covers it: above the message box for ☰ and the model, under the bar for the
     title, ⋯ and compose. A pop-over given a bar's own item grows out of the button and covers the page's title, so
-    those two hang from the button's place in the bar (`UINavigationBar.hqTrailingButtonRect`).
+    those two hang from the button's place in the bar (`UINavigationBar.inkBotTrailingButtonRect`).
 - **DECISION (documents are wide).** A live page or tile opens up to 960 pt wide, a note and the chat's Files and
   Changes up to 780 pt (`SheetStyle.widen`), 40 pt of the window left at each side. Forms stay 620.
-- **Fix.** The tour's chat finder looked under the tabs only, so `-HQDebugTour htmlstatus` (and any hook that needs
+- **Fix.** The tour's chat finder looked under the tabs only, so `-InkBotDebugTour htmlstatus` (and any hook that needs
   the chat) did nothing in two panes.
 - **Seen.** The Desktop Look on a 13-inch iPad: lists, a chat, Bot Info, Settings, the Commands pop-over, the list
   button. New tests: `IPadLayoutTests` test 12 (the list) and test 13 (Commands as a pop-over, a sheet when narrow).

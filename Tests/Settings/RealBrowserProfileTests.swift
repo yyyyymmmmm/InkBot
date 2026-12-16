@@ -1,10 +1,10 @@
 // Tests for `browser.use_real_profile` ("Use My Real Browser Profile") conflict detection and automatic clearing of
-// HQ's managed loopback `browser.cdp_url` so Hermes can snapshot the user's default Chromium browser (such as Brave,
-// Chrome, Edge, or Chromium) with their logins instead of staying attached to HQ's empty managed Chrome.
+// InkBot's managed loopback `browser.cdp_url` so Hermes can snapshot the user's default Chromium browser (such as Brave,
+// Chrome, Edge, or Chromium) with their logins instead of staying attached to InkBot's empty managed Chrome.
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct RealBrowserProfileRuleTests {
     @Test func identifiesManagedLocalCdpDiscoveryRootsOnly() {

@@ -4,8 +4,8 @@ using Hermes.Core.Shell;
 
 namespace Hermes.Core.Tests;
 
-/// File › New Chat Here, Close Chat and Archive Chat (App/Root/KeyCommands.swift at 93f984bb1: `hqNewChatHere`,
-/// `hqCloseChat`, `hqArchiveChat` and their `validate` cases; ChatMenus+Actions.swift `canArchive` / `archive`;
+/// File › New Chat Here, Close Chat and Archive Chat (App/Root/KeyCommands.swift at 93f984bb1: `inkBotNewChatHere`,
+/// `inkBotCloseChat`, `inkBotArchiveChat` and their `validate` cases; ChatMenus+Actions.swift `canArchive` / `archive`;
 /// SessionsOrganizer.swift `newChat(like:)`): when each acts, what it does, and the Windows keys they are on.
 public class ChatKeysTests
 {

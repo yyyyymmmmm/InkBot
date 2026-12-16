@@ -21,10 +21,10 @@ nonisolated final class DiagnosticLog: @unchecked Sendable {
 
     /// Library/Caches/Logs (created on first use with AfterFirstUnlock file protection).
     let directory: URL
-    private let queue = DispatchQueue(label: "ai.hermes.hqnative.diagnostics", qos: .utility)
+    private let queue = DispatchQueue(label: "com.inkbot.app.diagnostics", qos: .utility)
     /// Marks `queue`, so a wait for it from its own thread (the crash handler, for an exception raised there) is skipped.
     private static let onQueue = DispatchSpecificKey<Bool>()
-    private let oslog = Logger(subsystem: "ai.hermes.hqnative", category: "app")
+    private let oslog = Logger(subsystem: "com.inkbot.app", category: "app")
     private var handle: FileHandle?
     private let formatter: DateFormatter
     /// [battery] Coalesce frequent log lines in memory before writing to disk so SSD writes don't keep storage awake.
@@ -204,7 +204,7 @@ nonisolated enum AppLog {
         DiagnosticLog.shared.note(category, message())
     }
 
-    /// A detailed line that names code: a stack's frames ("UIKitCore -[UIView layoutSubviews] ← Hermes HQ +0x1a2b3c").
+    /// A detailed line that names code: a stack's frames ("UIKitCore -[UIView layoutSubviews] ← InkBot +0x1a2b3c").
     /// Mac polish #49: run through `tagIds`, the app's own function names and offsets read "$#d36a6c", and none of a
     /// round's 165 hang lines could be traced to app code. Frames hold no one's data, so only hosts are tagged.
     static func traceCode(_ category: String, _ message: @autoclosure () -> String) {
@@ -317,7 +317,7 @@ nonisolated enum AppLog {
         if s.contains("%") || s.contains(".") && s.count > 12 { return true }
         let digits = s.filter(\.isNumber).count
         if digits >= 3 { return true }
-        if s.count >= 16, digits > 0 || s.contains("_") { return true }   // not a long route word ("hermes-hq-browser")
+        if s.count >= 16, digits > 0 || s.contains("_") { return true }   // not a long route word ("inkbot-browser")
         return s.contains(where: { $0.isUppercase }) && s.count >= 8
     }
 }
@@ -390,13 +390,13 @@ nonisolated enum CrashCapture {
                     [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
                     ofItemAtPath: path
                 )
-                let header = "Fatal signal in Hermes HQ \(version)\n\(binaryImageNote())\nBacktrace of the thread that died:\n"
+                let header = "Fatal signal in InkBot \(version)\n\(binaryImageNote())\nBacktrace of the thread that died:\n"
                 _ = header.withCString { write(fd, $0, strlen($0)) }
                 signalFD = fd
             }
             // An earlier launch's empty signal file means that launch did not die of a signal.
             cleanEmptySignalFiles(except: path)
-            StabilityCounts.countCaughtCrashes(log.crashRecords())   // [diagnostics] "Crashes caught by Hermes HQ"
+            StabilityCounts.countCaughtCrashes(log.crashRecords())   // [diagnostics] "Crashes caught by InkBot"
             LogUploader.shared.collectCrashRecords()
             if let last = log.crashRecords().first {
                 let defaults = UserDefaults.standard

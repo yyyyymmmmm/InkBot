@@ -6,7 +6,7 @@
   python3 scripts/licenses.py --check    exit 1 when the committed JSON does not match Package.resolved
 
 Sources:
-  HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved   every resolved Swift package
+  InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved   every resolved Swift package
   build/dd/SourcePackages/checkouts/<package>/{LICENSE*,COPYING*,NOTICE*}              its own notice files, joined
   App/Resources/Licenses/extra.json   {"packages": {"<identity>": {"license": "<SPDX>"}},
                                        "extra": [{"name", "version", "license", "text"}]}   what ships another way
@@ -16,7 +16,7 @@ the text already in licenses.json when its version is unchanged; otherwise the s
 import json, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-RESOLVED = ROOT / 'HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved'
+RESOLVED = ROOT / 'InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved'
 FOLDER = ROOT / 'App/Resources/Licenses'
 OUT = FOLDER / 'licenses.json'
 EXTRA = FOLDER / 'extra.json'

@@ -72,19 +72,19 @@ struct BotPillRail<Extra: View>: View {
                 // rail already has (`DesktopRows.underBar`).
                 .padding(.top, topPadding ?? DesktopRows.underBar)
                 .padding(.bottom, Theme.isDesktop ? dp(2) : dp(4))
-                .hqPickGlassRow()
+                .inkBotPickGlassRow()
             }
             .modifier(PillRailScrolls(scroll: scroll))
             // [rail-scroller] Owner 2026-11-18 (Mac screenshot): `.hidden` still shows the scroller with a mouse
             // attached, a grey bar over the pills. `.never` hides it there too; a trackpad swipe still scrolls.
             .scrollIndicators(.never)
-            .hqScrollEdgeFade(width: dp(20), preservesGlass: true)
+            .inkBotScrollEdgeFade(width: dp(20), preservesGlass: true)
             .onAppear { show(leading == nil ? picked : nil, proxy) }   // [project-page-return] Sessions: from the switch
             .onChange(of: picked) { _, picked in
                 if reduceMotion {
                     show(picked, proxy)
                 } else {
-                    withAnimation(.easeInOut(duration: HQMotion.pane)) { show(picked, proxy) }
+                    withAnimation(.easeInOut(duration: InkBotMotion.pane)) { show(picked, proxy) }
                 }
             }
         }

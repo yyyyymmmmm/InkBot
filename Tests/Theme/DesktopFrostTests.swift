@@ -4,10 +4,10 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 private func set(look: Bool) -> ThemeSet {
-    ThemeResolver.resolve(ThemeState(skinID: "slate", desktopLook: look, highContrast: false, uiScalePercent: 100))
+    ThemeResolver.resolve(ThemeState(skinID: "vscode", desktopLook: look, highContrast: false, uiScalePercent: 100))
 }
 
 /// A background that softens what runs under it: a non-glass blur under a part-alpha colour.
@@ -115,12 +115,12 @@ private func appearances(_ bar: UINavigationBar) -> [UINavigationBarAppearance?]
         ThemeTable.$testSet.withValue(set(look: true)) {
             let filled = DesktopLayout.rowBackground(UICellConfigurationState(traitCollection: .current), filled: true)
             let plain = DesktopLayout.rowBackground(UICellConfigurationState(traitCollection: .current), filled: false)
-            #expect(filled.backgroundColor === HQPalette.card)
+            #expect(filled.backgroundColor === InkBotPalette.card)
             #expect(plain.backgroundColor == .clear)
             let light = UITraitCollection(userInterfaceStyle: .light)
             let dark = UITraitCollection(userInterfaceStyle: .dark)
-            #expect(HQPalette.barSurface.resolvedColor(with: light) == HQPalette.card.resolvedColor(with: light))
-            #expect(HQPalette.barSurface.resolvedColor(with: dark) == ChatPalette.elevated.resolvedColor(with: dark))
+            #expect(InkBotPalette.barSurface.resolvedColor(with: light) == InkBotPalette.card.resolvedColor(with: light))
+            #expect(InkBotPalette.barSurface.resolvedColor(with: dark) == ChatPalette.elevated.resolvedColor(with: dark))
             let bar = ThemeChrome.solidBar(frosted: true)
             #expect(bar.shadowColor === ChatPalette.strokeSecondary)
         }

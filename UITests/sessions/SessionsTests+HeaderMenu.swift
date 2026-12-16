@@ -26,7 +26,7 @@ extension SessionsTests {
         for look in ["ios", "ax5", "desktoplook"] {
             let desktop = look == "desktoplook"
             let extra: [String] = switch look {
-            case "desktoplook": ["-HQDebugDesktopLook", "YES"]
+            case "desktoplook": ["-InkBotDebugDesktopLook", "YES"]
             case "ax5": ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
             default: []
             }

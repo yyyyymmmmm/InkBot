@@ -7,7 +7,7 @@ import Foundation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Open chat catches up on return", .serialized)
 @MainActor

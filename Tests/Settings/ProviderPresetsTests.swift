@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private func key(_ name: String, category: String = "provider", isSet: Bool = false, password: Bool = true,
                              label: String? = nil, primary: Bool = false) -> EnvVarInfo {

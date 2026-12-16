@@ -54,7 +54,7 @@ final class ChatThreadCell: ChatBaseCell, UIContextMenuInteractionDelegate {
             guard let press else { return nil }
             let box = press.bounds
             guard box.width > 0, box.height > 0 else { return nil }
-            return PointerEffects.Outline(rect: box, radius: HQShape.radius(8, .control), strong: false)
+            return PointerEffects.Outline(rect: box, radius: InkBotShape.radius(8, .control), strong: false)
         }
         #endif
         contentView.addSubview(press)
@@ -108,8 +108,8 @@ final class ChatThreadCell: ChatBaseCell, UIContextMenuInteractionDelegate {
 
         // Header: the mark, the name, " · 6 messages", and the caret at the trailing edge.
         let base = UIFontMetrics(forTextStyle: .footnote)
-        nameLabel.font = base.scaledFont(for: HQFont.system(ofSize: 13, weight: .semibold))
-        tailLabel.font = base.scaledFont(for: HQFont.system(ofSize: 13, weight: .regular))
+        nameLabel.font = base.scaledFont(for: InkBotFont.system(ofSize: 13, weight: .semibold))
+        tailLabel.font = base.scaledFont(for: InkBotFont.system(ofSize: 13, weight: .regular))
         nameLabel.text = thread.name
         tailLabel.text = thread.tail.map { "· \($0)" }
         tailLabel.isHidden = thread.tail == nil
@@ -188,7 +188,7 @@ final class ChatThreadCell: ChatBaseCell, UIContextMenuInteractionDelegate {
 
     @objc private func pressDown() { contentView.alpha = 0.6 }
     @objc private func pressUp() {
-        UIView.animate(withDuration: HQMotion.fade) { self.contentView.alpha = 1 }   // motion-ok: opacity only
+        UIView.animate(withDuration: InkBotMotion.fade) { self.contentView.alpha = 1 }   // motion-ok: opacity only
     }
 
     override func accessibilityActivate() -> Bool {

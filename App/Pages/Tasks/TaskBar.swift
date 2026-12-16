@@ -13,7 +13,7 @@ struct TaskBarView: View {
     /// [Mac glass 2026-11-17] The bar floats over the task's chat, whose messages scroll under it. Its glass alone took
     /// their colour (a dark own message turned it dark and its words read through the bar, as the Find bar's did): on
     /// the Mac a backing in the page's colour lies under the glass, which keeps its rim and sheen. Not in the Desktop
-    /// Look or Paper, whose bar is already a solid box (`hqGlassEffect`).
+    /// Look or Paper, whose bar is already a solid box (`inkBotGlassEffect`).
     @ViewBuilder private var macBacking: some View {
         if DeviceWord.isMac, !Theme.isDesktop, !Theme.solidChrome {
             RoundedRectangle(cornerRadius: dp(18), style: .continuous).fill(Color(uiColor: ChatPalette.page))
@@ -24,27 +24,27 @@ struct TaskBarView: View {
         let color = TodoSheetView.statusColor(task.status)
         HStack(alignment: .center, spacing: dp(10)) {
             if task.isDone {
-                Image(systemName: "checkmark.circle.fill").font(Font.hq(.subheadline)).foregroundStyle(color)
+                Image(systemName: "checkmark.circle.fill").font(Font.inkBot(.subheadline)).foregroundStyle(color)
                     .accessibilityHidden(true)
-                Text(Self.completed(task)).font(Font.hq(.subheadline)).foregroundStyle(color).lineLimit(1)
+                Text(Self.completed(task)).font(Font.inkBot(.subheadline)).foregroundStyle(color).lineLimit(1)
                     .accessibilityIdentifier("task.bar.completed")
             } else {
-                Circle().fill(task.status == "open" ? Color.hqLabel3 : color).frame(width: dp(8), height: dp(8)).accessibilityHidden(true)
+                Circle().fill(task.status == "open" ? Color.inkBotLabel3 : color).frame(width: dp(8), height: dp(8)).accessibilityHidden(true)
                 Text(line)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(2)
                     .accessibilityIdentifier("task.bar.words")
             }
             Spacer(minLength: 4)
-            Image(systemName: "chevron.down").font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqLabel3)
+            Image(systemName: "chevron.down").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel3)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, dp(14)).padding(.vertical, dp(10))
         .frame(minHeight: dp(44))
         .contentShape(Rectangle())
         .onTapGesture { model.untuck() }
-        .hqGlassEffect(in: RoundedRectangle(cornerRadius: dp(18), style: .continuous))
+        .inkBotGlassEffect(in: RoundedRectangle(cornerRadius: dp(18), style: .continuous))
         .background { macBacking }
         .padding(.horizontal, dp(8)).padding(.vertical, dp(6))
         // Only while it is the bar on show: the brief it replaced fades out beside it and still reports its own height.

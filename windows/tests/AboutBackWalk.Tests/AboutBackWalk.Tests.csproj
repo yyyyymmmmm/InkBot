@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <!-- Override only in this test project to replay an exported parent blob with the same cases. -->
-    <AboutBackSource Condition="'$(AboutBackSource)' == ''">../../src/HermesHQ.Windows/Services/ProofWalks.AboutBack.cs</AboutBackSource>
+    <AboutBackSource Condition="'$(AboutBackSource)' == ''">../../src/InkBot.Windows/Services/ProofWalks.AboutBack.cs</AboutBackSource>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(AboutBackSource)" Link="ProofWalks.AboutBack.cs" />

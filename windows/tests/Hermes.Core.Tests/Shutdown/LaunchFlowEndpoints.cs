@@ -6,12 +6,12 @@ using Hermes.Core.Net;
 using Hermes.Core.Offline;
 using Hermes.Core.Onboarding;
 using Hermes.Core.Rpc;
-using HermesHQ.Features.Gateways;
-using HermesHQ.Services;
+using InkBot.Features.Gateways;
+using InkBot.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
-namespace HermesHQ
+namespace InkBot
 {
     public sealed class MainWindow
     {
@@ -70,7 +70,7 @@ namespace HermesHQ
         }
     }
 }
-namespace HermesHQ.Services
+namespace InkBot.Services
 {
     internal static class AppPaths
     {
@@ -148,7 +148,7 @@ namespace Microsoft.UI.Xaml.Controls
         internal Task<ContentDialogResult> ShowAsync() => throw new NotSupportedException();
     }
 }
-namespace HermesHQ.Features.Onboarding
+namespace InkBot.Features.Onboarding
 {
     internal sealed class OnboardingView : UIElement
     {
@@ -166,7 +166,7 @@ namespace HermesHQ.Features.Onboarding
         internal void PushLocked(UIElement view) => throw new NotSupportedException();
     }
 }
-namespace HermesHQ.Features.Gateways
+namespace InkBot.Features.Gateways
 {
     internal sealed class UpdateHermesView : UIElement { internal UpdateHermesView(UpdateHermesModel model) => throw new NotSupportedException(); }
     internal sealed class LaunchView(Action retry, Action different) : UIElement

@@ -19,7 +19,7 @@ import UIKit
 /// fallback and auxiliary models): the card's scope note and its corner face, in one line.
 @MainActor final class MacModelScopeLine: UIView, MacPickPanelPiece {
     private let scope = UILabel()
-    private let link = UIButton(type: .system).hqPad()
+    private let link = UIButton(type: .system).inkBotPad()
     private let face: HeadView?
     private static let faceSide: CGFloat = MacIdiom.pt(20)
 
@@ -37,7 +37,7 @@ import UIKit
             var config = UIButton.Configuration.plain()
             config.contentInsets = NSDirectionalEdgeInsets(top: dp(2), leading: 6 + Self.faceSide + dp(6), bottom: dp(2), trailing: dp(6))
             config.attributedTitle = AttributedString(title, attributes: AttributeContainer([.font: MacType.row]))
-            config.image = UIImage(systemName: "chevron.forward", withConfiguration: UIImage.SymbolConfiguration(font: HQFont.preferred(.footnote).pagesWeight(.semibold)))
+            config.image = UIImage(systemName: "chevron.forward", withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.preferred(.footnote).pagesWeight(.semibold)))
             config.imagePlacement = .trailing
             config.imagePadding = 5
             config.titleLineBreakMode = .byTruncatingTail
@@ -59,7 +59,7 @@ import UIKit
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     private func recolor() {
-        scope.textColor = HQPalette.label2
+        scope.textColor = InkBotPalette.label2
         link.tintColor = ChatPalette.tintText
     }
 
@@ -183,8 +183,8 @@ final class MacThinkingSteps: UIControl {
         knob.backgroundColor = ChatPalette.tintFill
         knob.layer.borderColor = ChatPalette.onTintFill.resolvedColor(with: t).cgColor
         knob.layer.shadowColor = UIColor.black.cgColor
-        ring.layer.borderColor = HQPalette.tint.resolvedColor(with: t).withAlphaComponent(Theme.isDesktop ? 1 : 0.6).cgColor
-        ring.layer.borderWidth = HQShape.line(Theme.isDesktop ? 2 : 1.5)
+        ring.layer.borderColor = InkBotPalette.tint.resolvedColor(with: t).withAlphaComponent(Theme.isDesktop ? 1 : 0.6).cgColor
+        ring.layer.borderWidth = InkBotShape.line(Theme.isDesktop ? 2 : 1.5)
     }
 
     private var from: CGFloat { Self.knobSide / 2 + 2 }
@@ -243,7 +243,7 @@ final class MacThinkingSteps: UIControl {
         let on = isEnabled && (recognizer.state == .began || recognizer.state == .changed)
         guard on != hovering else { return }
         hovering = on
-        HQMotion.animate(HQMotion.hover) { self.draw(fraction: self.position(self.stop)) }
+        InkBotMotion.animate(InkBotMotion.hover) { self.draw(fraction: self.position(self.stop)) }
     }
 
     private func nearest(_ px: CGFloat) -> Int {
@@ -275,7 +275,7 @@ final class MacThinkingSteps: UIControl {
 
     override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
         dragging = false
-        HQMotion.animate(HQMotion.quick) { self.draw(fraction: self.position(self.stop)) }
+        InkBotMotion.animate(InkBotMotion.quick) { self.draw(fraction: self.position(self.stop)) }
         sendActions(for: .primaryActionTriggered)
     }
 
@@ -291,7 +291,7 @@ final class MacThinkingSteps: UIControl {
         let next = max(0, min(stops.count - 1, stop + by))
         guard isEnabled, next != stop else { return }
         stop = next
-        HQMotion.animate(HQMotion.quick) { self.draw(fraction: self.position(next)) }
+        InkBotMotion.animate(InkBotMotion.quick) { self.draw(fraction: self.position(next)) }
         sendActions(for: .valueChanged)
         settleTimer?.invalidate()
         settleTimer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: false) { [weak self] _ in
@@ -326,7 +326,7 @@ final class MacThinkingSteps: UIControl {
     private let approvalIcon = UIImageView()
     private let approvalName = UILabel()
     private let approvalReach = UILabel()
-    private let approvalButton = UIButton(type: .system).hqPad()
+    private let approvalButton = UIButton(type: .system).inkBotPad()
     private let approvalRing = UIView()
     private let facts = MacFactsLine()
     private let offline = UILabel()
@@ -375,7 +375,7 @@ final class MacThinkingSteps: UIControl {
         approvalIcon.contentMode = .center
         var config = UIButton.Configuration.plain()
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(8), bottom: dp(4), trailing: dp(4))
-        config.image = UIImage(systemName: "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(font: HQFont.preferred(.caption1).pagesWeight(.semibold)))
+        config.image = UIImage(systemName: "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.preferred(.caption1).pagesWeight(.semibold)))
         config.imagePlacement = .trailing
         config.imagePadding = 3
         approvalButton.configuration = config
@@ -446,13 +446,13 @@ final class MacThinkingSteps: UIControl {
         let desktop = Theme.isDesktop
         // The model card's own settings group (PanelGroup): frosted on the glass; on the Desktop Look's raised solid
         // surface, the look's editor fill with its line.
-        card.backgroundColor = desktop ? ChatPalette.editor : HQPalette.glassPane
-        card.layer.cornerRadius = HQShape.radius(12, .card)
+        card.backgroundColor = desktop ? ChatPalette.editor : InkBotPalette.glassPane
+        card.layer.cornerRadius = InkBotShape.radius(12, .card)
         if desktop {
-            card.layer.borderWidth = HQShape.hairline
+            card.layer.borderWidth = InkBotShape.hairline
             card.layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: traitCollection).cgColor
         } else {
-            card.hqGlassEdge(always: true)
+            card.inkBotGlassEdge(always: true)
         }
         lines.forEach { $0.backgroundColor = ChatPalette.label.withAlphaComponent(0.12) }
         thinkingTitle.font = MacType.row.pagesWeight(.semibold)
@@ -463,8 +463,8 @@ final class MacThinkingSteps: UIControl {
         approvalReach.textColor = ChatPalette.label2
         approvalButton.tintColor = ChatPalette.label
         approvalButton.configuration?.baseForegroundColor = ChatPalette.label
-        approvalRing.layer.borderColor = HQPalette.tint.resolvedColor(with: traitCollection).withAlphaComponent(desktop ? 1 : 0.6).cgColor
-        approvalRing.layer.borderWidth = HQShape.line(desktop ? 2 : 1.5)
+        approvalRing.layer.borderColor = InkBotPalette.tint.resolvedColor(with: traitCollection).withAlphaComponent(desktop ? 1 : 0.6).cgColor
+        approvalRing.layer.borderWidth = InkBotShape.line(desktop ? 2 : 1.5)
         approvalRing.layer.cornerRadius = desktop ? DesktopRows.radius : 8
         offline.textColor = ChatPalette.orange
         execError.font = MacType.row
@@ -704,7 +704,7 @@ final class MacThinkingSteps: UIControl {
     }
 
     func pieceHeight(width: CGFloat) -> CGFloat {
-        let lineH = HQShape.pixel(traitCollection.displayScale)
+        let lineH = InkBotShape.pixel(traitCollection.displayScale)
         let cardH: CGFloat
         if state.showsSettings {
             cardH = thinkingHeight + (thinkingHeight > 0 ? lineH : 0) + rowH + lineH + rowH + dp(2)
@@ -727,7 +727,7 @@ final class MacThinkingSteps: UIControl {
     override func layoutSubviews() {
         super.layoutSubviews()
         let w = bounds.width
-        let lineH = HQShape.pixel(traitCollection.displayScale)
+        let lineH = InkBotShape.pixel(traitCollection.displayScale)
         let cardW = w - 2 * Self.side
         let inner = Self.inner
         var y: CGFloat = 0
@@ -838,7 +838,7 @@ final class MacThinkingSteps: UIControl {
 /// keyboard on it) flips it; dimmed, it says why in its tip.
 final class MacSwitchHalf: UIView {
     var onChange: ((Bool) -> Void)?
-    var on = false { didSet { if toggle.isOn != on { toggle.setOn(on, animated: window != nil && !HQMotion.reduced) } } }
+    var on = false { didSet { if toggle.isOn != on { toggle.setOn(on, animated: window != nil && !InkBotMotion.reduced) } } }
     var supported = true { didSet { setNeedsLayout() } }
     var isEnabled = true { didSet { toggle.isEnabled = isEnabled; recolor() } }
     var warning = false { didSet { if warning != oldValue { recolor() } } }
@@ -896,8 +896,8 @@ final class MacSwitchHalf: UIView {
         let alpha: CGFloat = isEnabled ? 1 : 0.45
         icon.alpha = alpha
         name.alpha = alpha
-        ring.layer.borderColor = HQPalette.tint.resolvedColor(with: traitCollection).withAlphaComponent(Theme.isDesktop ? 1 : 0.6).cgColor
-        ring.layer.borderWidth = HQShape.line(Theme.isDesktop ? 2 : 1.5)
+        ring.layer.borderColor = InkBotPalette.tint.resolvedColor(with: traitCollection).withAlphaComponent(Theme.isDesktop ? 1 : 0.6).cgColor
+        ring.layer.borderWidth = InkBotShape.line(Theme.isDesktop ? 2 : 1.5)
     }
 
     override func layoutSubviews() {
@@ -989,7 +989,7 @@ final class MacFactsLine: UIView {
                 dots.append(dot)
             }
         }
-        chevron.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: HQFont.preferred(.footnote).pagesWeight(.semibold))
+        chevron.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: InkBotFont.preferred(.footnote).pagesWeight(.semibold))
         chevron.tintColor = ChatPalette.label3
         chevron.isHidden = !(parts.last.map { isEnabled && opens[$0.title] != nil } ?? false)
         setNeedsLayout()
@@ -1038,7 +1038,7 @@ final class MacFactsLine: UIView {
         var underlined: ((Bool) -> NSAttributedString?)?
         override init(frame: CGRect) {
             super.init(frame: frame)
-            hqPad()   // [mac-idiom] the app draws this button itself
+            inkBotPad()   // [mac-idiom] the app draws this button itself
             titleLabel?.lineBreakMode = .byTruncatingTail
             MacHover.drawsOwnHover(self)
             addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:))))

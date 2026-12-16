@@ -30,17 +30,13 @@ struct InkBotPluginDeployment {
         "https://github.com/yyyyymmmmm/hermes-plugins.git#InkBot/" + id
     }
 
-    private nonisolated static let catalog = [
-        ("inkbot-bridge", "InkBot Bridge", "任务、设备协作和扩展管理", "push"),
-        ("inkbot-browser", "InkBot Browser", "浏览器查看与接管", "browser"),
-        ("inkbot-proactive", "InkBot Proactive", "主动提醒与简报", "proactive"),
-        ("inkbot-screen", "InkBot Screen", "屏幕共享，需单独授权 Mac 助手", "screen")
-    ]
-    nonisolated static let ids: Set<String> = Set(catalog.map { $0.0 })
+    // Names and purposes follow the locale (InkBotPluginNames): 手机互联 / 浏览器 / 主动提醒 / 屏幕共享.
+    nonisolated static let ids: Set<String> = Set(InkBotPluginNames.ids)
 
     nonisolated struct Item: Identifiable, Equatable, Sendable {
         let id: String
         let title: String
+        let purpose: String
         let state: String
         let detail: String
         let action: String?
@@ -62,25 +58,25 @@ struct InkBotPluginDeployment {
 
     private func rpc(_ action: PluginAction) async throws -> JSONValue {
         try Task.checkCancellation()
-        guard !client.isShutDown, !profile.isEmpty else { throw Failure("请重新连接并选择智能体。") }
+        guard !client.isShutDown, !profile.isEmpty else { throw Failure(String(localized: "Reconnect and choose an agent.")) }
         do {
             return try await client.call("plugins.manage", action.params(profile: profile), timeout: action.timeout)
         } catch let error as RPCError where error.code == -32601 || error.code == 4000 {
-            throw Failure("网关不支持这项插件管理操作，请在服务器上检查 Hermes 版本和管理权限。")
+            throw Failure(String(localized: "The gateway does not support this plugin management action; check the Hermes version and admin permissions on the server."))
         }
     }
 
     private func inventory() async throws -> [PluginInfo] {
-        guard !profile.isEmpty, !client.isShutDown else { throw Failure("请重新连接并选择智能体。") }
+        guard !profile.isEmpty, !client.isShutDown else { throw Failure(String(localized: "Reconnect and choose an agent.")) }
         let value: JSONValue
         do {
             value = try await client.call("plugins.manage", ["action": "list", "profile": .string(profile)], timeout: .seconds(30))
         } catch let error as RPCError where error.code == -32601 || error.code == 4000 {
-            throw Failure("网关不支持插件管理，请检查 Hermes 版本和当前档案的管理权限。")
+            throw Failure(String(localized: "The gateway does not support plugin management; check the Hermes version and this profile's admin permissions."))
         }
-        guard let rows = value["plugins"]?.array else { throw Failure("网关未返回插件列表，请检查权限和连接。") }
+        guard let rows = value["plugins"]?.array else { throw Failure(String(localized: "The gateway did not return a plugin list; check permissions and the connection.")) }
         let parsed = rows.compactMap(PluginInfo.read)
-        guard parsed.count == rows.count else { throw Failure("插件清单不完整，请检查网关版本。") }
+        guard parsed.count == rows.count else { throw Failure(String(localized: "The plugin list is incomplete; check the gateway version.")) }
         return parsed
     }
 
@@ -100,13 +96,32 @@ struct InkBotPluginDeployment {
         return field("version")
     }
 
+    /// Pre-InkBot plugin names that must not run beside their `inkbot-*` replacement (same rule as the main
+    /// chain, which only ever talks to `inkbot-*` routes): an enabled one blocks deployment until disabled.
+    nonisolated static let retiredNames: [String: [String]] = [
+        "inkbot-bridge": ["hermes-hq-push", "dispatch-push"],
+        "inkbot-browser": ["hermes-hq-browser", "dispatch-browser"],
+        "inkbot-proactive": ["hermes-hq-proactive"],
+        "inkbot-screen": ["hermes-hq-screen", "dispatch-screen"],
+    ]
+
     private func conflict(_ id: String, _ list: [PluginInfo]) -> String? {
-        guard let suffix = Self.catalog.first(where: { $0.0 == id })?.3 else { return "未知插件" }
-        if list.filter({ $0.name == id }).count > 1 { return "检测到同名插件，请先在网关核对安装来源。" }
-        if let old = list.first(where: { $0.enabled && ["hermes-hq-" + suffix, "dispatch-" + suffix].contains($0.name) }) {
-            return "请先备份并停用旧插件 \(old.name)，避免重复注册。"
+        guard Self.ids.contains(id) else { return String(localized: "Unknown plugin") }
+        if list.filter({ $0.name == id }).count > 1 { return String(localized: "A plugin with the same name was detected; check its install source on the gateway first.") }
+        if let old = list.first(where: { $0.enabled && (Self.retiredNames[id] ?? []).contains($0.name) }) {
+            return String(localized: "Back up and disable the old plugin \(old.name) first to avoid duplicate registration.")
         }
         return nil
+    }
+
+    /// The 0.1.0 reset: a higher version from a retired line (0.9.x, 3.x, a beta) is not "newer" than the
+    /// 0.1.0 release — it must be redeployed onto the new line. A higher 0.1.x is genuinely newer.
+    nonisolated static func isRetiredLine(installed: String, target: String) -> Bool {
+        guard let comparison = AddOnChanges.compareVersions(installed, target), comparison > 0 else { return false }
+        func line(_ version: String) -> [Int] {
+            version.split(separator: "-").first.map { $0.split(separator: ".").prefix(2).compactMap { Int($0) } } ?? []
+        }
+        return line(installed) != line(target)
     }
 
     func check() async throws -> [Item] {
@@ -121,11 +136,13 @@ struct InkBotPluginDeployment {
             return result
         }
         var items = [Item]()
-        for (id, title, purpose, _) in Self.catalog {
+        for id in InkBotPluginNames.ids {
+            let title = InkBotPluginNames.title(id) ?? id
+            let purpose = InkBotPluginNames.purpose(id) ?? ""
             try Task.checkCancellation()
             let plugin = list.first { $0.name == id }
             func row(_ state: String, _ detail: String, _ action: String? = nil) -> Item {
-                Item(id: id, title: title, state: state, detail: detail, action: action,
+                Item(id: id, title: title, purpose: purpose, state: state, detail: detail, action: action,
                      previous: plugin, target: versions[id])
             }
             if let message = conflict(id, list) {
@@ -133,22 +150,26 @@ struct InkBotPluginDeployment {
                 continue
             }
             guard let plugin else {
-                items.append(row("missing", purpose, "安装并启用"))
+                items.append(row("missing", purpose, String(localized: "Install & enable")))
                 continue
             }
             let version = plugin.version
             var note = "\(version) · "
             if let target = versions[id], let comparison = AddOnChanges.compareVersions(version, target) {
                 if comparison < 0 {
-                    items.append(row("update", "\(version) → \(target) · 使用网关记录的来源更新", "更新"))
+                    items.append(row("update", String(localized: "\(version) → \(target) · Update from the source the gateway recorded"), String(localized: "Update")))
                     continue
                 }
-                if comparison > 0 { note += "本地版本较新 · " }
+                if Self.isRetiredLine(installed: version, target: target) {
+                    items.append(row("update", String(localized: "\(version) is a retired version line · Deploy \(target)"), String(localized: "Update")))
+                    continue
+                }
+                if comparison > 0 { note += String(localized: "Local version is newer · ") }
             } else {
-                note += "未能核对发布版本 · "
+                note += String(localized: "Could not verify the release version · ")
             }
             guard plugin.enabled else {
-                items.append(row("disabled", note + "尚未启用", plugin.key == nil ? nil : "启用"))
+                items.append(row("disabled", note + String(localized: "Not enabled yet"), plugin.key == nil ? nil : String(localized: "Enable")))
                 continue
             }
             do {
@@ -156,7 +177,7 @@ struct InkBotPluginDeployment {
                 items.append(row(result.0, note + result.1))
             } catch {
                 try Task.checkCancellation()
-                items.append(row("restart", note + "已启用，服务未验证。请检查权限或重启网关和面板后重新检查。"))
+                items.append(row("restart", note + String(localized: "Enabled, but the service was not verified. Check permissions or restart the gateway and dashboard, then check again.")))
             }
         }
         return items
@@ -168,33 +189,33 @@ struct InkBotPluginDeployment {
             query: [URLQueryItem(name: "profile", value: profile)], timeout: 8)
         guard value["ok"]?.bool != false,
               id == "inkbot-browser" ? value["ok"]?.bool == true : value["plugin"]?.string == id
-        else { throw Failure("服务响应无效") }
+        else { throw Failure(String(localized: "Invalid service response")) }
         if id == "inkbot-browser" || id == "inkbot-screen" {
-            guard value["installed"]?.bool == true else { return ("blocked", "服务组件不完整，请检查服务器环境。") }
+            guard value["installed"]?.bool == true else { return ("blocked", String(localized: "Service components are incomplete; check the server environment.")) }
         }
         if id == "inkbot-screen" {
-            guard value["ok"]?.bool == true else { throw Failure("服务响应无效") }
+            guard value["ok"]?.bool == true else { throw Failure(String(localized: "Invalid service response")) }
             if value["blocker"]?.string != nil || value["enabled"]?.bool != true {
-                return ("blocked", "插件已响应，需在 Mac 检查助手、共享开关和授权。")
+                return ("blocked", String(localized: "The plugin responded; check the helper, sharing switch and authorization on the Mac."))
             }
-            return ("current", "屏幕服务已响应，连接时仍需验证权限")
+            return ("current", String(localized: "The screen service responded; permissions are still verified when connecting"))
         }
         let key = id == "inkbot-bridge" ? "pluginVersion" : "version"
-        guard !version.isEmpty, value[key]?.string == version else { return ("restart", "运行版本未匹配，请重启网关与面板后复查。") }
+        guard !version.isEmpty, value[key]?.string == version else { return ("restart", String(localized: "The running version does not match; restart the gateway and dashboard, then re-check.")) }
         if id == "inkbot-proactive", value["enabled"]?.bool != true {
-            return ("current", "插件服务已验证，主动提醒未开启")
+            return ("current", String(localized: "Plugin service verified; proactive reminders are off"))
         }
-        return ("current", "插件服务已验证")
+        return ("current", String(localized: "Plugin service verified"))
     }
 
     private func revalidate(_ item: Item) async throws {
-        guard Self.ids.contains(item.id), item.action != nil else { throw Failure("当前插件无可执行的操作。") }
+        guard Self.ids.contains(item.id), item.action != nil else { throw Failure(String(localized: "This plugin has no action to run.")) }
         let list = try await inventory()
         if let message = conflict(item.id, list) { throw Failure(message) }
         let found = list.first { $0.name == item.id }
         guard found?.version == item.previous?.version, found?.enabled == item.previous?.enabled,
               found?.key == item.previous?.key, found?.source == item.previous?.source
-        else { throw Failure("插件状态已变化，请重新检查。") }
+        else { throw Failure(String(localized: "The plugin state changed; please check again.")) }
     }
 
     func prepare(_ item: Item) async throws -> Item {
@@ -210,53 +231,53 @@ struct InkBotPluginDeployment {
             let inspection = PluginResult.read(raw)
             try requireOK(inspection)
             guard let sha = inspection.sha, sha.count == 40, sha.allSatisfy(\.isHexDigit),
-                  raw["agent"]?.bool == true, raw["agent_name"]?.string == item.id else { throw Failure("无法核实插件标识或 Git 提交，请检查网关版本和来源。") }
-            copy.summary += "\n\(source)\n提交 \(sha)\n将在服务器安装并启用，插件会在目标档案中运行。"
+                  raw["agent"]?.bool == true, raw["agent_name"]?.string == item.id else { throw Failure(String(localized: "Could not verify the plugin identity or Git commit; check the gateway version and source.")) }
+            copy.summary += String(localized: "\n\(source)\nCommit \(sha)\nIt will be installed and enabled on the server and run in the target profile.")
             let extra = (inspection.capabilities?.summaryLines() ?? []) + inspection.warnings
             for line in extra { copy.summary += "\n" + PageStates.scrubbed(line) }
             copy.prepared = .install(identifier: source, force: false, enable: true, ref: nil,
                                      inspectedSha: sha, capabilityConsent: inspection.capabilityConsent)
         case "disabled":
-            guard let key = item.previous?.key else { throw Failure("无法确认插件标识。") }
-            copy.summary += "\n将在服务器运行该插件代码，可能需要重启。"
+            guard let key = item.previous?.key else { throw Failure(String(localized: "Could not confirm the plugin identity.")) }
+            copy.summary += String(localized: "\nThis plugin's code will run on the server; a restart may be needed.")
             copy.prepared = .toggle(key: key, enable: true)
         case "update":
-            guard let target = item.target, await Self.release(item.id) == target else { throw Failure("发布版本已变化或无法连接，请重新检查。") }
-            copy.summary += "\n请先备份并确认网关保存的安装来源可信。手动复制的插件可能需要手动更新。"
+            guard let target = item.target, await Self.release(item.id) == target else { throw Failure(String(localized: "The release version changed or could not be reached; please check again.")) }
+            copy.summary += String(localized: "\nBack up first and make sure the install source the gateway recorded is trusted. A manually copied plugin may need a manual update.")
             copy.prepared = .update(name: item.id, accept: false)
-        default: throw Failure("请重新检查插件。")
+        default: throw Failure(String(localized: "Please check the plugin again."))
         }
         return copy
     }
 
     private func requireOK(_ result: PluginResult) throws {
-        if result.consentRequired { throw Failure("需要额外权限，请在网关核对并授权。") }
-        if result.scanBlocked { throw Failure("网关安全检查未通过，请在服务器查看扫描详情。") }
-        guard result.ok else { throw Failure(PageStates.scrubbed(result.error ?? "网关未确认操作，请检查管理权限。")) }
+        if result.consentRequired { throw Failure(String(localized: "Extra permission is needed; review and authorize it on the gateway.")) }
+        if result.scanBlocked { throw Failure(String(localized: "The gateway security scan did not pass; see the scan details on the server.")) }
+        guard result.ok else { throw Failure(PageStates.scrubbed(result.error ?? String(localized: "The gateway did not confirm the action; check admin permissions."))) }
     }
 
     private func requestReview(_ item: Item, _ action: PluginAction, report: String) throws -> Never {
         guard case let .install(identifier, false, true, nil, inspectedSha, consent) = action,
               let sha = inspectedSha, sha.count == 40, sha.allSatisfy(\.isHexDigit),
               item.state == "missing", item.previous == nil, identifier == Self.source(item.id),
-              !report.isEmpty else { throw Failure("网关未批准本次安装，请检查扫描报告。") }
+              !report.isEmpty else { throw Failure(String(localized: "The gateway did not approve this install; check the scan report.")) }
         var reviewed = item
         reviewed.prepared = .install(identifier: identifier, force: true, enable: true, ref: nil,
                                      inspectedSha: sha, capabilityConsent: consent)
-        reviewed.summary += "\n确认后将使用 Hermes 的风险确认选项。该选项也允许替换同名插件，请勿同时从其他设备安装。"
+        reviewed.summary += String(localized: "\nConfirming uses Hermes's risk-confirmation option. It also allows replacing a same-name plugin; do not install from another device at the same time.")
         throw Review(item: reviewed, report: PageStates.scrubbed(report))
     }
 
     func perform(_ item: Item, progress: @MainActor (String) -> Void = { _ in }) async throws -> String {
         guard let action = item.prepared, item.scopedClient == ObjectIdentifier(client), item.scopedProfile == profile
-        else { throw Failure("连接或档案已变化，请重新确认。") }
-        progress("核对目标档案和安装状态")
+        else { throw Failure(String(localized: "The connection or profile changed; please confirm again.")) }
+        progress(String(localized: "Checking the target profile and install state"))
         try await revalidate(item)
         guard !client.isShutDown, let store, store.client === client, !store.readOnlyGateway else {
-            throw Failure("连接或权限已变化，请重新检查。")
+            throw Failure(String(localized: "The connection or permissions changed; please check again."))
         }
         try Task.checkCancellation()
-        progress(item.state == "missing" ? "Hermes 正在下载、扫描并安装" : "正在提交插件变更")
+        progress(item.state == "missing" ? String(localized: "Hermes is downloading, scanning and installing") : String(localized: "Submitting the plugin change"))
         let result: PluginResult
         do {
             result = try await store.plugin(action, profile: profile)
@@ -264,8 +285,8 @@ struct InkBotPluginDeployment {
             if error.code == 5026, Self.caution(error.message, id: item.id) {
                 try requestReview(item, action, report: error.message)
             }
-            if error.data?["reason"]?.string == "source_moved" { throw Failure("发布版本已变化，请重新核对来源。") }
-            if error.data?["reason"]?.string == "exists" { throw Failure("同名插件已存在，请刷新后管理。") }
+            if error.data?["reason"]?.string == "source_moved" { throw Failure(String(localized: "The release version changed; check the source again.")) }
+            if error.data?["reason"]?.string == "exists" { throw Failure(String(localized: "A plugin with the same name already exists; refresh, then manage it.")) }
             throw Failure(String(PageStates.scrubbed(error.message).prefix(800)))
         }
         if !result.ok, result.scanBlocked, result.scanVerdict?.lowercased() == "caution",
@@ -273,17 +294,18 @@ struct InkBotPluginDeployment {
             try requestReview(item, action, report: result.scanFindings.joined(separator: "\n"))
         }
         try requireOK(result)
-        progress("核对已安装版本和启用状态")
+        progress(String(localized: "Checking the installed version and enabled state"))
         guard let actual = try await inventory().first(where: { $0.name == item.id }) else {
-            throw Failure("网关未列出该插件，请重新检查安装状态。")
+            throw Failure(String(localized: "The gateway did not list this plugin; check the install state again."))
         }
-        if item.state == "disabled", !actual.enabled { throw Failure("插件仍未启用，请在网关检查权限。") }
+        if item.state == "disabled", !actual.enabled { throw Failure(String(localized: "The plugin is still not enabled; check permissions on the gateway.")) }
         if item.state == "update", let target = item.target,
-           (AddOnChanges.compareVersions(actual.version, target) ?? -1) < 0 {
-            throw Failure("未检测到目标版本，请检查安装来源和网关更新权限。")
+           (AddOnChanges.compareVersions(actual.version, target) ?? -1) < 0
+            || Self.isRetiredLine(installed: actual.version, target: target) {
+            throw Failure(String(localized: "The target version was not detected; check the install source and gateway update permissions."))
         }
-        if !actual.enabled { return "已安装 \(actual.version)，请按需启用。" }
-        if result.needsRestart { return "需要重启网关与面板，再检查运行版本。" }
-        return "网关已登记变更，请以复查后的服务状态为准。"
+        if !actual.enabled { return String(localized: "Installed \(actual.version); enable it as needed.") }
+        if result.needsRestart { return String(localized: "Restart the gateway and dashboard, then check the running version.") }
+        return String(localized: "The gateway recorded the change; trust the service state after re-checking.")
     }
 }

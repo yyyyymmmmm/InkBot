@@ -3,7 +3,7 @@
 
 import Testing
 import Foundation
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct ConnectorPermissionsTests {
 
@@ -271,7 +271,7 @@ import Foundation
         #expect(PushPolicy.toolPermissions(["toolPermissions": true]))
         #expect(!PushPolicy.toolPermissions(["toolPermissions": false]))
         #expect(!PushPolicy.toolPermissions(["toolPermissions": "yes"]))
-        #expect(!PushPolicy.toolPermissions(["version": "0.9.85"]))
+        #expect(!PushPolicy.toolPermissions(["version": "0.1.85"]))
         #expect(!PushPolicy.toolPermissions(nil))
         // An add-on that enforces but can't ask (an old Hermes there): said only when it says so itself.
         #expect(PushPolicy.toolPermissionsAsk(["toolPermissions": true]))
@@ -286,8 +286,8 @@ import Foundation
             }
             return await CapabilitiesStore(client: client).addOnEnforcesToolLevels()
         }
-        #expect(await enforced { Data(#"{"version":"0.9.86","toolPermissions":true}"#.utf8) })
-        #expect(await enforced { Data(#"{"version":"0.9.85"}"#.utf8) } == false)
+        #expect(await enforced { Data(#"{"version":"0.1.86","toolPermissions":true}"#.utf8) })
+        #expect(await enforced { Data(#"{"version":"0.1.85"}"#.utf8) } == false)
         #expect(await enforced { Data("not json".utf8) } == false)
         #expect(await enforced { throw HTTPError(status: 404, body: nil) } == false)
         #expect(await enforced { throw URLError(.timedOut) } == false)

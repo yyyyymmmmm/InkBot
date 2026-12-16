@@ -8,7 +8,7 @@ namespace Hermes.Core.Tests;
 /// [WIN-LINK-CHIP-SCALE] A link chip's size under UI Scale and the text size, as the Mac's
 /// (App/Chat/Cells/LinkChipView.swift at 93f984bb1): `iconSize` 18 on the Mac, `padH` 12, `padV` 10,
 /// `height(style:)` = padV + body line + 2 + time line + padV (the chat style's line heights, which grow with the text
-/// size), `width(maxText:)` = min(maxText, 300 × HQFont.glyphScale) (glyphScale is 1 on the Mac: its width and icon stay
+/// size), `width(maxText:)` = min(maxText, 300 × InkBotFont.glyphScale) (glyphScale is 1 on the Mac: its width and icon stay
 /// put while its words grow), the host cut in the middle (`.byTruncatingMiddle`), the title at its tail.
 ///
 /// On Windows UI Scale is one ScaleTransform over the window (ThemeService.ApplyScale), so the chip's layout numbers are
@@ -17,7 +17,7 @@ namespace Hermes.Core.Tests;
 /// screen at these scales still needs a Windows run.
 public class LinkChipSizeTests
 {
-    private const string View = "HermesHQ.Windows/Features/Transcript/LinkChipView.cs";
+    private const string View = "InkBot.Windows/Features/Transcript/LinkChipView.cs";
 
     [Fact]
     public void TheMacsMetrics()
@@ -193,7 +193,7 @@ public class LinkChipSizeTests
     private static string Source(string relative)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return File.ReadAllText(Path.Combine(dir, "src", relative)).Replace("\r\n", "\n");
     }
 }

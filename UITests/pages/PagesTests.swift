@@ -135,14 +135,14 @@ final class PagesTests: XCTestCase {
     }
 
     /// A Bot Chat job's run ends when it hands its output over; the row says Running until the bot is done with it
-    /// (owner 2026-10-25: "When a job is running, the bot is doing it, right?"; hermes-hq-push 0.9.2's cron/working).
+    /// (owner 2026-10-25: "When a job is running, the bot is doing it, right?"; inkbot-bridge 0.1.2's cron/working).
     @MainActor func testJob12_RunningUntilTheBotIsDone() throws {
         app = launchSignedIn()
         tab("Jobs")
         let row = jobRow("deploys|j-watch")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertTrue(text("Running · ", in: row).waitForExistence(timeout: 5), "j-watch is running")
-        let working = { self.requests().filter { $0.method == "GET" && $0.path == "/api/plugins/hermes-hq-push/cron/working" }.count }
+        let working = { self.requests().filter { $0.method == "GET" && $0.path == "/api/plugins/inkbot-bridge/cron/working" }.count }
         let asked = working()
         XCTAssertGreaterThan(asked, 0, "the list read asks the add-on too")
         try account.control("/__fixture/finish", ["job_id": "j-watch", "bot": "claimed"])
@@ -190,12 +190,12 @@ final class PagesTests: XCTestCase {
     @MainActor func testJob14_TabSpinnerInDesktopLook() throws {
         app = launchSignedIn()
         app.terminate()
-        app.launchArguments = ["-HQPagesHUDSeconds", "6", "-HQDebugDesktopLook", "YES"]   // not the first launch's reset
+        app.launchArguments = ["-InkBotPagesHUDSeconds", "6", "-InkBotDebugDesktopLook", "YES"]   // not the first launch's reset
         app.launch()
         // The look is saved: put it back for the tests after this one (they look for the system tab bar).
         addTeardownBlock { @MainActor in
             let app = XCUIApplication()
-            app.launchArguments = ["-HQDebugDesktopLook", "NO"]
+            app.launchArguments = ["-InkBotDebugDesktopLook", "NO"]
             app.launch()
             app.terminate()
         }
@@ -829,7 +829,7 @@ final class PagesTests: XCTestCase {
     /// Removal needs confirmation from both the row menu and the swipe action.
     @MainActor func testArt17_RemoveAsksFirst() throws {
         let (arguments, shot) = pinsLook()
-        app = launchSignedIn(arguments + ["-HQDebugResetPins", "YES"])
+        app = launchSignedIn(arguments + ["-InkBotDebugResetPins", "YES"])
         openArtifacts()
         let list = app.collectionViews["artifacts.list"]
         let row = list.cells["artifact-row-export.csv"]
@@ -870,14 +870,14 @@ final class PagesTests: XCTestCase {
 
         // Nothing stays removed for the tests after this one.
         app.terminate()
-        app = launchSignedIn(["-HQDebugResetPins", "YES"])
+        app = launchSignedIn(["-InkBotDebugResetPins", "YES"])
     }
 
     @MainActor private func pinsLook() -> ([String], (String) -> Void) {
         let look = ProcessInfo.processInfo.environment["HQN_PINS_LOOK"] ?? ""
         let arguments: [String] = switch look {
-        case "desktop-light": ["-HQDebugDesktopLook", "YES", "-HQDebugAppearance", "light"]
-        case "desktop-dark": ["-HQDebugDesktopLook", "YES", "-HQDebugAppearance", "dark"]
+        case "desktop-light": ["-InkBotDebugDesktopLook", "YES", "-InkBotDebugAppearance", "light"]
+        case "desktop-dark": ["-InkBotDebugDesktopLook", "YES", "-InkBotDebugAppearance", "dark"]
         case "xl": ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         default: []
         }
@@ -917,7 +917,7 @@ final class PagesTests: XCTestCase {
         let all = app.buttons["bot-info.artifacts.all"]
         XCTAssertTrue(app.botInfoReveal(all), "All Artifacts")
         let rows = app.buttons.matching(identifier: "bot-info.artifact-row")
-        if arguments.isEmpty || arguments.contains("-HQDebugDesktopLook") {
+        if arguments.isEmpty || arguments.contains("-InkBotDebugDesktopLook") {
             XCTAssertEqual(rows.count, 4, "the fixture's four files and links")
         } else {
             XCTAssertGreaterThan(rows.count, 0, "files and links (the largest text draws only those on screen)")
@@ -959,7 +959,7 @@ final class PagesTests: XCTestCase {
 
     /// P-JOB-11: on a read-only gateway Run, Pause and Delete say so and send nothing.
     @MainActor func testJob11_ReadOnlySendsNothing() throws {
-        app = launchSignedIn(["-HQPagesReadOnly", "YES"])
+        app = launchSignedIn(["-InkBotPagesReadOnly", "YES"])
         tab("Jobs")
         let row = jobRow("inbox|j-triage")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -973,7 +973,7 @@ final class PagesTests: XCTestCase {
         app.buttons["Delete"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(app.alerts["Delete Job?"].exists, "no confirmation: nothing would be sent")
-        let writes = requests().filter { $0.method != "GET" && !$0.path.hasSuffix("/hermes-hq-push/logs") }
+        let writes = requests().filter { $0.method != "GET" && !$0.path.hasSuffix("/inkbot-bridge/logs") }
             .map { $0.method + " " + $0.path }
         XCTAssertTrue(writes.isEmpty, "no write went out (sent: \(writes))")
     }
@@ -1125,7 +1125,7 @@ final class PagesTests: XCTestCase {
 
     /// [offline] Every request that is not a read, leaving out the app's own diagnostic log upload.
     func userWrites() -> [Request] {
-        requests().filter { $0.method != "GET" && $0.path != "/api/plugins/hermes-hq-push/logs" }
+        requests().filter { $0.method != "GET" && $0.path != "/api/plugins/inkbot-bridge/logs" }
     }
 
     @MainActor func jobRow(_ key: String) -> XCUIElement { app.cells["job-row-\(key)"] }
@@ -1143,7 +1143,7 @@ final class PagesTests: XCTestCase {
         XCTAssertTrue(settingsRow.waitForExistence(timeout: 5))
         settingsRow.tap()
         XCTAssertTrue(app.buttons["settings.gateway-card"].waitForExistence(timeout: 5))
-        let tabs = app.hqAppearance(app.buttons["settings.tab-order"])   // [appearance-groups]
+        let tabs = app.inkBotAppearance(app.buttons["settings.tab-order"])   // [appearance-groups]
         tabs.tap()
         XCTAssertTrue(app.navigationBars["Tabs"].waitForExistence(timeout: 5), "Settings › Appearance › Tabs")
         let row = app.buttons["settings.kanban"]
@@ -1190,13 +1190,13 @@ final class PagesTests: XCTestCase {
     /// first launch sees no Kanban API (a 404), so the tab is Artifacts; the next finds a board with tasks.
     @MainActor func testArt18_KanbanTipNamesTheTabsPage() throws {
         try account.control("/__fixture/fail", ["method": "GET", "path": "/api/plugins/kanban/boards", "status": 404, "count": 20])
-        app = launchSignedIn(["-HQDebugForgetKanbanTip", "YES", "-hqn.inAppTips", "YES"])
+        app = launchSignedIn(["-InkBotDebugForgetKanbanTip", "YES", "-hqn.inAppTips", "YES"])
         XCTAssertTrue(waitUntil(15) { self.app.tabBars.buttons["Artifacts"].exists && !self.app.tabBars.buttons["Kanban"].exists },
                       "no Kanban API: Artifacts has the tab")
         Thread.sleep(forTimeInterval: 0.5)
         app.terminate()
         try account.control("/__fixture/reset", [:])   // the Kanban API answers again, with tasks
-        app = launchSignedIn(["-HQDebugForgetKanbanTip", "YES", "-hqn.inAppTips", "YES"])
+        app = launchSignedIn(["-InkBotDebugForgetKanbanTip", "YES", "-hqn.inAppTips", "YES"])
         let label = app.staticTexts["Kanban Took Artifacts’ Tab"]
         XCTAssertTrue(label.waitForExistence(timeout: 15), "the tip says Kanban took the tab")
         let detail = app.staticTexts["Artifacts is in More › Workspace. Change this in Settings › Appearance › Tabs."]
@@ -1330,10 +1330,10 @@ final class PagesTests: XCTestCase {
 
     @MainActor func launchSignedIn(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQPagesHUDSeconds", "6", "-HQDebugUndoSeconds", "6"] + arguments
+        app.launchArguments = ["-InkBotPagesHUDSeconds", "6", "-InkBotDebugUndoSeconds", "6"] + arguments
         if !Self.freshThisRun {
             Self.freshThisRun = true
-            app.launchArguments += ["-HQDebugResetAccounts", "YES"]
+            app.launchArguments += ["-InkBotDebugResetAccounts", "YES"]
         }
         app.launch()
         let bots = tabButton("Bots", in: app)
@@ -1404,7 +1404,7 @@ final class PagesNoKanbanTests: XCTestCase {
         }
         let account = try FixtureAccount.load()
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES"]
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES"]
         app.launch()
         let pages = PagesTests()
         pages.account = account

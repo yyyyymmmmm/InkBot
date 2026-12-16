@@ -5,12 +5,12 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     // [screen] The iPhone app is portrait; only a bot's Screen rotates (docs/spec/3x-screen.md §5.7, DECISION D8).
     // [m9/ipad] An iPad turns every way, as Split View and Stage Manager need (docs/spec/3x-ipad.md D13).
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        if UIDevice.current.userInterfaceIdiom.hqPadLike { return .all }
+        if UIDevice.current.userInterfaceIdiom.inkBotPadLike { return .all }
         // [duo] An iPhone Duo's open screen turns every way, as an iPad does: sideways is its two panes. Folded, a phone.
         if AppRoot.foldable, let screen = window?.windowScene?.screen,
            PaneLayout.unfolded(screen: screen.bounds.size) { return .all }
         #if DEBUG
-        if DuoDebugHooks.turning { return .all }       // [duo] -HQDebugDuoTurn
+        if DuoDebugHooks.turning { return .all }       // [duo] -InkBotDebugDuoTurn
         #endif
         return ScreenViewerController.current != nil ? .allButUpsideDown : .portrait
     }
@@ -53,7 +53,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         LaunchChatMemory.shared.launch()               // [restore] a chat on screen when the last run ended is not reopened
         // [notifications] Before launch finishes, or a tap (or Approve/Deny) that cold-launched the app is dropped.
         NotificationHub.shared.install()
-        HQAccessibility.start()                        // [a11y] one source for the accessibility settings
+        InkBotAccessibility.start()                        // [a11y] one source for the accessibility settings
         TalkActivity.shared.launched()                 // [talk-background] Lock Screen buttons; a killed run's activity goes
         LogUploader.shared.collectCrashRecords()       // …sent to the owner's computer once a gateway is there (LogUploader.swift)
         MemoryTrim.install()                           // [diagnostics] one path for giving memory back (warning, background)
@@ -77,30 +77,30 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         DiagnosticsDebug.applyAtLaunch()
         #endif
         #if DEBUG
-        // Crash-capture check: `-HQCrashTest` raises an Objective-C exception inside background Swift async code, the
-        // way build 3's crash died; 1 s in, or `-HQCrashTestDelay <s>` ([restore]: once a reopened chat is on screen).
-        if ProcessInfo.processInfo.arguments.contains("-HQCrashTest") {
-            let delay = max(1, UserDefaults.standard.double(forKey: "HQCrashTestDelay"))
-            Task.detached { try? await Task.sleep(for: .seconds(delay)); NSException(name: .rangeException, reason: "HQCrashTest", userInfo: nil).raise() }
+        // Crash-capture check: `-InkBotCrashTest` raises an Objective-C exception inside background Swift async code, the
+        // way build 3's crash died; 1 s in, or `-InkBotCrashTestDelay <s>` ([restore]: once a reopened chat is on screen).
+        if ProcessInfo.processInfo.arguments.contains("-InkBotCrashTest") {
+            let delay = max(1, UserDefaults.standard.double(forKey: "InkBotCrashTestDelay"))
+            Task.detached { try? await Task.sleep(for: .seconds(delay)); NSException(name: .rangeException, reason: "InkBotCrashTest", userInfo: nil).raise() }
         }
-        // [diagnostics] `-HQCrashTestSwift`: a Swift fatal error (a signal whose record should carry "Fatal error: …"),
-        // and `-HQHangTest`: the main thread busy for 1.5 s (a `main.hang` that should carry its stack), both after the delay.
-        if ProcessInfo.processInfo.arguments.contains("-HQCrashTestSwift") {
-            let delay = max(1, UserDefaults.standard.double(forKey: "HQCrashTestDelay"))
-            Task.detached { try? await Task.sleep(for: .seconds(delay)); preconditionFailure("HQCrashTestSwift") }
+        // [diagnostics] `-InkBotCrashTestSwift`: a Swift fatal error (a signal whose record should carry "Fatal error: …"),
+        // and `-InkBotHangTest`: the main thread busy for 1.5 s (a `main.hang` that should carry its stack), both after the delay.
+        if ProcessInfo.processInfo.arguments.contains("-InkBotCrashTestSwift") {
+            let delay = max(1, UserDefaults.standard.double(forKey: "InkBotCrashTestDelay"))
+            Task.detached { try? await Task.sleep(for: .seconds(delay)); preconditionFailure("InkBotCrashTestSwift") }
         }
-        if ProcessInfo.processInfo.arguments.contains("-HQHangTest") {
-            let delay = max(1, UserDefaults.standard.double(forKey: "HQCrashTestDelay"))
+        if ProcessInfo.processInfo.arguments.contains("-InkBotHangTest") {
+            let delay = max(1, UserDefaults.standard.double(forKey: "InkBotCrashTestDelay"))
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { DiagnosticsDebug.busyMainThread(for: 1.5) }
         }
-        // [diagnostics] `-HQRunawayTest`: the main thread in a loop that never ends and keeps taking memory (a tester's
+        // [diagnostics] `-InkBotRunawayTest`: the main thread in a loop that never ends and keeps taking memory (a tester's
         // 111 GB freeze, 2026-11-14), for the Mac's RunawayGuard to stop.
-        if ProcessInfo.processInfo.arguments.contains("-HQRunawayTest") {
-            let delay = max(1, UserDefaults.standard.double(forKey: "HQCrashTestDelay"))
+        if ProcessInfo.processInfo.arguments.contains("-InkBotRunawayTest") {
+            let delay = max(1, UserDefaults.standard.double(forKey: "InkBotCrashTestDelay"))
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { DiagnosticsDebug.runawayMainThread() }
         }
-        // Launch timing (`-HQLaunchTime`): the wall clock when app code first runs, to measure the time before it.
-        if ProcessInfo.processInfo.arguments.contains("-HQLaunchTime") {
+        // Launch timing (`-InkBotLaunchTime`): the wall clock when app code first runs, to measure the time before it.
+        if ProcessInfo.processInfo.arguments.contains("-InkBotLaunchTime") {
             print(String(format: "[Launch] didFinishLaunching %.3f", Date().timeIntervalSince1970))
             // [intents] A5: the time before app code runs, from the kernel's own start time for this process.
             if let ms = LaunchClock.millisecondsSinceProcessStart() { print(String(format: "[Launch] preMain %.1f ms", ms)) }
@@ -204,13 +204,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         let window: UIWindow = MeteredWindow(windowScene: windowScene)   // [diagnostics] scrolls and sheets for FrameMeter
         #endif
         // [m9/ipad] A resizable iPad window never gets smaller than the phone layout's floor.
-        if UIDevice.current.userInterfaceIdiom.hqPadLike { windowScene.sizeRestrictions?.minimumSize = CGSize(width: dp(320), height: dp(480)) }
+        if UIDevice.current.userInterfaceIdiom.inkBotPadLike { windowScene.sizeRestrictions?.minimumSize = CGSize(width: dp(320), height: dp(480)) }
         // [duo] Before any root is made: an iPhone that unfolds takes the two-pane root (AppRoot.make).
         if UIDevice.current.userInterfaceIdiom == .phone {
             AppRoot.foldable = PaneLayout.foldable(model: AppRoot.deviceModel, screen: windowScene.screen.bounds.size,
                                                    seenOpen: UserDefaults.standard.bool(forKey: AppRoot.seenOpenKey))
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "HQDebugFoldable") { AppRoot.foldable = true }
+            if UserDefaults.standard.bool(forKey: "InkBotDebugFoldable") { AppRoot.foldable = true }
             #endif
             if AppRoot.foldable { AppLog.note("screen", "foldable iPhone (\(AppRoot.deviceModel)): two-pane root") }
         }
@@ -224,7 +224,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         ThemeDebugHooks.applyBeforeLaunch()            // [desktoplook] before anything reads the stored theme
         #endif
         #if !targetEnvironment(macCatalyst)
-        HQSegmentStyle.macTitles(UISegmentedControl.appearance())   // [ui-sizing] segments at the UI Scale from launch
+        InkBotSegmentStyle.macTitles(UISegmentedControl.appearance())   // [ui-sizing] segments at the UI Scale from launch
         #endif
         KeyboardTapOut.install(on: window)             // [tap-out] a tap off the keyboard ticks, then closes it
         AppearanceSetting.apply(to: window)            // settings stream: System / Light / Dark before the first frame
@@ -239,22 +239,22 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         #endif
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-HQDemoAllGateways") {
+        if arguments.contains("-InkBotDemoAllGateways") {
             _ = AllGatewaysDemo.install(in: window)
             return
         }
-        if arguments.contains("-HQDemoLists") || arguments.contains("-HQDemoSignIn") {
-            let demoRoot = arguments.contains("-HQDemoSignIn") ? ListsDemo.makeSignIn() : ListsDemo.makeRoot()
+        if arguments.contains("-InkBotDemoLists") || arguments.contains("-InkBotDemoSignIn") {
+            let demoRoot = arguments.contains("-InkBotDemoSignIn") ? ListsDemo.makeSignIn() : ListsDemo.makeRoot()
             window.rootViewController = demoRoot
-            if let mode = UserDefaults.standard.string(forKey: "HQDebugAppearance") {
+            if let mode = UserDefaults.standard.string(forKey: "InkBotDebugAppearance") {
                 window.overrideUserInterfaceStyle = Theme.shared.style(for: mode == "dark" ? .dark : .light)
             }
             window.makeKeyAndVisible()
             ThemeDebugHooks.openThemeOverDemo(window.rootViewController)   // [backdrop] Theme on a tab's stack
-            ReplyPeek.demoIfAsked(window)   // [owner 2026-11-18] -HQDebugPeekDemo short|long: a reply peek over the lists
-            if UserDefaults.standard.bool(forKey: "HQDebugWhatsNew") || UserDefaults.standard.bool(forKey: "HQDebugReview") {
+            ReplyPeek.demoIfAsked(window)   // [owner 2026-11-18] -InkBotDebugPeekDemo short|long: a reply peek over the lists
+            if UserDefaults.standard.bool(forKey: "InkBotDebugWhatsNew") || UserDefaults.standard.bool(forKey: "InkBotDebugReview") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    if UserDefaults.standard.bool(forKey: "HQDebugReview") {
+                    if UserDefaults.standard.bool(forKey: "InkBotDebugReview") {
                         WhatsNewCoordinator.shared.showReview(from: demoRoot)
                     } else {
                         WhatsNewCoordinator.shared.showWhatsNewFlowForDebug(from: demoRoot)
@@ -262,47 +262,47 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
                 }
             }
             #if targetEnvironment(macCatalyst)
-            MacShots.startIfAsked(window)              // [mac] -HQDebugMacShots
-            MacSettingsWindow.openIfAsked()            // [mac-layout] -HQDebugSettingsWindow
+            MacShots.startIfAsked(window)              // [mac] -InkBotDebugMacShots
+            MacSettingsWindow.openIfAsked()            // [mac-layout] -InkBotDebugSettingsWindow
             #endif
             return
         }
-        if arguments.contains("-HQDemoFaces") {        // [moods] every act a face plays, for a recording
-            window.rootViewController = FaceMoodsDemo.makeRoot(dark: arguments.contains("-HQDemoFacesDark"),
-                                                               theme: UserDefaults.standard.string(forKey: "HQDemoFacesTheme"))
+        if arguments.contains("-InkBotDemoFaces") {        // [moods] every act a face plays, for a recording
+            window.rootViewController = FaceMoodsDemo.makeRoot(dark: arguments.contains("-InkBotDemoFacesDark"),
+                                                               theme: UserDefaults.standard.string(forKey: "InkBotDemoFacesTheme"))
             window.makeKeyAndVisible()
             return
         }
-        if arguments.contains("-HQDebugPhoneVoice") {   // [phone-voice] Settings › Voice › Text to Speech › Voice alone
+        if arguments.contains("-InkBotDebugPhoneVoice") {   // [phone-voice] Settings › Voice › Text to Speech › Voice alone
             let page = SettingsPageController(title: PhoneVoicePage.title, PhoneVoicePage())
             window.rootViewController = UINavigationController(rootViewController: page)
             window.makeKeyAndVisible()
             return
         }
-        if arguments.contains("-HQDebugAppIcon") {   // [app-icons] Settings › App Icon alone, switching icons
+        if arguments.contains("-InkBotDebugAppIcon") {   // [app-icons] Settings › App Icon alone, switching icons
             let page = SettingsPageController(title: "App Icon", AppIconPage())
             window.rootViewController = UINavigationController(rootViewController: page)
             window.makeKeyAndVisible()
             return
         }
-        if let count = ChatDemo.argument("-HQDemoChat").flatMap(Int.init) {
+        if let count = ChatDemo.argument("-InkBotDemoChat").flatMap(Int.init) {
             Haptics.installProbeIfAsked()              // [tap-out] the demo chat counts cues too
             window.rootViewController = ChatDemo.makeRoot(count: count)
-            if let mode = UserDefaults.standard.string(forKey: "HQDebugAppearance") {   // [type] light/dark pictures
+            if let mode = UserDefaults.standard.string(forKey: "InkBotDebugAppearance") {   // [type] light/dark pictures
                 window.overrideUserInterfaceStyle = Theme.shared.style(for: mode == "dark" ? .dark : .light)
             }
             window.makeKeyAndVisible()
             ThemeDebugHooks.openThemeOverDemo(window.rootViewController)   // [backdrop] Theme with no sign-in
             #if targetEnvironment(macCatalyst)
-            MacShots.startIfAsked(window)              // [tinted-bubbles] -HQDebugMacShots <name> -HQDebugMacShotsWait <s>
+            MacShots.startIfAsked(window)              // [tinted-bubbles] -InkBotDebugMacShots <name> -InkBotDebugMacShotsWait <s>
             #endif
             return
         }
         DebugHooks.applyBeforeLaunch()
         #endif
         #if DEBUG
-        // Settings stream (1x-settings S32): `-HQDebugReadOnly YES` turns every gateway write off for a check.
-        let model = AppModel(readOnlyGateway: UserDefaults.standard.bool(forKey: "HQDebugReadOnly"))
+        // Settings stream (1x-settings S32): `-InkBotDebugReadOnly YES` turns every gateway write off for a check.
+        let model = AppModel(readOnlyGateway: UserDefaults.standard.bool(forKey: "InkBotDebugReadOnly"))
         #else
         let model = AppModel()
         #endif
@@ -322,10 +322,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         DispatchQueue.main.async { ChatViewController.warmKeyboardGuide(in: window) }
         #endif
         #if DEBUG && targetEnvironment(macCatalyst)
-        MacShots.startIfAsked(window)                  // [mac] -HQDebugMacShots, once signed in
-        MacSettingsWindow.openIfAsked()                // [provider-add] -HQDebugSettingsWindow, signed in too
-        MacFileWindow.tapIfAsked()                     // [mac-files] -HQDebugFileWindowTap
-        MacFileWindow.openIfAsked()                    // [mac-files] -HQDebugOpenFiles
+        MacShots.startIfAsked(window)                  // [mac] -InkBotDebugMacShots, once signed in
+        MacSettingsWindow.openIfAsked()                // [provider-add] -InkBotDebugSettingsWindow, signed in too
+        MacFileWindow.tapIfAsked()                     // [mac-files] -InkBotDebugFileWindowTap
+        MacFileWindow.openIfAsked()                    // [mac-files] -InkBotDebugOpenFiles
         #endif
         // [restore] A cold launch reopens the last chat, unless a tapped alert or a link launched the app to open another.
         launchedFromExternalSource = connectionOptions.notificationResponse != nil
@@ -390,7 +390,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         if PhoneProposal.refusesOutside(url) {
             AppLog.note("link", "phone-call refused: from outside the app")
             if let top = window?.rootViewController {
-                LinkOpener.notice(String(localized: "Open this call suggestion in your HQ chat."), from: LinkOpener.noticeHost(root: top))
+                LinkOpener.notice(String(localized: "Open this call suggestion in your InkBot chat."), from: LinkOpener.noticeHost(root: top))
             }
             return
         }
@@ -496,7 +496,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         TalkActivity.shared.appBecameActive()           // [talk-background] a paused conversation's card goes
         #if DEBUG
         OfflineDebug.noteActivation(returned: returned, in: window)
-        Haptics.showProbe()   // [settings] -HQDebugHapticsProbe: "debug.haptics" is readable before the first cue
+        Haptics.showProbe()   // [settings] -InkBotDebugHapticsProbe: "debug.haptics" is readable before the first cue
         OfflineDebug.notePower(in: window)   // [settings] "debug.power"
         #endif
         AppRoot.tabs(window)?.noteLaunchScreen()   // [restore] a chat on show sets the "on screen" marker again
@@ -667,10 +667,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         ChatViewController.prewarm()
         #if DEBUG
         DebugHooks.applyAfterLaunch(root)
-        ThemeDebugHooks.applyAfterLaunch(root)         // [desktoplook] -HQDebugOpenTheme
-        DesignCatalogDebugHook.presentIfAsked(over: root) // [design-system] -HQDebugDesignCatalog YES
-        DesktopLookTourHooks.applyAfterLaunch(root)    // [desktoplook2] -HQDebugTour (screenshot tour)
-        OpenClawPageDebugHook.applyAfterLaunch(root)   // [openclaw-look] -HQDebugOpenClawPage (one page, for pictures)
+        ThemeDebugHooks.applyAfterLaunch(root)         // [desktoplook] -InkBotDebugOpenTheme
+        DesignCatalogDebugHook.presentIfAsked(over: root) // [design-system] -InkBotDebugDesignCatalog YES
+        DesktopLookTourHooks.applyAfterLaunch(root)    // [desktoplook2] -InkBotDebugTour (screenshot tour)
+        OpenClawPageDebugHook.applyAfterLaunch(root)   // [openclaw-look] -InkBotDebugOpenClawPage (one page, for pictures)
         WhatsNewCoordinator.shared.appShown(on: root)
         #endif
     }
@@ -736,7 +736,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         }
         onboarding = flow
         #if DEBUG && targetEnvironment(macCatalyst)
-        // [Mac AAA 2026-11-16] `-HQDebugGuideTour all|<steps>` with `-HQDebugMacShots <name>`: every first-run screen in
+        // [Mac AAA 2026-11-16] `-InkBotDebugGuideTour all|<steps>` with `-InkBotDebugMacShots <name>`: every first-run screen in
         // one launch (App/Debug/SettingsWindowTour.swift `guideTourIfAsked`).
         if let window, SettingsWindowTour.guideTourIfAsked({ [weak self] in self?.onboarding }, window: window) {
             setRoot(flow.navigationController, animated: false)
@@ -744,12 +744,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         }
         #endif
         #if DEBUG
-        // `-HQDebugGuideStep mac2`: a first run opens on that guide screen (screenshots).
-        if let name = UserDefaults.standard.string(forKey: "HQDebugGuideStep"), let step = OnboardingStep(rawValue: name) {
+        // `-InkBotDebugGuideStep mac2`: a first run opens on that guide screen (screenshots).
+        if let name = UserDefaults.standard.string(forKey: "InkBotDebugGuideStep"), let step = OnboardingStep(rawValue: name) {
             flow.animated = false; flow.go(step); flow.animated = true
             #if targetEnvironment(macCatalyst)
-            // With `-HQDebugMacShots <name>`: the Mac photographs that screen (tmp/mac-shots/<name>-<step>.png) and quits.
-            if let shots = UserDefaults.standard.string(forKey: "HQDebugMacShots"), let window {
+            // With `-InkBotDebugMacShots <name>`: the Mac photographs that screen (tmp/mac-shots/<name>-<step>.png) and quits.
+            if let shots = UserDefaults.standard.string(forKey: "InkBotDebugMacShots"), let window {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mac-shots")
                     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -820,7 +820,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         // bleed through during the single-turn in-window settle.
         let cover = UIView(frame: window.bounds)
         cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        cover.backgroundColor = window.rootViewController?.viewIfLoaded?.backgroundColor ?? window.backgroundColor ?? HQPalette.page
+        cover.backgroundColor = window.rootViewController?.viewIfLoaded?.backgroundColor ?? window.backgroundColor ?? InkBotPalette.page
         cover.isAccessibilityElement = false
         cover.accessibilityElementsHidden = true
         if let snapshot = window.snapshotView(afterScreenUpdates: false) {
@@ -853,7 +853,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         }
         CATransaction.commit()
 
-        let duration = HQMotion.reduced ? min(fade, HQMotion.fade) : fade
+        let duration = InkBotMotion.reduced ? min(fade, InkBotMotion.fade) : fade
         // Wait one main run-loop turn (still opaque behind `cover`) so `viewDidAppear`, bar layout, and keyboard guide
         // attachment settle completely before fading only the cover away.
         DispatchQueue.main.async { [weak self, weak window] in

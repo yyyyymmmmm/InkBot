@@ -61,7 +61,7 @@ nonisolated struct OpenClawThemeCatalog: Equatable, Sendable {
 }
 
 nonisolated enum OpenClawThemeSync {
-    static let enabledDefaultsKey = "HQOpenClawThemeSyncEnabled"
+    static let enabledDefaultsKey = "InkBotOpenClawThemeSyncEnabled"
 
     static var isSyncEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: enabledDefaultsKey) }

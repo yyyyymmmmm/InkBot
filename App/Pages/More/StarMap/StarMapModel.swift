@@ -65,7 +65,7 @@ final class StarMapModel {
         profile = MoreBotChoice.read("star-map", context: context)
         // The List is the VoiceOver path (§17): with VoiceOver on the page opens there, without forgetting the choice.
         let saved = UserDefaults.standard.string(forKey: Self.modeKey).flatMap(Mode.init(rawValue:)) ?? .map
-        mode = HQAccessibility.voiceOver ? .list : saved
+        mode = InkBotAccessibility.voiceOver ? .list : saved
     }
 
     var bots: [Bot] { context.botChoices }

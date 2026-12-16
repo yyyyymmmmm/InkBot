@@ -283,13 +283,13 @@ final class ChatProgressStore: ObservableObject {
     }
 
     #if DEBUG
-    /// `-HQDebugProgressCard YES`: the mockup's five steps, for looking at the card without a gateway that has one.
-    static var debugOn: Bool { UserDefaults.standard.bool(forKey: "HQDebugProgressCard") }
+    /// `-InkBotDebugProgressCard YES`: the mockup's five steps, for looking at the card without a gateway that has one.
+    static var debugOn: Bool { UserDefaults.standard.bool(forKey: "InkBotDebugProgressCard") }
 
     private static var debugSample: Card? {
         guard debugOn else { return nil }
         let steps: [(String, String)] = [
-            ("Version set to 0.9.90", "completed"), ("Unit tests", "completed"), ("Leak check", "completed"),
+            ("Version set to 0.1.0", "completed"), ("Unit tests", "completed"), ("Leak check", "completed"),
             ("Build the Mac download", "in_progress"), ("Publish release notes", "pending"),
         ]
         return Card(revision: 1, updatedAtMs: (Date().timeIntervalSince1970 - 120) * 1000,
@@ -384,13 +384,13 @@ final class ChatProgressCard: UIView {
 
     private func applyLook() {
         capsule.backgroundColor = Theme.isDesktop ? ProgressFill.card : ProgressFill.native
-        capsule.layer.borderWidth = traitCollection.accessibilityContrast == .high ? 1 : HQShape.hairline
+        capsule.layer.borderWidth = traitCollection.accessibilityContrast == .high ? 1 : InkBotShape.hairline
         capsule.layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: traitCollection).cgColor
         capsule.spacing = dp(8)
         capsule.directionalLayoutMargins = .init(top: dp(8), leading: dp(12), bottom: dp(8), trailing: dp(12))
-        let size = min(HQFont.preferred(.subheadline, compatibleWith: traitCollection).pointSize, 22)
-        label.font = HQFont.face(ofSize: size, weight: .semibold)
-        count.font = HQFont.face(ofSize: size, weight: .regular)
+        let size = min(InkBotFont.preferred(.subheadline, compatibleWith: traitCollection).pointSize, 22)
+        label.font = InkBotFont.face(ofSize: size, weight: .semibold)
+        count.font = InkBotFont.face(ofSize: size, weight: .regular)
         chevron.preferredSymbolConfiguration = .init(pointSize: size * 0.7, weight: .semibold)
     }
 
@@ -406,7 +406,7 @@ final class ChatProgressCard: UIView {
         button.accessibilityLabel = label.text
         button.accessibilityValue = [count.text, card.steps.first(where: { $0.status == "in_progress" })?.step]
             .compactMap { $0 }.joined(separator: ", ")
-        if complete, window != nil { HQAnnounce.say(String(localized: "Task complete")) }
+        if complete, window != nil { InkBotAnnounce.say(String(localized: "Task complete")) }
         return true
     }
 }

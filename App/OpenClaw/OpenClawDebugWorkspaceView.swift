@@ -6,7 +6,7 @@
 
 // [openclaw-look] Both pages are laid out once from the look kit (`OpenClawLookKit.swift`), which draws them for the
 // Native look and for the OpenClaw Look. Debug & Logs is the web's one scrolling Debug page (Snapshots, Lanes, Manual
-// RPC, Models, Event Log, then HQ's Diagnostics, Stability and Commands) with the gateway log as its second tab. Live
+// RPC, Models, Event Log, then InkBot's Diagnostics, Stability and Commands) with the gateway log as its second tab. Live
 // Workspace has the terminal, the browser and the desktop on the page itself, under three tabs.
 
 import Observation
@@ -429,7 +429,7 @@ final class OpenClawDebugModel {
         running = true; errorMessage = nil; noticeMessage = nil; defer { running = false }
         do {
             let res = try await client.openClawNativeRequest("diagnostics.heapSnapshot", params: .object([
-                "reason": .string("hermes-hq-diagnostics"),
+                "reason": .string("inkbot-diagnostics"),
             ]), timeout: .seconds(45))
             let path = RosterText.trimmed(res["path"]) ?? "saved on gateway"
             let bytes = res["bytes"]?.int.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? ""
@@ -530,10 +530,10 @@ struct OpenClawDebugView: View {
                 Task {
                     // The Debug tab may have only just come forward: let it lay out before the jump.
                     try? await Task.sleep(for: .milliseconds(60))
-                    if HQMotion.reduced {
+                    if InkBotMotion.reduced {
                         proxy.scrollTo(target.rawValue, anchor: .top)
                     } else {
-                        withAnimation(.easeOut(duration: HQMotion.pane)) { proxy.scrollTo(target.rawValue, anchor: .top) }
+                        withAnimation(.easeOut(duration: InkBotMotion.pane)) { proxy.scrollTo(target.rawValue, anchor: .top) }
                     }
                 }
             }
@@ -694,7 +694,7 @@ struct OpenClawDebugView: View {
                 OCFieldGroup(String(localized: "Params (JSON)")) {
                     TextEditor(text: $model.rpcParamsText)
                         .font(OCLook.mono)
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                         .scrollContentBackground(.hidden)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
@@ -705,7 +705,7 @@ struct OpenClawDebugView: View {
                         .accessibilityLabel("Params (JSON)")
                 }
                 HStack(spacing: dp(10)) {
-                    Text("Call").font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel)
+                    Text("Call").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel)
                         .accessibilityHidden(true)
                     Spacer(minLength: 0)
                     Button(model.running ? String(localized: "Calling…") : String(localized: "Call")) {
@@ -717,7 +717,7 @@ struct OpenClawDebugView: View {
                 if !model.rpcOutput.isEmpty {
                     OCDivider()
                     HStack(spacing: dp(6)) {
-                        Text("Response").font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel)
+                        Text("Response").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel)
                         OCHint(String(localized: "· secrets hidden"))
                         Spacer(minLength: 0)
                         Button("Copy response") { UIPasteboard.general.string = model.rpcOutput }
@@ -851,7 +851,7 @@ struct OpenClawDebugView: View {
             .disabled(model.running)
 
             VStack(alignment: .leading, spacing: dp(8)) {
-                Text("System event").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                Text("System event").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                 HStack(spacing: dp(8)) {
                     TextField("Enqueue system-event text…", text: $model.systemEventText)
                         .ocField()
@@ -866,7 +866,7 @@ struct OpenClawDebugView: View {
 
             VStack(alignment: .leading, spacing: dp(8)) {
                 HStack(spacing: dp(10)) {
-                    Text("Wake").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                    Text("Wake").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                     Spacer(minLength: 0)
                     OCSeg(String(localized: "Wake mode"), options: [(title: String(localized: "Now"), value: "now"), (title: String(localized: "Next heartbeat"), value: "next-heartbeat")],
                           selection: $model.wakeMode)
@@ -903,9 +903,9 @@ struct OpenClawDebugView: View {
                         HStack(alignment: .top, spacing: dp(10)) {
                             OCChip(event.severity.lowercased(), tone: event.severity.lowercased() == "error" ? .bad : .warn)
                             VStack(alignment: .leading, spacing: dp(2)) {
-                                Text(event.type).font(OCLook.mono).foregroundStyle(Color.hqLabel)
+                                Text(event.type).font(OCLook.mono).foregroundStyle(Color.inkBotLabel)
                                 if !event.summary.isEmpty {
-                                    Text(event.summary).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                                    Text(event.summary).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -948,17 +948,17 @@ struct OpenClawDebugView: View {
                     ForEach(shown) { command in
                         HStack(alignment: .top, spacing: dp(10)) {
                             VStack(alignment: .leading, spacing: dp(2)) {
-                                Text(command.name).font(OCLook.mono.weight(.medium)).foregroundStyle(Color.hqLabel)
+                                Text(command.name).font(OCLook.mono.weight(.medium)).foregroundStyle(Color.inkBotLabel)
                                 if !command.description.isEmpty {
-                                    Text(command.description).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                                    Text(command.description).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 if let args = command.argsSummary {
-                                    Text("Args: \(args)").font(Font.hqSystem(.caption, design: .monospaced)).foregroundStyle(Color.hqLabel2)
+                                    Text("Args: \(args)").font(Font.inkBotSystem(.caption, design: .monospaced)).foregroundStyle(Color.inkBotLabel2)
                                 }
                                 if !command.aliases.isEmpty {
                                     Text("Also: \(command.aliases.joined(separator: ", "))")
-                                        .font(Font.hqSystem(.caption, design: .monospaced)).foregroundStyle(Color.hqLabel3)
+                                        .font(Font.inkBotSystem(.caption, design: .monospaced)).foregroundStyle(Color.inkBotLabel3)
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1024,13 +1024,13 @@ private struct OpenClawDebugJSONBlock: View {
         VStack(alignment: .leading, spacing: dp(8)) {
             if let title {
                 HStack(spacing: dp(8)) {
-                    Text(title).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                    Text(title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                     Spacer(minLength: 0)
                     if !text.isEmpty {
                         Button { UIPasteboard.general.string = text } label: {
                             Image(systemName: "square.on.square")
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .frame(minWidth: dp(30), minHeight: dp(30))
                                 .contentShape(Rectangle())
                         }
@@ -1063,7 +1063,7 @@ private struct OpenClawDebugJSONBlock: View {
                 // A small link under the box, lined up with its edge (a ghost button read as a section name).
                 Button { open.toggle() } label: {
                     Text(open ? "Show less" : "Show all \(lines.count) lines")
-                        .font(Font.hq(.caption))
+                        .font(Font.inkBot(.caption))
                         .foregroundStyle(OCColor.accentText)
                         .frame(minHeight: dp(DeviceWord.isMac ? 20 : 30), alignment: .leading)
                         .contentShape(Rectangle())
@@ -1075,7 +1075,7 @@ private struct OpenClawDebugJSONBlock: View {
 
     private func code(_ lines: ArraySlice<Substring>, limit: Int?) -> some View {
         Text(Self.colored(lines))
-            .font(Font.hqSystem(sizeClass == .regular ? .caption : .caption2, design: .monospaced))
+            .font(Font.inkBotSystem(sizeClass == .regular ? .caption : .caption2, design: .monospaced))
             .lineLimit(limit)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1093,8 +1093,8 @@ private struct OpenClawDebugJSONBlock: View {
             var value = line
             let start = line.firstIndex(where: { $0 != " " }) ?? line.endIndex
             if start < line.endIndex, line[start] == "\"", let colon = line.range(of: "\": ") {
-                out.append(piece(String(line[..<colon.lowerBound]) + "\"", Color.hqGreen))
-                out.append(piece(": ", Color.hqLabel2))
+                out.append(piece(String(line[..<colon.lowerBound]) + "\"", Color.inkBotGreen))
+                out.append(piece(": ", Color.inkBotLabel2))
                 value = line[colon.upperBound...]
             }
             let token = value.trimmingCharacters(in: CharacterSet(charactersIn: " ,"))
@@ -1105,7 +1105,7 @@ private struct OpenClawDebugJSONBlock: View {
             } else if Double(token) != nil {
                 ink = Color(uiColor: SyntaxPalette.constant)
             } else {
-                ink = Color.hqLabel
+                ink = Color.inkBotLabel
             }
             out.append(piece(String(value), ink))
         }
@@ -1162,16 +1162,16 @@ private struct OpenClawDebugLanesTable: View {
 
     private func head(_ text: String) -> some View {
         Text(OCLook.on ? text.uppercased() : text)
-            .font(Font.hq(.caption2, weight: .semibold))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption2, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel2)
             .lineLimit(1)
             .padding(.vertical, dp(8))
     }
 
     private func cell(_ text: String, tone: OCTone? = nil) -> some View {
         Text(text)
-            .font(Font.hqSystem(.caption, design: .monospaced))
-            .foregroundStyle(tone?.color ?? Color.hqLabel)
+            .font(Font.inkBotSystem(.caption, design: .monospaced))
+            .foregroundStyle(tone?.color ?? Color.inkBotLabel)
             .lineLimit(2)
             .padding(.vertical, dp(8))
     }
@@ -1189,20 +1189,20 @@ private struct OpenClawDebugEventRow: View {
                 VStack(alignment: .leading, spacing: dp(2)) {
                     HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                         Text(event.name)
-                            .font(Font.hqSystem(.footnote, design: .monospaced).weight(.semibold))
+                            .font(Font.inkBotSystem(.footnote, design: .monospaced).weight(.semibold))
                             .foregroundStyle(OCColor.accentText)
                             .lineLimit(1)
                         Spacer(minLength: 0)
                         if let time = event.time {
                             Text(time.formatted(date: .omitted, time: .standard))
-                                .font(Font.hqSystem(.caption2, design: .monospaced))
-                                .foregroundStyle(Color.hqLabel3)
+                                .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                                .foregroundStyle(Color.inkBotLabel3)
                         }
                     }
                     if !open {
                         Text(event.summary)
-                            .font(Font.hqSystem(.caption, design: .monospaced))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBotSystem(.caption, design: .monospaced))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                     }
@@ -1240,16 +1240,16 @@ private struct OpenClawDebugToolRow<Controls: View>: View {
     var body: some View {
         HStack(alignment: .center, spacing: dp(10)) {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
-                Text(help).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                Text(title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
+                Text(help).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 if let result, !result.isEmpty {
-                    Text(result).font(Font.hqSystem(.caption, design: .monospaced)).foregroundStyle(Color.hqLabel2)
+                    Text(result).font(Font.inkBotSystem(.caption, design: .monospaced)).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
                 if let warning {
-                    Text(warning).font(Font.hq(.caption)).foregroundStyle(Color.hqOrange)
+                    Text(warning).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotOrange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -1328,8 +1328,8 @@ struct OpenClawLogStreamView: View {
         OCCard(spacing: 10) {
             OCChipFlow {
                 Toggle("Auto-follow", isOn: Binding(get: { !logs.logTailPaused }, set: { logs.logTailPaused = !$0 }))
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .ocSwitch()
                     .fixedSize()
                 ShareLink(item: visible.map(\.raw).joined(separator: "\n")) {
@@ -1341,8 +1341,8 @@ struct OpenClawLogStreamView: View {
             }
             if !logs.logFile.isEmpty {
                 Text("File: \(logs.logFile)")
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1372,8 +1372,8 @@ struct OpenClawLogStreamView: View {
 
     @ViewBuilder private func row(_ entry: OpenClawLogSupport.LogEntry) -> some View {
         let message = Text(entry.message)
-            .font(Font.hqSystem(.caption, design: .monospaced))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBotSystem(.caption, design: .monospaced))
+            .foregroundStyle(Color.inkBotLabel)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1399,21 +1399,21 @@ struct OpenClawLogStreamView: View {
         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
             if let stamp = entry.timestamp {
                 Text(String(stamp.suffix(12)))
-                    .font(Font.hqSystem(.caption2, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBotSystem(.caption2, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .lineLimit(1)
             }
             OCChip(entry.level.rawValue, tone: tone(entry.level), mono: true)
             if let subsystem = entry.subsystem {
                 Text(subsystem)
-                    .font(Font.hqSystem(.caption2, design: .monospaced))
+                    .font(Font.inkBotSystem(.caption2, design: .monospaced))
                     .foregroundStyle(OCColor.accentText)
                     .lineLimit(1)
             }
         }
     }
 
-    /// The level's colour (HQ's own: grey trace and debug, the accent for info, amber warn, red error and fatal).
+    /// The level's colour (InkBot's own: grey trace and debug, the accent for info, amber warn, red error and fatal).
     private func tone(_ level: OpenClawLogSupport.Level) -> OCTone {
         switch level {
         case .trace, .debug: .neutral
@@ -2057,8 +2057,8 @@ private struct OpenClawLiveTerminalTab: View {
     private func stripButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(minWidth: dp(DeviceWord.isMac ? 30 : 44), minHeight: dp(DeviceWord.isMac ? 30 : 44))
                 .contentShape(Rectangle())
         }
@@ -2102,7 +2102,7 @@ private struct OpenClawLiveSessionsList: View {
                     ForEach(model.terminals) { row in sessionRow(row) }
                 }
             }
-            OCHint(String(localized: "Attaching to a session someone else has open detaches their view. HQ asks first."))
+            OCHint(String(localized: "Attaching to a session someone else has open detaches their view. InkBot asks first."))
         }
         .confirmationDialog(
             "Take over terminal \"\(takeover?.title ?? "")\"?",
@@ -2140,14 +2140,14 @@ private struct OpenClawLiveSessionsList: View {
             OCDot(row.attached && !current ? .warn : .ok)
             VStack(alignment: .leading, spacing: dp(2)) {
                 HStack(spacing: dp(6)) {
-                    Text(row.title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel).lineLimit(1)
+                    Text(row.title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                     if current { OCChip(String(localized: "current")) }
                     if row.agentOwned { OCChip(String(localized: "agent"), tone: .ok) }
                     if row.attached && !current { OCChip(String(localized: "attached"), tone: .warn) }
                 }
                 Text("\(row.agentId ?? row.shell) · \(row.cwd)")
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -2265,7 +2265,7 @@ private struct OpenClawLiveDesktopTab: View {
                 .disabled(model.busy)
                 .accessibilityLabel("Release desktop session")
         }
-        OCHint(String(localized: "Leaving Desktop or putting HQ in the background disconnects the session."))
+        OCHint(String(localized: "Leaving Desktop or putting InkBot in the background disconnects the session."))
             .frame(maxWidth: .infinity, alignment: .center)
             .multilineTextAlignment(.center)
     }
@@ -2280,7 +2280,7 @@ private struct OpenClawLiveDesktopTab: View {
                     machineMenu(bare: false)
                     Spacer(minLength: 0)
                     HStack(spacing: dp(8)) {
-                        Text("Control").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel).accessibilityHidden(true)
+                        Text("Control").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel).accessibilityHidden(true)
                         Toggle("Interactive control", isOn: $model.desktopControl)
                             .labelsHidden()
                             .ocSwitch()
@@ -2311,8 +2311,8 @@ private struct OpenClawLiveDesktopTab: View {
         picture
         HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
             Text(factsLine)
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -2387,8 +2387,8 @@ private struct OpenClawLiveDesktopTab: View {
             if model.desktopNeedsCredentials && !onWorker {
                 if model.desktopAuthHint == "ard-account" {
                     Text("Enter a macOS account allowed in System Settings → General → Sharing. Remote Management also requires Observe/Control permissions.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                     OCFieldGroup(String(localized: "macOS username")) {
                         TextField("macOS username", text: $model.desktopUsernameDraft)
@@ -2419,8 +2419,8 @@ private struct OpenClawLiveDesktopTab: View {
 
 // MARK: - OpenClaw desktop observer
 
-/// Gateway-authenticated RFB uses the same binary frames as HQ's native screen viewer. The gateway
-/// performs the login. HQ never reads the optional VNC secret or sends a new set of HTTP credentials.
+/// Gateway-authenticated RFB uses the same binary frames as InkBot's native screen viewer. The gateway
+/// performs the login. InkBot never reads the optional VNC secret or sends a new set of HTTP credentials.
 @MainActor @Observable
 final class OpenClawDesktopDisplay {
     @ObservationIgnored let stage = ScreenStageView(frame: .zero)

@@ -20,7 +20,7 @@ struct WindowsTailscaleView: View {
             VStack(alignment: .leading, spacing: dp(20)) {
                 GuideStepRow(number: 1, badge: badge) {
                     VStack(alignment: .leading, spacing: dp(10)) {
-                        GuideParagraph(copy.steps1[0], color: .hqLabel)
+                        GuideParagraph(copy.steps1[0], color: .inkBotLabel)
                             .accessibilityLabel("1. " + GuideText.spoken(copy.steps1[0]))
                         GuideTintedButton(title: copy.getTailscale, id: "onboarding.other-1.get-tailscale") {
                             links.open(OnboardingCopy.Links.tailscaleApp)
@@ -28,7 +28,7 @@ struct WindowsTailscaleView: View {
                     }
                 }
                 GuideStepRow(number: 2, badge: badge) {
-                    GuideParagraph(copy.steps1[1], color: .hqLabel)
+                    GuideParagraph(copy.steps1[1], color: .inkBotLabel)
                         .accessibilityLabel("2. " + GuideText.spoken(copy.steps1[1]))
                 }
             }
@@ -58,8 +58,8 @@ struct WindowsMessageView: View {
             }
             GuideParagraph(copy.after)
             Button(copy.myself) { go(.manual) }
-                .font(Font.hq(.body))
-                .foregroundStyle(Color.hqTint)
+                .font(Font.inkBot(.body))
+                .foregroundStyle(Color.inkBotTint)
                 .frame(maxWidth: .infinity, minHeight: dp(44))
                 .accessibilityIdentifier("onboarding.other-2.myself")
         } footer: {

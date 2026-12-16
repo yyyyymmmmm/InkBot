@@ -148,9 +148,9 @@ struct BotArtifactsSection: View {
                     Button(action: seeAll) {
                         HStack {
                             VStack(alignment: .leading, spacing: dp(2)) {
-                                Text("Artifacts").foregroundStyle(Color.hqLabel)
+                                Text("Artifacts").foregroundStyle(Color.inkBotLabel)
                                 Text("Pages, pictures, files and links from \(botName)’s chats")
-                                    .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             }
                             Spacer(minLength: 8)
                             SettingsChevron()
@@ -163,12 +163,12 @@ struct BotArtifactsSection: View {
                 if !model.pinned.isEmpty {
                     Section {
                         grid(model.pinned.map(\.record), names: model.pinNames, identifier: "bot-info.pin-tile")
-                    } header: { HQSectionLabel { Text("Pinned") } }
+                    } header: { InkBotSectionLabel { Text("Pinned") } }
                 }
                 if !model.visual.isEmpty {
                     Section {
                         grid(model.visual, identifier: "bot-info.artifact-tile")
-                    } header: { HQSectionLabel { Text("Pages & Pictures") } }
+                    } header: { InkBotSectionLabel { Text("Pages & Pictures") } }
                 }
                 if !model.others.isEmpty {
                     Section {
@@ -176,15 +176,15 @@ struct BotArtifactsSection: View {
                             Button { open(record) } label: { row(record) }
                                 .accessibilityIdentifier("bot-info.artifact-row")
                         }
-                    } header: { HQSectionLabel { Text("Files & Links") } }
+                    } header: { InkBotSectionLabel { Text("Files & Links") } }
                 }
                 Section {
                     if model.loaded {
                         Button(action: seeAll) {
                             HStack {
-                                Text("All Artifacts").foregroundStyle(Color.hqLabel)
+                                Text("All Artifacts").foregroundStyle(Color.inkBotLabel)
                                 Spacer(minLength: 8)
-                                Text("\(model.records.count)").foregroundStyle(Color.hqLabel2).monospacedDigit()
+                                Text("\(model.records.count)").foregroundStyle(Color.inkBotLabel2).monospacedDigit()
                                 SettingsChevron()
                             }
                         }
@@ -220,12 +220,12 @@ struct BotArtifactsSection: View {
     private func thumbnail(_ record: ArtifactRecord, name: String) -> some View {
         let picture = model.picture(record, dark: scheme == .dark, highContrast: contrast == .increased)
         let page = BotArtifactsModel.isPage(record)
-        let shape = RoundedRectangle(cornerRadius: HQShape.radius(10, .card), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: InkBotShape.radius(10, .card), style: .continuous)
         return VStack(alignment: .leading, spacing: dp(6)) {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
-                    Rectangle().fill(Color.hqFill3)
+                    Rectangle().fill(Color.inkBotFill3)
                         .overlay {
                             if let picture {
                                 if page {
@@ -235,22 +235,22 @@ struct BotArtifactsSection: View {
                                 }
                             } else {
                                 Image(systemName: ArtifactRowView.glyph(record))
-                                    .hqSymbolFont(20, weight: .light, cap: 30).foregroundStyle(Color.hqLabel3)
+                                    .inkBotSymbolFont(20, weight: .light, cap: 30).foregroundStyle(Color.inkBotLabel3)
                             }
                         }
                 }
                 .clipShape(shape)
-                .overlay { shape.strokeBorder(Color.hqStroke, lineWidth: HQShape.line(Theme.isDesktop ? 1 : 0.5)) }
+                .overlay { shape.strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.line(Theme.isDesktop ? 1 : 0.5)) }
                 .overlay(alignment: .bottomLeading) {
                     if page {
-                        Image(systemName: "safari").hqSymbolFont(DeviceWord.isMac ? MacGlyph.closeSize : 10, weight: .semibold, cap: DeviceWord.isMac ? 20 : 14).foregroundStyle(.white)
+                        Image(systemName: "safari").inkBotSymbolFont(DeviceWord.isMac ? MacGlyph.closeSize : 10, weight: .semibold, cap: DeviceWord.isMac ? 20 : 14).foregroundStyle(.white)
                             .padding(dp(4)).background(Circle().fill(Color.black.opacity(0.4))).padding(dp(6))
                     }
                 }
             // The name stops growing at the largest standard size (VoiceOver reads it whole).
             Text(name)
-                .font(typeSize.isAccessibilitySize ? Font(HQFont.style(.caption2, cap: 15) as CTFont) : Font.hq(.caption2))
-                .foregroundStyle(Color.hqLabel2)
+                .font(typeSize.isAccessibilitySize ? Font(InkBotFont.style(.caption2, cap: 15) as CTFont) : Font.inkBot(.caption2))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1).truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -260,14 +260,14 @@ struct BotArtifactsSection: View {
     private func row(_ record: ArtifactRecord) -> some View {
         HStack(spacing: dp(12)) {
             Image(systemName: ArtifactRowView.glyph(record))
-                .hqSymbolFont(15, cap: 22)
-                .foregroundStyle(Color.hqTint)
+                .inkBotSymbolFont(15, cap: 22)
+                .foregroundStyle(Color.inkBotTint)
                 .frame(width: dp(32), height: dp(32))
-                .background(RoundedRectangle(cornerRadius: HQShape.radius(8, .card), style: .continuous).fill(Color.hqFill3))
+                .background(RoundedRectangle(cornerRadius: InkBotShape.radius(8, .card), style: .continuous).fill(Color.inkBotFill3))
             VStack(alignment: .leading, spacing: 1) {
-                Text(record.label).foregroundStyle(Color.hqLabel).lineLimit(1).truncationMode(.middle)
+                Text(record.label).foregroundStyle(Color.inkBotLabel).lineLimit(1).truncationMode(.middle)
                 Text(ArtifactListWords.subtitle(sessionTitle: record.sessionTitle, timestamp: record.timestamp))
-                    .font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                    .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
             }
             Spacer(minLength: 0)
         }

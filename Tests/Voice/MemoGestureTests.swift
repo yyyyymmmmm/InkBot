@@ -2,7 +2,7 @@
 // ported line for line (times in milliseconds, as the web's).
 
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Memo gesture reducer (A-U1)")
 struct MemoGestureTests {

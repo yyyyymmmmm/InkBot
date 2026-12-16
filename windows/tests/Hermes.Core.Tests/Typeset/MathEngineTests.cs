@@ -7,7 +7,7 @@ namespace Hermes.Core.Tests.Typeset;
 
 // [WIN-MATH-ENGINE] Hermes.Math's MathEngine (CSharpMath in Latin Modern Math) against the Mac's SwiftMath. The Mac's
 // numbers are mac-swiftmath-metrics.json: tools/swiftmath-metrics run on macOS over Vendor/SwiftMath at 93f984bb1
-// (HQMathLine, size 19 = MathTypeset.BaseSize(17)), for every golden formula of MathTypesetTests in both styles.
+// (InkBotMathLine, size 19 = MathTypeset.BaseSize(17)), for every golden formula of MathTypesetTests in both styles.
 
 public class MathEngineTests
 {

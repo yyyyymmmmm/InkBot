@@ -5,12 +5,12 @@
 import SwiftUI
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct PopupCloseRegressionTests {
     @Test func cameraNavigatesInsideTheSameSheetAndCaptureDismissesIt() async throws {
-        UserDefaults.standard.set(true, forKey: "HQDebugInlineCameraPreview")
-        defer { UserDefaults.standard.removeObject(forKey: "HQDebugInlineCameraPreview") }
+        UserDefaults.standard.set(true, forKey: "InkBotDebugInlineCameraPreview")
+        defer { UserDefaults.standard.removeObject(forKey: "InkBotDebugInlineCameraPreview") }
         let presenter = UIViewController()
         // Animated navigation needs a scene-backed window; the older header-only checks use a legacy window.
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -180,7 +180,7 @@ import UIKit
                 let mine = page.resolvedColor(with: traits)
                 let name = "\(style == .dark ? "Dark" : "Light"), glass \(glass)"
                 if !glass {
-                    #expect(mine == HQPalette.sheetPage.resolvedColor(with: traits), "\(name): Commands' page")
+                    #expect(mine == InkBotPalette.sheetPage.resolvedColor(with: traits), "\(name): Commands' page")
                 } else {
                     // Owner 2026-11-19: "Lighter grey glass, like Commands" — clear in Dark too, no page-colour wash.
                     #expect(mine.cgColor.alpha == 0, "\(name): clear, as Commands' (was \(mine))")
@@ -198,7 +198,7 @@ import UIKit
                     t.userInterfaceStyle = style
                     t[GlassSheetTrait.self] = glass
                 }
-                #expect(ModelCardSheet.cardFill.resolvedColor(with: traits) == HQPalette.sheetCard.resolvedColor(with: traits),
+                #expect(ModelCardSheet.cardFill.resolvedColor(with: traits) == InkBotPalette.sheetCard.resolvedColor(with: traits),
                         "\(style == .dark ? "Dark" : "Light"), glass \(glass): the model sheet's cards are Commands'")
             }
         }

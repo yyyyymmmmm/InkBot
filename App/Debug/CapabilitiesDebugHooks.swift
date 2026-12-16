@@ -1,6 +1,6 @@
 // [capabilities] DEBUG-only hooks for the Capabilities and Connect Apps UI tests (compiled out of Release).
 //
-// - `-HQDebugResetConnectApps YES`  forget the Composio key and the Connect Apps caches before launch
+// - `-InkBotDebugResetConnectApps YES`  forget the Composio key and the Connect Apps caches before launch
 // - `HQN_CAP_AUTH=allow|deny|close` (environment) answer a connector or Connect Apps sign-in page with URLSession
 //                                   instead of the system sign-in sheet (which runs in another process and asks the
 //                                   person first). Everything after the page — the loopback relay, the gateway calls,
@@ -14,7 +14,7 @@ import UIKit
     static var auth: String? { ProcessInfo.processInfo.environment["HQN_CAP_AUTH"].flatMap { ["allow", "deny", "close"].contains($0) ? $0 : nil } }
 
     static func applyBeforeLaunch() {
-        if UserDefaults.standard.bool(forKey: "HQDebugResetConnectApps") {
+        if UserDefaults.standard.bool(forKey: "InkBotDebugResetConnectApps") {
             ComposioKeychain().clear()
             for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("connectapps.") || key.hasPrefix("capabilities.") {
                 UserDefaults.standard.removeObject(forKey: key)

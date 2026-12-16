@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private func preset(enabled: Bool? = true, refs: Int = 2, fanout: String? = "user_turn") -> JSONValue {
     var object: [String: JSONValue] = [

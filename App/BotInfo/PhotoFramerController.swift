@@ -273,8 +273,8 @@ final class PhotoFramerController: UIViewController, UIGestureRecognizerDelegate
         let atEnd = next.zoom <= low + 1e-9 || next.zoom >= high - 1e-9
         if atEnd, next.zoom != placement.zoom { Haptics.play(.selection) }
         placement = next
-        if animated, !HQMotion.reduced {
-            UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut]) { self.applyPlacement() }
+        if animated, !InkBotMotion.reduced {
+            UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut]) { self.applyPlacement() }
         } else {
             applyPlacement()
         }
@@ -341,7 +341,7 @@ final class PhotoFramerController: UIViewController, UIGestureRecognizerDelegate
                 let next = self.placement.panned(photo.size, dx: dx, dy: dy)
                 let moved = next != self.placement
                 self.set(next)
-                HQAnnounce.say(moved ? String(localized: "Moved") : String(localized: "At the edge"))
+                InkBotAnnounce.say(moved ? String(localized: "Moved") : String(localized: "At the edge"))
                 return true
             }
         }
@@ -470,7 +470,7 @@ private final class FramerWindowView: UIView {
         path.append(shape)
         dim.path = path.cgPath
         line.path = shape.cgPath
-        line.lineWidth = HQShape.pixel(traitCollection.displayScale)
+        line.lineWidth = InkBotShape.pixel(traitCollection.displayScale)
     }
 }
 

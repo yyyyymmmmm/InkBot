@@ -144,7 +144,7 @@ class ChatBaseCell: UITableViewCell {
         view.layer.cornerCurve = .continuous
         let edge = ChatPalette.promptEdge.resolvedColor(with: traitCollection)
         view.layer.borderColor = edge.cgColor
-        view.layer.borderWidth = edge.cgColor.alpha > 0 ? max(HQShape.pixel(traitCollection.displayScale), 1) : 0
+        view.layer.borderWidth = edge.cgColor.alpha > 0 ? max(InkBotShape.pixel(traitCollection.displayScale), 1) : 0
     }
 
     /// A press on a line with a pill: the pill takes the row's press shade, so the pressed shape is the pill's.
@@ -153,7 +153,7 @@ class ChatBaseCell: UITableViewCell {
         if on {
             backing.contentView.backgroundColor = ChatPalette.fill4
         } else {
-            UIView.animate(withDuration: HQMotion.fade) { backing.contentView.backgroundColor = .clear }   // motion-ok: colour only
+            UIView.animate(withDuration: InkBotMotion.fade) { backing.contentView.backgroundColor = .clear }   // motion-ok: colour only
         }
     }
 
@@ -251,7 +251,7 @@ class ChatBaseCell: UITableViewCell {
         bar.accessibilityLabel = String(localized: "Being read aloud")
         contentView.addSubview(bar)
         spokenBar = bar
-        guard !HQMotion.reduced else { return }
+        guard !InkBotMotion.reduced else { return }
         let pulse = CABasicAnimation(keyPath: "opacity")
         pulse.fromValue = 1
         pulse.toValue = 0.55
@@ -259,7 +259,7 @@ class ChatBaseCell: UITableViewCell {
         pulse.autoreverses = true
         pulse.repeatCount = .infinity
         pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        pulse.preferredFrameRateRange = HQMotion.pulseFrameRate
+        pulse.preferredFrameRateRange = InkBotMotion.pulseFrameRate
         bar.layer.add(pulse, forKey: "pulse")
     }
 
@@ -340,7 +340,7 @@ final class BubbleShapeView: UIView {
         NotificationCenter.default.addObserver(self, selector: #selector(accessibilityChanged), name: MacGlassShell.transparencyDidChange, object: nil)
         #endif
         // [glass-bubbles] Reduce Transparency turns the glass back into the solid fill.
-        NotificationCenter.default.addObserver(self, selector: #selector(accessibilityChanged), name: HQAccessibility.didChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(accessibilityChanged), name: InkBotAccessibility.didChange, object: nil)
         // [tinted-bubbles] A Chat Background picked, removed or dimmed, or its picture made: the tint follows.
         NotificationCenter.default.addObserver(self, selector: #selector(backdropChanged), name: Backdrop.didChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(backdropChanged), name: Backdrop.pictureReady, object: nil)
@@ -369,7 +369,7 @@ final class BubbleShapeView: UIView {
     private var wantsGlass: Bool { allowsGlass && GlassBubbles.applies && !plainReply }
 
     /// [plain-replies] A reply in the iOS look with Chat Bubbles › Reply Bubbles off: no bubble, as the Desktop Look's.
-    private var plainReply: Bool { !Theme.isDesktop && HQShape.plainReplies && fill == ChatPalette.botBubble }
+    private var plainReply: Bool { !Theme.isDesktop && InkBotShape.plainReplies && fill == ChatPalette.botBubble }
 
     /// [tinted-bubbles] Picked and possible, and the bubble stands in a chat (its background is found once it's in a
     /// window).
@@ -436,7 +436,7 @@ final class BubbleShapeView: UIView {
     private func applyTint() -> Bool {
         guard let soft = TintedBubbles.soft(for: traitCollection) else { return false }
         let mine = fill == ChatPalette.meBubble
-        let contrast = traitCollection.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let contrast = traitCollection.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         guard let image = TintedBubbles.image(soft, picture: Backdrop.chats.picture(for: traitCollection), bubble: fill, mine: mine,
                                               increaseContrast: contrast, traits: traitCollection) else { return false }
         shapeLayer.fillColor = UIColor.clear.cgColor
@@ -472,7 +472,7 @@ final class BubbleShapeView: UIView {
         view.isHidden = false
         placeCard()
         // The surface draws Soft Cards' own hairline; Increase Contrast adds the solid bubble's edge over it.
-        if traitCollection.accessibilityContrast == .high || HQAccessibility.overrides.contrast {
+        if traitCollection.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast {
             drawEdge(contrast: true, mine: false)
         } else {
             edge?.isHidden = true
@@ -502,14 +502,14 @@ final class BubbleShapeView: UIView {
         }()
         view.isHidden = false
         let mine = fill == ChatPalette.meBubble
-        let contrast = traitCollection.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let contrast = traitCollection.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let isDark = traitCollection.userInterfaceStyle == .dark
         let ownTint = ThemeTable.withSet(generation: traitCollection[ThemeGenerationTrait.self]) { $0.tokens(dark: isDark).ownLook?.replyGlassTint }
         // [bubble-ink] Your words keep 4.5:1 over whatever shows through: the chat's picture, or the page.
         let tint = GlassBubbles.tint(fill.resolvedColor(with: traitCollection), mine: mine, increaseContrast: contrast,
                                      replyTint: ownTint.map { CGFloat($0) },
                                      ink: (mine ? ChatPalette.meText : ChatPalette.label).resolvedColor(with: traitCollection),
-                                     page: HQPalette.page.resolvedColor(with: traitCollection), overPicture: Backdrop.chats.showsPicture)
+                                     page: InkBotPalette.page.resolvedColor(with: traitCollection), overPicture: Backdrop.chats.showsPicture)
         if tint != glassTint || view.effect == nil {
             glassTint = tint
             let effect = UIGlassEffect(style: .regular)
@@ -543,7 +543,7 @@ final class BubbleShapeView: UIView {
         line.isHidden = false
         line.frame = bounds
         line.path = shapeLayer.path
-        line.lineWidth = contrast ? HQShape.hairline : cardLine ? HQShape.line(1 / max(traitCollection.displayScale, 2)) : replyLineWidth   // [Mac AAA 2026-11-16] whole pixels on the Mac
+        line.lineWidth = contrast ? InkBotShape.hairline : cardLine ? InkBotShape.line(1 / max(traitCollection.displayScale, 2)) : replyLineWidth   // [Mac AAA 2026-11-16] whole pixels on the Mac
         line.strokeColor = colour.cgColor
     }
 
@@ -555,7 +555,7 @@ final class BubbleShapeView: UIView {
         return colour.cgColor.alpha > 0 ? colour : nil
     }
     /// Two device pixels: one (a code card's hairline) all but vanished against the glass's own rim.
-    private var replyLineWidth: CGFloat { 2 * HQShape.pixel(traitCollection.displayScale) }
+    private var replyLineWidth: CGFloat { 2 * InkBotShape.pixel(traitCollection.displayScale) }
 
     /// [tinted-bubbles] Whether the tint draws; the chat lines it up on every scroll step while it does.
     private func setTinted(_ on: Bool) {
@@ -637,7 +637,7 @@ final class BubbleShapeView: UIView {
         // and the full fill looked like the composer's field).
         if Theme.isDesktop {
             let mine = fill == ChatPalette.meBubble
-            let boxedReply = isReply && !mine && !HQShape.plainReplies
+            let boxedReply = isReply && !mine && !InkBotShape.plainReplies
             let plainReply = fill == ChatPalette.botBubble && !boxedReply
             let shown = fill.resolvedColor(with: traitCollection)
             shapeLayer.fillColor = plainReply ? UIColor.clear.cgColor
@@ -655,12 +655,11 @@ final class BubbleShapeView: UIView {
         }
         let isBot = fill == ChatPalette.botBubble
         let isUser = fill == ChatPalette.meBubble
-        let highContrast = traitCollection.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let highContrast = traitCollection.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let themeSet = ThemeTable.set(generation: traitCollection[ThemeGenerationTrait.self])
         #if targetEnvironment(macCatalyst)
         // [mac-inside-glass] [type-mac-light] On Mac default/glass canvases, bot replies take a whisper-light fill with
         // no heavy box outline (Increase Contrast falls through below to keep its accessibility edge).
-        // [portal] Not in Portal, under Nous or Hermes Portal alike: a boxed reply there is its `botBubble` token.
         let macDefaultBot = isBot && !highContrast && !themeSet.state.highContrast && (
             (traitCollection[MacGlassCanvasTrait.self] && MacGlassShell.clearCanvas(traitCollection))
             || themeSet.usesDefaultNeutrals
@@ -669,14 +668,13 @@ final class BubbleShapeView: UIView {
             shapeLayer.fillColor = MacGlassShell.replyFrostColor.resolvedColor(with: traitCollection).cgColor
             let edge = MacGlassShell.replyFrostEdge.resolvedColor(with: traitCollection)
             let showEdge = edge.cgColor.alpha > 0.001
-            shapeLayer.lineWidth = showEdge ? HQShape.pixel(traitCollection.displayScale) : 0
+            shapeLayer.lineWidth = showEdge ? InkBotShape.pixel(traitCollection.displayScale) : 0
             shapeLayer.strokeColor = showEdge ? edge.cgColor : nil
             return
         }
         #else
         // [type-mac-light] On iOS/iPad default skins at normal contrast, bot replies use the same whisper-light
         // borderless fill as Mac (Increase Contrast falls through below to keep its accessibility edge).
-        // [portal] Not in Portal: a boxed reply there is its `botBubble` token.
         if isBot && !highContrast && !themeSet.state.highContrast && themeSet.usesDefaultNeutrals {
             shapeLayer.fillColor = ChatPalette.whisperBotBubble.resolvedColor(with: traitCollection).cgColor
             shapeLayer.lineWidth = 0
@@ -685,9 +683,9 @@ final class BubbleShapeView: UIView {
         }
         #endif
         shapeLayer.fillColor = fill.resolvedColor(with: traitCollection).cgColor
-        if traitCollection.accessibilityContrast == .high || HQAccessibility.overrides.contrast {
+        if traitCollection.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast {
             // Increase Contrast: bubbles gain an edge (spec 06 §1.2).
-            shapeLayer.lineWidth = HQShape.hairline
+            shapeLayer.lineWidth = InkBotShape.hairline
             shapeLayer.strokeColor = (isUser
                 ? UIColor(white: 0, alpha: 0.32) : ChatPalette.label3).resolvedColor(with: traitCollection).cgColor
         } else if let line = replyLine {
@@ -701,11 +699,11 @@ final class BubbleShapeView: UIView {
             // untouched.
             let botEdge = MacGlassShell.replyFrostEdge.resolvedColor(with: traitCollection)
             let showStroke = isBot && botEdge.cgColor.alpha > 0.001
-            shapeLayer.lineWidth = showStroke ? HQShape.pixel(traitCollection.displayScale) : 0
+            shapeLayer.lineWidth = showStroke ? InkBotShape.pixel(traitCollection.displayScale) : 0
             shapeLayer.strokeColor = showStroke ? botEdge.cgColor : nil
             #else
             let dark = traitCollection.userInterfaceStyle == .dark
-            shapeLayer.lineWidth = HQShape.pixel(traitCollection.displayScale)
+            shapeLayer.lineWidth = InkBotShape.pixel(traitCollection.displayScale)
             let botEdge = ChatPalette.strokeTertiary.resolvedColor(with: traitCollection)
             shapeLayer.strokeColor = (isUser
                 ? UIColor(white: 1, alpha: dark ? 0.11 : 0.15)
@@ -952,7 +950,7 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
                 .font: style.timeBold, .foregroundColor: b.mine ? ChatPalette.meTime : ChatPalette.tintText,
             ]
             // [a11y] Button Shapes: a text-only button is underlined, as the system does for its own plain buttons.
-            if HQAccessibility.buttonShapes { showMoreLook[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+            if InkBotAccessibility.buttonShapes { showMoreLook[.underlineStyle] = NSUnderlineStyle.single.rawValue }
             showMoreLabel.attributedText = NSAttributedString(string: String(localized: "Show More"), attributes: showMoreLook)
             let lineH = style.timeLineHeight
             showMoreLabel.frame = CGRect(x: dp(10), y: frame.height - ChatMetrics.timeBottom - lineH, width: max(0, frame.width - dp(20)), height: lineH)
@@ -980,7 +978,7 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         let isStreaming = spec.streaming
         let actionsBuilder: () -> [UIAccessibilityCustomAction] = { [weak self] in
             guard let self else { return [] }
-            let files = (isStreaming && !HQAccessibility.voiceOver) ? [] : self.fileActions(b)
+            let files = (isStreaming && !InkBotAccessibility.voiceOver) ? [] : self.fileActions(b)
             var actions: [UIAccessibilityCustomAction] = []
             if hasShowMore {
                 actions.append(UIAccessibilityCustomAction(name: String(localized: "Show More")) { [weak self] _ in self?.showMoreTapped(); return true })
@@ -1404,7 +1402,7 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         replyArmed = false
         guard slideLeft != 0 || replyIcon?.alpha ?? 0 > 0 else { return }
         let back = { self.setReplyOffset(0) }
-        if animated && !HQMotion.reduced {
+        if animated && !InkBotMotion.reduced {
             UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: 0,
                            options: [.allowUserInteraction, .beginFromCurrentState], animations: back) { _ in
                 self.setReplyArmedLook(false)
@@ -1467,8 +1465,8 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
                 replyArmed = armed
                 setReplyArmedLook(armed)
                 if armed { Haptics.play(.medium) }
-                if !HQMotion.reduced {
-                    UIView.animate(withDuration: HQMotion.pane, delay: 0, usingSpringWithDamping: 0.55, initialSpringVelocity: 0,
+                if !InkBotMotion.reduced {
+                    UIView.animate(withDuration: InkBotMotion.pane, delay: 0, usingSpringWithDamping: 0.55, initialSpringVelocity: 0,
                                    options: [.allowUserInteraction, .beginFromCurrentState]) { self.setReplyOffset(pull) }
                     break
                 }
@@ -1778,13 +1776,13 @@ extension ChatBubbleCell: UIPointerInteractionDelegate {
             layoutPeekTime()
         }
         let target: CGFloat = show ? 1 : 0
-        HQMotion.ease(HQMotion.micro, snap: false) {
+        InkBotMotion.ease(InkBotMotion.micro, snap: false) {
             self.peekTimeLabel.alpha = target
         }
     }
 
     func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
-        UIPointerStyle(shape: .verticalBeam(length: HQFont.preferred(.body).lineHeight), constrainedAxes: [])
+        UIPointerStyle(shape: .verticalBeam(length: InkBotFont.preferred(.body).lineHeight), constrainedAxes: [])
     }
 }
 #endif
@@ -1794,7 +1792,7 @@ extension ChatBubbleCell {
         guard peekTimeDirty, let clock = messageTime else { return }
         peekTimeDirty = false
         peekTimeLabel.attributedText = NSAttributedString(string: clock, attributes: [
-            .font: HQFont.digits(peekTimeFontSize, like: .caption2),
+            .font: InkBotFont.digits(peekTimeFontSize, like: .caption2),
             .foregroundColor: ChatPalette.label3,
         ])
     }
@@ -1838,7 +1836,7 @@ extension ChatBubbleCell {
             self.peekTimeLabel.alpha = self.peekTimeLabel.isHidden ? 0 : clamped
         }
         if animated {
-            HQMotion.ease(HQMotion.pane, snap: true, changes: apply)
+            InkBotMotion.ease(InkBotMotion.pane, snap: true, changes: apply)
         } else {
             apply()
         }
@@ -1854,7 +1852,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     var groupAnchor: UIView { rowButton }
     private let glyph = CAShapeLayer()
     /// A running tool's glyph: the desktop's `breathe` spinner in tertiary text (V:tool/fallback.tsx `statusGlyph`).
-    private let spinner = GlyphSpinner(style: .breathe, color: ChatPalette.label3, size: HQFont.symbolSize(13, like: .footnote, cap: 22))
+    private let spinner = GlyphSpinner(style: .breathe, color: ChatPalette.label3, size: InkBotFont.symbolSize(13, like: .footnote, cap: 22))
     private let chevron = CAShapeLayer()
     private let titleLabel = UILabel()
     private let metaLabel = UILabel()
@@ -1954,7 +1952,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
             row.accessibilityTraits = .button
             row.accessibilityIdentifier = id
             row.isHidden = true
-            PointerEffects.surface(row, radius: HQShape.radius(8, .control))
+            PointerEffects.surface(row, radius: InkBotShape.radius(8, .control))
             card.addSubview(row)
         }
         showLessRule.backgroundColor = ChatPalette.separator
@@ -2039,7 +2037,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         if DeviceWord.isMac, onPill, t.group == nil {
             let words = min(titleLabel.frame.width, ceil((t.title as NSString).size(withAttributes: [.font: style.tool]).width))
             // Reduce Motion's still dot (`setLive`) sits between the words and what follows them.
-            let dotRoom = t.live && HQMotion.reduced ? 7 + dp(8) : 0
+            let dotRoom = t.live && InkBotMotion.reduced ? 7 + dp(8) : 0
             var x = titleX + words + dotRoom + dp(8)
             titleLabel.frame.size.width = words
             if t.meta != nil {
@@ -2265,7 +2263,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
             sep.backgroundColor = ChatPalette.separator
             // The step still running: the row's `breathe` spinner at its trailing end (a fixed-width glyph, still
             // under Reduce Motion), in the place a failed step's "Failed" takes.
-            let working = GlyphSpinner(style: .breathe, color: ChatPalette.label3, size: HQFont.symbolSize(13, like: .footnote, cap: 22))
+            let working = GlyphSpinner(style: .breathe, color: ChatPalette.label3, size: InkBotFont.symbolSize(13, like: .footnote, cap: 22))
             working.isHidden = true
             working.isAccessibilityElement = false
             control.addSubview(title); control.addSubview(meta); control.addSubview(sep); control.addSubview(working)
@@ -2273,12 +2271,12 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
             control.addTarget(self, action: #selector(openStep(_:)), for: .touchUpInside)
             control.isAccessibilityElement = true
             control.accessibilityTraits = .button
-            PointerEffects.surface(control, radius: HQShape.radius(8, .control))
+            PointerEffects.surface(control, radius: InkBotShape.radius(8, .control))
             card.addSubview(control)
             stepViews.append((control, title, meta, sep, working))
         }
         firstStep = t.firstStep
-        let hairline = HQShape.pixel(traitCollection.displayScale)
+        let hairline = InkBotShape.pixel(traitCollection.displayScale)
         for (i, entry) in stepViews.enumerated() {
             let (control, title, meta, sep, working) = entry
             guard i < t.steps.count else { control.isHidden = true; working.isHidden = true; continue }
@@ -2356,7 +2354,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         Shimmer.set(on, on: titleLabel, contentToken: titleLabel.text?.hashValue ?? 0)
         // Reduce Motion: the spinner is a still ⠿ and the title doesn't shimmer, so a live row (a thought's above all)
         // looked finished. A still accent dot before the chevron (or the meta) says it is still going; nothing moves.
-        let still = on && HQMotion.reduced
+        let still = on && InkBotMotion.reduced
         liveDot.isHidden = !still
         if still {
             let d: CGFloat = 7
@@ -2391,7 +2389,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     }
     @objc private func pressUp() {
         if showsBacking { pressBacking(false) }
-        UIView.animate(withDuration: HQMotion.fade) { self.rowButton.backgroundColor = self.restingFill }   // motion-ok: colour only
+        UIView.animate(withDuration: InkBotMotion.fade) { self.rowButton.backgroundColor = self.restingFill }   // motion-ok: colour only
     }
 
     /// [mac] Stress test 2026-10-31: a step, a group line or a delivery is a button, but nothing under the pointer said
@@ -2583,7 +2581,7 @@ final class ChatLineCell: ChatBaseCell {
 
     // [Mac AAA 2026-11-16] On the Mac the press is the hover's deeper fill (`PointerEffects.dim`), not a fade.
     @objc private func pressed() { text.alpha = PointerEffects.dim(true, to: 0.5) }
-    @objc private func released() { UIView.animate(withDuration: HQMotion.quick) { self.text.alpha = 1 } }   // motion-ok: opacity only
+    @objc private func released() { UIView.animate(withDuration: InkBotMotion.quick) { self.text.alpha = 1 } }   // motion-ok: opacity only
 
     @objc private func retryTapped() {
         Haptics.play(.light)
@@ -2608,7 +2606,7 @@ final class RetryCapsule: UIControl {
         addSubview(plate)
         PointerEffects.surface(self, capsule: true, host: plate)
         border.fillColor = nil
-        border.lineWidth = HQShape.hairline
+        border.lineWidth = InkBotShape.hairline
         layer.addSublayer(border)
         glyph.contentMode = .scaleAspectFit
         glyph.isUserInteractionEnabled = false
@@ -2661,10 +2659,10 @@ final class ChatErrorCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     private let glyph = CAShapeLayer()
     private let title = TextDrawView()
     private let reason = TextDrawView()
-    private let closeButton = UIButton(type: .system).hqPad()
-    private let detailsButton = UIButton(type: .system).hqPad()
+    private let closeButton = UIButton(type: .system).inkBotPad()
+    private let detailsButton = UIButton(type: .system).inkBotPad()
     /// The primary recovery (spec 06 §5.6.1): a capsule of tint 16 % over the cell colour, tint text, a 14 pt glyph.
-    private let retryButton = UIButton(type: .system).hqPad()
+    private let retryButton = UIButton(type: .system).inkBotPad()
     private var copyText = ""
 
     /// Tint at 16 % over the error card's fill so the Retry capsule always stands out on the card.
@@ -2681,7 +2679,7 @@ final class ChatErrorCell: ChatBaseCell, UIContextMenuInteractionDelegate {
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        styleChatCard(card, radius: HQShape.radius(14, .surface))
+        styleChatCard(card, radius: InkBotShape.radius(14, .surface))
         contentView.addSubview(card)
         glyph.fillColor = nil
         glyph.lineWidth = 1.8
@@ -2731,7 +2729,7 @@ final class ChatErrorCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         card.addInteraction(UIContextMenuInteraction(delegate: self))
         card.isAccessibilityElement = false
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (cell: ChatErrorCell, _) in
-            cell.styleChatCard(cell.card, radius: HQShape.radius(14, .surface))
+            cell.styleChatCard(cell.card, radius: InkBotShape.radius(14, .surface))
             cell.glyph.strokeColor = ChatPalette.alertRed.resolvedColor(with: cell.traitCollection).cgColor
         }
     }
@@ -2742,7 +2740,7 @@ final class ChatErrorCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         super.configure(row, layout: layout)
         guard case .error(let e) = layout.content else { return }
         card.frame = e.cardFrame
-        styleChatCard(card, radius: HQShape.radius(14, .surface))
+        styleChatCard(card, radius: InkBotShape.radius(14, .surface))
         CATransaction.begin(); CATransaction.setDisableActions(true)
         glyph.frame = e.glyphFrame
         glyph.strokeColor = ChatPalette.alertRed.resolvedColor(with: traitCollection).cgColor
@@ -2935,7 +2933,7 @@ final class ChatWaitingCell: ChatBaseCell {
         }
         let notice = ChatStyleCache.shared.style(for: traitCollection.preferredContentSizeCategory).notice
         label.font = notice
-        timerLabel.font = HQFont.monoDigitFace(ofSize: notice.pointSize)
+        timerLabel.font = InkBotFont.monoDigitFace(ofSize: notice.pointSize)
         label.frame = w.textFrame.offsetBy(dx: inset, dy: 0)
         room = max(0, w.textFrame.width - (inset > 0 ? inset + Self.pillTrail : 0))
         waitLabel = spec.label
@@ -3017,12 +3015,12 @@ final class ChatWaitingCell: ChatBaseCell {
         let show = !time.isEmpty
         var widened = false
         if show != timerShown || force {
-            let fade = show && !timerShown && !force && !HQMotion.reduced
+            let fade = show && !timerShown && !force && !InkBotMotion.reduced
             timerShown = show
             if fade {
                 widened = true
                 // The pill widens as the timer fades in.
-                UIView.animate(withDuration: HQMotion.move) {                                // HQMotion.reduced checked above
+                UIView.animate(withDuration: InkBotMotion.move) {                                // InkBotMotion.reduced checked above
                     self.timerLabel.alpha = 1
                     self.placePill(force: false)
                 }
@@ -3078,14 +3076,14 @@ final class ChatWaitingCell: ChatBaseCell {
 
     /// The dots brighten in turn on one shared clock, so a re-used cell doesn't restart the wave.
     private func animate() {
-        guard !HQMotion.reduced, AppVisibility.shared.isVisible else {
+        guard !InkBotMotion.reduced, AppVisibility.shared.isVisible else {
             for dot in dots { dot.layer.removeAnimation(forKey: "typing"); dot.alpha = 0.6 }
             return
         }
         let period: CFTimeInterval = 1.2
         for (index, dot) in dots.enumerated() where dot.layer.animation(forKey: "typing") == nil {
             dot.alpha = 1
-            let wave = CAKeyframeAnimation(keyPath: "opacity")   // HQMotion.reduced checked above
+            let wave = CAKeyframeAnimation(keyPath: "opacity")   // InkBotMotion.reduced checked above
             wave.values = [0.3, 1, 0.3, 0.3]
             wave.keyTimes = [0, 0.25, 0.5, 1]
             wave.timingFunctions = [CAMediaTimingFunction(name: .easeInEaseOut), CAMediaTimingFunction(name: .easeInEaseOut),
@@ -3094,7 +3092,7 @@ final class ChatWaitingCell: ChatBaseCell {
             wave.repeatCount = .infinity
             wave.timeOffset = fmod(CACurrentMediaTime() - Double(index) * 0.2 + period, period)
             wave.isRemovedOnCompletion = false
-            wave.preferredFrameRateRange = HQMotion.pulseFrameRate
+            wave.preferredFrameRateRange = InkBotMotion.pulseFrameRate
             dot.layer.add(wave, forKey: "typing")
         }
     }
@@ -3108,12 +3106,12 @@ final class ChatWaitingCell: ChatBaseCell {
 /// Read Aloud · Regenerate · More (docs/spec/3x-talk.md §7.1).
 final class ChatActionsCell: ChatBaseCell {
     static let reuse = "actions"
-    private let readButton = UIButton(type: .custom).hqPad()
+    private let readButton = UIButton(type: .custom).inkBotPad()
     private let readSpinner = UIActivityIndicatorView(style: .medium)
     private var readState: ReadAloudCenter.Button?
-    private let copyButton = UIButton(type: .custom).hqPad()
-    private let regenerateButton = UIButton(type: .custom).hqPad()
-    private let moreButton = UIButton(type: .custom).hqPad()
+    private let copyButton = UIButton(type: .custom).inkBotPad()
+    private let regenerateButton = UIButton(type: .custom).inkBotPad()
+    private let moreButton = UIButton(type: .custom).inkBotPad()
     private var copyText = ""
     private var restore: DispatchWorkItem?
     /// [transcript] How long the turn took, at the trailing edge (docs/spec/3x-transcript.md §6.6).
@@ -3188,14 +3186,14 @@ final class ChatActionsCell: ChatBaseCell {
             readSpinner.stopAnimating()
             readButton.tintColor = ChatPalette.tint
             readButton.setImage(glyph("stop.circle"), for: .normal)   // the outline the hold menu uses, at the row's weight
-            guard !HQMotion.reduced else { break }
+            guard !InkBotMotion.reduced else { break }
             let pulse = CABasicAnimation(keyPath: "opacity")
             pulse.fromValue = 1
             pulse.toValue = 0.55
             pulse.duration = 0.7
             pulse.autoreverses = true
             pulse.repeatCount = .infinity
-            pulse.preferredFrameRateRange = HQMotion.pulseFrameRate
+            pulse.preferredFrameRateRange = InkBotMotion.pulseFrameRate
             readButton.layer.add(pulse, forKey: "pulse")
         }
     }
@@ -3205,7 +3203,7 @@ final class ChatActionsCell: ChatBaseCell {
     static func glyphPointSize(for category: UIContentSizeCategory) -> CGFloat {
         // [ui-sizing 2026-11-09] × UI Scale too (iPhone and iPad): at 150 % they stayed 17 pt under 25 pt words.
         let scaled = UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
-            * HQFont.glyphScale
+            * InkBotFont.glyphScale
         return min(dp(26), max(dp(17), scaled.rounded()))
     }
 
@@ -3247,7 +3245,7 @@ final class ChatActionsCell: ChatBaseCell {
         buttonsMidY = a.copyFrame.midY
         durationLabel.text = spec.duration
         durationLabel.accessibilityLabel = spec.durationSpoken
-        durationLabel.font = HQFont.face(ofSize: min(HQFont.preferred(.caption1, compatibleWith: traitCollection).pointSize, 20))
+        durationLabel.font = InkBotFont.face(ofSize: min(InkBotFont.preferred(.caption1, compatibleWith: traitCollection).pointSize, 20))
         placeDuration()
     }
 
@@ -3271,17 +3269,17 @@ final class ChatActionsCell: ChatBaseCell {
     }
 
     @objc private func pressed(_ sender: UIButton) { sender.backgroundColor = ChatPalette.fill3 }
-    @objc private func released(_ sender: UIButton) { UIView.animate(withDuration: HQMotion.quick) { sender.backgroundColor = .clear } }   // motion-ok: colour only
+    @objc private func released(_ sender: UIButton) { UIView.animate(withDuration: InkBotMotion.quick) { sender.backgroundColor = .clear } }   // motion-ok: colour only
 
     @objc private func copyTapped() {
         UIPasteboard.general.string = copyText
         Haptics.play(.success)
         ChatTapCopy.acknowledge(over: self, localCheck: true)
-        copyButton.hqBlurMorph { [weak self] in self?.setGlyph("checkmark") }
+        copyButton.inkBotBlurMorph { [weak self] in self?.setGlyph("checkmark") }
         copyButton.accessibilityLabel = String(localized: "Copied")
         restore?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            self?.copyButton.hqBlurMorph { [weak self] in self?.setGlyph("doc.on.doc") }
+            self?.copyButton.inkBotBlurMorph { [weak self] in self?.setGlyph("doc.on.doc") }
             self?.copyButton.accessibilityLabel = String(localized: "Copy")
         }
         restore = work
@@ -3299,10 +3297,10 @@ enum ChatTapCopy {
 
     /// During Undo, keep feedback beside the copied content wherever it has a visible Copy button.
     static func acknowledge(over view: UIView, localCheck: Bool) {
-        if localCheck, HQToast.recovery(in: view) != nil {
-            HQAnnounce.say(String(localized: "Copied"))
+        if localCheck, InkBotToast.recovery(in: view) != nil {
+            InkBotAnnounce.say(String(localized: "Copied"))
         } else {
-            HQToast.copied(over: view)
+            InkBotToast.copied(over: view)
         }
     }
 }
@@ -3368,7 +3366,7 @@ nonisolated enum GlassBubbles {
     /// styles. A second tint laid inside the glass, as the sidebar's panel has, drew them twice as strong.
     static var offered: Bool { true }
     /// Glass is on (and the look is the iOS one), and Reduce Transparency is off.
-    static var applies: Bool { offered && ThemeTable.glassBubbles && !HQAccessibility.reduceTransparency }
+    static var applies: Bool { offered && ThemeTable.glassBubbles && !InkBotAccessibility.reduceTransparency }
 
     /// `replyTint`: a skin's own share for replies (`SkinOwnLook.replyGlassTint`) instead of `replyTint`.
     /// [bubble-ink] `ink`: the words drawn on your message. Its colour is moved away from them (`ThemeMath.seeThrough`)

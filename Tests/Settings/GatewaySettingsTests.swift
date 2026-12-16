@@ -6,7 +6,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func schemaFixture() -> [String: ConfigFieldSchema] {
     ConfigFieldSchema.fields([
@@ -279,6 +279,27 @@ nonisolated private let defaults: JSONValue = [
         store.reset("approvals.mode")
         await waitFor { client.log.contains { $0.method == "PUT" } }
         #expect(client.log.first { $0.method == "PUT" }?.body == ["config": ["approvals": ["mode": "manual"]]])
+    }
+
+    /// A fresh gateway: no `agent.reasoning_effort` in the schema and none in the record. The editor's
+    /// field is synthesized from the local options with Medium checked (the row's word), not blank;
+    /// a key known nowhere stays nil for the editor's empty state.
+    @Test func aLocallyKnownEnumMissingFromSchemaAndRecordStillHasAField() async throws {
+        let client = PagesFakeClient { Self.answer($0) }
+        let store = makeStore(client)
+        await store.load()
+        let field = try #require(store.field("agent.reasoning_effort"))
+        #expect(field.value == "medium")
+        #expect(field.control == .choice(options: ConfigCopy.reasoningEfforts, free: false, searchable: false))
+        #expect(ConfigRenderer.summary(field) == "Medium")
+        let delegation = try #require(store.field("delegation.reasoning_effort"))
+        #expect(delegation.value == nil)
+        #expect(store.field("nope.not_a_key") == nil)
+        // Picking a synthesized option writes it like any other field.
+        store.set("agent.reasoning_effort", "high")
+        await waitFor { client.log.contains { $0.method == "PUT" } }
+        #expect(client.log.first { $0.method == "PUT" }?.body == ["config": ["agent": ["reasoning_effort": "high"]]])
+        #expect(store.field("agent.reasoning_effort")?.value == "high")
     }
 
     // [13-2] Import Settings / Reset to Defaults: the read after the write used to be skipped (the write's own save was

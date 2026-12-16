@@ -1,4 +1,4 @@
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Test func smoke() { #expect(true) }

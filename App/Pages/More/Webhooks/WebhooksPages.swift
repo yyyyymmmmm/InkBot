@@ -188,7 +188,7 @@ final class WebhooksModel {
         guard !route.url.isEmpty else { return }
         UIPasteboard.general.string = route.url
         PagesHaptics.success()
-        if let host = front ?? host { HQToast.copied(in: host) }
+        if let host = front ?? host { InkBotToast.copied(in: host) }
     }
 
     /// Delete asks first; `then` runs once the webhook is gone.
@@ -293,7 +293,7 @@ enum WebhooksPages {
         if let presentation = sheet.sheetPresentationController {
             presentation.detents = [.large()]
             presentation.prefersGrabberVisible = false
-            presentation.hqOpaqueGroupedPage()   // solid-ok: a long form at full height only
+            presentation.inkBotOpaqueGroupedPage()   // solid-ok: a long form at full height only
         }
         host.present(sheet, animated: true)
     }
@@ -317,7 +317,7 @@ struct WebhooksListView: View {
                                text: String(localized: "A webhook lets another service start a bot.")) {
                     if model.canCreate {
                         Button("New Webhook…") { WebhooksPages.newWebhook(model) }
-                            .hqEmptyActionButtonStyle(glass: true)   // [mac] Stress test 2026-10-28 #55 (round 6)
+                            .inkBotEmptyActionButtonStyle(glass: true)   // [mac] Stress test 2026-10-28 #55 (round 6)
                             .buttonBorderShape(.capsule)
                             .disabled(!model.online)
                             .accessibilityIdentifier("webhooks.empty.new")
@@ -336,23 +336,23 @@ struct WebhooksListView: View {
                 Section {
                     VStack(alignment: .leading, spacing: dp(6)) {
                         Label {
-                            Text("Webhook Receiver Is Off").font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                            Text("Webhook Receiver Is Off").font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                         } icon: {
-                            Image(systemName: "bolt.slash.fill").foregroundStyle(Color.hqOrange)
+                            Image(systemName: "bolt.slash.fill").foregroundStyle(Color.inkBotOrange)
                         }
                         Text("Turn it on to let other services send events to your bots.")
-                            .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                            .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.vertical, dp(6))
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("webhooks.receiver-off")
                     if !model.readOnly {
                         Button(model.enabling ? String(localized: "Turning On…") : String(localized: "Turn On Webhooks")) { model.turnOn() }
-                            .hqWeight(.semibold)
+                            .inkBotWeight(.semibold)
                             .disabled(!model.canWrite || model.enabling)
                             .accessibilityIdentifier("webhooks.turn-on")
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     if !model.online, !model.readOnly { Text(MorePages.offlineFooter) }
                 } }
             }
@@ -368,8 +368,8 @@ struct WebhooksListView: View {
                 // Under the restart notice: the page still says there is nothing here yet.
                 Section {
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text("No Webhooks Yet").foregroundStyle(Color.hqLabel)
-                        Text("A webhook lets another service start a bot.").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text("No Webhooks Yet").foregroundStyle(Color.inkBotLabel)
+                        Text("A webhook lets another service start a bot.").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.vertical, dp(6))
@@ -379,23 +379,23 @@ struct WebhooksListView: View {
             if !model.routes.isEmpty {
                 if rows.isEmpty {
                     Section {
-                        HQEmptyState.searchView(model.query, placement: .inline).frame(minHeight: dp(280)).listRowBackground(Color.clear)
+                        InkBotEmptyState.searchView(model.query, placement: .inline).frame(minHeight: dp(280)).listRowBackground(Color.clear)
                     }
                 } else {
                     Section {
                         ForEach(rows) { route in row(route) }
-                    } header: { HQSectionLabel {
+                    } header: { InkBotSectionLabel {
                         // The count beside the name in grey, as Jobs' section headers show theirs. One Text, so at the
                         // large sizes the count follows the word (UX study #167); the page's own word, not a second
                         // name for the same thing (#105).
-                        Text("Webhooks \(Text("\(model.routes.count)").monospacedDigit().foregroundStyle(Color.hqLabel2))")
-                    } } footer: { HQSectionFooter {
+                        Text("Webhooks \(Text("\(model.routes.count)").monospacedDigit().foregroundStyle(Color.inkBotLabel2))")
+                    } } footer: { InkBotSectionFooter {
                         Text(!model.online && !model.readOnly ? MorePages.offlineFooter
                              : String(localized: "Changes take effect right away once the receiver is running. A webhook that is off rejects incoming events."))
                     } }
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .settingsList()
         .refreshable { await model.refresh() }
@@ -411,12 +411,12 @@ struct WebhooksListView: View {
             Button { WebhooksPages.open(route, model: model) } label: {
                 HStack(alignment: large ? .top : .center, spacing: dp(8)) {
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(route.name).font(Font.hq(.body)).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
-                        Text(route.summary).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(large ? nil : 2)
+                        Text(route.name).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
+                        Text(route.summary).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(large ? nil : 2)
                             .multilineTextAlignment(.leading)
                             .accessibilityLabel(route.spokenSummary)
                         if !route.description.isEmpty {
-                            Text(route.description).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).lineLimit(large ? nil : 2)
+                            Text(route.description).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(large ? nil : 2)
                                 .multilineTextAlignment(.leading)
                         }
                     }
@@ -431,7 +431,7 @@ struct WebhooksListView: View {
             .accessibilityHint("Opens the webhook")
             .accessibilityIdentifier("webhooks.row.\(route.name)")
             if model.readOnly {
-                Text(route.enabled ? "On" : "Off").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text(route.enabled ? "On" : "Off").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             } else {
                 Toggle(route.name, isOn: Binding(get: { route.enabled }, set: { model.setEnabled(route.name, $0) }))
                     .labelsHidden()
@@ -478,13 +478,13 @@ struct WebhookDetailView: View {
                             .disabled(!model.canWrite || model.isBusy(route.name))
                             .accessibilityIdentifier("webhooks.detail.on")
                     }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text(!model.online && !model.readOnly ? MorePages.offlineFooter : "A webhook that is off rejects incoming events.")
                 } }
                 Section {
                     let url = Text(route.url.isEmpty ? "Not Known" : route.url)
-                        .font(Font.hqMono(.footnote))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBotMono(.footnote))
+                        .foregroundStyle(Color.inkBotLabel)
                         .textSelection(.enabled)
                         .padding(.vertical, dp(6))
                         .accessibilityIdentifier("webhooks.detail.url")
@@ -503,26 +503,26 @@ struct WebhookDetailView: View {
                             Button("Copy URL") { model.copyURL(route) }.accessibilityIdentifier("webhooks.detail.copy")
                         }
                     }
-                } header: { HQSectionLabel { Text("Webhook URL") } }
+                } header: { InkBotSectionLabel { Text("Webhook URL") } }
                 let details = facts(route)
                 Section {
                     ForEach(details, id: \.title) { fact in
                         InfoRow(fact.title, value: fact.value)
                             .padding(.vertical, DeviceWord.isMac ? 0 : dp(4))
-                            .hqMacFormRowHeight()
+                            .inkBotMacFormRowHeight()
                     }
                 }
-                .hqFormGroup(details.map { ($0.title, $0.value) })
+                .inkBotFormGroup(details.map { ($0.title, $0.value) })
                 if !route.description.isEmpty {
                     Section {
-                        Text(route.description).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true).padding(.vertical, dp(6))
-                    } header: { HQSectionLabel { Text("Description") } }
+                        Text(route.description).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true).padding(.vertical, dp(6))
+                    } header: { InkBotSectionLabel { Text("Description") } }
                 }
                 if !route.prompt.isEmpty {
                     Section {
-                        Text(route.prompt).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true).padding(.vertical, dp(6))
+                        Text(route.prompt).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true).padding(.vertical, dp(6))
                             .textSelection(.enabled)
-                    } header: { HQSectionLabel { Text("Prompt") } }
+                    } header: { InkBotSectionLabel { Text("Prompt") } }
                 }
                 if !model.readOnly {
                     Section {
@@ -533,11 +533,11 @@ struct WebhookDetailView: View {
                             }
                         }
                         .disabled(!model.canWrite || model.isBusy(route.name))
-                        .hqMacFormButton(destructive: true)   // [macpass-settings2] a red push button under the form, as Delete Bot
+                        .inkBotMacFormButton(destructive: true)   // [macpass-settings2] a red push button under the form, as Delete Bot
                         .accessibilityIdentifier("webhooks.detail.delete")
                     }
                 }
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsSpacing()
             .settingsList()
             .accessibilityIdentifier("webhooks.detail.list")
@@ -587,9 +587,9 @@ struct WebhookFormView: View {
             if let failure {
                 Section {
                     Label {
-                        Text(failure).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                        Text(failure).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.hqRed)
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.inkBotRed)
                     }
                     .padding(.vertical, dp(6))
                     .accessibilityElement(children: .combine)
@@ -603,31 +603,31 @@ struct WebhookFormView: View {
                     .autocorrectionDisabled()
                     .focused($nameFocused)
                     .accessibilityIdentifier("webhooks.new.name")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Name")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if !form.name.trimmingCharacters(in: .whitespaces).isEmpty, !form.nameIsValid {
                     Text("Use lowercase letters, numbers, hyphens and underscores, starting with a letter or number.")
-                        .foregroundStyle(Color.hqRed)
+                        .foregroundStyle(Color.inkBotRed)
                 }
             } }
             Section {
                 TextField("What this webhook does (optional)", text: $form.description, axis: .vertical)
                     .lineLimit(1...4)
                     .accessibilityIdentifier("webhooks.new.description")
-            } header: { HQSectionLabel { Text("Description") } }
+            } header: { InkBotSectionLabel { Text("Description") } }
             Section {
                 TextField("comma-separated, leave empty for all", text: $form.events)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("webhooks.new.events")
-            } header: { HQSectionLabel { Text("Events") } }
+            } header: { InkBotSectionLabel { Text("Events") } }
             Section {
                 TextField("comma-separated skill names (optional)", text: $form.skills)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("webhooks.new.skills")
-            } header: { HQSectionLabel { Text("Skills") } }
+            } header: { InkBotSectionLabel { Text("Skills") } }
             Section {
                 Picker("Deliver To", selection: $form.deliver) {
                     ForEach(WebhookDeliver.options, id: \.self) { Text(WebhookDeliver.label($0)).tag($0) }
@@ -642,7 +642,7 @@ struct WebhookFormView: View {
                 Toggle("Deliver Payload Only", isOn: $form.deliverOnly)
                     .disabled(!form.canDeliverOnly)
                     .accessibilityIdentifier("webhooks.new.deliver-only")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text(form.canDeliverOnly ? String(localized: "Payload only sends the event as it came, without a bot’s reply.")
                      : String(localized: "Payload only needs somewhere to deliver to other than Log Only."))
             } }
@@ -650,10 +650,10 @@ struct WebhookFormView: View {
                 TextField("Instructions for the agent when this webhook fires (optional)", text: $form.prompt, axis: .vertical)
                     .lineLimit(3...10)
                     .accessibilityIdentifier("webhooks.new.prompt")
-            } header: { HQSectionLabel { Text("Prompt") } }
+            } header: { InkBotSectionLabel { Text("Prompt") } }
         }
-        .hqMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
-        .hqGroupedPage()
+        .inkBotMacForm()   // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches
+        .inkBotGroupedPage()
         .scrollDismissesKeyboard(.interactively)
         .disabled(creating)
         .onChange(of: form.deliver) { _, _ in if !form.canDeliverOnly { form.deliverOnly = false } }
@@ -704,10 +704,10 @@ struct WebhookCreatedView: View {
         List { Group {
             Section {
                 Label {
-                    Text("Copy the secret now. It is only shown once.").foregroundStyle(Color.hqLabel)
+                    Text("Copy the secret now. It is only shown once.").foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
-                    Image(systemName: "key.fill").foregroundStyle(Color.hqOrange)
+                    Image(systemName: "key.fill").foregroundStyle(Color.inkBotOrange)
                 }
                 .padding(.vertical, dp(6))
                 .accessibilityElement(children: .combine)
@@ -716,16 +716,16 @@ struct WebhookCreatedView: View {
             if !created.url.isEmpty {
                 Section {
                     copyable(created.url, what: "url")
-                } header: { HQSectionLabel { Text("Webhook URL") } }
+                } header: { InkBotSectionLabel { Text("Webhook URL") } }
             }
             Section {
                 if created.secret.isEmpty {
-                    Text("Your gateway didn’t send a secret for this webhook.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(6))
+                    Text("Your gateway didn’t send a secret for this webhook.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(6))
                 } else {
                     copyable(created.secret, what: "secret")
                 }
-            } header: { HQSectionLabel { Text("Secret") } }
-        }.hqMacSettingsRowInsets() }
+            } header: { InkBotSectionLabel { Text("Secret") } }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .settingsList()
         .toolbar {
@@ -738,7 +738,7 @@ struct WebhookCreatedView: View {
     /// The value in monospaced type and its Copy: on the Mac a small push button at the value's trailing edge, in its
     /// row ([macpass-settings2]: a blue "Copy" link row under each value read as the iPhone's); a row of its own elsewhere.
     @ViewBuilder private func copyable(_ value: String, what: String) -> some View {
-        let text = Text(value).font(Font.hqMono(.footnote)).foregroundStyle(Color.hqLabel).textSelection(.enabled)
+        let text = Text(value).font(Font.inkBotMono(.footnote)).foregroundStyle(Color.inkBotLabel).textSelection(.enabled)
             .padding(.vertical, dp(6))
             .accessibilityIdentifier("webhooks.created.\(what)")
         let button = Button("Copy") { copy(value, what) }
@@ -758,6 +758,6 @@ struct WebhookCreatedView: View {
     private func copy(_ text: String, _ what: String) {
         UIPasteboard.general.string = text
         PagesHaptics.success()
-        HQToast.copied()   // [toast] the one "Copied"
+        InkBotToast.copied()   // [toast] the one "Copied"
     }
 }

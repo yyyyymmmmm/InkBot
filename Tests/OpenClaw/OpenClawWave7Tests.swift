@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("OpenClaw Wave 7 Domain 5 (Gateway Control, Systems, Worktrees, Portals, Live Workspace, Debug)")
 struct OpenClawWave7Tests {

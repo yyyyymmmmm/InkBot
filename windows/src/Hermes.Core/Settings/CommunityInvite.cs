@@ -9,10 +9,10 @@ public static class CommunityInvite
     public const string FeedbackUrl = GitHubUrl + "/issues";
     public const string FeedbackLabel = "Send Feedback";
     public const string AgentUrl = "https://github.com/NousResearch/hermes-agent";
-    public const string HQUrl = "https://github.com/mrcharlesiv/hermes-hq-app";
+    public const string InkBotUrl = "https://github.com/mrcharlesiv/hermes-hq-app";
     public const string TermsUrl = WebsiteUrl + "/terms";
 
-    /// Preference key recording that the dismissible invite card was closed (`HQCommunity.dismissedKey`).
+    /// Preference key recording that the dismissible invite card was closed (`InkBotCommunity.dismissedKey`).
     public const string DismissedKey = "hqn.more.discordInvite.closed";
 
     public const string WebsiteLabel = "Website";

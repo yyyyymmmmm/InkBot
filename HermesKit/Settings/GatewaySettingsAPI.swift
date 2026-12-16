@@ -658,10 +658,10 @@ nonisolated enum SettingsErrorText {
     /// Why a Settings list didn't load, in words (never the transport string).
     static func load(_ error: Error) -> String {
         if let failure = error as? GatewayFailure { return failure.localizedDescription }
-        if let rpc = error as? RPCError, rpc.isNotConnected { return String(localized: "HQ can’t reach your gateway right now. It tries again when the connection is back.") }
+        if let rpc = error as? RPCError, rpc.isNotConnected { return String(localized: "InkBot can’t reach your gateway right now. It tries again when the connection is back.") }
         let text = raw(error)
         if timeout(text) { return String(localized: "Your gateway didn’t answer in time. It may be busy; try again in a moment.") }
-        if network(text) { return String(localized: "HQ can’t reach your gateway right now. It tries again when the connection is back.") }
+        if network(text) { return String(localized: "InkBot can’t reach your gateway right now. It tries again when the connection is back.") }
         if (error as? HTTPError)?.status == 404 { return MoreWire.olderHermes }   // Mac UX stress test #10
         return text.count <= 180 && text.range(of: "[{}<>]", options: .regularExpression) == nil && !text.hasPrefix("HTTP ")
             ? text : String(localized: "Your gateway couldn’t send this list. Try again in a moment.")
@@ -672,7 +672,7 @@ nonisolated enum SettingsErrorText {
         if let failure = error as? GatewayFailure { return failure.localizedDescription }
         let text = raw(error)
         if timeout(text) { return String(localized: "Your gateway didn’t answer in time. Try again in a moment.") }
-        if network(text) || (error as? RPCError)?.isNotConnected == true { return String(localized: "HQ can’t reach your gateway right now. Try again when it’s back.") }
+        if network(text) || (error as? RPCError)?.isNotConnected == true { return String(localized: "InkBot can’t reach your gateway right now. Try again when it’s back.") }
         return text.count <= 180 && text.range(of: "[{}<>]", options: .regularExpression) == nil && !text.hasPrefix("HTTP ")
             ? text : String(localized: "Your gateway didn’t accept the change.")
     }

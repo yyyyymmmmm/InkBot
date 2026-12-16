@@ -6,13 +6,13 @@ final class ThemePickerTests: XCTestCase {
                                  reset: Bool = true, appearance: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-HQDemoLists", "-HQDemoStill", "YES", "-HQDebugThemeSide", side,
-            "-HQDebugDesktopLook", look ? "YES" : "NO", "-HQDebugUIScale", String(scale)
+            "-InkBotDemoLists", "-InkBotDemoStill", "YES", "-InkBotDebugThemeSide", side,
+            "-InkBotDebugDesktopLook", look ? "YES" : "NO", "-InkBotDebugUIScale", String(scale)
         ]
-        if reset { app.launchArguments += ["-HQDebugResetTheme", "YES"] }
+        if reset { app.launchArguments += ["-InkBotDebugResetTheme", "YES"] }
         app.launchArguments += appearance
-            ? ["-HQDebugOpenSettings", "YES", "-HQDebugOpenAppearance", "YES"]
-            : ["-HQDebugOpenTheme", "YES"]
+            ? ["-InkBotDebugOpenSettings", "YES", "-InkBotDebugOpenAppearance", "YES"]
+            : ["-InkBotDebugOpenTheme", "YES"]
         app.launch()
         return app
     }
@@ -43,7 +43,7 @@ final class ThemePickerTests: XCTestCase {
 
     @MainActor func testHazeFollowsAppearanceAfterRelaunchInTheHermesLook() {
         let app = open("hermes", appearance: true)
-        let row = app.hqAppearance(app.buttons["settings.theme-row"])
+        let row = app.inkBotAppearance(app.buttons["settings.theme-row"])
         XCTAssertTrue(row.isHittable)
         row.tap()
         let card = app.buttons["theme.skin.factory-dark"]
@@ -56,9 +56,9 @@ final class ThemePickerTests: XCTestCase {
         app.terminate()
 
         let again = open("hermes", look: true, reset: false, appearance: true)
-        let saved = again.hqAppearance(again.buttons["settings.theme-row"])
+        let saved = again.inkBotAppearance(again.buttons["settings.theme-row"])
         XCTAssertTrue(saved.label.contains("Haze") || saved.value as? String == "Haze")
-        let appearance = again.hqAppearance(again.buttons["settings.appearance"])
+        let appearance = again.inkBotAppearance(again.buttons["settings.appearance"])
         for mode in ["Dark", "Light", "System"] {
             appearance.tap()
             let option = again.buttons[mode].firstMatch
@@ -89,7 +89,7 @@ final class ThemePickerTests: XCTestCase {
         XCTAssertFalse(app.buttons["theme.backgroundLines"].exists)
         look.tap()
         XCTAssertTrue(look.wait(for: \.isSelected, toEqual: true, timeout: 5))
-        let lines = app.hqAppearance(app.buttons["theme.backgroundLines"])
+        let lines = app.inkBotAppearance(app.buttons["theme.backgroundLines"])
         let plain = app.buttons["theme.backgroundPlain"]
         XCTAssertTrue(lines.isHittable && plain.isHittable)
         XCTAssertTrue(lines.isSelected)
@@ -99,7 +99,7 @@ final class ThemePickerTests: XCTestCase {
         app.terminate()
 
         let again = open("openclaw", look: true, scale: 150, reset: false, appearance: true)
-        let saved = again.hqAppearance(again.buttons["theme.backgroundPlain"])
+        let saved = again.inkBotAppearance(again.buttons["theme.backgroundPlain"])
         XCTAssertTrue(saved.isSelected)
         let restore = again.buttons["theme.backgroundLines"]
         XCTAssertTrue(restore.isHittable)
@@ -118,7 +118,7 @@ final class ThemePickerTests: XCTestCase {
             let clean = XCUIApplication()
             clean.launchEnvironment["HQN_SIGNIN_URL"] = ""
             clean.launchEnvironment["HQN_SIGNIN_OPENCLAW_TOKEN"] = ""
-            clean.launchArguments = ["-HQDebugResetAccounts", "YES"]
+            clean.launchArguments = ["-InkBotDebugResetAccounts", "YES"]
             clean.launch()
             clean.terminate()
         }
@@ -128,8 +128,8 @@ final class ThemePickerTests: XCTestCase {
             app.launchEnvironment["HQN_SIGNIN_URL"] = url
             app.launchEnvironment["HQN_SIGNIN_OPENCLAW_TOKEN"] = "demo-token-123"
             app.launchArguments = [
-                "-HQDebugResetAccounts", "YES", "-HQDebugResetTheme", "YES", "-HQDebugThemeSide", "openclaw",
-                "-HQDebugDesktopLook", look, "-HQDebugOpenTheme", "YES", "-HQOpenClawThemeSyncEnabled", "NO",
+                "-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetTheme", "YES", "-InkBotDebugThemeSide", "openclaw",
+                "-InkBotDebugDesktopLook", look, "-InkBotDebugOpenTheme", "YES", "-InkBotOpenClawThemeSyncEnabled", "NO",
                 "-dispatch.notifications.asked", "YES"
             ]
             app.launch()

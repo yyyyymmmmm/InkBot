@@ -2,7 +2,7 @@
 
 # 1x — Settings, gateways, bot editing, Skills and Connectors
 
-Implementation spec for the "settings" stream of HQ Native's second milestone: the Settings screen, more than one
+Implementation spec for the "settings" stream of InkBot's second milestone: the Settings screen, more than one
 gateway (add, switch from the Bots/Sessions title, manage), bot organising and editing (pin, hide, sections, Edit Bot,
 Edit Head, New Bot), and the Skills and Connectors pages. It maps what the web app at release-build238 does, says
 exactly what goes over the wire, and decides what this round leaves out.
@@ -19,7 +19,7 @@ unless a line here is marked **DECISION** (each one says why).
 
 | Prefix | Path |
 | --- | --- |
-| `S/` | `/Users/me/Projects/hermes-hq-native-ref238/src/` (Hermes HQ phone code, build 238) |
+| `S/` | `/Users/me/Projects/hermes-hq-native-ref238/src/` (InkBot phone code, build 238) |
 | `B/` | `/Users/me/Projects/hermes-hq-native-ref238/build/` (gates: exact-string patches of the vendored renderer — what the phone actually runs) |
 | `V/` | `/Users/me/Projects/hermes-hq-native-ref238/vendor/hermes/apps/desktop/src/` (vendored Hermes desktop renderer) |
 | `HB/` | `V/plugins/hermes-bots/` |
@@ -94,7 +94,7 @@ One `BotMetaWriter` in `HermesKit/Store/` (owned by `BotStore`), so every action
 | `ui_meta` key | Owner | Conflict rule on the web | Native |
 | --- | --- | --- | --- |
 | `hermes-bots` | desktop Hermes's Bot Mode plugin (pin, hide, sections, title, …) | **No compare-and-swap.** The client sends its *whole merged* object; the gateway replaces the key (`HB/data.ts:350-372`; `AG/tui_gateway/methods_profiles.py:619-627`). Last writer wins. | Same. No `ui_meta_expected_revisions` for this key. |
-| `dispatch-head` | Hermes HQ heads | **Compare-and-swap** with `ui_meta_expected_revisions:{"dispatch-head":<revision read>}` (`S/ui-heads/sync.ts:69-98`) | Same (§7.5). |
+| `dispatch-head` | InkBot heads | **Compare-and-swap** with `ui_meta_expected_revisions:{"dispatch-head":<revision read>}` (`S/ui-heads/sync.ts:69-98`) | Same (§7.5). |
 
 ### 2.2 The `hermes-bots` write, step by step
 
@@ -249,7 +249,7 @@ Web: Settings › Gateway › Connection, with `GatewayAccounts` on top (**[gate
 (**DECISION**: the web says drafts are deleted, `B/fe-native-gates.ts:80`; the native app keeps no drafts, so the
 existing truthful copy stays), action "Sign Out". **Revised (UX study #120, #129, #269):** the title names the gateway
 as its row does ("Sign out of <title>?"); the message says, when others are saved, "<title> leaves this list and
-Hermes HQ switches to <next>.", then what this phone deletes ("Its drafts[, N unsent messages][ and N voice
+InkBot switches to <next>.", then what this phone deletes ("Its drafts[, N unsent messages][ and N voice
 recordings] on this iPhone are deleted."), then "Your bots and chats stay on <title>. You can sign in again any time."
 (`App/Settings/SignOutWords.swift`). Remove's message counts the same way. Then `AppModel.signOut()` (`NAT/App/AppModel.swift:119-128`); with
 other gateways saved the next most recent becomes current and opens (`SP01` §17).
@@ -420,7 +420,7 @@ with **Cancel** (leading). Cancel → nothing changes. Success → the account i
    (`MainTabController.installTabs(fresh: true)`): new Bots and Sessions screens (an open chat belonged to the old
    gateway; search and collapsed sections reset; both lists paint from the new gateway's caches) and anything else
    built for the old account in `installTabs` (the pages stream's `PagesTabs` holds the old client), then
-   `.hqGatewayDidSwitch`. A Settings sheet stays open and its Gateway page moves the checkmark. (Web lands on the page
+   `.inkBotGatewayDidSwitch`. A Settings sheet stays open and its Gateway page moves the checkmark. (Web lands on the page
    the switch was made from: chat → its list, `MEM/gateway-switcher.md` build 111; the web reloads the page.)
 5. Haptic `selection` (`S/gateway-accounts.tsx:96`). Failure → `notification.error`, footer "Couldn’t switch to
    <title>. Try again." on the Gateway page, or from the title menu an alert "Couldn’t Switch to <title>" with reason

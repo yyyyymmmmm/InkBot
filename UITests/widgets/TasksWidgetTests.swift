@@ -154,7 +154,7 @@ final class TasksWidgetTests: XCTestCase {
     }
 
     @MainActor func tasksApp(_ extra: [String] = []) -> XCUIApplication {
-        let app = launch(["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQDebugWidgetProbe", "YES"] + extra)
+        let app = launch(["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotDebugWidgetProbe", "YES"] + extra)
         closeAddOnSheet(app)
         return app
     }
@@ -223,7 +223,7 @@ final class TasksWidgetTests: XCTestCase {
 
     // MARK: Taps on the widget
 
-    static let taskPath = "/api/plugins/hermes-hq-push/tasks/"
+    static let taskPath = "/api/plugins/inkbot-bridge/tasks/"
 
     /// The Large Tasks widget's face (the icon's frame less its name under it), on the Home Screen's page on show.
     @MainActor func largeFace() throws -> CGRect {
@@ -382,7 +382,7 @@ final class TasksWidgetTests: XCTestCase {
         // Tasks off.
         try account.control("/__fixture/reset", [:])
         app.terminate()
-        let more = launch(["-HQPagesTab", "4", "-HQDebugWidgetProbe", "YES"])
+        let more = launch(["-InkBotPagesTab", "4", "-InkBotDebugWidgetProbe", "YES"])
         closeAddOnSheet(more)
         let settingsRow = more.cells["more-row-settings"]
         XCTAssertTrue(settingsRow.waitForExistence(timeout: 20))
@@ -404,7 +404,7 @@ final class TasksWidgetTests: XCTestCase {
     /// Signed out: the widgets say Open InkBot (then signed in again by the next launch's credentials).
     @MainActor func testTasksWidgetSignedOut() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugWidgetProbe", "YES"]
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugWidgetProbe", "YES"]
         app.launch()
         XCTAssertTrue(waitUntil(30) { probe(app)["tasks"] == "signedOut" }, "signed out: \(probe(app))")
         sleep(3)
@@ -418,7 +418,7 @@ final class TasksWidgetTests: XCTestCase {
     /// coming forward (the debug hook runs the background refresh 3 s after the app leaves).
     @MainActor func testTasksWidgetBackgroundRefresh() throws {
         try tasksFixture()
-        let (app, _) = try tasksHome(["-HQDebugWidgetRefreshInBackground", "YES"])
+        let (app, _) = try tasksHome(["-InkBotDebugWidgetRefreshInBackground", "YES"])
         app.activate()
         _ = waitForTasks(app)
         try account.control("/__fixture/tasks-mode", ["lists": true, "empty": true])

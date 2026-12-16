@@ -8,8 +8,8 @@ import XCTest
 
 extension DesktopLookEndToEndTests {
     @MainActor func testL16_LookOnAndOffOverAPictureWithSoftCards() throws {
-        let app = launchSignedIn(["-HQDebugDesktopLook", "NO", "-HQDebugAppBackground", "aurora",
-                                  "-HQDebugAppBackgroundCards", "YES"])
+        let app = launchSignedIn(["-InkBotDebugDesktopLook", "NO", "-InkBotDebugAppBackground", "aurora",
+                                  "-InkBotDebugAppBackgroundCards", "YES"])
         openSettings(app)
         showLook(app)   // [appearance-groups] a row of Appearance
         let look = app.switches["theme.desktopLook"]

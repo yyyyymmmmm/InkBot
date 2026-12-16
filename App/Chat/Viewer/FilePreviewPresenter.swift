@@ -650,7 +650,7 @@ extension MediaLoader {
 // OneDay FileOpenView transferLanding, with InkBot's file handlers and accessibility IDs.
 private enum FileColors {
     static func pair(_ day: Int, _ night: Int) -> Color {
-        Color(uiColor: UIColor { traits in
+        Color(uiColor: UIColor { @Sendable traits in
             let rgb = traits.userInterfaceStyle == .dark ? night : day
             return UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
                            blue: CGFloat(rgb & 255) / 255, alpha: 1)
@@ -686,8 +686,8 @@ private struct FileLanding: View {
             if busy {
                 VStack(spacing: 16) {
                     ProgressView()
-                    Text(status + " " + name).font(Font.hq(.callout)).foregroundStyle(Color.hqLabel2)
-                    if let bytes { Text(ByteCountFormatStyle(style: .file).format(bytes)).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel3) }
+                    Text(status + " " + name).font(Font.inkBot(.callout)).foregroundStyle(Color.inkBotLabel2)
+                    if let bytes { Text(ByteCountFormatStyle(style: .file).format(bytes)).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel3) }
                     command(button)
                 }
                 .multilineTextAlignment(.center)
@@ -698,10 +698,10 @@ private struct FileLanding: View {
                         HStack(alignment: .top, spacing: 12) {
                             document
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: name).font(Font.hq(.title3).weight(.semibold)).lineLimit(3)
+                                Text(verbatim: name).font(Font.inkBot(.title3).weight(.semibold)).lineLimit(3)
                                 Text([(name as NSString).pathExtension.uppercased(), bytes.map { ByteCountFormatStyle(style: .file).format($0) }]
-                                    .compactMap { $0 }.joined(separator: " · ")).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
-                                Text(origin).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
+                                    .compactMap { $0 }.joined(separator: " · ")).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
+                                Text(origin).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                             }
                         }
                         VStack(alignment: .leading, spacing: 12) {
@@ -709,7 +709,7 @@ private struct FileLanding: View {
                                 if button == String(localized: "Try Again"), status != String(localized: "Cancelled") {
                                     Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
                                 }
-                                Text(status).font(Font.hq(.callout)).accessibilityIdentifier("file.status")
+                                Text(status).font(Font.inkBot(.callout)).accessibilityIdentifier("file.status")
                             }
                             command(button)
                         }
@@ -737,7 +737,7 @@ private struct FileLanding: View {
             DocShape(fold: 11.56).fill(FileColors.pair(base, base))
             DocFoldShape(fold: 11.56).fill(FileColors.pair(fold, fold))
             Text(sheet ? "X" : String(ext.prefix(4)))
-                .font(Font.hqSystem(size: sheet ? 14.45 : 8.91, weight: .bold, design: .rounded))
+                .font(Font.inkBotSystem(size: sheet ? 14.45 : 8.91, weight: .bold, design: .rounded))
                 .foregroundStyle(.white).padding(.top, 6)
         }
         .frame(width: 37.56, height: 48.16)
@@ -750,20 +750,20 @@ private struct FileLanding: View {
             VStack(spacing: 16) {
                 if busy { ProgressView() } else { TransferDocumentIcon() }
                 Text(verbatim: name)
-                    .font(Font.hq(.subheadline).weight(.medium))
+                    .font(Font.inkBot(.subheadline).weight(.medium))
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("file.transfer.name")
                 if let bytes {
                     Text(ByteCountFormatStyle(style: .file).format(bytes))
-                        .font(Font.hq(.footnote))
+                        .font(Font.inkBot(.footnote))
                         .foregroundStyle(FileColors.muted)
                         .accessibilityIdentifier("file.transfer.size")
                 }
                 VStack(spacing: 8) {
                     Text(status ?? String(localized: "Unable to preview"))
-                        .font(Font.hq(.subheadline))
+                        .font(Font.inkBot(.subheadline))
                         .foregroundStyle(FileColors.muted)
                         .accessibilityIdentifier("file.status")
                     if let button {
@@ -816,7 +816,7 @@ private struct FileLanding: View {
             self.output(primary)
         } label: {
             Text(title)
-                .font(Font.hq(.body))
+                .font(Font.inkBot(.body))
                 .foregroundStyle(primary ? FileColors.fileActionText : FileColors.link)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
@@ -842,7 +842,7 @@ private struct TransferDocumentIcon: View {
                 .shadow(color: FileColors.shadowBase.opacity(0.18), radius: 1.4, y: 1.2)
                 .clipShape(paper)
             Image(systemName: "questionmark")
-                .font(Font.hq(.caption).weight(.bold))
+                .font(Font.inkBot(.caption).weight(.bold))
                 .foregroundStyle(FileColors.secondaryText)
                 .dynamicTypeSize(...DynamicTypeSize.large)
                 .padding(.bottom, 6)

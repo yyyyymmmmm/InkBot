@@ -1,9 +1,9 @@
 #if DEBUG
 import Foundation
 
-// [shopping] `-HQDemoShopping`: a chat that holds, in order, replies with 1, 2, 5 and 12 product cards (one product
-// out of stock, one with a struck list price, one without a photo), then an order card. `-HQDemoOrderState
-// approved|cancelled|replaced` adds your answer, or a newer order, after it (waiting by default); `-HQDemoLinkApprove`
+// [shopping] `-InkBotDemoShopping`: a chat that holds, in order, replies with 1, 2, 5 and 12 product cards (one product
+// out of stock, one with a struck list price, one without a photo), then an order card. `-InkBotDemoOrderState
+// approved|cancelled|replaced` adds your answer, or a newer order, after it (waiting by default); `-InkBotDemoLinkApprove`
 // gives the order an `approve_url` (its Pay reads Approve in Link). Made-up stores and example.com links only.
 
 extension FakeChatSession {
@@ -69,10 +69,10 @@ extension FakeChatSession {
             "charges": .array([.object(["label": .string("Shipping"), "amount": .number(0)]), .object(["label": .string("Tax"), "amount": .number(10.4)])]),
             "total": .number(140.39), "currency": .string("USD"),
             "ship_to": .object(["name": .string("Wren Example"), "address": .string("1 Demo Street, Springfield 01234")]),
-            "pay_with": .string(ChatDemo.flag("-HQDemoShopPay") ? "Shop Pay · Visa ending 4242" : "Visa ending 4242"),
-            "arrives": .string("Fri, Nov 20"), "note": .string(ChatDemo.flag("-HQDemoShopPay") ? "Promo code SAVE25 applied (−$15.00)." : "Free returns for 30 days."),
+            "pay_with": .string(ChatDemo.flag("-InkBotDemoShopPay") ? "Shop Pay · Visa ending 4242" : "Visa ending 4242"),
+            "arrives": .string("Fri, Nov 20"), "note": .string(ChatDemo.flag("-InkBotDemoShopPay") ? "Promo code SAVE25 applied (−$15.00)." : "Free returns for 30 days."),
         ]
-        if ChatDemo.flag("-HQDemoLinkApprove") {   // the order's Pay is Approve in Link (approve_url)
+        if ChatDemo.flag("-InkBotDemoLinkApprove") {   // the order's Pay is Approve in Link (approve_url)
             order["pay_with"] = .string("Link · Visa ending 4242")
             order["approve_url"] = .string("https://app.link.com/activity/approve/demo-spend-request")
         }
@@ -102,7 +102,7 @@ extension FakeChatSession {
                                                                  .text("It's at the last step. Pay when you're ready.")],
                         timestamp: t.addingTimeInterval(300), rowId: 9210),
         ]
-        let state = ChatDemo.argument("-HQDemoOrderState") ?? "waiting"
+        let state = ChatDemo.argument("-InkBotDemoOrderState") ?? "waiting"
         if state == "approved" || state == "cancelled", let made = ShoppingCards.order(order) {
             let text = state == "approved" ? ShoppingCards.payMessage(made) : ShoppingCards.cancelMessage(made)
             out.append(ChatMessage(id: "shop-u6", role: .user, parts: [.text(text)], timestamp: t.addingTimeInterval(330), rowId: 9211))

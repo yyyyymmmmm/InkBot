@@ -30,7 +30,7 @@ git diff --check
 git diff --cached --check
 ```
 
-单元测试与界面测试分开执行。界面测试在 Xcode 中选择 `HermesHQNativeUI` 方案，在测试导航器中运行 `OnboardingLocalizationTests` 或 `InkBotNavigationTests` 的相关用例。构建失败时先检查 `build/last-test.log` 和 Xcode 版本。
+单元测试与界面测试分开执行。界面测试在 Xcode 中选择 `InkBotUI` 方案，在测试导航器中运行 `OnboardingLocalizationTests` 或 `InkBotNavigationTests` 的相关用例。构建失败时先检查 `build/last-test.log` 和 Xcode 版本。
 
 部分 `scripts/fixtures/` 脚本复用[仓库内的网关模拟服务](windows/ci/fixtures/README.md)。支持路径覆盖的脚本会读取 `HQN_FIXTURE_DIR` 或 `HQN_REF`。使用前检查目标脚本的路径解析和启动参数。可参考[断线与压缩场景](scripts/fixtures/lost-send-gateway-README.md)。
 

@@ -98,22 +98,22 @@ struct OpenClawMemoryOverviewCards: View {
 
     private var heroCard: some View {
         let hero = self.hero
-        let fill: Color = hero.tone == .accent ? OCColor.accent : (hero.tone == .neutral ? Color.hqLabel3 : hero.tone.color)
+        let fill: Color = hero.tone == .accent ? OCColor.accent : (hero.tone == .neutral ? Color.inkBotLabel3 : hero.tone.color)
         return HStack(alignment: .center, spacing: dp(14)) {
-            // White on the coloured disc in both looks (hqOnTint turned black on the coral in dark).
+            // White on the coloured disc in both looks (inkBotOnTint turned black on the coral in dark).
             Image(systemName: "book.closed")
-                .font(Font.hq(.title2))
+                .font(Font.inkBot(.title2))
                 .foregroundStyle(Color.white)
                 .frame(width: dp(56), height: dp(56))
                 .background(fill, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(hero.title)
-                    .font(Font.hq(.title3, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title3, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 Text(hero.line)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(model.loading ? String(localized: "Refreshing…") : String(localized: "Refresh status")) {
                     Task { await model.loadStatus() }
@@ -209,8 +209,8 @@ struct OpenClawMemoryOverviewCards: View {
             OCRows {
                 if orderedPhases.isEmpty {
                     Text("This memory engine does not report a dream schedule.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .ocMemoryRowRoom()
                 }
                 ForEach(orderedPhases) { phase in
@@ -221,7 +221,7 @@ struct OpenClawMemoryOverviewCards: View {
                         if let url = URL(string: Self.dreamingGuide) { openURL(url) }
                     }
                     .buttonStyle(.plain)
-                    .font(Font.hq(.subheadline))
+                    .font(Font.inkBot(.subheadline))
                     .foregroundStyle(OCColor.accentText)
                 })
             }
@@ -236,27 +236,27 @@ struct OpenClawMemoryOverviewCards: View {
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text("\(phase.title) phase")
                     .font(OCLook.rowTitle)
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                 Text(phaseDescription(phase.id))
                     .font(OCLook.rowNote)
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                 if scheduled, !schedule.isEmpty {
                     Text(schedule)
-                        .font(Font.hqSystem(.caption, design: .monospaced))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBotSystem(.caption, design: .monospaced))
+                        .foregroundStyle(Color.inkBotLabel2)
                 } else {
                     Text("Not scheduled")
                         .font(OCLook.rowNote)
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: dp(6)) {
                 OCDot(phase.enabled ? .ok : .neutral)
                 Text(phase.enabled ? String(localized: "Enabled") : "Off")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -330,8 +330,8 @@ struct OpenClawMemoryOverviewCards: View {
         HStack(spacing: dp(6)) {
             OCDot(tone)
             Text(text)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 .fixedSize()
         }

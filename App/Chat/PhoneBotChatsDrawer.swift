@@ -434,7 +434,7 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
                 if self?.overlay == nil { self?.refreshGrabberStatus() }
             }
         })
-        screenWatches.append(NotificationCenter.default.addObserver(forName: HQAccessibility.didChange, object: nil, queue: .main) { [weak self] _ in
+        screenWatches.append(NotificationCenter.default.addObserver(forName: InkBotAccessibility.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.grabber?.applyLook() }
         })
         refreshMode()
@@ -610,7 +610,7 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
                 // OpenClaw's own Side Chat sheet, as ⋯ › Side Chat opens it.
                 let key = live.readSessionId ?? live.storedSessionId ?? live.runtimeSessionId ?? ""
                 guard !key.isEmpty else { return }
-                NotificationCenter.default.post(name: .hqOpenClawOpenSideChat, object: live.client,
+                NotificationCenter.default.post(name: .inkBotOpenClawOpenSideChat, object: live.client,
                                                 userInfo: ["sessionKey": key, "title": live.title])
                 return
             }
@@ -791,7 +791,7 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
 
     private func startObserving() {
         guard watches.isEmpty else { return }
-        for name in [SessionStrip.listChanged, Theme.didChange, HQAccessibility.didChange] {
+        for name in [SessionStrip.listChanged, Theme.didChange, InkBotAccessibility.didChange] {
             watches.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     // ThreadStore already forwards session changes in the same turn, along with live thread updates.
@@ -834,9 +834,9 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
             if closing { teardownOverlay() } else { didSettleOpen() }
             return
         }
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             if closing {
-                UIView.animate(withDuration: HQMotion.fade, animations: {
+                UIView.animate(withDuration: InkBotMotion.fade, animations: {
                     overlay.alpha = 0
                 }, completion: { [weak self] _ in
                     self?.teardownOverlay()
@@ -850,7 +850,7 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
             if wasShowing { didSettleOpen(); return }
             overlay.alpha = 0
             // motion-ok: the Reduce Motion path itself, a cross-fade in place of the slide.
-            UIView.animate(withDuration: HQMotion.fade, animations: {
+            UIView.animate(withDuration: InkBotMotion.fade, animations: {
                 overlay.alpha = 1
             }, completion: { [weak self] _ in
                 self?.didSettleOpen()
@@ -864,7 +864,7 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
         let normalizedVelocity = min(14, max(0, directedVelocity / distance))
         let timing = UISpringTimingParameters(dampingRatio: 0.94,
                                               initialVelocity: CGVector(dx: normalizedVelocity, dy: 0))
-        // motion-ok: Reduce Motion took the cross-fade branch above (`HQMotion.reduced`); this is the full slide.
+        // motion-ok: Reduce Motion took the cross-fade branch above (`InkBotMotion.reduced`); this is the full slide.
         let anim = UIViewPropertyAnimator(duration: closing ? 0.24 : 0.34, timingParameters: timing)
         anim.isUserInteractionEnabled = true
         anim.addAnimations { [weak self] in
@@ -924,7 +924,7 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
                     guard let chat = vc as? ChatViewController, let live = chat.session as? LiveChatSession else { return false }
                     return live.account.id == account && live.isBotChat && SessionStripRules.sameBot(live.profile, botProfile)
                 }) {
-                    navigation.popToViewController(existing, animated: !HQMotion.reduced)
+                    navigation.popToViewController(existing, animated: !InkBotMotion.reduced)
                     AppModel.markPane(navigation)
                 } else {
                     SessionStrip.open(model, from: screen, app: app, isBotChat: botProfile != nil)
@@ -992,7 +992,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
     private let glass = UIVisualEffectView()
     private let veil = UIView()
     private let leadingEdgeLine = UIView()
-    /// Floats over the top of the list; mirrors HQ's chat bar (`[✕]` · centered glass pill · `[✎]`).
+    /// Floats over the top of the list; mirrors InkBot's chat bar (`[✕]` · centered glass pill · `[✎]`).
     private let header = UIView()
     private var headerTopConstraint: NSLayoutConstraint?
     private let closeButton = SheetCloseButton(.close, action: nil)
@@ -1131,7 +1131,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
         leadingEdgeLine.isUserInteractionEnabled = false
         panelView.addSubview(leadingEdgeLine)
 
-        // Header: mirrors HQ's chat bar — native Liquid Glass ✕ disc on the left, centered 44 pt glass pill with the
+        // Header: mirrors InkBot's chat bar — native Liquid Glass ✕ disc on the left, centered 44 pt glass pill with the
         // bot face + count in the middle, and a matching 44 pt Liquid Glass New Chat disc on the right.
         closeButton.accessibilityIdentifier = "bot-chats-drawer.close"
         closeButton.addAction(UIAction { [weak self] _ in self?.backOrClose() }, for: .primaryActionTriggered)
@@ -1146,13 +1146,13 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
 
         headView.translatesAutoresizingMaskIntoConstraints = false
         headView.isAccessibilityElement = false
-        titleLabel.font = HQFont.preferred(.subheadline).pagesWeight(.semibold)
+        titleLabel.font = InkBotFont.preferred(.subheadline).pagesWeight(.semibold)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.numberOfLines = 1
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.accessibilityTraits = .header
 
-        subtitleLabel.font = HQFont.preferred(.caption2)
+        subtitleLabel.font = InkBotFont.preferred(.caption2)
         subtitleLabel.adjustsFontForContentSizeCategory = true
         subtitleLabel.numberOfLines = 1
         subtitleLabel.lineBreakMode = .byTruncatingTail
@@ -1232,7 +1232,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             subtitleLabel.isAccessibilityElement = false
             let chevron = UIImageView(image: UIImage(systemName: "chevron.down", withConfiguration:
                 UIImage.SymbolConfiguration(textStyle: .caption2, scale: .small)))
-            chevron.tintColor = HQPalette.label2
+            chevron.tintColor = InkBotPalette.label2
             chevron.translatesAutoresizingMaskIntoConstraints = false
             titlePill.contentView.addSubview(chevron)
             scopeButton.translatesAutoresizingMaskIntoConstraints = false
@@ -1315,7 +1315,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
     }
 
     /// Glass unless Reduce Transparency asks for solid surfaces.
-    private var seeThrough: Bool { !HQAccessibility.reduceTransparency }
+    private var seeThrough: Bool { !InkBotAccessibility.reduceTransparency }
 
     func applyLook() {
         let dark = traitCollection.userInterfaceStyle == .dark
@@ -1324,16 +1324,16 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             glass.effect = UIBlurEffect(style: .systemThinMaterial)
             glass.isHidden = false
             panelView.backgroundColor = .clear
-            veil.backgroundColor = HQPalette.plainPage.withAlphaComponent(dark ? 0.34 : 0.42)
+            veil.backgroundColor = InkBotPalette.plainPage.withAlphaComponent(dark ? 0.34 : 0.42)
         } else {
             glass.effect = nil
             glass.isHidden = true
-            panelView.backgroundColor = HQPalette.plainPage
+            panelView.backgroundColor = InkBotPalette.plainPage
             veil.backgroundColor = .clear
         }
-        leadingEdgeLine.backgroundColor = HQPalette.separator
-        titleLabel.textColor = HQPalette.label
-        subtitleLabel.textColor = HQPalette.label2
+        leadingEdgeLine.backgroundColor = InkBotPalette.separator
+        titleLabel.textColor = InkBotPalette.label
+        subtitleLabel.textColor = InkBotPalette.label2
         closeButton.restyle()
 
         let glassHeader = !Theme.isDesktop && !Theme.solidChrome && seeThrough
@@ -1344,14 +1344,14 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             titlePill.layer.borderWidth = 0
         } else {
             titlePill.effect = nil
-            titlePill.backgroundColor = Theme.isDesktop ? .clear : HQPalette.barSurface
-            titlePill.layer.borderWidth = Theme.isDesktop ? 0 : HQShape.pixel(traitCollection.displayScale)
-            titlePill.layer.borderColor = HQPalette.stroke.resolvedColor(with: traitCollection).cgColor
+            titlePill.backgroundColor = Theme.isDesktop ? .clear : InkBotPalette.barSurface
+            titlePill.layer.borderWidth = Theme.isDesktop ? 0 : InkBotShape.pixel(traitCollection.displayScale)
+            titlePill.layer.borderColor = InkBotPalette.stroke.resolvedColor(with: traitCollection).cgColor
         }
 
-        var composeConfig: UIButton.Configuration = Theme.isDesktop ? .plain() : .hqGlass()
+        var composeConfig: UIButton.Configuration = Theme.isDesktop ? .plain() : .inkBotGlass()
         composeConfig.image = UIImage(systemName: "square.and.pencil", withConfiguration: SheetCloseDisc.symbol)
-        composeConfig.baseForegroundColor = HQPalette.tint
+        composeConfig.baseForegroundColor = InkBotPalette.tint
         composeConfig.cornerStyle = .capsule
         composeConfig.contentInsets = .zero
         if Theme.isDesktop { composeConfig.background.backgroundColor = .clear }
@@ -1474,7 +1474,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
         let hostX = isRTL ? logical.minX - reserve : logical.minX
         shadowHost.frame = CGRect(x: hostX, y: logical.minY, width: logical.width + reserve, height: logical.height)
         panelView.frame = shadowHost.bounds
-        let lineWidth = HQShape.pixel(traitCollection.displayScale)
+        let lineWidth = InkBotShape.pixel(traitCollection.displayScale)
         let lineX = isRTL ? (panelView.bounds.width - lineWidth) : 0
         leadingEdgeLine.frame = CGRect(x: lineX, y: 0, width: lineWidth, height: panelView.bounds.height)
         shadowHost.layer.shadowPath = UIBezierPath(rect: shadowHost.bounds).cgPath
@@ -1557,8 +1557,8 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             self.table.contentOffset.y = self.projectKey == nil ? self.botListOffset : -self.table.contentInset.top
             self.table.layoutIfNeeded()
         }
-        if HQMotion.reduced { change() }
-        else { UIView.transition(with: table, duration: HQMotion.fade, options: .transitionCrossDissolve, animations: change) }
+        if InkBotMotion.reduced { change() }
+        else { UIView.transition(with: table, duration: InkBotMotion.fade, options: .transitionCrossDissolve, animations: change) }
         UIAccessibility.post(notification: .screenChanged, argument: scopeButton)
     }
 
@@ -1691,9 +1691,9 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
         let container = UIView()
         let label = UILabel()
         label.text = title
-        label.font = HQFont.preferred(.footnote).pagesWeight(.semibold)
+        label.font = InkBotFont.preferred(.footnote).pagesWeight(.semibold)
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = HQPalette.label2
+        label.textColor = InkBotPalette.label2
         label.accessibilityTraits = .header
         label.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(label)
@@ -1715,9 +1715,9 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
         let container = UIView()
         let label = UILabel()
         label.text = emptyMessage
-        label.font = HQFont.preferred(.footnote)
+        label.font = InkBotFont.preferred(.footnote)
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = HQPalette.label2
+        label.textColor = InkBotPalette.label2
         label.numberOfLines = 0
         label.textAlignment = .center
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -1740,7 +1740,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
         let mark = ProjectLookMenuIcon.menuAppearance(for: look)
         if let image = mark.customImage { return image }
         return UIImage(systemName: mark.image ?? "folder", withConfiguration: UIImage.SymbolConfiguration(textStyle: .body))?
-            .withTintColor(mark.color ?? HQPalette.tint, renderingMode: .alwaysOriginal)
+            .withTintColor(mark.color ?? InkBotPalette.tint, renderingMode: .alwaysOriginal)
     }
 
     private func projectCell(_ project: BotChatProject, at indexPath: IndexPath) -> UITableViewCell {
@@ -1755,12 +1755,12 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
         if app?.sessionStore?.favoriteProjects.contains(project.entry.key) == true {
             content.text = (content.text ?? "") + "  ★"
         }
-        content.textProperties.font = HQFont.preferred(.body)
-        content.textProperties.color = HQPalette.label
+        content.textProperties.font = InkBotFont.preferred(.body)
+        content.textProperties.color = InkBotPalette.label
         content.textProperties.numberOfLines = 2
         content.secondaryText = project.summary
-        content.secondaryTextProperties.font = HQFont.preferred(.footnote)
-        content.secondaryTextProperties.color = HQPalette.label2
+        content.secondaryTextProperties.font = InkBotFont.preferred(.footnote)
+        content.secondaryTextProperties.color = InkBotPalette.label2
         cell.contentConfiguration = content
         cell.accessibilityIdentifier = "bot-chats-drawer.project.\(project.entry.key)"
         cell.accessibilityLabel = project.entry.label
@@ -1783,11 +1783,11 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             let time = ListTime.string(last?.timestamp ?? thread.startedAt)
             let preview = RosterPreview.cleanPreviewText(last?.plainText)
             var look = DrawerRowLook(title: thread.title ?? "Thread", detail: preview.isEmpty ? nil : preview,
-                                     detailColor: HQPalette.label2, time: time.isEmpty ? nil : time)
+                                     detailColor: InkBotPalette.label2, time: time.isEmpty ? nil : time)
             if let problem = thread.problem {
                 look.detail = problem
-                look.detailColor = HQPalette.orange
-                look.mark = .dot(HQPalette.orange)
+                look.detailColor = InkBotPalette.orange
+                look.mark = .dot(InkBotPalette.orange)
                 look.accessibilityValue = "Didn't Start"
             } else if thread.running {
                 look.detail = String(localized: "Working…")
@@ -1805,12 +1805,12 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             let isCurrent = onBotChat && SessionStripRules.sameBot(bot?.id ?? "", screen?.session.profile ?? "")
             let working = bot?.isWorking == true
             let unread = bot?.unread == true && !isCurrent
-            var look = DrawerRowLook(title: primary?.name ?? String(localized: "Bot Chat"), detail: nil, detailColor: HQPalette.label2)
+            var look = DrawerRowLook(title: primary?.name ?? String(localized: "Bot Chat"), detail: nil, detailColor: InkBotPalette.label2)
             look.current = isCurrent
             if let needs = bot?.needsInput {
                 look.detail = needs.statusText
-                look.detailColor = HQPalette.orange
-                look.mark = .dot(HQPalette.orange)
+                look.detailColor = InkBotPalette.orange
+                look.mark = .dot(InkBotPalette.orange)
                 look.accessibilityValue = needs.statusText
             } else if working {
                 look.detail = bot?.step ?? String(localized: "Working…")
@@ -1837,14 +1837,14 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             let preview = RosterPreview.cleanPreviewText(chat.preview)
             var look = DrawerRowLook(title: SessionRowView.title(chat),
                                      detail: preview.isEmpty ? nil : preview,
-                                     detailColor: HQPalette.label2,
+                                     detailColor: InkBotPalette.label2,
                                      time: time.isEmpty ? nil : time,
                                      pinned: chat.pinned || chat.projectPinned)
             look.current = isCurrent
             if needsInput {
                 look.detail = chat.inputDetail.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Needs Your Input")
-                look.detailColor = HQPalette.orange
-                look.mark = .dot(HQPalette.orange)
+                look.detailColor = InkBotPalette.orange
+                look.mark = .dot(InkBotPalette.orange)
                 look.accessibilityValue = String(localized: "Needs Your Input")
             } else if working {
                 look.detail = chat.step ?? String(localized: "Working…")
@@ -1859,7 +1859,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             if isCurrent { look.accessibilityValue = [look.accessibilityValue, "Current"].compactMap { $0 }.joined(separator: ", ") }
             if let pending = chat.pending, !needsInput {
                 look.detail = pending.prefix + " " + pending.text
-                look.detailColor = pending.failed ? HQPalette.red : HQPalette.label2
+                look.detailColor = pending.failed ? InkBotPalette.red : InkBotPalette.label2
             }
             if let snippet = chat.searchSnippet, !needsInput, !working, chat.pending == nil {
                 let text = SessionSearch.plain(snippet).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1919,7 +1919,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
         default: return nil
         }
         liftedCell = cell
-        cell.contentView.backgroundColor = HQPalette.page.withAlphaComponent(1)
+        cell.contentView.backgroundColor = InkBotPalette.page.withAlphaComponent(1)
         return UIContextMenuConfiguration(identifier: row.id as NSString, previewProvider: nil) { [weak self, weak actions, weak cell] _ in
             guard let self, let actions, let cell, self.app?.account?.id == self.accountID else { return nil }
             switch row {
@@ -2160,7 +2160,7 @@ private extension DrawerOverlayView {
                 headView.configure(raw: currentBot?.head, profile: profile, follows: false)
             } else {
                 projectIcon.image = UIImage(systemName: "person.2.fill")
-                projectIcon.tintColor = HQPalette.tint
+                projectIcon.tintColor = InkBotPalette.tint
             }
             subtitleLabel.text = BotChatsDrawerRules.subtitle(otherChatCount: activity.rows.count, projectCount: projectRows.count)
         }
@@ -2245,9 +2245,9 @@ private extension DrawerOverlayView {
             id = "retry"
         }
         label.imageProperties.reservedLayoutSize = CGSize(width: 24, height: 24)
-        label.imageProperties.tintColor = id == "global-needs" ? HQPalette.orange : HQPalette.tint
-        label.textProperties.font = HQFont.preferred(.subheadline).pagesWeight(.medium)
-        label.textProperties.color = HQPalette.label
+        label.imageProperties.tintColor = id == "global-needs" ? InkBotPalette.orange : InkBotPalette.tint
+        label.textProperties.font = InkBotFont.preferred(.subheadline).pagesWeight(.medium)
+        label.textProperties.color = InkBotPalette.label
         label.directionalLayoutMargins.leading = DrawerRowCell.contentInset
         cell.contentConfiguration = label
         cell.accessoryType = id == "archived" || id == "global-needs" ? .disclosureIndicator : .none
@@ -2293,7 +2293,7 @@ private final class DrawerRowCell: UITableViewCell {
         backgroundColor = .clear
         build()
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (cell: DrawerRowCell, _) in
-            cell.tileBadge.layer.borderColor = HQPalette.plainPage.resolvedColor(with: cell.traitCollection).cgColor
+            cell.tileBadge.layer.borderColor = InkBotPalette.plainPage.resolvedColor(with: cell.traitCollection).cgColor
             cell.paintPill(pressed: cell.isHighlighted)
         }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (cell: DrawerRowCell, _) in
@@ -2331,7 +2331,7 @@ private final class DrawerRowCell: UITableViewCell {
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        timeLabel.font = HQFont.preferred(.footnote)
+        timeLabel.font = InkBotFont.preferred(.footnote)
         timeLabel.adjustsFontForContentSizeCategory = true
         timeLabel.translatesAutoresizingMaskIntoConstraints = false
         timeLabel.setContentHuggingPriority(.required, for: .horizontal)
@@ -2342,7 +2342,7 @@ private final class DrawerRowCell: UITableViewCell {
         titleRow.spacing = 8
         titleRow.translatesAutoresizingMaskIntoConstraints = false
 
-        detailLabel.font = HQFont.preferred(.subheadline)
+        detailLabel.font = InkBotFont.preferred(.subheadline)
         detailLabel.adjustsFontForContentSizeCategory = true
         detailLabel.numberOfLines = 1
         detailLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -2434,13 +2434,13 @@ private final class DrawerRowCell: UITableViewCell {
     private func apply(_ look: DrawerRowLook) {
         isCurrentRow = look.current
         let weight: UIFont.Weight = look.current || look.emphasized ? .semibold : .regular
-        titleLabel.font = HQFont.preferred(.body).pagesWeight(weight)
+        titleLabel.font = InkBotFont.preferred(.body).pagesWeight(weight)
         titleLabel.text = look.title
-        titleLabel.textColor = HQPalette.label
+        titleLabel.textColor = InkBotPalette.label
 
-        let timeColor = look.emphasized ? HQPalette.tint : HQPalette.label2
+        let timeColor = look.emphasized ? InkBotPalette.tint : InkBotPalette.label2
         timeLabel.attributedText = Self.timeText(look.time, pinned: look.pinned, color: timeColor,
-                                                 font: HQFont.preferred(.footnote, compatibleWith: traitCollection))
+                                                 font: InkBotFont.preferred(.footnote, compatibleWith: traitCollection))
         timeLabel.isHidden = timeLabel.attributedText == nil
         dotCenter.constant = -titleLabel.font.capHeight / 2
         fitTitleRow()
@@ -2450,9 +2450,9 @@ private final class DrawerRowCell: UITableViewCell {
         detailLabel.isHidden = look.detail == nil
         detailTop.constant = look.detail == nil ? 0 : 2
 
-        tile.backgroundColor = HQPalette.tint.withAlphaComponent(look.current ? 0.18 : 0.12)
-        tileGlyph.tintColor = HQPalette.tint
-        tileBadge.layer.borderColor = HQPalette.plainPage.resolvedColor(with: traitCollection).cgColor
+        tile.backgroundColor = InkBotPalette.tint.withAlphaComponent(look.current ? 0.18 : 0.12)
+        tileGlyph.tintColor = InkBotPalette.tint
+        tileBadge.layer.borderColor = InkBotPalette.plainPage.resolvedColor(with: traitCollection).cgColor
 
         accessibilityValue = look.accessibilityValue
         accessibilityTraits = look.current ? [.button, .selected] : .button
@@ -2495,9 +2495,9 @@ private final class DrawerRowCell: UITableViewCell {
     private func paintPill(pressed: Bool) {
         let dark = traitCollection.userInterfaceStyle == .dark
         if isCurrentRow {
-            pill.backgroundColor = HQPalette.tint.withAlphaComponent(dark ? (pressed ? 0.30 : 0.22) : (pressed ? 0.16 : 0.10))
+            pill.backgroundColor = InkBotPalette.tint.withAlphaComponent(dark ? (pressed ? 0.30 : 0.22) : (pressed ? 0.16 : 0.10))
         } else {
-            pill.backgroundColor = pressed ? HQPalette.cellPressed : .clear
+            pill.backgroundColor = pressed ? InkBotPalette.cellPressed : .clear
         }
     }
 }
@@ -2624,7 +2624,7 @@ private final class DrawerEdgeGrabber: UIView {
         unreadBadgeGlass.translatesAutoresizingMaskIntoConstraints = false
         unreadBadge.addSubview(unreadBadgeGlass)
 
-        unreadLabel.font = HQFont.monoDigit(ofSize: 10, weight: .semibold)
+        unreadLabel.font = InkBotFont.monoDigit(ofSize: 10, weight: .semibold)
         unreadLabel.textAlignment = .center
         unreadLabel.isUserInteractionEnabled = false
         unreadLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -2686,7 +2686,7 @@ private final class DrawerEdgeGrabber: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     private var usesGlass: Bool {
-        !Theme.isDesktop && !Theme.solidChrome && !HQAccessibility.reduceTransparency
+        !Theme.isDesktop && !Theme.solidChrome && !InkBotAccessibility.reduceTransparency
     }
 
     func applyLook() {
@@ -2699,8 +2699,8 @@ private final class DrawerEdgeGrabber: UIView {
             if glass.effect != nil { glass.effect = nil }
             glass.isHidden = true
             solidBack.isHidden = false
-            solidBack.backgroundColor = HQPalette.barSurface.withAlphaComponent(dark ? 0.92 : 0.96)
-            solidBack.layer.borderColor = HQPalette.stroke.resolvedColor(with: traitCollection).cgColor
+            solidBack.backgroundColor = InkBotPalette.barSurface.withAlphaComponent(dark ? 0.92 : 0.96)
+            solidBack.layer.borderColor = InkBotPalette.stroke.resolvedColor(with: traitCollection).cgColor
         }
         applyChevronAndDotLook()
     }
@@ -2708,13 +2708,13 @@ private final class DrawerEdgeGrabber: UIView {
     private func applyChevronAndDotLook() {
         let dark = traitCollection.userInterfaceStyle == .dark
         chevron.tintColor = armed
-            ? HQPalette.tint
-            : HQPalette.label2.withAlphaComponent(dark ? 0.85 : 0.78)
+            ? InkBotPalette.tint
+            : InkBotPalette.label2.withAlphaComponent(dark ? 0.85 : 0.78)
         if let badgeText = BotChatsDrawerRules.grabberBadgeText(unreadCount: unreadCount) {
             unreadLabel.text = badgeText
             unreadLabel.textColor = status == .needsInput
-                ? HQPalette.orange
-                : HQPalette.label.withAlphaComponent(dark ? 0.92 : 0.80)
+                ? InkBotPalette.orange
+                : InkBotPalette.label.withAlphaComponent(dark ? 0.92 : 0.80)
             if usesGlass {
                 if !(unreadBadgeGlass.effect is UIBlurEffect) {
                     unreadBadgeGlass.effect = UIBlurEffect(style: .systemChromeMaterial)
@@ -2727,8 +2727,8 @@ private final class DrawerEdgeGrabber: UIView {
                     : UIColor.black.withAlphaComponent(0.10)).cgColor
             } else {
                 if unreadBadgeGlass.effect != nil { unreadBadgeGlass.effect = nil }
-                unreadBadgeGlass.contentView.backgroundColor = HQPalette.barSurface.withAlphaComponent(dark ? 0.92 : 1)
-                unreadBadgeGlass.layer.borderColor = HQPalette.stroke.resolvedColor(with: traitCollection).cgColor
+                unreadBadgeGlass.contentView.backgroundColor = InkBotPalette.barSurface.withAlphaComponent(dark ? 0.92 : 1)
+                unreadBadgeGlass.layer.borderColor = InkBotPalette.stroke.resolvedColor(with: traitCollection).cgColor
             }
             unreadBadge.layer.shadowOpacity = dark ? 0.24 : 0.10
             unreadBadge.isHidden = false
@@ -2741,7 +2741,7 @@ private final class DrawerEdgeGrabber: UIView {
                 statusDot.isHidden = true
             case .needsInput:
                 statusDot.isHidden = false
-                statusDot.backgroundColor = HQPalette.orange
+                statusDot.backgroundColor = InkBotPalette.orange
             case .working:
                 statusDot.isHidden = false
                 statusDot.backgroundColor = SessionStrip.workingColor
@@ -2780,7 +2780,7 @@ private final class DrawerEdgeGrabber: UIView {
     func setCardProgress(_ value: CGFloat) {
         let clamped = min(1, max(0, value * 4))
         alpha = max(0, 1 - clamped)
-        if !HQMotion.reduced {
+        if !InkBotMotion.reduced {
             let inward = BotChatsDrawerRules.inwardSign(isRTL: isRTL)
             tab.transform = value <= 0.001 ? .identity : CGAffineTransform(translationX: inward * 6 * clamped, y: 0)
         } else {
@@ -2797,7 +2797,7 @@ private final class DrawerEdgeGrabber: UIView {
         let clamped = max(0, fraction)
         let pulled = CGAffineTransform(translationX: inward * 12 * clamped, y: 0)
             .scaledBy(x: 1 + clamped * 0.14, y: 1 + clamped * 0.08)
-        guard clamped == 0, !HQMotion.reduced else {
+        guard clamped == 0, !InkBotMotion.reduced else {
             tab.transform = clamped == 0 ? .identity : pulled
             return
         }
@@ -2826,13 +2826,13 @@ private final class DrawerEdgeGrabber: UIView {
         isAccessibilityElement = isShowing
         let show = isShowing
         let outward = -BotChatsDrawerRules.inwardSign(isRTL: isRTL) * (Self.visibleDepth + 2)
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             tab.alpha = show ? 1 : 0
             tab.transform = .identity
             return
         }
         // motion-ok: Reduce Motion handled above.
-        UIView.animate(withDuration: show ? 0.3 : HQMotion.fade, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0) {
+        UIView.animate(withDuration: show ? 0.3 : InkBotMotion.fade, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0) {
             self.tab.alpha = show ? 1 : 0
             self.tab.transform = show ? .identity : CGAffineTransform(translationX: outward, y: 0)
         }
@@ -2840,7 +2840,7 @@ private final class DrawerEdgeGrabber: UIView {
 
     /// Slides the ear inward and back once, the first few times a bot's chat opens (once per launch at most).
     func nudgeIfNew() {
-        guard !HQMotion.reduced, !Self.nudgedThisLaunch else { return }
+        guard !InkBotMotion.reduced, !Self.nudgedThisLaunch else { return }
         let defaults = UserDefaults.standard
         let left = defaults.object(forKey: Self.nudgesKey) as? Int ?? 3
         guard left > 0 else { return }
@@ -2849,7 +2849,7 @@ private final class DrawerEdgeGrabber: UIView {
         let inward: CGFloat = BotChatsDrawerRules.inwardSign(isRTL: isRTL) * 6
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
             guard let self, self.window != nil, self.isShowing else { return }
-            // motion-ok: skipped above under Reduce Motion (`HQMotion.reduced`).
+            // motion-ok: skipped above under Reduce Motion (`InkBotMotion.reduced`).
             UIView.animate(withDuration: 0.32, delay: 0, usingSpringWithDamping: 0.65, initialSpringVelocity: 0.4) {
                 self.tab.transform = CGAffineTransform(translationX: inward, y: 0).scaledBy(x: 1.08, y: 1.04)
             } completion: { _ in

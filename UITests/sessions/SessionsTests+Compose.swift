@@ -27,7 +27,7 @@ extension SessionsTests {
     }
 
     @MainActor func testC2_ComposePickedWithAFingerOpensTheChatInDesktopLook() throws {
-        composeWithAFinger(launch(extra: ["-HQDebugDesktopLook", "YES"]), bot: "deploys")
+        composeWithAFinger(launch(extra: ["-InkBotDebugDesktopLook", "YES"]), bot: "deploys")
     }
 
     /// Compose under All: a bot's pill, then a project's row; the chat starts in that project's folder. The next time
@@ -278,8 +278,8 @@ extension SessionsTests {
     /// looks, with a few bots and with many, at its medium height and swiped up. HQN_SHOT_HOLD (seconds) holds each
     /// state so a masked `simctl io screenshot` can be taken; ThemeChromeSheetTests checks the radius itself.
     @MainActor func testC4_ComposeSheetClearsTheBottomEdge() throws {
-        for (look, extra, count) in [("plain", [String](), 3), ("desktop", ["-HQDebugDesktopLook", "YES"], 3),
-                                     ("plain-12", [], 12), ("desktop-12", ["-HQDebugDesktopLook", "YES"], 12)] {
+        for (look, extra, count) in [("plain", [String](), 3), ("desktop", ["-InkBotDebugDesktopLook", "YES"], 3),
+                                     ("plain-12", [], 12), ("desktop-12", ["-InkBotDebugDesktopLook", "YES"], 12)] {
             fixture("/__fixture/mode", ["bots": count])
             let app = launch(extra: extra)
             XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
@@ -364,7 +364,7 @@ extension SessionsTests {
 
     /// The same shortcut in the Desktop Look (screenshots; every look is checked, not just the iOS one).
     @MainActor func testC5b_NameChatInDesktopLook() throws {
-        let app = launch(extra: ["-HQDebugDesktopLook", "YES"])
+        let app = launch(extra: ["-InkBotDebugDesktopLook", "YES"])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         tapChip(app, "research")
         app.buttons["sessions.compose"].tap()

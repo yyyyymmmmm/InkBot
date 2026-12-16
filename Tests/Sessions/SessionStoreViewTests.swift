@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [sessions-m9] The Sessions store's side of Filter and Sort (docs/spec/3x-sessions.md §3, §5.6, §9.4, §11): choices
 /// kept per account, the deeper read while a filter is on, Mark All as Read, a row's status inputs, the reconnect probe.

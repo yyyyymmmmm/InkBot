@@ -13,8 +13,8 @@ final class OpenClawProgressTests: XCTestCase {
         app.launchEnvironment["HQN_SIGNIN_OPENCLAW_TOKEN"] = "demo-token-123"
         func launch(_ page: String) {
             app.launchArguments = [
-                "-HQDebugResetAccounts", "YES", "-HQDebugResetTheme", "YES", "-HQDebugThemeSide", "openclaw",
-                "-HQDebugDesktopLook", "NO", "-HQDebugAppearance", "light", "-HQDebugOpenClawPage", page,
+                "-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetTheme", "YES", "-InkBotDebugThemeSide", "openclaw",
+                "-InkBotDebugDesktopLook", "NO", "-InkBotDebugAppearance", "light", "-InkBotDebugOpenClawPage", page,
                 "-chat.progress.open", "YES", "-dispatch.notifications.asked", "YES"
             ]
             app.launch()

@@ -1,4 +1,4 @@
-// [Mac AAA 2026-11-16] DEBUG: `-HQDebugSheetsTour <stops>` (with `-HQDebugMacShots <name>`): the app's "something
+// [Mac AAA 2026-11-16] DEBUG: `-InkBotDebugSheetsTour <stops>` (with `-InkBotDebugMacShots <name>`): the app's "something
 // happened" sheets and alerts, one after another in one launch, each photographed as the window
 // (`<name>-t<nn>-<stop>.png`) and the sheet or alert on its own (`…-sheet.png`), then the app quits. Stops, comma
 // separated:
@@ -9,19 +9,19 @@
 //   confirm, failure     a destructive confirmation; a "Couldn't …" alert with Try Again
 //   addgateway           Add Gateway… at rest
 //   addgateway:<address>|<user>|<password>   …with the form filled and Sign In pressed (wrong password, unreachable)
-//   cloud:<demo>         Hermes Cloud… (`-HQDebugCloudShot` states)
+//   cloud:<demo>         Hermes Cloud… (`-InkBotDebugCloudShot` states)
 //   gateways             Settings › Gateways (Manage Gateways)
 //   hold:<seconds>       nothing opened: the window after that wait (a script outside changes the stand-in meanwhile)
-// `-HQDebugSheetsTourWait <s>`: how long each stop settles before its picture (default 2.5).
+// `-InkBotDebugSheetsTourWait <s>`: how long each stop settles before its picture (default 2.5).
 
 #if DEBUG && targetEnvironment(macCatalyst)
 import UIKit
 
 @MainActor enum SheetsTour {
     static func runIfAsked(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async -> Bool {
-        guard let asked = UserDefaults.standard.string(forKey: "HQDebugSheetsTour"), !asked.isEmpty else { return false }
-        let settle = UserDefaults.standard.object(forKey: "HQDebugSheetsTourWait") != nil
-            ? UserDefaults.standard.double(forKey: "HQDebugSheetsTourWait") : 2.5
+        guard let asked = UserDefaults.standard.string(forKey: "InkBotDebugSheetsTour"), !asked.isEmpty else { return false }
+        let settle = UserDefaults.standard.object(forKey: "InkBotDebugSheetsTourWait") != nil
+            ? UserDefaults.standard.double(forKey: "InkBotDebugSheetsTourWait") : 2.5
         var log = ""
         // Stops are split on commas outside a `|`-joined argument (an address has none).
         let stops = asked.split(separator: ",").map(String.init)

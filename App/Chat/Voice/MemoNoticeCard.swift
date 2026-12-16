@@ -18,9 +18,9 @@ final class MemoNoticeCard: UIView {
     private let titleLabel = UILabel()
     private let message = UITextView()
     private let detail = UILabel()
-    private let actionButton = UIButton(type: .system).hqPad()
-    private let copyButton = UIButton(type: .system).hqPad()
-    private let closeButton = UIButton(type: .system).hqPad()
+    private let actionButton = UIButton(type: .system).inkBotPad()
+    private let copyButton = UIButton(type: .system).inkBotPad()
+    private let closeButton = UIButton(type: .system).inkBotPad()
     private let buttons = UIStackView()
     /// [refine 2026-12-08] The page's colour under the glass on the Mac's iOS look, in the card's own shape (as
     /// `ChatQueueCard.backing`): the rows are no longer cut off across the whole chat above this card, so a message
@@ -126,19 +126,19 @@ final class MemoNoticeCard: UIView {
     /// detail grew, and at XXL the code line read larger than the explanation). Title and buttons Subheadline, message
     /// Footnote, the detail's code line one point under the message.
     private var titleFont: UIFont {
-        UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.system(ofSize: 15, weight: .semibold), maximumPointSize: 28,
+        UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 15, weight: .semibold), maximumPointSize: 28,
                                                              compatibleWith: traitCollection)
     }
 
     private func applyFonts() {
         let t = traitCollection
         titleLabel.font = titleFont
-        let messageFont = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.system(ofSize: 13), maximumPointSize: 26, compatibleWith: t)
+        let messageFont = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.system(ofSize: 13), maximumPointSize: 26, compatibleWith: t)
         message.font = messageFont
-        let detailSize = min(HQFont.preferred(.caption1, compatibleWith: t).pointSize, messageFont.pointSize - 1)
-        detail.font = HQFont.monoFace(ofSize: detailSize, weight: .regular)
+        let detailSize = min(InkBotFont.preferred(.caption1, compatibleWith: t).pointSize, messageFont.pointSize - 1)
+        detail.font = InkBotFont.monoFace(ofSize: detailSize, weight: .regular)
         actionButton.titleLabel?.font = titleFont
-        copyButton.titleLabel?.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: HQFont.system(ofSize: 15), maximumPointSize: 28,
+        copyButton.titleLabel?.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 15), maximumPointSize: 28,
                                                                                            compatibleWith: t)
     }
 

@@ -148,7 +148,7 @@ enum KanbanTabOverride: String, CaseIterable, Identifiable {
 
     private static func addClose(to page: UIViewController, closing navigation: UINavigationController) {
         page.loadViewIfNeeded()   // a page that sets its own bar items does so first; the ✕ goes after them
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak navigation] _ in
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak navigation] _ in
             navigation?.dismiss(animated: true)
         })
         close.accessibilityIdentifier = "settings.close"
@@ -184,7 +184,7 @@ extension UIApplication {
     /// [mac] The window that is really key: the Settings window while it is in front. `connectedScenes` is a set, so its
     /// first scene's key window could be the main window behind it, and a question asked there looked like nothing
     /// happened (Mac polish #36). One window: the same as before.
-    var hqKeyWindow: UIWindow? {
+    var inkBotKeyWindow: UIWindow? {
         let scenes = connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? scenes.compactMap(\.keyWindow).first
     }
@@ -204,10 +204,10 @@ struct ServicesSettingsPage: View {
         List {
             Section {
                 if items.isEmpty {
-                    HQEmptyStateView(symbol: "key.horizontal", title: String(localized: "Unavailable on this gateway."),
+                    InkBotEmptyStateView(symbol: "key.horizontal", title: String(localized: "Unavailable on this gateway."),
                                      text: nil, placement: .row) {
                         Button("Manage Connections") { SettingsNavigator.openRoot("gateway", router: router) }
-                            .hqBorderedButtonStyle()
+                            .inkBotBorderedButtonStyle()
                             .accessibilityIdentifier("settings.services.connections")
                     }
                     .listRowBackground(Color.clear)
@@ -216,7 +216,7 @@ struct ServicesSettingsPage: View {
                     SettingsLink(item: item, router: router)
                 }
             }
-            .hqMacSettingsRowInsets()
+            .inkBotMacSettingsRowInsets()
         }
         .inkBotSettingsList()
     }

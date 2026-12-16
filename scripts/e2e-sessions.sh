@@ -9,7 +9,7 @@
 #   fence), writes its invented credentials to
 #   build/fixtures/e2e-sessions.json (0600, never printed), passes that path as TEST_RUNNER_HQN_UI_CREDENTIALS and the
 #   screenshot folder as TEST_RUNNER_HQN_SHOTS_DIR (default .build/shots), runs
-#   -only-testing:HermesHQNativeUITests/SessionsTests (HQN_SESSIONS_ONLY="testSwipes,…" narrows it) with derived data
+#   -only-testing:InkBotUITests/SessionsTests (HQN_SESSIONS_ONLY="testSwipes,…" narrows it) with derived data
 #   in ${HQN_DD:-.build/DerivedData}, and stops the fixture it started.
 #   Use this stream's own simulator (HQN-sessions 053BFB07-4BC1-40C3-8FC4-74BD48EC66A0).
 set -e
@@ -45,17 +45,17 @@ echo "sessions fixture on 127.0.0.1:$PORT (pid $FIXTURE_PID)"
 ALLOWANCE=${HQN_SESSIONS_ALLOWANCE:-900}; [[ $SEED == big || ${HQN_SESSIONS_DROPS:-0} -gt 20 ]] && ALLOWANCE=${HQN_SESSIONS_ALLOWANCE:-1500}
 ONLY=()
 if [[ -n "$HQN_SESSIONS_ONLY" ]]; then
-  for t in ${(s:,:)HQN_SESSIONS_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/SessionsTests/$t); done
+  for t in ${(s:,:)HQN_SESSIONS_ONLY}; do ONLY+=(-only-testing:InkBotUITests/SessionsTests/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/SessionsTests)
+  ONLY=(-only-testing:InkBotUITests/SessionsTests)
 fi
 TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$CREDS TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS TEST_RUNNER_HQN_SESSIONS_SEED=$SEED \
   TEST_RUNNER_HQN_SESSIONS_DARK=${HQN_SESSIONS_DARK:-0} TEST_RUNNER_HQN_SESSIONS_DROPS=${HQN_SESSIONS_DROPS:-} \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
   -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $DD test -test-timeouts-enabled YES \
   -collect-test-diagnostics never \
   -default-test-execution-time-allowance $ALLOWANCE -maximum-test-execution-time-allowance $ALLOWANCE $ONLY > build/last-e2e-sessions.log 2>&1 && STATUS=0 || STATUS=$?
-RESULT=$(ls -td $DD/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+RESULT=$(ls -td $DD/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-sessions.log | tail -20
 FENCE=$(curl -s -m 5 http://127.0.0.1:$PORT/__fixture/stats | python3 -c "import json,sys; f=json.load(sys.stdin)['fence']; print('on=%s accepted=%s refused=%s' % (f['on'], f['accepted'], f['refused']))" 2>&1)
 echo "session edits (revision fence): $FENCE"

@@ -133,11 +133,11 @@ final class BlockView: UIView, UIScrollViewDelegate {
     /// The screen's visible rect in this view's coordinates (nil = everything counts as visible).
     private var windowRect: CGRect?
     private let label = UILabel()
-    private let copyButton = UIButton(type: .system).hqPad()
+    private let copyButton = UIButton(type: .system).inkBotPad()
     private let bar = UIView()
     private let alertIcon = UIImageView()
     private let fadeView = GradientView()
-    private let toggleButton = UIButton(type: .system).hqPad()
+    private let toggleButton = UIButton(type: .system).inkBotPad()
     private let bottomMask = CAGradientLayer()
     private var block: MarkdownBlock?
     private var scrollRow: (scope: String, id: String)?
@@ -176,9 +176,6 @@ final class BlockView: UIView, UIScrollViewDelegate {
     private let expandButton = TableFooterControl()
     /// [transcript] A wide table's edges fade where columns go on past them.
     private let edgeFade = CAGradientLayer()
-    /// [portal] The line round a table's grid alone, its footer left outside it: the desktop's 1 px ink 10 % border
-    /// on 6 pt corners (markdown-table.tsx:157; measured). Over the scroll view, whose mask would fade it.
-    private let tableEdge = UIView()
     /// [transcript] The table's Expand button and a link chip, for the bubble's accessibility container: a bubble that
     /// is one element would hide them from VoiceOver.
     var accessibleControls: [UIView] {
@@ -212,7 +209,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
         scroll.addSubview(content)
         grid.isHidden = true
         content.addSubview(grid)
-        label.font = HQFont.scaled(12, weight: .medium, like: .caption1, cap: 20)
+        label.font = InkBotFont.scaled(12, weight: .medium, like: .caption1, cap: 20)
         label.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
         label.textColor = ChatPalette.label2
         label.lineBreakMode = .byTruncatingTail
@@ -230,10 +227,6 @@ final class BlockView: UIView, UIScrollViewDelegate {
         expandButton.addTarget(self, action: #selector(expandTable), for: .primaryActionTriggered)
         edgeFade.startPoint = CGPoint(x: 0, y: 0.5)
         edgeFade.endPoint = CGPoint(x: 1, y: 0.5)
-        tableEdge.isUserInteractionEnabled = false
-        tableEdge.isHidden = true
-        tableEdge.layer.cornerCurve = .continuous
-        addSubview(tableEdge)
         addSubview(expandButton)
         bar.backgroundColor = ChatPalette.label3
         bar.layer.cornerRadius = 2
@@ -257,14 +250,10 @@ final class BlockView: UIView, UIScrollViewDelegate {
         // (`TableFooterControl`).
         PointerEffects.button(copyButton)
         PointerEffects.button(toggleButton)
-        addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(cardHover(_:))))   // [portal] `restyleCopy`
         copyButton.toolTip = String(localized: "Copy Code")
         #endif
         bottomMask.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (view: BlockView, _) in
-            if !view.tableEdge.isHidden {
-                view.tableEdge.layer.borderColor = ChatPalette.strokeTertiary.resolvedColor(with: view.traitCollection).cgColor
-            }
             if view.desktopOutlined || view.bubbleOutlined {
                 view.outlineForDesktop()
             } else if view.layer.borderWidth > 0 {
@@ -277,44 +266,15 @@ final class BlockView: UIView, UIScrollViewDelegate {
 
     /// The table's footer is shorter than 44 pt at the default text size, so its touch area stands a few points past
     /// the card's bottom: a touch there still reaches it instead of falling through to the bubble.
-    /// [portal] So does a code card's Copy, whose 44 pt stands past the top of the card (and both edges of a one-line one).
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         super.point(inside: point, with: event) || (!expandButton.isHidden && expandButton.frame.contains(point))
-            || (quietCopy && !copyButton.isHidden && copyButton.frame.contains(point))
     }
 
-    /// [portal] Copy drawn as the desktop's: quiet, and on the Mac shown only while the pointer is over the card or
-    /// the control has focus (`opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100`,
-    /// shiki-highlighter.tsx:258). A touch screen has no hover, so there it stays, in the tertiary ink. The control
-    /// itself is always there: only its glyph's ink changes, so VoiceOver and the keyboard still reach it.
-    private var quietCopy = false
-    private var cardHovered = false
     private func restyleCopy() {
-        var ink = ChatPalette.label2
-        if quietCopy {
-            #if targetEnvironment(macCatalyst)
-            ink = cardHovered || copyButton.isFocused || copyGlyphDone ? ChatPalette.label2 : .clear
-            #else
-            ink = ChatPalette.label3
-            #endif
-        }
+        let ink = ChatPalette.label2
         guard copyButton.configuration?.baseForegroundColor != ink else { return }
         copyButton.configuration?.baseForegroundColor = ink
     }
-    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
-        super.didUpdateFocus(in: context, with: coordinator)
-        if quietCopy { restyleCopy() }
-        if expandButton.corner { expandButton.cornerShown = cardHovered || expandButton.isFocused }
-    }
-    #if targetEnvironment(macCatalyst)
-    @objc private func cardHover(_ hover: UIHoverGestureRecognizer) {
-        let over = hover.state == .began || hover.state == .changed
-        guard over != cardHovered else { return }
-        cardHovered = over
-        restyleCopy()
-        expandButton.cornerShown = over || expandButton.isFocused
-    }
-    #endif
 
     /// Code cards that have had their streaming entrance, by row and block.
     private static var entered = Set<String>()
@@ -335,18 +295,18 @@ final class BlockView: UIView, UIScrollViewDelegate {
         #if targetEnvironment(macCatalyst)
         // [refine 2026-12-08] Mac: removed the accent ring and the pulsing accent glow under a streaming code card. They
         // said nothing the arriving code and the thinking row do not. The card keeps its one short entrance.
-        guard !HQMotion.decorativeStill, AppVisibility.shared.isVisible else { return }
+        guard !InkBotMotion.decorativeStill, AppVisibility.shared.isVisible else { return }
         enterOnce(key)
         #else
-        let ring = HQPalette.tint.resolvedColor(with: traitCollection)
+        let ring = InkBotPalette.tint.resolvedColor(with: traitCollection)
         layer.shadowColor = ring.cgColor
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
-        layer.borderWidth = HQShape.hairline
+        layer.borderWidth = InkBotShape.hairline
         layer.borderColor = ring.withAlphaComponent(0.1).cgColor
         layer.shadowOpacity = 0.08
         layer.shadowOffset = CGSize(width: 0, height: dp(10))
         layer.shadowRadius = dp(14)
-        guard !HQMotion.decorativeStill, AppVisibility.shared.isVisible else { layer.removeAnimation(forKey: "glow"); return }
+        guard !InkBotMotion.decorativeStill, AppVisibility.shared.isVisible else { layer.removeAnimation(forKey: "glow"); return }
         enterOnce(key)
         guard layer.animation(forKey: "glow") == nil else { return }
         func step(_ key: String, _ from: Any, _ to: Any) -> CABasicAnimation {
@@ -364,7 +324,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
         glow.autoreverses = true
         glow.repeatCount = .infinity
         glow.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        glow.preferredFrameRateRange = HQMotion.pulseFrameRate
+        glow.preferredFrameRateRange = InkBotMotion.pulseFrameRate
         glow.beginTime = CACurrentMediaTime() + 0.18
         glow.fillMode = .backwards
         layer.add(glow, forKey: "glow")
@@ -374,7 +334,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
     /// The streaming code card's entrance, once per row and block: up 6 pt from 74 % over 180 ms.
     private func enterOnce(_ key: String) {
         if Self.entered.insert(key).inserted {
-            let rise = CABasicAnimation(keyPath: "transform.translation.y")   // motion-ok: callers check `HQMotion.decorativeStill`
+            let rise = CABasicAnimation(keyPath: "transform.translation.y")   // motion-ok: callers check `InkBotMotion.decorativeStill`
             rise.fromValue = 6
             rise.toValue = 0
             let fade = CABasicAnimation(keyPath: "opacity")
@@ -401,36 +361,36 @@ final class BlockView: UIView, UIScrollViewDelegate {
         if bubbleOutlined {
             #if targetEnvironment(macCatalyst)
             // [refine 2026-12-08] Mac, iOS look: a card inside a reply is its fill alone. Removed the drop shadow
-            // (`HQElevation` `.inline`) and, in light on the default skin with no Chat Background, the 1 px rim too:
+            // (`InkBotElevation` `.inline`) and, in light on the default skin with no Chat Background, the 1 px rim too:
             // fill or rim, not both. In dark the card's fill is the reply bubble's own tone (the code and its Copy
             // button floated in the bubble with no card), and on a skin or over a picture it may be; there the rim
             // stays as the card's one edge. Increase Contrast drew no rim here before and draws none now.
-            HQElevation.clear(self)
-            let high = traitCollection.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+            InkBotElevation.clear(self)
+            let high = traitCollection.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
             let plainGround = traitCollection.userInterfaceStyle != .dark
                 && ThemeTable.set(generation: traitCollection[ThemeGenerationTrait.self]).usesDefaultNeutrals && !Backdrop.chats.shows
             if high || plainGround {
                 layer.borderWidth = 0
             } else {
-                layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
+                layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
                 layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: traitCollection).cgColor
             }
             #else
-            HQElevation.apply(.inline, to: self, radius: layer.cornerRadius, rim: ChatPalette.strokeSecondary)
+            InkBotElevation.apply(.inline, to: self, radius: layer.cornerRadius, rim: ChatPalette.strokeSecondary)
             #endif
         } else {
-            HQElevation.clear(self)
+            InkBotElevation.clear(self)
         }
         guard desktopOutlined else { return }
-        HQElevation.clear(self)
-        layer.borderWidth = HQShape.hairline
+        InkBotElevation.clear(self)
+        layer.borderWidth = InkBotShape.hairline
         layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: traitCollection).cgColor
     }
 
     /// A standalone block keeps its own corners. In a reply bubble the smaller inset bounds the curve.
     private func blockRadius(mine: Bool) -> CGFloat {
-        guard !mine, !Theme.isDesktop, !HQShape.plainReplies else { return ChatMetrics.codeRadius }
-        return HQShape.concentric(outer: ChatMetrics.bubbleRadius, inset: min(ChatMetrics.bubblePadH, ChatMetrics.bubblePadV))
+        guard !mine, !Theme.isDesktop, !InkBotShape.plainReplies else { return ChatMetrics.codeRadius }
+        return InkBotShape.concentric(outer: ChatMetrics.bubbleRadius, inset: min(ChatMetrics.bubblePadH, ChatMetrics.bubblePadV))
     }
 
     /// `window`: the screen's visible rect in the bubble's coordinates, for a reply taller than the screen (nil: every
@@ -445,12 +405,6 @@ final class BlockView: UIView, UIScrollViewDelegate {
         block = placed.block
         frame = placed.frame
         windowRect = window?.offsetBy(dx: -placed.frame.minX, dy: -placed.frame.minY)
-        // [portal] The desktop's code card and table (`PortalTranscript.plainBlocks`): no line round a code card, a
-        // table's line round its grid alone.
-        let portalBlocks = ChatMetrics.portalBlocks
-        // The system's Increase Contrast alone (High Contrast is `plainBlocks`' own gate) keeps the look's outline:
-        // a 2 % / 5 % ink fill with no line is about 1.05:1 on the stage.
-        let strongContrast = traitCollection.accessibilityContrast == .high || HQAccessibility.overrides.contrast
         let isCard: Bool
         var showsLabel = false, showsCopy = false, showsBar = false, showsAlert = false
         switch placed.block {
@@ -461,14 +415,14 @@ final class BlockView: UIView, UIScrollViewDelegate {
             if let alert {
                 isCard = true
                 let tone = alertColor(alert.title, mine: mine)
-                backgroundColor = HQSemanticTint.fill(tone)
-                layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
-                layer.borderColor = HQSemanticTint.border(tone).resolvedColor(with: traitCollection).cgColor
-                layer.cornerRadius = HQShape.radius(10, .surface)
+                backgroundColor = InkBotSemanticTint.fill(tone)
+                layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
+                layer.borderColor = InkBotSemanticTint.border(tone).resolvedColor(with: traitCollection).cgColor
+                layer.cornerRadius = InkBotShape.radius(10, .surface)
                 showsLabel = true
                 showsAlert = true
                 label.text = alert.title
-                label.font = HQFont.scaled(13, weight: .semibold, like: .footnote, cap: 22)
+                label.font = InkBotFont.scaled(13, weight: .semibold, like: .footnote, cap: 22)
                 label.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
                 label.textColor = tone
                 alertIcon.image = UIImage(systemName: alert.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(12), weight: .semibold))
@@ -483,36 +437,34 @@ final class BlockView: UIView, UIScrollViewDelegate {
             backgroundColor = ChatPalette.codeFill
             layer.cornerRadius = blockRadius(mine: mine)
             layer.borderWidth = 0
-            desktopOutlined = Theme.isDesktop && (!portalBlocks || strongContrast)
+            desktopOutlined = Theme.isDesktop
             bubbleOutlined = !Theme.isDesktop && !mine
             showsCopy = true
-            // [portal] No language line: the desktop's card has no header (code-card.tsx:5-10).
-            showsLabel = lang != nil && !portalBlocks
+            showsLabel = lang != nil
             label.text = lang
-            label.font = HQFont.scaled(12, weight: .medium, like: .caption1, cap: 20)
+            label.font = InkBotFont.scaled(12, weight: .medium, like: .caption1, cap: 20)
             label.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
             label.textColor = ChatPalette.label2   // [a11y] words to read: secondary ink, not the 36 % tertiary
-            quietCopy = portalBlocks && !strongContrast   // the system's Increase Contrast keeps Copy in sight
             copyText = code
         case .table(let table):
             isCard = true
             backgroundColor = ChatPalette.tableFill
             layer.cornerRadius = blockRadius(mine: mine)
             layer.borderWidth = 0
-            desktopOutlined = Theme.isDesktop && (!portalBlocks || strongContrast)
+            desktopOutlined = Theme.isDesktop
             bubbleOutlined = !Theme.isDesktop && !mine
             copyText = table.plain
         case .linkChip:
             isCard = true
             backgroundColor = ChatPalette.fill4
-            layer.cornerRadius = HQShape.radius(12, .surface)   // [mac] 2026-10-31: the look's corners, as the other cards
+            layer.cornerRadius = InkBotShape.radius(12, .surface)   // [mac] 2026-10-31: the look's corners, as the other cards
             layer.borderWidth = 0
             desktopOutlined = Theme.isDesktop
             bubbleOutlined = !Theme.isDesktop && !mine
         case .pageCard, .videoCard:
             isCard = true
             backgroundColor = ChatPalette.fill4
-            layer.cornerRadius = HQShape.radius(12, .surface)
+            layer.cornerRadius = InkBotShape.radius(12, .surface)
             layer.borderWidth = 0
             desktopOutlined = Theme.isDesktop
             bubbleOutlined = !Theme.isDesktop && !mine
@@ -626,8 +578,6 @@ final class BlockView: UIView, UIScrollViewDelegate {
         copyButton.isHidden = !showsCopy
         let isTable: Bool = if case .table = placed.block { true } else { false }
         expandButton.isHidden = !isTable
-        expandButton.quiet = portalBlocks
-        grid.headRuleOnly = portalBlocks
         bar.isHidden = !showsBar
         alertIcon.isHidden = !showsAlert
         if showsCopy && copyGlyphDone { setCopyGlyph(done: false) }
@@ -644,16 +594,8 @@ final class BlockView: UIView, UIScrollViewDelegate {
             content.frame = CGRect(origin: .zero, size: contentSize)
             scroll.contentSize = contentSize
         }
-        let edged = portalBlocks && isTable
-        tableEdge.isHidden = !edged
         scroll.layer.cornerCurve = .continuous
-        scroll.layer.cornerRadius = edged ? ChatMetrics.codeRadius : 0
-        if edged {
-            tableEdge.frame = scroll.frame
-            tableEdge.layer.cornerRadius = ChatMetrics.codeRadius
-            tableEdge.layer.borderWidth = HQShape.hairline
-            tableEdge.layer.borderColor = ChatPalette.strokeTertiary.resolvedColor(with: traitCollection).cgColor
-        }
+        scroll.layer.cornerRadius = 0
         // Sideways for wide tables and unwrapped code; up and down inside an opened code clamp.
         scroll.isScrollEnabled = placed.contentWidth > tf.width + 0.5 || (placed.codeOpen == true && placed.contentHeight > tf.height + 0.5)
         scroll.showsHorizontalScrollIndicator = false
@@ -691,38 +633,21 @@ final class BlockView: UIView, UIScrollViewDelegate {
             }
         }
         if showsCopy {
-            // [portal] In the corner as the desktop's: its 20 px control 6 px under the card's top
-            // (`top-1.5 h-5`, shiki-highlighter.tsx:258), so its middle is 16 pt down. The 44 pt touch area stands
-            // past a short card's edges (`point(inside:)`), and the code ends short of it (`TextLayout`).
-            let top: CGFloat = quietCopy ? (ChatMetrics.portalPoints(16) - dp(44) / 2).rounded() : 0
-            copyButton.frame = CGRect(x: bounds.width - dp(4) - dp(44), y: top, width: dp(44), height: dp(44))
+            copyButton.frame = CGRect(x: bounds.width - dp(4) - dp(44), y: 0, width: dp(44), height: dp(44))
         }
-        if !showsCopy { quietCopy = false }
         restyleCopy()
         if case .table(let table) = placed.block {
             // Under the grid, the card's width; its touch area at least 44 pt tall, reaching past the card's bottom.
             let footer = placed.frame.height - tf.maxY
-            // [portal] No footer under a table that shows whole (`TextLayout`): Expand is then the control alone in
-            // the head's trailing corner, where a code card's Copy stands, so the Table page and VoiceOver's
-            // "Expand table" keep their way in.
-            let corner = footer < 1
-            expandButton.corner = corner
             expandButton.configure(rows: table.rows.count, columns: table.columnCount, footerHeight: footer)
-            expandButton.frame = corner
-                ? CGRect(x: bounds.width - dp(4) - dp(44), y: (ChatMetrics.portalPoints(16) - dp(44) / 2).rounded(), width: dp(44), height: dp(44))
-                : CGRect(x: 0, y: tf.maxY, width: bounds.width, height: max(44, footer))
+            expandButton.frame = CGRect(x: 0, y: tf.maxY, width: bounds.width, height: max(44, footer))
             expandButton.isHidden = false
-            expandButton.cornerShown = cardHovered || expandButton.isFocused
         }
         updateEdgeFade()
         if showsBar {
-            // [portal] The desktop's rule: square, ink 14 %, as tall as the quote's lines (`PortalTranscript.quoteRule`).
-            let portal = ThemeTable.portalDesktop
-            bar.backgroundColor = ChatMetrics.portalBlocks ? ChatPalette.strokeSecondary : ChatPalette.label3   // High Contrast keeps the ink
-            bar.layer.cornerRadius = portal ? 0 : 2
-            let body = ChatStyleCache.shared.style(for: traitCollection.preferredContentSizeCategory).body.pointSize
-            bar.frame = portal ? CGRect(x: 0, y: 0, width: PortalTranscript.quoteRule(bodySize: body), height: bounds.height)
-                               : CGRect(x: 0, y: dp(2), width: dp(2), height: max(0, bounds.height - dp(4)))
+            bar.backgroundColor = ChatPalette.label3
+            bar.layer.cornerRadius = 2
+            bar.frame = CGRect(x: 0, y: dp(2), width: dp(2), height: max(0, bounds.height - dp(4)))
         }
     }
 
@@ -777,7 +702,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
     }
 
     private func configureCodeToggle(_ placed: PlacedBlock, open: Bool) {
-        let caption = HQFont.preferred(.caption2)
+        let caption = InkBotFont.preferred(.caption2)
         // Keep the mobile count on the opaque half of the fade when Larger Text increases its height.
         let fadeHeight = DeviceWord.isMac ? ChatMetrics.codeFade : max(ChatMetrics.codeFade, ceil(caption.lineHeight + MacIdiom.pt(2)) * 2)
         let fade = min(placed.textFrame.height, fadeHeight)
@@ -1013,7 +938,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
             self.copyButton.configuration = config
             self.restyleCopy()
         }
-        if animated { copyButton.hqBlurMorph(changes: apply) } else { apply() }
+        if animated { copyButton.inkBotBlurMorph(changes: apply) } else { apply() }
     }
 
     @objc private func expandTable() {
@@ -1204,34 +1129,17 @@ final class TableFooterControl: UIButton {
     private let glyph = UIImageView()
     private let word = UILabel()
     private var footerHeight: CGFloat = 36
-    /// [portal] Under the desktop's table, which ends at its last row: no line over the footer, the count in the
-    /// tertiary ink and "Expand" in the secondary, not the accent.
-    var quiet = false { didSet { if quiet != oldValue { applyInk() } } }
-    /// [portal] The control alone, with no footer: its glyph in the corner of a table that shows whole
-    /// (`PortalTranscript.tableExpand`). On the Mac it is drawn only while `cornerShown` (the pointer over the table,
-    /// the keyboard's focus, Increase Contrast), as a code card's Copy; on a touch screen always, in the tertiary ink.
-    /// The control is there either way, for VoiceOver and the keyboard.
-    var corner = false { didSet { if corner != oldValue { applyInk(); setNeedsLayout() } } }
-    var cornerShown = false { didSet { if cornerShown != oldValue { applyInk() } } }
-
     private func applyInk() {
-        rule.isHidden = quiet || corner
+        rule.isHidden = false
         count.textColor = restInk
-        word.textColor = quiet ? ChatPalette.label2 : ChatPalette.tintText
+        word.textColor = ChatPalette.tintText
         glyph.tintColor = word.textColor
-        guard corner else { return }
-        #if targetEnvironment(macCatalyst)
-        let strong = traitCollection.accessibilityContrast == .high || HQAccessibility.overrides.contrast
-        glyph.tintColor = cornerShown || strong ? ChatPalette.label2 : .clear
-        #else
-        glyph.tintColor = ChatPalette.label3
-        #endif
     }
-    private var restInk: UIColor { quiet ? ChatPalette.label3 : ChatPalette.label2 }
+    private var restInk: UIColor { ChatPalette.label2 }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        hqPad()   // [mac-idiom] the app draws this button itself
+        inkBotPad()   // [mac-idiom] the app draws this button itself
         isAccessibilityElement = true
         accessibilityTraits = .button
         rule.backgroundColor = ChatPalette.separator
@@ -1242,9 +1150,9 @@ final class TableFooterControl: UIButton {
             label.isUserInteractionEnabled = false
             addSubview(label)
         }
-        count.font = HQFont.scaled(12, weight: .regular, like: .caption1, cap: 20)
+        count.font = InkBotFont.scaled(12, weight: .regular, like: .caption1, cap: 20)
         count.textColor = ChatPalette.label2
-        word.font = HQFont.scaled(12, weight: .semibold, like: .caption1, cap: 20)
+        word.font = InkBotFont.scaled(12, weight: .semibold, like: .caption1, cap: 20)
         word.textColor = ChatPalette.tintText
         word.text = String(localized: "Expand")
         glyph.tintColor = ChatPalette.tintText
@@ -1283,18 +1191,13 @@ final class TableFooterControl: UIButton {
         hasRows = rows > 0
         isEnabled = hasRows
         isAccessibilityElement = hasRows
-        word.isHidden = !hasRows || corner
+        word.isHidden = !hasRows
         glyph.isHidden = !hasRows
         setNeedsLayout()
     }
 
     override var isHighlighted: Bool {
         didSet {
-            if corner {   // the glyph's own press: a fill would be a 44 pt square on the head
-                glyph.alpha = isHighlighted ? 0.55 : 1
-                backgroundColor = .clear
-                return
-            }
             #if targetEnvironment(macCatalyst)
             // [refine 2026-12-08] The press is ink too (the hover's fill, which used to deepen here, is gone).
             word.alpha = isHighlighted ? 0.55 : 1
@@ -1307,14 +1210,7 @@ final class TableFooterControl: UIButton {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if corner {
-            let size = glyph.image?.size ?? .zero
-            glyph.frame = CGRect(x: ((bounds.width - size.width) / 2).rounded(), y: ((bounds.height - size.height) / 2).rounded(),
-                                 width: ceil(size.width), height: ceil(size.height))
-            count.isHidden = true
-            return
-        }
-        let hairline = HQShape.pixel(traitCollection.displayScale)
+        let hairline = InkBotShape.pixel(traitCollection.displayScale)
         rule.frame = CGRect(x: 0, y: 0, width: bounds.width, height: hairline)
         // [Mac AAA 2026-11-16] The cells' own inset: "7 rows" stood 2 pt right of the column of names above it.
         let pad = ChatMetrics.tableCellPadH
@@ -1344,9 +1240,6 @@ final class TableFooterControl: UIButton {
 /// A table's header band and row lines (spec 03 §9.5: the header row muted), drawn under its cells.
 final class TableGridView: UIView {
     var grid: TableGrid? { didSet { if grid != oldValue { setNeedsDisplay() } } }
-    /// [portal] One line, under the head, and none between the rows, as the desktop's table measures (ink 10 % under
-    /// a 33 px head, then 32 px rows with nothing between them; styles.css:2473-2475).
-    var headRuleOnly = false { didSet { if headRuleOnly != oldValue { setNeedsDisplay() } } }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -1366,9 +1259,9 @@ final class TableGridView: UIView {
         ctx.fill(CGRect(x: 0, y: grid.rows[0], width: width, height: grid.rows[1] - grid.rows[0]))
         let scale = traitCollection.displayScale
         ChatPalette.separator.resolvedColor(with: traitCollection).setFill()
-        for y in grid.rows.dropFirst().dropLast().prefix(headRuleOnly ? 1 : .max) {
+        for y in grid.rows.dropFirst().dropLast() {
             // [mac-polish-1209] One whole screen pixel on the Mac (was a two-row half-strength band at 1x).
-            ctx.fill(HQShape.rule(x: 0, y: y, width: width, scale: scale, in: self))
+            ctx.fill(InkBotShape.rule(x: 0, y: y, width: width, scale: scale, in: self))
         }
     }
 }

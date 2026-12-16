@@ -124,7 +124,7 @@ nonisolated enum TabShortcut {
     /// last tab. [mac] `numbersMore` false (the Mac, Mac polish #18): More has no row in the Mac's sidebar (its pages are
     /// Tools and the Settings window's), so it takes no number; ⌘9 opened the old More list beside "Nothing Open".
     static func place(forShortcut index: Int, keys: Int, tags: [Int], numbersMore: Bool) -> Int? {
-        let numbered = tags.indices.filter { numbersMore || tags[$0] != HQTab.more.rawValue }
+        let numbered = tags.indices.filter { numbersMore || tags[$0] != InkBotTab.more.rawValue }
         guard index < keys, index < numbered.count else { return nil }
         if keys == 9, index == 8, numbered.count > 9 { return numbered.last }
         return numbered[index]
@@ -134,6 +134,6 @@ nonisolated enum TabShortcut {
     /// where it takes no number: View lists them under the numbered ones, so every sidebar page is in the menu bar.
     static func unnumbered(keys: Int, tags: [Int], numbersMore: Bool) -> [Int] {
         let picked = Set((0..<keys).compactMap { place(forShortcut: $0, keys: keys, tags: tags, numbersMore: numbersMore) })
-        return tags.indices.filter { !picked.contains($0) && (numbersMore || tags[$0] != HQTab.more.rawValue) }
+        return tags.indices.filter { !picked.contains($0) && (numbersMore || tags[$0] != InkBotTab.more.rawValue) }
     }
 }

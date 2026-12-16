@@ -74,7 +74,7 @@ final class ChatStartersView: UIView {
         stack.addArrangedSubview(rule)
         stack.setCustomSpacing(8, after: rule)
         for (index, item) in suggestions.enumerated() {
-            let row = UIButton(configuration: .plain()).hqPad()
+            let row = UIButton(configuration: .plain()).inkBotPad()
             row.accessibilityIdentifier = "chat.intro.starter.\(index)"
             row.accessibilityLabel = item.title
             row.accessibilityHint = String(localized: "Fills the message box for you to edit.")
@@ -84,7 +84,7 @@ final class ChatStartersView: UIView {
             icon.preferredSymbolConfiguration = .init(textStyle: .body)
             icon.contentMode = .scaleAspectFit
             let label = UILabel()
-            label.font = HQFont.preferred(.body)
+            label.font = InkBotFont.preferred(.body)
             label.adjustsFontForContentSizeCategory = true
             label.text = item.title
             label.textColor = ChatPalette.label

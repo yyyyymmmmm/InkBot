@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct PerformancePipelineTests {
     @Test func snapshotSurvivesRemovalAndSlimReadPublishesOnce() async throws {

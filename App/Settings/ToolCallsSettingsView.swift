@@ -15,7 +15,7 @@ extension ToolCallSettings {
     /// `inSheet`: [mac] Stress test 2026-10-28 round 9: shown in a chat's sheet, whose rows are a sheet's one-line rows
     /// (about 45 pt, as Chat Info's), not the Settings page's.
     @MainActor static func makeScreen(inSheet: Bool = false, openClaw: Bool = false) -> UIViewController {
-        let host = UIHostingController(rootView: HQScaledRoot(ToolCallsSettingsView(inSheet: inSheet, openClaw: openClaw)))
+        let host = UIHostingController(rootView: InkBotScaledRoot(ToolCallsSettingsView(inSheet: inSheet, openClaw: openClaw)))
         host.title = String(localized: "Tool Calls")
         host.navigationItem.largeTitleDisplayMode = .never
         return host
@@ -48,18 +48,18 @@ struct ToolCallsSettingsView: View {
         Form {
             Section {
                 checkmarks(ToolCallStyle.allCases, selection: $style, title: \.title, detail: \.detail, id: "settings.tool-call-style")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Tool Call Style")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(Self.styleFooter)
             } }
             if style != .header {
                 Section {
                     options(String(localized: "Tool Calls After Reply"), ToolCallsAfterReply.allCases, selection: $afterReply, title: \.title,
                             id: "settings.tool-calls-after-reply")
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text("Tool Calls After Reply")
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     Text(Self.afterReplyFooter)
                 } }
             }
@@ -81,8 +81,8 @@ struct ToolCallsSettingsView: View {
         // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches. Round 9: on the Settings
         // page its rows are the page's one row height; in a chat's sheet the form's (`MacForm.rowHeight`).
         .inkBotSettingsSpacing()
-        .hqMacForm(settings: !inSheet)
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotMacForm(settings: !inSheet)
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .onChange(of: style) { _, value in
             ToolCallSettings.style = value
             AppLog.note("settings", "tool call style set to \(value)")
@@ -102,7 +102,7 @@ struct ToolCallsSettingsView: View {
         // in a card of its own read as a second, different kind of control.
         let fits = !DeviceWord.isMac && !typeSize.isAccessibilitySize && SegmentFit.fits(values.map { $0[keyPath: title] })
         if fits {
-            HQSegmentedPicker(label, options: values.map { ($0[keyPath: title], $0) }, selection: selection)   // [desktoplook3]
+            InkBotSegmentedPicker(label, options: values.map { ($0[keyPath: title], $0) }, selection: selection)   // [desktoplook3]
             .labelsHidden()
             .padding(.vertical, dp(6))
             .accessibilityIdentifier(id)
@@ -122,12 +122,12 @@ struct ToolCallsSettingsView: View {
                 selection.wrappedValue = value
             } label: {
                 HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 12) {
-                    HQRadioMark(selected: selection.wrappedValue == value)   // [mac] Stress test 2026-10-28 #51 (round 6): the shared radio, one size
+                    InkBotRadioMark(selected: selection.wrappedValue == value)   // [mac] Stress test 2026-10-28 #51 (round 6): the shared radio, one size
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(value[keyPath: title]).foregroundStyle(DeviceWord.isMac ? AnyShapeStyle(Color.hqLabel) : AnyShapeStyle(.primary))
-                            .font(Font.hq(.body))   // [mac] #51 (round 6): the app's body (this host drew the system body)
+                        Text(value[keyPath: title]).foregroundStyle(DeviceWord.isMac ? AnyShapeStyle(Color.inkBotLabel) : AnyShapeStyle(.primary))
+                            .font(Font.inkBot(.body))   // [mac] #51 (round 6): the app's body (this host drew the system body)
                         if let detail {
-                            Text(value[keyPath: detail]).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                            Text(value[keyPath: detail]).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -136,36 +136,36 @@ struct ToolCallsSettingsView: View {
                 }
                 // [mac] Stress test 2026-10-28 round 9: on the Mac a row with a line under it is its lines and the list's
                 // own room, as every Settings row with two lines is (no extra 4 pt).
-                .hqRowPadding(detail == nil ? 0 : 4)
+                .inkBotRowPadding(detail == nil ? 0 : 4)
                 .frame(minHeight: DeviceWord.isMac ? nil : 44)
                 .contentShape(Rectangle())
             }
             // [mac] Stress test 2026-10-28 round 9: Keep and Hide are ordinary one-line rows. Round 8 took their row
             // insets away and drew them 31 pt tall (the words 5 pt under the card's top). On the Settings page they are
             // the page's one row height; in the chat's sheet the form's one-line row (`MacForm.rowHeight`, about 45 pt).
-            .hqMacOneLineRow(detail == nil)
+            .inkBotMacOneLineRow(detail == nil)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(value[keyPath: title])
             .accessibilityHint(detail.map { value[keyPath: $0] } ?? "")
             .accessibilityAddTraits(selection.wrappedValue == value ? [.isButton, .isSelected] : .isButton)
             .accessibilityIdentifier("\(id).\(value[keyPath: title])")
-            .hqRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
+            .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
         }
     }
 }
 
 private extension View {
-    /// [mac] Stress test 2026-10-28 round 9: a one-line radio row is the form's one-line row (`hqMacFormRowHeight`); a
+    /// [mac] Stress test 2026-10-28 round 9: a one-line radio row is the form's one-line row (`inkBotMacFormRowHeight`); a
     /// style with its line under it keeps the list's own room.
-    @ViewBuilder func hqMacOneLineRow(_ oneLine: Bool) -> some View {
-        if oneLine { hqMacFormRowHeight() } else { self }
+    @ViewBuilder func inkBotMacOneLineRow(_ oneLine: Bool) -> some View {
+        if oneLine { inkBotMacFormRowHeight() } else { self }
     }
 }
 
 /// Whether segment labels fit a row on this screen at the current text size (each segment equal width, 12 pt padding).
 enum SegmentFit {
     @MainActor static func fits(_ labels: [String]) -> Bool {
-        let font = HQFont.preferred(.subheadline)
+        let font = InkBotFont.preferred(.subheadline)
         // [m9/ipad] In a pane or a resized window: the pane's width, not the screen's.
         let width = (ChatViewController.openingSize?.width ?? UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.width }.first ?? 390) - 72
         let segment = width / CGFloat(max(1, labels.count))

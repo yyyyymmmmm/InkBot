@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
-    <Renderer>../../src/HermesHQ.Windows</Renderer>
+    <Renderer>../../src/InkBot.Windows</Renderer>
     <Python Condition="'$(OS)' == 'Windows_NT'">python</Python>
     <Python Condition="'$(Python)' == ''">python3</Python>
   </PropertyGroup>

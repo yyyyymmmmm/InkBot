@@ -3,12 +3,12 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Hermes.Core.Auth;
 using Hermes.Core.Net;
-using HermesHQ.Features.Gateways;
-using HermesHQ.Services;
+using InkBot.Features.Gateways;
+using InkBot.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
-namespace HermesHQ;
+namespace InkBot;
 
 // Classify the caught object, not text in a trace. An unlisted subtype need not even be named *Exception.
 internal static class FixtureExceptionStop
@@ -55,7 +55,7 @@ internal static class NarratorChatEntry
         if (Path.GetFileName(path) != "seed.json" || !dir.Name.StartsWith("hq-narrator-", StringComparison.Ordinal) ||
             !string.Equals(dir.Parent?.FullName, Path.TrimEndingDirectorySeparator(Path.GetFullPath(Env("RUNNER_TEMP"))), StringComparison.OrdinalIgnoreCase) ||
             File.Exists(Path.Combine(dir.FullName, "trace.json")) || Directory.Exists(Path.Combine(dir.FullName, "app-data")) ||
-            Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HermesHQ")))
+            Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InkBot")))
             throw new InvalidOperationException("not-a-fresh-fixture");
         using var json = JsonDocument.Parse(File.ReadAllText(path));
         var root = json.RootElement;

@@ -30,7 +30,7 @@ final class MacChatStarters: UIView {
         let gap = dp(14)
         let count = CGFloat(cards.count)
         let column = floor((width - gap * (count - 1)) / max(1, count))
-        let font = HQFont.preferred(.callout).pagesWeight(.medium)
+        let font = InkBotFont.preferred(.callout).pagesWeight(.medium)
         let compact = column < max(dp(172), font.pointSize * 9)
         let cellWidth = compact ? width : column
         let textWidth = cellWidth - 2 * Card.pad - (compact ? dp(70) : 0)
@@ -65,7 +65,7 @@ final class MacChatStarters: UIView {
 
         init(_ item: ChatStarter, index: Int) {
             super.init(frame: .zero)
-            hqPad()
+            inkBotPad()
             isAccessibilityElement = true
             accessibilityIdentifier = "chat.intro.starter.\(index)"
             accessibilityLabel = item.title
@@ -125,12 +125,12 @@ final class MacChatStarters: UIView {
 
         private func paint() {
             let active = pointerInside || isFocused
-            let border = isFocused ? HQPalette.selectionRing : active ? ChatPalette.strokePrimary : ChatPalette.strokeSecondary
+            let border = isFocused ? InkBotPalette.selectionRing : active ? ChatPalette.strokePrimary : ChatPalette.strokeSecondary
             layer.borderColor = border.resolvedColor(with: traitCollection).cgColor
-            layer.borderWidth = isFocused ? HQShape.line(2) : HQShape.hairline
-            layer.cornerRadius = HQShape.radius(dp(18), .toolCard)
-            backgroundColor = isHighlighted ? HQPalette.controlActive : active ? HQPalette.controlHover :
-                Backdrop.chats.showsPicture ? HQPalette.lifted : ChatPalette.fill4
+            layer.borderWidth = isFocused ? InkBotShape.line(2) : InkBotShape.hairline
+            layer.cornerRadius = InkBotShape.radius(dp(18), .toolCard)
+            backgroundColor = isHighlighted ? InkBotPalette.controlActive : active ? InkBotPalette.controlHover :
+                Backdrop.chats.showsPicture ? InkBotPalette.lifted : ChatPalette.fill4
             icon.tintColor = ChatPalette.label2
             arrow.tintColor = active ? ChatPalette.label : ChatPalette.label2
         }

@@ -2,7 +2,7 @@ import XCTest
 
 extension SettingsEndToEndTests {
     @MainActor func testIntroCardWithKeyboard() throws {
-        let app = launchSignedIn(["-HQDebugChatBackground", "aurora"])
+        let app = launchSignedIn(["-InkBotDebugChatBackground", "aurora"])
         let notes = app.cells["bot-row-notes"]
         m9ScrollTo(notes, in: app)
         XCTAssertTrue(notes.waitForExistence(timeout: 8))

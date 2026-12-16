@@ -18,7 +18,7 @@ final class LinkChipView: UIControl {
 
     /// [ui-sizing 2026-11-09] At most 300 pt × UI Scale (iPhone and iPad), as its title grows: at 150 % a fixed 300 showed
     /// about 15 characters.
-    nonisolated static func width(maxText: CGFloat) -> CGFloat { min(maxText, 300 * HQFont.glyphScale) }
+    nonisolated static func width(maxText: CGFloat) -> CGFloat { min(maxText, 300 * InkBotFont.glyphScale) }
 
     var onOpen: ((URL) -> Void)?
     private(set) var url: URL?
@@ -47,7 +47,7 @@ final class LinkChipView: UIControl {
             guard let self else { return nil }
             let box = self.bounds
             guard box.width > 0, box.height > 0 else { return nil }
-            return PointerEffects.Outline(rect: box, radius: HQShape.radius(12, .surface), strong: false)
+            return PointerEffects.Outline(rect: box, radius: InkBotShape.radius(12, .surface), strong: false)
         }
     }
 

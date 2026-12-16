@@ -36,7 +36,7 @@ namespace Hermes.Core.Voice;
 //   limitSeconds                  `MemoPolicy.limitSeconds()` (98): the attachment limit is a Settings value later
 //   temporaryFolder               FileManager.default.temporaryDirectory (130)
 // Not ported: the DEBUG simulator fixture recorder (67-78, 111-127, 268-292, 305-322, 337-338, 376-377, 393-405,
-// 498-518; `-HQDebugMemoFixture`, a Mac simulator switch: the fake audio input in the tests stands in for it), the
+// 498-518; `-InkBotDebugMemoFixture`, a Mac simulator switch: the fake audio input in the tests stands in for it), the
 // keep-awake hold (59-61, 216-219, 367-368; [talk], Core has no KeepAwake), the "memo start" signpost (63-65, 109,
 // 208-211) and the AppLog notes (222, 427, 436; the log lives in the WinUI app). File protection (404, 411-412) is the
 // account folder's IMemoFolderGuard, applied by MemoPaths.Ensure.
@@ -125,7 +125,7 @@ public sealed class MemoBeginException(MemoBeginError error) : Exception(error.M
     public MemoBeginError Error { get; } = error;
 }
 
-/// A take couldn't be saved, in words (the Mac's NSError in the "HQMemo" domain, code 3).
+/// A take couldn't be saved, in words (the Mac's NSError in the "InkBotMemo" domain, code 3).
 public sealed class MemoSaveException(string reason) : Exception(reason);
 
 /// A started take: its id and its length limit in seconds.

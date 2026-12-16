@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The gateway mirror of rooms (docs/spec/3x-groups.md §5): reading every version and any damage, building under the
 /// size cap, merging two writers, and merging the mirror into this device's records.

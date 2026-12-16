@@ -1,7 +1,7 @@
 // 3x-morepages §18 (U17): More search's ranking, grouping and what it never offers.
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 struct MoreSearchTests {
     @Test func foldingMatchesFoundationForEveryASCIIByteAndMixedScripts() {

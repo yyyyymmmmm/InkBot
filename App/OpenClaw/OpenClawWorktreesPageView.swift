@@ -1,5 +1,5 @@
 // [openclaw-look] Worktrees: the managed checkouts in one card (active and restorable together, newest first), the
-// New worktree rows at the top of that card, and HQ's Projects list under it. One layout from the look kit.
+// New worktree rows at the top of that card, and InkBot's Projects list under it. One layout from the look kit.
 
 // solid-ok: these pages' small sheets draw the look kit's own page (OCPage), in both looks.
 import SwiftUI
@@ -15,7 +15,7 @@ struct OCWorktreesPage: View {
         let wide = sizeClass == .regular
         OCPage {
             if model.standalone {
-                // The web's two tabs: Sessions is HQ's own Sessions list. Under Systems' own tabs they would make two
+                // The web's two tabs: Sessions is InkBot's own Sessions list. Under Systems' own tabs they would make two
                 // strips, so they show only on the page of its own.
                 OCTabs(OCWorktreesTab.allCases, selection: Binding<OCWorktreesTab>(get: { .worktrees }, set: { tab in
                     if tab == .sessions { openSessions() }
@@ -174,8 +174,8 @@ private struct OCWorktreesCreateRows: View {
 
     private var suggestionsMark: some View {
         Image(systemName: "chevron.up.chevron.down")
-            .font(Font.hq(.caption, weight: .semibold))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel2)
             .frame(width: dp(30), height: dp(30))
             .contentShape(Rectangle())
     }
@@ -239,8 +239,8 @@ private struct OCWorktreeRow: View {
 
     private var name: some View {
         Text(record.name)
-            .font(Font.hq(.subheadline, weight: .semibold))
-            .foregroundStyle(record.isRemoved ? Color.hqLabel2 : Color.hqLabel)
+            .font(Font.inkBot(.subheadline, weight: .semibold))
+            .foregroundStyle(record.isRemoved ? Color.inkBotLabel2 : Color.inkBotLabel)
             .lineLimit(1)
     }
 
@@ -293,8 +293,8 @@ private struct OCWorktreeRow: View {
     private var facts: some View {
         VStack(alignment: .leading, spacing: dp(2)) {
             Text(line)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
                 .environment(\.openURL, OpenURLAction { _ in
                     if let owner = record.ownerId { model.openSession(owner) }
@@ -302,8 +302,8 @@ private struct OCWorktreeRow: View {
                 })
             if let protection = record.gcProtection {
                 Text("GC protection: \(protection)")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -312,7 +312,7 @@ private struct OCWorktreeRow: View {
 
 // MARK: - Projects
 
-/// Registered repositories, then observed checkouts that can be registered: an HQ list the web page lacks.
+/// Registered repositories, then observed checkouts that can be registered: an InkBot list the web page lacks.
 private struct OCWorktreesProjects: View {
     @Bindable var model: OpenClawSystemsWorktreesModel
     var wide: Bool
@@ -366,12 +366,12 @@ private struct OCWorktreesProjects: View {
         HStack(alignment: .center, spacing: dp(10)) {
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(2)
                     .truncationMode(.middle)
             }
@@ -491,7 +491,7 @@ private struct OCWorktreesAddProjectSheet: View {
                 .disabled(model.busy || query.isEmpty)
         }
         if model.remoteSearching {
-            HQDelayedProgressView(label: String(localized: "Searching repositories…"))
+            InkBotDelayedProgressView(label: String(localized: "Searching repositories…"))
         } else if model.remoteSearchCompleted == query && model.remoteSearchResults.isEmpty {
             OCEmpty(String(localized: "No matching repositories"), systemImage: "magnifyingglass") {
                 Button("Clear search") { model.remoteSearchQuery = "" }.ocButton()

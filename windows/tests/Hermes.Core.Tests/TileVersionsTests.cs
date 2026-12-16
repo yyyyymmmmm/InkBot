@@ -272,7 +272,7 @@ public class TileVersionsTests
     private static string Source(string relative)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return File.ReadAllText(Path.Combine(dir, "src", relative));
     }
 
@@ -288,11 +288,11 @@ public class TileVersionsTests
         foreach (var write in new[] { "write-text", "/api/files/mkdir", "HttpMethod.Post", "HttpMethod.Put", "HttpMethod.Delete", "PostJsonAsync" })
             Assert.DoesNotContain(write, readerSection);
 
-        var sheet = Source("HermesHQ.Windows/Features/Insights/TileVersionsSheet.cs");
+        var sheet = Source("InkBot.Windows/Features/Insights/TileVersionsSheet.cs");
         Assert.Contains("TileVersionsModel.AsksFirst", sheet);
         Assert.Contains("RollBackAsync", sheet);
 
-        var tiles = Source("HermesHQ.Windows/Features/Insights/TilesPage.cs");
+        var tiles = Source("InkBot.Windows/Features/Insights/TilesPage.cs");
         Assert.Contains("TileVersionsModel.Offer(pin, ReadOnlyGateway, supportsWritable: true)", tiles);
         Assert.Contains("new TileVersionReader(session, pin.Profile, path)", tiles);
         Assert.Contains("new TileVersionStore(session, pin.Profile, path)", tiles);

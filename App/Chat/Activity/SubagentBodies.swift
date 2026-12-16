@@ -63,10 +63,10 @@ final class SubagentsBody: UIView, UITextFieldDelegate, ShelfMeasuredBody {
         divider.translatesAutoresizingMaskIntoConstraints = false
         // [mac-audit #12] Owner 2026-11-02: a pixel of the window's own display, kept right when the window moves to
         // a display of another scale (a Mac with a 1x monitor beside a 2x one); UIScreen.main's scale was the wrong one.
-        let dividerWidth = divider.widthAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale))
+        let dividerWidth = divider.widthAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale))
         dividerWidth.isActive = true
         registerForTraitChanges([UITraitDisplayScale.self]) { (body: SubagentsBody, _) in
-            dividerWidth.constant = HQShape.pixel(body.traitCollection.displayScale)
+            dividerWidth.constant = InkBotShape.pixel(body.traitCollection.displayScale)
         }
         pageColumn.axis = .vertical
         placeholder.text = String(localized: "Choose a helper to see its steps.")
@@ -312,7 +312,7 @@ enum SubagentLook {
 /// One helper: status (spinner, or a finished mark) · goal (2 lines) · time on the goal's line · › on the phone; its
 /// newest step under the goal.
 final class SubagentRowView: ShelfRowControl {
-    private let spinner = GlyphSpinner(style: .braille, color: GlyphFrames.purple, size: HQFont.symbolSize(15, like: .subheadline, cap: 24))
+    private let spinner = GlyphSpinner(style: .braille, color: GlyphFrames.purple, size: InkBotFont.symbolSize(15, like: .subheadline, cap: 24))
     private let mark = UIImageView()
     private let title = ShelfText.label(ShelfText.footnoteBold)
     private let subtitle = ShelfText.label(ShelfText.footnote, color: ChatPalette.label2, lines: 1)
@@ -352,10 +352,10 @@ final class SubagentRowView: ShelfRowControl {
                 rule.leadingAnchor.constraint(equalTo: leadingAnchor, constant: InspectorLook.margin),
                 rule.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -InspectorLook.margin),
                 rule.bottomAnchor.constraint(equalTo: bottomAnchor),
-                rule.heightAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale)),
+                rule.heightAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale)),
             ])
         }
-        timer.font = HQFont.monoDigitFace(ofSize: ShelfText.footnote.pointSize, weight: .regular)
+        timer.font = InkBotFont.monoDigitFace(ofSize: ShelfText.footnote.pointSize, weight: .regular)
         timer.textColor = ChatPalette.label2
         timer.textAlignment = .right
         subtitle.lineBreakMode = .byTruncatingTail
@@ -402,7 +402,7 @@ final class SubagentRowView: ShelfRowControl {
     func update(_ child: SubagentProgress, picked: Bool, drillIn: Bool, now: Double) {
         self.child = child
         self.picked = picked
-        layer.cornerRadius = panel ? 0 : HQShape.radius(12, .card)
+        layer.cornerRadius = panel ? 0 : InkBotShape.radius(12, .card)
         backgroundColor = picked ? ChatPalette.fill4 : .clear
         if title.text != child.goal { title.text = child.goal }
         title.numberOfLines = panel ? 1 : ShelfText.isLarge ? 0 : 2
@@ -413,7 +413,7 @@ final class SubagentRowView: ShelfRowControl {
         if subtitle.text != line { subtitle.text = line }
         spinner.isHidden = child.status != .running
         if let name = SubagentLook.symbol(child.status) {
-            mark.image = SubagentLook.image(name, size: HQFont.symbolSize(14, like: .footnote, cap: 22))
+            mark.image = SubagentLook.image(name, size: InkBotFont.symbolSize(14, like: .footnote, cap: 22))
             mark.tintColor = SubagentLook.color(child.status)
             mark.isHidden = false
         } else {
@@ -448,7 +448,7 @@ final class SubagentBackRow: ShelfRowControl {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        layer.cornerRadius = HQShape.radius(12, .card)
+        layer.cornerRadius = InkBotShape.radius(12, .card)
         layer.cornerCurve = .continuous
         icon.tintColor = ChatPalette.tint
         for v: UIView in [icon, words] {
@@ -484,9 +484,9 @@ final class SubagentBackRow: ShelfRowControl {
 /// The page: goal and status, result, steps, files, output, then the Steer row while it runs.
 final class SubagentDetailView: UIView {
     let field = UITextField()
-    let send = UIButton(type: .custom).hqPad()
-    let stop = UIButton(type: .custom).hqPad()
-    let outputToggle = UIButton(type: .system).hqPad()
+    let send = UIButton(type: .custom).inkBotPad()
+    let stop = UIButton(type: .custom).inkBotPad()
+    let outputToggle = UIButton(type: .system).inkBotPad()
     private let goal = ShelfText.label(ShelfText.subheadline)
     private let status = ShelfText.label(ShelfText.footnote, lines: ShelfText.isLarge ? 0 : 1)
     private let timer = UILabel()
@@ -498,7 +498,7 @@ final class SubagentDetailView: UIView {
     private let files = UIStackView()
     private let outputHeader = SubagentDetailView.header(String(localized: "Output"))
     private let outputBox = UIView()
-    private let output = ShelfText.label(HQFont.mono(12.5, like: .footnote, cap: 22))
+    private let output = ShelfText.label(InkBotFont.mono(12.5, like: .footnote, cap: 22))
     private let truncatedNote = ShelfText.label(ShelfText.caption, color: ChatPalette.label2)
     private let steerRow = UIStackView()
     private let feedback = ShelfText.label(ShelfText.footnote, color: ChatPalette.label2)
@@ -528,10 +528,10 @@ final class SubagentDetailView: UIView {
             column.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -dp(4)),
         ])
         // Goal, then "● Running · model · 3 tools · 1.2k tok" with the running time on the right.
-        goal.font = HQFont.face(ofSize: ShelfText.subheadline.pointSize, weight: .semibold)
+        goal.font = InkBotFont.face(ofSize: ShelfText.subheadline.pointSize, weight: .semibold)
         goal.accessibilityTraits = .header
         status.lineBreakMode = .byTruncatingTail
-        timer.font = HQFont.monoDigitFace(ofSize: ShelfText.footnote.pointSize, weight: .regular)
+        timer.font = InkBotFont.monoDigitFace(ofSize: ShelfText.footnote.pointSize, weight: .regular)
         timer.textColor = ChatPalette.label2
         timer.setContentHuggingPriority(.required, for: .horizontal)
         timer.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -595,16 +595,16 @@ final class SubagentDetailView: UIView {
         // composer-style box, a steer mark at its start, the round ↑ inside its end; its outline takes the tint while you
         // type. Stop is a small red pill on the status line, out of the way of Send.
         field.placeholder = String(localized: "Steer this helper…")
-        field.font = HQFont.preferred(.body)
+        field.font = InkBotFont.preferred(.body)
         field.adjustsFontForContentSizeCategory = true
         field.textColor = ChatPalette.label
         field.tintColor = ChatPalette.tint
         field.backgroundColor = ChatPalette.fill4
         field.layer.cornerRadius = dp(22)
         field.layer.cornerCurve = .continuous
-        field.layer.borderWidth = HQShape.hairline
+        field.layer.borderWidth = InkBotShape.hairline
         field.clearButtonMode = .never
-        let steerMark = UIImageView(image: SubagentLook.image("arrow.turn.down.right", size: HQFont.symbolSize(13, like: .body, cap: 20)))
+        let steerMark = UIImageView(image: SubagentLook.image("arrow.turn.down.right", size: InkBotFont.symbolSize(13, like: .body, cap: 20)))
         steerMark.tintColor = ChatPalette.label2
         steerMark.contentMode = .center
         steerMark.frame = CGRect(x: 0, y: 0, width: dp(40), height: dp(44))
@@ -804,7 +804,7 @@ final class SubagentStepRow: UIView {
         super.init(frame: frame)
         icon.contentMode = .center
         text.lineBreakMode = .byTruncatingTail
-        time.font = HQFont.monoDigitFace(ofSize: ShelfText.caption.pointSize, weight: .regular)
+        time.font = InkBotFont.monoDigitFace(ofSize: ShelfText.caption.pointSize, weight: .regular)
         time.textColor = ChatPalette.label2
         time.textAlignment = .right
         rail.backgroundColor = ChatPalette.separator
@@ -815,7 +815,7 @@ final class SubagentStepRow: UIView {
             icon.widthAnchor.constraint(equalToConstant: dp(18)),
             icon.centerYAnchor.constraint(equalTo: text.firstBaselineAnchor, constant: -ShelfText.footnote.capHeight / 2),
             rail.centerXAnchor.constraint(equalTo: icon.centerXAnchor),
-            rail.widthAnchor.constraint(equalToConstant: HQShape.hairline),
+            rail.widthAnchor.constraint(equalToConstant: InkBotShape.hairline),
             rail.topAnchor.constraint(equalTo: icon.bottomAnchor, constant: dp(4)),
             rail.bottomAnchor.constraint(equalTo: bottomAnchor),
             text.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: dp(8)),
@@ -832,7 +832,7 @@ final class SubagentStepRow: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func update(_ entry: SubagentStreamEntry, newest: Bool, offset: Int) {
-        icon.image = SubagentLook.image(SubagentLook.symbol(entry), size: HQFont.symbolSize(11, like: .footnote, cap: 18))
+        icon.image = SubagentLook.image(SubagentLook.symbol(entry), size: InkBotFont.symbolSize(11, like: .footnote, cap: 18))
         icon.tintColor = entry.isError ? ChatPalette.red : newest ? GlyphFrames.purple : ChatPalette.label2
         if text.text != entry.text { text.text = entry.text }
         text.textColor = entry.isError ? ChatPalette.red : newest ? ChatPalette.label : ChatPalette.label2
@@ -875,7 +875,7 @@ final class SubagentFileRow: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func update(path: String, written: Bool) {
-        icon.image = SubagentLook.image(written ? "pencil" : "doc.text", size: HQFont.symbolSize(11, like: .footnote, cap: 18))
+        icon.image = SubagentLook.image(written ? "pencil" : "doc.text", size: InkBotFont.symbolSize(11, like: .footnote, cap: 18))
         let name = (path as NSString).lastPathComponent
         let folder = (path as NSString).deletingLastPathComponent
         let s = NSMutableAttributedString(string: name, attributes: [.font: ShelfText.footnoteBold, .foregroundColor: ChatPalette.label])

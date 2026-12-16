@@ -83,7 +83,7 @@ extension SettingsEndToEndTests {
     // MARK: - L161 The one-time swipe peek
 
     @MainActor func testL05_SwipePeekPlaysOnce() throws {
-        let app = launchSignedIn(["-HQDebugResetSwipePeek", "YES", "-HQDebugPeekHold", "20"])
+        let app = launchSignedIn(["-InkBotDebugResetSwipePeek", "YES", "-InkBotDebugPeekHold", "20"])
         let peek = app.otherElements["bots.peek"]
         XCTAssertTrue(appears(peek, app, "bots-peek", timeout: 20), "the first row peeks its trailing action")
         Thread.sleep(forTimeInterval: 2.5)                                  // past any redraw of the row
@@ -92,7 +92,7 @@ extension SettingsEndToEndTests {
         app.collectionViews["bots.list"].swipeUp()
         XCTAssertTrue(waitUntil(timeout: 6) { !peek.exists }, "a scroll puts the row back")
         app.terminate()
-        app.launchArguments = ["-HQDebugNoDrag", "YES", "-HQDebugPeekHold", "6"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES", "-InkBotDebugPeekHold", "6"] + appearanceArguments
         app.launch()
         XCTAssertTrue(app.cells["bot-row-ivy"].waitForExistence(timeout: 20), "signed in still")
         XCTAssertFalse(app.descendants(matching: .any)["bots.peek"].waitForExistence(timeout: 5), "only once per install")
@@ -199,7 +199,7 @@ extension SettingsEndToEndTests {
                                                     "value": ["sectionId": "sec-work", "sectionName": "Work", "created": 1790000000001, "pinned": true]])
         let list = app.collectionViews["bots.list"]
         let filed = waitUntil(timeout: 90) {
-            if same(self.a.botsMeta("ivy")["sectionId"], "hermes-hq-pinned") { return true }
+            if same(self.a.botsMeta("ivy")["sectionId"], "inkbot-pinned") { return true }
             list.swipeDown()                                                // pull to refresh: the next full roster
             Thread.sleep(forTimeInterval: 3)
             return false
@@ -243,8 +243,8 @@ extension SettingsEndToEndTests {
 
     @MainActor func instructionsRound(desktop: Bool, text: String? = nil) throws {
         let look = (desktop ? "desktop" : "standard") + (text == nil ? "" : "-xl")
-        // Both ways, always: `-HQDebugDesktopLook` is saved, so a Desktop Look round would otherwise carry into the next.
-        let app = launchSignedIn(["-HQDebugDesktopLook", desktop ? "YES" : "NO"] + (text.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? []))
+        // Both ways, always: `-InkBotDebugDesktopLook` is saved, so a Desktop Look round would otherwise carry into the next.
+        let app = launchSignedIn(["-InkBotDebugDesktopLook", desktop ? "YES" : "NO"] + (text.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? []))
         openBotInfo(app, "ivy")
         app.botInfoTab("Brain")   // [page-tabs]
         shot(app, "L14-bot-info-tabs-\(look)")   // the tab strip stands bare in the Desktop Look, not in a second box
@@ -270,7 +270,7 @@ extension SettingsEndToEndTests {
     @MainActor func testL15_OpensABotBeforeTheBotsPageWasShown() throws {
         let app = launchSignedIn()
         app.terminate()
-        app.launchArguments = ["-HQDebugNoDrag", "YES", "-HQDebugSessionsTab", "YES", "-HQDebugOpenBot", "research"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES", "-InkBotDebugSessionsTab", "YES", "-InkBotDebugOpenBot", "research"] + appearanceArguments
         app.launch()
         XCTAssertTrue(appears(app.tables["chat.table"], app, "L227-open", timeout: 30), "Research's chat opens from the Sessions tab")
         XCTAssertTrue(says(app, "Three papers to read.").waitForExistence(timeout: 10), "its own chat")
@@ -280,7 +280,7 @@ extension SettingsEndToEndTests {
     // MARK: - L237 The Undo pill
 
     @MainActor func testL16_UndoPillNamesItselfAndGoes() throws {
-        let app = launchSignedIn(["-HQDebugUndoSeconds", "10"])
+        let app = launchSignedIn(["-InkBotDebugUndoSeconds", "10"])
         pressMenu(app, app.cells["bot-row-research"], "Hide from Bots")
         let pill = app.otherElements["undo-pill"]
         XCTAssertTrue(pill.waitForExistence(timeout: 8), "the Undo pill")
@@ -294,7 +294,7 @@ extension SettingsEndToEndTests {
 
     /// In the Desktop Look the system tab bar is hidden: the pill sits above the docked bar, not over its tabs.
     @MainActor func testL16b_UndoPillClearsTheDockedBar() throws {
-        let app = launchSignedIn(["-HQDebugUndoSeconds", "10", "-hqn.theme.desktopLook", "<true/>"])
+        let app = launchSignedIn(["-InkBotDebugUndoSeconds", "10", "-hqn.theme.desktopLook", "<true/>"])
         let bar = app.otherElements["desktop-tab-bar"]
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "the docked bar")
         // The docked bar has a More tab of its own: the menu's More is the other one (a tap on the tab closes the menu).
@@ -413,7 +413,7 @@ extension SettingsEndToEndTests {
         for look in ["ios", "desktop"] {
             if look == "desktop" {
                 app.terminate()
-                app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearanceArguments + ["-HQDebugDesktopLook", "YES"]
+                app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearanceArguments + ["-InkBotDebugDesktopLook", "YES"]
                 app.launch()
                 XCTAssertTrue(app.collectionViews["bots.list"].waitForExistence(timeout: 20), "signed in still (\(look))")
             }

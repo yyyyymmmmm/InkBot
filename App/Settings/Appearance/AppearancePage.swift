@@ -29,7 +29,7 @@ enum AppearancePage {
     static func make(model: SettingsRootModel, router: SettingsRouter, reveal: String? = nil) -> UIViewController {
         let page = SettingsPageController(title: title, AppearancePageView(model: model, router: router, reveal: reveal))
         page.view.accessibilityIdentifier = "settings.appearance-page"
-        page.view.backgroundColor = HQPalette.paneGroupedPage
+        page.view.backgroundColor = InkBotPalette.paneGroupedPage
         return page
     }
 }
@@ -44,7 +44,7 @@ struct AppearancePageView: View {
         ScrollViewReader { proxy in
             List { Group {
                 AppearanceSections(model: model, router: router, revealed: revealed)
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsList()
             .accessibilityIdentifier("settings.appearance-list")
             .onAppear { model.refresh() }   // App Icon's value, back from its page
@@ -54,7 +54,7 @@ struct AppearancePageView: View {
                 try? await Task.sleep(for: .milliseconds(350))
                 revealed = reveal
                 try? await Task.sleep(for: .milliseconds(60))
-                HQMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
+                InkBotMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
                 try? await Task.sleep(for: .seconds(1.4))
                 revealed = nil
             }
@@ -89,7 +89,7 @@ struct AppearanceSections: View {
     #endif
     @Environment(\.colorSchemeContrast) private var systemContrast
 
-    private var increaseContrast: Bool { systemContrast == .increased || HQAccessibility.overrides.contrast }
+    private var increaseContrast: Bool { systemContrast == .increased || InkBotAccessibility.overrides.contrast }
 
     var body: some View {
         let _ = Theme.touch()
@@ -101,9 +101,9 @@ struct AppearanceSections: View {
         InkBotThemeSection(state: state)
         Section {
             lightOrDark
-        } header: { HQSectionLabel { Text("Appearance Mode") } } footer: {
+        } header: { InkBotSectionLabel { Text("Appearance Mode") } } footer: {
             if let forced = AppearanceSetting.forcedBySkin {
-                HQSectionFooter {
+                InkBotSectionFooter {
                     Text(forced == .dark ? String(localized: "\(state.skin.label) has only a dark look.") : String(localized: "\(state.skin.label) has only a light look."))
                 }
             }
@@ -133,25 +133,21 @@ struct AppearanceSections: View {
         }
     }
 
-    private func header(_ part: Part) -> some View { HQSectionLabel { Text(part.title) } }
+    private func header(_ part: Part) -> some View { InkBotSectionLabel { Text(part.title) } }
 
     // MARK: Notes
 
     private func lookNote(_ state: ThemeState) -> String? {
         #if targetEnvironment(macCatalyst)
-        let macTransparencyNote: String? = (systemReduceTransparency || HQAccessibility.overrides.reduceTransparency)
+        let macTransparencyNote: String? = (systemReduceTransparency || InkBotAccessibility.overrides.reduceTransparency)
             ? String(localized: "Window Transparency is off while Reduce Transparency is enabled in System Settings.")
-            : PortalChrome.solidFrame(state)
-                // [portal] The frame is the desktop app's solid canvas (`MacGlassShell.glassVeilColor`).
-                ? String(localized: "Window Transparency lets your desktop show faintly through the chat. The window’s frame stays solid, as the Hermes desktop app’s.")
-                : String(localized: "Window Transparency lets your desktop show softly through the window.")
+            : String(localized: "Window Transparency lets your desktop show softly through the window.")
         #else
         let macTransparencyNote: String? = nil
         #endif
         // The Mac's note goes last: ahead of High Contrast's "Sets your messages…", that line read as Window
         // Transparency's doing.
         let parts = [
-            state.portalLookNote,
             state.desktopLook ? ThemeContrast.switchNote(state, increaseContrast: increaseContrast) ?? ThemeSettingsView.contrastNote : nil,
             state.desktopLook ? ThemeSettingsView.cornersNote(state) : nil,
             macTransparencyNote,
@@ -183,13 +179,13 @@ struct AppearanceSections: View {
                 .revealRow(AppearanceRows.desktopRadius, revealed)
             }
         } header: { header(.look) } footer: {
-            if let note = lookNote(state) { HQSectionFooter { Text(note) } }
+            if let note = lookNote(state) { InkBotSectionFooter { Text(note) } }
         }
     }
 
     #if targetEnvironment(macCatalyst)
     private func windowTransparencyRow(_ state: ThemeState) -> some View {
-        let forcedOff = systemReduceTransparency || HQAccessibility.overrides.reduceTransparency
+        let forcedOff = systemReduceTransparency || InkBotAccessibility.overrides.reduceTransparency
         return Toggle(isOn: Binding(get: { !forcedOff && windowTransparency }, set: { on in
             windowTransparency = on
             MacGlassShell.setUserTransparencyEnabled(on)
@@ -197,7 +193,7 @@ struct AppearanceSections: View {
         })) {
             SettingsRowLabel(title: String(localized: "Window Transparency"), systemImage: "square.on.square")
         }
-        .tint(state.desktopLook ? Color.hqTintText : nil)
+        .tint(state.desktopLook ? Color.inkBotTintText : nil)
         .disabled(forcedOff)
         .accessibilityIdentifier("settings.window-transparency")
         .revealRow(AppearanceRows.windowTransparency, revealed)
@@ -211,7 +207,7 @@ struct AppearanceSections: View {
         })) {
             SettingsRowLabel(title: String(localized: "High Contrast"), systemImage: "circle.righthalf.filled")
         }
-        .tint(Color.hqTintText)
+        .tint(Color.inkBotTintText)
         .disabled(increaseContrast)
         .accessibilityIdentifier("theme.highContrast")
         .revealRow(AppearanceRows.highContrast, revealed)
@@ -230,7 +226,7 @@ struct AppearanceSections: View {
         if let forced = AppearanceSetting.forcedBySkin {
             // [desktoplook2] A skin with one look: the row says so instead of offering a choice that does nothing.
             LabeledContent {
-                Text(forced.title).foregroundStyle(Color.hqLabel2)
+                Text(forced.title).foregroundStyle(Color.inkBotLabel2)
             } label: {
                 SettingsRowLabel(title: String(localized: "Light or Dark"), systemImage: "circle.lefthalf.filled")
             }
@@ -244,11 +240,11 @@ struct AppearanceSections: View {
                 Spacer(minLength: 16)
                 MacPopUp(label: String(localized: "Light or Dark"), selection: appearanceSelection, options: AppearanceSetting.allCases) { $0.title }
                     .accessibilityIdentifier("settings.appearance")
-                    .hqMacSettingsControl()
+                    .inkBotMacSettingsControl()
             }
             .revealRow(AppearanceRows.lightOrDark, revealed)
         } else {
-            HQSegmentedPicker(String(localized: "Appearance Mode"), options: AppearanceSetting.allCases.map {
+            InkBotSegmentedPicker(String(localized: "Appearance Mode"), options: AppearanceSetting.allCases.map {
                 ($0 == .system ? String(localized: "Follow System") : $0.title, $0)
             }, selection: appearanceSelection, ticks: false)
             .labelsHidden()
@@ -268,15 +264,15 @@ struct AppearanceSections: View {
                 header(.size)
                 Spacer()
                 Text(verbatim: "\(previewScale ?? state.uiScalePercent)%")
-                    .font(Font.hq(.footnote)).monospacedDigit().foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel2)
                     .accessibilityIdentifier("appearance.scalePercent")
             }
         } footer: {
-            HQSectionFooter {
+            InkBotSectionFooter {
                 if let previewScale {
                     // Preview below the thumb so the slider stays under the finger as the text wraps.
                     Text(ThemeSettingsView.conciseScaleNote)
-                        .font(Font(HQFont.previewFootnote(at: previewScale)))
+                        .font(Font(InkBotFont.previewFootnote(at: previewScale)))
                 } else {
                     Text(ThemeSettingsView.conciseScaleNote)
                 }
@@ -305,11 +301,11 @@ private struct LookModePicker: View {
             return traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.06) : UIColor(white: 1, alpha: 0.56)
         }
         #endif
-        return HQPalette.groupedPage.resolvedColor(with: traits)
+        return InkBotPalette.groupedPage.resolvedColor(with: traits)
     }
 
     var body: some View {
-        let font = Font.hq(.subheadline, weight: .semibold).resolve(in: context).ctFont as UIFont
+        let font = Font.inkBot(.subheadline, weight: .semibold).resolve(in: context).ctFont as UIFont
         let width = (state.side.lookShortName as NSString).size(withAttributes: [.font: font]).width
         let minimum = max(dp(112), ceil(width + font.pointSize * 1.2) + dp(20))
         ThemeCardLayout(minimumWidth: minimum, maxColumns: typeSize.isAccessibilitySize ? 1 : 2, spacing: dp(10)) {
@@ -317,7 +313,7 @@ private struct LookModePicker: View {
             card(title: state.side.lookShortName, isDesktop: true)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .hqRowPadding(4)
+        .inkBotRowPadding(4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("theme.desktopLook")
     }
@@ -326,22 +322,22 @@ private struct LookModePicker: View {
         let selected = state.desktopLook == isDesktop
         let preview = ThemeStore.previewLook(isDesktop, from: state, skinBeforeLook: skinBeforeLook)
         let cardPad = dp(7)
-        let corner = HQShape.radius(dp(12), .card)
-        let miniCorner = max(dp(3), HQShape.concentric(outer: corner, inset: cardPad))
+        let corner = InkBotShape.radius(dp(12), .card)
+        let miniCorner = max(dp(3), InkBotShape.concentric(outer: corner, inset: cardPad))
         return Button { pick(isDesktop) } label: {
             VStack(alignment: .leading, spacing: dp(8)) {
                 ThemeCardPreview(state: preview, split: false, radius: miniCorner)
                     .frame(height: dp(54))
                 HStack(spacing: dp(4)) {
                     Text(title)
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     Spacer(minLength: 0)
                     if selected {
                         Image(systemName: "checkmark")
-                            .font(Font.hq(.caption, weight: .bold))
+                            .font(Font.inkBot(.caption, weight: .bold))
                             .symbolRenderingMode(.monochrome)
-                            .foregroundStyle(Color.hqLabel)
+                            .foregroundStyle(Color.inkBotLabel)
                             .accessibilityHidden(true)
                     }
                 }
@@ -350,7 +346,7 @@ private struct LookModePicker: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(uiColor: Self.cardFill), in: RoundedRectangle(cornerRadius: corner, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .strokeBorder(selected ? Color.hqSelectionRing : Color.hqStroke, lineWidth: selected ? HQShape.line(2) : HQShape.hairline))
+                .strokeBorder(selected ? Color.inkBotSelectionRing : Color.inkBotStroke, lineWidth: selected ? InkBotShape.line(2) : InkBotShape.hairline))
             .contentShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -379,7 +375,7 @@ struct UIScaleRow: View {
 
     /// [segments] The one segmented control in both looks (the desktop strip draws the Desktop Look's presets).
     private var picker: some View {
-        HQSegmentedPicker(String(localized: "UI Scale"), options: ThemeState.scalePresets.map { ("\($0)%", $0) },
+        InkBotSegmentedPicker(String(localized: "UI Scale"), options: ThemeState.scalePresets.map { ("\($0)%", $0) },
                           selection: Binding(get: { state.uiScalePercent }, set: { percent in
                               guard percent != state.uiScalePercent else { return }
                               Haptics.play(.selection)
@@ -396,7 +392,7 @@ struct UIScaleRow: View {
                 HStack(spacing: dp(12)) {
                     AppearanceControlTitle(title: String(localized: "UI Scale"), symbol: symbol)
                     Spacer(minLength: dp(8))
-                    picker.frame(minWidth: HQFont.scaled(276)).fixedSize()
+                    picker.frame(minWidth: InkBotFont.scaled(276)).fixedSize()
                 }
                 VStack(alignment: .leading, spacing: dp(10)) {
                     HStack(spacing: 0) {
@@ -405,17 +401,17 @@ struct UIScaleRow: View {
                     }
                     picker
                 }
-                .hqRowPadding(4)
+                .inkBotRowPadding(4)
             }
         } else if state.desktopLook {
-            picker.hqRowPadding(4)
+            picker.inkBotRowPadding(4)
         } else {
             Slider(value: sliderIndex, in: 0...Double(ThemeState.scalePresets.count - 1), step: 1) {
                 Text("Text Size")
             } minimumValueLabel: {
-                Text(verbatim: "A").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                Text(verbatim: "A").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             } maximumValueLabel: {
-                Text(verbatim: "A").font(Font.hq(.title3)).foregroundStyle(Color.hqLabel2)
+                Text(verbatim: "A").font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotLabel2)
             } onEditingChanged: { editing in
                 dragging = editing
                 if !editing { finishScale() }
@@ -469,22 +465,22 @@ struct HermesCornersRow: View {
 
     var body: some View {
         let points = Int((draft ?? Double(stored)).rounded())
-        let cardR = HQShape.desktopRadius(.card, base: CGFloat(points))
-        let controlR = HQShape.desktopRadius(.control, base: CGFloat(points))
-        let pillR = HQShape.desktopRadius(.capsule, base: CGFloat(points))
+        let cardR = InkBotShape.desktopRadius(.card, base: CGFloat(points))
+        let controlR = InkBotShape.desktopRadius(.control, base: CGFloat(points))
+        let pillR = InkBotShape.desktopRadius(.capsule, base: CGFloat(points))
         VStack(alignment: .leading, spacing: dp(10)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 AppearanceControlTitle(title: String(localized: "Corners"), symbol: symbol)
                 Spacer(minLength: 8)
-                Text("\(points) pt").monospacedDigit().foregroundStyle(Color.hqLabel2)
+                Text("\(points) pt").monospacedDigit().foregroundStyle(Color.inkBotLabel2)
                 if points != ThemeState.defaultDesktopRadius {
                     Button("Reset") {
                         Haptics.play(.selection)
                         draft = nil
                         commit(ThemeState.defaultDesktopRadius)
                     }
-                    .font(Font.hq(.footnote, weight: .medium))
-                    .foregroundStyle(Color.hqTintText)
+                    .font(Font.inkBot(.footnote, weight: .medium))
+                    .foregroundStyle(Color.inkBotTintText)
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("theme.desktopRadiusReset")
                 }
@@ -493,40 +489,40 @@ struct HermesCornersRow: View {
             // Live miniature showing a Hermes card, primary + outlined button, pill chip, and bubble morphing together.
             HStack(spacing: dp(8)) {
                 Text("Primary")
-                    .font(Font.hq(.caption, weight: .semibold))
-                    .foregroundStyle(Color.hqOnTintFill)
+                    .font(Font.inkBot(.caption, weight: .semibold))
+                    .foregroundStyle(Color.inkBotOnTintFill)
                     .padding(.horizontal, dp(10))
                     .padding(.vertical, dp(6))
-                    .background(Color.hqTintFill, in: RoundedRectangle(cornerRadius: min(controlR, 13), style: .continuous))
+                    .background(Color.inkBotTintFill, in: RoundedRectangle(cornerRadius: min(controlR, 13), style: .continuous))
                 Text("Button")
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel)
                     .padding(.horizontal, dp(10))
                     .padding(.vertical, dp(6))
-                    .background(Color(uiColor: HQPalette.card), in: RoundedRectangle(cornerRadius: min(controlR, 13), style: .continuous))
+                    .background(Color(uiColor: InkBotPalette.card), in: RoundedRectangle(cornerRadius: min(controlR, 13), style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: min(controlR, 13), style: .continuous)
-                        .strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline))
+                        .strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
                 Text("Tag")
-                    .font(Font.hq(.caption2, weight: .medium))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption2, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .padding(.horizontal, dp(8))
                     .padding(.vertical, dp(4))
-                    .background(Color.hqFill3, in: RoundedRectangle(cornerRadius: min(pillR, 11), style: .continuous))
+                    .background(Color.inkBotFill3, in: RoundedRectangle(cornerRadius: min(pillR, 11), style: .continuous))
                 Spacer(minLength: 0)
                 Text("Hi!")
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqMeText)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotMeText)
                     .padding(.horizontal, dp(10))
                     .padding(.vertical, dp(4))
-                    .background(Color.hqMeBubble, in: RoundedRectangle(cornerRadius: min(cardR, 13), style: .continuous))
+                    .background(Color.inkBotMeBubble, in: RoundedRectangle(cornerRadius: min(cardR, 13), style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: min(cardR, 13), style: .continuous)
-                        .strokeBorder(Color(uiColor: ChatPalette.meBorder), lineWidth: HQShape.hairline))
+                        .strokeBorder(Color(uiColor: ChatPalette.meBorder), lineWidth: InkBotShape.hairline))
             }
             .padding(dp(10))
             .frame(maxWidth: .infinity)
-            .background(Color(uiColor: HQPalette.groupedPage), in: RoundedRectangle(cornerRadius: cardR, style: .continuous))
+            .background(Color(uiColor: InkBotPalette.groupedPage), in: RoundedRectangle(cornerRadius: cardR, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: cardR, style: .continuous)
-                .strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline))
+                .strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
             .accessibilityHidden(true)
 
             VStack(spacing: dp(2)) {
@@ -537,14 +533,14 @@ struct HermesCornersRow: View {
                 }), in: Double(Self.range.lowerBound)...Double(Self.range.upperBound)) {
                     Text("\(Theme.shared.state.side.lookShortName) Corners")   // [openclaw-themes]
                 } minimumValueLabel: {
-                    Image(systemName: "square").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+                    Image(systemName: "square").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
                 } maximumValueLabel: {
-                    Image(systemName: "capsule").foregroundStyle(Color.hqLabel2).accessibilityHidden(true)
+                    Image(systemName: "capsule").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
                 } onEditingChanged: { editing in
                     dragging = editing
                     if !editing { finish() }
                 }
-                .tint(Color.hqTintFill)   // [portal] a slider's track is a fill
+                .tint(Color.inkBotTintFill)
                 .accessibilityValue("\(points) points")
                 .accessibilityIdentifier("theme.desktopRadius")
 
@@ -557,9 +553,9 @@ struct HermesCornersRow: View {
                             commit(tick)
                         } label: {
                             Text("\(tick)")
-                                .font(Font.hq(.caption2, weight: tick == points ? .semibold : .regular))
+                                .font(Font.inkBot(.caption2, weight: tick == points ? .semibold : .regular))
                                 .monospacedDigit()
-                                .foregroundStyle(tick == points ? Color.hqLabel : Color.hqLabel3)
+                                .foregroundStyle(tick == points ? Color.inkBotLabel : Color.inkBotLabel3)
                                 .padding(.vertical, dp(2))
                                 .padding(.horizontal, dp(4))
                                 .contentShape(Rectangle())
@@ -573,7 +569,7 @@ struct HermesCornersRow: View {
                 .padding(.horizontal, dp(24))
             }
         }
-        .hqRowPadding(4)
+        .inkBotRowPadding(4)
     }
 
     private func finish() {
@@ -593,7 +589,7 @@ private struct AppearanceControlTitle: View {
         if let symbol {
             SettingsRowLabel(title: title, systemImage: symbol)
         } else {
-            Text(title).foregroundStyle(Color.hqLabel).fixedSize()
+            Text(title).foregroundStyle(Color.inkBotLabel).fixedSize()
         }
     }
 }
@@ -612,10 +608,10 @@ private struct InkBotThemeSection: View {
             }
         } header: {
             HStack {
-                HQSectionLabel { Text("Theme") }
+                InkBotSectionLabel { Text("Theme") }
                 Spacer()
                 Text(NSLocalizedString(state.skin.label, comment: "Theme name"))
-                    .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     .textCase(nil)
             }
         }
@@ -634,7 +630,7 @@ private struct LiveChatSample: View {
                 .padding(.horizontal, dp(14))
                 .padding(.vertical, dp(10))
         }
-        .background(Color.hqPage)
+        .background(Color.inkBotPage)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Chat Preview")
         .accessibilityIdentifier("appearance.themePreview")

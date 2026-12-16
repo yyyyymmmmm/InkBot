@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -69,7 +70,7 @@ public class PluginPagesAndComposioParityTests
              {"name":"hermes-hq-theme","label":"Theme","tab":{"path":"theme"},"entry":"dist/index.js"},
              {"name":"inkbot-proactive","label":"Other","tab":{"path":"proactive"},"entry":"dist/index.js"}]
             """);
-        Assert.Equal("InkBot-Proactive", Assert.Single(pages).Label);
+        Assert.Equal(InkBotPlugins.Label("inkbot-proactive"), Assert.Single(pages).Label);
         Assert.Contains("\"readOnly\":true", PluginPageBridge.BuildHostHtml(pages[0], "ivy", "", "", readOnly: true));
         Assert.True(PluginPageBridge.Permits("POST", "memory-wiki", true));
         foreach (var method in new[] { "POST", "PUT", "PATCH", "DELETE" })
@@ -77,15 +78,16 @@ public class PluginPagesAndComposioParityTests
     }
 
     [Theory]
-    [InlineData("inkbot-bridge", "InkBot-Bridge")]
-    [InlineData("inkbot-browser", "InkBot-Browser")]
-    [InlineData("inkbot-screen", "InkBot-Screen")]
-    [InlineData("inkbot-proactive", "InkBot-Proactive")]
-    public void PluginTitlePreservesGatewayId(string id, string label)
+    [InlineData("inkbot-bridge", "Mobile Link", "手机互联")]
+    [InlineData("inkbot-browser", "Browser", "浏览器")]
+    [InlineData("inkbot-screen", "Screen Sharing", "屏幕共享")]
+    [InlineData("inkbot-proactive", "Proactive", "主动提醒")]
+    public void PluginTitlePreservesGatewayId(string id, string label, string chineseLabel)
     {
         var plugin = PluginInfo.Read(new JsonObject { ["name"] = id, ["status"] = "enabled" })!;
         Assert.Equal(id, plugin.Name);
-        Assert.Equal(label, plugin.Title);
+        Assert.Equal(label, InkBotPlugins.Label(id, CultureInfo.GetCultureInfo("en-US")));
+        Assert.Equal(chineseLabel, InkBotPlugins.Label(id, CultureInfo.GetCultureInfo("zh-CN")));
         Assert.False(InkBotPlugins.Retired(id));
     }
 

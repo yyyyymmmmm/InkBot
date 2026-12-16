@@ -1,4 +1,4 @@
-// Phone Calls (Beta): the calls an HQ account made, kept on this device so the call sheet and Settings › Phone Calls ›
+// Phone Calls (Beta): the calls an InkBot account made, kept on this device so the call sheet and Settings › Phone Calls ›
 // Call history still show them after a relaunch. One file per account, named by a hash of the account id, under
 // Application Support/PhoneCalls. Never the samplehost key (that stays in the Keychain, samplehostClient.swift).
 
@@ -64,7 +64,7 @@ nonisolated struct PhoneHistoryStore: Sendable {
         catch { return false }
     }
 
-    /// Every account's history (DEBUG `-HQDebugResetAccounts`).
+    /// Every account's history (DEBUG `-InkBotDebugResetAccounts`).
     func removeAll() {
         try? FileManager.default.removeItem(at: directory)
     }

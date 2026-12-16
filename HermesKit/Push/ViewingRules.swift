@@ -1,4 +1,4 @@
-// [viewing] Which chat this device has in front of its person, as the add-on is told (hermes-hq-push 0.9.66).
+// [viewing] Which chat this device has in front of its person, as the add-on is told (inkbot-bridge 0.1.0).
 //
 // A tester 2026-11-18: with a bot's chat open on the Mac, each reply also alerted the iPhone. Every device already
 // keeps quiet about the chat it shows, but no device knew what another showed. Now the device that shows a chat says

@@ -1,5 +1,5 @@
-// [terminal] The Terminal page's socket (docs/spec/terminal.md): hermes-hq-push 0.9.25's
-// `/api/plugins/hermes-hq-push/terminal?ticket=…&session=<32 hex>&cols=&rows=&since=`, one socket per open page.
+// [terminal] The Terminal page's socket (docs/spec/terminal.md): inkbot-bridge 0.1.0's
+// `/api/plugins/inkbot-bridge/terminal?ticket=…&session=<32 hex>&cols=&rows=&since=`, one socket per open page.
 // Computer → app: binary frames are what the shell printed, in order; text frames are JSON: `ready` first (the bytes
 // after it start at byte `offset` of everything that shell printed), `exit` when the shell ends, `ping` after 20 s of
 // quiet. App → computer: binary frames are keys and pastes as typed; text frames `resize`, `end` and `ping`.
@@ -13,9 +13,9 @@ nonisolated enum TerminalWire {
     /// The add-on sends frames of at most 64 KB; room for a burst of them and the JSON.
     static let maxMessage = 4 << 20
 
-    /// Only the two known terminal endpoints may receive a single-use ticket.
+    /// Only the terminal endpoint may receive a single-use ticket.
     static func socketURL(base: URL, query: [URLQueryItem], ticket: String, path: String = Self.path) -> URL? {
-        guard path == Self.path || path == InkBotPluginRoutes.bridge + "/terminal" else { return nil }
+        guard path == Self.path else { return nil }
         guard var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
         switch parts.scheme?.lowercased() {
         case "https": parts.scheme = "wss"
@@ -94,7 +94,7 @@ nonisolated enum TerminalWire {
         case full
         /// The shell couldn't start, or the add-on refused the request: its reason.
         case refused(String)
-        /// Something on the way answered the socket 404 though the add-on has the Terminal: a Hermes HQ edge from
+        /// Something on the way answered the socket 404 though the add-on has the Terminal: a InkBot edge from
         /// before it let /terminal through (or another relay that only passes the sockets it knows).
         case blocked
         /// The first dial never reached the shell after `TerminalConnection.giveUpAfter` tries.

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- [mac] The Mac app (Mac Catalyst): InkBot.entitlements under macOS's key names, inside the App Sandbox the
+     Mac App Store asks for. Gateways and the Nous loopback catch (LoopbackRelay) need the network both ways; photos,
+     voice and Talk need the camera and microphone; attachments come from files the owner picks. -->
+<dict>
+	<!-- Role-scoped Keychain access groups: primary app group first (app-only secrets),
+	     plus scoped groups shared only with the extensions that need them (.push, .widgets, .share). -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID)</string>
+		<string>$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID).push</string>
+		<string>$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID).widgets</string>
+		<string>$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID).share</string>
+	</array>
+	<key>com.apple.developer.aps-environment</key>
+	<string>$(HQ_APS_ENVIRONMENT)</string>
+	<key>com.apple.developer.usernotifications.communication</key>
+	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.inkbot.app</string>
+	</array>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<key>com.apple.security.device.camera</key>
+	<true/>
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<key>com.apple.security.personal-information.photos-library</key>
+	<true/>
+	<!-- [device-access] Settings › Device Access: the sandbox doors for Contacts, Location, and Calendar and Reminders. -->
+	<key>com.apple.security.personal-information.addressbook</key>
+	<true/>
+	<key>com.apple.security.personal-information.location</key>
+	<true/>
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
+</dict>
+</plist>

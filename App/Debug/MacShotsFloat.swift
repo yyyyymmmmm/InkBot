@@ -1,10 +1,10 @@
-// [Mac AAA 2026-11-17] DEBUG: `-HQDebugMacShotsFloat YES`, everything that floats over the Mac message box, in one
+// [Mac AAA 2026-11-17] DEBUG: `-InkBotDebugMacShotsFloat YES`, everything that floats over the Mac message box, in one
 // run: the first bot's chat at its newest end and scrolled up a step at a time (so the rows pass under the box and
 // whatever floats over it), the activity shelf opened, a reply banner, a picture in the tray, a reply running (its
 // activity pill), a queued message, then the window at 1000 × 700. Each picture comes with `<name>-float.txt`: the
 // chat's views in drawing order (back to front) with their frames, and the message box's frame, so what sits over
 // or under what, and the gaps, can be read off.
-// `-HQDebugFloatBot <id>` picks the chat. `-HQDebugFloatSteps <list>` (comma-separated: scroll, pillgo, pillhover, shelf, reply, edit, tray, work, queue, head, narrow) runs only those parts.
+// `-InkBotDebugFloatBot <id>` picks the chat. `-InkBotDebugFloatSteps <list>` (comma-separated: scroll, pillgo, pillhover, shelf, reply, edit, tray, work, queue, head, narrow) runs only those parts.
 
 #if DEBUG && targetEnvironment(macCatalyst)
 import UIKit
@@ -15,15 +15,15 @@ extension MacShots {
     @MainActor static func floatTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
         guard !floatTourStarted else { while true { try? await Task.sleep(for: .seconds(60)) } }
         floatTourStarted = true
-        let only = UserDefaults.standard.string(forKey: "HQDebugFloatSteps").map { Set($0.split(separator: ",").map(String.init)) }
+        let only = UserDefaults.standard.string(forKey: "InkBotDebugFloatSteps").map { Set($0.split(separator: ",").map(String.init)) }
         func runs(_ part: String) -> Bool { only?.contains(part) ?? true }
         var step = 0
         var log = ""
         tabs.selectedIndex = 0
         try? await Task.sleep(for: .seconds(1))
-        // `-HQDebugFloatBot <id>` (default: the stand-in's main bot, `default`): the same chat in every run, whichever
+        // `-InkBotDebugFloatBot <id>` (default: the stand-in's main bot, `default`): the same chat in every run, whichever
         // bot spoke last.
-        let wanted = UserDefaults.standard.string(forKey: "HQDebugFloatBot") ?? "default"
+        let wanted = UserDefaults.standard.string(forKey: "InkBotDebugFloatBot") ?? "default"
         guard let bot = tabs.services.bots.first(where: { $0.id == wanted }) ?? tabs.services.bots.first else { return }
         tabs.botsViewController.open(bot.id)
         try? await Task.sleep(for: .seconds(3.5))
@@ -79,10 +79,10 @@ extension MacShots {
             log += "controls installed before layout that grew past a small button:\n\(MacHover.debugSweptReport(in: chat.view))\n"
         }
         if runs("scroll") {
-            // `-HQDebugFloatScrollStep <pt>` (default 90) and `-HQDebugFloatScrollCount <n>` (default 7).
-            let stepBy = UserDefaults.standard.double(forKey: "HQDebugFloatScrollStep")
-            let count = max(1, UserDefaults.standard.integer(forKey: "HQDebugFloatScrollCount"))
-            for index in 1...(UserDefaults.standard.object(forKey: "HQDebugFloatScrollCount") == nil ? 7 : count) {
+            // `-InkBotDebugFloatScrollStep <pt>` (default 90) and `-InkBotDebugFloatScrollCount <n>` (default 7).
+            let stepBy = UserDefaults.standard.double(forKey: "InkBotDebugFloatScrollStep")
+            let count = max(1, UserDefaults.standard.integer(forKey: "InkBotDebugFloatScrollCount"))
+            for index in 1...(UserDefaults.standard.object(forKey: "InkBotDebugFloatScrollCount") == nil ? 7 : count) {
                 let before = chat.tableView.contentOffset.y
                 chat.debugScroll(by: stepBy > 0 ? stepBy : 90)
                 if abs(chat.tableView.contentOffset.y - before) < 2 { break }

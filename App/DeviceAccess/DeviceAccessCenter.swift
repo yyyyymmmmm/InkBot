@@ -1,4 +1,4 @@
-// [device-access] This phone's side of Device Access (hermes-hq-push 0.9.19 Contacts, 0.9.21 every kind): tells the
+// [device-access] This phone's side of Device Access (inkbot-bridge 0.1.0 Contacts, 0.1.0 every kind): tells the
 // signed-in gateway what it shares, and answers what bots asked. Requests are fetched when the add-on's silent push
 // wakes the app (AppDelegate), when the app comes back on screen, and after sign-in; each is checked against this
 // phone's own switches (DeviceAccess.check) and then run by its kind's handler (DeviceAccessHandlers). Each one is
@@ -35,8 +35,8 @@ import UIKit
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         #if DEBUG
-        // UI tests: `-HQDebugResetDeviceAccess YES` starts with nothing shared, no gateway told and no drafts waiting.
-        if defaults.bool(forKey: "HQDebugResetDeviceAccess") {
+        // UI tests: `-InkBotDebugResetDeviceAccess YES` starts with nothing shared, no gateway told and no drafts waiting.
+        if defaults.bool(forKey: "InkBotDebugResetDeviceAccess") {
             defaults.removeObject(forKey: DeviceAccess.Settings.key)
             defaults.removeObject(forKey: "hq.deviceAccess.holders")
             defaults.removeObject(forKey: Self.recentKey)

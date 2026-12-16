@@ -27,7 +27,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
             // [mac] Stress test 2026-10-28 round 8: placed as it's set. A state set after the last layout (each reload
             // writes a fresh one) kept the system's centring until something laid the page out again, so its title
             // stood 17 to 22 pt above the detail placeholder's.
-            hqPlaceMacEmptyTitle()
+            inkBotPlaceMacEmptyTitle()
             guard flipped else { return }
             NotificationCenter.default.post(name: DetailPlaceholderViewController.listStateChanged, object: self)
         }
@@ -39,7 +39,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
     private var sections: [(JobWords.Section, [String])] = []
     private var query = ""
     private var completedOpen = false
-    private lazy var skeleton = HQDelayedShow(after: RosterStateCopy.indicatorAfter, while: { [weak self] in self.map { !$0.store.hasList && $0.store.loading } ?? false },
+    private lazy var skeleton = InkBotDelayedShow(after: RosterStateCopy.indicatorAfter, while: { [weak self] in self.map { !$0.store.hasList && $0.store.loading } ?? false },
                                               onShow: { [weak self] in self?.reload(animated: false) })
     /// UX study #206: a stalled first load says the gateway is slow, with Try Again.
     private let slowClock = SlowLoadClock()
@@ -102,15 +102,15 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
                 : String(localized: "Jobs")
             updateScopeBar()
         }
-        hqPlaceMacEmptyTitle()   // [mac] Stress test 2026-10-28 round 7: the title level with the detail placeholder's
+        inkBotPlaceMacEmptyTitle()   // [mac] Stress test 2026-10-28 round 7: the title level with the detail placeholder's
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.panePage
+        view.backgroundColor = InkBotPalette.panePage
         collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: makeLayout())
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        collectionView.backgroundColor = HQPalette.panePage
+        collectionView.backgroundColor = InkBotPalette.panePage
         collectionView.delegate = self
         collectionView.alwaysBounceVertical = true
         collectionView.keyboardDismissMode = .onDrag
@@ -126,7 +126,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         notices = PageNoticeHost(in: view)
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.pulledToRefresh() }, for: .valueChanged)
-        collectionView.hqInstallRefresh(refresh)
+        collectionView.inkBotInstallRefresh(refresh)
         searchCapsule = PageBarCapsule.search(on: self, page: "jobs", placeholder: String(localized: "Search Jobs"), updater: self)   // [morepages] §5
         configureDataSource()
         claimStore()
@@ -259,9 +259,9 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
             if UIDevice.current.userInterfaceIdiom == .phone {
                 background.backgroundInsets = .init(top: 6, leading: ListGutter.side, bottom: 6, trailing: ListGutter.side)
                 background.cornerRadius = 24
-                background.backgroundColor = pressed ? HQPalette.cellPressed : HQPalette.panePage
+                background.backgroundColor = pressed ? InkBotPalette.cellPressed : InkBotPalette.panePage
             } else {
-                background.backgroundColor = pressed ? HQPalette.cellPressed : .clear
+                background.backgroundColor = pressed ? InkBotPalette.cellPressed : .clear
             }
             cell.backgroundConfiguration = background
         }
@@ -273,13 +273,13 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
                     guard let self else { return }
                     self.collectionView.pressRow(at: self.dataSource.indexPath(for: .job(key)))
                 })
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             cell.accessibilityIdentifier = "job-row-\(key)"
             cell.configurationUpdateHandler = updateBackground
         }
         let completedCell = UICollectionView.CellRegistration<SoftCardListCell, Int> { cell, _, count in
-            cell.contentConfiguration = UIHostingConfiguration { ShowCompletedRowView(count: count) }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { ShowCompletedRowView(count: count) }.inkBotMargins().margins(.all, 0)
             cell.accessibilityIdentifier = "jobs.show-completed"
             cell.configurationUpdateHandler = { cell, state in
                 #if targetEnvironment(macCatalyst)
@@ -292,16 +292,16 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
                 #endif
                 if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }
                 var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isHighlighted ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted ? InkBotPalette.cellPressed : .clear
                 cell.backgroundConfiguration = background
             }
         }
         let countCell = UICollectionView.CellRegistration<SoftCardListCell, String> { cell, _, text in
-            cell.contentConfiguration = UIHostingConfiguration { PageCountView(text: text) }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { PageCountView(text: text) }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let skeletonCell = UICollectionView.CellRegistration<SoftCardListCell, Int> { cell, _, _ in
-            cell.contentConfiguration = UIHostingConfiguration { ProgressView().padding().accessibilityLabel("Loading") }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { ProgressView().padding().accessibilityLabel("Loading") }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let slowCell = UICollectionView.CellRegistration<SoftCardListCell, Item> { [weak self] cell, _, _ in
@@ -312,17 +312,17 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
                     self.reload(animated: false)
                     Task { await self.store.refresh() }
                 }, identifier: "jobs.slow")
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let emptyCell = UICollectionView.CellRegistration<SoftCardListCell, String> { cell, _, text in
-            cell.contentConfiguration = UIHostingConfiguration { JobsEmptyNoteView(text: text) }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { JobsEmptyNoteView(text: text) }.inkBotMargins().margins(.all, 0)
             cell.accessibilityIdentifier = "jobs.empty"
             cell.backgroundConfiguration = .clear()
         }
         let blueprintCell = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, key in
             guard let self, let blueprint = self.blueprintRows[key] else { return }
-            cell.contentConfiguration = UIHostingConfiguration { BlueprintRowView(blueprint: blueprint) }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { BlueprintRowView(blueprint: blueprint) }.inkBotMargins().margins(.all, 0)
             cell.accessibilityIdentifier = "blueprint-row-\(key)"
             cell.configurationUpdateHandler = updateBackground
         }
@@ -437,7 +437,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         blueprintRows = nextBlueprints
         rows = nextRows
         if !changed.isEmpty { snapshot.reconfigureItems(changed) }
-        dataSource.apply(snapshot, animatingDifferences: animated && !HQMotion.reduced)
+        dataSource.apply(snapshot, animatingDifferences: animated && !InkBotMotion.reduced)
         remarkOnShow()   // [m9/ipad]
         refreshHeaders()
         addItem.isEnabled = !store.readOnlyGateway
@@ -472,7 +472,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         let onCard = BackdropCards.on(self)
         header.contentConfiguration = UIHostingConfiguration {
             JobsPlainHeaderView(title: String(localized: "Blueprints"), count: blueprintRows.count, onCard: onCard)
-        }.hqMargins().margins(.all, 0)
+        }.inkBotMargins().margins(.all, 0)
         header.backgroundConfiguration = .clear()
         header.accessibilityIdentifier = "jobs.section.Blueprints"
     }
@@ -502,7 +502,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         if navigationItem.searchController?.isActive == true { navigationItem.searchController?.isActive = false }
         reload(animated: false)
         guard let path = dataSource.indexPath(for: .job(key)) else { return }
-        collectionView.scrollToItem(at: path, at: .centeredVertically, animated: !HQMotion.reduced)
+        collectionView.scrollToItem(at: path, at: .centeredVertically, animated: !InkBotMotion.reduced)
     }
 
     fileprivate func configureHeader(_ header: UICollectionViewListCell, _ section: JobWords.Section) {
@@ -518,7 +518,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         let onCard = BackdropCards.on(self)
         header.contentConfiguration = UIHostingConfiguration {
             JobSectionHeaderView(section: section, count: keys.count, open: open, toggle: toggle, dismiss: dismiss, onCard: onCard)
-        }.hqMargins().margins(.all, 0)
+        }.inkBotMargins().margins(.all, 0)
         header.backgroundConfiguration = .clear()
         header.accessibilityIdentifier = "jobs.section.\(section.rawValue)"
     }
@@ -540,7 +540,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
             // where Kanban, Prompts and Commands each have their button. On the Mac it has a New Job… push button that
             // does what + does.
             if DeviceWord.isMac, !store.readOnlyGateway {
-                var button = UIButton.Configuration.hqMacPush(or: .plain())
+                var button = UIButton.Configuration.inkBotMacPush(or: .plain())
                 button.title = String(localized: "New Job…")
                 empty.button = button
                 empty.buttonProperties.primaryAction = UIAction { [weak self] _ in
@@ -712,7 +712,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         openDetail(key)
         guard let path = dataSource.indexPath(for: .job(key)), let row = collectionView.layoutAttributesForItem(at: path) else { return }
         guard !collectionView.bounds.inset(by: collectionView.adjustedContentInset).contains(row.frame) else { return }
-        collectionView.scrollToItem(at: path, at: .centeredVertically, animated: !HQMotion.reduced)
+        collectionView.scrollToItem(at: path, at: .centeredVertically, animated: !InkBotMotion.reduced)
     }
     #endif
 
@@ -767,7 +767,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
             done(true)
         }
         run.image = UIImage(systemName: "bolt.fill")
-        run.backgroundColor = HQPalette.tint
+        run.backgroundColor = InkBotPalette.tint
         let config = UISwipeActionsConfiguration(actions: store.isBusy(job) ? [] : [toggle, run])
         config.performsFirstActionWithFullSwipe = true
         return config
@@ -788,7 +788,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
                 done(true)
             }
             dismiss.image = UIImage(systemName: "checkmark")
-            dismiss.backgroundColor = HQPalette.tint
+            dismiss.backgroundColor = InkBotPalette.tint
             trailing.append(dismiss)
         }
         let config = UISwipeActionsConfiguration(actions: trailing)

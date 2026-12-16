@@ -7,7 +7,7 @@ import Foundation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor private final class TriageFakePages: PagesServices {
     let client: PagesFakeClient
@@ -38,7 +38,7 @@ struct TasksTriageTests {
             controller.view.layoutIfNeeded()
             let traits = controller.view.traitCollection
             let background = try #require(controller.view.backgroundColor)
-            let expected = destination == .goals ? HQPalette.paneGroupedPage : HQPalette.panePage
+            let expected = destination == .goals ? InkBotPalette.paneGroupedPage : InkBotPalette.panePage
             #expect(background.resolvedColor(with: traits) == expected.resolvedColor(with: traits))
         }
     }

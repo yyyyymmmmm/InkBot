@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Drives a LiveChatSession against FakeGatewayClient with payloads captured from the stand-in gateways.
 @MainActor
@@ -593,7 +593,7 @@ struct LiveChatSessionTests {
         #expect(s.ownerWaitNotice == nil)
     }
 
-    /// Add-on 0.9.16: a chat open in the desktop app takes the app's message in the gateway's queue. `prompt.submit`
+    /// Add-on 0.1.16: a chat open in the desktop app takes the app's message in the gateway's queue. `prompt.submit`
     /// answers `queued` + `forwarded` (no row id: the gateway writes the row), the gateway may finish the desktop's own
     /// reply first, then only `message.start` and `message.complete` are relayed (no deltas). The bubble is sent, the
     /// chat waits through the quiet stretch, and the reply shows once.

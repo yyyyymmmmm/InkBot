@@ -114,10 +114,10 @@ nonisolated enum SessionActionText {
     static let noAnswer = String(localized: "Your gateway didn’t answer in time. Try again in a moment.")
     static let connectionLost = String(localized: "The connection dropped before your gateway answered. Check that it went through, then try again.")
     /// Hermes's bare `permission_denied` on a chat edit (2026-10-24): it refuses a Nous sign-in its own chats until the
-    /// Hermes HQ add-on 0.9.1 is installed and the gateway restarted (hermes-hq-push own_chats.py).
-    static let refused = String(localized: "Hermes says this chat belongs to another sign-in. If you made it in HQ, update Hermes’s notification add-on in Settings › Notifications, then try again.")
+    /// InkBot add-on 0.1.0 is installed and the gateway restarted (inkbot-bridge own_chats.py).
+    static let refused = String(localized: "Hermes says this chat belongs to another sign-in. If you made it in InkBot, update Hermes’s notification add-on in Settings › Notifications, then try again.")
     /// The same refusal on a chat stamped `basic:<username>` (2026-10-25): the old password sign-in made it, and Hermes
-    /// lets only that sign-in change it. Add-on 0.9.3 hands such chats to the one sign-in the computer's owner names
+    /// lets only that sign-in change it. Add-on 0.1.0 hands such chats to the one sign-in the computer's owner names
     /// (`hermes_hq.password_chats_owner`); it never guesses, since on a shared gateway that would give them to everyone.
     /// At most 160 characters, so the alert shows it whole (FailureAlert.twoLines).
     static let refusedPasswordChat = String(localized: "Only the old password sign-in can change this chat. Update the notification add-on in Settings › Notifications, then ask your bot to give these chats to you.")

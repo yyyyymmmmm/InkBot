@@ -183,7 +183,7 @@ nonisolated struct OpenClawChatRuns {
 
 nonisolated extension OpenClawTranslation {
     /// Keep the data needed to restore the live reply, without copying the tool
-    /// event backlog or any other session metadata into every HQ history page.
+    /// event backlog or any other session metadata into every InkBot history page.
     static func activeRun(_ history: JSONValue) -> JSONValue? {
         let run = history["inFlightRun"]
         var fields: [String: JSONValue] = [:]
@@ -271,7 +271,7 @@ nonisolated extension OpenClawTranslation {
 }
 
 /// OpenClaw accepts a single chat.send frame with all attachments. No upload folder or
-/// path goes to the server. The local key lets HQ reuse its normal sent-media cache.
+/// path goes to the server. The local key lets InkBot reuse its normal sent-media cache.
 nonisolated enum OpenClawChatAttachments {
     static func cacheKey(_ draft: DraftAttachment) -> String {
         "openclaw-attachment://\(draft.id)/\(draft.name)"

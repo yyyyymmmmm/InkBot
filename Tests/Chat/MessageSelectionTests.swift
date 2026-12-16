@@ -1,12 +1,12 @@
 // [mac] Mac audit 2026-11-02 #11 (docs/mac.md, "Selecting part of a message"): the pure rules of selecting part of a
 // message with the mouse (spots, ranges, the caret under a point, the plain words with links, code spans, formulas and
 // tables), ported from F18's tests (fix/n20-macselect f342cc11). The drag itself is Mac only and checked with
-// `-HQDebugMacShotsSelect`.
+// `-InkBotDebugMacShotsSelect`.
 
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Message selection: rules")
 @MainActor

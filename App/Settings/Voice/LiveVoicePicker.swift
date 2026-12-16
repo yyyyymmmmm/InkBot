@@ -172,13 +172,13 @@ struct LiveVoiceRow: View {
                 pick()
             } label: {
                 HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 16) {
-                    HQRadioMark(selected: selected)
+                    InkBotRadioMark(selected: selected)
                     VStack(alignment: .leading, spacing: dp(2)) {
-                        Text(voice.name).foregroundStyle(Color.hqLabel)
-                        Text(voice.feel).font(Font.hqDetail).foregroundStyle(Color.hqDetail)
+                        Text(voice.name).foregroundStyle(Color.inkBotLabel)
+                        Text(voice.feel).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                     }
                     Spacer(minLength: 0)
-                    HQCheckMark(selected: selected)
+                    InkBotCheckMark(selected: selected)
                 }
                 .contentShape(Rectangle())
             }
@@ -193,7 +193,7 @@ struct LiveVoiceRow: View {
                 Image(systemName: isPlaying ? "stop.circle.fill" : "play.circle.fill")
                     .font(.system(size: dp(26)))   // a11y-font-ok: a glyph sized to its fixed 44 pt button
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(Color.hqTint)
+                    .foregroundStyle(Color.inkBotTint)
                     .frame(width: dp(44), height: dp(44))
                     .contentShape(Rectangle())
             }
@@ -201,8 +201,8 @@ struct LiveVoiceRow: View {
             .accessibilityLabel(isPlaying ? String(localized: "Stop \(voice.name)") : String(localized: "Hear \(voice.name)"))
             .accessibilityIdentifier("\(prefix).\(voice.id).play")
         }
-        .hqRowPadding(0)
-        .hqRadioRow()
+        .inkBotRowPadding(0)
+        .inkBotRadioRow()
     }
 }
 
@@ -212,17 +212,17 @@ private struct CustomLiveVoiceRow: View {
 
     var body: some View {
         HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 16) {
-            HQRadioMark(selected: true)
+            InkBotRadioMark(selected: true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).foregroundStyle(Color.hqLabel)
-                Text("Custom voice").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                Text(name).foregroundStyle(Color.inkBotLabel)
+                Text("Custom voice").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
             Spacer(minLength: 0)
-            HQCheckMark(selected: true)
+            InkBotCheckMark(selected: true)
         }
         .frame(minHeight: 44)
-        .hqRowPadding(0)
-        .hqRadioRow()
+        .inkBotRowPadding(0)
+        .inkBotRadioRow()
     }
 }
 
@@ -273,9 +273,9 @@ struct LiveVoiceSection: View {
                     CustomLiveVoiceRow(name: LiveVoices.name(current, engine))
                         .accessibilityIdentifier("voice.settings.voice.custom")
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("\(engine.title) Voice")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(footer).accessibilityIdentifier("voice.settings.voice.footer")
             } }
             .onChange(of: engine) { _, _ in chosen = nil; failed = []; samples.stop() }
@@ -289,9 +289,9 @@ struct LiveVoiceSection: View {
                 .accessibilityHint(note)
                 .help(note)
                 .accessibilityIdentifier("voice.settings.voice.standard")
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Voice")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text(note)
             } }
         }
@@ -386,13 +386,13 @@ struct BotVoicePage: View {
                         CustomLiveVoiceRow(name: LiveVoices.name(current, engine))
                             .accessibilityIdentifier("bot-voice.custom")
                     }
-                } header: { HQSectionLabel {
+                } header: { InkBotSectionLabel {
                     Text("\(engine.title) Voice")
-                } } footer: { HQSectionFooter {
+                } } footer: { InkBotSectionFooter {
                     Text(LiveVoices.botFooter(botName)).accessibilityIdentifier("bot-voice.footer")
                 } }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .saveFailureFeedback(store.failure?.text)
         .task { await store.load() }
@@ -420,13 +420,13 @@ extension BotModelPages {
         let own = isDefault(bot.id)
         if engine.isLive {
             let page = SettingsPageController(title: String(localized: "Voice"), BotVoicePage(botName: bot.name, engine: engine, store: store)
-                                                .hqMacFormSide(in: navigation))
+                                                .inkBotMacFormSide(in: navigation))
             page.onDisappear = { store.flush() }
             router.push(page)
         } else if let speech = ConfigCatalog.page("voice.speech") {
             let page = SettingsPageController(title: speech.title,
                                               VoiceFieldsPage(page: speech, store: store, router: router, readsReplies: true, botName: own ? nil : bot.name)
-                                                .hqMacFormSide(in: navigation))
+                                                .inkBotMacFormSide(in: navigation))
             page.onDisappear = { store.flush() }
             router.push(page)
         }

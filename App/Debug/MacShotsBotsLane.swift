@@ -1,4 +1,4 @@
-// [mac] DEBUG: `-HQDebugMacShotsBotsLane YES` photographs the lists' scroller beside their rows (owner 2026-11-23:
+// [mac] DEBUG: `-InkBotDebugMacShotsBotsLane YES` photographs the lists' scroller beside their rows (owner 2026-11-23:
 // "Scroll bar is too busy/touching other stuff"): a short window so each list scrolls, the scroller flashed; with the
 // lane and without it (the picture before). Bots (a row chosen, its box drawn), then every other place whose page is
 // a list (Jobs, Tasks, Kanban, Artifacts, More…). Each shot logs the list's cells' trailing edges.

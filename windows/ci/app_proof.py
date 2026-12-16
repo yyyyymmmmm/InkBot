@@ -123,9 +123,9 @@ def check_evidence(out, suites=SUITES):
                 for evt in (f'{suite.tag} walk {walk}', f'{suite.tag} walk {walk} finished')]
     if [line for line in events if ' walk ' in line] != expected:
         raise ValueError('the completed walks differ from the requested app proof')
-    app_log = out / 'hermes-hq.log'
+    app_log = out / 'inkbot.log'
     if not app_log.is_file() or not app_log.stat().st_size: raise ValueError('the app log is missing')
-    logs = [p for p in (out / 'hermes-hq.log.1', app_log) if p.exists()]
+    logs = [p for p in (out / 'inkbot.log.1', app_log) if p.exists()]
     composer = isolated = False
     for p in logs:
         for ln in p.read_text(encoding='utf-8-sig', errors='replace').splitlines():
@@ -162,9 +162,9 @@ def app_environment(parent, config):
 def main():
     require_runner(os.environ, sys.platform)
     win = CI.parent
-    exe = win / 'build/app/HermesHQ.exe'
-    app_root = Path(os.environ['LOCALAPPDATA']) / 'HermesHQ'
-    if app_root.exists(): raise ValueError('existing HermesHQ app data; refusing to use this desktop')
+    exe = win / 'build/app/InkBot.exe'
+    app_root = Path(os.environ['LOCALAPPDATA']) / 'InkBot'
+    if app_root.exists(): raise ValueError('existing InkBot app data; refusing to use this desktop')
     if not exe.is_file(): raise ValueError('the scoped native app was not built')
     shots = win / 'build/shots'
     shots.mkdir(exist_ok=False, parents=True)
@@ -179,7 +179,7 @@ def main():
                 owned.callback(stop_owned, app)
                 if app.wait(timeout=780) != 0: raise ValueError('the native app exited unsuccessfully')
         finally:
-            for name in ('hermes-hq.log', 'hermes-hq.log.1'):
+            for name in ('inkbot.log', 'inkbot.log.1'):
                 src = tmp / 'app-data' / 'logs' / name
                 if src.is_file(): shutil.copyfile(src, shots / name)
         check_evidence(shots)

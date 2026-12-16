@@ -22,11 +22,11 @@ struct MacTool: Identifiable {
         let wanted = Set(ids)
         for section in sections {
             for row in section.rows() where wanted.contains(row.id) && row.card == nil && available[row.id] == nil {
-                let tint = ["terminal", "command-center"].contains(row.id) ? HQPalette.label2 : row.tile
+                let tint = ["terminal", "command-center"].contains(row.id) ? InkBotPalette.label2 : row.tile
                 let detail = details[row.id].map { MoreRowStatus(text: $0, isIssue: false, spoken: $0) }
                 let aliases = openClaw ? SettingsSearch.openClawMoreKeywords[row.id] ?? [] : []
                 available[row.id] = Self(id: row.id, title: row.title, group: section.header ?? "Tools",
-                    symbol: MoreLauncher.symbol(row), tint: HQPalette.label,
+                    symbol: MoreLauncher.symbol(row), tint: InkBotPalette.label,
                     status: row.status?() ?? detail, dimmed: row.dimmed, movable: movable.contains(row.id),
                     current: current == PagesTabs.placeTag(row.id),
                     keywords: MorePages.keywords(for: row.id) + (MoreSearch.pageKeywords[row.id] ?? []) + aliases)
@@ -50,7 +50,7 @@ struct MacToolsPanel: View {
     let tools: [MacTool]
     let perform: (Action) -> Void
 
-    @AppStorage("HQMacToolsList") private var list = false
+    @AppStorage("InkBotMacToolsList") private var list = false
     @State private var query = ""
     @State private var selection: String?
     @FocusState private var filtering: Bool
@@ -60,13 +60,13 @@ struct MacToolsPanel: View {
         let panel = UIHostingController(rootView: MacToolsPanel(tools: tools, perform: { _ in }))
         panel.rootView = MacToolsPanel(tools: tools) { [weak panel] action in
             guard let panel, panel.presentingViewController != nil, !panel.isBeingDismissed else { return }
-            if case .close = action { panel.hqHidePanel(); return }
+            if case .close = action { panel.inkBotHidePanel(); return }
             panel.dismiss(animated: false) { choose(action) }
         }
         panel.modalPresentationStyle = .overFullScreen
         panel.view.backgroundColor = .clear
         panel.view.accessibilityViewIsModal = true
-        host.hqShowPanel(panel)
+        host.inkBotShowPanel(panel)
     }
 
     var body: some View {
@@ -97,12 +97,12 @@ struct MacToolsPanel: View {
                 .padding(dp(28))
                 .frame(width: min(dp(812), max(1, geometry.size.width - dp(48))),
                        height: min(dp(774), max(1, geometry.size.height - dp(68))))
-                .background(Color(uiColor: HQPalette.lifted), in: RoundedRectangle(cornerRadius: dp(28)))
+                .background(Color(uiColor: InkBotPalette.lifted), in: RoundedRectangle(cornerRadius: dp(28)))
                 .shadow(color: .black.opacity(0.18), radius: dp(32), y: dp(12))
                 .accessibilityIdentifier("mac-tools.panel")
             }
         }
-        .foregroundStyle(Color.hqLabel)
+        .foregroundStyle(Color.inkBotLabel)
         .buttonStyle(.plain)
         .onAppear { filtering = true }
         .accessibilityAction(.escape) { perform(.close) }
@@ -110,16 +110,16 @@ struct MacToolsPanel: View {
 
     private func header(narrow: Bool) -> some View {
         HStack(spacing: dp(12)) {
-            Text("All Tools").font(Font.hq(.title2, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text("All Tools").font(Font.inkBot(.title2, weight: .semibold)).accessibilityAddTraits(.isHeader)
             Spacer()
             if !narrow {
-                HQSegmentedPicker(String(localized: "View"), options: [(String(localized: "Grid"), false), (String(localized: "List"), true)], selection: $list, keepsLabelsWhole: true)
+                InkBotSegmentedPicker(String(localized: "View"), options: [(String(localized: "Grid"), false), (String(localized: "List"), true)], selection: $list, keepsLabelsWhole: true)
                     .frame(width: dp(132))
                     .accessibilityIdentifier("mac-tools.layout")
             }
             Button { perform(.close) } label: {
-                Image(systemName: "xmark").font(Font.hq(.subheadline, weight: .semibold))
-                    .frame(width: dp(34), height: dp(34)).background(Color.hqFill3, in: Circle())
+                Image(systemName: "xmark").font(Font.inkBot(.subheadline, weight: .semibold))
+                    .frame(width: dp(34), height: dp(34)).background(Color.inkBotFill3, in: Circle())
             }
             .keyboardShortcut(.cancelAction).help("Close").accessibilityLabel("Close")
         }
@@ -127,7 +127,7 @@ struct MacToolsPanel: View {
 
     private func search(_ results: [MacTool], selection chosen: String?, scroll: ScrollViewProxy) -> some View {
         HStack(spacing: dp(10)) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.hqLabel2)
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.inkBotLabel2)
             TextField("Filter tools", text: $query)
                 .textFieldStyle(.plain).focused($filtering)
                 .accessibilityIdentifier("mac-tools.search")
@@ -143,12 +143,12 @@ struct MacToolsPanel: View {
                 }
             if !query.isEmpty {
                 Button { query = ""; filtering = true } label: { Image(systemName: "xmark.circle.fill") }
-                    .foregroundStyle(Color.hqLabel2).accessibilityLabel("Clear search")
+                    .foregroundStyle(Color.inkBotLabel2).accessibilityLabel("Clear search")
             }
         }
-        .font(Font.hq(.body))
+        .font(Font.inkBot(.body))
         .padding(.horizontal, dp(16)).frame(minHeight: dp(46))
-        .background(Color.hqFill3, in: RoundedRectangle(cornerRadius: dp(14)))
+        .background(Color.inkBotFill3, in: RoundedRectangle(cornerRadius: dp(14)))
     }
 
     private func content(_ results: [MacTool], selected: String?, list: Bool) -> some View {
@@ -159,7 +159,7 @@ struct MacToolsPanel: View {
             ForEach(groups, id: \.self) { name in
                 VStack(alignment: .leading, spacing: dp(10)) {
                     if grouped {
-                        Text(name).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+                        Text(name).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                             .accessibilityAddTraits(.isHeader)
                     }
                     LazyVGrid(columns: columns, spacing: list ? dp(4) : dp(12)) {
@@ -192,16 +192,16 @@ struct MacToolsPanel: View {
                                 .foregroundStyle(Color(uiColor: tool.tint)).accessibilityHidden(true)
                         }
                         HStack(spacing: dp(8)) {
-                            Text(tool.title).font(Font.hq(.body, weight: .medium)).multilineTextAlignment(.leading)
-                            if tool.current { Image(systemName: "checkmark").foregroundStyle(Color.hqTint) }
+                            Text(tool.title).font(Font.inkBot(.body, weight: .medium)).multilineTextAlignment(.leading)
+                            if tool.current { Image(systemName: "checkmark").foregroundStyle(Color.inkBotTint) }
                             Spacer(minLength: 0)
                             if let status = tool.status {
-                                Text(status.text).font(Font.hq(.footnote))
-                                    .foregroundStyle(status.isIssue ? Color.hqRed : Color.hqLabel2)
+                                Text(status.text).font(Font.inkBot(.footnote))
+                                    .foregroundStyle(status.isIssue ? Color.inkBotRed : Color.inkBotLabel2)
                             }
                         }.padding(.trailing, list && tool.movable ? dp(36) : 0)
                     }
-                    .foregroundStyle(tool.dimmed ? Color.hqLabel2 : Color.hqLabel)
+                    .foregroundStyle(tool.dimmed ? Color.inkBotLabel2 : Color.inkBotLabel)
                     .padding(.horizontal, dp(list ? 12 : 17))
                     .padding(.vertical, dp(list ? 9 : 17))
                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -212,15 +212,15 @@ struct MacToolsPanel: View {
                 if tool.movable {
                     let hint = String(localized: "Move \(tool.title) to Places")
                     Button { perform(.move(tool.id)) } label: {
-                        Image(systemName: "pin").font(Font.hq(.callout))
+                        Image(systemName: "pin").font(Font.inkBot(.callout))
                             .frame(width: dp(36), height: dp(36)).contentShape(Rectangle())
                     }
-                    .foregroundStyle(Color.hqLabel2).padding(dp(list ? 3 : 6))
+                    .foregroundStyle(Color.inkBotLabel2).padding(dp(list ? 3 : 6))
                     .help(hint).accessibilityLabel(hint).accessibilityIdentifier("mac-tools.move." + tool.id)
                 }
             }
-            .background(selected ? Color.hqAccentSoft : hovering ? Color.hqControlHover : list ? Color.clear : Color.hqFill3, in: shape)
-            .overlay(shape.strokeBorder(selected ? Color.hqSelectionRing : list ? .clear : Color.hqStroke, lineWidth: HQShape.hairline).allowsHitTesting(false))
+            .background(selected ? Color.inkBotAccentSoft : hovering ? Color.inkBotControlHover : list ? Color.clear : Color.inkBotFill3, in: shape)
+            .overlay(shape.strokeBorder(selected ? Color.inkBotSelectionRing : list ? .clear : Color.inkBotStroke, lineWidth: InkBotShape.hairline).allowsHitTesting(false))
             .onHover { hovering = $0 }
         }
     }

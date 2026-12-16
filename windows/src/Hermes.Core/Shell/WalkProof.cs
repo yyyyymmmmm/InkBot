@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Hermes.Core.Shell;
 
-/// What the CI's screenshot walks (HermesHQ.Windows/Services/Automation.cs named walks) check in a stand-in's own record
+/// What the CI's screenshot walks (InkBot.Windows/Services/Automation.cs named walks) check in a stand-in's own record
 /// after driving the app, so a picture is backed by what went over the wire. Each check answers null when the record
 /// shows what it should, otherwise the words of what is wrong (the walk throws them, which fails that extra).
 public static partial class WalkProof

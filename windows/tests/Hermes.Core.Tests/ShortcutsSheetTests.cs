@@ -144,7 +144,7 @@ public class ShortcutsSheetTests
     [Fact]
     public void EveryRegisteredAcceleratorIsInTheSourceItNames()
     {
-        var src = Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows");
+        var src = Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows");
         foreach (var r in KeyShortcuts.Registered)
         {
             var file = Path.Combine(src, r.Source);
@@ -158,7 +158,7 @@ public class ShortcutsSheetTests
     [Fact]
     public void TheShellRegistersEveryShellKey()
     {
-        var shell = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows", "Pages", "ShellPage.xaml.cs"));
+        var shell = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows", "Pages", "ShellPage.xaml.cs"));
         foreach (var name in new[] { "OpenQuickly", "QuickActions", "NewChat", "NewChatHere", "CloseChat", "ArchiveChat", "Settings", "Refresh", "RefreshAlt", "HideSidebar", "KeyboardShortcuts", "NextChat", "PreviousChat" })
             Assert.Matches(new Regex($@"AddShortcut\(ShellKeys\.{name},"), shell);
         Assert.Contains("AddShortcut(ShellKeys.Place(n),", shell);
@@ -270,7 +270,7 @@ public class ShortcutsSheetTests
     [Fact]
     public void TheShellPassesTheStateTheTitlesNeed()
     {
-        var shell = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "HermesHQ.Windows", "Pages", "ShellPage.xaml.cs"));
+        var shell = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows", "Pages", "ShellPage.xaml.cs"));
         var show = shell[shell.IndexOf("private void ShowShortcuts()", StringComparison.Ordinal)..];
         show = show[..show.IndexOf("\n    }", StringComparison.Ordinal)];
         Assert.Contains("NewChatBotId()", show);
@@ -287,11 +287,11 @@ public class ShortcutsSheetTests
         Assert.Equal(expected.Select(e => e.Keys), rows.Select(r => r.KeysText));
     }
 
-    /// The checkout holding `windows/HermesHQ.sln`: the full Mac repo here, or the Windows-only CI mirror.
+    /// The checkout holding `windows/InkBot.sln`: the full Mac repo here, or the Windows-only CI mirror.
     private static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln")))
                 return dir.FullName;
         throw new InvalidOperationException("repo root not found");
     }

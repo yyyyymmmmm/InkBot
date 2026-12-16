@@ -88,9 +88,9 @@ public class SettingsColumnTests
         var mark = DesktopLook.Accent(t.ChosenRow, dark).Over(t.Grouped);
         Assert.NotEqual(t.Grouped, mark);
         Assert.True(t.Label.Over(mark).Contrast(mark) >= 4.5);
-        Assert.Equal("WindowText", HighContrastWalkProof.SystemColourFor("HQSettingsPaneLineBrush"));
-        Assert.Equal("Highlight", HighContrastWalkProof.SystemColourFor("HQSettingsMarkBrush"));
-        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("HQSettingsFieldBrush"));
+        Assert.Equal("WindowText", HighContrastWalkProof.SystemColourFor("InkBotSettingsPaneLineBrush"));
+        Assert.Equal("Highlight", HighContrastWalkProof.SystemColourFor("InkBotSettingsMarkBrush"));
+        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("InkBotSettingsFieldBrush"));
     }
 
     [Fact]

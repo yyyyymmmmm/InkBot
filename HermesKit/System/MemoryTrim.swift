@@ -46,7 +46,7 @@ nonisolated enum MemoryTrim {
     static let pressureWindow: TimeInterval = 1
 
     private static let state = Mutex(State())
-    private static let queue = DispatchQueue(label: "ai.hermes.hqnative.memorytrim", qos: .utility)
+    private static let queue = DispatchQueue(label: "com.inkbot.app.memorytrim", qos: .utility)
     private nonisolated(unsafe) static var pressure: DispatchSourceMemoryPressure?
 
     /// How many trims have run, and what the last one dropped (tests and the DEBUG probe).

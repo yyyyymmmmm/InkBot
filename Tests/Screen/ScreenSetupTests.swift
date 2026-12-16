@@ -1,10 +1,10 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct ScreenSetupTests {
     @Test func clientDoesNotBundleAScreenInstaller() {
-        for name in ["HermesHQScreenSetup", "hermes-hq-screen-setup"] {
+        for name in ["InkBotScreenSetup", "HermesHQScreenSetup", "inkbot-screen-setup"] {
             #expect(Bundle.main.url(forResource: name, withExtension: "zip") == nil)
         }
     }
@@ -12,6 +12,6 @@ struct ScreenSetupTests {
     @Test func missingScreenStillOffersReadOnlyScreenshots() {
         let words = ScreenshotRules.heading(.unsupported, name: "Demo", host: .mac, blocker: nil)
         #expect(words.detail.contains("Demo"))
-        #expect(!words.detail.contains("hermes-hq-screen"))
+        #expect(!words.detail.contains("inkbot-screen"))
     }
 }

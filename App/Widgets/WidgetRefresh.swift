@@ -12,7 +12,7 @@ import UIKit
 
 @MainActor enum WidgetRefresh {
     /// Info.plist's `BGTaskSchedulerPermittedIdentifiers` lists it.
-    nonisolated static let identifier = "ai.hermes.hq.widgets.refresh"
+    nonisolated static let identifier = "com.inkbot.app.widgets.refresh"
     /// How often the app asks to be woken (the earliest begin date; iOS spaces it as it sees fit).
     nonisolated static let every: TimeInterval = 30 * 60
     /// A pushed wake-up refreshes at most this often.
@@ -50,11 +50,11 @@ import UIKit
     }
 
     #if DEBUG && !targetEnvironment(macCatalyst)
-    /// `-HQDebugWidgetRefreshInBackground YES`: the background refresh's own work, run 3 s after the app goes to the
+    /// `-InkBotDebugWidgetRefreshInBackground YES`: the background refresh's own work, run 3 s after the app goes to the
     /// background, inside the few seconds iOS gives any app leaving the screen. The simulator can't schedule a
     /// `BGAppRefreshTask`, so the test invokes the same refresh directly.
     private static func debugRefreshInBackground() {
-        guard UserDefaults.standard.bool(forKey: "HQDebugWidgetRefreshInBackground") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugWidgetRefreshInBackground") else { return }
         let time = BackgroundTime.begin("widgets.debug-refresh") {
             AppLog.note("widgets", "debug background refresh: out of time")
         }

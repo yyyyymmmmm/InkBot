@@ -5,7 +5,7 @@ import CoreGraphics
 import Foundation
 import Testing
 import UniformTypeIdentifiers
-@testable import HermesHQNative
+@testable import InkBot
 
 struct PhotoFramerRendererTests {
     private func rendered(_ photo: CGImage, _ view: PhotoFrame = .start) throws -> (png: Data, image: CGImage) {

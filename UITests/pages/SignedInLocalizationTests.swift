@@ -119,7 +119,7 @@ final class SignedInLocalizationTests: XCTestCase {
         let account = try FixtureAccount.load(credentialsKey: credentialsKey)
         try account.control(resetEndpoint, resetEndpoint == "/__seed" ? ["reset": true] : [:])
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDebugResetAccounts", "YES", "-HQDebugNoDrag", "YES",
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugNoDrag", "YES",
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] + extraArguments
         app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username,
                                  "HQN_SIGNIN_PASSWORD": account.password]
@@ -366,7 +366,7 @@ final class SignedInLocalizationTests: XCTestCase {
 
     @MainActor func testChineseFavoritesAndConnectors() throws {
         let app = try launchSignedIn(resetEndpoint: "/__seed", credentialsKey: "HQN_UI_PLUGIN_CREDENTIALS",
-                                     extraArguments: ["-HQDebugResetQuickActions", "YES", "-HQDebugResetConnectApps", "YES"])
+                                     extraArguments: ["-InkBotDebugResetQuickActions", "YES", "-InkBotDebugResetConnectApps", "YES"])
         tab("tab-more", titled: "更多", in: app)
         openMoreRow("quick-actions", titled: "收藏", in: app)
         XCTAssertTrue(app.collectionViews["quick-actions.grid"].waitForExistence(timeout: 8))

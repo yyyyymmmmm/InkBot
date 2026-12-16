@@ -50,16 +50,16 @@ run_suite() {   # $1 = appearance, $2 = comma-separated tests (empty = all but t
   local appearance=$1 only=$2 args=()
   xcrun simctl ui $SIM appearance $appearance >/dev/null 2>&1 || true
   if [[ -n $only ]]; then
-    for t in ${(s:,:)only}; do args+=(-only-testing:HermesHQNativeUITests/ActivityEndToEndTests/$t); done
+    for t in ${(s:,:)only}; do args+=(-only-testing:InkBotUITests/ActivityEndToEndTests/$t); done
   else
-    args=(-only-testing:HermesHQNativeUITests/ActivityEndToEndTests -skip-testing:HermesHQNativeUITests/ActivityEndToEndTests/$KEYBOARD_TEST)
+    args=(-only-testing:InkBotUITests/ActivityEndToEndTests -skip-testing:InkBotUITests/ActivityEndToEndTests/$KEYBOARD_TEST)
   fi
   TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/e2e-activity.json TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS TEST_RUNNER_HQN_SHOTS_SUFFIX=$appearance \
   TEST_RUNNER_HQN_ACTIVITY_MEDIA=$PWD/$FIX/media \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ${HQN_DD:-build/dd} test -quiet $args \
     > build/last-e2e-activity-$appearance.log 2>&1 && STATUS=0 || STATUS=$?
-  RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-activity-$appearance.log | tail -20
   echo "e2e-activity ($appearance): xcodebuild exit $STATUS"
   return $STATUS

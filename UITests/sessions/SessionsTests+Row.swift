@@ -95,7 +95,7 @@ extension SessionsTests {
     /// E5: text left in a chat's composer shows on its row as "Draft:"; Status › Draft lists it; clearing the text
     /// removes the line.
     @MainActor func test53_DraftLine() throws {
-        let app = launch(extra: ["-HQDebugSessionsPreview", "NO"])
+        let app = launch(extra: ["-InkBotDebugSessionsPreview", "NO"])
         let garden = row(app, "s-garden")
         XCTAssertTrue(garden.waitForExistence(timeout: 15))
         // Start with an explicit opt-out, then turn previews on for the last message.

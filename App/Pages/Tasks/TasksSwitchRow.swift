@@ -1,6 +1,6 @@
 // [tasks] Settings › Tasks. Owner 2026-11-04: "We need a way for users to be able to turn off the tasks feature
 // entirely." Off: the Tasks page leaves More, the tabs and the Mac's Tools; this phone's due alerts go; the gateway is
-// told (hermes-hq-push 0.9.36), so no bot sees the task tools, gets the shared-tasks note or runs its prep job. The
+// told (inkbot-bridge 0.1.0), so no bot sees the task tools, gets the shared-tasks note or runs its prep job. The
 // list is kept, and on brings it all back. Shown while a gateway is signed in.
 
 import SwiftUI

@@ -21,12 +21,12 @@ InkBot 是连接 Hermes Agent 和 OpenClaw 的原生客户端。你可以在手�
 
 ```sh
 xcodegen generate
-mkdir -p HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-cp Package.resolved HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-open HermesHQNative.xcodeproj
+mkdir -p InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+cp Package.resolved InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+open InkBot.xcodeproj
 ```
 
-选择 `HermesHQNative` 方案和模拟器。新增目录或资源后重新生成工程。保留 Windows 源码目录，Apple 构建也读取其中的 `ConversationGuidance.txt`。工程名、偏好键及存储标识保留兼容值。默认构建使用 `native` 身份，涉及推送、共享容器及扩展时请逐项核实签名与能力。
+选择 `InkBot` 方案和模拟器。新增目录或资源后重新生成工程。保留 Windows 源码目录，Apple 构建也读取其中的 `ConversationGuidance.txt`。偏好键及存储标识保留兼容值。默认构建使用 `native` 身份，涉及推送、共享容器及扩展时请逐项核实签名与能力。
 
 ## 维护与反馈
 

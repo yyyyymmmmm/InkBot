@@ -68,10 +68,10 @@ echo "morepages stand-ins on 127.0.0.1:$PORTS (pids $PIDS)"
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
 if [[ -n "$HQN_MOREPAGES_ONLY" ]]; then
-  for t in ${(s:,:)HQN_MOREPAGES_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/$t); done
+  for t in ${(s:,:)HQN_MOREPAGES_ONLY}; do ONLY+=(-only-testing:InkBotUITests/$t); done
 else
   for class in $(grep -h -o -E '^final class [A-Za-z0-9_]+: MorePagesCase' UITests/morepages/*.swift | awk '{print $3}' | tr -d ':'); do
-    ONLY+=(-only-testing:HermesHQNativeUITests/$class)
+    ONLY+=(-only-testing:InkBotUITests/$class)
   done
 fi
 xcrun simctl boot $SIM 2>/dev/null || true
@@ -82,10 +82,10 @@ TEST_RUNNER_HQN_UI_CREDENTIALS=$(creds main) TEST_RUNNER_HQN_MORE_SETTINGS=$(cre
 TEST_RUNNER_HQN_MORE_OLD=$(creds old) TEST_RUNNER_HQN_MORE_WH=$(creds wh) \
 TEST_RUNNER_HQN_MORE_FILES=$PWD/$FIX/morepages-files-main \
 TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS TEST_RUNNER_HQN_SHOTS_DARK=${HQN_SHOTS_DARK:-0} TEST_RUNNER_HQN_TEXT_SIZE=${HQN_TEXT_SIZE:-} \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never test -quiet $ONLY \
   > build/last-e2e-morepages.log 2>&1 || STATUS=$?
-RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
 python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-morepages.log | tail -30
 echo "morepages e2e: xcodebuild exit $STATUS"
 exit $STATUS

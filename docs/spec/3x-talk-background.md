@@ -10,7 +10,7 @@ audio`") for a **live conversation** only. Dictation and Read Aloud still stop w
 
 | Before (3x-talk.md §10.1) | Now |
 |---|---|
-| Home, lock or the app switcher → `pausedNotice(.background)`, "Voice stops when Hermes HQ leaves the screen." | The conversation goes on: it listens, sends, thinks and speaks with the app away. Event "conversation goes on with the app away". No notice. |
+| Home, lock or the app switcher → `pausedNotice(.background)`, "Voice stops when InkBot leaves the screen." | The conversation goes on: it listens, sends, thinks and speaks with the app away. Event "conversation goes on with the app away". No notice. |
 | The gateway socket closes 25 s after the app leaves the screen (`GatewayConnection` background grace) | While a conversation runs, the socket is **held**: no grace, no close. Ending the conversation away from the app starts the normal 25 s grace. |
 | Nothing on the Lock Screen | A Live Activity on the Lock Screen and in the Dynamic Island (§3). |
 
@@ -63,7 +63,7 @@ the next launch). A call or Siri still pauses it (`pausedNotice(.interrupted)`),
   conversation's card already shows it, and a second one stayed behind as "Done".
 - Off under unit tests (`XCTestConfigurationFilePath`), and on Mac Catalyst (`#if !targetEnvironment(macCatalyst)`;
   the extension is iOS only, `platformFilter: ios`).
-- Target `HermesHQTalkActivity`, bundle id `$(HQ_APP_BUNDLE_ID).talk`. Shipping needs that App ID and an App Store
+- Target `InkBotTalkActivity`, bundle id `$(HQ_APP_BUNDLE_ID).talk`. Shipping needs that App ID and an App Store
   profile for it.
 
 ## 4. Tests

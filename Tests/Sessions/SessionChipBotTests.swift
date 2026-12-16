@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [perf] The Sessions header's chips hold only what a chip draws, so a roster tick that changes a preview, a time or
 /// an unread dot leaves the rail's array equal and the header is not drawn and measured again.

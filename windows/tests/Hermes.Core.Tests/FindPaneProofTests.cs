@@ -1,5 +1,5 @@
-using HermesHQ.Services;
-using static HermesHQ.Services.FindPaneEvidence;
+using InkBot.Services;
+using static InkBot.Services.FindPaneEvidence;
 
 namespace Hermes.Core.Tests;
 
@@ -9,8 +9,8 @@ public class FindPaneProofTests
     private static string WalkSource()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "HermesHQ.sln"))) dir = dir.Parent;
-        return File.ReadAllText(Path.Combine(dir!.FullName, "src", "HermesHQ.Windows", "Services", "ProofWalks.FindReflow.cs")).ReplaceLineEndings("\n");
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "InkBot.sln"))) dir = dir.Parent;
+        return File.ReadAllText(Path.Combine(dir!.FullName, "src", "InkBot.Windows", "Services", "ProofWalks.FindReflow.cs")).ReplaceLineEndings("\n");
     }
 
     [Fact]

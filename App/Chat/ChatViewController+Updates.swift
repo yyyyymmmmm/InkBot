@@ -105,7 +105,7 @@ extension ChatViewController {
         let copy = UIAction(title: String(localized: "Copy"), image: UIImage(systemName: "doc.on.doc")) { [weak source] _ in
             UIPasteboard.general.string = text
             Haptics.play(.success)
-            HQToast.copied(over: source?.window)
+            InkBotToast.copied(over: source?.window)
         }
         copy.accessibilityIdentifier = "row.copy"
         var children: [UIMenuElement] = [copy]

@@ -81,7 +81,7 @@ private struct ToolArtwork: View {
     }
 
     var body: some View {
-        let side = HQFont.scaled(size)
+        let side = InkBotFont.scaled(size)
         Group {
             switch key {
             case "web", "web_search":
@@ -122,37 +122,37 @@ private struct ToolArtwork: View {
             case "terminal":
                 HStack(spacing: side * 0.06) {
                     Image(systemName: "chevron.right")
-                        .font(Font.hqSystem(size: size * 0.42, weight: .heavy))
+                        .font(Font.inkBotSystem(size: size * 0.42, weight: .heavy))
                     Capsule().fill(Color.mint)
                         .frame(width: side * 0.26, height: side * 0.08)
                         .offset(y: side * 0.18)
                 }
             case "computer_use":
                 Image(systemName: "display")
-                    .font(Font.hqSystem(size: size * 0.49, weight: .medium))
+                    .font(Font.inkBotSystem(size: size * 0.49, weight: .medium))
                 Image(systemName: "cursorarrow")
-                    .font(Font.hqSystem(size: size * 0.32, weight: .bold))
+                    .font(Font.inkBotSystem(size: size * 0.32, weight: .bold))
                     .foregroundStyle(Color.indigo)
                     .padding(side * 0.04)
                     .background(.white, in: Circle())
                     .offset(x: side * 0.21, y: side * 0.17)
             case "image_gen":
                 Image(systemName: "photo.fill")
-                    .font(Font.hqSystem(size: size * 0.49, weight: .medium))
+                    .font(Font.inkBotSystem(size: size * 0.49, weight: .medium))
                     .offset(x: -side * 0.04, y: side * 0.05)
                 Image(systemName: "sparkles")
-                    .font(Font.hqSystem(size: size * 0.32, weight: .semibold))
+                    .font(Font.inkBotSystem(size: size * 0.32, weight: .semibold))
                     .padding(side * 0.025)
                     .background(Color.purple, in: Circle())
                     .offset(x: side * 0.22, y: -side * 0.22)
             default:
                 Image(systemName: symbol)
-                    .font(Font.hqSystem(size: size * 0.48, weight: .semibold))
+                    .font(Font.inkBotSystem(size: size * 0.48, weight: .semibold))
             }
         }
         .foregroundStyle(.white)
         .frame(width: side, height: side)
-        .overlay(shape.strokeBorder(Color.hqStroke, lineWidth: 0.5))
+        .overlay(shape.strokeBorder(Color.inkBotStroke, lineWidth: 0.5))
     }
 
     private var design: (String, Color) {
@@ -188,7 +188,7 @@ struct ToolsetSetupSections: View {
         switch page.setup {
         case .loading:
             Section {
-                HQDelayedProgressView(label: String(localized: "Loading setup…"), labelFont: Font.hq(.body))
+                InkBotDelayedProgressView(label: String(localized: "Loading setup…"), labelFont: Font.inkBot(.body))
             }
         case .absent:
             if !toolset.configured, !page.readOnly {
@@ -199,8 +199,8 @@ struct ToolsetSetupSections: View {
         case .failed:
             Section {
                 VStack(alignment: .leading, spacing: dp(8)) {
-                    Text("Couldn’t load this tool’s setup.").foregroundStyle(Color.hqLabel2)
-                    Button("Try Again") { Task { await page.load() } }.hqBorderedButtonStyle()
+                    Text("Couldn’t load this tool’s setup.").foregroundStyle(Color.inkBotLabel2)
+                    Button("Try Again") { Task { await page.load() } }.inkBotBorderedButtonStyle()
                 }
                 .padding(.vertical, dp(4))
             }
@@ -229,7 +229,7 @@ struct ToolsetSetupSections: View {
                         }
                     } label: {
                         HStack {
-                            Text("Choose Vision Model").foregroundStyle(Color.hqLabel)
+                            Text("Choose Vision Model").foregroundStyle(Color.inkBotLabel)
                             Spacer()
                             SettingsChevron()
                         }
@@ -238,7 +238,7 @@ struct ToolsetSetupSections: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("toolset-vision-model")
                 }
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 Text("Vision uses your auxiliary model configuration — the image-capable model is picked there, not per-provider here.")
             } }
             .task {
@@ -249,12 +249,12 @@ struct ToolsetSetupSections: View {
             }
         }
         if toolset.name == "computer_use" {
-            Section {} footer: { HQSectionFooter {
+            Section {} footer: { InkBotSectionFooter {
                 Text("Computer Use needs permissions granted on the screen of \(HostWord.phrase). Set it up in Hermes there.")
             } }
         }
         if toolset.name == "browser" {
-            Section {} footer: { HQSectionFooter {
+            Section {} footer: { InkBotSectionFooter {
                 Text("To let \(page.bot) browse with your saved logins, turn on Use My Real Browser Profile in Hermes on \(HostWord.phrase).")
             } }
         }
@@ -264,9 +264,9 @@ struct ToolsetSetupSections: View {
 
     @ViewBuilder private func runsOn(_ config: ToolsetConfig) -> some View {
         if !config.hasCategory {
-            Section {} footer: { HQSectionFooter { Text("This toolset has no provider options — enable it and it works with your current setup.") }}
+            Section {} footer: { InkBotSectionFooter { Text("This toolset has no provider options — enable it and it works with your current setup.") }}
         } else if config.providers.isEmpty {
-            Section { Text("No providers are available for this toolset right now.").foregroundStyle(Color.hqLabel2) } header: { HQSectionLabel { Text("Providers") } }
+            Section { Text("No providers are available for this toolset right now.").foregroundStyle(Color.inkBotLabel2) } header: { InkBotSectionLabel { Text("Providers") } }
         } else {
             Section {
                 ForEach(config.providers) { provider in
@@ -277,9 +277,9 @@ struct ToolsetSetupSections: View {
                               symbol: "person.crop.circle.badge.exclamationmark", tint: .orange, action: "Open Gateway",
                               run: { SettingsNavigator.openRoot("gateway", router: router) })
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Providers")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if toolset.name == "web" {
                     Text("Search: \(config.searchBackend ?? String(localized: "not set")) · Extract: \(config.extractBackend ?? String(localized: "not set"))")
                         .accessibilityIdentifier("toolset-web-backends")
@@ -298,32 +298,32 @@ struct ToolsetSetupSections: View {
                     ToolArtwork(name: provider.name, label: provider.webBackend ?? "", size: Theme.isDesktop ? 30 : 36, isProvider: true)
                     VStack(alignment: .leading, spacing: dp(4)) {
                         HStack(spacing: dp(6)) {
-                            Text(provider.name).font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                            Text(provider.name).font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                             if !provider.badge.isEmpty {
-                                HQBadge(text: provider.badge.lowercased() == "free" ? String(localized: "Free") : provider.badge,
+                                InkBotBadge(text: provider.badge.lowercased() == "free" ? String(localized: "Free") : provider.badge,
                                         tone: .neutral, style: .soft)
                             }
                         }
                         if !provider.tag.isEmpty {
-                            Text(providerPurpose(provider.tag)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                            Text(providerPurpose(provider.tag)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
                         }
                         if let word = provider.statusWord {
-                            Text(word).font(Font.hq(.caption)).foregroundStyle(provider.status == "ready" ? Color.hqGreen : Color.hqOrange)
+                            Text(word).font(Font.inkBot(.caption)).foregroundStyle(provider.status == "ready" ? Color.inkBotGreen : Color.inkBotOrange)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if page.selecting == provider.name {
                         ProgressView()
                     } else if isWeb, page.expandedProvider?.name == provider.name {
-                        Image(systemName: "checkmark.circle.fill").font(Font.hq(.body, weight: .semibold))
-                            .foregroundStyle(Color.hqTint).accessibilityLabel("Selected")
+                        Image(systemName: "checkmark.circle.fill").font(Font.inkBot(.body, weight: .semibold))
+                            .foregroundStyle(Color.inkBotTint).accessibilityLabel("Selected")
                     } else if !isWeb, provider.isActive {
-                        Image(systemName: "checkmark").font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqTint).accessibilityLabel("In use")
+                        Image(systemName: "checkmark").font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotTint).accessibilityLabel("In use")
                     }
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(HQPressStyle.card)
+            .buttonStyle(InkBotPressStyle.card)
             .disabled((page.readOnly && !isWeb) || page.selecting != nil)
             .accessibilityIdentifier("toolset-provider-\(provider.name)")
             if isWeb {
@@ -354,13 +354,13 @@ struct ToolsetSetupSections: View {
     @ViewBuilder private func capability(_ provider: ToolProvider, _ kind: String, inUse: Bool) -> some View {
         if inUse {
             Label(kind == "search" ? String(localized: "Search backend") : String(localized: "Extract backend"), systemImage: "checkmark")
-                .font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqTint)
+                .font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotTint)
                 .accessibilityIdentifier("toolset-in-\(kind)-\(provider.name)")
         } else if !page.readOnly {
             Button(kind == "search" ? String(localized: "Use for Search") : String(localized: "Use for Extract")) {
                 page.select(provider, capability: kind)
             }
-            .hqRowActionButtonStyle().font(Font.hq(.footnote, weight: .semibold))
+            .inkBotRowActionButtonStyle().font(Font.inkBot(.footnote, weight: .semibold))
             .disabled(page.selecting != nil)
             .accessibilityIdentifier("toolset-use-\(kind)-\(provider.name)")
         }
@@ -371,27 +371,27 @@ struct ToolsetSetupSections: View {
     @ViewBuilder private func keys(_ provider: ToolProvider) -> some View {
         Section {
             if provider.envVars.isEmpty {
-                Text("No API key required.").foregroundStyle(Color.hqLabel2)
+                Text("No API key required.").foregroundStyle(Color.inkBotLabel2)
             }
             ForEach(provider.envVars) { variable in
                 Button {
                     if !page.readOnly { editing = variable }
                 } label: {
                     HStack {
-                        Text(variable.prompt).foregroundStyle(Color.hqLabel).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(variable.prompt).foregroundStyle(Color.inkBotLabel).frame(maxWidth: .infinity, alignment: .leading)
                         if page.keyBusy == variable.key { ProgressView() }
-                        else { Text(variable.isSet ? String(localized: "Set") : String(localized: "Not Set")).foregroundStyle(variable.isSet ? Color.hqLabel2 : Color.hqOrange) }
+                        else { Text(variable.isSet ? String(localized: "Set") : String(localized: "Not Set")).foregroundStyle(variable.isSet ? Color.inkBotLabel2 : Color.inkBotOrange) }
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(HQPressStyle.card)
+                .buttonStyle(InkBotPressStyle.card)
                 .disabled(page.readOnly || page.keyBusy != nil)
                 .accessibilityIdentifier("toolset-key-\(variable.key)")
                 if let link = variable.url, let url = URL(string: link) {
                     Button("Get a Key") { LinkOpener.openOutside(url) }.accessibilityIdentifier("toolset-get-key-\(variable.key)")
                 }
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text(provider.envVars.isEmpty ? String(localized: "Keys") : String(localized: "Keys for \(provider.name)"))
         } }
     }
@@ -403,29 +403,29 @@ struct ToolsetSetupSections: View {
             VStack(alignment: .leading, spacing: dp(10)) {
                 switch page.install {
                 case .done:
-                    Text("Setup complete. \(key) installed.").foregroundStyle(Color.hqLabel).accessibilityIdentifier("toolset-setup-done")
+                    Text("Setup complete. \(key) installed.").foregroundStyle(Color.inkBotLabel).accessibilityIdentifier("toolset-setup-done")
                 case .failed:
                     Text("Setup finished with errors. Setting up \(key) did not finish. Run it again, or check \(HostWord.phrase).")
-                        .foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("toolset-setup-failed")
                 default:
                     Text(provider.status == "ready" ? "Installed. Run setup again only if something is broken."
                          : "This backend needs a one-time install (\(key)). It runs on \(HostWord.phrase) and may take a few minutes.")
-                        .foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
                 }
                 if case .running(let line) = page.install {
-                    HStack(spacing: dp(10)) { ProgressView(); Text("Installing…").foregroundStyle(Color.hqLabel2) }
-                    if !line.isEmpty { Text(line).font(Font.hqMono(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1) }
+                    HStack(spacing: dp(10)) { ProgressView(); Text("Installing…").foregroundStyle(Color.inkBotLabel2) }
+                    if !line.isEmpty { Text(line).font(Font.inkBotMono(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1) }
                 } else if !page.readOnly {
                     Button(page.install == .failed ? String(localized: "Run Again") : (provider.status == "ready" || page.install == .done ? String(localized: "Run Setup Again") : String(localized: "Run Setup"))) {
                         page.runSetup(key)
                     }
-                    .hqBorderedButtonStyle()
+                    .inkBotBorderedButtonStyle()
                     .accessibilityIdentifier("toolset-post-setup")
                 }
             }
             .padding(.vertical, dp(4))
-        } header: { HQSectionLabel { Text("One-Time Install") } }
+        } header: { InkBotSectionLabel { Text("One-Time Install") } }
     }
 
     // MARK: Model
@@ -436,24 +436,24 @@ struct ToolsetSetupSections: View {
                 Button { page.setModel(model) } label: {
                     HStack(spacing: dp(12)) {
                         VStack(alignment: .leading, spacing: dp(4)) {
-                            Text(model.id == models.fallback ? String(localized: "\(model.display) · default") : model.display).foregroundStyle(Color.hqLabel)
-                            if !model.caption.isEmpty { Text(model.caption).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2) }
+                            Text(model.id == models.fallback ? String(localized: "\(model.display) · default") : model.display).foregroundStyle(Color.inkBotLabel)
+                            if !model.caption.isEmpty { Text(model.caption).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         if page.settingModel == model.id { ProgressView() }
                         else if models.current == model.id {
-                            Image(systemName: "checkmark").font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqTint).accessibilityLabel("In use")
+                            Image(systemName: "checkmark").font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotTint).accessibilityLabel("In use")
                         }
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(HQPressStyle.card)
+                .buttonStyle(InkBotPressStyle.card)
                 .disabled(!provider.isActive || page.readOnly || page.settingModel != nil)
                 .accessibilityIdentifier("toolset-model-\(model.id)")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Model · \(CapabilitiesModel.plural(models.models.count, String(localized: "model"), String(localized: "models")))")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if !provider.isActive { Text("Select this backend first to change its model.") }
             // [model-scope] Owner 2026-11-03: whose it is (`setToolModel(profile:)`); the page's footer says new chats.
             else { Text(SettingsWords.toolModelScope(bot: page.bot)).accessibilityIdentifier("toolset-model-scope") }
@@ -470,45 +470,45 @@ struct ToolsetSetupSections: View {
                     Button { page.pick(backend) } label: {
                         HStack(spacing: dp(12)) {
                             VStack(alignment: .leading, spacing: dp(4)) {
-                                Text(backend.label).font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                                Text(backend.label).font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                                 if !backend.description.isEmpty {
-                                    Text(backend.description).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                                    Text(backend.description).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Text(backend.isReady ? String(localized: "Ready") : backend.status == "unavailable" ? String(localized: "Unavailable") : String(localized: "Needs setup"))
-                                    .font(Font.hq(.caption)).foregroundStyle(backend.isReady ? Color.hqGreen : backend.status == "unavailable" ? Color.hqRed : Color.hqOrange)
+                                    .font(Font.inkBot(.caption)).foregroundStyle(backend.isReady ? Color.inkBotGreen : backend.status == "unavailable" ? Color.inkBotRed : Color.inkBotOrange)
                                 if !backend.isReady, !backend.detail.isEmpty {
-                                    Text(backend.detail).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                                    Text(backend.detail).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             if page.settingBackend == backend.name { ProgressView() }
                             else if backend.active {
-                                Image(systemName: "checkmark").font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqTint).accessibilityLabel("In use")
+                                Image(systemName: "checkmark").font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotTint).accessibilityLabel("In use")
                             }
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(HQPressStyle.card)
+                    .buttonStyle(InkBotPressStyle.card)
                     .disabled(page.readOnly || page.settingBackend != nil)
                     .accessibilityIdentifier("terminal-backend-\(backend.name)")
                 }
                 if let active, !active.isReady, active.name != "local", !page.readOnly, let local = list.first(where: { $0.name == "local" }) {
                     Button("Use Local") { page.setBackend(local) }.accessibilityIdentifier("terminal-use-local")
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Execution Backend")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if let active, !active.isReady {
-                    Text("This backend is currently selected without full setup — commands will fail until setup is complete.").foregroundStyle(Color.hqRed)
+                    Text("This backend is currently selected without full setup — commands will fail until setup is complete.").foregroundStyle(Color.inkBotRed)
                 }
             } }
         } else if page.backendsFailed {
             Section {
                 VStack(alignment: .leading, spacing: dp(8)) {
-                    Text("Couldn’t load terminal backends").foregroundStyle(Color.hqLabel2)
-                    Button("Try Again") { Task { await page.loadBackends() } }.hqBorderedButtonStyle()
+                    Text("Couldn’t load terminal backends").foregroundStyle(Color.inkBotLabel2)
+                    Button("Try Again") { Task { await page.loadBackends() } }.inkBotBorderedButtonStyle()
                 }
-            } header: { HQSectionLabel { Text("Execution Backend") } }
+            } header: { InkBotSectionLabel { Text("Execution Backend") } }
         }
     }
 }

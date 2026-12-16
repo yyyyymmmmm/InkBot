@@ -1,7 +1,7 @@
 // Live voice end to end (docs/spec/3x-talk.md §14.2, E01…E25) against the voice stand-in gateway
 // (scripts/fixtures/voice-gateway.py), run by scripts/e2e-talk.sh on 127.0.0.1:9901. Real touches only. The
-// simulator's microphone is the app's stand-in (`-HQDebugTalkFixture`, scripted with `-HQDebugTalkScript`) and its
-// speaker the stand-in that makes no sound (`-HQDebugTalkSpeaker fixture`); what went over the wire is read from the
+// simulator's microphone is the app's stand-in (`-InkBotDebugTalkFixture`, scripted with `-InkBotDebugTalkScript`) and its
+// speaker the stand-in that makes no sound (`-InkBotDebugTalkSpeaker fixture`); what went over the wire is read from the
 // fixture's ledger (`/__fixture/voice-state`) and what the app's audio pieces think from the probe (`talk.debug`).
 // Without TEST_RUNNER_HQN_UI_CREDENTIALS every test skips. Helpers are in TalkEndToEndTests+Support.swift.
 
@@ -395,7 +395,7 @@ final class TalkEndToEndTests: XCTestCase {
     // MARK: E08 The silence pause and the notice's buttons
 
     @MainActor func testE08_SilencePauseAndTheNotice() throws {
-        let app = launch(["-HQDebugTalkClock", "20"])          // 30 s is 1.5 s, 2 minutes are 6 s
+        let app = launch(["-InkBotDebugTalkClock", "20"])          // 30 s is 1.5 s, 2 minutes are 6 s
         openChat(app, "ivy")
         talk(app).tap()
         XCTAssertTrue(dockTitle(app).waitForExistence(timeout: 8))
@@ -447,7 +447,7 @@ final class TalkEndToEndTests: XCTestCase {
     // MARK: E09 Interruptions and leaving the app
 
     @MainActor func testE09a_ACallThenLeavingTheApp() throws {
-        let app = launch(["-HQDebugTalkInterruptAfter", "2", "-HQDebugTalkInterruptReason", "interrupted"])
+        let app = launch(["-InkBotDebugTalkInterruptAfter", "2", "-InkBotDebugTalkInterruptReason", "interrupted"])
         openChat(app, "ivy")
         talk(app).tap()
         let title = app.staticTexts["talk.notice.title"]
@@ -518,7 +518,7 @@ final class TalkEndToEndTests: XCTestCase {
     }
 
     @MainActor func testE09b_RouteLostAndAnAudioReset() throws {
-        var app = launch(["-HQDebugTalkInterruptAfter", "2", "-HQDebugTalkInterruptReason", "route-lost"])
+        var app = launch(["-InkBotDebugTalkInterruptAfter", "2", "-InkBotDebugTalkInterruptReason", "route-lost"])
         openChat(app, "ivy")
         talk(app).tap()
         var title = app.staticTexts["talk.notice.title"]
@@ -529,7 +529,7 @@ final class TalkEndToEndTests: XCTestCase {
         app.buttons["talk.notice.done"].tap()
         XCTAssertTrue(talk(app).waitForExistence(timeout: 5), "Done brings the composer back")
 
-        app = launch(["-HQDebugTalkInterruptAfter", "2", "-HQDebugTalkInterruptReason", "reset"], reset: false)
+        app = launch(["-InkBotDebugTalkInterruptAfter", "2", "-InkBotDebugTalkInterruptReason", "reset"], reset: false)
         openChat(app, "ivy")
         talk(app).tap()
         title = app.staticTexts["talk.notice.title"]

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Composer · inline reply snippet and attachments inside the bubble", .serialized)
 struct ComposerInlineBubbleTests {
@@ -102,7 +102,7 @@ struct ComposerInlineBubbleTests {
     }
 
     @Test func replyAndImagesLiveInsideDesktopBoxWhenOneBoxEnabled() {
-        let desktop = ThemeResolver.resolve(ThemeState(skinID: "midnight", desktopLook: true, highContrast: false,
+        let desktop = ThemeResolver.resolve(ThemeState(skinID: "github", desktopLook: true, highContrast: false,
                                                        uiScalePercent: 100, desktopComposer: .box))
         ThemeTable.$testSet.withValue(desktop) {
             let (window, composer, fit) = host()

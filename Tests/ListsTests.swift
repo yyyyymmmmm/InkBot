@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct ListTimeTests {
     /// Thursday 9 Oct 2026, 15:30 in a fixed zone, so the tests don't depend on the Mac's clock or zone.

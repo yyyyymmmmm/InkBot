@@ -3,7 +3,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func task(_ id: String, _ title: String, _ status: String, body: String? = nil) -> KanbanTask {
     var t = KanbanTask(id: id, title: title, status: status)

@@ -1,8 +1,8 @@
-using HermesHQ.MsixPack;
+using InkBot.MsixPack;
 
 // Usage (from windows/):
 //   dotnet run --project tools/msix-pack -- plan --publish build/app --arch x64 --work build/msix/work
-//   dotnet run --project tools/msix-pack -- pack --publish build/app --arch x64 --out build/msix/HermesHQ-x64-unsigned.msix
+//   dotnet run --project tools/msix-pack -- pack --publish build/app --arch x64 --out build/msix/InkBot-x64-unsigned.msix
 //                                                --work build/msix/work --makeappx <path to makeappx.exe>
 // `plan` checks the inputs and writes AppxManifest.xml + mapping.txt (any OS). `pack` also packs, unpacks and compares.
 // --work is the tool's own folder: new, or one it made before. --out sits beside it. Both are replaced only after a
@@ -22,7 +22,7 @@ TimeSpan? Timeout() => !a.TryGetValue("timeout", out var t) ? null
 
 try
 {
-    var project = Arg("project", Path.Combine("src", "HermesHQ.Windows", "HermesHQ.Windows.csproj"));
+    var project = Arg("project", Path.Combine("src", "InkBot.Windows", "InkBot.Windows.csproj"));
     var publish = Arg("publish");
     var arch = Arg("arch", "x64");
     var work = Arg("work");

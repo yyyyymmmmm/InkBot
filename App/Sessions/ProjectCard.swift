@@ -36,7 +36,7 @@ enum ProjectCardSlice {
     static let rowGap: CGFloat = 0
     static var radius: CGFloat {
         guard Theme.isDesktop else { return 22 }
-        let sheet = HQShape.desktopRadius(.sheet)
+        let sheet = InkBotShape.desktopRadius(.sheet)
         return sheet == 0 ? 0 : min(22, sheet + 2)
     }
     /// The face column: 40 pt from the list's edge plus 20 pt in, as Pinned's rows, so faces line up with Pinned's.
@@ -91,7 +91,7 @@ enum ProjectCardSlice {
     /// [card-gutters] On a soft card, the card's own edge (a closed project's ⋯ stood 12 pt from the card's side).
     static var pageTrailing: CGFloat { soft ? gutter + BackdropCards.side : gutter }
     /// A chat's face, and the space above and below it in its row (a one-line row is 44 pt, as Pinned's).
-    static var face: CGFloat { Theme.isDesktop ? HQFont.scaled(22) : Density.ios(28, 22) }
+    static var face: CGFloat { Theme.isDesktop ? InkBotFont.scaled(22) : Density.ios(28, 22) }
     static var rowPad: CGFloat { Theme.isDesktop ? 7 : SessionRowView.macTight(8, 5, mac: 4) }   // [mac-pane] 36 pt rows on the Mac, as a chat's
     /// Where a row's face (and its node on the line) is centred, from the row's top.
     static var nodeY: CGFloat { rowPad + face / 2 }
@@ -109,19 +109,19 @@ enum ProjectCardSlice {
     /// Rose Pine, Catppuccin, Everforest light), as the project page's header card is (`ProjectPageHeader.fill`). A
     /// closed project's folder box, a piece of this card, shows in those looks too.
     static var fill: UIColor { soft ? SoftCard.rowClear : ProjectPageHeader.fill }
-    static var pressedFill: UIColor { soft ? SoftCard.rowPressed : HQPalette.cellPressed }
+    static var pressedFill: UIColor { soft ? SoftCard.rowPressed : InkBotPalette.cellPressed }
     /// The folder's box on the card: the page colour in light, a raised grey in dark.
     static let box: UIColor = {
-        let raised = HQPalette.fill3, page = HQPalette.page     // read here: the provider resolves off the main thread
+        let raised = InkBotPalette.fill3, page = InkBotPalette.page     // read here: the provider resolves off the main thread
         return UIColor { @Sendable traits in
             traits.userInterfaceStyle == .dark ? raised.resolvedColor(with: traits) : page.resolvedColor(with: traits)
         }
     }()
     /// The folder's box on the page (a closed project): a small piece of card. On a soft card, a shade of the ink.
     static var boxOnPage: UIColor { soft ? SoftCard.rowPressed : fill }
-    static var line: UIColor { HQPalette.separator }
+    static var line: UIColor { InkBotPalette.separator }
     /// [editorial-cards] Crisp hairline border aligned with `EditorialCard.edge` in standard look; full stroke in Desktop Look.
-    static var edge: UIColor? { Theme.isDesktop ? HQPalette.stroke : (soft ? nil : EditorialCard.edge) }
+    static var edge: UIColor? { Theme.isDesktop ? InkBotPalette.stroke : (soft ? nil : EditorialCard.edge) }
     static let edgeWidth: CGFloat = 1
 
     /// The piece of card behind a cell: the card's fill (the press's while pressed), its corners where the slice has them.
@@ -221,7 +221,7 @@ final class ProjectCardSliceView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let edge = ProjectCard.edge
-        let strokeW: CGFloat = Theme.isDesktop ? ProjectCard.edgeWidth : HQShape.pixel(traitCollection.displayScale)
+        let strokeW: CGFloat = Theme.isDesktop ? ProjectCard.edgeWidth : InkBotShape.pixel(traitCollection.displayScale)
         let box = ProjectCard.box(for: slice, in: bounds).insetBy(dx: edge != nil && !edged ? strokeW : 0, dy: 0)
         let radius = ProjectCard.radius
         let rounded = UIBezierPath(roundedRect: box, cornerRadius: radius).cgPath
@@ -299,7 +299,7 @@ final class ProjectNestedSliceView: UIView {
         guard bounds.width > 0, bounds.height > 0 else { return }
         let radius = ProjectCard.grokCardRadius
         let extend = radius * 2
-        let strokeW = HQShape.pixel(traitCollection.displayScale)
+        let strokeW = InkBotShape.pixel(traitCollection.displayScale)
         var box = bounds.insetBy(dx: ProjectCard.inset, dy: 0)
         switch slice {
         case .whole: break
@@ -412,7 +412,7 @@ struct ProjectFolderTile: View {
         let tileFill: Color = {
             if backed, let explicitColor { return explicitColor.opacity(effectiveLook.emoji != nil ? 0.32 : 0.20) }
             if let accent { return accent.opacity(dark ? 0.16 : 0.11) }
-            return Color.hqFill3
+            return Color.inkBotFill3
         }()
         let glyphSize = size * (effectiveLook.emoji != nil ? 0.56 : 0.47)
         return Group {
@@ -421,18 +421,18 @@ struct ProjectFolderTile: View {
             } else if let symbol = effectiveLook.symbol {
                 Image(systemName: symbol)
                     .font(.system(size: glyphSize, weight: .semibold))   // a11y-font-ok: sized to tile box
-                    .foregroundStyle(accent ?? Color.hqLabel2)
+                    .foregroundStyle(accent ?? Color.inkBotLabel2)
             } else if !home, effectiveLook.color == nil, let initials = SessionProjects.initials(projectName) {
                 Text(initials)
                     .font(.system(size: size * 0.39, weight: .semibold, design: .rounded))   // a11y-font-ok: monogram scaled to tile
-                    .foregroundStyle(accent ?? Color.hqLabel2)
+                    .foregroundStyle(accent ?? Color.inkBotLabel2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                     .padding(.horizontal, size * 0.08)
             } else {
                 Image(systemName: home ? "house" : accent != nil ? "folder.fill" : "folder")
                     .font(.system(size: glyphSize, weight: .medium))   // a11y-font-ok: sized to tile box
-                    .foregroundStyle(accent ?? Color.hqLabel2)
+                    .foregroundStyle(accent ?? Color.inkBotLabel2)
             }
         }
         .frame(width: size, height: size)
@@ -460,10 +460,10 @@ struct ProjectFolderTile: View {
             } else if showsFavoriteBadge {
                 Image(systemName: "star.fill")
                     .font(.system(size: dp(7.5), weight: .bold))   // a11y-font-ok, scale-ok: sized to corner badge
-                    .foregroundStyle(Color.hqOrange)
+                    .foregroundStyle(Color.inkBotOrange)
                     .frame(width: dp(14), height: dp(14))
                     .background(Circle().fill(Color(uiColor: ChatPalette.elevated)))
-                    .overlay(Circle().strokeBorder(Color(uiColor: ChatPalette.strokeSecondary), lineWidth: HQShape.pixel(displayScale)))
+                    .overlay(Circle().strokeBorder(Color(uiColor: ChatPalette.strokeSecondary), lineWidth: InkBotShape.pixel(displayScale)))
                     .frame(width: dp(17), height: dp(17))
                     .offset(x: dp(4), y: dp(4))
             }
@@ -811,12 +811,12 @@ struct ProjectCardFill: View {
             let shape = RoundedRectangle(cornerRadius: ProjectCard.radius, style: .continuous)
             shape
                 .fill(fills ? Color(uiColor: ProjectCard.fill) : .clear)
-                .overlay { if highlight { shape.fill(Color.hqTint.opacity(0.12)) } }
+                .overlay { if highlight { shape.fill(Color.inkBotTint.opacity(0.12)) } }
                 .overlay {
                     if highlight {
-                        shape.strokeBorder(Color.hqTint.opacity(0.56), lineWidth: dp(1.5))
+                        shape.strokeBorder(Color.inkBotTint.opacity(0.56), lineWidth: dp(1.5))
                     } else if fills, let edge = ProjectCard.edge {
-                        shape.strokeBorder(Color(uiColor: edge), lineWidth: HQShape.hairline)
+                        shape.strokeBorder(Color(uiColor: edge), lineWidth: InkBotShape.hairline)
                     }
                 }
                 .frame(width: box.width, height: box.height)
@@ -996,9 +996,9 @@ struct ProjectCardHeader: View {
     static var quietColumn: CGFloat { (ProjectCard.face * 0.8).rounded() }
     // [ui-sizing] Compact's callout, as the chat rows under it.
     private var nameFont: Font {
-        if standardRow { return Font.hq(DeviceWord.isMac ? .callout : .body, weight: .medium) }
-        if directoryRow { return Font.hq(.callout, weight: .medium) }
-        return desk || Density.compact ? Font.hq(.callout, weight: .semibold) : Font.hq(.body, weight: .semibold)
+        if standardRow { return Font.inkBot(DeviceWord.isMac ? .callout : .body, weight: .medium) }
+        if directoryRow { return Font.inkBot(.callout, weight: .medium) }
+        return desk || Density.compact ? Font.inkBot(.callout, weight: .semibold) : Font.inkBot(.body, weight: .semibold)
     }
     /// The header sits on its card: open, or closed with a dragged chat held over it.
     private var carded: Bool { open || dropTarget }
@@ -1008,7 +1008,7 @@ struct ProjectCardHeader: View {
     /// name starts under theirs (review 2026-12-09: a ringed, wider tile put the names 14 pt right of the titles).
     private var ocTile: Bool { summary.ownGroup && Theme.isDesktop && !DeviceWord.isMac && !directoryRow && ProjectCard.fresh }
     /// The fresh rows' face (`SessionRowView.freshBody`) and where it stands from the list's edge.
-    private var ocFace: CGFloat { HQFont.scaled(DesktopRows.roomy ? 24 : 20) }
+    private var ocFace: CGFloat { InkBotFont.scaled(DesktopRows.roomy ? 24 : 20) }
     private var ocFaceX: CGFloat { (ProjectCard.soft ? ProjectCard.gutter : dp(4)) + dp(14) }
     /// The tile's column, so the name starts at the fresh rows' titles (`SessionRowView.freshTitleLead`).
     private var ocColumn: CGFloat { max(ocFace, SessionRowView.freshTitleLead - ocFaceX - ProjectCard.columnGap) }
@@ -1109,7 +1109,7 @@ struct ProjectCardHeader: View {
                     .overlay { if dropTarget { ProjectCardFill(slice: slice, highlight: true, fills: false) } }
             }
         }
-        .animation(HQMotion.reduced ? nil : .snappy(duration: 0.2), value: dropTarget)
+        .animation(InkBotMotion.reduced ? nil : .snappy(duration: 0.2), value: dropTarget)
     }
 
     private var directoryBody: some View {
@@ -1118,21 +1118,21 @@ struct ProjectCardHeader: View {
                 HStack(alignment: standardRow ? .firstTextBaseline : .center, spacing: dp(6)) {
                     Text(title)
                         .font(nameFont)
-                        .foregroundStyle(dropTarget ? Color.hqTint : Color.hqLabel)
+                        .foregroundStyle(dropTarget ? Color.inkBotTint : Color.inkBotLabel)
                         .lineLimit(large ? 3 : 1)
                         .truncationMode(.middle)
                     if favorite && !summary.inFavoritesSection {
                         Image(systemName: "star.fill")
-                            .font(Font.hq(.caption2))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption2))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                     Spacer(minLength: dp(3))
                     if !standardRow, summary.digestState != .quiet {
                         projectStatus
                     } else if over && !large && !summary.time.isEmpty {
                         Text(summary.time)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .monospacedDigit()
                             .lineLimit(1)
                             .fixedSize()
@@ -1145,8 +1145,8 @@ struct ProjectCardHeader: View {
                             if standardRow && !large { projectStatus }
                             if let preview = summary.preview {
                                 Text(preview)
-                                    .font(Font.hq(DeviceWord.isMac ? .footnote : .subheadline))
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .font(Font.inkBot(DeviceWord.isMac ? .footnote : .subheadline))
+                                    .foregroundStyle(Color.inkBotLabel2)
                                     .lineLimit(large ? 3 : 1)
                                     .truncationMode(summary.pathSuffix == nil ? .tail : .middle)
                             }
@@ -1164,9 +1164,9 @@ struct ProjectCardHeader: View {
     @ViewBuilder private var projectStatus: some View {
         if let words = summary.statusWords {
             Text(words)
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(summary.digestState == .needsYou ? Color.hqOrange :
-                                 summary.digestState == .ready ? Color.hqTintText : Color.hqLabel2)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(summary.digestState == .needsYou ? Color.inkBotOrange :
+                                 summary.digestState == .ready ? Color.inkBotTintText : Color.inkBotLabel2)
                 .fixedSize(horizontal: !large, vertical: true)
         }
     }
@@ -1182,7 +1182,7 @@ struct ProjectCardHeader: View {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(title)
                     .font(nameFont)
-                    .foregroundStyle(dropTarget ? Color.hqTint : Color.hqLabel)
+                    .foregroundStyle(dropTarget ? Color.inkBotTint : Color.inkBotLabel)
                     .lineLimit(large ? 3 : 1)
                     .modifier(KeepIdealWidth(cap: DeviceWord.isMac ? keep : .infinity))
                     .layoutPriority(1)
@@ -1193,7 +1193,7 @@ struct ProjectCardHeader: View {
                         .font(nameFont)
                         .imageScale(.small)
                         .scaleEffect(0.8)
-                        .foregroundStyle(Color.hqLabel3)
+                        .foregroundStyle(Color.inkBotLabel3)
                         .fixedSize()
                         .padding(.leading, dp(6))
                         .accessibilityHidden(true)
@@ -1206,8 +1206,8 @@ struct ProjectCardHeader: View {
                     // [openclaw-chats] One of the gateway's own groups: the bare number, as the web lists a group.
                     let bare = directoryRow || summary.ownGroup
                     Text(bare ? "\(summary.total)" : (summary.total == 1 ? "1 chat" : "\(summary.total) chats"))
-                        .font(Font.hq(desk || bare ? .footnote : .subheadline))
-                        .foregroundStyle(bare ? Color.hqLabel3 : Color.hqLabel2.opacity(contrast == .increased ? 1 : 0.75))
+                        .font(Font.inkBot(desk || bare ? .footnote : .subheadline))
+                        .foregroundStyle(bare ? Color.inkBotLabel3 : Color.inkBotLabel2.opacity(contrast == .increased ? 1 : 0.75))
                         .monospacedDigit()
                         .fixedSize()
                         .modifier(ClosedRowOnly(shown: summary.collapsed, anchor: .leading, gap: 6, gapEdge: .leading))
@@ -1217,8 +1217,8 @@ struct ProjectCardHeader: View {
             .layoutPriority(1)
             if folds && !quiet && !directoryRow {
                 Image(systemName: "chevron.down")
-                    .font(Font.hq(.caption, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.caption, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     // [openclaw-chats] One of the gateway's own groups folds as the web's does (chats.png, both looks'
                     // mockups): ⌄ while closed, ⌃ while open. A project's row keeps › closed, ⌄ open.
                     .rotationEffect(.degrees(summary.ownGroup ? (summary.collapsed ? 0 : 180) : (summary.collapsed ? -90 : 0)))
@@ -1232,8 +1232,8 @@ struct ProjectCardHeader: View {
     @ViewBuilder private var folder: some View {
         if ocTile {
             Image(systemName: "folder")
-                .font(Font.hqSystem(size: ocFace * 0.58, weight: .regular))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBotSystem(size: ocFace * 0.58, weight: .regular))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(width: ocFace, height: ocFace)
                 .background(RoundedRectangle(cornerRadius: dp(7), style: .continuous).fill(OCColor.hover))   // scale-ok: the mockup's .fd corner
                 .frame(height: boxSize)
@@ -1267,11 +1267,11 @@ struct ProjectCardHeader: View {
                 } else if let symbol = look.symbol {
                     Image(systemName: symbol)
                         .font(.system(size: boxSize * 0.48, weight: .semibold))     // a11y-font-ok: sized to the face column, as the faces
-                        .foregroundStyle(colour ?? Color.hqLabel2)
+                        .foregroundStyle(colour ?? Color.inkBotLabel2)
                 } else {
                     Image(systemName: summary.home ? "house" : colour != nil ? "folder.fill" : "folder")
                         .font(.system(size: boxSize * 0.52, weight: .medium))     // a11y-font-ok: sized to the face column, as the faces
-                        .foregroundStyle(colour ?? Color.hqLabel2)
+                        .foregroundStyle(colour ?? Color.inkBotLabel2)
                 }
             }
             .frame(width: ProjectCard.slim ? ProjectCard.column : bare ? Self.quietColumn : boxSize, height: boxSize,
@@ -1283,7 +1283,7 @@ struct ProjectCardHeader: View {
             .overlay {
                 if let tileEdge, !bare || backed {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(tileEdge, lineWidth: HQShape.hairline)
+                        .strokeBorder(tileEdge, lineWidth: InkBotShape.hairline)
                         .opacity((ProjectCard.slim || bare) && !backed ? 0 : 1)
                 }
             }
@@ -1319,9 +1319,9 @@ struct ProjectCardHeader: View {
     @ViewBuilder private var time: some View {
         if !summary.time.isEmpty {
             Text(summary.time)
-                .font(Font.hq(desk ? .caption2 : DeviceWord.isMac ? .caption : ProjectCard.fresh ? .footnote : .subheadline))   // [card-gutters] as its chats' times
+                .font(Font.inkBot(desk ? .caption2 : DeviceWord.isMac ? .caption : ProjectCard.fresh ? .footnote : .subheadline))   // [card-gutters] as its chats' times
                 // [projects-tidy] The Mac's quiet row: the unread count beside it already says it in the tint.
-                .foregroundStyle(summary.unread > 0 && !quiet ? Color.hqTint : directoryRow ? Color.hqLabel3 : Color.hqLabel2)
+                .foregroundStyle(summary.unread > 0 && !quiet ? Color.inkBotTint : directoryRow ? Color.inkBotLabel3 : Color.inkBotLabel2)
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()   // [ui-sizing] whole: a long project name squeezed it to "Yest…"
@@ -1433,12 +1433,12 @@ struct ProjectCountBadge: View {
     var count: Int
     var body: some View {
         Text(BadgeMath.badge(count))
-            .font(Font.hq(.caption, weight: .semibold))
+            .font(Font.inkBot(.caption, weight: .semibold))
             .monospacedDigit()
-            .foregroundStyle(Color.hqOnTintFill)
+            .foregroundStyle(Color.inkBotOnTintFill)
             .padding(.horizontal, dp(8))
             .frame(minWidth: dp(20), minHeight: dp(20))
-            .background(Capsule().fill(Color.hqTintFill))
+            .background(Capsule().fill(Color.inkBotTintFill))
             .accessibilityHidden(true)
     }
 }
@@ -1448,7 +1448,7 @@ private struct WorkingDots: View {
     var body: some View {
         HStack(spacing: dp(4)) {
             ForEach(0..<3, id: \.self) { index in
-                Circle().fill(Color.hqTint).frame(width: dp(5), height: dp(5)).opacity([0.4, 0.7, 1][index])
+                Circle().fill(Color.inkBotTint).frame(width: dp(5), height: dp(5)).opacity([0.4, 0.7, 1][index])
             }
         }
         .accessibilityHidden(true)
@@ -1482,13 +1482,13 @@ struct ProjectNewChatRow: View {
             HStack(spacing: ProjectCard.columnGap) {
                 Image(systemName: "plus")
                     .font(.system(size: ring * 0.5, weight: .medium))     // a11y-font-ok: sized to the node, as the faces
-                    .foregroundStyle(Color.hqTint)
+                    .foregroundStyle(Color.inkBotTint)
                     .frame(width: ring, height: ring)
-                    .overlay(Circle().strokeBorder(Color.hqTint, style: StrokeStyle(lineWidth: dp(1.5), dash: [3, 2.5])))
+                    .overlay(Circle().strokeBorder(Color.inkBotTint, style: StrokeStyle(lineWidth: dp(1.5), dash: [3, 2.5])))
                     .frame(width: ProjectCard.column)
                 Text(named ? String(localized: "New Chat in \(title)") : String(localized: "New Chat"))
-                    .font(desk || Density.compact ? Font.hq(.callout) : Font.hq(.body))   // [ui-sizing] Compact too
-                    .foregroundStyle(Color.hqTintText)
+                    .font(desk || Density.compact ? Font.inkBot(.callout) : Font.inkBot(.body))   // [ui-sizing] Compact too
+                    .foregroundStyle(Color.inkBotTintText)
                     .lineLimit(1)
                 Spacer(minLength: 8)
             }
@@ -1527,17 +1527,17 @@ struct ProjectNewChatRow: View {
             }
         } label: {
             HStack(spacing: dp(6)) {
-                HeadImage(raw: picked.head, profile: picked.profile, size: HQFont.scaled(desk ? 14 : 16))
+                HeadImage(raw: picked.head, profile: picked.profile, size: InkBotFont.scaled(desk ? 14 : 16))
                 Text(picked.name)
                     .lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(Font.hq(.caption2, weight: .semibold))
+                    .font(Font.inkBot(.caption2, weight: .semibold))
             }
-            .font(Font.hq(desk ? .footnote : .subheadline))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(desk ? .footnote : .subheadline))
+            .foregroundStyle(Color.inkBotLabel2)
             .padding(.horizontal, dp(8))
             .padding(.vertical, dp(6))
-            .background(Capsule().fill(Color.hqLabel2.opacity(0.12)))
+            .background(Capsule().fill(Color.inkBotLabel2.opacity(0.12)))
             // The whole height of the row, so a tap beside the capsule isn't taken as New Chat.
             .frame(maxHeight: .infinity)
             .padding(.leading, dp(12))
@@ -1568,8 +1568,8 @@ struct ProjectShowMoreRow: View {
                 .frame(width: dp(10), height: dp(10))
                 .frame(width: ProjectCard.column)
             Text(more > 0 ? String(localized: "Show \(more) More") : String(localized: "Show Less"))   // Owner 2026-11-17 (Mac calls Q12): was "Show More (X)"
-                .font(Font.hq(desk ? .footnote : .subheadline, weight: .medium))
-                .foregroundStyle(Color.hqTintText)
+                .font(Font.inkBot(desk ? .footnote : .subheadline, weight: .medium))
+                .foregroundStyle(Color.inkBotTintText)
             Spacer(minLength: 0)
         }
         .padding(.leading, ProjectCard.cellLead)

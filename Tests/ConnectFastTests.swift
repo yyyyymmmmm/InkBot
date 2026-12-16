@@ -7,7 +7,7 @@ import Foundation
 import Network
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Connect fast: the restore dial", .serialized)
 struct ConnectFastDialTests {

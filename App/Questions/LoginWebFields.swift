@@ -168,7 +168,7 @@ import WebKit
     private func loadPage(address: URL, initialUsername: String) {
         loaded = false
         currentAddress = address
-        let font = min(22, max(16, HQFont.preferred(.body).pointSize))
+        let font = min(22, max(16, InkBotFont.preferred(.body).pointSize))
         web.loadHTMLString(Self.page(font: font, style: style, rowHeight: rowHeight, initialUsername: initialUsername), baseURL: address)
     }
 

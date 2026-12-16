@@ -98,7 +98,7 @@ final class ChatPromptCell: ChatBaseCell {
     private var flatDecisionSurface = false                  // [alerts] an alert card is news, not a decision: same surface, no shadow
     private let threadToggle = UIControl()
     private var settled: SettledClarifyCard?                 // [questions] a settled question card
-    private let answerNow = UIButton(type: .system).hqPad()
+    private let answerNow = UIButton(type: .system).inkBotPad()
     private var ticker: Timer?
     /// [shopping] The product cards' view and the order card's buttons, made on first use (ChatPromptCell+Shopping.swift).
     var shoppingViews = ShoppingCellViews()
@@ -185,7 +185,7 @@ final class ChatPromptCell: ChatBaseCell {
                 guard let box = linkControl?.bounds, box.width > 0, box.height > 0 else { return nil }
                 let h = min(box.height, 24)
                 let rect = CGRect(x: 0, y: ((box.height - h) / 2).rounded(), width: box.width, height: h)
-                return PointerEffects.Outline(rect: rect, radius: HQShape.radius(6, .control), strong: false)
+                return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(6, .control), strong: false)
             }
         }
         #endif
@@ -257,7 +257,7 @@ final class ChatPromptCell: ChatBaseCell {
             paper.isHidden = panel == nil
             if let p = panel {
                 paper.frame = p.offsetBy(dx: -frame.minX, dy: -frame.minY)
-                paper.layer.cornerRadius = HQShape.radius(12, .card)
+                paper.layer.cornerRadius = InkBotShape.radius(12, .card)
                 paper.backgroundColor = ChatPalette.page
             }
             quote.isHidden = l.draft?.quote == nil
@@ -274,7 +274,7 @@ final class ChatPromptCell: ChatBaseCell {
             }
             draftDivider.isHidden = l.draft?.footerDivider == nil
             if let div = l.draft?.footerDivider {
-                let hair = HQShape.pixel(traitCollection.displayScale)
+                let hair = InkBotShape.pixel(traitCollection.displayScale)
                 draftDivider.frame = CGRect(x: div.minX - frame.minX, y: div.minY - frame.minY, width: div.width, height: hair)
                 draftDivider.backgroundColor = ChatPalette.separator.withAlphaComponent(0.56)
             }
@@ -322,11 +322,11 @@ final class ChatPromptCell: ChatBaseCell {
                     draftToggle.accessibilityValue = ft.expanded ? String(localized: "Expanded") : String(localized: "Collapsed")
                     if let pill = backingFrame {
                         let rect = contentView.convert(pill, to: draftToggle)
-                        draftToggleOutline = PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule), strong: false)
+                        draftToggleOutline = PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule), strong: false)
                     } else {
-                        let h = min(ft.frame.height, max(28, ceil(HQFont.preferred(.footnote).lineHeight) + MacIdiom.pt(10)))
+                        let h = min(ft.frame.height, max(28, ceil(InkBotFont.preferred(.footnote).lineHeight) + MacIdiom.pt(10)))
                         let rect = CGRect(x: 0, y: ((ft.frame.height - h) / 2).rounded(), width: ft.frame.width, height: h)
-                        draftToggleOutline = PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule), strong: false)
+                        draftToggleOutline = PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule), strong: false)
                     }
                     PointerEffects.outlineDidLayout(draftToggle)
                     card.accessibilityIdentifier = "clarify.note"
@@ -399,8 +399,8 @@ final class ChatPromptCell: ChatBaseCell {
         if window != nil { startTicking() }
         // Answered: the card fades out (200 ms) before its row goes.
         if a.leaving && !wasLeaving {
-            if HQMotion.reduced { contentView.alpha = 0 } else {
-                UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.beginFromCurrentState]) { self.contentView.alpha = 0 }
+            if InkBotMotion.reduced { contentView.alpha = 0 } else {
+                UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.beginFromCurrentState]) { self.contentView.alpha = 0 }
             }
         } else if !a.leaving {
             contentView.alpha = 1
@@ -424,8 +424,8 @@ final class ChatPromptCell: ChatBaseCell {
     }
 
     private func updateBorder() {
-        let hair = HQShape.pixel(traitCollection.displayScale)
-        let highContrast = traitCollection.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let hair = InkBotShape.pixel(traitCollection.displayScale)
+        let highContrast = traitCollection.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         if usesDecisionSurface {
             let isAsk = askViews.row != nil
             let edge = (isAsk ? ChatPalette.askEdge : ChatPalette.decisionEdge).resolvedColor(with: traitCollection)
@@ -513,7 +513,7 @@ final class ChatPromptCell: ChatBaseCell {
             contentView.insertSubview(v, aboveSubview: card)
             ruleViews.append(v)
         }
-        let hair = HQShape.pixel(traitCollection.displayScale)
+        let hair = InkBotShape.pixel(traitCollection.displayScale)
         for (i, v) in ruleViews.enumerated() {
             v.isHidden = i >= rules.count
             if i < rules.count { v.frame = CGRect(x: rules[i].minX, y: rules[i].minY, width: rules[i].width, height: hair) }
@@ -521,7 +521,7 @@ final class ChatPromptCell: ChatBaseCell {
     }
 
     private func makeButton(_ kind: ApprovalButton) -> UIButton {
-        let button = UIButton(type: .system).hqPad()
+        let button = UIButton(type: .system).inkBotPad()
         button.accessibilityIdentifier = "approval.\(kind)"
         if kind == .more {
             button.showsMenuAsPrimaryAction = true
@@ -677,11 +677,11 @@ final class ChatPromptCell: ChatBaseCell {
                 }
             } else if let pill = backingFrame {
                 let rect = contentView.convert(pill, to: draftToggle)
-                draftToggleOutline = PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule), strong: false)
+                draftToggleOutline = PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule), strong: false)
             } else {
-                let h = min(toggle.height, max(28, ceil(HQFont.preferred(.footnote).lineHeight) + MacIdiom.pt(10)))
+                let h = min(toggle.height, max(28, ceil(InkBotFont.preferred(.footnote).lineHeight) + MacIdiom.pt(10)))
                 let rect = CGRect(x: 0, y: ((toggle.height - h) / 2).rounded(), width: toggle.width, height: h)
-                draftToggleOutline = PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule), strong: false)
+                draftToggleOutline = PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule), strong: false)
             }
             PointerEffects.outlineDidLayout(draftToggle)
         } else {
@@ -714,7 +714,7 @@ final class ChatPromptCell: ChatBaseCell {
     }
 
     private func makeDraftButton(_ kind: DraftButton) -> UIButton {
-        let button = UIButton(type: .system).hqPad()
+        let button = UIButton(type: .system).inkBotPad()
         button.accessibilityIdentifier = "draft.\(kind)"
         button.addAction(UIAction { [weak self] _ in
             guard let self, let draft = self.draft, draft.sendable, !draft.editing else { return }   // [drafts] unsent folds reopen live
@@ -800,7 +800,7 @@ extension ChatPromptCell: UIContextMenuInteractionDelegate {
         let action = UIAction(title: title, image: UIImage(systemName: image)) { [weak self] _ in
             UIPasteboard.general.string = text
             Haptics.play(.success)
-            HQToast.copied(over: self?.window)
+            InkBotToast.copied(over: self?.window)
         }
         action.accessibilityIdentifier = id
         return action

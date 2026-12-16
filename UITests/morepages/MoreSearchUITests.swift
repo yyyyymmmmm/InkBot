@@ -106,7 +106,7 @@ final class MoreSearchUITests: MorePagesCase {
 
     /// A settings destination opens in one selection, with Settings and the original results under it.
     @MainActor func testU17_SearchOpensChatAndBackupDirectly() throws {
-        launchSignedIn(["-HQDebugResetTabs", "YES"])
+        launchSignedIn(["-InkBotDebugResetTabs", "YES"])
         tab("More")
         let settings = app.cells["more-row-settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 8))
@@ -159,7 +159,7 @@ final class MoreSearchUITests: MorePagesCase {
         XCTAssertTrue(app.cells["more-row-settings"].exists)
 
         // Read-only: no write actions are offered.
-        _ = relaunch(["-HQPagesReadOnly", "YES"])
+        _ = relaunch(["-InkBotPagesReadOnly", "YES"])
         openSearch()
         type("new")
         XCTAssertFalse(result("actions.new-chat").waitForExistence(timeout: 3), "a read-only gateway offers no New Chat")

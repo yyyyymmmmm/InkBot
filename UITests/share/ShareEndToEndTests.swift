@@ -1,13 +1,13 @@
 // [share] End-to-end tests for the Share extension (docs/spec/3x-share.md §7, §10.3) against this stream's stand-in
 // gateway (scripts/fixtures/share-gateway.py). Run with scripts/e2e-share.sh: it starts the gateway on :9910 and a
 // second one on :9914, builds the original identity (only that build embeds the extension), installs the app and the
-// test-only host app HQShareProbe, and passes the credentials file (TEST_RUNNER_HQN_UI_CREDENTIALS), the second
+// test-only host app InkBotShareProbe, and passes the credentials file (TEST_RUNNER_HQN_UI_CREDENTIALS), the second
 // gateway's (TEST_RUNNER_HQN_SHARE_B), the invented media (TEST_RUNNER_HQN_SHARE_MEDIA), the simulator's App Group
 // container (TEST_RUNNER_HQN_SHARE_GROUP) and the screenshot folder (TEST_RUNNER_HQN_UI_SHOTS). Without them every
 // test skips.
 //
-// Every test starts from a clean phone (`-HQDebugResetAccounts YES`) and signs in through the form once. A share is
-// made the way a person makes one: HQShareProbe presents the real system share sheet with the items the test names,
+// Every test starts from a clean phone (`-InkBotDebugResetAccounts YES`) and signs in through the form once. A share is
+// made the way a person makes one: InkBotShareProbe presents the real system share sheet with the items the test names,
 // "InkBot" is tapped among its apps, and the extension's own sheet is driven by its accessibility identifiers.
 // What reached the gateway is read back from the fixture's ledger; what the app and the sheet leave for each other is
 // read from the App Group folder.
@@ -29,11 +29,11 @@ final class ShareEndToEndTests: XCTestCase {
     /// A test changed the simulator's type size (put back in tearDown).
     private var resized = false
     private var app: XCUIApplication!
-    /// The app whose share sheet is up: HQShareProbe, or Safari / Photos in the opt-in tests.
+    /// The app whose share sheet is up: InkBotShareProbe, or Safari / Photos in the opt-in tests.
     private var host: XCUIApplication!
     private var hostIsProbe = true
 
-    private static let probeId = "com.charlesmcdowell.hqshareprobe"
+    private static let probeId = "com.inkbot.shareprobe"
     private static let ivyStored = "20260929_120000_aabbcc02", hermesStored = "20260929_120000_aabbcc01"
     private static let link = "https://example.com/articles/quiet-mornings?id=7"
 
@@ -63,7 +63,7 @@ final class ShareEndToEndTests: XCTestCase {
             throw XCTSkip("Run through scripts/e2e-share.sh (TEST_RUNNER_HQN_SHARE_MEDIA, TEST_RUNNER_HQN_SHARE_GROUP).")
         }
         media = URL(fileURLWithPath: mediaPath)
-        folder = URL(fileURLWithPath: groupPath).appendingPathComponent("Library/Application Support/Dispatch Share", isDirectory: true)
+        folder = URL(fileURLWithPath: groupPath).appendingPathComponent("Library/Application Support/InkBot Share", isDirectory: true)
         shots = environment["HQN_UI_SHOTS"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
         try account.control("/__fixture/share-reset", [:])
         // Every test starts at the usual type size in the run's appearance (light, or dark with HQN_SHARE_DARK=1),
@@ -438,7 +438,7 @@ final class ShareEndToEndTests: XCTestCase {
         XCTAssertEqual(since.map(label), ["GET /api/auth/me", "POST /api/auth/ws-ticket", "UPGRADE /api/ws", "client.capabilities",
                                          "session.resume", "prompt.submit"])
         let agents = Set(since.compactMap { $0["ua"] as? String })
-        XCTAssertTrue(!agents.isEmpty && agents.allSatisfy { $0.hasPrefix("HermesHQShare/") }, "the extension's own user agent: \(agents)")
+        XCTAssertTrue(!agents.isEmpty && agents.allSatisfy { $0.hasPrefix("InkBotShare/") }, "the extension's own user agent: \(agents)")
         XCTAssertTrue(since.allSatisfy { $0["error"] == nil || $0["error"] is NSNull }, "no call was refused")
         let key = account.url + "\n" + account.username
         let note = json("last-sent.json")
@@ -925,10 +925,10 @@ final class ShareEndToEndTests: XCTestCase {
     /// What the extension itself sent: its HTTP calls and upgrades (by user agent) and the calls on its sockets.
     private func extensionLedger() -> [[String: Any]] {
         let all = ledger()
-        let own = all.filter { ($0["ua"] as? String)?.hasPrefix("HermesHQShare/") == true }
+        let own = all.filter { ($0["ua"] as? String)?.hasPrefix("InkBotShare/") == true }
         let sockets = Set(own.compactMap { $0["socket"] as? Int })
         return all.filter { entry in
-            if let agent = entry["ua"] as? String { return agent.hasPrefix("HermesHQShare/") }
+            if let agent = entry["ua"] as? String { return agent.hasPrefix("InkBotShare/") }
             return (entry["socket"] as? Int).map(sockets.contains) ?? false
         }
     }
@@ -990,7 +990,7 @@ final class ShareEndToEndTests: XCTestCase {
 
     @MainActor private func launch(reset: Bool) {
         let app = XCUIApplication()
-        app.launchArguments = reset ? ["-HQDebugResetAccounts", "YES"] : []
+        app.launchArguments = reset ? ["-InkBotDebugResetAccounts", "YES"] : []
         app.launch()
         self.app = app
     }

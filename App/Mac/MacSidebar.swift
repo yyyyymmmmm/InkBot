@@ -41,7 +41,7 @@ final class MacSidebar: UIView {
     }
     static var narrowestOpen: CGFloat { (dp(160) + 88 * chrome).rounded() }   // [mac-layout] room for a bot's name and its step
     static var widestOpen: CGFloat { (520 * chrome).rounded() }
-    static let openWidthKey = MacSavedWidth.key("HQMacSidebarOpenWidth")
+    static let openWidthKey = MacSavedWidth.key("InkBotMacSidebarOpenWidth")
     /// At 100 %: about 220 pt on the screen, matching the airy frosted sidebar proportion. Kept in window points at
     /// UI Scale 100 % (`MacSavedWidth`).
     static let defaultOpenWidth: CGFloat = 208
@@ -57,7 +57,7 @@ final class MacSidebar: UIView {
     /// sheet opening) gave the strip the rail's width while its rows were still the open sidebar's: names cut to "I"
     /// and "…" behind Bot Info. The strip's width and the rows it holds now always come from the same state.
     /// [slim-rail] One-time default migration to the slim Places rail (Chats + Bots on rail, list column open inside macCanvas).
-    private static let slimRailDefaultsKey = "HQMacSlimRailLayoutV2"
+    private static let slimRailDefaultsKey = "InkBotMacSlimRailLayoutV2"
     private static let didMigrateSlimRailDefaults: Bool = {
         let defaults = UserDefaults.standard
         if !defaults.bool(forKey: slimRailDefaultsKey) {
@@ -77,50 +77,39 @@ final class MacSidebar: UIView {
     private(set) static var openDragWidth: CGFloat?
     /// The window's width at the last layout pass (0 before the first).
     private(set) static var windowWidth: CGFloat = 0
-    /// [mac] Stress test 2026-10-28 #64: the sidebar's own scale, the UI Scale percent alone. Through `HQFont.scale` it
+    /// [mac] Stress test 2026-10-28 #64: the sidebar's own scale, the UI Scale percent alone. Through `InkBotFont.scale` it
     /// took each look's Mac base too (× 1.3 / × 1.15), so it was 248 pt wide in one look and 238 in the other, with
     /// 59 pt rows and ~20 pt names where a Mac sidebar has 28–32 pt rows and 13 pt names. Now both looks match.
     /// [mac-idiom] In design points (`MacIdiom.design`): the sidebar's sizes were tuned on the iPad idiom's 77 %.
     static var chrome: CGFloat { uiScale * MacIdiom.design }
-    /// The sidebar's sizes in its own scale (`HQFont.system` multiplies by the look's scale, divided back out here),
+    /// The sidebar's sizes in its own scale (`InkBotFont.system` multiplies by the look's scale, divided back out here),
     /// never under the Mac's smallest text (Mac polish #54: at 90 % the group headings, a bot's step, the gateway's
     /// name and the ⌘K hint came out at 9 to 9.4 pt on the screen). `legible` false: a mark drawn as text (a news dot).
     static func font(_ size: CGFloat, weight: UIFont.Weight = .regular, legible: Bool = true) -> UIFont {
-        let points = legible ? HQFont.legible(size * chrome) : size * chrome
-        return HQFont.system(ofSize: points / max(HQFont.scale, 0.01), weight: weight)
+        let points = legible ? InkBotFont.legible(size * chrome) : size * chrome
+        return InkBotFont.system(ofSize: points / max(InkBotFont.scale, 0.01), weight: weight)
     }
-    /// [portal] A row's name in Portal: the desktop's rail ink, 72 % at rest and 90 % chosen (`PortalChrome.navInk`);
-    /// the label in every other look, and under High Contrast or iOS Increase Contrast.
+    /// A row's name: the label ink in every look.
     static func nameInk(marked: Bool) -> UIColor {
-        UIColor { @Sendable traits in
-            let label = HQPalette.label.resolvedColor(with: traits)
-            let (portal, strong) = ThemeTable.withSet(generation: traits[ThemeGenerationTrait.self]) { ($0.isPortalDesktop, $0.state.contrastApplies) }
-            guard portal else { return label }
-            let contrast = strong || traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
-            return label.withAlphaComponent(PortalChrome.navInk(active: marked, contrast: contrast))
-        }
+        InkBotPalette.label
     }
-    /// [portal] `points` on the screen as one of the sidebar's design points: `font` takes sizes tuned on the 77 %
+    /// `points` on the screen as one of the sidebar's design points: `font` takes sizes tuned on the 77 %
     /// window (`chrome`), in either idiom, so 14 on the screen is 18.2 of them.
     static func onScreen(_ points: CGFloat) -> CGFloat { points / 0.77 }
     /// A group's heading (Pinned, Work, Tools): the scheme's, medium, so section labels stay clearly smaller than the
-    /// 15 pt sidebar names in every look, Portal included.
+    /// 15 pt sidebar names in every look.
     static var headingFont: UIFont {
         font(sized(13.5, scheme.heading), weight: .medium)
     }
-    /// The heading's ink at rest: label 2. [portal] In Portal ink 60 % in dark and 64 % in light (`PortalChrome.groupInk`).
+    /// The heading's ink at rest: label 2.
     static let headingInk = UIColor { @Sendable traits in
-        let (portal, strong) = ThemeTable.withSet(generation: traits[ThemeGenerationTrait.self]) { ($0.isPortalDesktop, $0.state.contrastApplies) }
-        guard portal, !strong, traits.accessibilityContrast != .high, !HQAccessibility.overrides.contrast else {
-            return HQPalette.label2.resolvedColor(with: traits)
-        }
-        return HQPalette.label.resolvedColor(with: traits).withAlphaComponent(PortalChrome.groupInk(dark: traits.userInterfaceStyle == .dark))
+        InkBotPalette.label2.resolvedColor(with: traits)
     }
 
     /// How far a name in `font` may shrink to fit (`minimumScaleFactor`): `least`, but never under the Mac's smallest
     /// text (Mac polish #54: the named rail's longer names came to about 9.5 pt on the screen).
     static func shrink(_ font: UIFont, least: CGFloat) -> CGFloat {
-        SidebarRules.shrink(pointSize: font.pointSize, least: least, smallest: HQFont.macSmallest)
+        SidebarRules.shrink(pointSize: font.pointSize, least: least, smallest: InkBotFont.macSmallest)
     }
     static var railWidth: CGFloat { railNamed ? namedRailWidth : compactRailWidth }
     /// [rail-names] Owner 2026-11-02: "some more room on the side ... to fit in the name of each bot underneath", the
@@ -134,18 +123,18 @@ final class MacSidebar: UIView {
         return max(centeredWidth, 2 * contentInset + MacBotsRail.tileSide)
     }
     static var namedRailWidth: CGFloat { max(dp(136), (2 * contentInset + 116 * chrome).rounded()) }
-    static let railNamedKey = "HQMacRailNamed"
+    static let railNamedKey = "InkBotMacRailNamed"
     static var railNamed: Bool {
         get { storedRailNamed }
         set { storedRailNamed = newValue; UserDefaults.standard.set(newValue, forKey: railNamedKey) }
     }
     /// [rail-names] The rail's width while its edge is dragged (nil otherwise): it follows the pointer, then settles.
     private(set) static var railDragWidth: CGFloat?
-    static let collapsedKey = "HQMacSidebarCollapsed"
+    static let collapsedKey = "InkBotMacSidebarCollapsed"
     /// [bots-place] The slim rail defaults to a Bots button that opens the list beside the sidebar.
     /// Turning on Bots in Sidebar puts the list in the sidebar itself. This choice survives updates.
-    static let botsInSidebarKey = "HQMacBotsInSidebar"
-    static let botsInSidebarChanged = Notification.Name("HQMacBotsInSidebarChanged")
+    static let botsInSidebarKey = "InkBotMacBotsInSidebar"
+    static let botsInSidebarChanged = Notification.Name("InkBotMacBotsInSidebarChanged")
     private static var storedBotsInSidebar: Bool = { _ = didMigrateSlimRailDefaults; return UserDefaults.standard.bool(forKey: botsInSidebarKey) }()
     static var botsInSidebar: Bool {
         get { storedBotsInSidebar }
@@ -160,8 +149,8 @@ final class MacSidebar: UIView {
     /// On: the sidebar (open or folded) lists the pinned bots and group chats, and any other only while it wants the
     /// person or is the chat on show (`BotList.pinnedOnly`). Off, as it was: every bot. This Mac only; the pins
     /// themselves are the list's, as on the iPhone.
-    static let pinnedOnlyKey = "HQMacSidebarPinnedOnly"
-    static let pinnedOnlyChanged = Notification.Name("HQMacSidebarPinnedOnlyChanged")
+    static let pinnedOnlyKey = "InkBotMacSidebarPinnedOnly"
+    static let pinnedOnlyChanged = Notification.Name("InkBotMacSidebarPinnedOnlyChanged")
     private static var storedPinnedOnly = UserDefaults.standard.bool(forKey: pinnedOnlyKey)
     static var pinnedOnly: Bool {
         get { storedPinnedOnly }
@@ -208,17 +197,17 @@ final class MacSidebar: UIView {
     /// here the places' names were 13, the group headings 10.4 and Search 12. Now the places' and New Bot's names are
     /// 15 (as the bots'), the headings 11 (macOS's own sidebar headings), Search 13, and no word is under 11.
     static func sized(_ was: CGFloat, _ now: CGFloat) -> CGFloat { tidy ? now : was }
-    /// The places' names: 19.5 here is 15 pt on the screen (Compact a step under, as the bots'), honored in Portal too
+    /// The places' names: 19.5 here is 15 pt on the screen (Compact a step under, as the bots')
     /// so sidebar names never drop below the owner's 15 pt minimum (`SidebarType.shipping`).
     static var placeSize: CGFloat {
         sized(17, Density.compact ? scheme.rowCompact : scheme.row)
     }
     /// [sidebar-type] The sidebar's sizes and weights, today's or the native scheme (`SidebarType`).
     static var scheme: SidebarType { SidebarType.active }
-    /// For before-and-after pictures: `-HQDebugSidebarTidy NO` draws the rows as they were (Debug builds only).
+    /// For before-and-after pictures: `-InkBotDebugSidebarTidy NO` draws the rows as they were (Debug builds only).
     static var tidy: Bool {
         #if DEBUG
-        if UserDefaults.standard.object(forKey: "HQDebugSidebarTidy") != nil { return UserDefaults.standard.bool(forKey: "HQDebugSidebarTidy") }
+        if UserDefaults.standard.object(forKey: "InkBotDebugSidebarTidy") != nil { return UserDefaults.standard.bool(forKey: "InkBotDebugSidebarTidy") }
         #endif
         return true
     }
@@ -266,14 +255,14 @@ final class MacSidebar: UIView {
     /// section's hint). Label 3 measured 2.1:1 on the iOS look's light panel (2.6:1 dark), short of the owner's "well
     /// above 2:1" for the sidebar's dim text; half the label's ink is about 3.3:1 light and 3.9:1 dark, still a clear
     /// step under label 2 (5.7:1), which "Search" and the headings keep.
-    nonisolated static let quietInk = UIColor { @Sendable traits in HQPalette.label.resolvedColor(with: traits).withAlphaComponent(0.56) }
+    nonisolated static let quietInk = UIColor { @Sendable traits in InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(0.56) }
     /// The faint fill under the pointer, on every row of the sidebar.
     /// [Mac AAA 2026-11-16] The app's shared row hover (`MacHover.rowFill`: the same 5 %, twice as deep under Increase
     /// Contrast), not a copy of its own.
     static var rowHover: UIColor { MacHover.rowFill }
     /// [sidebar-feel] How long the sidebar's own moves take: a group's rows closing up, Tools folding, the list
     /// scrolling to the open row. They all snapped.
-    static let glide: TimeInterval = HQMotion.pane   // [Mac AAA 2026-11-16] the app's one timing for a travelling edge
+    static let glide: TimeInterval = InkBotMotion.pane   // [Mac AAA 2026-11-16] the app's one timing for a travelling edge
     static var headingHeight: CGFloat { (30 * chrome).rounded() }
     /// 5 px on the screen (the Mac draws this app at 77 %): rows whose tops are a whole number of these apart are
     /// drawn exactly alike. A place row and its gap take six (39 pt, 30 px), a bot row seven (45.5 pt, 35 px).
@@ -296,7 +285,7 @@ final class MacSidebar: UIView {
     static let sectionBreak: CGFloat = gridStep
 
     /// [icon-study] Owner 2026-11-03: "between the sessions icon, the jobs icon, and the Kanban, they don't feel like they're
-    /// sized properly". Measured drawn alone (`-HQDebugIconInk`), folded at 22 pt: Sessions' two bubbles filled 31 × 25 of
+    /// sized properly". Measured drawn alone (`-InkBotDebugIconInk`), folded at 22 pt: Sessions' two bubbles filled 31 × 25 of
     /// the 33 pt box (the most of any place), the drawn Kanban 25.6 × 25.6 at a 1.9 pt line (SF Symbols' regular line is
     /// about 1.5 there) and Bots the same line. So Sessions is drawn at 88 %, Kanban and Tiles (31 pt wide) at 90 %, and both drawn glyphs at
     /// SF's line, which puts every place's ink box within about 6 % of Jobs' and Artifacts' (`docs/mac.md`).
@@ -410,7 +399,7 @@ final class MacSidebar: UIView {
     private var headings: [String: MacSidebarHeading] = [:]
     private weak var toolsHeading: MacSidebarHeading?
     private weak var moreToolsButton: UIButton?
-    private static let toolsExpandedKey = "HQMacSidebarToolsExpanded"
+    private static let toolsExpandedKey = "InkBotMacSidebarToolsExpanded"
     private static let pinnedToolsCount = 4
     private static var toolsExpanded: Bool {
         get { UserDefaults.standard.bool(forKey: toolsExpandedKey) }
@@ -441,15 +430,15 @@ final class MacSidebar: UIView {
     static let rowsTop: CGFloat = MacIdiom.pt(40)
     /// The rows' and the toggle's gap from the strip's edges.
     static var contentInset: CGFloat { inset }
-    private let toggle = UIButton(type: .system).hqPad()
+    private let toggle = UIButton(type: .system).inkBotPad()
     /// The + button at the foot opens the list of destinations to add.
-    private let addButton = UIButton(type: .system).hqPad()
+    private let addButton = UIButton(type: .system).inkBotPad()
     private var addTrailing: NSLayoutConstraint!
     private var addSize: [NSLayoutConstraint] = []
     /// The foot's gear: Settings in its window (⌘,). Owner 2026-11-07: "I don't see where I can access More or Settings":
     /// with More dissolved on the Mac (its setup pages are in the Settings window), only the menu bar opened it. Beside
     /// the + open; above the toggle folded.
-    private let settingsButton = UIButton(type: .system).hqPad()
+    private let settingsButton = UIButton(type: .system).inkBotPad()
     /// [sidebar-tidy] Owner 2026-11-10 (the tidied mockup): the foot says where the app is connected, a state dot and
     /// the gateway's name between the sidebar button and the gear (open only; the rail has no room for words).
     private let gatewayDot = UIView()
@@ -464,16 +453,16 @@ final class MacSidebar: UIView {
     private let gatewayLine = UIStackView()
     private let gatewayArrows = UIImageView()
     private let gatewayNews = UIView()
-    private let gatewayButton = UIButton(type: .custom).hqPad()
+    private let gatewayButton = UIButton(type: .custom).inkBotPad()
     /// Compact centered gateway status dot shown in the slim folded rail above Settings.
-    private let railGatewayButton = UIButton(type: .custom).hqPad()
+    private let railGatewayButton = UIButton(type: .custom).inkBotPad()
     private let railGatewayDot = UIView()
     private let railGatewayTip = UIToolTipInteraction()
     private var railGatewayActive: [NSLayoutConstraint] = []
     /// Crisp 1 px hairline separating the scrolled places/Tools list from the bottom status & action bar.
     private let footerBarRule = UIView()
     private var footerBarRuleHeight: NSLayoutConstraint!
-    static let connectionChanged = Notification.Name("HQMacSidebarConnectionChanged")
+    static let connectionChanged = Notification.Name("InkBotMacSidebarConnectionChanged")
     private var connectionToken: NSObjectProtocol?
     private var allGatewaysToken: NSObjectProtocol?
     private var gatewayGroupsToken: NSObjectProtocol?
@@ -577,7 +566,7 @@ final class MacSidebar: UIView {
                 guard let button else { return nil }
                 let box = button.bounds
                 guard box.width > 0, box.height > 0 else { return nil }
-                let radius = Self.isCollapsed ? MacBotsRail.tileRadius : HQShape.radius(MacRadius.control, .control)
+                let radius = Self.isCollapsed ? MacBotsRail.tileRadius : InkBotShape.radius(MacRadius.control, .control)
                 return PointerEffects.Outline(rect: box, radius: radius)
             }
         }
@@ -644,7 +633,7 @@ final class MacSidebar: UIView {
             guard let gatewayButton else { return nil }
             let box = gatewayButton.bounds
             guard box.width > 0, box.height > 0 else { return nil }
-            return PointerEffects.Outline(rect: box, radius: HQShape.radius(MacRadius.control, .control), strong: false)
+            return PointerEffects.Outline(rect: box, radius: InkBotShape.radius(MacRadius.control, .control), strong: false)
         }
         addSubview(gatewayDot)
         addSubview(gatewayLine)
@@ -676,7 +665,7 @@ final class MacSidebar: UIView {
         footerBarRule.translatesAutoresizingMaskIntoConstraints = false
         footerBarRule.isUserInteractionEnabled = false
         addSubview(footerBarRule)
-        footerBarRuleHeight = footerBarRule.heightAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale))
+        footerBarRuleHeight = footerBarRule.heightAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale))
         // [sidebar-feel] The gateway's name in the name column, under the bots' and places' names (it started 2 pt
         // right of them), its dot before it. Short of required: folded, the name is hidden and has no room.
         gatewayLeading = gatewayLine.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.contentInset + MacBotsRail.nameLeading)
@@ -827,8 +816,8 @@ final class MacSidebar: UIView {
         })
         SidebarUsageStore.shared.attach(tabs.services)
         #if DEBUG
-        // `-HQDebugBotsInSidebarFlip <s>` simulates changing the Settings switch after the sidebar is made.
-        let flip = UserDefaults.standard.double(forKey: "HQDebugBotsInSidebarFlip")
+        // `-InkBotDebugBotsInSidebarFlip <s>` simulates changing the Settings switch after the sidebar is made.
+        let flip = UserDefaults.standard.double(forKey: "InkBotDebugBotsInSidebarFlip")
         if flip > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + flip) { Self.botsInSidebar.toggle() } }
         #endif
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, UITraitPreferredContentSizeCategory.self]) {
@@ -853,8 +842,8 @@ final class MacSidebar: UIView {
         SidebarUsageStore.shared.setVisible(usageFits && window != nil)
         windowActiveChanged()
         #if DEBUG
-        // `-HQDebugSlowMotion 0.1`: the window's animations at a tenth of their speed, to photograph one part-way.
-        let slow = UserDefaults.standard.double(forKey: "HQDebugSlowMotion")
+        // `-InkBotDebugSlowMotion 0.1`: the window's animations at a tenth of their speed, to photograph one part-way.
+        let slow = UserDefaults.standard.double(forKey: "InkBotDebugSlowMotion")
         if slow > 0, let window { window.layer.speed = Float(slow) }
         #endif
     }
@@ -997,10 +986,10 @@ final class MacSidebar: UIView {
             // [mac-layout] More dissolved: its pages are Tools and the Settings window's; it stays a place out of
             // sight (⌘K's results open from its stack), with no row.
             // [bots-place] With the bots out of the sidebar (`botsInSidebar` off), Bots is a row, where Settings › Tabs has it.
-            let botsRow = item.tag == HQTab.bots.rawValue && !Self.botsInSidebar
-            if item.tag != HQTab.more.rawValue {
+            let botsRow = item.tag == InkBotTab.bots.rawValue && !Self.botsInSidebar
+            if item.tag != InkBotTab.more.rawValue {
                 if tool { toolRows.append(row) }
-                else if item.tag != HQTab.bots.rawValue || botsRow { placeRows.append(row) }
+                else if item.tag != InkBotTab.bots.rawValue || botsRow { placeRows.append(row) }
             }
             let height = row.heightAnchor.constraint(equalToConstant: named ? Self.namedRowHeight : Self.rowHeight)
             height.priority = .required - 1   // [sidebar-feel] a hidden Tools row has no height in its stack (`foldTools`)
@@ -1061,7 +1050,7 @@ final class MacSidebar: UIView {
         // user-defined separators below those roots, without adding another copy of a promoted page.
         do {
             var messaging: [Row] = []
-            for tag in [HQTab.sessions, .bots, .jobs, .workspace].map({ $0.rawValue }) {
+            for tag in [InkBotTab.sessions, .bots, .jobs, .workspace].map({ $0.rawValue }) {
                 if let index = unplaced.firstIndex(where: { $0.item.tag == tag }) {
                     messaging.append(unplaced.remove(at: index))
                 }
@@ -1115,13 +1104,13 @@ final class MacSidebar: UIView {
     }
 
     private func addPlaceRow(_ row: Row, folded: Bool, into nav: UIStackView) {
-        if !folded, row.item.tag == HQTab.sessions.rawValue {
+        if !folded, row.item.tag == InkBotTab.sessions.rawValue {
             row.setDisclosure(open: !sessionsProjectsFolded) { [weak self] in
                 self?.toggleSessionsProjectsFold()
             }
         }
         nav.addArrangedSubview(row)
-        if !folded, row.item.tag == HQTab.sessions.rawValue {
+        if !folded, row.item.tag == InkBotTab.sessions.rawValue {
             nav.addArrangedSubview(sessionsProjectsStack)
         }
     }
@@ -1185,7 +1174,7 @@ final class MacSidebar: UIView {
     }
 
     private func toolsButton() -> UIButton {
-        let button = UIButton(type: .custom).hqPad()
+        let button = UIButton(type: .custom).inkBotPad()
         button.accessibilityIdentifier = "mac-sidebar.tools-menu"
         button.accessibilityLabel = "All Tools"
         button.toolTip = "All Tools"
@@ -1248,7 +1237,7 @@ final class MacSidebar: UIView {
         moreToolsButton = nil
         let grid = toolsButton()
         grid.setImage(UIImage(systemName: "square.grid.2x2", withConfiguration: MacGlyph.close(weight: .medium)), for: .normal)
-        grid.tintColor = HQPalette.label2
+        grid.tintColor = InkBotPalette.label2
         grid.widthAnchor.constraint(equalToConstant: dp(38)).isActive = true
         stack.addArrangedSubview(UIStackView(arrangedSubviews: [heading, grid]))
         let expanded = Self.toolsExpanded
@@ -1275,12 +1264,12 @@ final class MacSidebar: UIView {
                                withConfiguration: MacGlyph.close(weight: .semibold))
         config.imagePlacement = .trailing
         config.imagePadding = dp(4)
-        config.baseForegroundColor = HQPalette.label2
+        config.baseForegroundColor = InkBotPalette.label2
         config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: Self.contentLeading, bottom: 0, trailing: Self.edgeInset)
         let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
             Self.toolsExpanded.toggle()
             self?.foldTools()
-        }).hqPad()
+        }).inkBotPad()
         button.contentHorizontalAlignment = .leading
         button.isPointerInteractionEnabled = true
         button.accessibilityIdentifier = "mac-sidebar.tools-more"
@@ -1302,7 +1291,7 @@ final class MacSidebar: UIView {
         let tools = rows.filter { $0.isTool && $0.superview != nil }
         let expanded = Self.toolsExpanded
         heading.showFold(animated: true)
-        let glides = window != nil && !HQMotion.reduced
+        let glides = window != nil && !InkBotMotion.reduced
         let boxes = glides ? glideBoxes.map(\.frame) : []
         var leaving: [UIView] = []
         if glides, hide {
@@ -1328,7 +1317,7 @@ final class MacSidebar: UIView {
                                                       attributes: AttributeContainer([.font: Self.font(Self.sized(13.5, Self.scheme.heading), weight: .medium)]))
             config.image = UIImage(systemName: expanded ? "chevron.up" : "chevron.down",
                                    withConfiguration: MacGlyph.close(weight: .semibold))
-            config.baseForegroundColor = HQPalette.label2
+            config.baseForegroundColor = InkBotPalette.label2
             more.configuration = config
         }
         if glides {
@@ -1511,7 +1500,7 @@ final class MacSidebar: UIView {
             // [sidebar-feel] A group folded or opened, a chat listed under its bot, a bot added or moved: the rows that
             // stay glide to their new places, new ones fade in and the ones that go fade out. They all jumped.
             let was = botsStack.arrangedSubviews
-            let glides = window != nil && !was.isEmpty && !HQMotion.reduced
+            let glides = window != nil && !was.isEmpty && !InkBotMotion.reduced
             var from: [ObjectIdentifier: CGFloat] = [:]
             var leaving: [UIView] = []
             let boxes = glides ? glideBoxes.map(\.frame) : []
@@ -1577,14 +1566,14 @@ final class MacSidebar: UIView {
         resized.forEach { Self.shrinkFade(of: $0.box, from: $0.start) }
         UIView.performWithoutAnimation { resized.forEach { $0.box.frame = $0.start } }
         let options: UIView.AnimationOptions = [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]
-        HQMotion.animate(Self.glide, options: options, changes: {
+        InkBotMotion.animate(Self.glide, options: options, changes: {
             moved.forEach { $0.transform = .identity }
             resized.forEach { $0.box.frame = $0.end }   // where the layout has them: the next pass changes nothing
         }, completion: { _ in
             if !fades { leaving.forEach { $0.removeFromSuperview() } }   // Tools' rows: the list has slid over them
         })
         guard fades else { return }
-        HQMotion.animate(Self.glide * 0.35, options: options, changes: { leaving.forEach { $0.alpha = 0 } },
+        InkBotMotion.animate(Self.glide * 0.35, options: options, changes: { leaving.forEach { $0.alpha = 0 } },
                          completion: { _ in leaving.forEach { $0.removeFromSuperview() } })
         // Key frames, not a delay: the new rows wait for the rows below to be most of the way out of their place.
         UIView.animateKeyframes(withDuration: Self.glide, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: opacity only
@@ -1815,7 +1804,7 @@ final class MacSidebar: UIView {
     private func glide(_ list: UIScrollView, to y: CGFloat) {
         let place = { list.contentOffset = CGPoint(x: 0, y: y) }
         guard window != nil, CACurrentMediaTime() - shownAt > 2 else { return place() }
-        HQMotion.animate(Self.glide, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction], changes: place)
+        InkBotMotion.animate(Self.glide, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction], changes: place)
     }
 
     /// The rows on show in `list` (its content's points, top to bottom): a bot's or group's rows, the places and Tools;
@@ -1882,7 +1871,7 @@ final class MacSidebar: UIView {
         usageEmpty.isActive = usage.isEmpty
         // A section's break above the block open (it is not one of the rows); the rail's own step folded.
         usageGap.constant = usage.isEmpty ? 0 : -(folded ? 6 : Self.sectionBreak + 2)
-        guard animated, was != usage.isEmpty, window != nil, !HQMotion.reduced else { return }
+        guard animated, was != usage.isEmpty, window != nil, !InkBotMotion.reduced else { return }
         UIView.animate(withDuration: 0.2) { self.layoutIfNeeded() }
     }
 
@@ -1925,7 +1914,7 @@ final class MacSidebar: UIView {
         let news = switcher && switching == nil && (gateways?.otherNews ?? 0) > 0
         let title = switching.map { "Switching to \($0)…" } ?? (allMode ? allLabel : current)
         let state = tabs.services.connection
-        let shapes = HQAccessibility.differentiateWithoutColour
+        let shapes = InkBotAccessibility.differentiateWithoutColour
         let (dotColour, ring, square): (UIColor, Bool, Bool) = switch state {
         case .ready: (.systemGreen, false, false)
         case .connecting, .reconnecting: (.systemOrange, shapes, false)
@@ -1938,7 +1927,7 @@ final class MacSidebar: UIView {
         if folded {
             railGatewayDot.backgroundColor = ring ? .clear : dotColour
             railGatewayDot.layer.borderColor = dotColour.cgColor
-            railGatewayDot.layer.borderWidth = ring ? HQShape.line(1.5) : 0
+            railGatewayDot.layer.borderWidth = ring ? InkBotShape.line(1.5) : 0
             railGatewayDot.layer.cornerRadius = square ? 1.5 : dp(4)
             railGatewayTip.defaultToolTip = tip
             railGatewayButton.toolTip = tip
@@ -1954,10 +1943,10 @@ final class MacSidebar: UIView {
         gatewayName.text = displayTitle
         footerBarRule.isHidden = Self.isCollapsed
         gatewayName.font = Self.font(Self.sized(14, Self.scheme.gatewayName))
-        gatewayName.textColor = Self.scheme.gatewaySecondary ? HQPalette.label2 : HQPalette.label.withAlphaComponent(0.68)
+        gatewayName.textColor = Self.scheme.gatewaySecondary ? InkBotPalette.label2 : InkBotPalette.label.withAlphaComponent(0.68)
         gatewayDot.backgroundColor = ring ? .clear : dotColour
         gatewayDot.layer.borderColor = dotColour.cgColor
-        gatewayDot.layer.borderWidth = ring ? HQShape.line(1.5) : 0
+        gatewayDot.layer.borderWidth = ring ? InkBotShape.line(1.5) : 0
         gatewayDot.layer.cornerRadius = square ? 1.5 : 3.5
         gatewayTip.defaultToolTip = tip
         gatewayName.accessibilityLabel = "Gateway \(title), \(AccountView.status(state))"
@@ -1970,7 +1959,7 @@ final class MacSidebar: UIView {
         gatewayArrows.image = UIImage(systemName: "chevron.up.chevron.down",
                                       withConfiguration: UIImage.SymbolConfiguration(pointSize: Self.glyphPoints(Self.sized(14, Self.scheme.gatewayName) * 0.72 * Self.chrome), weight: .semibold))   // [mac-polish-1209] whole point
         gatewayArrows.tintColor = gatewayName.textColor
-        gatewayNews.backgroundColor = HQPalette.tint
+        gatewayNews.backgroundColor = InkBotPalette.tint
         gatewayButton.isEnabled = switching == nil
         gatewayButton.toolTip = gatewayTip.defaultToolTip
         gatewayButton.accessibilityLabel = "Gateway \(title), \(AccountView.status(state))" + (news ? ", news on another gateway" : "")
@@ -2051,7 +2040,7 @@ final class MacSidebar: UIView {
     /// [sidebar-light] The page and ink the sidebar sits beside (`MacShots` writes it beside a picture). It has no
     /// glass panel of its own to report since [refine 2026-12-08].
     var debugGlass: String {
-        "glass none page \(HQPalette.page.resolvedColor(with: traitCollection)) ink \(HQPalette.label.resolvedColor(with: traitCollection)) style \(traitCollection.userInterfaceStyle.rawValue) desktop \(Theme.isDesktop)"
+        "glass none page \(InkBotPalette.page.resolvedColor(with: traitCollection)) ink \(InkBotPalette.label.resolvedColor(with: traitCollection)) style \(traitCollection.userInterfaceStyle.rawValue) desktop \(Theme.isDesktop)"
     }
     /// [icon-study] Each row's name and its icon's view (`MacShots` measures the drawn ink).
     var debugIcons: [(String, UIView)] { rows.map { ($0.title ?? "?", $0.debugIcon) } }
@@ -2136,7 +2125,7 @@ final class MacSidebar: UIView {
             window?.windowScene?.sizeRestrictions?.minimumSize = MacWindow.minimumSize
             guard let host = superview else { return }
             host.setNeedsLayout()
-            HQMotion.animate(Self.glide, options: [.curveEaseOut, .beginFromCurrentState], changes: { host.layoutIfNeeded() })   // [Mac AAA 2026-11-16] was 0.18
+            InkBotMotion.animate(Self.glide, options: [.curveEaseOut, .beginFromCurrentState], changes: { host.layoutIfNeeded() })   // [Mac AAA 2026-11-16] was 0.18
         }
     }
 
@@ -2173,7 +2162,7 @@ final class MacSidebar: UIView {
         Self.savedOpenWidth = Self.defaultOpenWidth
         guard let host = superview else { return }
         host.setNeedsLayout()
-        HQMotion.animate(Self.glide, options: [.curveEaseOut, .beginFromCurrentState], changes: { host.layoutIfNeeded() })
+        InkBotMotion.animate(Self.glide, options: [.curveEaseOut, .beginFromCurrentState], changes: { host.layoutIfNeeded() })
     }
 
     #if DEBUG
@@ -2221,7 +2210,7 @@ final class MacSidebar: UIView {
         AppLog.note("mac", Self.isCollapsed ? "sidebar folded" : "sidebar opened")
         // [sidebar-feel] The rows turned into icons (or back) at once and then the strip glided. Now a picture of the
         // sidebar as it was fades out over the new rows while the strip glides: one move.
-        let ghost = window != nil && !HQMotion.reduced ? snapshotView(afterScreenUpdates: false) : nil
+        let ghost = window != nil && !InkBotMotion.reduced ? snapshotView(afterScreenUpdates: false) : nil
         rebuild()
         window?.windowScene?.sizeRestrictions?.minimumSize = MacWindow.minimumSize
         guard let host = superview else { return }
@@ -2235,11 +2224,11 @@ final class MacSidebar: UIView {
             clip.addSubview(ghost)
             addSubview(clip)
             UIView.performWithoutAnimation { settleLayout() }   // the new rows start in place, not from nowhere
-            // [Mac AAA 2026-11-16] The app's timings (`HQMotion`): the old rows fade in its quick step while the strip
+            // [Mac AAA 2026-11-16] The app's timings (`InkBotMotion`): the old rows fade in its quick step while the strip
             // travels in its pane step (0.15 and a literal 0.22 before).
-            HQMotion.animate(HQMotion.quick, options: [.curveEaseOut], changes: { ghost.alpha = 0 }, completion: { _ in clip.removeFromSuperview() })
+            InkBotMotion.animate(InkBotMotion.quick, options: [.curveEaseOut], changes: { ghost.alpha = 0 }, completion: { _ in clip.removeFromSuperview() })
         }
-        HQMotion.animate(Self.glide, options: [.curveEaseInOut, .beginFromCurrentState], changes: { host.layoutIfNeeded() })
+        InkBotMotion.animate(Self.glide, options: [.curveEaseInOut, .beginFromCurrentState], changes: { host.layoutIfNeeded() })
     }
 
     /// [mac] Stress test #13: the window's width folded or opened the sidebar; the rows follow and the window may shrink
@@ -2349,7 +2338,7 @@ final class MacSidebar: UIView {
             && UserDefaults.standard.object(forKey: Self.sessionsProjectsFoldKey) == nil
         guard sessionsProjectsStack.isHidden != fold else { return }
         sessionsProjectsStack.isHidden = fold
-        rows.first { $0.item.tag == HQTab.sessions.rawValue }?.setDisclosure(open: !fold) { [weak self] in
+        rows.first { $0.item.tag == InkBotTab.sessions.rawValue }?.setDisclosure(open: !fold) { [weak self] in
             self?.toggleSessionsProjectsFold()
         }
     }
@@ -2374,7 +2363,7 @@ final class MacSidebar: UIView {
         let hasChildHighlight = !sessionsProjectsStack.isHidden && !sessionsProjectRows.isEmpty
             && (allChats || sessionsProjectRows.contains { $0.kind == activeProjectKey.map(MacSidebarProjectRow.Kind.project) })
         for row in rows {
-            if hasChildHighlight, row.item.tag == HQTab.sessions.rawValue {
+            if hasChildHighlight, row.item.tag == InkBotTab.sessions.rawValue {
                 row.isMarked = false
             } else {
                 row.isMarked = row.controller != nil && row.controller === shown
@@ -2403,11 +2392,11 @@ final class MacSidebar: UIView {
     }
 
     private func updateSettingsButtonHighlight(active: Bool) {
-        let iconInk = HQPalette.label.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.68 : 0.62)
+        let iconInk = InkBotPalette.label.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.68 : 0.62)
         settingsButton.layer.cornerCurve = .continuous
-        settingsButton.layer.cornerRadius = Self.isCollapsed ? MacBotsRail.tileRadius : HQShape.radius(MacRadius.control, .control)
+        settingsButton.layer.cornerRadius = Self.isCollapsed ? MacBotsRail.tileRadius : InkBotShape.radius(MacRadius.control, .control)
         settingsButton.backgroundColor = active ? (Self.isCollapsed ? MacBotsRail.tileFill : MacSelection.sidebarSelected) : .clear
-        settingsButton.tintColor = active ? HQPalette.label : iconInk
+        settingsButton.tintColor = active ? InkBotPalette.label : iconInk
         settingsButton.accessibilityTraits = active ? [.button, .selected] : .button
         PointerEffects.outlineDidLayout(settingsButton)
     }
@@ -2612,14 +2601,14 @@ final class MacSidebar: UIView {
         // because the floating rounded content canvas card beside the sidebar provides clean spatial separation.
         backgroundColor = .clear
         isOpaque = false
-        let iconInk = HQPalette.label.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.68 : 0.62)
+        let iconInk = InkBotPalette.label.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.68 : 0.62)
         toggle.tintColor = iconInk
         addButton.tintColor = iconInk
         settingsButton.tintColor = iconInk
         dropLine.backgroundColor = tintColor
-        footerBarRule.backgroundColor = HQPalette.paneLine
+        footerBarRule.backgroundColor = InkBotPalette.paneLine
         footerBarRule.isHidden = Self.isCollapsed
-        footerBarRuleHeight.constant = HQShape.pixel(traitCollection.displayScale)
+        footerBarRuleHeight.constant = InkBotShape.pixel(traitCollection.displayScale)
         selectionChanged()
         rows.forEach { $0.recolor() }
         sessionsProjectRows.forEach { $0.recolor() }
@@ -2678,7 +2667,7 @@ final class MacSidebar: UIView {
         }
         lastSessionsProjectsSignature = sig
         sessionsProjectsStack.isHidden = hidden
-        if let sessionsRow = rows.first(where: { $0.item.tag == HQTab.sessions.rawValue }) {
+        if let sessionsRow = rows.first(where: { $0.item.tag == InkBotTab.sessions.rawValue }) {
             sessionsRow.setDisclosure(open: !sessionsProjectsFolded, hidden: !hasProjects) { [weak self] in
                 self?.toggleSessionsProjectsFold()
             }
@@ -3030,7 +3019,7 @@ extension MacSidebar: UIContextMenuInteractionDelegate, UIDragInteractionDelegat
         Haptics.play(.light)
         store.setSection(room.id, landing.section)   // on this device, as the list's drop
         AppLog.note("mac", "rail: group chat moved to \(landing.block)")
-        HQAnnounce.say("\(room.name), moved")
+        InkBotAnnounce.say("\(room.name), moved")
     }
 
     /// The drop line under the last head of `block`, where a dragged group chat would go.
@@ -3139,7 +3128,7 @@ extension MacSidebar: UIContextMenuInteractionDelegate, UIDragInteractionDelegat
             organizer.placeRows(landing.rows, in: landing.block)   // [pinned-rows] the pins' rows keep the pins' order
         }
         AppLog.note("mac", "rail: \(bot.id) moved to \(landing.block) place \(landing.index + 1)")
-        HQAnnounce.say("\(bot.name), \(landing.index + 1) of \(landing.rows.count)")
+        InkBotAnnounce.say("\(bot.name), \(landing.index + 1) of \(landing.rows.count)")
         tabs.botsViewController.setNeedsReload()
     }
 
@@ -3465,15 +3454,15 @@ private final class Row: UIControl {
 
     func recolor() {
         let dark = traitCollection.userInterfaceStyle == .dark
-        icon.tintColor = isMarked ? HQPalette.label : HQPalette.label.withAlphaComponent(dark ? 0.62 : 0.58)
-        label.textColor = isTool && !isMarked && !folded && MacSidebar.tidy ? HQPalette.label.withAlphaComponent(Self.toolInk)
-            : MacSidebar.nameInk(marked: isMarked)   // [portal] the rail's ink in Portal, the label elsewhere
+        icon.tintColor = isMarked ? InkBotPalette.label : InkBotPalette.label.withAlphaComponent(dark ? 0.62 : 0.58)
+        label.textColor = isTool && !isMarked && !folded && MacSidebar.tidy ? InkBotPalette.label.withAlphaComponent(Self.toolInk)
+            : MacSidebar.nameInk(marked: isMarked)
         let type = MacSidebar.scheme
         label.font = MacSidebar.font(named ? type.railPlace : MacSidebar.placeSize, weight: isMarked ? .medium : .regular)
         label.minimumScaleFactor = MacSidebar.shrink(label.font, least: named ? type.railPlaceLeast / type.railPlace : 0.85)
         let isUrgent = badgeColor != nil
         count.font = MacSidebar.font(MacSidebar.sized(15, MacSidebar.scheme.count), weight: isUrgent ? .medium : .regular)
-        count.textColor = isUrgent ? HQPalette.orange : HQPalette.label.withAlphaComponent(dark ? 0.56 : 0.52)
+        count.textColor = isUrgent ? InkBotPalette.orange : InkBotPalette.label.withAlphaComponent(dark ? 0.56 : 0.52)
         dot.backgroundColor = badgeColor ?? tintColor
         disclosureButton?.tintColor = MacSidebar.quietInk
         // [mac] Stress test 2026-10-28 #54: the window's one source-list mark (`MacSelection`), its corners too.
@@ -3642,18 +3631,18 @@ private final class MacSidebarProjectRow: UIControl {
         let dark = traitCollection.userInterfaceStyle == .dark
         let cfg = UIImage.SymbolConfiguration(pointSize: dp(12), weight: .medium)
         pathLabel.font = MacSidebar.font(dp(11), weight: .regular)
-        pathLabel.textColor = isMarked ? MacSidebar.nameInk(marked: true) : HQPalette.label2
+        pathLabel.textColor = isMarked ? MacSidebar.nameInk(marked: true) : InkBotPalette.label2
         switch kind {
         case .allChats:
             emojiLabel.isHidden = true
             glyphView.isHidden = false
             glyphView.image = UIImage(systemName: "tray.full", withConfiguration: cfg)
-            glyphView.tintColor = isMarked ? HQPalette.label : HQPalette.label.withAlphaComponent(dark ? 0.68 : 0.56)
+            glyphView.tintColor = isMarked ? InkBotPalette.label : InkBotPalette.label.withAlphaComponent(dark ? 0.68 : 0.56)
             titleLabel.font = MacSidebar.font(MacSidebar.placeSize - dp(1), weight: isMarked ? .medium : .regular)
-            titleLabel.textColor = MacSidebar.nameInk(marked: isMarked)   // [portal] the rail's ink in Portal
+            titleLabel.textColor = MacSidebar.nameInk(marked: isMarked)
         case .project(let key):
             let explicit = look.color.map { SessionsOrganizer.uiColor($0) }
-            let folderColor = isMarked || hovered ? explicit ?? ProjectTileTint.uiColor(for: key, dark: dark) : HQPalette.label2
+            let folderColor = isMarked || hovered ? explicit ?? ProjectTileTint.uiColor(for: key, dark: dark) : InkBotPalette.label2
             if let emoji = look.emoji {
                 glyphView.isHidden = true
                 emojiLabel.isHidden = false
@@ -3671,7 +3660,7 @@ private final class MacSidebarProjectRow: UIControl {
                 glyphView.isHidden = false
                 let symbol = look.symbol ?? (key == SessionProjects.homeKey ? "house" : "folder.fill")
                 glyphView.image = UIImage(systemName: symbol, withConfiguration: cfg)
-                glyphView.tintColor = key == SessionProjects.homeKey ? HQPalette.label2 : folderColor
+                glyphView.tintColor = key == SessionProjects.homeKey ? InkBotPalette.label2 : folderColor
             }
             titleLabel.font = MacSidebar.font(MacSidebar.placeSize - dp(1), weight: isMarked || needs > 0 ? .medium : .regular)
             titleLabel.textColor = MacSidebar.nameInk(marked: isMarked)
@@ -3694,7 +3683,7 @@ private final class MacSidebarProjectRow: UIControl {
         badgeLabel.text = signal
         badgeLabel.isHidden = signal == nil
         badgeLabel.font = MacSidebar.font(dp(11), weight: .regular)
-        badgeLabel.textColor = needs > 0 ? HQPalette.orange : HQPalette.label2
+        badgeLabel.textColor = needs > 0 ? InkBotPalette.orange : InkBotPalette.label2
 
         backgroundColor = MacSelection.fill(selected: isMarked, pressed: isHighlighted, in: .sidebar) ?? (hovered ? MacSidebar.rowHover : .clear)
         layer.cornerRadius = MacSelection.radius

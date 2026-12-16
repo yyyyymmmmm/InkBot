@@ -136,9 +136,9 @@ extension AppModel {
 
     private func installPresenceDebugHooks() {
         #if DEBUG
-        // UI tests (`-HQDebugScreenRow YES`): a stand-in for the screen stream's hooks, so the Computer group's first row
+        // UI tests (`-InkBotDebugScreenRow YES`): a stand-in for the screen stream's hooks, so the Computer group's first row
         // and the "is using its screen" notice can be seen before that stream lands.
-        guard UserDefaults.standard.bool(forKey: "HQDebugScreenRow"), BotComputerHooks.screenRow == nil else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugScreenRow"), BotComputerHooks.screenRow == nil else { return }
         BotComputerHooks.screenRow = { bot, host in
             AnyView(Button {
                 BotComputerHooks.openScreen?(bot, host)
@@ -146,11 +146,11 @@ extension AppModel {
                 HStack {
                     Label {
                         VStack(alignment: .leading, spacing: dp(2)) {
-                            Text("Watch Screen").foregroundStyle(Color.hqLabel)
-                            Text("See its desktop live").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            Text("Watch Screen").foregroundStyle(Color.inkBotLabel)
+                            Text("See its desktop live").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         }
                     } icon: {
-                        Image(systemName: "display").foregroundStyle(Color.hqLabel)
+                        Image(systemName: "display").foregroundStyle(Color.inkBotLabel)
                     }
                     Spacer(minLength: 8)
                     SettingsChevron()

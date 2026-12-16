@@ -1,7 +1,7 @@
 // 3x-morepages §1 (L852) and §9 (U8) against a real tab controller.
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct TabChromeTests {
     private func tabs() -> MainTabController {
@@ -10,7 +10,7 @@ import UIKit
 
     @Test func nativeTabColorsFollowTheWindowAppearance() throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let set = ThemeResolver.resolve(ThemeState(skinID: "factory-dark"))
+        let set = ThemeResolver.resolve(ThemeState(skinID: "deepseek"))
         ThemeTable.$testSet.withValue(set) {
             let window = UIWindow(windowScene: scene)
             let controller = tabs()
@@ -48,7 +48,7 @@ import UIKit
             if let savedOrder { UserDefaults.standard.set(savedOrder, forKey: TabOrder.key) }
             else { UserDefaults.standard.removeObject(forKey: TabOrder.key) }
         }
-        let choices = HQTab.movable.map(TabChoice.main) + TabChoice.pageIDs.map(TabChoice.page)
+        let choices = InkBotTab.movable.map(TabChoice.main) + TabChoice.pageIDs.map(TabChoice.page)
         for choice in choices {
             // No notification: isolate this controller from other controllers observing the owner's tab order.
             UserDefaults.standard.set(["bots", choice.key], forKey: TabOrder.key)
@@ -62,8 +62,8 @@ import UIKit
             }
             let candidate = page(tag: choice.tag, title: choice.key)
             let controllers = choice == .main(.bots)
-                ? [candidate, page(tag: HQTab.more.rawValue, title: "More")]
-                : [page(tag: HQTab.bots.rawValue, title: "Bots"), candidate, page(tag: HQTab.more.rawValue, title: "More")]
+                ? [candidate, page(tag: InkBotTab.more.rawValue, title: "More")]
+                : [page(tag: InkBotTab.bots.rawValue, title: "Bots"), candidate, page(tag: InkBotTab.more.rawValue, title: "More")]
             tabs.setViewControllers(controllers, animated: false)
             #expect(tabs.tabBar.items?.contains { $0 === candidate.tabBarItem } == true, "\(choice.key) is on the tested bar")
             for (index, controller) in controllers.enumerated() { controller.tabBarItem.badgeValue = String(index + 2) }

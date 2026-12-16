@@ -17,18 +17,18 @@ enum ChatSheet {
         root.title = title
         let dismiss = UIAction { [weak root] _ in root?.dismiss(animated: true) }
         // [mac] Stress test 2026-10-28 #32, #55: a Mac sheet closes with the word Done, not the phone's ✕.
-        let close = UIBarButtonItem.hqClose(action: dismiss)
+        let close = UIBarButtonItem.inkBotClose(action: dismiss)
         close.accessibilityIdentifier = "sheet.close"
-        root.navigationItem.hqPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac
+        root.navigationItem.inkBotPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac
         root.navigationItem.largeTitleDisplayMode = .never
         let navigation = UINavigationController(rootViewController: root)
         SheetStyle.apply(navigation, from: nil, detents: detents)   // UX study #161: a form sheet in two panes
         if let sheet = navigation.sheetPresentationController {
             sheet.detents = detents
-            sheet.hqPreferLargeAtAccessibilitySizes()   // [a11y] R4: opens large at accessibility text sizes
+            sheet.inkBotPreferLargeAtAccessibilitySizes()   // [a11y] R4: opens large at accessibility text sizes
             sheet.prefersGrabberVisible = false
             // [glass] On Liquid Glass below full height (iOS look), rows on solid cards; opaque in the Desktop Look.
-            sheet.hqGlassPage()
+            sheet.inkBotGlassPage()
         }
         return navigation
     }
@@ -79,7 +79,7 @@ final class ChatBlocksViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         // The grouped page the Account sheet's list draws; the blocks sit on the elevated cell colour above it.
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         let scroll = UIScrollView()
         scroll.alwaysBounceVertical = true
         scroll.translatesAutoresizingMaskIntoConstraints = false
@@ -113,7 +113,7 @@ final class ChatBlocksViewController: UIViewController {
         }
         if let heading, !heading.isEmpty {
             let title = UILabel()
-            title.font = HQFont.preferred(.headline)
+            title.font = InkBotFont.preferred(.headline)
             title.adjustsFontForContentSizeCategory = true
             title.textColor = ChatPalette.label
             title.numberOfLines = 0
@@ -125,7 +125,7 @@ final class ChatBlocksViewController: UIViewController {
         }
         if let note, !note.isEmpty {
             let words = UILabel()
-            words.font = HQFont.preferred(.subheadline)
+            words.font = InkBotFont.preferred(.subheadline)
             words.adjustsFontForContentSizeCategory = true
             words.textColor = ChatPalette.label2
             words.numberOfLines = 0
@@ -140,7 +140,7 @@ final class ChatBlocksViewController: UIViewController {
         }
         for block in blocks {
             let label = UILabel()
-            label.font = HQFont.preferred(.footnote)
+            label.font = InkBotFont.preferred(.footnote)
             label.adjustsFontForContentSizeCategory = true
             label.textColor = ChatPalette.label2
             label.text = block.label
@@ -161,7 +161,7 @@ final class ChatBlocksViewController: UIViewController {
         row.alignment = .center
         for action in footer {
             // [glass-design] A solid capsule like the cards, not glass on the glass (GlassSheetKit).
-            var config = UIButton.Configuration.hqSheetAction()
+            var config = UIButton.Configuration.inkBotSheetAction()
             if action.title == primary {
                 config = .filled()
                 config.cornerStyle = .capsule
@@ -172,7 +172,7 @@ final class ChatBlocksViewController: UIViewController {
             config.image = action.image
             config.imagePadding = 6
             if !GlassSheetKit.designed { config.buttonSize = .medium }
-            let button = UIButton(configuration: config, primaryAction: action).hqPad()
+            let button = UIButton(configuration: config, primaryAction: action).inkBotPad()
             button.accessibilityIdentifier = "sheet.\(action.title.lowercased().replacingOccurrences(of: " ", with: "-"))"
             row.addArrangedSubview(button)
         }
@@ -195,18 +195,18 @@ final class ChatBlocksViewController: UIViewController {
 final class ChatCopyBlock: UIView {
     init(text: String, mono: Bool) {
         super.init(frame: .zero)
-        backgroundColor = HQPalette.sheetCard   // [glass] frosted on a glass sheet, solid off it
-        layer.cornerRadius = HQShape.radius(14, .card)
+        backgroundColor = InkBotPalette.sheetCard   // [glass] frosted on a glass sheet, solid off it
+        layer.cornerRadius = InkBotShape.radius(14, .card)
         layer.cornerCurve = .continuous
-        hqGlassEdge()   // [glass-design] its thin edge on the glass
+        inkBotGlassEdge()   // [glass-design] its thin edge on the glass
         let body = UITextView()
         body.isEditable = false
         body.isScrollEnabled = false
         body.backgroundColor = .clear
         body.textContainerInset = UIEdgeInsets(top: dp(12), left: dp(12), bottom: dp(12), right: dp(12))
         body.textContainer.lineFragmentPadding = 0
-        let footnote = HQFont.preferred(.footnote)
-        body.font = mono ? UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.mono(ofSize: 13, weight: .regular))
+        let footnote = InkBotFont.preferred(.footnote)
+        body.font = mono ? UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular))
             : footnote
         body.adjustsFontForContentSizeCategory = true
         body.textColor = ChatPalette.label
@@ -280,7 +280,7 @@ enum ChatErrorDetailsSheet {
         copy = UIAction(title: String(localized: "Copy"), image: UIImage(systemName: "doc.on.doc")) { action in
             UIPasteboard.general.string = details
             Haptics.play(.success)
-            HQToast.copied(over: action.sender as? UIView)   // [toast] the one "Copied"
+            InkBotToast.copied(over: action.sender as? UIView)   // [toast] the one "Copied"
         }
         let words = ErrorPlainWords.explain(details)
         var actions: [UIAction] = [copy]
@@ -397,7 +397,7 @@ private final class ChatInfoList: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = HQPalette.sheetPage
+        tableView.backgroundColor = InkBotPalette.sheetPage
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "row")
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "chat-action")
         SpringRowPan.install(on: tableView) { [weak self] path, leading in
@@ -414,7 +414,7 @@ private final class ChatInfoList: UITableViewController {
         tableView.accessibilityIdentifier = "info.list"
         if panel {
             InspectorLook.dress(tableView)
-            if inSheet { tableView.backgroundColor = HQPalette.sheetPage }
+            if inSheet { tableView.backgroundColor = InkBotPalette.sheetPage }
         }
         // [mac] Stress test 2026-10-28 #72: a short header row (the face and the name side by side) instead of the
         // phone's contact card, and Copy Chat Info as a button under the rows instead of a full-width row.
@@ -439,8 +439,8 @@ private final class ChatInfoList: UITableViewController {
         face.configure(raw: head, profile: profile)
         let title = UILabel()
         title.text = name
-        title.font = HQFont.preferred(.headline)
-        title.textColor = HQPalette.label
+        title.font = InkBotFont.preferred(.headline)
+        title.textColor = InkBotPalette.label
         title.adjustsFontForContentSizeCategory = true
         title.numberOfLines = 2
         title.lineBreakMode = .byTruncatingTail
@@ -466,9 +466,9 @@ private final class ChatInfoList: UITableViewController {
 
     private func macFooter() -> UIView {
         let footer = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.width, height: dp(56)))
-        var config = UIButton.Configuration.hqPush()
+        var config = UIButton.Configuration.inkBotPush()
         config.title = String(localized: "Copy Chat Info")
-        let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.copyAll() }).hqPad()
+        let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.copyAll() }).inkBotPad()
         button.accessibilityIdentifier = "info.copy-all"
         button.translatesAutoresizingMaskIntoConstraints = false
         footer.addSubview(button)
@@ -493,7 +493,7 @@ private final class ChatInfoList: UITableViewController {
         face.translatesAutoresizingMaskIntoConstraints = false
         let title = UILabel()
         title.text = name
-        title.font = HQFont.preferred(.headline)
+        title.font = InkBotFont.preferred(.headline)
         title.adjustsFontForContentSizeCategory = true
         title.numberOfLines = 3
         title.lineBreakMode = .byTruncatingTail
@@ -690,20 +690,20 @@ private final class ChatInfoList: UITableViewController {
     /// Desktop Look: the header is the look's label (capitals, tracked, small), as every other header in the look.
     override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
         guard section == commandSection, Theme.isDesktop, let header = view as? UITableViewHeaderFooterView else { return }
-        header.contentConfiguration = HQSectionHeaderStyle.content(String(localized: "Running Commands"))   // [design-study step 2] the one section header
+        header.contentConfiguration = InkBotSectionHeaderStyle.content(String(localized: "Running Commands"))   // [design-study step 2] the one section header
         header.accessibilityLabel = String(localized: "Running Commands")
     }
 
     private func commandCell(_ command: BackgroundProcess, at indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "command", for: indexPath)
-        var content = UIListContentConfiguration.subtitleCell().hqScaled()
+        var content = UIListContentConfiguration.subtitleCell().inkBotScaled()
         content.text = command.title
-        content.textProperties.font = HQFont.mono(15, like: .body)
+        content.textProperties.font = InkBotFont.mono(15, like: .body)
         content.textProperties.numberOfLines = 2
         content.textProperties.lineBreakMode = .byTruncatingMiddle
         let tail = command.tailLines
         content.secondaryText = tail.isEmpty ? command.detail : command.detail + "\n" + tail
-        content.secondaryTextProperties.font = HQFont.mono(12, like: .footnote)
+        content.secondaryTextProperties.font = InkBotFont.mono(12, like: .footnote)
         content.secondaryTextProperties.color = ChatPalette.label2
         content.secondaryTextProperties.numberOfLines = 3
         content.textToSecondaryTextVerticalPadding = 4
@@ -737,19 +737,19 @@ private final class ChatInfoList: UITableViewController {
 
     // [glass] Rows keep a solid card while the sheet sits on glass.
     override func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
-        if panel { cell.backgroundColor = .clear } else { cell.hqSolidOnGlass() }
+        if panel { cell.backgroundColor = .clear } else { cell.inkBotSolidOnGlass() }
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         if indexPath.section == actionSection {
             let action = actions[indexPath.row]
             let cell = tableView.dequeueReusableCell(withIdentifier: "chat-action", for: indexPath)
-            var content = UIListContentConfiguration.cell().hqScaled()
+            var content = UIListContentConfiguration.cell().inkBotScaled()
             content.text = action.title
-            content.textProperties.font = HQFont.preferred(.body)
-            content.textProperties.color = action.enabled ? HQPalette.label : HQPalette.cardNote
+            content.textProperties.font = InkBotFont.preferred(.body)
+            content.textProperties.color = action.enabled ? InkBotPalette.label : InkBotPalette.cardNote
             content.image = UIImage(systemName: action.symbol)
-            content.imageProperties.tintColor = action.enabled ? HQPalette.tintText : HQPalette.cardNote
+            content.imageProperties.tintColor = action.enabled ? InkBotPalette.tintText : InkBotPalette.cardNote
             cell.contentConfiguration = content
             cell.accessibilityIdentifier = "chat.more.\(action.id)"
             cell.accessibilityTraits = action.enabled ? .button : [.button, .notEnabled]
@@ -765,10 +765,10 @@ private final class ChatInfoList: UITableViewController {
         guard indexPath.section == infoSection else {
             // Copy Session Info: every row as `Label: value (note)`, with the raw ids.
             let cell = tableView.dequeueReusableCell(withIdentifier: "copy-all", for: indexPath)
-            var content = UIListContentConfiguration.cell().hqScaled()
+            var content = UIListContentConfiguration.cell().inkBotScaled()
             content.text = String(localized: "Copy Chat Info")
-            content.textProperties.font = HQFont.preferred(.body)
-            content.textProperties.color = HQPalette.tintText
+            content.textProperties.font = InkBotFont.preferred(.body)
+            content.textProperties.color = InkBotPalette.tintText
             content.textProperties.alignment = .center
             cell.contentConfiguration = content
             cell.accessibilityTraits = .button
@@ -779,7 +779,7 @@ private final class ChatInfoList: UITableViewController {
             let index = indexPath.row - rows.count
             let (title, pr, label, _) = prRows[index]
             let cell = tableView.dequeueReusableCell(withIdentifier: "pull-request", for: indexPath)
-            var content = UIListContentConfiguration.valueCell().hqScaled()
+            var content = UIListContentConfiguration.valueCell().inkBotScaled()
             content.text = title
             content.secondaryText = label
             content.image = SessionPRGlyph.image(pr.state)
@@ -816,14 +816,14 @@ private final class ChatInfoList: UITableViewController {
             return cell
         case .link(let detail):
             let cell = tableView.dequeueReusableCell(withIdentifier: "progress-link", for: indexPath)
-            var content = UIListContentConfiguration.valueCell().hqScaled()
+            var content = UIListContentConfiguration.valueCell().inkBotScaled()
             content.image = UIImage(systemName: "checklist")
-            content.imageProperties.tintColor = HQPalette.tintText
+            content.imageProperties.tintColor = InkBotPalette.tintText
             content.text = ChatProgressWords.title
-            content.textProperties.font = panel ? InspectorLook.textFont : HQFont.preferred(.body)
+            content.textProperties.font = panel ? InspectorLook.textFont : InkBotFont.preferred(.body)
             content.textProperties.color = ChatPalette.label
             content.secondaryText = detail
-            content.secondaryTextProperties.font = panel ? InspectorLook.detailFont : HQFont.preferred(.subheadline)
+            content.secondaryTextProperties.font = panel ? InspectorLook.detailFont : InkBotFont.preferred(.subheadline)
             content.secondaryTextProperties.color = ChatPalette.label2
             cell.contentConfiguration = content
             cell.accessoryType = .disclosureIndicator
@@ -842,23 +842,23 @@ private final class ChatInfoList: UITableViewController {
             cell.accessibilityIdentifier = row.identifier
             return
         }
-        var content = UIListContentConfiguration.valueCell().hqScaled()
+        var content = UIListContentConfiguration.valueCell().inkBotScaled()
         content.text = row.localizedLabel
         content.secondaryText = row.value
         content.prefersSideBySideTextAndSecondaryText = !row.mono
         // The note rows' fonts and colours (ChatInfoNoteCell), so Desktop Look draws every row the same size: the
         // system's own value cell kept 17 pt there while the note rows took the look's smaller body.
-        content.textProperties.font = HQFont.preferred(.body)
+        content.textProperties.font = InkBotFont.preferred(.body)
         content.textProperties.color = ChatPalette.label
-        content.secondaryTextProperties.font = HQFont.preferred(.body)
+        content.secondaryTextProperties.font = InkBotFont.preferred(.body)
         content.secondaryTextProperties.color = ChatPalette.label2
         if row.mono {
-            content = UIListContentConfiguration.subtitleCell().hqScaled()
+            content = UIListContentConfiguration.subtitleCell().inkBotScaled()
             content.text = row.localizedLabel
-            content.textProperties.font = HQFont.preferred(.body)
+            content.textProperties.font = InkBotFont.preferred(.body)
             content.textProperties.color = ChatPalette.label
             content.secondaryText = row.value
-            content.secondaryTextProperties.font = HQFont.mono(13, like: .footnote)
+            content.secondaryTextProperties.font = InkBotFont.mono(13, like: .footnote)
             content.secondaryTextProperties.color = ChatPalette.label2
             if row.label == "Folder" {
                 content.secondaryTextProperties.numberOfLines = 2
@@ -926,7 +926,7 @@ private final class ChatInfoList: UITableViewController {
         DebugHooks.recordText(text, as: "info-copy.txt")
 #endif
         Haptics.play(.success)
-        HQToast.copied(over: view.window)
+        InkBotToast.copied(over: view.window)
     }
 
     override func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath,
@@ -938,7 +938,7 @@ private final class ChatInfoList: UITableViewController {
                 let copy = UIAction(title: String(localized: "Copy Command"), image: UIImage(systemName: "doc.on.doc")) { _ in
                     UIPasteboard.general.string = command.command
                     Haptics.play(.success)
-                    HQToast.copied(over: self?.view.window)
+                    InkBotToast.copied(over: self?.view.window)
                 }
                 let stop = UIAction(title: String(localized: "Stop Command"), image: UIImage(systemName: "stop.circle"), attributes: .destructive) { _ in
                     self?.stop(command)
@@ -979,10 +979,10 @@ private final class ChatInfoNoteCell: UITableViewCell {
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         selectionStyle = .none
-        // [glass-design] The note in label 2 (`HQPalette.cardNote`): label 3 read 2.1:1 on the card.
+        // [glass-design] The note in label 2 (`InkBotPalette.cardNote`): label 3 read 2.1:1 on the card.
         for (l, style, color) in [(label, UIFont.TextStyle.body, ChatPalette.label), (value, .body, ChatPalette.label2),
-                                  (note, .footnote, HQPalette.cardNote)] {
-            l.font = HQFont.preferred(style)
+                                  (note, .footnote, InkBotPalette.cardNote)] {
+            l.font = InkBotFont.preferred(style)
             l.adjustsFontForContentSizeCategory = true
             l.textColor = color
             l.numberOfLines = 0
@@ -1026,8 +1026,8 @@ private final class ChatInfoNoteCell: UITableViewCell {
         accessibilityLabel = text
         accessibilityValue = "\(valueText), \(noteText)"
         self.mono = mono
-        value.font = mono ? UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.mono(ofSize: 13, weight: .regular))
-            : HQFont.preferred(.body)
+        value.font = mono ? UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular))
+            : InkBotFont.preferred(.body)
         value.numberOfLines = mono ? 2 : 0
         value.lineBreakMode = mono ? .byTruncatingMiddle : .byWordWrapping
         applySize()
@@ -1057,7 +1057,7 @@ private final class ChatInfoFormCell: UITableViewCell {
     private let note = UILabel()
     private let bar = ChatInfoBar()
     private let column = UIStackView()
-    private lazy var labelWidth = label.widthAnchor.constraint(equalToConstant: HQFont.scaled(112))
+    private lazy var labelWidth = label.widthAnchor.constraint(equalToConstant: InkBotFont.scaled(112))
     /// Every label in the list, so a narrow column fits the widest one and every value still starts at the same x.
     private var labels: [String] = []
     /// The widest of `labels` and the font size it was measured at (a layout pass runs often; the words seldom change).
@@ -1078,7 +1078,7 @@ private final class ChatInfoFormCell: UITableViewCell {
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         selectionStyle = .none
-        label.font = HQFont.preferred(.body)
+        label.font = InkBotFont.preferred(.body)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = ChatPalette.label2
         label.textAlignment = .right
@@ -1091,7 +1091,7 @@ private final class ChatInfoFormCell: UITableViewCell {
         value.textContainer.lineFragmentPadding = 0
         value.textColor = ChatPalette.label
         value.adjustsFontForContentSizeCategory = true
-        note.font = HQFont.preferred(.footnote)
+        note.font = InkBotFont.preferred(.footnote)
         note.adjustsFontForContentSizeCategory = true
         note.textColor = ChatPalette.label3
         note.numberOfLines = 0
@@ -1147,13 +1147,13 @@ private final class ChatInfoFormCell: UITableViewCell {
             if labelWidth.constant != column { labelWidth.constant = column }
             return
         }
-        let wide = HQFont.scaled(112)
-        let narrow = width > 0 && width < HQFont.scaled(440)
+        let wide = InkBotFont.scaled(112)
+        let narrow = width > 0 && width < InkBotFont.scaled(440)
         if narrow != stacked {
             stacked = narrow
             NSLayoutConstraint.deactivate(narrow ? beside : above)
             NSLayoutConstraint.activate(narrow ? above : beside)
-            label.font = HQFont.preferred(narrow ? .footnote : .body)
+            label.font = InkBotFont.preferred(narrow ? .footnote : .body)
             label.textAlignment = narrow ? .natural : .right
         }
         guard !narrow else { return }
@@ -1161,7 +1161,7 @@ private final class ChatInfoFormCell: UITableViewCell {
     }
 
     private func widestLabel() -> CGFloat {
-        let font = label.font ?? HQFont.preferred(.body)
+        let font = label.font ?? InkBotFont.preferred(.body)
         if let widest, widest.labels == labels, widest.size == font.pointSize { return widest.width }
         let width = labels.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max().map { ($0 + 1).rounded(.up) } ?? 0
         widest = (labels, font.pointSize, width)
@@ -1193,13 +1193,13 @@ private final class ChatInfoFormCell: UITableViewCell {
         }
         label.text = row.localizedLabel
         value.text = row.value
-        value.font = row.mono ? UIFontMetrics(forTextStyle: .body).scaledFont(for: HQFont.mono(ofSize: 13, weight: .regular))
-            : HQFont.preferred(.body)
+        value.font = row.mono ? UIFontMetrics(forTextStyle: .body).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular))
+            : InkBotFont.preferred(.body)
         // [mac] Stress test 2026-10-28: Folder and Chat ID read a size smaller than the values round them; on the Mac the
         // monospaced face is the body's size.
-        if row.mono, DeviceWord.isMac { value.font = HQFont.monoFace(ofSize: HQFont.preferred(.body).pointSize, weight: .regular) }
+        if row.mono, DeviceWord.isMac { value.font = InkBotFont.monoFace(ofSize: InkBotFont.preferred(.body).pointSize, weight: .regular) }
         if panel {
-            value.font = row.mono ? HQFont.monoFace(ofSize: InspectorLook.textFont.pointSize - 1, weight: .regular) : InspectorLook.textFont
+            value.font = row.mono ? InkBotFont.monoFace(ofSize: InspectorLook.textFont.pointSize - 1, weight: .regular) : InspectorLook.textFont
             note.font = InspectorLook.detailFont
         }
         value.textColor = ChatPalette.label

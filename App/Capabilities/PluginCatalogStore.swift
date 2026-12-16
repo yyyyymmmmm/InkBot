@@ -21,8 +21,8 @@ final class PluginCatalogStore {
 
     private var url: URL {
         #if DEBUG
-        // UI tests and tours point it at a stand-in (`-HQDebugPluginCatalogURL http://127.0.0.1:…/plugins.json`).
-        if let raw = UserDefaults.standard.string(forKey: "HQDebugPluginCatalogURL"), let url = URL(string: raw) { return url }
+        // UI tests and tours point it at a stand-in (`-InkBotDebugPluginCatalogURL http://127.0.0.1:…/plugins.json`).
+        if let raw = UserDefaults.standard.string(forKey: "InkBotDebugPluginCatalogURL"), let url = URL(string: raw) { return url }
         #endif
         return Self.productionURL
     }
@@ -31,11 +31,11 @@ final class PluginCatalogStore {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent(keptName)
     }
 
-    /// The kept copy's name. Each stand-in list keeps its own (Mac pass 2026-11-14: `-HQDebugPluginCatalogURL` was never read while
+    /// The kept copy's name. Each stand-in list keeps its own (Mac pass 2026-11-14: `-InkBotDebugPluginCatalogURL` was never read while
     /// the public list's copy, shared by every Debug app on the Mac, was under six hours old).
     private var keptName: String {
         #if DEBUG
-        if let raw = UserDefaults.standard.string(forKey: "HQDebugPluginCatalogURL") {
+        if let raw = UserDefaults.standard.string(forKey: "InkBotDebugPluginCatalogURL") {
             return "plugin-catalog-" + String(raw.unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init)) + ".json"
         }
         #endif

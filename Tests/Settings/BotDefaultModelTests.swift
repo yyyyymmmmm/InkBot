@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A scripted gateway that keeps each profile's model, as `profiles.list` and `POST /api/model/set?profile=` see it.
 nonisolated final class ModelGateway: @unchecked Sendable {
@@ -184,7 +184,7 @@ private func modelSets(_ gateway: ModelGateway) -> [(query: [URLQueryItem], body
             #expect(error.reason == "Your gateway didn’t accept the change.")
         }
         do { try await store.setDefaultModel(name: "ivy", display: "Ivy", provider: "a", model: "b"); Issue.record("offline") } catch let error as BotWriteError {
-            #expect(error.reason == "HQ can’t reach your gateway right now. Try again when it’s back.")
+            #expect(error.reason == "InkBot can’t reach your gateway right now. Try again when it’s back.")
         }
         #expect(store.profile(named: "ivy")?.model == "hermes-4")
         #expect(store.editing.modelWrites.isEmpty)

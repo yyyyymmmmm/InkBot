@@ -72,7 +72,7 @@ A tester (Discord, 2026-11-04): "Adding multiple shells would be neat (tabs etc.
   | 4501 | unsupported (Windows without pywinpty) | No Terminal Here, with how to repair Hermes on Windows |
   | 4429 | 8 shells open | Too Many Shells Open |
   | 4400 / 4500 | refused | Couldn't Open a Shell |
-  | HTTP 404 on the upgrade (no close frame) | a relay on the way only passes the sockets it knows: the Hermes HQ edge before 2026-11-02 answered `ws-path-blocked` | Terminal Blocked on the Way, run the connect command again |
+  | HTTP 404 on the upgrade (no close frame) | a relay on the way only passes the sockets it knows: the InkBot edge before 2026-11-02 answered `ws-path-blocked` | Terminal Blocked on the Way, run the connect command again |
 
   Anything else dials again with backoff: 0.5 s doubling to 8 s, or at once when the app comes back to the front. A
   first open that fails 8 dials in a row (about 30 s) stops on Can't Reach the Shell with Try Again; a shell that was
@@ -96,7 +96,7 @@ A tester (Discord, 2026-11-04): "Adding multiple shells would be neat (tabs etc.
   plain text), ⋯ › Select Text… (a sheet of plain text to select any part), and OSC 52 from programs (tmux, vim). A
   program's copy says "Copied by the Shell" (audit 09-20: it replaces the clipboard, which may go on to a Mac).
 - **Paste:** a hold of the screen (iOS's edit menu, so no "Allow Paste" question), ⋯ › Paste, ⌘V, and a text drop. All
-  go through `HQTerminalView.onPaste`. (The key bar's own paste button left with layout A, below.)
+  go through `InkBotTerminalView.onPaste`. (The key bar's own paste button left with layout A, below.)
   - Several lines ask first ("Paste N Lines?") unless the shell has bracketed paste on. zsh has it; macOS's bash 3.2
     does not, and there each line would run as it lands.
 
@@ -106,7 +106,7 @@ A tester (Discord, 2026-11-04): "Adding multiple shells would be neat (tabs etc.
   keyboard only on demand from a button"). The page opens full screen. ⌨ (glass in the iOS look, a grey key in the
   Desktop Look, bottom right over the screen) brings up the keyboard and key bar; a drag of the screen down puts them
   away and ⌨ comes back. A tap on the screen doesn't open it. The screen keeps typing focus all along behind an empty
-  input view (`HQTerminalView.showsKeyboard`), so a hardware keyboard, a hold's Paste and ⌘V work without it. A sheet or
+  input view (`InkBotTerminalView.showsKeyboard`), so a hardware keyboard, a hold's Paste and ⌘V work without it. A sheet or
   question over the page, or another tab coming in front, keeps the keyboard as it was.
 - **No squeeze** (a tester: the "shrink" animation each time the keyboard opened). The screens used to stop at
   `keyboardLayoutGuide`, which animates their height along with the keyboard, and SwiftTerm's text stretched as it went.
@@ -114,7 +114,7 @@ A tester (Discord, 2026-11-04): "Adding multiple shells would be neat (tabs etc.
   one step and the keyboard slides over the panel's grey.
 - **Backspace** (a tester): a held delete keeps repeating. SwiftTerm knows only what was typed since the line was last
   sent, not what the shell has on it (a command brought back with ↑, a paste, a completion). iOS reads the text before
-  the caret to decide whether to repeat, read nothing, and stopped after one backspace. `HQTerminalView` answers
+  the caret to decide whether to repeat, read nothing, and stopped after one backspace. `InkBotTerminalView` answers
   `hasText` true and turns on `reportsTextBeforeInput`, a local change to the vendored SwiftTerm that puts a space at
   offset -1 of the input document, so every repeat sends a backspace and the shell decides when the line is empty.
 - **iPhone and iPad:** a key bar over the keyboard (`TerminalKeyBar`), layout A (owner, 2026-11-04): esc, ctrl
@@ -146,7 +146,7 @@ paints empty cells with and marks the view opaque, so the screen drew black (`Te
 
 Once the shell is live, the notice over the panel is emptied, not just hidden. A hidden "Opening a shell…" spinner went
 on turning (it started again after any alert), so the page never sat still: a little battery, and UI test steps that
-waited two minutes each for the app to idle. `-HQDebugAnimationWatch YES` (App/Debug/AnimationWatch.swift) logs what is
+waited two minutes each for the app to idle. `-InkBotDebugAnimationWatch YES` (App/Debug/AnimationWatch.swift) logs what is
 animating every 3 s, which is how it was found.
 
 

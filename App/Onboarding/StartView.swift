@@ -65,19 +65,19 @@ struct StartView: View {
     private func topic<Body: View>(_ icon: String, _ title: String, _ id: String, @ViewBuilder body: @escaping () -> Body) -> some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 14, content: body)
-                .font(Font.hq(.body)).lineSpacing(3).padding(.vertical, 12)
+                .font(Font.inkBot(.body)).lineSpacing(3).padding(.vertical, 12)
                 .fixedSize(horizontal: false, vertical: true)
         } label: {
-            Label(title, systemImage: icon).font(Font.hq(.headline)).frame(minHeight: 44)
+            Label(title, systemImage: icon).font(Font.inkBot(.headline)).frame(minHeight: 44)
         }
         .padding(.horizontal, 14).padding(.vertical, 6)
-        .background(Color(uiColor: HQPalette.card), in: RoundedRectangle(cornerRadius: 16))
+        .background(Color(uiColor: InkBotPalette.card), in: RoundedRectangle(cornerRadius: 16))
         .accessibilityIdentifier("guide." + id)
     }
 
     private func step(_ number: Int, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(verbatim: "\(number).").bold().foregroundStyle(Color.hqTintText)
+            Text(verbatim: "\(number).").bold().foregroundStyle(Color.inkBotTintText)
             Text(text)
         }.accessibilityElement(children: .combine)
     }

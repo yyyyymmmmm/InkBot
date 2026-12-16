@@ -1,5 +1,5 @@
 using Hermes.Core.Notifications;
-using HermesHQ.Services;
+using InkBot.Services;
 
 namespace ToastForeground.Tests;
 

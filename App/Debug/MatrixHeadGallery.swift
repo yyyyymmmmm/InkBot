@@ -259,7 +259,7 @@ private final class MatrixHeadSheet {
         style.alignment = centred ? .center : trailing ? .right : .left
         style.lineBreakMode = lines > 1 ? .byWordWrapping : width == nil ? .byClipping : .byTruncatingTail
         let attributed = NSAttributedString(string: string, attributes: [
-            .font: HQFont.face(ofSize: size, weight: weight), .foregroundColor: color, .paragraphStyle: style,
+            .font: InkBotFont.face(ofSize: size, weight: weight), .foregroundColor: color, .paragraphStyle: style,
         ])
         let wide = width ?? MatrixHeadGallery.width
         drawing.append { _ in attributed.draw(in: CGRect(x: x, y: y, width: wide, height: size * 1.4 * CGFloat(lines))) }

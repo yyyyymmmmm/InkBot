@@ -12,7 +12,7 @@ struct PlatformMark: View {
     private var color: Color {
         let value = ChatSource.mark(source).color
         // Matrix's mark is black: it reads as the label colour instead (white in dark mode).
-        if value == 0x000000 { return Color.hqLabel }
+        if value == 0x000000 { return Color.inkBotLabel }
         return Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }
 
@@ -65,15 +65,15 @@ struct OtherAppsRowView: View {
                 HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                     Text("Other Apps")
                         // [mac-polish-1209] Mac Desktop Look: regular, medium while a chat waits for input; the iPhone keeps semibold.
-                        .font(desk ? Font.hq(DesktopRows.titleStyle, weight: DeviceWord.isMac ? (waiting ? .medium : .regular) : .semibold)
-                                   : Font.hq(Density.compact ? .callout : .body))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(desk ? Font.inkBot(DesktopRows.titleStyle, weight: DeviceWord.isMac ? (waiting ? .medium : .regular) : .semibold)
+                                   : Font.inkBot(Density.compact ? .callout : .body))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(large ? 3 : 1)
                     Spacer(minLength: 4)
-                    Text(time).font(Font.hq(desk ? .caption2 : .subheadline)).foregroundStyle(Color.hqLabel2).monospacedDigit()
+                    Text(time).font(Font.inkBot(desk ? .caption2 : .subheadline)).foregroundStyle(Color.inkBotLabel2).monospacedDigit()
                 }
                 secondLine
-                    .font(Font.hq(desk ? DesktopRows.previewStyle : .subheadline))
+                    .font(Font.inkBot(desk ? DesktopRows.previewStyle : .subheadline))
                     .lineLimit(large ? 3 : 1)
             }
             SettingsChevron()
@@ -92,9 +92,9 @@ struct OtherAppsRowView: View {
 
     @ViewBuilder private var secondLine: some View {
         if waiting {
-            Text("\(Text("Needs Your Input").foregroundStyle(Color.hqOrange))\(Text(" · \(names) · \(count)").foregroundStyle(Color.hqLabel2))")
+            Text("\(Text("Needs Your Input").foregroundStyle(Color.inkBotOrange))\(Text(" · \(names) · \(count)").foregroundStyle(Color.inkBotLabel2))")
         } else {
-            Text("\(names) · \(count)").foregroundStyle(Color.hqLabel2)
+            Text("\(names) · \(count)").foregroundStyle(Color.inkBotLabel2)
         }
     }
 
@@ -105,7 +105,7 @@ struct OtherAppsRowView: View {
         return ZStack {
             ForEach(Array(shown.enumerated()), id: \.offset) { index, platform in
                 PlatformMark(source: platform, size: shown.count == 1 ? face : 22 * scale)
-                    .background(RoundedRectangle(cornerRadius: 6 * scale, style: .continuous).fill(Color.hqPage).padding(-2))
+                    .background(RoundedRectangle(cornerRadius: 6 * scale, style: .continuous).fill(Color.inkBotPage).padding(-2))
                     .offset(Self.offset(index, of: shown.count, scale: scale))
             }
         }
@@ -113,9 +113,9 @@ struct OtherAppsRowView: View {
         .overlay(alignment: .topTrailing) {
             if waiting {
                 // The chat rows' needs-you badge (`SessionRowView.face`).
-                Circle().fill(Color.hqOrange)
+                Circle().fill(Color.inkBotOrange)
                     .frame(width: desk ? dp(10) : dp(17), height: desk ? dp(10) : dp(17))
-                    .background(Circle().fill(Color.hqPage).padding(-dp(2)))
+                    .background(Circle().fill(Color.inkBotPage).padding(-dp(2)))
                     .offset(x: dp(3), y: -3)
             }
         }

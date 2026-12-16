@@ -1,6 +1,6 @@
 // All provider requests are intercepted by samplehostStub. No credentials or calls leave the test process.
 import XCTest
-@testable import HermesHQNative
+@testable import InkBot
 
 extension PhoneCallsTests {
     nonisolated private final class SetupScript: @unchecked Sendable {

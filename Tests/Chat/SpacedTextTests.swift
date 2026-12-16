@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [updates] A message written with its spaces gone reads with them back; normal text, names and code never change.
 struct SpacedTextTests {
@@ -37,8 +37,8 @@ struct SpacedTextTests {
     @Test func commonWordsWinAndCompoundsStay() {
         #expect(SpacedText.segment("downloadsnow") == ["downloads", "now"])
         #expect(SpacedText.segment("thenstopped") == ["then", "stopped"])
-        #expect(SpacedText.pieces("HermesHQTestFlight") == ["Hermes", "HQ", "Test", "Flight"])
-        #expect(SpacedText.pieces("HQdesktopapp") == ["HQ", "desktopapp"])
+        #expect(SpacedText.pieces("HermesHQTestFlight") == ["Hermes", "InkBot", "Test", "Flight"])
+        #expect(SpacedText.pieces("HQdesktopapp") == ["InkBot", "desktopapp"])
         #expect(SpacedText.pieces("OAuth") == ["OAuth"] && SpacedText.pieces("UNIONIDs") == ["UNIONIDs"])
     }
 

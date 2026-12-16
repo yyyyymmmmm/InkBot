@@ -28,19 +28,19 @@ echo "transcript fixture on 127.0.0.1:$PORT (pid $FIXTURE_PID)"
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
 ONLY=()
 if [[ -n "$HQN_TRANSCRIPT_ONLY" ]]; then
-  for t in ${(s:,:)HQN_TRANSCRIPT_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/TranscriptEndToEndTests/$t); done
+  for t in ${(s:,:)HQN_TRANSCRIPT_ONLY}; do ONLY+=(-only-testing:InkBotUITests/TranscriptEndToEndTests/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/TranscriptEndToEndTests)
+  ONLY=(-only-testing:InkBotUITests/TranscriptEndToEndTests)
 fi
 xcrun simctl bootstatus $SIM -b > /dev/null 2>&1 || true
 FAILED=0
 for appearance in ${=HQN_TRANSCRIPT_APPEARANCES:-light dark}; do
   xcrun simctl ui $SIM appearance $appearance >/dev/null 2>&1 || true
   TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$FIX/transcript.json TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS TEST_RUNNER_HQN_SHOTS_SUFFIX=$appearance \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $DD test -quiet $ONLY \
     > build/last-e2e-transcript-$appearance.log 2>&1 && STATUS=0 || STATUS=$?
-  RESULT=$(ls -td $DD/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td $DD/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-transcript-$appearance.log | tail -20
   echo "e2e-transcript ($appearance): xcodebuild exit $STATUS"
   [[ $STATUS -eq 0 ]] || FAILED=1

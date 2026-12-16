@@ -24,45 +24,32 @@ enum ThemeChrome {
     /// The look's bar title. [mac] Stress test 2026-10-28 #52: on the Mac the page-title token (the look's Headline,
     /// following UI Scale); the web's fixed 14 pt drew titles smaller than the rows under them. [popup-consistency] Also
     /// the title of a sheet that draws its own header in the look (`SheetCloseDisc.titleFont`).
-    /// [portal] In Portal a bar's title is a display title: Oswald at the desktop's panel heading, 32 px, which the bar
-    /// holds as it stands (`HQFont.barDisplayTitle`; the desktop's 40 px page title needs a page header the app has not).
     static var barTitleFont: UIFont {
         if DeviceWord.isMac { return MacType.pageTitle }
-        return HQFont.barDisplayTitle() ?? HQFont.system(ofSize: 17 * HQFont.dynamicRatio(nil), weight: .semibold)
+        return InkBotFont.system(ofSize: 17 * InkBotFont.dynamicRatio(nil), weight: .semibold)
     }
 
-    /// [portal] A title's attributes in `font`: the desktop's title tracking where the font is its display face
-    /// (`HQFont.portalDisplayKern`), nothing more for any other font.
+    /// A title's attributes in `font`.
     static func titleAttributes(_ font: UIFont) -> [NSAttributedString.Key: Any] {
-        guard font.familyName == HQFont.portalDisplayFamily else { return [.font: font] }
-        return [.font: font, .kern: HQFont.portalDisplayKern]
+        [.font: font]
     }
 
-    /// [portal] The line a Mac place's display title is set on (`MacPlaceTitle`). The face's own line is taller than
-    /// the bar holds its label, which cut its foot off and with it a "p" or a "g" (round 4 capture: "Appearance" read "Abbearance").
-    /// Capped at the capitals plus the descenders, the line fits and keeps its foot; what goes is the face's empty
-    /// headroom. nil for any other font.
-    static func titleLine(_ font: UIFont) -> NSParagraphStyle? {
-        guard font.familyName == HQFont.portalDisplayFamily else { return nil }
-        let style = NSMutableParagraphStyle()
-        style.maximumLineHeight = (font.capHeight - font.descender).rounded(.up) + 2
-        style.lineBreakMode = .byTruncatingTail
-        return style
-    }
+    /// The line a Mac place's title is set on (`MacPlaceTitle`): the font's own.
+    static func titleLine(_ font: UIFont) -> NSParagraphStyle? { nil }
 
     static func solidBar(solid: Bool = false, frosted: Bool = false) -> UINavigationBarAppearance {
         let appearance = UINavigationBarAppearance()
         if solid {
             appearance.configureWithOpaqueBackground()
-            appearance.backgroundColor = HQPalette.barSurface
+            appearance.backgroundColor = InkBotPalette.barSurface
             appearance.shadowColor = ChatPalette.strokeSecondary
         } else if frosted {
-            DesktopFrost.barAppearance(appearance, color: HQPalette.barSurface, hairline: ChatPalette.strokeSecondary)
+            DesktopFrost.barAppearance(appearance, color: InkBotPalette.barSurface, hairline: ChatPalette.strokeSecondary)
         } else {
             appearance.configureWithTransparentBackground()
             appearance.shadowColor = .clear
         }
-        let title = titleAttributes(barTitleFont).merging([.foregroundColor: HQPalette.label]) { _, new in new }
+        let title = titleAttributes(barTitleFont).merging([.foregroundColor: InkBotPalette.label]) { _, new in new }
         appearance.titleTextAttributes = title
         // Unified Title Case bar title (matches Mac Desktop Look V17), keeping tracked small caps for section headers.
         appearance.largeTitleTextAttributes = title
@@ -111,7 +98,7 @@ enum ThemeChrome {
             if stash == nil {
                 let saved = snapshot(bar)
                 // The bar's own tint only (an inherited one must stay inherited): the look's tint is set below.
-                saved.tint = bar.hqOwnTint
+                saved.tint = bar.inkBotOwnTint
                 objc_setAssociatedObject(bar, barStashKey, saved, .OBJC_ASSOCIATION_RETAIN)
             }
             let frosted = solidBar(frosted: true)
@@ -120,7 +107,7 @@ enum ThemeChrome {
             bar.scrollEdgeAppearance = rest
             bar.compactAppearance = frosted
             bar.compactScrollEdgeAppearance = rest
-            bar.tintColor = HQPalette.label2
+            bar.tintColor = InkBotPalette.label2
         } else if let stash {
             restore(stash, to: bar)
             bar.tintColor = stash.tint
@@ -223,7 +210,7 @@ enum ThemeChrome {
             if objc_getAssociatedObject(sheet, sheetRadiusKey) == nil {
                 objc_setAssociatedObject(sheet, sheetRadiusKey, NSNumber(value: Double(sheet.preferredCornerRadius ?? -1)), .OBJC_ASSOCIATION_RETAIN)
             }
-            sheet.preferredCornerRadius = HQShape.desktopRadius(.sheet)
+            sheet.preferredCornerRadius = InkBotShape.desktopRadius(.sheet)
             roundSheetBottom(sheet)
         } else if let stored = objc_getAssociatedObject(sheet, sheetRadiusKey) as? NSNumber {
             sheet.preferredCornerRadius = stored.doubleValue < 0 ? nil : CGFloat(stored.doubleValue)
@@ -237,10 +224,10 @@ enum ThemeChrome {
     /// frame and two clipping views (top pair, bottom pair) and sets them again as it lays out, so this runs after
     /// every layout of the sheet.
     static func roundSheetBottom(_ sheet: UISheetPresentationController) {
-        guard onBottomEdge(sheet), sheet.preferredCornerRadius == HQShape.desktopRadius(.sheet),
+        guard onBottomEdge(sheet), sheet.preferredCornerRadius == InkBotShape.desktopRadius(.sheet),
               let frame = sheet.presentedView, let page = sheet.presentedViewController.viewIfLoaded else { return }
-        let top = UICornerRadius.fixed(HQShape.desktopRadius(.sheet))
-        let bottom = UICornerRadius.containerConcentric(minimum: HQShape.desktopRadius(.sheet))
+        let top = UICornerRadius.fixed(InkBotShape.desktopRadius(.sheet))
+        let bottom = UICornerRadius.containerConcentric(minimum: InkBotShape.desktopRadius(.sheet))
         let whole = UICornerConfiguration.uniformTopRadius(top, bottomLeftRadius: bottom, bottomRightRadius: bottom)
         if frame.cornerConfiguration != whole { frame.cornerConfiguration = whole }
         let lower = UICornerConfiguration.corners(topLeftRadius: nil, topRightRadius: nil, bottomLeftRadius: bottom, bottomRightRadius: bottom)
@@ -299,7 +286,7 @@ enum ThemeChrome {
         hookInstalled = true
         let type: AnyClass = UIVisualEffectView.self
         let selector = #selector(UIView.didMoveToWindow)
-        let hook = #selector(UIVisualEffectView.hqThemeDidMoveToWindow)
+        let hook = #selector(UIVisualEffectView.inkBotThemeDidMoveToWindow)
         guard let original = class_getInstanceMethod(type, selector), let replacement = class_getInstanceMethod(type, hook) else { return }
         // Added on UIVisualEffectView itself first, so UIView's own method is never swapped for every view.
         if class_addMethod(type, selector, method_getImplementation(replacement), method_getTypeEncoding(replacement)) {
@@ -310,7 +297,7 @@ enum ThemeChrome {
         // A panel whose owner gives it glass again while the look is on (a state change) is made solid again.
         // `effect`'s setter is UIVisualEffectView's own public method, so the two implementations are simply swapped.
         if let setter = class_getInstanceMethod(type, #selector(setter: UIVisualEffectView.effect)),
-           let themed = class_getInstanceMethod(type, #selector(UIVisualEffectView.hqThemeSetEffect(_:))) {
+           let themed = class_getInstanceMethod(type, #selector(UIVisualEffectView.inkBotThemeSetEffect(_:))) {
             method_exchangeImplementations(setter, themed)
         }
     }
@@ -393,16 +380,16 @@ enum ThemeChrome {
             if paper {
                 // [paper-solid] Paper's raised card inside a hairline, in the panel's own shape (its capsule or corners).
                 view.backgroundColor = ChatPalette.promptCard
-                view.layer.borderWidth = HQShape.hairline
+                view.layer.borderWidth = InkBotShape.hairline
                 view.layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: view.traitCollection).cgColor
                 return
             }
             view.backgroundColor = ChatPalette.editor
-            view.layer.borderWidth = HQShape.hairline
+            view.layer.borderWidth = InkBotShape.hairline
             view.layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: view.traitCollection).cgColor
             // [desktop-corners] [desktop-radius] The cards docked on the text box round as your messages and the text
             // box do; all other flattened panels follow the Hermes Look's card corner radius.
-            let radius = insideCornersDock(view) ? ChatMetrics.composerRadius : HQShape.desktopRadius(.card)
+            let radius = insideCornersDock(view) ? ChatMetrics.composerRadius : InkBotShape.desktopRadius(.card)
             let effective = saved.radius > 0 ? min(saved.radius, radius) : radius
             view.layer.cornerRadius = effective
             view.layer.masksToBounds = true
@@ -423,14 +410,14 @@ enum ThemeChrome {
 }
 
 extension UIVisualEffectView {
-    @objc dynamic func hqThemeSetEffect(_ effect: UIVisualEffect?) {
-        hqThemeSetEffect(effect)          // the original (the implementations were exchanged)
+    @objc dynamic func inkBotThemeSetEffect(_ effect: UIVisualEffect?) {
+        inkBotThemeSetEffect(effect)          // the original (the implementations were exchanged)
         guard effect is UIGlassEffect || effect is UIGlassContainerEffect, window != nil, Theme.isDesktop || Theme.solidChrome else { return }
         ThemeChrome.solidify(self)
     }
 
-    @objc dynamic func hqThemeDidMoveToWindow() {
-        hqThemeDidMoveToWindow()          // the original (the implementations were exchanged)
+    @objc dynamic func inkBotThemeDidMoveToWindow() {
+        inkBotThemeDidMoveToWindow()          // the original (the implementations were exchanged)
         guard window != nil, Theme.isDesktop || Theme.solidChrome else { return }
         // After the caller finished setting the panel up (its effect, its corners).
         DispatchQueue.main.async { [weak self] in
@@ -445,7 +432,7 @@ extension UIVisualEffectView {
 
 private extension UINavigationBar {
     /// The tint set on this bar itself, nil when it only inherits one.
-    var hqOwnTint: UIColor? {
+    var inkBotOwnTint: UIColor? {
         guard let superview else { return nil }
         return tintColor == superview.tintColor ? nil : tintColor
     }

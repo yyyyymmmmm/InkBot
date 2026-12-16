@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Menus · compression on the session authority", .serialized)
 struct CompressMutationTests {

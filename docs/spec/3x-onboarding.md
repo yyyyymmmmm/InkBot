@@ -78,13 +78,13 @@ nonisolated enum OnboardingGate {
   existing install is marked on its first launch of this build) and never cleared by Sign Out.
   **DECISION D1:** this flag stands in for the web's "gateway last signed out of" prefill. Native does not prefill the
   address after Sign Out (not an open parity row), but a phone that has been signed in before must still open on the
-  form, as the web does, not on the welcome. `-HQDebugResetAccounts YES` clears the flag.
-* `startAtForm`: `false` in Release. In DEBUG it is `!UserDefaults.standard.bool(forKey: "HQDebugWelcome")`.
+  form, as the web does, not on the welcome. `-InkBotDebugResetAccounts YES` clears the flag.
+* `startAtForm`: `false` in Release. In DEBUG it is `!UserDefaults.standard.bool(forKey: "InkBotDebugWelcome")`.
   **DECISION D2:** about twenty UI test suites on the train (and those of ten parallel streams) launch a clean
   simulator with plain `app.launch()` and wait for `sign-in-address`. In DEBUG builds only, a clean first run therefore
-  starts as a returning one (`[welcome, connect]`, the welcome one Back away) unless `-HQDebugWelcome YES` is passed.
+  starts as a returning one (`[welcome, connect]`, the welcome one Back away) unless `-InkBotDebugWelcome YES` is passed.
   Release builds (everything that reaches TestFlight) have no such switch. The onboarding suite passes
-  `-HQDebugWelcome YES`; the gate's Release rule is pinned by a unit test; the stress tester also checks one clean
+  `-InkBotDebugWelcome YES`; the gate's Release rule is pinned by a unit test; the stress tester also checks one clean
   launch of a Release-configuration simulator build with no arguments (§10 item 1).
 
 ### 3.3 Files
@@ -109,7 +109,7 @@ nonisolated enum OnboardingGate {
 | `HermesKit/Net/SignInService.swift` (edit) | R13: `label:` on both sign-ins; R16: `discardUnreadableSignIn()` |
 | `App/AppDelegate.swift` (edit, kept small) | Root wiring: flow instead of the bare form; Update screen; R16 hook |
 | `App/Gateways/AddGatewayFlow.swift` (edit) | Sheet wiring: flow in sheet mode; Update screen pushed in the sheet |
-| `App/Debug/DebugHooks.swift` (edit) | `-HQDebugWelcome`, `-HQDebugCorruptSignIn`, `-HQDebugGuideOut`, `-HQDebugGuideFail` (§9.3) |
+| `App/Debug/DebugHooks.swift` (edit) | `-InkBotDebugWelcome`, `-InkBotDebugCorruptSignIn`, `-InkBotDebugGuideOut`, `-InkBotDebugGuideFail` (§9.3) |
 | `scripts/fixtures/onboarding-gateway.py`, `scripts/e2e-onboarding.sh` | §8 |
 | `Tests/Onboarding/*.swift`, `UITests/onboarding/OnboardingEndToEndTests.swift` | §9 |
 
@@ -127,17 +127,17 @@ Both `project.yml` and `project-original.yml` pick sources up by folder; a new f
   run?") is content: `.title.bold()`, wraps, first in VoiceOver order with the header trait. **DECISION D4:** this is
   how "pushed pages use the small title on the bar row" maps to headings that are whole sentences; a sentence in the bar
   would truncate. The form in sheet mode keeps its existing bar title ("Add Gateway" / "Sign In").
-* **Glass.** Primary buttons `.buttonStyle(.glassProminent).tint(Color.hqTint)`, secondary `.buttonStyle(.glass)`,
+* **Glass.** Primary buttons `.buttonStyle(.glassProminent).tint(Color.inkBotTint)`, secondary `.buttonStyle(.glass)`,
   both `.controlSize(.large)`, as on the form. "Tinted" buttons inside cards (Copy, Send…, Get Tailscale, Copy All
   Steps) are `.buttonStyle(.glass)` at regular size. Cards are plain filled shapes
-  (`HQPalette.groupedCard`, 14 pt continuous corners), not glass. Nothing is drawn with blur plus tint
+  (`InkBotPalette.groupedCard`, 14 pt continuous corners), not glass. Nothing is drawn with blur plus tint
   (`MEM:liquid-glass.md:26`: "It isn't Liquid Glass. So much of this is wrong.").
 * **Padding.** Every card or row whose text can wrap has 14 pt top and bottom and 16 pt sides
   (`MEM:row-padding-feedback.md:16`: "Any cell whose text can wrap gets explicit vertical padding: about 12–14pt top
   and bottom, with line-height set."). Choice rows have a 76 pt minimum height (`W:src/connection.css:109`).
 * **Width and scrolling.** Content is a `ScrollView`, 24 pt side margins, `maxWidth: 440` centred (as the form). The
   action buttons sit at the end of the content, not pinned, so at accessibility sizes they are reached by scrolling.
-* **Words.** "gateway" is not used on the welcome or the guide (`MEM:onboarding-clarity.md`: "“gateway” is avoided in
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
   onboarding because in Hermes it means the Telegram bridge."). The form, the Update screen and the Keychain messages
   keep the web's own wording, which does say "gateway". The word "Dispatch" appears nowhere.
 * **Icons.** The web's line icons become SF Symbols: `desktopcomputer`, `iphone` (`ipad` on iPad), `lock`,
@@ -149,10 +149,10 @@ Both `project.yml` and `project-original.yml` pick sources up by folder; a new f
 * **Page scaffold** `GuidePage(heading:content:)`: scroll view, heading, content, an error line at the bottom
   (`role="alert"` on the web, `W:src/connection-guide.ts:96`): red `.callout` text with
   `exclamationmark.circle.fill`, hidden while empty, announced to VoiceOver when it appears.
-* **Numbered steps** `GuideSteps`: a filled 28 pt circle with the number (`Color.hqTint`, white bold digit) and the
+* **Numbered steps** `GuideSteps`: a filled 28 pt circle with the number (`Color.inkBotTint`, white bold digit) and the
   step's text beside it, 18 pt between steps (`W:src/connection.css:116-118`). VoiceOver reads "1. Open Terminal…".
 * **Key caps.** The web's `<kbd>` (`W:src/connection-guide.ts:98`). **DECISION D5:** drawn inline as semibold text on a
-  `HQPalette.searchFill` background through `AttributedString` (`backgroundColor`), with a hair space each side; no
+  `InkBotPalette.searchFill` background through `AttributedString` (`backgroundColor`), with a hair space each side; no
   border. VoiceOver reads the names: `⌘ Space` → "Command Space", `⌘ V` → "Command V", `⌘ N` → "Command N",
   `Control C` → "Control C", `Return`, `Enter`.
 * **Note card** `GuideNote`: a filled card with one paragraph (`.ios-setup-note`).
@@ -195,8 +195,8 @@ protocol GuideLinks    { func open(_ url: URL) async -> Bool }           // live
 | Heading (two lines, `.largeTitle.bold()`) | `Your Hermes,` / `wherever you are.` |
 | Lead (`.body`, secondary) | `Chat with your agents, see what they’re working on, and get a ping when they’re done, right from your iPhone.` |
 | Row 1 (`desktopcomputer`) | **`Hermes stays on your computer.`** `Your agents, chats and files stay there.` |
-| Row 2 (`iphone`) | **`Hermes HQ connects your iPhone to it.`** `Set it up once; it takes a few minutes.` |
-| Row 3 (`lock`) | **`Only you can get in.`** `Hermes HQ never stores your password.` |
+| Row 2 (`iphone`) | **`InkBot connects your iPhone to it.`** `Set it up once; it takes a few minutes.` |
+| Row 3 (`lock`) | **`Only you can get in.`** `InkBot never stores your password.` |
 | Primary button | `Get Started` → `go(.hermes)` |
 | Secondary button | `I already have an address` → `go(.connect)` |
 
@@ -208,11 +208,11 @@ Identifiers: `onboarding.welcome`, `onboarding.welcome.start`, `onboarding.welco
 
 **Wire.** None.
 
-**Owner.** `MEM:onboarding-clarity.md`: "make the onboarding process clearer, dumb it down so that EVERYONE will get it
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 right." and "Get Started → `hermes` screen: Copy Message / Send… (share sheet into Telegram/Discord), then I Have the
 Address → form."
 
-**Fixture.** None needed to see it: a clean simulator with `-HQDebugResetAccounts YES -HQDebugWelcome YES`.
+**Fixture.** None needed to see it: a clean simulator with `-InkBotDebugResetAccounts YES -InkBotDebugWelcome YES`.
 
 **Acceptance.**
 1. A clean first run (no saved sign-in, never signed in) shows the welcome with every string above; a Release build
@@ -294,7 +294,7 @@ the link is tapped again.
 Identifiers: `onboarding.where`, `onboarding.where.mac`, `.linux`, `.windows`, `.address`, `.install-link`.
 
 **Acceptance.** Each row lands on its screen; the link opens the docs in the in-app Safari sheet (UI test asserts the
-Safari sheet's Done button, or with `-HQDebugGuideOut` the recorded URL); with `-HQDebugGuideFail open` the error line
+Safari sheet's Done button, or with `-InkBotDebugGuideOut` the recorded URL); with `-InkBotDebugGuideFail open` the error line
 shows the exact sentence. Rows keep 14 pt vertical padding at every text size (screenshot at the largest size looked at).
 
 ### 5.4 R4 (L78) — "Let Hermes set it up"
@@ -314,19 +314,19 @@ shows the exact sentence. Rows keep 14 pt vertical padding at every text size (s
 5. Primary `I Have the Address` → `go(.connect)`; secondary `Set It Up Myself` → `go(.where)`.
 
 The message (`OnboardingCopy.hermesConnectPrompt`), exact, with `connectCommand` =
-`curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh`:
+`One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead.`:
 
 ```text
-Please connect this computer to Hermes HQ, the iPhone app for Hermes, so I can reach you from anywhere and sign in with my Nous account.
+Please connect this computer to InkBot, the iPhone app for Hermes, so I can reach you from anywhere and sign in with my Nous account.
 
 Run this in your terminal, on this computer itself (if your terminal runs in a container, sandbox or another machine, stop and tell me):
-curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh -s -- --agent
+One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead.
 
 It's safe to run again and again. Each time it either finishes or prints a NEXT STEP. If the next step is for you, do it. If it's for me (a link to open, a code, or a command that needs my password), send it to me word for word and wait until I say I've done it. Then run the command again, until it says DONE.
 
 It uses Tailscale on this computer (free) to give it an address my phone can reach; my phone doesn't need Tailscale. Never send me files from this computer, and put any file path you mention in backticks.
 
-When it says DONE, send me the address it prints and tell me to paste it into Hermes HQ and tap Sign in with Nous. If it says it can't run on this computer, tell me why.
+When it says DONE, send me the address it prints and tell me to paste it into InkBot and tap Sign in with Nous. If it says it can't run on this computer, tell me why.
 ```
 
 The message uses straight apostrophes and says "the iPhone app" on every device, as the web's does (it is text for an
@@ -338,15 +338,15 @@ Feedback (R10): Copy Message → `Copied. Paste it into your chat with Hermes.` 
 Identifiers: `onboarding.hermes`, `onboarding.hermes.copy`, `.share`, `.show-message`, `.message`, `.status`,
 `.have-address`, `.myself`.
 
-**Wire.** None. The app never fetches `connect.sh`; it only hands the text over.
+**Wire.** None. There is no public one-command setup source yet; the app hands over the manual-setup notice instead of a command.
 
-**Owner.** `MEM:onboarding-clarity.md`: "This needs to be something you can have your agent do for you. This isn't easy
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 enough." and, after the first real run leaked a file path into Telegram, the follow-up now in the message: "Never send
 me files from this computer, and put any file path you mention in backticks." `MEM:hermes-setup-prompt.md`: "keep the
 prompt and `SETUP_COMMANDS` in sync (test checks order)."
 
 **Acceptance.**
-1. Copy Message puts exactly the message on the pasteboard (UI test reads `copy.txt` written by `-HQDebugGuideOut`;
+1. Copy Message puts exactly the message on the pasteboard (UI test reads `copy.txt` written by `-InkBotDebugGuideOut`;
    unit test with a fake clipboard) and shows the Copied line; VoiceOver hears it.
 2. Send… opens the system share sheet with the message as its one text item (UI test: the sheet appears and offers
    Copy; `share.txt` equals the message).
@@ -361,12 +361,11 @@ prompt and `SETUP_COMMANDS` in sync (test checks order)."
 
 **`mac1`** — bar title `Step 1 of 3`, heading `Get the setup command onto your Mac.`
 * Paragraph: `You’ll paste one line into Terminal on your Mac. It sets up everything else for you.`
-* Command card: block `curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh`;
+* Command card: block `One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead.`;
   buttons `Copy` and `Send to Your Mac…`; status line.
   Copy → `Copied. If this iPhone and your Mac use the same Apple Account, press ⌘V in Terminal on your Mac to paste it.`
   or `Couldn’t copy. Tap Send to Your Mac… instead.` Send failing → `Couldn’t open sharing. Tap Copy instead.`
-* Footnote: `Or on your Mac, open ` **`github.com/mrcharlesiv/hermes-hq`** ` in a web browser and copy the command from there.`
-  (bold text, not a link: it is something to type on the Mac).
+* Footnote: `There's no public source for a one-command setup yet, so use Set It Up Myself instead.`
 * Primary `Next` → `mac2`.
 
 **`mac2`** — bar title `Step 2 of 3`, heading `Run it in Terminal on your Mac.`
@@ -382,9 +381,9 @@ prompt and `SETUP_COMMANDS` in sync (test checks order)."
 * Paragraph: `When the setup is done, Terminal shows a QR code. It holds your Mac’s address, so you don’t have to type it.`
 * Numbered steps:
   1. `Open the ` **`Camera`** ` app and point it at the QR code on the screen.`
-  2. `Tap ` **`Open in Hermes HQ`** `.`
+  2. `Tap ` **`Open in InkBot`** `.`
   3. `Tap ` **`Sign in with Nous`** `, with the same Nous account you used on your Mac.`
-* Note card: `Keep your Mac on and awake: Hermes HQ can reach Hermes only while it is.`
+* Note card: `Keep your Mac on and awake: InkBot can reach Hermes only while it is.`
 * Secondary button `Type the Address Instead` → `go(.connect)`.
 
 Scanning works today in the shipped identity: the QR holds `hermes://connect?url=…`, which the app already handles;
@@ -394,7 +393,7 @@ with the flow on screen it calls `showForm(address:)` (§5.2). In the `native` i
 Identifiers: `onboarding.mac-1` (`.copy`, `.share`, `.status`, `.next`), `onboarding.mac-2` (`.trouble`, `.next`),
 `onboarding.mac-3` (`.type-address`).
 
-**Owner.** `MEM:onboarding-clarity.md`: "Mac: 3 screens (Copy or Send to Your Mac… share sheet; Terminal keys +
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 troubleshooting; scan the QR code)." and "Keep the in-app guide in sync with what dispatch-connect prints."
 
 **Acceptance.** The three screens show every string; Copy leaves exactly the command on the pasteboard; Send to Your
@@ -413,7 +412,7 @@ VoiceOver as words.
 * Command card: the same command; buttons `Copy` and `Send…`.
   Copy → `Copied. Paste it into the terminal on that computer, or your SSH session to it.` or
   `Couldn’t copy. Tap Send… instead.` Send failing → `Couldn’t open sharing. Tap Copy instead.`
-* Footnote: `Or on the computer you’ll type it on, open ` **`github.com/mrcharlesiv/hermes-hq`** ` in a web browser and copy the command from there.`
+* Footnote: `There's no public source for a one-command setup yet, so use Set It Up Myself instead.`
 * `Next` → `linux2`.
 
 **`linux2`** — `Step 2 of 3`, heading `Run it in a terminal there.`
@@ -428,12 +427,12 @@ VoiceOver as words.
 **`linux3`** — `Step 3 of 3`, heading `Scan the QR code with this iPhone.`
 * Paragraph: `When the setup is done, the terminal shows a QR code. It holds that computer’s address, so you don’t have to type it.`
 * Steps: 1 and 2 as on `mac3`; 3. `Tap ` **`Sign in with Nous`** `, with the same Nous account you used there.`
-* Note card: `Keep that computer on: Hermes HQ can reach Hermes only while it is.`
+* Note card: `Keep that computer on: InkBot can reach Hermes only while it is.`
 * Secondary `Type the Address Instead` → `go(.connect)`.
 
 Identifiers: `onboarding.linux-1/2/3` with the same suffixes as the Mac screens.
 
-**Owner.** `MEM:onboarding-clarity.md`: "The app question is now Mac / Linux or a server / Windows / given an address."
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 and (rejecting Tailscale on the phone for this path) "the whole purpose of sign in with nous is so that you don't have
 to use tailscale".
 
@@ -500,14 +499,14 @@ at the largest text size the open list scrolls and `Next` is still reachable.
 `start` = `hermes dashboard --no-open`):
 
 ```text
-Please set up this computer so I can use Hermes from Hermes HQ, the iPhone app for Hermes. Use your terminal tools and do each step yourself; stop and ask me only for what you can't do. If your terminal runs somewhere other than this computer (a container, sandbox or remote machine), stop and tell me.
+Please set up this computer so I can use Hermes from InkBot, the iPhone app for Hermes. Use your terminal tools and do each step yourself; stop and ask me only for what you can't do. If your terminal runs somewhere other than this computer (a container, sandbox or remote machine), stop and tell me.
 
 1. Check that Tailscale is installed, running and signed in (tailscale status). If it isn't, tell me how to install it and sign in, and wait for me. Remind me to install Tailscale on my phone with the same account, and to turn on MagicDNS and HTTPS certificates in the Tailscale admin console (https://login.tailscale.com/admin/dns).
 
 2. Run tailscale serve status. If nothing is being served, run: tailscale serve --bg 9119
 If something is already served, don't replace it; run tailscale serve --bg --https=8443 9119 instead and use :8443 in the address. The address is https:// plus this computer's MagicDNS name (Self.DNSName in tailscale status --json, without the trailing dot), e.g. https://your-computer.your-tailnet.ts.net
 
-3. Ask me for the username and password I want to type into Hermes HQ, or offer to generate a strong password. These are sign-in details for this computer's Hermes, not an AI provider login. Generate a secret with: openssl rand -base64 32
+3. Ask me for the username and password I want to type into InkBot, or offer to generate a strong password. These are sign-in details for this computer's Hermes, not an AI provider login. Generate a secret with: openssl rand -base64 32
 
 4. Back up ~/.hermes/.env, then set these four lines in it (replace any existing values for the same keys, don't duplicate them):
 HERMES_DASHBOARD_BASIC_AUTH_USERNAME=your-username
@@ -520,7 +519,7 @@ using my username and password, the secret from step 3 and the address from step
 
 6. Check it: curl -sI on the address should answer, not "400 Invalid Host header". If it fails, fix it and check again.
 
-When you're done, tell me in plain words the address and username to type into Hermes HQ, and anything I still have to do myself. Don't repeat the password back in the chat.
+When you're done, tell me in plain words the address and username to type into InkBot, and anything I still have to do myself. Don't repeat the password back in the chat.
 ```
 
 Identifiers: `onboarding.other-1` (`.get-tailscale`, `.next`), `onboarding.other-2` (`.copy`, `.show-message`,
@@ -531,7 +530,7 @@ Hermes so it does the setup"; "manual steps stay below as 'Or do it yourself'". 
 fourth `.env` line exists: "Hermes rejects any Host header that isn't its bound host unless
 `HERMES_DASHBOARD_PUBLIC_URL` declares it".
 
-**Acceptance.** Get Tailscale asks iOS to open the App Store link (recorded with `-HQDebugGuideOut`; on a simulator
+**Acceptance.** Get Tailscale asks iOS to open the App Store link (recorded with `-InkBotDebugGuideOut`; on a simulator
 without the App Store the system may show Safari, which is not checked); Copy Message for Hermes copies the prompt
 exactly; I’d rather do it myself shows the manual page; Next: Sign In shows the form.
 
@@ -568,7 +567,7 @@ Copy All Steps copies `OnboardingCopy.setupStepsText`, exact (`W:src/connection-
 newline):
 
 ```text
-Hermes HQ setup (type these on the computer where Hermes is installed)
+InkBot setup (type these on the computer where Hermes is installed)
 
 Before you start: Tailscale is installed and signed in on this computer and on your iPhone, with the same account. In the Tailscale admin console (https://login.tailscale.com/admin/dns), MagicDNS and HTTPS Certificates are on.
 
@@ -589,7 +588,7 @@ HERMES_DASHBOARD_PUBLIC_URL=https://your-computer.your-tailnet.ts.net
 hermes dashboard --no-open
 (Restart it whenever you change those lines.)
 
-4. In Hermes HQ, enter the address from step 1 and the username and password from step 2.
+4. In InkBot, enter the address from step 1 and the username and password from step 2.
 
 More on sign-in, including a hashed password: https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard
 ```
@@ -633,11 +632,11 @@ Rules, as the web's:
   iOS both always exist, so the buttons are always shown.
 
 On iOS a pasteboard write practically always succeeds; the Couldn’t copy lines are reached through the injected
-`GuideClipboard` (unit tests) and `-HQDebugGuideFail copy` (UI tests).
+`GuideClipboard` (unit tests) and `-InkBotDebugGuideFail copy` (UI tests).
 
 **Acceptance.** Unit tests of `GuideFeedback` for all five kinds × {copied, failed}, share failure, clear-on-tap, and
 card isolation. UI tests: one Copied line seen and screenshotted, one Couldn’t copy line and the sharing line with
-`-HQDebugGuideFail copy,share`. VoiceOver: the line is posted as an announcement (unit test on the announcer seam).
+`-InkBotDebugGuideFail copy,share`. VoiceOver: the line is posted as an announcement (unit test on the announcer seam).
 
 ### 5.11 R11 (L85) — Lazy load and 400 ms prefetch
 
@@ -658,7 +657,7 @@ native binary has no such split). The behaviour the mechanism buys is kept and c
 2. UI test: from the tap on Get Started to the heading `Let Hermes set it up.` existing is under 1 s on a loaded
    simulator; the measured value is written to the report.
 3. Launch: first frame time of a clean first run with and without the onboarding code is compared once
-   (`-HQLaunchTime`); the difference is written to the report.
+   (`-InkBotLaunchTime`); the difference is written to the report.
 
 The row's outcome is recorded as "web-shell-only mechanism; behaviour seen working" with those three numbers.
 
@@ -684,7 +683,7 @@ tests that pin the short strings are updated to the web's strings (a wording cha
 assertion).
 
 **(Superseded by D36, §16: inside this stream's flow the form now carries the web's heading and first lead.)**
-**DECISION D9:** the form's own heading and first subtitle stay as they are today ("Hermes HQ" and the ways subtitle);
+**DECISION D9:** the form's own heading and first subtitle stay as they are today ("InkBot" and the ways subtitle);
 those rows are already ✅ in the parity doc and belong to no m9 stream. The web's "Sign in to Hermes." /
 "Add a gateway." headings are not introduced here.
 
@@ -728,7 +727,7 @@ func signInWithNous(address: String, label: String?) async throws
 name is given; Hermes answers 4000-style refusals for unknown parameters on the socket and must not be sent strays
 anywhere).
 
-**Owner.** `MEM:onboarding-clarity.md`: "The form is 'Sign in to Hermes' / Address / Name."
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 
 **Fixture.** `onboarding-gateway.py` on 9990 (§8) for the password path; the reference Nous fixture on 9992/9993 for
 the Nous path.
@@ -848,8 +847,8 @@ screen's layout): centred when it fits, scrolling from the top otherwise.
 |---|---|
 | Icon | `LaunchIcon`, 72 pt, decorative |
 | Title (`.title2.bold()`, centred, header trait) | `Update Hermes` |
-| Recovery, when `canUpdate` | `Hermes HQ needs a newer version of Hermes than the computer running Hermes has, and parts of the app won’t work until it’s updated. On the computer running Hermes, run “hermes update”, then check again.` |
-| Recovery, when not | `Hermes HQ needs a newer version of Hermes than the computer running Hermes has, and parts of the app won’t work until it’s updated. Update Hermes on the computer running Hermes the way it was installed, then check again.` |
+| Recovery, when `canUpdate` | `InkBot needs a newer version of Hermes than the computer running Hermes has, and parts of the app won’t work until it’s updated. On the computer running Hermes, run “hermes update”, then check again.` |
+| Recovery, when not | `InkBot needs a newer version of Hermes than the computer running Hermes has, and parts of the app won’t work until it’s updated. Update Hermes on the computer running Hermes the way it was installed, then check again.` |
 | Card line 1 (`.headline`) | the gateway's name: `GatewayNaming.title(url:label:)` (the Name just typed wins; else the computer's friendly name; else `Your Gateway`) |
 | Card line 2 (`.subheadline`, secondary) | `Hermes 0.21.4 · released 2026.9.10` (with a version) or `Hermes · released 2026.9.10` (without) |
 | Primary button | `Check Again` |
@@ -936,13 +935,13 @@ a good sign-in away.
   | | |
   |---|---|
   | Title | `Sign in again?` |
-  | Message | `Hermes HQ couldn’t read your saved sign-in. Drafts on this iPhone are kept aside and won’t move to the account you sign in with.` |
+  | Message | `InkBot couldn’t read your saved sign-in. Drafts on this iPhone are kept aside and won’t move to the account you sign in with.` |
   | Buttons | `Sign In Again` (default) · `Cancel` (cancel) |
 
-  The web's `confirm()` is one sentence ("Sign in again? Hermes HQ couldn’t read…") with OK and Cancel; the alert
+  The web's `confirm()` is one sentence ("Sign in again? InkBot couldn’t read…") with OK and Cancel; the alert
   splits it at the question mark and names the action on the button.
 * On Sign In Again: `discardUnreadableSignIn()`. If it throws, nothing else happens and the launch problem's message
-  becomes `Hermes HQ couldn’t switch this iPhone’s saved app data to this account. Your drafts are kept. If iPhone storage is almost full, free up some space, then try again.`
+  becomes `InkBot couldn’t switch this iPhone’s saved app data to this account. Your drafts are kept. If iPhone storage is almost full, free up some space, then try again.`
   (the web's `STORAGE_FAILURE`, `W:src/main.ts:44`). If it succeeds: the sign-in form shows as a returning start
   (`[welcome, connect]`), with the address filled in when the train has the `offline` stream's `LastGatewayHint`
   (§12.1) and empty otherwise.
@@ -970,7 +969,7 @@ address and username filled in (`DifferentGatewayFlow`); a successful sign-in sa
 vault's `editable()` replaces an item it cannot decode) and the app shows. Cancel on the sheet returns to the offline
 screen, still retrying. See D27 for why the sheet is kept. Acceptance on the train:
 
-1. Signed in, then relaunched with `-HQDebugCorruptSignIn YES` → the offline screen: `offline.title` is
+1. Signed in, then relaunched with `-InkBotDebugCorruptSignIn YES` → the offline screen: `offline.title` is
    `Can’t Read Your Saved Sign-In`, `offline.recovery` is the web's sentence with the device word, Try Again and
    Sign In Again both there.
 2. Try Again → the same screen, still unreadable, no crash, no loop; the status line counts down and retries on its
@@ -985,12 +984,12 @@ screen, still retrying. See D27 for why the sheet is kept. Acceptance on the tra
 
 **Owner.** No note names this screen. The copy is the web's.
 
-**Fixture.** No gateway is needed to reach the screen. DEBUG hook `-HQDebugCorruptSignIn YES`
+**Fixture.** No gateway is needed to reach the screen. DEBUG hook `-InkBotDebugCorruptSignIn YES`
 (`#if DEBUG && targetEnvironment(simulator)`): before the first restore, the app's Keychain item is overwritten with
 bytes that are not a saved-accounts record. To sign in afterwards: `onboarding-gateway.py` on 9990.
 
 **Acceptance.**
-1. Signed in, then relaunched with `-HQDebugCorruptSignIn YES` → the launch problem with the unreadable title and
+1. Signed in, then relaunched with `-InkBotDebugCorruptSignIn YES` → the launch problem with the unreadable title and
    text, Try Again and Sign In Again.
 2. Try Again → the same screen (still unreadable), no crash, no loop.
 3. Sign In Again → the alert with the exact title, message and buttons. Cancel → nothing changed (a relaunch without
@@ -1004,7 +1003,7 @@ bytes that are not a saved-accounts record. To sign in afterwards: `onboarding-g
 ### 5.17 R17 (L105) — Tailscale explanation copy throughout
 
 **Web.** The sentences that say what Tailscale is for and where it runs, added after the owner said of the setup
-(`MEM:onboarding-clarity.md`): "you just don't explain that in the set up at all" — "the app screens, support page,
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 message for Hermes and every tool step say why. Nous = only you get in; Tailscale = an address your phone can reach,
 on the computer only." `W:docs/remote-access.md:125` adds: "Install Tailscale on the computer and sign in. Not on the
 phone." The public address the setup creates is a Tailscale Funnel address (`W:docs/remote-access.md:3`); the app's
@@ -1105,7 +1104,7 @@ exists). Never the scripts' default simulator; always pass the UDID.
 
 **`scripts/e2e-onboarding.sh <SIM_UDID>`**, modelled on `scripts/e2e-settings.sh`: starts A and B (and the Nous
 fixture when `HQN_ONBOARDING_NOUS=1`), passes `TEST_RUNNER_HQN_ONBOARDING_A/_B`, `TEST_RUNNER_HQN_SHOTS`, runs
-`-only-testing:HermesHQNativeUITests/OnboardingEndToEndTests`, prints `scripts/e2e-summary.py`, stops its fixtures.
+`-only-testing:InkBotUITests/OnboardingEndToEndTests`, prints `scripts/e2e-summary.py`, stops its fixtures.
 `HQN_ONBOARDING_PORTS="9995 9996 9997 9998"` moves it for the stress tester.
 
 ## 9. Tests
@@ -1135,7 +1134,7 @@ fixture when `HQN_ONBOARDING_NOUS=1`), passes `TEST_RUNNER_HQN_ONBOARDING_A/_B`,
 
 ### 9.2 UI (`UITests/onboarding/OnboardingEndToEndTests.swift`)
 
-Launch arguments for every test: `-HQDebugResetAccounts YES -HQDebugWelcome YES` unless stated.
+Launch arguments for every test: `-InkBotDebugResetAccounts YES -InkBotDebugWelcome YES` unless stated.
 
 | Test | Covers |
 |---|---|
@@ -1146,7 +1145,7 @@ Launch arguments for every test: `-HQDebugResetAccounts YES -HQDebugWelcome YES`
 | `testO05_MacGuide` | R5, R7 |
 | `testO06_LinuxGuide` | R6, R7 |
 | `testO07_WindowsAndManual` | R8, R9 |
-| `testO08_FailureLines` | R10 with `-HQDebugGuideFail copy,share,open` |
+| `testO08_FailureLines` | R10 with `-InkBotDebugGuideFail copy,share,open` |
 | `testO09_HelpLinkFromForm` | R12, root and Add Gateway sheet |
 | `testO10_NameAtSignIn` | R13 checks 1, 2, 4, 6 |
 | `testO11_OutdatedScreen` | R14, R15 checks 1–4, 7 |
@@ -1155,11 +1154,11 @@ Launch arguments for every test: `-HQDebugResetAccounts YES -HQDebugWelcome YES`
 | `testO14_UnreadableSignIn` | R16 checks 1–4, 6 |
 | `testO15_ConnectLinkDuringGuide` | R5: the QR link moves to the form |
 | `testO16_LargestTypeWalk` | every screen at the largest accessibility size, light and dark, screenshots |
-| `testO17_ReturningStartsOnForm` | R1 check 3 and D2 (no `-HQDebugWelcome`: the form shows, Back shows the welcome) |
+| `testO17_ReturningStartsOnForm` | R1 check 3 and D2 (no `-InkBotDebugWelcome`: the form shows, Back shows the welcome) |
 | `testO18_GuideOpensAtOnce` | R11 check 2 |
 | **After the merge:** `testO14_UnreadableSignIn` rewritten | R16 on the offline screen (§5.16 acceptance 1–4, 6), by the `offline.*` identifiers |
-| `testO19_DifferentGatewaySheet` (new) | I1: from the offline screen (`-HQDebugRestoreFailure keychain-unavailable`), Sign In to a Different Hermes → the help link opens the guide inside the sheet with the sheet's Cancel; an outdated fixture ends on the locked Update screen in the sheet; Continue Anyway → the app; one authed status read |
-| `testO20_EntersThroughLaunch` (new) | §5.14/§5.15 after the merge: with `-HQDebugResetCaches YES` semantics (nothing saved to show) a typed sign-in shows the launch screen, then the app; with the fixture's lists held back 3 s the launch caption shows and no second form or welcome flashes; the same from Continue Anyway |
+| `testO19_DifferentGatewaySheet` (new) | I1: from the offline screen (`-InkBotDebugRestoreFailure keychain-unavailable`), Sign In to a Different Hermes → the help link opens the guide inside the sheet with the sheet's Cancel; an outdated fixture ends on the locked Update screen in the sheet; Continue Anyway → the app; one authed status read |
+| `testO20_EntersThroughLaunch` (new) | §5.14/§5.15 after the merge: with `-InkBotDebugResetCaches YES` semantics (nothing saved to show) a typed sign-in shows the launch screen, then the app; with the fixture's lists held back 3 s the launch caption shows and no second form or welcome flashes; the same from Continue Anyway |
 | `testO21_PadWalk` (new, iPad simulator, optional pass `HQN_ONBOARDING_PAD=<udid>`) | welcome, chooser, Mac step 1, form and Update screen on an iPad: the word "iPad" in every device sentence, the share sheet opens anchored, content capped at 440 pt and centred |
 
 Screenshots go to `TEST_RUNNER_HQN_SHOTS` as `onboarding-<nn>-<name>-{light,dark}.png`; a row is "done" only after its
@@ -1173,10 +1172,10 @@ inside 9990–9994) to prove the form is still reached by plain `app.launch()`.
 
 | Argument | Effect |
 |---|---|
-| `-HQDebugWelcome YES` | a clean first run starts on the welcome (D2) |
-| `-HQDebugCorruptSignIn YES` | simulator only: the saved sign-in is made unreadable before the first restore (R16) |
-| `-HQDebugGuideOut <folder>` | writes what Copy put on the pasteboard (`copy.txt`), what Send handed the share sheet (`share.txt`) and the last link asked to open (`open.txt`) |
-| `-HQDebugGuideFail copy,share,open` | the named guide actions report failure (R10's and the links' error lines) |
+| `-InkBotDebugWelcome YES` | a clean first run starts on the welcome (D2) |
+| `-InkBotDebugCorruptSignIn YES` | simulator only: the saved sign-in is made unreadable before the first restore (R16) |
+| `-InkBotDebugGuideOut <folder>` | writes what Copy put on the pasteboard (`copy.txt`), what Send handed the share sheet (`share.txt`) and the last link asked to open (`open.txt`) |
+| `-InkBotDebugGuideFail copy,share,open` | the named guide actions report failure (R10's and the links' error lines) |
 
 ## 10. STRESS PLAN
 
@@ -1271,7 +1270,7 @@ them and shuts its simulator down at the end.
     no point the welcome, a second form, or a blank window. Same four from Continue Anyway on the Update screen.
 35. Kill the app on the launch screen that follows a typed sign-in (before the first list): the next launch is
     signed in (the account was saved before the wait began).
-36. Storage check failing after a typed sign-in (`-HQDebugStorageFailure YES`): the launch screen's "couldn't start"
+36. Storage check failing after a typed sign-in (`-InkBotDebugStorageFailure YES`): the launch screen's "couldn't start"
     words show, not the Update screen and not the app; from the Update screen's Continue Anyway the same.
 37. Offline screen → Sign In to a Different Hermes → sheet → help link → walk the whole guide and back 20 times,
     then sign in: one sheet, Cancel always the sheet's, the offline screen's retry countdown keeps running underneath
@@ -1288,9 +1287,9 @@ them and shuts its simulator down at the end.
 41. iPad: every screen in both orientations, in a 320-point-wide Stage Manager window and in Slide Over; the share
     sheet and the Safari sheet from each; rotate with the troubleshooting list open and with the keyboard up on the
     form; the Update screen inside the Add Gateway sheet (a form sheet on iPad, not full height).
-42. Increase Contrast and Bold Text through `HQAccessibility` overrides the a11y stream's UI tests use
-    (`-HQA11yContrast`, `-HQA11yBoldText`, `-HQA11yReduceMotion`, `-HQA11yReduceTransparency`; see `App/Kit/Accessibility/`): step numbers, key caps, glass buttons and the status lines stay legible; the themed colours
-    (`HQPalette`, Desktop Look skins) apply to the welcome and guide as they do to the form.
+42. Increase Contrast and Bold Text through `InkBotAccessibility` overrides the a11y stream's UI tests use
+    (`-InkBotA11yContrast`, `-InkBotA11yBoldText`, `-InkBotA11yReduceMotion`, `-InkBotA11yReduceTransparency`; see `App/Kit/Accessibility/`): step numbers, key caps, glass buttons and the status lines stay legible; the themed colours
+    (`InkBotPalette`, Desktop Look skins) apply to the welcome and guide as they do to the form.
 43. The whole train's sign-in users after the merge: `scripts/e2e.sh`, `e2e-settings.sh`, `e2e-offline.sh`,
     `e2e-a11y.sh` and `e2e-ipad.sh` each run once on the tester's simulator and ports; any test that fails only with
     this stream merged is this stream's bug until shown otherwise.
@@ -1300,14 +1299,14 @@ them and shuts its simulator down at the end.
 | # | Decision | Why |
 |---|---|---|
 | D1 | A `signedInBefore` flag stands in for the web's "gateway last signed out of" when choosing welcome or form | native does not prefill after Sign Out; a returning phone must still open on the form |
-| D2 | DEBUG builds start a clean run on the form (welcome one Back away) unless `-HQDebugWelcome YES` | keeps every existing and parallel UI suite working; Release is unaffected and separately checked |
+| D2 | DEBUG builds start a clean run on the form (welcome one Back away) unless `-InkBotDebugWelcome YES` | keeps every existing and parallel UI suite working; Release is unaffected and separately checked |
 | D3 | System Back control instead of the web's "‹ Back" text | native bar |
 | D4 | Eyebrow → small bar title; heading stays in the content | whole-sentence headings would truncate in the bar |
 | D5 | Key caps as inline tinted text, read by VoiceOver as words | SwiftUI text cannot border a run |
 | D6 | The App Store link opens the App Store app | better than a store page inside a Safari sheet |
 | D7 | The typed address survives a trip to the guide | asking for help should not cost the address |
 | D8 | Copy and Send are always shown | iOS always has a pasteboard and a share sheet |
-| D9 | The form's heading stays "Hermes HQ" (superseded by D36, §16) | that row is already ✅ and not this stream's |
+| D9 | The form's heading stays "InkBot" (superseded by D36, §16) | that row is already ✅ and not this stream's |
 | D10 | The version check runs before the app shows, capped at 4 s | web behaviour; avoids the app flashing under a full screen |
 | D11 | Check Again with an unknown answer enters the app | web behaviour (fails open) |
 | D12 | In the Add Gateway sheet the Update screen sits over an app already switched | the previous client has already ended at sign-in success |
@@ -1366,7 +1365,7 @@ The `offline` stream replaces `LaunchViewController.showProblem` with a full off
   rebuilds that screen. Never two alerts, never two discards.
 * Both streams edit `SceneDelegate`. This stream's edits are confined to `showSignIn`, the `.unavailable` branch of
   `restore()`, `open(_:)`'s connect branch and the removal of `checkCompatibility`; everything else goes in new files.
-* `offline` lists a `gateway-outdated` offline reason ("…Hermes HQ keeps trying."). That is the launch-time refusal by
+* `offline` lists a `gateway-outdated` offline reason ("…InkBot keeps trying."). That is the launch-time refusal by
   a Hermes with no sign-in endpoints, a different situation from R15's screen, which follows a successful sign-in.
 
 ### 12.2 Others
@@ -1389,8 +1388,8 @@ The `offline` stream replaces `LaunchViewController.showProblem` with a full off
 3. **The check before entering** changes the moment the success haptic plays and adds a wait. If the stress tester's
    item 6 shows more than 150 ms on a healthy fixture, the read should start in parallel with the Keychain save
    rather than after it, never be dropped.
-4. **The public repository path** in the command (`mrcharlesiv/hermes-hq`) is the owner's and must stay in step with
-   it (`MEM:onboarding-clarity.md`: "The repo is now named `mrcharlesiv/hermes-hq`."). The app only prints it.
+4. **No public one-command source** (owner 2026-12-16): the upstream command entry is removed; the card and the
+   message for Hermes say so and point at the manual setup until InkBot has its own public source.
 5. **The App Store link and Safari sheet cannot be fully exercised on a simulator**; the tests check what the app
    asks iOS to open. One tap of Get Tailscale on a real phone is worth doing at the TestFlight stage.
 6. **The QR step in the `native` identity** names a link no tool prints for that scheme; only the `original` identity
@@ -1427,7 +1426,7 @@ The `offline` stream replaces `LaunchViewController.showProblem` with a full off
   `SignInScreen.make` has no guide to open), so the sentence points at nothing. Using `OnboardingFlow` in sheet mode
   there (I1) puts the link under the form as everywhere else. Never a sentence that names a control that is not on
   screen.
-* **DECISION D30: `-HQDebugCorruptSignIn` stays** beside the train's `-HQDebugRestoreFailure keychain-unreadable`.
+* **DECISION D30: `-InkBotDebugCorruptSignIn` stays** beside the train's `-InkBotDebugRestoreFailure keychain-unreadable`.
   The train's hook fakes the read's answer; this one really damages the item, which is the only way to see the sheet's
   sign-in save over it and the next launch come up clean (§5.16 acceptance 4 and 6).
 * **DECISION D31: rows are not reset to "todo".** This stream was built and reviewed before the revision; its rows
@@ -1454,7 +1453,7 @@ in O11, O12 and O19.
 
 **I3. Remove this stream's unreadable-sign-in copy** (D27): `App/SignIn/UnreadableSignIn.swift`,
 `OnboardingCopy.Unreadable`, `UnreadableSignInTests`' alert-side cases, the `[onboarding]` paragraph about
-`LaunchViewController` in `App/Debug/DebugHooks.swift`; keep the `-HQDebugCorruptSignIn` hook (D30). Rewrite
+`LaunchViewController` in `App/Debug/DebugHooks.swift`; keep the `-InkBotDebugCorruptSignIn` hook (D30). Rewrite
 `testO14_UnreadableSignIn` against the offline screen (§5.16 acceptance on the train).
 
 **I4. Device word.** `OnboardingCopy.device` becomes `DeviceWord.name` (delete the `sysctlbyname` reader);
@@ -1467,8 +1466,8 @@ helper as the form does (`NAT:App/SignIn/SignInView.swift:282-284`):
 
 | Line | Now |
 |---|---|
-| `App/Onboarding/ManualSetupView.swift:27`, `OnboardingKit.swift:167`, `:319`, `UpdateHermesView.swift:155` (status lines, the Update screen's phase) | `.animation(HQMotion.swiftUI(.smooth(duration: 0.2), fades: true), value: …)`: a 0.2 s cross-fade under Reduce Motion |
-| `App/Onboarding/OnboardingKit.swift:277` (the troubleshooting and "Show the message" disclosures) | `HQMotion.withAnimation(.smooth(duration: 0.25)) { open.toggle() }`: opens at once under Reduce Motion (it resizes) |
+| `App/Onboarding/ManualSetupView.swift:27`, `OnboardingKit.swift:167`, `:319`, `UpdateHermesView.swift:155` (status lines, the Update screen's phase) | `.animation(InkBotMotion.swiftUI(.smooth(duration: 0.2), fades: true), value: …)`: a 0.2 s cross-fade under Reduce Motion |
+| `App/Onboarding/OnboardingKit.swift:277` (the troubleshooting and "Show the message" disclosures) | `InkBotMotion.withAnimation(.smooth(duration: 0.25)) { open.toggle() }`: opens at once under Reduce Motion (it resizes) |
 
 The scan passes. Nobody has watched these with Reduce Motion on; the builder does (stress 40), and checks that the
 disclosure's chevron and content do not slide.
@@ -1477,7 +1476,7 @@ disclosure's chevron and content do not slide.
 on seven files (`SignInView`, `ManualSetupView`, `QuickSetupViews`, `OnboardingKit`, `WelcomeView`,
 `UpdateHermesView`, `WindowsViews`: 30 raw text-style calls). The train's own tool was run as its header says to
 after a merge (`python3 scripts/desktoplook-migrate.py`; it rewrote exactly those seven: `.font(.body)` →
-`.font(Font.hq(.body))` and so on). With the Desktop Look off each returns the font it replaced
+`.font(Font.inkBot(.body))` and so on). With the Desktop Look off each returns the font it replaced
 (`App/Theme/ThemeFonts.swift`), so the standard look is unchanged; with a skin on, the welcome, guide and Update
 screen now take its typeface like the rest of the app. The scan passes. To look at: one screenshot of the welcome
 and of Mac step 2 with a Desktop Look skin on (the launch arguments in `App/Debug/ThemeDebugHooks.swift`), and the largest-type
@@ -1501,8 +1500,8 @@ launch hand-over, the offline screen for the unreadable item and its sheet, the 
 ### 14.4 Stand-ins for the new checks
 
 * The offline screen and its sheet need no gateway to appear:
-  `xcrun simctl launch <SIM> <bundle id> -HQDebugRestoreFailure keychain-unavailable` (or `keychain-unreadable`,
-  or `-HQDebugCorruptSignIn YES` after a real sign-in). To sign in from the sheet:
+  `xcrun simctl launch <SIM> <bundle id> -InkBotDebugRestoreFailure keychain-unavailable` (or `keychain-unreadable`,
+  or `-InkBotDebugCorruptSignIn YES` after a real sign-in). To sign in from the sheet:
   `python3 scripts/fixtures/onboarding-gateway.py --port 9990 --credentials build/fixtures/onboarding-a.json`
   and, for the outdated path,
   `python3 scripts/fixtures/onboarding-gateway.py --port 9991 --label Beta --credentials build/fixtures/onboarding-b.json --release-date 2026.9.10`.
@@ -1545,11 +1544,11 @@ already tailnet-only, but the Mac and Linux one command always opened Funnel and
 
 * **DECISION D38: one switch, "This iPhone already uses Tailscale", on the first screen of each path that gives the
   one command** (Let Hermes set it up, and step 1 of the Mac and Linux guides). On, the command becomes
-  `connect.sh | sh -s -- --private` and the message for Hermes runs it with `--agent --private`. The words that say
+  the same no-public-source notice, and the message for Hermes asks for a manual setup. The words that say
   the phone doesn't need Tailscale give way to ones asking for the same Tailscale account and for Tailscale left
   connected on the phone. The choice lives on the flow (`SetupReach`), so it carries from one screen to the next, and
   it starts off each time the guide opens. Copy and Send hand over what the card shows (`GuideFeedback.text`).
-* **The setup side** (hermes-ios `gateway-edge/`, published to github.com/mrcharlesiv/hermes-hq): `--private` runs the
+* **The setup side** (historical): `--private` ran the
   same steps (Nous sign-in, gatekeeper, QR code) but shares the address with `tailscale serve` instead of
   `tailscale funnel`. It's saved as `"reach": "private"` in the gatekeeper's config, so a plain re-run keeps it;
   `--public` switches back. `status` and `off` know both kinds. Nous sign-in is unchanged because it all happens in
@@ -1561,7 +1560,7 @@ already tailnet-only, but the Mac and Linux one command always opened Funnel and
 
 ## 19. One question first (11 November, native only)
 
-The owner asked for a first run "so simple that anybody can easily figure out how to get Hermes HQ up and running".
+The owner asked for a first run "so simple that anybody can easily figure out how to get InkBot up and running".
 Photographed on a phone, the screen after Get Started ("Let Hermes set it up.") had two detours above its one action
 (a Hermes Cloud row and the Tailscale switch), its ways on below the fold, and nothing for someone with no Hermes but
 a footnote. The chooser behind Set It Up Myself had five long rows, two of them not computers. What changed:
@@ -1586,7 +1585,7 @@ a footnote. The chooser behind Set It Up Myself had five long rows, two of them 
   Hermes gives up the address in it (`SignInAddress.pasted`).
 
 The web's build 240 has none of this. The parity tests still pin every other screen to the web's words; "where" is
-checked one way only (what it says is the web's; what it no longer says moved, as above). `-HQDebugGuideStep <step>`
+checked one way only (what it says is the web's; what it no longer says moved, as above). `-InkBotDebugGuideStep <step>`
 opens a first run on a guide screen for screenshots. Proof: `SimpleStartCopyTests`, `OnboardingFlowTests`
 (`helpLinkGoesToTheQuestionOrBackToTheMessage`), UI tests O01, O03, O09, O27.
 
@@ -1619,7 +1618,7 @@ Hermes, or needed an address the device could reach by some other means.
 * **The computer's identity is confirmed once.** Connect first asks only for the host key (nothing else is sent)
   and shows its SHA256 fingerprint, as `ssh-keygen -lf` prints it, in an alert: "Connect to This Computer?". The key
   agreed to is saved with the gateway and is the only one taken afterwards; another one reads "That computer’s
-  identity isn’t the one Hermes HQ trusted…" and nothing is sent. A computer a saved gateway already trusts is not
+  identity isn’t the one InkBot trusted…" and nothing is sent. A computer a saved gateway already trusts is not
   asked about again.
 * **Signing in to Hermes** needs no account: a Hermes on its loopback has no sign-in gate. It hands the token of its
   current run to whoever loads its page from that loopback and takes it as a bearer, and as `?token=` on sockets (it
@@ -1632,7 +1631,7 @@ Hermes, or needed an address the device could reach by some other means.
     a sign-in of its own…": its cookies are marked for https and its Nous sign-in returns to its public address,
     neither of which works at a loopback. That Hermes already has an address to use.
   * The Share extension and the notification extension run outside the app and have no tunnel, so sharing into an
-    SSH gateway from another app does not work while Hermes HQ is not running.
+    SSH gateway from another app does not work while InkBot is not running.
   * iOS suspends the app in the background, so the tunnel is down then and comes back when the app does.
   * RSA host keys and RSA user keys are not supported (SwiftNIO SSH has Ed25519 and ECDSA); every current OpenSSH
     offers an Ed25519 host key.

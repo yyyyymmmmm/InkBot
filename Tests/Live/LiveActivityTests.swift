@@ -4,7 +4,7 @@
 import CryptoKit
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -27,7 +27,7 @@ nonisolated private func started(_ commands: [LiveActivityCommand]) -> [LiveActi
         _ = planner.bots([bot("otto", working: true)], now: t0, appActive: true)
         #expect(started(planner.leaving([bot("otto", working: true)], now: t0.addingTimeInterval(1))) == [turn("otto")])
         var shortened = LiveActivityPlanner()
-        shortened.turnThreshold = 3   // a UI test's -HQDebugLiveThreshold still holds
+        shortened.turnThreshold = 3   // a UI test's -InkBotDebugLiveThreshold still holds
         _ = shortened.bots([bot("otto", working: true)], now: t0, appActive: true)
         #expect(shortened.leaving([bot("otto", working: true)], now: t0.addingTimeInterval(2)).isEmpty)
     }
@@ -505,7 +505,7 @@ nonisolated private func stepping(_ id: String, _ step: String?) -> LiveBot {
     }
 
     @Test func aPushedCardDecodesTheWayTheAddOnSendsIt() throws {
-        // hermes-hq-push 0.9.22's content-state: Apple-reference-date seconds, the trail sealed.
+        // inkbot-bridge 0.1.22's content-state: Apple-reference-date seconds, the trail sealed.
         let pushed = #"{"phase":"working","startedAt":800000000.5,"seal":{"v":1,"kid":"0011223344556677","box":"AAAA"}}"#
         let content = try JSONDecoder().decode(LiveActivityContent.self, from: Data(pushed.utf8))
         #expect(content.startedAt == Date(timeIntervalSinceReferenceDate: 800_000_000.5))
@@ -523,7 +523,7 @@ nonisolated private func stepping(_ id: String, _ step: String?) -> LiveBot {
         #expect(LiveStepsSeal.trail(content, keys: { [PushSeal.makeKey()] }).isEmpty, "another key opens nothing")
     }
 
-    /// A box the add-on sealed (hermes-hq-push 0.9.22's `seal_box`, key bytes 0…31, nonce bytes 0…11): the widget opens it.
+    /// A box the add-on sealed (inkbot-bridge 0.1.22's `seal_box`, key bytes 0…31, nonce bytes 0…11): the widget opens it.
     @Test func aBoxTheAddOnSealedOpens() throws {
         let key = Data(0..<32)
         let pushed = #"""

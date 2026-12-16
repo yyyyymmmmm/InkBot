@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
-    <SettingsSource Condition="'$(SettingsSource)' == ''">../../src/HermesHQ.Windows/Features/Settings</SettingsSource>
+    <SettingsSource Condition="'$(SettingsSource)' == ''">../../src/InkBot.Windows/Features/Settings</SettingsSource>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(SettingsSource)/SettingsPage.cs;$(SettingsSource)/SettingsWindow.cs;$(SettingsSource)/SettingsWindowColumn.cs" />

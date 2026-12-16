@@ -12,11 +12,11 @@ public class TextScaleWalkTests
     private static string WindowsDir()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return dir;
     }
 
-    private static string AppSource(string relative) => File.ReadAllText(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", relative));
+    private static string AppSource(string relative) => File.ReadAllText(Path.Combine(WindowsDir(), "src", "InkBot.Windows", relative));
 
     // ------------------------------------------------------------------ text scale
 
@@ -155,18 +155,18 @@ public class TextScaleWalkTests
     [Fact]
     public void ThePaletteUsesWindowsContrastColoursOnly()
     {
-        Assert.Equal("WindowText", HighContrastWalkProof.SystemColourFor("HQLabelBrush"));
-        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("HQPageBrush"));
-        Assert.Equal("Highlight", HighContrastWalkProof.SystemColourFor("HQTintBrush"));
-        Assert.Equal("HighlightText", HighContrastWalkProof.SystemColourFor("HQOnTintBrush"));
+        Assert.Equal("WindowText", HighContrastWalkProof.SystemColourFor("InkBotLabelBrush"));
+        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("InkBotPageBrush"));
+        Assert.Equal("Highlight", HighContrastWalkProof.SystemColourFor("InkBotTintBrush"));
+        Assert.Equal("HighlightText", HighContrastWalkProof.SystemColourFor("InkBotOnTintBrush"));
         // [WIN-CONTRAST-BUBBLE] Your bubble is the theme's Highlight pair (the Mac's tint under white words).
-        Assert.Equal("Highlight", HighContrastWalkProof.SystemColourFor("HQMeBubbleBrush"));
-        Assert.Equal("HighlightText", HighContrastWalkProof.SystemColourFor("HQMeTextBrush"));
-        Assert.Equal("Highlight", HighContrastWalkProof.SystemColourFor("HQMeBorderBrush"));
-        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("HQSoftCardBrush"));
-        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("HQListSoftCardBrush"));
-        Assert.Equal("WindowText", HighContrastWalkProof.SystemColourFor("HQSoftCardStrokeBrush"));
-        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("HQListSoftCardStrokeBrush"));
+        Assert.Equal("Highlight", HighContrastWalkProof.SystemColourFor("InkBotMeBubbleBrush"));
+        Assert.Equal("HighlightText", HighContrastWalkProof.SystemColourFor("InkBotMeTextBrush"));
+        Assert.Equal("Highlight", HighContrastWalkProof.SystemColourFor("InkBotMeBorderBrush"));
+        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("InkBotSoftCardBrush"));
+        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("InkBotListSoftCardBrush"));
+        Assert.Equal("WindowText", HighContrastWalkProof.SystemColourFor("InkBotSoftCardStrokeBrush"));
+        Assert.Equal("Window", HighContrastWalkProof.SystemColourFor("InkBotListSoftCardStrokeBrush"));
         Assert.Null(HighContrastWalkProof.SystemColourFor("HQNoSuchBrush"));
         foreach (var (_, element) in HighContrastWalkProof.Palette)
             Assert.Contains(element, HighContrastWalkProof.SystemColours);

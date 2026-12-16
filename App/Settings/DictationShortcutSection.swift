@@ -52,20 +52,20 @@ struct DictationShortcutSection: View {
                             .accessibilityIdentifier("settings.dictation-shortcut")
                             Button("Cancel") { editor.cancel() }
                                 .buttonStyle(.plain)
-                                .foregroundStyle(Color.hqLabel2)
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .accessibilityIdentifier("settings.dictation-shortcut.cancel")
                         } else {
                             if let value = editor.value {
                                 Text(value.display)
-                                    .font(Font.hq(.body))
+                                    .font(Font.inkBot(.body))
                                     .padding(.horizontal, dp(10))
                                     .padding(.vertical, dp(4))
-                                    .background(Color.hqLabel3.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+                                    .background(Color.inkBotLabel3.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
                                     .accessibilityLabel("Dictation shortcut")
                                     .accessibilityValue(value.display)
                                     .accessibilityIdentifier("settings.dictation-shortcut")
                             } else {
-                                Text("Off").foregroundStyle(Color.hqLabel2)
+                                Text("Off").foregroundStyle(Color.inkBotLabel2)
                                     .accessibilityIdentifier("settings.dictation-shortcut")
                             }
                             ShortcutIconButton(symbol: "pencil", label: String(localized: "Edit shortcut"),
@@ -83,19 +83,19 @@ struct DictationShortcutSection: View {
                 }
                 if let message = editor.message {
                     Text(message)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqRed)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotRed)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.vertical, dp(4))
-            .hqMacFormRowHeight()
+            .inkBotMacFormRowHeight()
             .contentShape(Rectangle())
             .contextMenu {
                 Button("Restore Default (⇧⌘D)") { editor.restoreDefault(); persist() }
                     .accessibilityIdentifier("settings.dictation-shortcut.default")
             }
-        } header: { HQSectionLabel { Text("Keyboard Shortcuts") } }
+        } header: { InkBotSectionLabel { Text("Keyboard Shortcuts") } }
         .onReceive(NotificationCenter.default.publisher(for: DictationShortcutPref.didChange)) { _ in
             editor.value = DictationShortcutPref.read()
         }
@@ -112,7 +112,7 @@ private struct ShortcutIconButton: UIViewRepresentable {
     let action: () -> Void
 
     func makeUIView(context: Context) -> UIButton {
-        let button = UIButton(type: .system).hqPad()
+        let button = UIButton(type: .system).inkBotPad()
         var configuration = UIButton.Configuration.plain()
         configuration.image = UIImage(systemName: symbol)
         configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 15)
@@ -122,7 +122,7 @@ private struct ShortcutIconButton: UIViewRepresentable {
         return button
     }
     func updateUIView(_ button: UIButton, context: Context) {
-        button.tintColor = HQPalette.label2
+        button.tintColor = InkBotPalette.label2
         button.accessibilityLabel = label
         button.accessibilityIdentifier = identifier
         button.removeAction(identifiedBy: .init("shortcut.action"), for: .touchUpInside)
@@ -168,11 +168,11 @@ final class ShortcutRecorderControl: UIControl {
     func setRecording(_ on: Bool, value: String) {
         self.value = value
         recording = on
-        label.font = HQFont.preferred(.body)
+        label.font = InkBotFont.preferred(.body)
         label.text = on ? String(localized: "Press shortcut") : value
-        label.textColor = on ? HQPalette.label2 : HQPalette.label
-        backgroundColor = HQPalette.card
-        layer.borderColor = (on ? tintColor : HQPalette.label3).cgColor
+        label.textColor = on ? InkBotPalette.label2 : InkBotPalette.label
+        backgroundColor = InkBotPalette.card
+        layer.borderColor = (on ? tintColor : InkBotPalette.label3).cgColor
         accessibilityValue = on ? String(localized: "Recording. Press a key combination. Escape cancels.") : value
         if on && !isFirstResponder { becomeFirstResponder() }
         if !on && isFirstResponder { resignFirstResponder() }

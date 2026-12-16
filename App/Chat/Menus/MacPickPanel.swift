@@ -121,7 +121,7 @@ import UIKit
     /// The marked row (↑/↓, the pointer); nil until either moves it or a search marks its first result.
     private var marked: IndexPath?
     private var picked = false
-    /// [mac-feel] Fading out after Esc or a click outside (`hqHidePanel`).
+    /// [mac-feel] Fading out after Esc or a click outside (`inkBotHidePanel`).
     private var closing = false
     /// [mac-feel] The fade-in played (once: not again when a sheet over the panel goes, Show Details).
     private var fadedIn = false
@@ -165,15 +165,15 @@ import UIKit
             }
         }
         shown = panel
-        host.hqShowPanel(panel)
+        host.inkBotShowPanel(panel)
         return true
     }
 
     /// A small button at the field's trailing end (Models' Refresh).
     func setAccessory(symbol: String, label: String, identifier: String, action: @escaping () -> Void) {
-        let button = UIButton(type: .system).hqPad()
+        let button = UIButton(type: .system).inkBotPad()
         var config = UIButton.Configuration.plain()
-        config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: HQFont.preferred(.subheadline)))
+        config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.preferred(.subheadline)))
         config.contentInsets = .zero
         button.configuration = config
         button.accessibilityLabel = label
@@ -246,13 +246,13 @@ import UIKit
         fieldBox.layer.cornerCurve = .continuous
         panel.addSubview(fieldBox)
         let glass = UIImageView(image: UIImage(systemName: "magnifyingglass"))
-        glass.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: HQFont.preferred(.subheadline))
+        glass.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: InkBotFont.preferred(.subheadline))
         glass.tag = 1
         fieldBox.addSubview(glass)
-        field.font = HQFont.preferred(.body)
+        field.font = InkBotFont.preferred(.body)
         // [mac] Mac polish #69: the hint in the look's label 2, as the bars' search fields have it
         // (`DesktopSearch.fitPlaceholder`); the system's placeholder grey read at about 2:1.
-        field.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [.foregroundColor: HQPalette.label2])
+        field.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [.foregroundColor: InkBotPalette.label2])
         field.accessibilityLabel = placeholder
         field.accessibilityIdentifier = "sheet.search"
         field.autocapitalizationType = .none
@@ -268,7 +268,7 @@ import UIKit
         fieldBox.addSubview(field)
         if let accessory { panel.addSubview(accessory) }
 
-        note.font = HQFont.preferred(.footnote)
+        note.font = InkBotFont.preferred(.footnote)
         note.numberOfLines = 0
         note.accessibilityIdentifier = "models.scope"
         panel.addSubview(note)
@@ -325,7 +325,7 @@ import UIKit
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if fieldBox.isHidden { becomeFirstResponder() } else { field.becomeFirstResponder() }
-        if !fadedIn { fadedIn = true; hqPanelAppeared() }   // [mac-feel]
+        if !fadedIn { fadedIn = true; inkBotPanelAppeared() }   // [mac-feel]
         clearOf?.superview?.setNeedsLayout()   // Move the transcript clip to the panel.
     }
 
@@ -350,9 +350,9 @@ import UIKit
     /// its box stood twice as close to the foot as to the sides and the field to the top.
     static let foot: CGFloat = inset
     /// One row: 38 pt with the Mac's body text (≈ 29 pt on screen, a macOS table's large row).
-    static var rowHeight: CGFloat { (HQFont.preferred(.body).lineHeight + MacIdiom.pt(16)).rounded() }
+    static var rowHeight: CGFloat { (InkBotFont.preferred(.body).lineHeight + MacIdiom.pt(16)).rounded() }
     static var headerHeight: CGFloat { (MacType.sectionHeader.lineHeight + MacIdiom.pt(14)).rounded() }   // [Mac AAA 2026-11-16]
-    private static var fieldHeight: CGFloat { (HQFont.preferred(.body).lineHeight + MacIdiom.pt(14)).rounded() }
+    private static var fieldHeight: CGFloat { (InkBotFont.preferred(.body).lineHeight + MacIdiom.pt(14)).rounded() }
     /// The iOS look's corners: the field's 8 pt box 8 pt inside them, concentric.
     private static let glassRadius: CGFloat = MacIdiom.pt(16)
 
@@ -365,28 +365,28 @@ import UIKit
             glassBack.effect = UIGlassEffect(style: .regular)
         }
         glassBack.isHidden = desktop
-        let radius = desktop ? HQShape.desktopRadius(.sheet) : Self.glassRadius
+        let radius = desktop ? InkBotShape.desktopRadius(.sheet) : Self.glassRadius
         glassBack.cornerConfiguration = .corners(radius: .fixed(radius))
         // [Mac UI check 2026-11-13] L2, L9: the glass alone let the chat's words show through as ghost text.
         panel.backgroundColor = desktop ? ChatPalette.elevated : ChatPalette.popupVeil
         panel.layer.cornerRadius = radius
-        panel.layer.borderWidth = desktop ? HQShape.hairline : 0
+        panel.layer.borderWidth = desktop ? InkBotShape.hairline : 0
         panel.layer.borderColor = ChatPalette.strokePrimary.resolvedColor(with: traitCollection).cgColor
         // Under see-through glass a drawn shadow would darken it; the glass has its own.
         panel.layer.shadowOpacity = desktop ? (dark ? 0.55 : 0.22) : 0
         fieldBox.backgroundColor = desktop ? ChatPalette.editor : Self.well
         fieldBox.layer.cornerRadius = desktop ? DesktopRows.radius : 8
-        (fieldBox.viewWithTag(1) as? UIImageView)?.tintColor = HQPalette.label2
-        field.textColor = HQPalette.label
+        (fieldBox.viewWithTag(1) as? UIImageView)?.tintColor = InkBotPalette.label2
+        field.textColor = InkBotPalette.label
         field.tintColor = ChatPalette.caret
-        note.textColor = HQPalette.label2
-        rule.backgroundColor = desktop ? ChatPalette.strokeSecondary : HQPalette.separator
+        note.textColor = InkBotPalette.label2
+        rule.backgroundColor = desktop ? ChatPalette.strokeSecondary : InkBotPalette.separator
         footRule.backgroundColor = rule.backgroundColor
-        listRing.layer.borderColor = HQPalette.tint.resolvedColor(with: traitCollection).withAlphaComponent(desktop ? 1 : 0.6).cgColor
-        listRing.layer.borderWidth = HQShape.line(desktop ? 2 : 1.5)
+        listRing.layer.borderColor = InkBotPalette.tint.resolvedColor(with: traitCollection).withAlphaComponent(desktop ? 1 : 0.6).cgColor
+        listRing.layer.borderWidth = InkBotShape.line(desktop ? 2 : 1.5)
         listRing.layer.cornerRadius = desktop ? DesktopRows.radius : MacSelection.radius + 2
         tail.fill = desktop ? ChatPalette.elevated : ChatPalette.popupVeil
-        accessory?.tintColor = HQPalette.label2
+        accessory?.tintColor = InkBotPalette.label2
         ring()
     }
 
@@ -398,12 +398,12 @@ import UIKit
     /// The focus ring: the accent while the field has the caret, the look's line otherwise.
     private func ring() {
         let on = field.isFirstResponder
-        let colour = on ? HQPalette.tint : (isDesktop ? ChatPalette.strokeSecondary : HQPalette.paneLine)
+        let colour = on ? InkBotPalette.tint : (isDesktop ? ChatPalette.strokeSecondary : InkBotPalette.paneLine)
         // [Mac UI check 2026-11-13] L2: on the iOS look's glass card a solid 2 pt blue ring read hard; there it is the
         // accent at 1.5 pt and 60 %. The Desktop Look keeps its flat 2 pt ring.
         let soft = on && !isDesktop
         fieldBox.layer.borderColor = colour.resolvedColor(with: traitCollection).withAlphaComponent(soft ? 0.6 : 1).cgColor
-        fieldBox.layer.borderWidth = on ? HQShape.line(soft ? 1.5 : 2) : HQShape.hairline
+        fieldBox.layer.borderWidth = on ? InkBotShape.line(soft ? 1.5 : 2) : InkBotShape.hairline
         // [Mac AAA 2026-11-16] The iOS look's field is the well alone, as its sibling Open Quickly's is (Mac UI check
         // V35: the ring was the hardest line on the window, and the caret already says where typing goes). The two
         // panels drew their fields two ways.
@@ -474,7 +474,7 @@ import UIKit
             y += h - 2
         }
         y += pad
-        rule.frame = CGRect(x: 0, y: y, width: w, height: HQShape.pixel(traitCollection.displayScale))
+        rule.frame = CGRect(x: 0, y: y, width: w, height: InkBotShape.pixel(traitCollection.displayScale))
         let listTop = y
 
         // Room: the space on the anchor's roomier side, less a margin.
@@ -547,7 +547,7 @@ import UIKit
         let h = listTop + listH + footH
         if let footer {
             footRule.isHidden = false
-            footRule.frame = CGRect(x: 0, y: listTop + listH, width: w, height: HQShape.pixel(traitCollection.displayScale))
+            footRule.frame = CGRect(x: 0, y: listTop + listH, width: w, height: InkBotShape.pixel(traitCollection.displayScale))
             footer.frame = CGRect(x: 0, y: listTop + listH, width: w, height: footH)
         } else {
             footRule.isHidden = true
@@ -688,8 +688,8 @@ import UIKit
             if sections.isEmpty {
                 let label = UILabel()
                 label.text = query.isEmpty ? String(localized: "Nothing to show") : String(localized: "No Results for \u{201C}\(query)\u{201D}")
-                label.font = HQFont.preferred(.subheadline)
-                label.textColor = HQPalette.label2
+                label.font = InkBotFont.preferred(.subheadline)
+                label.textColor = InkBotPalette.label2
                 label.textAlignment = .center
                 label.accessibilityIdentifier = "panel.noResults"
                 table.addSubview(label)
@@ -697,30 +697,30 @@ import UIKit
             }
         case .message(let symbol, let title, let text, let actions):
             if let symbol {
-                let image = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: HQFont.preferred(.title2))))
-                image.tintColor = HQPalette.label2
+                let image = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.preferred(.title2))))
+                image.tintColor = InkBotPalette.label2
                 stateView.addArrangedSubview(image)
                 stateView.setCustomSpacing(dp(10), after: image)
             }
             let heading = UILabel()
             heading.text = title
-            heading.font = HQFont.preferred(.headline)
-            heading.textColor = HQPalette.label
+            heading.font = InkBotFont.preferred(.headline)
+            heading.textColor = InkBotPalette.label
             heading.textAlignment = .center
             heading.numberOfLines = 0
             stateView.addArrangedSubview(heading)
             if let text {
                 let line = UILabel()
                 line.text = text
-                line.font = HQFont.preferred(.subheadline)
-                line.textColor = HQPalette.label2
+                line.font = InkBotFont.preferred(.subheadline)
+                line.textColor = InkBotPalette.label2
                 line.textAlignment = .center
                 line.numberOfLines = 0
                 stateView.addArrangedSubview(line)
             }
             if !actions.isEmpty {
                 let buttons = UIStackView(arrangedSubviews: actions.enumerated().map { index, action in
-                    let button = UIButton(configuration: MacPush.configuration(index == 0 ? .prominent : .plain), primaryAction: action).hqPad()
+                    let button = UIButton(configuration: MacPush.configuration(index == 0 ? .prominent : .plain), primaryAction: action).inkBotPad()
                     return button
                 })
                 buttons.axis = .horizontal
@@ -1006,7 +1006,7 @@ import UIKit
         closing = true
         let cancel = picked ? nil : onCancel
         let keep = driver
-        hqHidePanel { cancel?(); _ = keep }
+        inkBotHidePanel { cancel?(); _ = keep }
     }
 
     /// [Mac model selector] Closes, then opens a page in its place (a fact's page, Bot Info): the page brings the keys
@@ -1015,7 +1015,7 @@ import UIKit
         guard !isBeingDismissed, !closing else { return }
         closing = true
         let keep = driver
-        hqHidePanel { next(); _ = keep }
+        inkBotHidePanel { next(); _ = keep }
     }
 
     @objc private func tappedOutside(_ recognizer: UITapGestureRecognizer) {
@@ -1078,7 +1078,7 @@ final class MacPanelTail: UIView {
         cut.setNeedsDisplay()
         rimLine.frame = bounds
         rimLine.path = Self.path(in: bounds, open: true).cgPath
-        rimLine.lineWidth = HQShape.hairline
+        rimLine.lineWidth = InkBotShape.hairline
         rimLine.strokeColor = Self.rim(traitCollection).cgColor
         setNeedsDisplay()
     }
@@ -1112,10 +1112,10 @@ final class MacPanelTail: UIView {
     /// Down from the panel's foot (its top `overlap` points lie over the panel, so no seam shows), a soft tip.
     static func path(in bounds: CGRect, open: Bool = false) -> UIBezierPath {
         let path = UIBezierPath()
-        let tip = CGPoint(x: bounds.midX, y: bounds.maxY - HQShape.hairline / 2)
+        let tip = CGPoint(x: bounds.midX, y: bounds.maxY - InkBotShape.hairline / 2)
         let top = bounds.minY + overlap
         if open {
-            path.move(to: CGPoint(x: bounds.minX + HQShape.hairline / 2, y: top))
+            path.move(to: CGPoint(x: bounds.minX + InkBotShape.hairline / 2, y: top))
         } else {
             path.move(to: CGPoint(x: bounds.minX, y: bounds.minY))
             path.addLine(to: CGPoint(x: bounds.maxX, y: bounds.minY))
@@ -1128,7 +1128,7 @@ final class MacPanelTail: UIView {
         }
         path.addLine(to: CGPoint(x: tip.x - 1.5, y: tip.y - 1.2))
         path.addQuadCurve(to: CGPoint(x: tip.x + 1.5, y: tip.y - 1.2), controlPoint: tip)
-        path.addLine(to: CGPoint(x: bounds.maxX - HQShape.hairline / 2, y: top))
+        path.addLine(to: CGPoint(x: bounds.maxX - InkBotShape.hairline / 2, y: top))
         return path
     }
 }
@@ -1140,13 +1140,13 @@ final class MacPickRowCell: UITableViewCell {
     /// Where row text starts inside the table (the mark's own inset + the text's).
     static let textInset: CGFloat = MacIdiom.pt(10)
     /// The check column of a list with checks (Models): every title starts after it, checked or not.
-    static var checkColumn: CGFloat { (HQFont.preferred(.body).lineHeight + MacIdiom.pt(2)).rounded() }
+    static var checkColumn: CGFloat { (InkBotFont.preferred(.body).lineHeight + MacIdiom.pt(2)).rounded() }
     var onStar: (() -> Void)?
 
     private let check = UIImageView()
     private let title = UILabel()
     private let detail = UILabel()
-    private let star = UIButton(type: .system).hqPad()
+    private let star = UIButton(type: .system).inkBotPad()
     private let tip = UIToolTipInteraction()
     private var showsCheck = false
 
@@ -1161,7 +1161,7 @@ final class MacPickRowCell: UITableViewCell {
         detail.lineBreakMode = .byTruncatingTail
         detail.isAccessibilityElement = false
         check.contentMode = .center
-        check.image = UIImage(systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(font: HQFont.preferred(.subheadline).pagesWeight(.semibold)))
+        check.image = UIImage(systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.preferred(.subheadline).pagesWeight(.semibold)))
         var config = UIButton.Configuration.plain()
         config.contentInsets = .zero
         star.configuration = config
@@ -1181,19 +1181,19 @@ final class MacPickRowCell: UITableViewCell {
         }
         backgroundConfiguration = background
         title.text = row.title
-        title.textColor = row.enabled ? HQPalette.label : HQPalette.label3
+        title.textColor = row.enabled ? InkBotPalette.label : InkBotPalette.label3
         detail.text = row.detail
         detail.isHidden = row.detail.isEmpty
-        detail.textColor = row.enabled ? HQPalette.label2 : HQPalette.label3
+        detail.textColor = row.enabled ? InkBotPalette.label2 : InkBotPalette.label3
         check.isHidden = !(showsCheck && row.checked)
-        check.tintColor = row.enabled ? HQPalette.label : HQPalette.label3
+        check.tintColor = row.enabled ? InkBotPalette.label : InkBotPalette.label3
         let starred = row.starred ?? false
         star.isHidden = row.starred == nil || !(starred || marked)
         star.configuration?.image = UIImage(systemName: starred ? "star.fill" : "star",
-                                            withConfiguration: UIImage.SymbolConfiguration(font: HQFont.preferred(.subheadline)))
+                                            withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.preferred(.subheadline)))
         // [Mac AAA 2026-11-16] On the accent mark a filled star takes the row's own colour, as its title does: the
         // accent star on the accent mark all but vanished.
-        star.tintColor = starred ? (marked ? HQPalette.label : ChatPalette.tint) : HQPalette.label2
+        star.tintColor = starred ? (marked ? InkBotPalette.label : ChatPalette.tint) : InkBotPalette.label2
         star.accessibilityLabel = String(localized: "Favorite \(row.title)")
         star.accessibilityTraits = starred ? [.button, .selected] : .button
         star.accessibilityIdentifier = row.starIdentifier
@@ -1290,21 +1290,21 @@ final class MacPickHeader: UITableViewHeaderFooterView, UIContextMenuInteraction
         if Theme.isDesktop {
             let attributes = DesktopLayout.labelAttributes()
             words = NSMutableAttributedString(string: DesktopLayout.labelText(title), attributes: attributes)
-            font = attributes[.font] as? UIFont ?? HQFont.preferred(.footnote)
+            font = attributes[.font] as? UIFont ?? InkBotFont.preferred(.footnote)
         } else {
             // [Mac AAA 2026-11-16] The Mac's section-heading size (`MacType.sectionHeader`), as the slash drawer's and
             // every list's headings: here they were a step smaller (footnote).
             font = MacType.sectionHeader
-            words = NSMutableAttributedString(string: title, attributes: [.font: font, .foregroundColor: lit ? HQPalette.label : HQPalette.label2])
+            words = NSMutableAttributedString(string: title, attributes: [.font: font, .foregroundColor: lit ? InkBotPalette.label : InkBotPalette.label2])
         }
         if let fold {
             // As the iPhone's heading: the count while folded, then the caret.
-            if fold.folded { words.append(NSAttributedString(string: "  \(fold.count)", attributes: [.font: font, .foregroundColor: lit ? HQPalette.label2 : HQPalette.label3])) }
+            if fold.folded { words.append(NSAttributedString(string: "  \(fold.count)", attributes: [.font: font, .foregroundColor: lit ? InkBotPalette.label2 : InkBotPalette.label3])) }
             let caret = UIImage(systemName: fold.folded ? "chevron.forward" : "chevron.down",
-                                withConfiguration: UIImage.SymbolConfiguration(font: HQFont.system(ofSize: font.pointSize * 0.7, weight: .semibold)))
+                                withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.system(ofSize: font.pointSize * 0.7, weight: .semibold)))
             if let caret {
                 words.append(NSAttributedString(string: "  "))
-                words.append(NSAttributedString(attachment: NSTextAttachment(image: caret.withTintColor(lit ? HQPalette.label : HQPalette.label3, renderingMode: .alwaysOriginal))))
+                words.append(NSAttributedString(attachment: NSTextAttachment(image: caret.withTintColor(lit ? InkBotPalette.label : InkBotPalette.label3, renderingMode: .alwaysOriginal))))
             }
         }
         label.attributedText = words

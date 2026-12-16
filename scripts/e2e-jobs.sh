@@ -48,7 +48,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q
-xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath $DD build-for-testing -quiet > build/last-e2e-jobs-build.log 2>&1 \
   || { grep -E "error:" build/last-e2e-jobs-build.log | head -30; echo "jobs e2e: build failed (build/last-e2e-jobs-build.log)"; exit 1; }
 
@@ -56,10 +56,10 @@ FAILED=0
 run_tests() {   # label credentials log only-testing…
   local label=$1 creds=$2 log=$3; shift 3
   TEST_RUNNER_HQN_UI_CREDENTIALS=$PWD/$creds TEST_RUNNER_HQN_SHOTS_DIR=$SHOTS TEST_RUNNER_HQN_JOBS_SHOT_SUFFIX=$SHOT_SUFFIX \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $DD test-without-building -quiet "$@" \
     > $log 2>&1 && STATUS=0 || STATUS=$?
-  RESULT=$(ls -td $DD/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td $DD/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" $log | tail -20
   echo "jobs e2e ($label): xcodebuild exit $STATUS"
   [[ $STATUS -eq 0 ]] || FAILED=1
@@ -75,9 +75,9 @@ if [[ "$HQN_JOBS_ONLY" != long && "$HQN_JOBS_ONLY" != dark ]]; then
   echo "jobs fixture on 127.0.0.1:$PORT (pid $FIXTURE_PID)"
   ONLY=()
   if [[ -n "$HQN_JOBS_ONLY" ]]; then
-    for t in ${(s:,:)HQN_JOBS_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/JobEditorTests/$t); done
+    for t in ${(s:,:)HQN_JOBS_ONLY}; do ONLY+=(-only-testing:InkBotUITests/JobEditorTests/$t); done
   else
-    ONLY=(-only-testing:HermesHQNativeUITests/JobEditorTests)
+    ONLY=(-only-testing:InkBotUITests/JobEditorTests)
   fi
   run_tests base $FIX/jobs.json build/last-e2e-jobs.log $ONLY
 fi
@@ -89,7 +89,7 @@ if [[ "$HQN_JOBS_SKIP_DARK" != "1" && ( -z "$HQN_JOBS_ONLY" || "$HQN_JOBS_ONLY" 
   fi
   xcrun simctl ui $SIM appearance dark
   SHOT_SUFFIX="-dark"
-  run_tests dark $FIX/jobs.json build/last-e2e-jobs-dark.log -only-testing:HermesHQNativeUITests/JobEditorTests/testJE00_Screens
+  run_tests dark $FIX/jobs.json build/last-e2e-jobs-dark.log -only-testing:InkBotUITests/JobEditorTests/testJE00_Screens
   SHOT_SUFFIX=""
   xcrun simctl ui $SIM appearance light
 fi
@@ -98,6 +98,6 @@ if [[ "$HQN_JOBS_SKIP_LONG" != "1" && ( -z "$HQN_JOBS_ONLY" || "$HQN_JOBS_ONLY" 
   start_fixture $LONG_PORT $FIX/jobs-long.json $FIX/jobs-long-files --jobs 1000
   PIDS+=($FIXTURE_PID)
   echo "long-list fixture on 127.0.0.1:$LONG_PORT (pid $FIXTURE_PID)"
-  run_tests long $FIX/jobs-long.json build/last-e2e-jobs-long.log -only-testing:HermesHQNativeUITests/JobEditorLongListTests
+  run_tests long $FIX/jobs-long.json build/last-e2e-jobs-long.log -only-testing:InkBotUITests/JobEditorLongListTests
 fi
 exit $FAILED

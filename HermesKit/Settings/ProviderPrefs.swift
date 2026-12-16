@@ -387,7 +387,7 @@ extension JobModelProvider {
     }
 
     #if DEBUG
-    /// `-HQDebugResetProviderPrefs YES` (UI tests): nothing renamed or hidden on any account.
+    /// `-InkBotDebugResetProviderPrefs YES` (UI tests): nothing renamed or hidden on any account.
     static func debugReset() {
         if let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appending(path: "provider-prefs", directoryHint: .isDirectory) {

@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private let calendar: Calendar = {
     var c = Calendar(identifier: .gregorian)
@@ -321,7 +321,7 @@ struct TasksWidgetLayoutTests {
 
 private func withTasksVault(_ body: () async throws -> Void) async rethrows {
     let saved = WidgetVault.testPrefix
-    WidgetVault.testPrefix = "ai.hermes.hq.widget-test-\(UUID().uuidString.prefix(8))."
+    WidgetVault.testPrefix = "com.inkbot.app.widget-test-\(UUID().uuidString.prefix(8))."
     defer {
         TasksWidgetStore.removeAll()
         WidgetVault.testPrefix = saved

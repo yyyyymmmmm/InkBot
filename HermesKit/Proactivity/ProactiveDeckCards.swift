@@ -1,4 +1,4 @@
-// [proactive-deck] Native swipeable "Tasks I could help with:" card deck for hermes-hq-proactive
+// [proactive-deck] Native swipeable "Tasks I could help with:" card deck for inkbot-proactive
 // (`proactive_task_deck`). The bot runs a quiet read-only check-in across its connected tools, writes one short
 // opening bubble, and calls `proactive_task_deck` with 1-4 pre-researched tasks.
 //
@@ -9,12 +9,12 @@
 //
 // Each card has Start (swipe right or tap) and Hide (swipe left or tap).
 // - Start sends an ordinary chat message naming the card:
-//       [Hermes HQ proactive pt-1a2b3c4d5e: start]
+//       [InkBot proactive pt-1a2b3c4d5e: start]
 //       Draft the agenda for Thursday's review
 //       [Plan: ...]
 //   The bubble in chat (and the queue pill when rapid-starting several cards) shows only the title; the plugin's
 //   `pre_llm_call` injects the full pre-researched plan and records the start.
-// - Hide dismisses silently (no chat bubble) and calls `POST /api/plugins/hermes-hq-proactive/tasks/<id>/hide`
+// - Hide dismisses silently (no chat bubble) and calls `POST /api/plugins/inkbot-proactive/tasks/<id>/hide`
 //   so the plugin learns at once and iPhone/Mac stay in step through `GET /tasks/states`.
 // [proactivity-080] Only the newest deck in a chat can be started: an older one settles ("Replaced by newer
 // suggestions"), and so does a card the plugin expired unanswered (`expired` in `/tasks/states`). This works with any
@@ -30,13 +30,13 @@ nonisolated enum ProactiveDeckCards {
     static let maxTasks = 4
     static var defaultIntro: String { String(localized: "Tasks I could help with:") }
 
-    static let pluginRoute = "/api/plugins/hermes-hq-proactive"
-    static let cardsPath = "/api/plugins/hermes-hq-proactive/cards"
-    static let statesPath = "/api/plugins/hermes-hq-proactive/tasks/states"
+    static let pluginRoute = "/api/plugins/inkbot-proactive"
+    static let cardsPath = "/api/plugins/inkbot-proactive/cards"
+    static let statesPath = "/api/plugins/inkbot-proactive/tasks/states"
     /// As many states as the plugin's `GET /tasks/states` returns (`limit=500`), and as many as the app keeps.
     static let statesLimit = 500
 
-    static let markLead = "[Hermes HQ proactive "
+    static let markLead = "[InkBot proactive "
     private static let planLead = "[Plan: "
 
     // The plugin's own bounds (deck.py `validate_tasks`), in Python characters (Unicode scalars).
@@ -56,20 +56,20 @@ nonisolated enum ProactiveDeckCards {
 
     // MARK: [proactivity-080] Hide feedback and Undo
 
-    // What the chat and the Favorites card say right after a Hide are ProactivityBeta.hiddenWords and .undoTitle (one
+    // What the chat and the Favorites card say right after a Hide are ProactivePlugin.hiddenWords and .undoTitle (one
     // name per thing, shared with Settings and Windows).
 
     /// How long Undo stays offered.
     static let undoSeconds: TimeInterval = 5
 
-    /// Whether a plugin of `version` can undo a Hide (`ProactivityBeta.undoHideVersion`, 0.8.0-beta.1: a pre-release
-    /// of 0.8.0 counts). Unknown or unreadable: no (Undo is left out rather than failing).
+    /// Whether a plugin of `version` can undo a Hide (`ProactivePlugin.undoHideVersion`, the 0.1.0 floor; a
+    /// retired-line version does not count). Unknown or unreadable: no (Undo is left out rather than failing).
     static func supportsUnhide(version: String?) -> Bool {
         guard let version, !version.isEmpty else { return false }
-        return AddOnChanges.versionAtLeast(version, ProactivityBeta.undoHideVersion)
+        return PushPolicy.versionAtLeast(version, ProactivePlugin.undoHideVersion)
     }
 
-    /// `/api/plugins/hermes-hq-proactive/tasks/<id>/<action>` (start, hide, unhide).
+    /// `/api/plugins/inkbot-proactive/tasks/<id>/<action>` (start, hide, unhide).
     static func taskPath(_ id: String, _ action: String) -> String {
         let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
         return "\(pluginRoute)/tasks/\(encoded)/\(action)"
@@ -364,7 +364,7 @@ nonisolated enum ProactiveDeckCards {
         return lines.joined(separator: "\n")
     }
 
-    /// Parse `(cardId, action)` from a user message beginning with `[Hermes HQ proactive <id>: start|hide]`.
+    /// Parse `(cardId, action)` from a user message beginning with `[InkBot proactive <id>: start|hide]`.
     static func action(in text: String) -> (id: String, kind: String)? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.hasPrefix(markLead) else { return nil }
@@ -402,7 +402,7 @@ nonisolated enum ProactiveDeckCards {
         return ids
     }
 
-    /// Parse `GET /api/plugins/hermes-hq-proactive/tasks/states` JSON payload.
+    /// Parse `GET /api/plugins/inkbot-proactive/tasks/states` JSON payload.
     static func parseStatesResponse(_ data: Data) -> [String: CardStatus] {
         parseStates(data)?.states ?? [:]
     }

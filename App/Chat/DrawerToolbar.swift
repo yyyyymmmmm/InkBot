@@ -27,9 +27,9 @@ extension DrawerChatFilter {
 
     var color: UIColor {
         switch self {
-        case .needsYou: HQPalette.orange
+        case .needsYou: InkBotPalette.orange
         case .working: SessionStrip.workingColor
-        default: HQPalette.tint
+        default: InkBotPalette.tint
         }
     }
 }
@@ -59,7 +59,7 @@ final class DrawerToolbar: UIView, UITextFieldDelegate {
                                           (more, "ellipsis", String(localized: "More chat options"), "more"),
                                           (cancel, "xmark", String(localized: "Cancel search"), "cancel-search")] {
             button.setImage(UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(textStyle: .body, scale: .medium)), for: .normal)
-            button.tintColor = HQPalette.label
+            button.tintColor = InkBotPalette.label
             button.accessibilityLabel = label
             button.accessibilityIdentifier = "bot-chats-drawer." + id
             button.widthAnchor.constraint(equalToConstant: 44).isActive = true
@@ -67,7 +67,7 @@ final class DrawerToolbar: UIView, UITextFieldDelegate {
         search.addAction(UIAction { [weak self] _ in self?.beginSearch() }, for: .primaryActionTriggered)
         cancel.addAction(UIAction { [weak self] _ in self?.endSearch() }, for: .primaryActionTriggered)
         more.showsMenuAsPrimaryAction = true
-        field.font = HQFont.preferred(.body)
+        field.font = InkBotFont.preferred(.body)
         field.adjustsFontForContentSizeCategory = true
         field.returnKeyType = .search
         field.autocorrectionType = .no
@@ -161,7 +161,7 @@ final class DrawerToolbar: UIView, UITextFieldDelegate {
             guard let button = view as? UIButton else { continue }
             let picked = selected == kind
             let count = counts[kind, default: 0]
-            let ink = count == 0 && !picked ? HQPalette.label2 : kind.color
+            let ink = count == 0 && !picked ? InkBotPalette.label2 : kind.color
             let number = count > 99 ? "99+" : String(count)
             var config = UIButton.Configuration.plain()
             config.title = compact ? number : "\(kind.title) \(number)"
@@ -169,7 +169,7 @@ final class DrawerToolbar: UIView, UITextFieldDelegate {
             config.imagePadding = 5
             config.contentInsets = .init(top: 0, leading: 3, bottom: 0, trailing: 3)
             config.titleLineBreakMode = .byClipping
-            config.baseForegroundColor = picked ? HQPalette.label : (count == 0 ? HQPalette.label2 : HQPalette.label)
+            config.baseForegroundColor = picked ? InkBotPalette.label : (count == 0 ? InkBotPalette.label2 : InkBotPalette.label)
             config.background.cornerRadius = 16
             config.background.backgroundInsets = .init(top: 6, leading: 0, bottom: 6, trailing: 0)
             config.background.backgroundColor = ink.withAlphaComponent(picked ? 0.23 : count > 0 ? 0.1 : 0.065)
@@ -177,7 +177,7 @@ final class DrawerToolbar: UIView, UITextFieldDelegate {
             config.background.strokeWidth = picked ? 1 : 0
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
                 var result = attributes
-                result.font = HQFont.preferred(.footnote).pagesWeight(picked || count > 0 ? .semibold : .regular)
+                result.font = InkBotFont.preferred(.footnote).pagesWeight(picked || count > 0 ? .semibold : .regular)
                 return result
             }
             button.configuration = config

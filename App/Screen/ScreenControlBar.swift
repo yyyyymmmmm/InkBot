@@ -99,7 +99,7 @@ final class ScreenControlBar: UIView {
             column.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -dp(8)),
         ])
 
-        caption.font = HQFont.preferred(.subheadline)
+        caption.font = InkBotFont.preferred(.subheadline)
         caption.adjustsFontForContentSizeCategory = true
         caption.numberOfLines = 0
         caption.accessibilityIdentifier = "screen.caption"
@@ -190,11 +190,11 @@ final class ScreenControlBar: UIView {
     }
 
     private func action(_ title: String, _ id: String, prominent: Bool, _ run: @escaping () -> Void) -> UIButton {
-        var config = prominent ? UIButton.Configuration.hqProminentGlass() : UIButton.Configuration.hqGlass()
+        var config = prominent ? UIButton.Configuration.inkBotProminentGlass() : UIButton.Configuration.inkBotGlass()
         config.title = title
         config.titleLineBreakMode = .byWordWrapping
         config.imagePadding = 6
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.accessibilityIdentifier = id
         button.titleLabel?.adjustsFontForContentSizeCategory = true
         button.addAction(UIAction { _ in run() }, for: .primaryActionTriggered)
@@ -216,10 +216,10 @@ final class ScreenControlBar: UIView {
     }
 
     private func key(_ face: String, spoken: String, id: String, _ run: @escaping () -> Void) -> UIButton {
-        var config = UIButton.Configuration.hqGlass()
+        var config = UIButton.Configuration.inkBotGlass()
         config.title = face
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(6), leading: dp(10), bottom: dp(6), trailing: dp(10))
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.accessibilityLabel = spoken
         button.accessibilityIdentifier = id
         button.showsLargeContentViewer = true
@@ -232,10 +232,10 @@ final class ScreenControlBar: UIView {
     }
 
     private func icon(_ symbol: String, _ label: String, _ id: String, _ run: @escaping () -> Void) -> UIButton {
-        var config = UIButton.Configuration.hqGlass()
+        var config = UIButton.Configuration.inkBotGlass()
         config.image = UIImage(systemName: symbol)
         config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .body)
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.accessibilityLabel = label
         button.accessibilityIdentifier = id
         button.showsLargeContentViewer = true
@@ -400,7 +400,7 @@ final class ScreenNotesView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = HQPalette.plainPage
+        backgroundColor = InkBotPalette.plainPage
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.alwaysBounceVertical = false
         addSubview(scroll)
@@ -434,7 +434,7 @@ final class ScreenNotesView: UIView {
     private func row(_ text: String, color: UIColor, symbol: String?, id: String, trailing: UIView? = nil) -> UIView {
         let label = UILabel()
         label.text = text
-        label.font = HQFont.preferred(.footnote)
+        label.font = InkBotFont.preferred(.footnote)
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         label.textColor = color
@@ -467,7 +467,7 @@ final class ScreenNotesView: UIView {
             var config = UIButton.Configuration.plain()
             config.title = String(localized: "Dismiss")
             config.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(8), bottom: dp(4), trailing: 0)
-            let dismiss = UIButton(configuration: config).hqPad()
+            let dismiss = UIButton(configuration: config).inkBotPad()
             dismiss.accessibilityIdentifier = "screen.error.dismiss"
             // [a11y] A full 44 pt to tap, as the Enable row below it.
             dismiss.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true
@@ -475,10 +475,10 @@ final class ScreenNotesView: UIView {
             dismiss.setContentCompressionResistancePriority(.required, for: .horizontal)
             dismiss.addAction(UIAction { [weak self] _ in self?.onDismissError?() }, for: .primaryActionTriggered)
             stack.addArrangedSubview(row(error, color: .systemRed, symbol: nil, id: "screen.error", trailing: dismiss))
-            if announce { HQAnnounce.say(error) }
+            if announce { InkBotAnnounce.say(error) }
         }
         for line in model.lines {
-            stack.addArrangedSubview(row(line.text, color: HQPalette.label2, symbol: line.warning ? "exclamationmark.triangle.fill" : nil, id: line.id))
+            stack.addArrangedSubview(row(line.text, color: InkBotPalette.label2, symbol: line.warning ? "exclamationmark.triangle.fill" : nil, id: line.id))
         }
         isHidden = stack.arrangedSubviews.isEmpty
     }

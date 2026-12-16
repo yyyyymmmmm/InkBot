@@ -7,7 +7,7 @@ using Proof = Hermes.Core.Shell.SettledQuestionsWalkProof;
 
 namespace Hermes.Core.Tests;
 
-/// [WIN-QUESTIONS-SETTLED-WALK] The checks behind the questions-settled walk (HermesHQ.Windows
+/// [WIN-QUESTIONS-SETTLED-WALK] The checks behind the questions-settled walk (InkBot.Windows
 /// Services/ProofWalks.SettledQuestions.cs) and its wiring: the words it sends make questions-gateway.py ask the questions
 /// it expects; the app registers it and takes every picture. All data synthetic. Source reads are CRLF-normalised (the
 /// Windows runner checks the tree out with CRLF). SettledQuestionsWalkStandInTests runs the same steps against the stand-in.
@@ -145,7 +145,7 @@ public class SettledQuestionsWalkProofTests
     private static string WindowsDir()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln")))
                 return Path.Combine(dir.FullName, "windows");
         throw new InvalidOperationException("repo root not found");
     }
@@ -184,8 +184,8 @@ public class SettledQuestionsWalkProofTests
     [Fact]
     public void TheAppRegistersTheWalkAndTakesEveryPicture()
     {
-        Assert.Contains("        RegisterSettledQuestionsWalks();", Read("src", "HermesHQ.Windows", "Services", "ProofWalks.cs"));
-        var walk = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.SettledQuestions.cs");
+        Assert.Contains("        RegisterSettledQuestionsWalks();", Read("src", "InkBot.Windows", "Services", "ProofWalks.cs"));
+        var walk = Read("src", "InkBot.Windows", "Services", "ProofWalks.SettledQuestions.cs");
         // Literal names: WalkProofTests reads windows.yml's walks against the source as written.
         Assert.Contains("Automation.NamedWalks[\"questions-settled\"] = SettledQuestionsAsync;", walk);
         Assert.Equal("questions-settled", Proof.Walk);

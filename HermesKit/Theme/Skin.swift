@@ -45,10 +45,6 @@ nonisolated struct Skin: Sendable, Hashable, Identifiable {
 
     /// Sentinel family name requesting the system monospace typeface (`SF Mono`) instead of a named font family.
     static let monospacedFamily = "SF Mono"
-    /// [portal] The redesigned desktop app's UI face, bundled as MonaSans.ttf (`--portal-font-body`,
-    /// app/redesign/tokens/type.css:27). No skin names it: Portal draws in it (`ThemeState.effectiveSansFamily`).
-    static let portalSansFamily = "Mona Sans"
-
     /// Whether this skin uses the system monospace typeface (`SF Mono`) for UI text in both looks.
     var usesMonospacedUI: Bool { sansFamily == Self.monospacedFamily }
 
@@ -60,9 +56,6 @@ nonisolated struct Skin: Sendable, Hashable, Identifiable {
     func seeds(dark wantsDark: Bool) -> SkinSeeds { wantsDark ? (dark ?? light) : light }
 
     func description(in state: ThemeState) -> String { description }
-    static let portalLookLine = String(localized: "The Hermes desktop app’s look: navy, soft white, electric blue")
-    static let portalTwinLine = String(localized: "The same as Nous in the Hermes Look. A navy theme of its own in the Native Look")
-
     /// Underline links if the accent is close to the foreground.
     var accentReadsAsText: Bool {
         [light, dark].compactMap { $0 }.contains { $0.brand.labDistance(to: $0.foreground) < 15 }
@@ -75,7 +68,6 @@ nonisolated enum SkinCatalog {
     static let openClawDefaultID = defaultID
     static let desktopDefaultID = defaultID
     static let oldDefaultID = "nous"
-    static let portalID = "portal"
 
     static func usesNativeBase(_ id: String) -> Bool { id == iosID }
 
@@ -96,6 +88,7 @@ nonisolated enum SkinCatalog {
         case "linenBlue", "terracotta", "wheat", "amberPaper", "burgundy", "ebony", "ember", "lobster": return "claude"
         case "mauve", "rose-pine": return "notion"
         case "midnightIndigo", "midnight", "night-owl", "portal": return "github"
+        case "nous", "nous-alt", "inkbot": return defaultID
         case "silver", "slate", "solarized", "cyberpunk": return "vscode"
         case "messageBlue", "lagoon", "plumInk", "catppuccin", "factory-dark": return "deepseek"
         case "graphite", "mono", "vercel": return "codex"

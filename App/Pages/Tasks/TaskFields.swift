@@ -1,7 +1,7 @@
 // [tasks-first] Step 3 (owner 2026-11-12: "complex enough to handle any task or use case"; mockup 3-task-your-own): what
 // a task manager's task has, each one line on the task's page and only once it is set: an alert before it's due, a
 // start day, a priority (the circle's colour), tags, and your own files, photos and links beside what a bot made. What
-// isn't set waits as quiet words under the who row. All of it needs hermes-hq-push 0.9.53 (`TasksStore.fieldsSupported`,
+// isn't set waits as quiet words under the who row. All of it needs inkbot-bridge 0.1.0 (`TasksStore.fieldsSupported`,
 // `filesSupported`); on an older add-on none of it shows.
 
 import PhotosUI
@@ -19,9 +19,9 @@ enum TodoPriorityLook {
 
     static func color(_ priority: Int) -> Color? {
         switch priority {
-        case 1: return Color.hqRed
+        case 1: return Color.inkBotRed
         case 2: return Color(uiColor: amber)
-        case 3: return Color.hqTint
+        case 3: return Color.inkBotTint
         default: return nil
         }
     }
@@ -91,9 +91,9 @@ extension TodoSheetModel {
     func chooseFile() {
         guard let controller, !attaching else { return }
         #if DEBUG
-        // UI tests (`-HQPagesSeedFile brief.pdf`): the Files picker runs in another process, so Choose File hands over
+        // UI tests (`-InkBotPagesSeedFile brief.pdf`): the Files picker runs in another process, so Choose File hands over
         // a file made here instead (as Kanban's).
-        if let name = UserDefaults.standard.string(forKey: "HQPagesSeedFile"), !name.isEmpty {
+        if let name = UserDefaults.standard.string(forKey: "InkBotPagesSeedFile"), !name.isEmpty {
             let url = FileManager.default.temporaryDirectory.appending(path: "seed-" + UUID().uuidString)
             try? Data("A seeded file for the task.\n".utf8).write(to: url)
             attach(copy: url, name: name)
@@ -121,7 +121,7 @@ extension TodoSheetModel {
             guard let data else { PagesHaptics.error(); self.show(String(localized: "Couldn’t read that file.")); return }
             if await self.store.attachFile(self.taskID, name: name, data: data) {
                 PagesHaptics.success()
-                HQAnnounce.say(String(localized: "Added \(name)"))
+                InkBotAnnounce.say(String(localized: "Added \(name)"))
             } else {
                 PagesHaptics.error()
             }

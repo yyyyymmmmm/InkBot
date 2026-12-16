@@ -9,7 +9,7 @@ extension PagesTests {
     @MainActor private func settleViews() { RunLoop.current.run(until: Date().addingTimeInterval(1.0)) }
 
     @MainActor func testTasks_Views() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         // Flow 1: Tasks opens on the Grouped Overview (Smart Views 2×2 grid, My Lists, Agents).
         let today = app.buttons["tasks.view.today"].firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 20), "Tasks opens on Grouped Overview")
@@ -102,7 +102,7 @@ extension PagesTests {
 extension PagesTests {
     /// The bots are the bar's Filter inside a view: one bot's tasks, your own under Me, every one under All Bots.
     @MainActor func testTasks_FilterByBot() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         tapView("today")
         let dentist = app.cells["task-row-Call the dentist"].firstMatch
         XCTAssertTrue(dentist.waitForExistence(timeout: 20), "Hermes' task is listed")

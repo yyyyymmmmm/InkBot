@@ -82,14 +82,14 @@ public class A11yAuditTests
     private static string WindowsDir()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return dir;
     }
 
     [Fact]
     public void ChatComposerHasAnExplicitNameIndependentOfItsPlaceholder()
     {
-        var page = XDocument.Load(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "Pages", "ChatPage.xaml"));
+        var page = XDocument.Load(Path.Combine(WindowsDir(), "src", "InkBot.Windows", "Pages", "ChatPage.xaml"));
         var editor = Assert.Single(page.Descendants(), e => (string?)e.Attribute("AutomationProperties.AutomationId") == "chat.composer");
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
         Assert.Equal(page.Root!.GetDefaultNamespace() + "TextBox", editor.Name);
@@ -150,7 +150,7 @@ public class A11yAuditTests
     [Fact]
     public void EveryIconOnlyButtonInTheAppHasAName()
     {
-        var app = Path.Combine(WindowsDir(), "src", "HermesHQ.Windows");
+        var app = Path.Combine(WindowsDir(), "src", "InkBot.Windows");
         var unnamed = UnnamedXamlIconButtons(app).Concat(UnnamedCsIconButtons(app)).ToList();
         Assert.True(unnamed.Count == 0, "icon-only buttons with no AutomationProperties.Name:\n" + string.Join("\n", unnamed));
     }
@@ -186,9 +186,9 @@ public class A11yAuditTests
         Assert.Contains("\"a11y-audit-settings\"", line);
         var port = Regex.Match(line, "\"--port\",\"(\\d+)\"").Groups[1].Value;
         Assert.Single(yml.Split('\n'), l => l.Contains($"\"--port\",\"{port}\"", StringComparison.Ordinal));
-        var walk = File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "Services", "ProofWalks.A11yAudit.cs"));
+        var walk = File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "Services", "ProofWalks.A11yAudit.cs"));
         Assert.Contains("Automation.NamedWalks[\"a11y-audit\"]", walk);
-        var registry = File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", "Services", "ProofWalks.cs"));
+        var registry = File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", "Services", "ProofWalks.cs"));
         Assert.Contains("RegisterA11yAuditWalks();", registry);
     }
 }

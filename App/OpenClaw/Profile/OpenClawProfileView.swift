@@ -5,7 +5,7 @@
 // `users.*ChannelIdentity`).
 //
 // [openclaw-look] The page follows the web Profile page: the avatar card, Your access, Identity, Connected accounts,
-// GitHub connections, Personal instructions and the Usage statistics link, then HQ's own Session artifacts and the
+// GitHub connections, Personal instructions and the Usage statistics link, then InkBot's own Session artifacts and the
 // row that opens the admin sheet for users.
 
 import Observation
@@ -1014,8 +1014,8 @@ struct OpenClawProfileActivityView: View {
             VStack(spacing: dp(8)) {
                 ProfileAvatar(image: model.avatarImage, name: shownName, side: 64, ring: true)
                 Text(shownName)
-                    .font(Font.hq(.title3, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.title3, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .multilineTextAlignment(.center)
                 roleBadge
             }
@@ -1030,14 +1030,14 @@ struct OpenClawProfileActivityView: View {
         let role = model.effectiveRole.isEmpty ? "OpenClaw" : model.effectiveRole
         if OCLook.on {
             Text(role.uppercased())
-                .font(Font.hq(.caption2, weight: .semibold))
+                .font(Font.inkBot(.caption2, weight: .semibold))
                 .tracking(0.9)
                 .lineLimit(1)
                 .foregroundStyle(OCColor.accentText)
                 .padding(.horizontal, dp(8))
                 .padding(.vertical, dp(4))
                 .background(OCColor.accentText.opacity(0.08), in: Capsule())
-                .overlay { Capsule().strokeBorder(OCColor.accentText.opacity(0.32), lineWidth: HQShape.hairline) }
+                .overlay { Capsule().strokeBorder(OCColor.accentText.opacity(0.32), lineWidth: InkBotShape.hairline) }
                 .accessibilityLabel(role)
         } else {
             OCChip(role, tone: .accent)
@@ -1403,8 +1403,8 @@ struct OpenClawProfileActivityView: View {
         }
         TextEditor(text: $model.personalFileText)
             .disabled(model.loadingPersonalFile)
-            .font(Font.hq(.footnote))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.footnote))
+            .foregroundStyle(Color.inkBotLabel)
             .scrollContentBackground(.hidden)
             .padding(.horizontal, dp(8))
             .padding(.vertical, dp(4))
@@ -1525,7 +1525,7 @@ struct OpenClawProfileActivityView: View {
         Button { Task { await model.downloadArtifact(artifact) } } label: {
             OCRow(artifact.title, subtitle: artifactFacts(artifact), trailing: {
                 Label("Download", systemImage: "arrow.down.to.line")
-                    .font(Font.hq(.subheadline, weight: .semibold))
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
                     .foregroundStyle(OCColor.accentText)
                     .labelStyle(.titleAndIcon)
             })
@@ -1613,7 +1613,7 @@ private struct ProfileSystemGitHubSheet: View {
 
     private var scopePicker: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
-            Text("Configure for").font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+            Text("Configure for").font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
             ViewThatFits(in: .horizontal) {
                 OCSeg(String(localized: "Configure for"), options: scopeOptions, selection: $model.toolsGitHubScope)
                 Menu {
@@ -1685,7 +1685,7 @@ private struct ProfileSystemGitHubSheet: View {
     }
 }
 
-/// The GitHub code step: the code, Copy, Open GitHub, and Cancel while HQ waits.
+/// The GitHub code step: the code, Copy, Open GitHub, and Cancel while InkBot waits.
 private struct ProfileDeviceCodeCard: View {
     @Bindable var model: OpenClawProfileActivityModel
     var flow: OpenClawProfileActivityModel.DeviceAuthFlow
@@ -1718,8 +1718,8 @@ private struct ProfileDeviceCodeCard: View {
 
     private var code: some View {
         Text(flow.userCode)
-            .font(Font.hqSystem(.title3, design: .monospaced).weight(.bold))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBotSystem(.title3, design: .monospaced).weight(.bold))
+            .foregroundStyle(Color.inkBotLabel)
             .textSelection(.enabled)
             .accessibilityLabel("Code \(flow.userCode)")
     }
@@ -1793,7 +1793,7 @@ private struct OpenClawAdminUsersSheet: View {
             } trailing: {
                 if picked {
                     Image(systemName: "checkmark")
-                        .font(Font.hq(.subheadline, weight: .semibold))
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
                         .foregroundStyle(OCColor.accentText)
                         .accessibilityHidden(true)
                 }
@@ -1895,14 +1895,14 @@ private struct OpenClawAdminUsersSheet: View {
                     HStack(spacing: dp(8)) {
                         Text("\(link.channelId) / \(link.accountId) / \(link.senderId)")
                             .font(OCLook.mono)
-                            .foregroundStyle(Color.hqLabel)
+                            .foregroundStyle(Color.inkBotLabel)
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Button {
                             Task { await model.unlinkChannelIdentity(profileId: selected.id, row: link) }
                         } label: {
-                            Image(systemName: "trash").foregroundStyle(Color.hqRed)
+                            Image(systemName: "trash").foregroundStyle(Color.inkBotRed)
                         }
                         .ocButton(.ghost, iconOnly: true)
                         .accessibilityLabel("Remove \(link.channelId) identity")
@@ -1964,8 +1964,8 @@ private struct ProfileAvatar: View {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 Text(String(Self.initials(name).prefix(1)))
-                    .font(Font.hq(side > 48 ? .title2 : .footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(side > 48 ? .title2 : .footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(OCColor.accent.opacity(0.12))
             }
@@ -1983,8 +1983,8 @@ private struct ProfileBadge: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hqSystem(.caption2, design: .monospaced).weight(.semibold))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBotSystem(.caption2, design: .monospaced).weight(.semibold))
+            .foregroundStyle(Color.inkBotLabel2)
             .frame(width: dp(30), height: dp(30))
             .ocCardBack(.small, fill: OCColor.inset)
             .accessibilityHidden(true)
@@ -1999,7 +1999,7 @@ private struct ProfileStatus: View {
     var body: some View {
         HStack(spacing: dp(6)) {
             OCDot(tone)
-            Text(text).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+            Text(text).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
         }
         .accessibilityElement(children: .combine)
     }
@@ -2012,7 +2012,7 @@ private struct ProfileCardLine: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.footnote))
+            .font(Font.inkBot(.footnote))
             .foregroundStyle(tone.color)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -2025,8 +2025,8 @@ private struct ProfileRedLine: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqRed)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotRed)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -2038,15 +2038,15 @@ private struct ProfileFoldHead: View {
 
     var body: some View {
         Button {
-            if HQMotion.reduced { isOpen.toggle() } else { withAnimation(.easeOut(duration: HQMotion.fade)) { isOpen.toggle() } }
+            if InkBotMotion.reduced { isOpen.toggle() } else { withAnimation(.easeOut(duration: InkBotMotion.fade)) { isOpen.toggle() } }
         } label: {
             HStack(spacing: dp(8)) {
                 Image(systemName: "chevron.right")
-                    .font(Font.hq(.caption, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel3)
+                    .font(Font.inkBot(.caption, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel3)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .accessibilityHidden(true)
-                Text(title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                Text(title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: 0)
             }
             .profileRowRoom()
@@ -2068,9 +2068,9 @@ private struct OCProfilePageRow<Control: View>: View {
         if stacked {
             VStack(alignment: .leading, spacing: dp(8)) {
                 VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(title).font(OCLook.rowTitle).foregroundStyle(Color.hqLabel)
+                    Text(title).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel)
                     if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.hqLabel2)
+                        Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

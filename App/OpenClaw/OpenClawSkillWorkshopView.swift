@@ -644,15 +644,15 @@ private struct OCWorkshopDiff: View {
     var text: String
 
     private func ink(_ line: String) -> Color {
-        if line.hasPrefix("@@") { return Color.hqLabel2 }
-        if line.hasPrefix("+") { return Color.hqGreen }
-        if line.hasPrefix("-") { return Color.hqRed }
-        return Color.hqLabel
+        if line.hasPrefix("@@") { return Color.inkBotLabel2 }
+        if line.hasPrefix("+") { return Color.inkBotGreen }
+        if line.hasPrefix("-") { return Color.inkBotRed }
+        return Color.inkBotLabel
     }
 
     private func back(_ line: String) -> Color {
-        if line.hasPrefix("+") { return Color.hqGreen.opacity(0.12) }
-        if line.hasPrefix("-") { return Color.hqRed.opacity(0.12) }
+        if line.hasPrefix("+") { return Color.inkBotGreen.opacity(0.12) }
+        if line.hasPrefix("-") { return Color.inkBotRed.opacity(0.12) }
         return Color.clear
     }
 
@@ -661,7 +661,7 @@ private struct OCWorkshopDiff: View {
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 Text(line.isEmpty ? " " : line)
-                    .font(Font.hqSystem(.caption, design: .monospaced))
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
                     .foregroundStyle(ink(line))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, dp(12))
@@ -683,8 +683,8 @@ private struct OCWorkshopLearningCard: View {
     var body: some View {
         OCCard {
             Text("Turn on self-learning")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
             OCHint(String(localized: "OpenClaw learns from completed work and improves reusable skills in the background. Reviews use your configured model."))
             OCFlowLayout(spacing: dp(8)) {
                 Button("Enable self-learning") { Task { await model.setSelfLearning(true) } }
@@ -830,7 +830,7 @@ struct OpenClawSkillWorkshopView: View {
             let options = tabs.map { (title: "\(String(localized: LocalizedStringResource(stringLiteral: $0.rawValue))) \(tabCount($0).formatted())", value: $0) }
             let segments = Group {
                 if fitted {
-                    HQSegmentedPicker(String(localized: "Workshop section"), options: options, selection: $model.selectedTab, keepsLabelsWhole: true)
+                    InkBotSegmentedPicker(String(localized: "Workshop section"), options: options, selection: $model.selectedTab, keepsLabelsWhole: true)
                         .fixedSize()
                         // UIKit's segments take their titles once: new counts make the control again.
                         .id(options.map(\.title).joined(separator: "|"))
@@ -841,7 +841,7 @@ struct OpenClawSkillWorkshopView: View {
             .accessibilityIdentifier("openclaw.skill-workshop.tabs")
             #if DEBUG
             segments.task {
-                // `-HQDebugOpenClawTab <title>` picks a tab here too, as it does on `OCTabs`.
+                // `-InkBotDebugOpenClawTab <title>` picks a tab here too, as it does on `OCTabs`.
                 if let tab = OpenClawPageDebugHook.wantedTab(among: tabs, bar: "openclaw.skill-workshop.tabs", title: { String(localized: LocalizedStringResource(stringLiteral: $0.rawValue)) }) {
                     model.selectedTab = tab
                 }
@@ -866,8 +866,8 @@ struct OpenClawSkillWorkshopView: View {
             .disabled(model.busy || !model.isAdmin)
             .accessibilityIdentifier("openclaw.skill-workshop.self-learning")
             Text("Self-learning")
-                .font(Font.hq(compact ? .footnote : .subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(compact ? .footnote : .subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(1)
                 .accessibilityHidden(true)
         }
@@ -1002,7 +1002,7 @@ private struct OCWorkshopSkillsPanel: View {
                         .padding(dp(16))
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         .overlay(alignment: .leading) {
-                            Rectangle().fill(OCColor.divider).frame(width: HQShape.hairline)
+                            Rectangle().fill(OCColor.divider).frame(width: InkBotShape.hairline)
                         }
                 }
             } else {
@@ -1045,12 +1045,12 @@ private struct OCWorkshopSkillsPanel: View {
                             VStack(alignment: .leading, spacing: dp(4)) {
                                 Text(skill.name)
                                     .font(OCLook.mono)
-                                    .foregroundStyle(Color.hqLabel)
+                                    .foregroundStyle(Color.inkBotLabel)
                                     .lineLimit(1)
                                 if !skill.description.isEmpty {
                                     Text(skill.description)
-                                        .font(Font.hq(.caption))
-                                        .foregroundStyle(Color.hqLabel2)
+                                        .font(Font.inkBot(.caption))
+                                        .foregroundStyle(Color.inkBotLabel2)
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
                                 }
@@ -1058,8 +1058,8 @@ private struct OCWorkshopSkillsPanel: View {
                             Spacer(minLength: 0)
                             if !wide {
                                 Image(systemName: "chevron.right")
-                                    .font(Font.hq(.footnote, weight: .semibold))
-                                    .foregroundStyle(Color.hqLabel3)
+                                    .font(Font.inkBot(.footnote, weight: .semibold))
+                                    .foregroundStyle(Color.inkBotLabel3)
                                     .accessibilityHidden(true)
                             }
                         }
@@ -1090,8 +1090,8 @@ private struct OCWorkshopSkillDetail: View {
         VStack(alignment: .leading, spacing: dp(12)) {
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(model.inspectedSkillTitle)
-                    .font(Font.hqSystem(.body, design: .monospaced).weight(.semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBotSystem(.body, design: .monospaced).weight(.semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 if !model.inspectedSkillDescription.isEmpty { OCHint(model.inspectedSkillDescription) }
             }
             OCFlowLayout(spacing: dp(8)) {
@@ -1273,7 +1273,7 @@ private struct OCWorkshopSuggestionsPanel: View {
                         .padding(dp(16))
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         .overlay(alignment: .leading) {
-                            Rectangle().fill(OCColor.divider).frame(width: HQShape.hairline)
+                            Rectangle().fill(OCColor.divider).frame(width: InkBotShape.hairline)
                         }
                 }
             } else {
@@ -1344,7 +1344,7 @@ private struct OCWorkshopSuggestionsPanel: View {
                 }
                 .disabled(index == 0 || model.busy)
                 Spacer(minLength: 0)
-                Text("\(index + 1) of \(shown.count)").monospacedDigit().foregroundStyle(Color.hqLabel2)
+                Text("\(index + 1) of \(shown.count)").monospacedDigit().foregroundStyle(Color.inkBotLabel2)
                 Spacer(minLength: 0)
                 Button { if let next = model.neighbour(1) { open(next) } } label: {
                     HStack(spacing: dp(4)) {
@@ -1354,8 +1354,8 @@ private struct OCWorkshopSuggestionsPanel: View {
                 }
                 .disabled(index >= shown.count - 1 || model.busy)
             }
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotLabel)
             .buttonStyle(.plain)
             .padding(.horizontal, dp(14))
             .padding(.vertical, dp(10))
@@ -1393,24 +1393,24 @@ private struct OCWorkshopSuggestionRow: View {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Text(proposal.skillName)
                     .font(OCLook.mono)
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 OCChip(proposal.status.capitalized, tone: OCWorkshopWords.tone(status: proposal.status))
             }
             if !line.isEmpty, line != proposal.skillName {
                 Text(line)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
             Text([proposal.kind, "scan \(proposal.scanState)", OCWorkshopWords.day(proposal.updatedAt)].joined(separator: " · "))
-                .font(Font.hq(.caption2))
-                .foregroundStyle(Color.hqLabel3)
+                .font(Font.inkBot(.caption2))
+                .foregroundStyle(Color.inkBotLabel3)
                 .lineLimit(1)
             if let degraded = proposal.degradedState {
-                Text("Draft missing: \(degraded)").font(Font.hq(.caption2)).foregroundStyle(Color.hqRed).lineLimit(1)
+                Text("Draft missing: \(degraded)").font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotRed).lineLimit(1)
             }
         }
     }
@@ -1456,8 +1456,8 @@ private struct OCWorkshopSuggestionActions: View {
             } label: { Label("Quarantine", systemImage: "shield.slash") }
         } label: {
             Image(systemName: "ellipsis")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .frame(width: dp(DeviceWord.isMac ? 28 : 36), height: dp(DeviceWord.isMac ? 28 : 36))
                 .ocCardBack(.control, fill: OCColor.inset)
         }
@@ -1508,8 +1508,8 @@ private struct OCWorkshopSuggestionDetail: View {
         VStack(alignment: .leading, spacing: dp(10)) {
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(proposal.skillName)
-                    .font(Font.hqSystem(.body, design: .monospaced).weight(.semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBotSystem(.body, design: .monospaced).weight(.semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 OCHint(proposal.description.isEmpty ? proposal.title : proposal.description)
             }
             if wide, canMutate {
@@ -1556,8 +1556,8 @@ private struct OCWorkshopSuggestionDetail: View {
                 OCCard(spacing: 6) {
                     ForEach(scan.findings, id: \.self) { finding in
                         Text(finding)
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(scan.critical > 0 ? Color.hqRed : Color.hqOrange)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(scan.critical > 0 ? Color.inkBotRed : Color.inkBotOrange)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -1570,21 +1570,21 @@ private struct OCWorkshopSuggestionDetail: View {
             OCCard(spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                     Text("Evaluation")
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     OCChip((outcome.decision ?? outcome.status).capitalized, tone: OCWorkshopWords.tone(decision: outcome.decision))
                     Spacer(minLength: 0)
                     Text("\(outcome.pluginId) · \(outcome.evaluatorId)")
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                 }
                 if let summary = outcome.summary {
-                    Text(summary).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                    Text(summary).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                 }
                 if let reason = outcome.decisionReason { OCHint(reason) }
                 if let error = outcome.error {
-                    Text(error).font(Font.hq(.caption)).foregroundStyle(Color.hqRed).fixedSize(horizontal: false, vertical: true)
+                    Text(error).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotRed).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -1640,7 +1640,7 @@ private struct OCWorkshopSuggestionDetail: View {
             OCHint(String(localized: "No support files."))
         } else {
             ForEach(detail.supportFiles) { file in
-                Text(file.path).font(OCLook.mono).foregroundStyle(Color.hqLabel2).lineLimit(1).truncationMode(.middle)
+                Text(file.path).font(OCLook.mono).foregroundStyle(Color.inkBotLabel2).lineLimit(1).truncationMode(.middle)
                 OCCode(file.content)
             }
         }

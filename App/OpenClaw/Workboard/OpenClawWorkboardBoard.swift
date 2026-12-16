@@ -67,7 +67,7 @@ struct WorkboardTemplate: Identifiable, Hashable {
 
 // MARK: - Small pieces
 
-/// An agent's face (the bot's own when HQ knows it, its initial otherwise).
+/// An agent's face (the bot's own when InkBot knows it, its initial otherwise).
 struct WorkboardAgentFace: View {
     var agentId: String
     var bots: [Bot]
@@ -79,8 +79,8 @@ struct WorkboardAgentFace: View {
                 .accessibilityHidden(true)
         } else {
             Text(String(agentId.prefix(1)).uppercased())
-                .font(Font.hq(.caption2, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .frame(width: dp(size), height: dp(size))
                 .background(OCColor.inset, in: Circle())
                 .accessibilityHidden(true)
@@ -101,8 +101,8 @@ struct WorkboardBadge: View {
             if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
             Text(text).lineLimit(1)
         }
-        .font(Font.hq(.caption2))
-        .foregroundStyle(tone == .neutral || dot ? Color.hqLabel2 : tone.color)
+        .font(Font.inkBot(.caption2))
+        .foregroundStyle(tone == .neutral || dot ? Color.inkBotLabel2 : tone.color)
     }
 }
 
@@ -112,8 +112,8 @@ struct WorkboardTag: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.caption2))
-            .foregroundStyle(Color.hqLabel2)
+            .font(Font.inkBot(.caption2))
+            .foregroundStyle(Color.inkBotLabel2)
             .lineLimit(1)
             .padding(.horizontal, dp(6))
             .padding(.vertical, dp(2))
@@ -130,9 +130,9 @@ struct WorkboardPriority: View {
         let look = OCLook.on
         let word = OpenClawWorkboardModel.sentenceCase(priority)
         Text(look ? word.uppercased() : word)
-            .font(Font.hq(.caption2, weight: urgent ? .semibold : .regular))
+            .font(Font.inkBot(.caption2, weight: urgent ? .semibold : .regular))
             .tracking(look ? 0.8 : 0)
-            .foregroundStyle(urgent ? Color.hqOrange : Color.hqLabel2)
+            .foregroundStyle(urgent ? Color.inkBotOrange : Color.inkBotLabel2)
             .lineLimit(1)
             .accessibilityLabel("\(word) priority")
     }
@@ -175,19 +175,19 @@ struct WorkboardColumn<Content: View>: View {
         VStack(alignment: .leading, spacing: dp(8)) {
             HStack(spacing: dp(6)) {
                 Text(title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                 Text(count.formatted())
-                    .font(Font.hq(.caption))
+                    .font(Font.inkBot(.caption))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                 Spacer(minLength: 0)
                 if let onAdd {
                     Button(action: onAdd) {
                         Image(systemName: "plus")
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(OCLook.on ? Color.hqLabel2 : OCColor.accentText)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(OCLook.on ? Color.inkBotLabel2 : OCColor.accentText)
                             .frame(minWidth: dp(24), minHeight: dp(24))
                             .contentShape(Rectangle())
                     }
@@ -218,8 +218,8 @@ struct WorkboardDropMark: View {
 
     var body: some View {
         Text(text)
-            .font(Font.hq(.caption))
-            .foregroundStyle(Color.hqLabel3)
+            .font(Font.inkBot(.caption))
+            .foregroundStyle(Color.inkBotLabel3)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, dp(8))
@@ -241,12 +241,12 @@ struct WorkboardCollapsedColumn: View {
     var body: some View {
         VStack(spacing: dp(10)) {
             Text(count.formatted())
-                .font(Font.hq(.caption2))
+                .font(Font.inkBot(.caption2))
                 .monospacedDigit()
-                .foregroundStyle(Color.hqLabel3)
+                .foregroundStyle(Color.inkBotLabel3)
             Text(title)
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 .fixedSize()
                 .rotationEffect(.degrees(90))
@@ -279,8 +279,8 @@ struct WorkboardGroupHead: View {
             if let onAdd {
                 Button(action: onAdd) {
                     Image(systemName: "plus")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(OCLook.on ? Color.hqLabel2 : OCColor.accentText)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(OCLook.on ? Color.inkBotLabel2 : OCColor.accentText)
                         .frame(minWidth: dp(32), minHeight: dp(24))
                         .contentShape(Rectangle())
                 }
@@ -310,7 +310,7 @@ struct WorkboardCardsBoard: View {
     var body: some View {
         let cards = model.filteredCards
         if model.loading && model.cards.isEmpty {
-            HQDelayedProgressView(label: String(localized: "Loading workboard…"))
+            InkBotDelayedProgressView(label: String(localized: "Loading workboard…"))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, dp(32))
         } else if model.boardReadError != nil && model.cards.isEmpty {
@@ -398,8 +398,8 @@ struct WorkboardBulkBar: View {
         let count = model.selectedBulkCardIds.count
         OCCard {
             Text(count == 0 ? "Tap cards to select them." : (count == 1 ? "1 selected" : "\(count) selected"))
-                .font(Font.hq(.subheadline, weight: .medium))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel)
             OCFlowLayout(spacing: dp(8)) {
                 Menu {
                     ForEach(model.statuses, id: \.self) { status in
@@ -455,8 +455,8 @@ struct WorkboardCardView: View {
             HStack(alignment: .top, spacing: dp(10)) {
                 if model.bulkMode {
                     Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                        .font(Font.hq(.body))
-                        .foregroundStyle(picked ? OCColor.accentText : Color.hqLabel3)
+                        .font(Font.inkBot(.body))
+                        .foregroundStyle(picked ? OCColor.accentText : Color.inkBotLabel3)
                         .accessibilityHidden(true)
                 }
                 inside
@@ -483,14 +483,14 @@ struct WorkboardCardView: View {
     @ViewBuilder private var inside: some View {
         VStack(alignment: .leading, spacing: dp(6)) {
             Text(card.title)
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(form == .column ? 3 : 2)
                 .multilineTextAlignment(.leading)
             if roomy, !card.notes.isEmpty {
                 Text(card.notes)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(form == .column ? 2 : 1)
                     .multilineTextAlignment(.leading)
             }
@@ -528,8 +528,8 @@ struct WorkboardCardView: View {
             HStack(spacing: dp(6)) {
                 WorkboardAgentFace(agentId: assignee, bots: model.bots)
                 Text(model.agentName(assignee))
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)
             }
         } else {
@@ -582,8 +582,8 @@ struct WorkboardCardView: View {
     @ViewBuilder private var ageText: some View {
         if let age = WorkboardWords.age(card.updatedAt ?? card.createdAt) {
             Text(age)
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
                 .fixedSize()
         }
@@ -641,7 +641,7 @@ struct WorkboardSessionsBoard: View {
             }
         }
         if model.sessionsLoading && model.sessionsColumns.isEmpty {
-            HQDelayedProgressView(label: String(localized: "Loading sessions…"))
+            InkBotDelayedProgressView(label: String(localized: "Loading sessions…"))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, dp(32))
         } else if model.sessionsReadError != nil && model.sessionsColumns.isEmpty {
@@ -738,22 +738,22 @@ struct WorkboardSessionTileView: View {
             VStack(alignment: .leading, spacing: dp(6)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                     Text(tile.title)
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if tile.source == "operator" {
                         Image(systemName: "pin")
-                            .font(Font.hq(.caption2))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption2))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityLabel("Pinned")
                     }
                 }
                 if let headline = tile.headline, model.density == .comfortable {
                     Text(headline)
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -762,8 +762,8 @@ struct WorkboardSessionTileView: View {
                         HStack(spacing: dp(6)) {
                             WorkboardAgentFace(agentId: tile.agentId, bots: model.bots)
                             Text(model.agentName(tile.agentId))
-                                .font(Font.hq(.caption))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.caption))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(1)
                         }
                         if let runWord {
@@ -776,16 +776,16 @@ struct WorkboardSessionTileView: View {
                     Spacer(minLength: dp(4))
                     if let age = WorkboardWords.age(tile.lastActivityAt) {
                         Text(age)
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(1)
                             .fixedSize()
                     }
                 }
                 if !tile.reason.isEmpty, model.density == .comfortable {
                     Text(tile.reason)
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -847,19 +847,19 @@ struct WorkboardFiltersView: View {
         VStack(alignment: .leading, spacing: dp(14)) {
             HStack(spacing: dp(12)) {
                 Text("Filters")
-                    .font(Font.hq(.headline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.headline))
+                    .foregroundStyle(Color.inkBotLabel)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button("Clear filters") { model.clearFilters() }
                     .buttonStyle(.plain)
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .foregroundStyle(OCColor.accentText)
                     .disabled(model.activeFilters.isEmpty)
                 if !wide {
                     Button("Done") { dismiss() }
                         .buttonStyle(.plain)
-                        .font(Font.hq(.footnote, weight: .semibold))
+                        .font(Font.inkBot(.footnote, weight: .semibold))
                         .foregroundStyle(OCColor.accentText)
                 }
             }
@@ -933,17 +933,17 @@ struct WorkboardFiltersView: View {
         } label: {
             HStack(spacing: dp(10)) {
                 Image(systemName: on ? "checkmark.square.fill" : "square")
-                    .font(Font.hq(.body))
-                    .foregroundStyle(on ? OCColor.accentText : Color.hqLabel3)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(on ? OCColor.accentText : Color.inkBotLabel3)
                     .accessibilityHidden(true)
                 Text(kind.title)
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: 0)
                 Text(model.attentionCount(kind).formatted())
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             .frame(minHeight: dp(32))
             .contentShape(Rectangle())
@@ -952,7 +952,7 @@ struct WorkboardFiltersView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    /// HQ's People filter: everyone, the chats you are in, or one person's.
+    /// InkBot's People filter: everyone, the chats you are in, or one person's.
     @ViewBuilder private var showSessions: some View {
         group(String(localized: "Show sessions")) {
             if model.sessionsPeople.isEmpty {
@@ -983,14 +983,14 @@ struct WorkboardFiltersView: View {
     }
 
     private func switchName(_ text: String) -> some View {
-        Text(text).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+        Text(text).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
     }
 
     private func group<Control: View>(_ name: String, @ViewBuilder control: () -> Control) -> some View {
         VStack(alignment: .leading, spacing: dp(6)) {
             Text(name)
-                .font(Font.hq(.caption))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption))
+                .foregroundStyle(Color.inkBotLabel2)
             control()
         }
     }

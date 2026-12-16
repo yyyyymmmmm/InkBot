@@ -1,10 +1,10 @@
-// [goals] TasksStore's goals (docs/goals.md, hermes-hq-push 0.9.65): read beside the list, added and changed at once
+// [goals] TasksStore's goals (docs/goals.md, inkbot-bridge 0.1.65): read beside the list, added and changed at once
 // and then as the gateway answers, a 409 sent again or given way to, a delete that leaves its tasks with no goal, and
 // an older add-on that keeps none (nothing of Goals shows, and adding says why).
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 struct GoalsStoreTests {
@@ -68,7 +68,7 @@ struct GoalsStoreTests {
         #expect(answer?.id == "g_new")
         #expect(s.goals.map(\.id) == ["g_new"], "the stand-in is gone")
         let sent = try #require(client.log.last)
-        #expect(sent.method == "POST" && sent.path == "/api/plugins/hermes-hq-push/goals")
+        #expect(sent.method == "POST" && sent.path == "/api/plugins/inkbot-bridge/goals")
         #expect(sent.body?["title"]?.string == "1,000 public testers" && sent.body?["due"]?.string == "2027-01-31")
         #expect(sent.body?["measure"]?["target"]?.double == 1000 && sent.body?["why"]?.string == "A crowd at launch")
     }
@@ -99,7 +99,7 @@ struct GoalsStoreTests {
         #expect(await saving.value)
         #expect(s.goal("g_1")?.rev == 4)
         let sent = try #require(client.log.last)
-        #expect(sent.method == "PATCH" && sent.path == "/api/plugins/hermes-hq-push/goals/g_1")
+        #expect(sent.method == "PATCH" && sent.path == "/api/plugins/inkbot-bridge/goals/g_1")
         #expect(ActivityJSON.int(sent.body?["rev"]) == 3 && sent.body?["measure_now"]?.double == 5)
     }
 
@@ -173,7 +173,7 @@ struct GoalsStoreTests {
         #expect(s.task("t_1")?.goal == nil && s.task("t_1")?.milestone == nil)
         #expect(s.task("t_2")?.goal == "g_2")
         let sent = try #require(client.log.last)
-        #expect(sent.method == "DELETE" && sent.path == "/api/plugins/hermes-hq-push/goals/g_1")
+        #expect(sent.method == "DELETE" && sent.path == "/api/plugins/inkbot-bridge/goals/g_1")
 
         // A failed delete puts it all back.
         client.respond { _ in throw httpError(500, "boom") }
@@ -212,7 +212,7 @@ struct GoalsStoreTests {
         var notices: [String] = []
         s.onNotice = { notices.append($0) }
         #expect(await s.addGoal(GoalWire.newGoal(title: "Run a 10K")) == nil)
-        #expect(s.addGoalFailure == "Goals need the newest HQ add-on on your computer (0.9.74 or later).")
+        #expect(s.addGoalFailure == "Goals need the newest InkBot add-on on your computer (0.1.0 or later).")
         #expect(client.log.allSatisfy { $0.method == "GET" }, "nothing sent to an add-on that can't keep it")
         #expect(notices.count == 1)
 

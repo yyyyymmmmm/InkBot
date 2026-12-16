@@ -5,23 +5,23 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 struct SearchBarTypingTests {
     @Test func aSearchBarTypesThroughItsField() {
         let bar = UISearchBar()
-        #expect(bar.hqTypingInput === bar.searchTextField)
+        #expect(bar.inkBotTypingInput === bar.searchTextField)
         bar.searchTextField.text = "plan"
-        #expect(bar.hqTypingInput?.hasText == true)
+        #expect(bar.inkBotTypingInput?.hasText == true)
     }
 
     @Test func fieldsTypeThemselvesAndOtherViewsDoNot() {
         let field = UITextField()
         let text = UITextView()
-        #expect(field.hqTypingInput === field)
-        #expect(text.hqTypingInput === text)
-        #expect(UIView().hqTypingInput == nil)
-        #expect(UIButton().hqTypingInput == nil)
+        #expect(field.inkBotTypingInput === field)
+        #expect(text.inkBotTypingInput === text)
+        #expect(UIView().inkBotTypingInput == nil)
+        #expect(UIButton().inkBotTypingInput == nil)
     }
 }

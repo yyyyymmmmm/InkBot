@@ -1,4 +1,4 @@
-// [mac-favorites] DEBUG: `-HQDebugMacShotsTools YES` (owner 2026-11-22: "the kanban icon here is too big", "I don't
+// [mac-favorites] DEBUG: `-InkBotDebugMacShotsTools YES` (owner 2026-11-22: "the kanban icon here is too big", "I don't
 // see the Favorites page as an option here … make sure there aren't other pages that we left out"). With the sidebar
 // folded, the Tools menu's items (title, icon size, symbol or drawn) as text and as a picture drawn from the same
 // items (a system menu can't be photographed); then where each of More's pages is on the Mac (a place, a Tool, the
@@ -44,7 +44,7 @@ extension MacShots {
                                            width: image.size.width, height: image.size.height))
                 }
                 (action.title as NSString).draw(at: CGPoint(x: 40, y: y + 4),
-                                                withAttributes: [.font: HQFont.face(ofSize: 13), .foregroundColor: UIColor.white])
+                                                withAttributes: [.font: InkBotFont.face(ofSize: 13), .foregroundColor: UIColor.white])
             }
         }
         let png = folder.appending(path: "\(name)-tools-menu.png")

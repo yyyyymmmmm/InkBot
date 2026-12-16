@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 struct SVGLogoTests {
     /// The colour at (x, y) of the logo's pixels, 0-255 premultiplied.

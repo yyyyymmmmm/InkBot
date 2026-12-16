@@ -4,7 +4,7 @@ import Foundation
 
 nonisolated enum RosterRules {
     static let botChatTitle = "Bot Chat"
-    static let pinnedSectionId = "hermes-hq-pinned"
+    static let pinnedSectionId = "inkbot-pinned"
     static var pinnedSectionName: String { String(localized: "Pinned") }
     /// The first six pinned rows become tiles (spec 02 §7.3).
     static let maxTiles = 6

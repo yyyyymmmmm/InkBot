@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [sessions-m9] The Sessions list's one pipeline (docs/spec/3x-sessions.md §3.5): pool, filter, pinned, sort, group.
 @Suite struct SessionListPipelineTests {

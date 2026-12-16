@@ -142,7 +142,7 @@ enum LinkOpener {
             handleOpenURL(
                 url,
                 choice: choice,
-                host: { FailureAlert.topmost(UIApplication.shared.hqKeyWindow?.rootViewController) },
+                host: { FailureAlert.topmost(UIApplication.shared.inkBotKeyWindow?.rootViewController) },
                 platform: .live
             )
         }
@@ -206,7 +206,7 @@ enum LinkOpener {
     static func notice(_ text: String, from host: UIViewController) {
         if let chat = host as? ChatViewController {
             chat.showLongNotice(text)
-            HQAnnounce.say(text, priority: .high, coalesce: true)
+            InkBotAnnounce.say(text, priority: .high, coalesce: true)
         } else {
             PagesHUD.show(text, symbol: "exclamationmark.circle", from: host, duration: 5)
         }

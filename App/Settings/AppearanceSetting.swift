@@ -52,7 +52,7 @@ enum AppearanceSetting: String, CaseIterable, Identifiable {
         #if targetEnvironment(macCatalyst)
         if window.rootViewController is RootSplitController { MacGlassShell.apply(to: window) }
         window.updateTraitsIfNeeded()
-        UINavigationBar.hqSyncPinnedStyles(in: window)
+        UINavigationBar.inkBotSyncPinnedStyles(in: window)
         #endif
     }
 
@@ -64,7 +64,7 @@ enum AppearanceSetting: String, CaseIterable, Identifiable {
                 #if targetEnvironment(macCatalyst)
                 if window.rootViewController is RootSplitController { MacGlassShell.apply(to: window) }
                 window.updateTraitsIfNeeded()
-                UINavigationBar.hqSyncPinnedStyles(in: window)
+                UINavigationBar.inkBotSyncPinnedStyles(in: window)
                 #endif
             }
         }

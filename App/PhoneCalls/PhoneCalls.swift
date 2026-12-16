@@ -1,5 +1,5 @@
 // Phone Calls (Beta) screens. App-only: requests go straight to samplehost (samplehostClient.swift) with the owner's key from
-// this device's Keychain. Nothing here talks to the gateway. Each HQ account has its own key and its own calls
+// this device's Keychain. Nothing here talks to the gateway. Each InkBot account has its own key and its own calls
 // (PhoneCallController.shared(for:), PhoneCallController.swift), so switching accounts never shows another account's
 // key or calls. The controller watches every call; these screens only show it.
 
@@ -66,18 +66,18 @@ struct PhoneSettingsView: View {
                 }
             }
             .inkBotSettingsSpacing()
-            .hqGroupedPage()
+            .inkBotGroupedPage()
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: model.error) { _, value in
                 if let value {
                     proxy.scrollTo("phone-top", anchor: .top)
-                    HQAnnounce.say(value)
+                    InkBotAnnounce.say(value)
                 }
             }
             .onChange(of: model.notice) { _, value in
                 if let value {
                     proxy.scrollTo("phone-top", anchor: .top)
-                    HQAnnounce.say(value)
+                    InkBotAnnounce.say(value)
                 }
             }
             .onChange(of: replacingKey) { _, value in
@@ -94,35 +94,35 @@ struct PhoneSettingsView: View {
         Section {
             HStack(spacing: dp(12)) {
                 Image(systemName: model.ready ? "checkmark.circle.fill" : model.saved == nil ? "key.fill" : "phone.fill")
-                    .foregroundStyle(model.ready ? Color.hqGreen : Color.hqTintText)
+                    .foregroundStyle(model.ready ? Color.inkBotGreen : Color.inkBotTintText)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(model.status)
-                        .font(Font.hq(.headline))
+                        .font(Font.inkBot(.headline))
                         .accessibilityIdentifier("phone.settings.status")
                     if let words = model.guidance, !replacingKey {
-                        Text(words).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text(words).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     } else if model.saved == nil && !model.keyUnavailable {
                         Text("Let an AI assistant place calls for you from chat. You review each call before it dials.")
-                            .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             }
             .padding(.vertical, dp(4))
             if let activity = model.activity {
-                HStack { ProgressView(); Text(activity).font(Font.hq(.subheadline)) }
+                HStack { ProgressView(); Text(activity).font(Font.inkBot(.subheadline)) }
                     .accessibilityElement(children: .combine)
             }
             if let error = model.error {
-                Text(error).foregroundStyle(Color.hqRed).accessibilityIdentifier("phone.settings.error")
+                Text(error).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("phone.settings.error")
             } else if let notice = model.notice, !replacingKey {
-                Text(notice).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                Text(notice).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     .accessibilityIdentifier("phone.settings.notice")
             }
             if model.saved != nil && !model.keyUnavailable && !replacingKey {
                 if controller.hasActiveCall {
                     Text("Finish the current call before changing setup or disconnecting.")
-                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
                 if model.saved?.ready == true {
                     NavigationLink {
@@ -156,7 +156,7 @@ struct PhoneSettingsView: View {
                     .disabled(model.busy)
                 if !key.isEmpty && PhoneSettingsModel.cleanedKey(key) == nil {
                     Text("Paste just the key, without spaces or the word Bearer.")
-                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
                 Button(replacingKey ? String(localized: "Verify and Replace Key") : String(localized: "Connect"), action: connect)
                     .disabled(!canConnect)
@@ -168,12 +168,12 @@ struct PhoneSettingsView: View {
                 Text(replacingKey ? String(localized: "Replace API Key") : String(localized: "Connect Your Account"))
             } footer: {
                 Text(replacingKey
-                     ? String(localized: "HQ checks the new key before replacing the old one. Local history stays here. If the account is different, review the number and assistant again.")
-                     : String(localized: "HQ stores the key in this device’s Keychain for this account and sends it only to samplehost. Connecting checks your setup without making changes. samplehost bills your calls."))
+                     ? String(localized: "InkBot checks the new key before replacing the old one. Local history stays here. If the account is different, review the number and assistant again.")
+                     : String(localized: "InkBot stores the key in this device’s Keychain for this account and sends it only to samplehost. Connecting checks your setup without making changes. samplehost bills your calls."))
             }
             Section {
                 Text("You’ll need credit and an active voice number. In the samplehost portal, go to Keys & Credentials › API Keys.")
-                    .font(Font.hq(.subheadline))
+                    .font(Font.inkBot(.subheadline))
                 portal
                 guide
             } header: { Text("Getting Started") }
@@ -216,7 +216,7 @@ struct PhoneSettingsView: View {
                 if let warning = PhoneConnectionResolver.nonCallControlWarning(selectedNumber: model.number,
                                                                                connectionID: model.draft.connection,
                                                                                apps: resources.apps) {
-                    Text(warning).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel)
+                    Text(warning).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel)
                         .accessibilityIdentifier("phone.settings.texml-warning")
                 }
                 if resources.apps.isEmpty || model.needsFix {
@@ -224,7 +224,7 @@ struct PhoneSettingsView: View {
                 }
                 if model.needsLink && !model.needsFix {
                     Text("Linking \(phoneShown(model.draft.number)) changes how samplehost routes incoming calls to this number.")
-                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
         } header: { Text("Caller ID") }
@@ -258,15 +258,15 @@ struct PhoneSettingsView: View {
     @ViewBuilder private func connectionTools(create: Bool) -> some View {
         @Bindable var model = model
         Text(create
-             ? String(localized: "HQ can create a Voice API connection and outbound profile, then link your number.")
-             : String(localized: "HQ can repair the webhook and outbound profile on this samplehost connection."))
-            .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+             ? String(localized: "InkBot can create a Voice API connection and outbound profile, then link your number.")
+             : String(localized: "InkBot can repair the webhook and outbound profile on this samplehost connection."))
+            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
         if model.needsWebhook {
             TextField("Webhook URL (https://…)", text: $model.webhook)
                 .keyboardType(.URL).autocorrectionDisabled().textInputAutocapitalization(.never)
                 .accessibilityIdentifier("phone.settings.webhook-url")
             Text("Use an HTTPS address you control. samplehost sends call events, including phone numbers, to this address.")
-                .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
         }
         Button(create ? String(localized: "Create Voice Connection") : String(localized: "Fix Voice Connection")) {
             if create, (model.number?.connection_id ?? "").isEmpty {
@@ -356,7 +356,7 @@ struct PhoneSettingsView: View {
             message = String(localized: "Ended calls, transcripts and unsent results leave this device. Nothing changes in samplehost or your chats.")
             button = .destructive(Text("Clear Call History")) { controller.clearHistory() }
         case .create:
-            message = String(localized: "HQ will create a Voice API connection and link your number. ") + routing
+            message = String(localized: "InkBot will create a Voice API connection and link your number. ") + routing
             button = .default(Text("Create and Link")) { Task { await model.configureConnection(repair: false) } }
         case .repair:
             message = String(localized: "This updates the selected samplehost application and its outbound profile.") + (model.needsLink ? " " + routing : "")
@@ -380,9 +380,9 @@ struct PhoneHistoryWarning: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dp(6)) {
             Label("Call history couldn’t be saved", systemImage: "exclamationmark.triangle")
-                .font(Font.hq(.headline))
-            Text("Recent changes, including deletions, may be lost when you close HQ. Check available storage and try again.")
-                .font(Font.hq(.footnote))
+                .font(Font.inkBot(.headline))
+            Text("Recent changes, including deletions, may be lost when you close InkBot. Check available storage and try again.")
+                .font(Font.inkBot(.footnote))
             Button("Retry Save") { controller.retryHistorySave() }
                 .frame(minHeight: dp(44)).accessibilityIdentifier("phone.history.retry")
         }
@@ -401,7 +401,7 @@ struct PhoneHistoryView: View {
         Form {
             if controller.historySaveFailed { PhoneHistoryWarning(controller: controller) }
             if controller.calls.isEmpty {
-                Section { Text("No calls yet.").foregroundStyle(Color.hqLabel2) }
+                Section { Text("No calls yet.").foregroundStyle(Color.inkBotLabel2) }
             } else if calls.isEmpty {
                 ContentUnavailableView.search(text: query)
             } else {
@@ -416,7 +416,7 @@ struct PhoneHistoryView: View {
                 }
             }
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: String(localized: "Name, number, purpose, or outcome"))
         .sheet(item: $selected) { call in

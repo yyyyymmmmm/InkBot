@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // [perf] The composer stream's fixes (app optimization #31–#35): work that ran with nothing to show for it.
 
@@ -10,7 +10,7 @@ struct ComposerPerfTests {
     // MARK: #33 The status pill's dots stop once it fades out
 
     @Test func statusPillDotsStopWhenThePillHides() async throws {
-        guard !HQMotion.reduced else { return }
+        guard !InkBotMotion.reduced else { return }
         let pill = ChatStatusPill(frame: CGRect(x: 0, y: 0, width: 200, height: 22))
         pill.set("Working…")
         #expect(pill.dotsAnimating)
@@ -51,7 +51,7 @@ struct ComposerPerfTests {
     // MARK: #34 The dark glow re-snapshots only when the text changed
 
     @Test func darkShimmerSnapshotsOnlyWhenTheTokenChanges() {
-        guard !HQMotion.reduced else { return }
+        guard !InkBotMotion.reduced else { return }
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
             Issue.record("no window scene"); return
         }

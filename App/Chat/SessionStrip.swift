@@ -101,14 +101,14 @@ nonisolated enum SessionStripChipLook {
     /// to the window Workspace Tab Bar above it. High Contrast restores explicit hairlines.
     static let quietFill = UIColor { @Sendable traits in
         let dark = traits.userInterfaceStyle == .dark
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let alpha: CGFloat = high ? (dark ? 0.10 : 0.075) : 0
         return ChatPalette.label.resolvedColor(with: traits).withAlphaComponent(alpha)
     }
 
     static let liveFill = UIColor { @Sendable traits in
         let dark = traits.userInterfaceStyle == .dark
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         // [strip-quiet-chips] Only the open chat wears a fill; a live chat says so with its dot and darker words.
         let alpha: CGFloat = high ? (dark ? 0.14 : 0.10) : 0
         return ChatPalette.label.resolvedColor(with: traits).withAlphaComponent(alpha)
@@ -116,27 +116,27 @@ nonisolated enum SessionStripChipLook {
 
     static let activeFill = UIColor { @Sendable traits in
         let dark = traits.userInterfaceStyle == .dark
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let alpha: CGFloat = high ? (dark ? 0.22 : 0.18) : (dark ? 0.085 : 0.08)
         return ChatPalette.label.resolvedColor(with: traits).withAlphaComponent(alpha)
     }
 
     static let quietStroke = UIColor { @Sendable traits in
         let dark = traits.userInterfaceStyle == .dark
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let alpha: CGFloat = high ? (dark ? 0.24 : 0.20) : 0
         return ChatPalette.label.resolvedColor(with: traits).withAlphaComponent(alpha)
     }
 
     static let liveStroke = UIColor { @Sendable traits in
         let dark = traits.userInterfaceStyle == .dark
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let alpha: CGFloat = high ? (dark ? 0.30 : 0.26) : 0
         return ChatPalette.label.resolvedColor(with: traits).withAlphaComponent(alpha)
     }
 
     static let activeStroke = UIColor { @Sendable traits in
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
         let alpha: CGFloat = high ? 0.58 : 0
         return ChatPalette.tint.resolvedColor(with: traits).withAlphaComponent(alpha)
     }
@@ -150,8 +150,8 @@ nonisolated enum SessionStripChipLook {
     }
 
     static func strokeWidth(for traits: UITraitCollection) -> CGFloat {
-        let high = traits.accessibilityContrast == .high || HQAccessibility.overrides.contrast
-        return high ? HQShape.line(1) : HQShape.pixel(traits.displayScale)
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
+        return high ? InkBotShape.line(1) : InkBotShape.pixel(traits.displayScale)
     }
 }
 
@@ -495,7 +495,7 @@ extension SessionStripRules {
             let next = app.makeChatScreen(model)
             next.hidesBottomBarWhenPushed = true
             next.navigationItem.largeTitleDisplayMode = .never
-            navigation.pushViewController(next, animated: !HQMotion.reduced)
+            navigation.pushViewController(next, animated: !InkBotMotion.reduced)
             AppModel.markPane(navigation)
             return
         }
@@ -506,7 +506,7 @@ extension SessionStripRules {
         var stack = navigation.viewControllers
         if let index = stack.firstIndex(where: { $0 === screen }) { stack.remove(at: index) }
         stack.append(next)
-        if !HQMotion.reduced {
+        if !InkBotMotion.reduced {
             let fade = CATransition()
             fade.duration = 0.18
             fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -754,9 +754,9 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
     private var shownBot: SessionStripEntry?
     private let scroller = UIScrollView()
     private let row = UIStackView()
-    private let newChat = UIButton(configuration: .glass()).hqPad()
+    private let newChat = UIButton(configuration: .glass()).inkBotPad()
     /// [bot-chat-sessions] The Mac's "All N": every chat of the bot's, in the inspector's Chats tab.
-    private let allChats = UIButton(configuration: .glass()).hqPad()
+    private let allChats = UIButton(configuration: .glass()).inkBotPad()
     /// [bot-tabs-seamless] Subtle vertical tick between `All N ›` and `+` on the Mac, and between the scrollable chat
     /// titles and `All N ›` on iPhone/iPad.
     private let rightRule = UIView()
@@ -798,7 +798,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
     private func fileDropTarget(at point: CGPoint) -> SessionFileDrop.Target? {
         guard let screen, let app else { return nil }
         let insetV = chipInsetV
-        let macRadius = HQShape.radius(6, .control)
+        let macRadius = InkBotShape.radius(6, .control)
         if tabs, let botButton = pinnedBotButton, let entry = shownBot, !pinnedSlot.isHidden,
            botButton.convert(botButton.bounds, to: view).contains(point) {
             return SessionFileDrop.Target(key: "bot", view: botButton,
@@ -833,7 +833,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
     }
 
     #if DEBUG
-    /// Pure in-memory driver for `-HQDemoLists -HQDemoRealChat YES -HQDemoSessionTabs YES` Mac captures.
+    /// Pure in-memory driver for `-InkBotDemoLists -InkBotDemoRealChat YES -InkBotDemoSessionTabs YES` Mac captures.
     struct DemoDriver {
         var entries: () -> [SessionStripEntry]
         var count: () -> Int
@@ -878,13 +878,13 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
 
     /// Compact iPhone/iPad strip type: subordinate to the chat title above, scaling with Dynamic Type up to 18 pt.
     private func phoneFont(weight: UIFont.Weight) -> UIFont {
-        UIFontMetrics(forTextStyle: .footnote).scaledFont(for: HQFont.system(ofSize: 13, weight: weight), maximumPointSize: 18)
+        UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.system(ofSize: 13, weight: weight), maximumPointSize: 18)
     }
     /// [bot-tabs-seamless] Compact Mac strip type: ~12 pt on screen at 100 % UI Scale (subordinate to the bot's name
-    /// and model above), floored at `HQFont.macSmallest` and following UI Scale.
+    /// and model above), floored at `InkBotFont.macSmallest` and following UI Scale.
     private func macFont(weight: UIFont.Weight) -> UIFont {
         let grow = max(MacIdiom.design, ChatTitleView.macChrome)
-        let raw = HQFont.system(ofSize: HQFont.legibleLiteral(12), weight: weight)
+        let raw = InkBotFont.system(ofSize: InkBotFont.legibleLiteral(12), weight: weight)
         let cap = 20 * grow
         return raw.pointSize > cap ? raw.withSize(cap) : raw
     }
@@ -901,7 +901,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
     private static var ruleColor: UIColor {
         UIColor { @Sendable traits in
             #if targetEnvironment(macCatalyst)
-            let line = HQPalette.paneLine.resolvedColor(with: traits)
+            let line = InkBotPalette.paneLine.resolvedColor(with: traits)
             #else
             let line = ChatPalette.separator.resolvedColor(with: traits)
             #endif
@@ -1114,7 +1114,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
         row.alignment = .center
         row.translatesAutoresizingMaskIntoConstraints = false
         scroller.addSubview(row)
-        let pixel = HQShape.pixel(traitCollection.displayScale)
+        let pixel = InkBotShape.pixel(traitCollection.displayScale)
         let newH = newChat.heightAnchor.constraint(equalToConstant: tabs ? pillHeight : 44)
         newChatHeight = newH
         let newW = newChat.widthAnchor.constraint(equalToConstant: tabs ? max(dp(28), pillHeight) : 44)
@@ -1195,7 +1195,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
                 MainActor.assumeIsolated { self?.scheduleReload() }
             })
         }
-        watches.append(center.addObserver(forName: HQAccessibility.didChange, object: nil, queue: .main) { [weak self] _ in
+        watches.append(center.addObserver(forName: InkBotAccessibility.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuildChipsForAppearanceChange() }
         })
         watches.append(center.addObserver(forName: Theme.didChange, object: nil, queue: .main) { [weak self] _ in
@@ -1241,7 +1241,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
     }
 
     private func configureNewChat() {
-        var newConfig = UIButton.Configuration.hqGlass()
+        var newConfig = UIButton.Configuration.inkBotGlass()
         newConfig.cornerStyle = .capsule
         newConfig.image = UIImage(systemName: "plus")
         newConfig.baseForegroundColor = ChatPalette.label
@@ -1266,19 +1266,12 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
     /// iPhone/iPad: transparent over `ChatViewController.edgeStandIn` down to its bottom hairline in both looks.
     private func applyLook() {
         let desktop = Theme.isDesktop
-        let solid = HQAccessibility.reduceTransparency
+        let solid = InkBotAccessibility.reduceTransparency
         if tabs {
             macDesktopFrost.isHidden = !desktop
             macDesktopFrost.effectView.isHidden = solid
-            macDesktopFrost.color = HQPalette.barSurface
+            macDesktopFrost.color = InkBotPalette.barSurface
             macDesktopFrost.tintAlpha = solid ? 1 : DesktopFrost.barTintAlpha
-            #if targetEnvironment(macCatalyst)
-            // [portal] Under the chat's bar it is the same frosted stage band (`DesktopFrost.portalChatBar`).
-            if ThemeTable.portalDesktop {
-                macDesktopFrost.color = DesktopFrost.portalStage
-                macDesktopFrost.tintAlpha = DesktopFrost.macPortalBarAlpha
-            }
-            #endif
             rule.backgroundColor = Self.ruleColor
             leftRule.backgroundColor = Self.ruleColor
             rightRule.backgroundColor = Self.ruleColor
@@ -1364,7 +1357,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
         app?.setChatList(self, shown: appeared && (DeviceWord.isMac ? height > 0 : SessionStripPref.isOn))
         hasBanner = !tabs && height > 0
         view.isHidden = height == 0
-        screen.setTopAccessoryHeight(height, insets: true, animated: animated && view.window != nil && !HQMotion.reduced)
+        screen.setTopAccessoryHeight(height, insets: true, animated: animated && view.window != nil && !InkBotMotion.reduced)
         let botChanged = tabs && botEntry != shownBot
         if botChanged {
             shownBot = botEntry
@@ -1530,7 +1523,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
         let live = entry.working || entry.unread
         let chrome = max(MacIdiom.design, ChatTitleView.macChrome)
         let insetV = chipInsetV
-        let chipRadius = HQShape.radius(MacIdiom.on ? 8 : dp(8), .control)
+        let chipRadius = InkBotShape.radius(MacIdiom.on ? 8 : dp(8), .control)
         var config = UIButton.Configuration.plain()
         config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(12), bottom: 0, trailing: dp(12))   // [strip-breathe]
         config.imagePadding = dp(7)
@@ -1551,7 +1544,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
         config.background.strokeColor = SessionStripChipLook.stroke(current: entry.current, live: live)
         config.background.strokeWidth = SessionStripChipLook.strokeWidth(for: traitCollection)
         config.background.backgroundInsets = NSDirectionalEdgeInsets(top: insetV, leading: 0, bottom: insetV, trailing: 0)
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.contentHorizontalAlignment = .center
         button.isPointerInteractionEnabled = true
         button.heightAnchor.constraint(equalToConstant: stripHeight).isActive = true
@@ -1573,7 +1566,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
             let box = button.bounds
             guard box.width > 2, box.height > insetV * 2 else { return nil }
             let rect = box.inset(by: UIEdgeInsets(top: insetV, left: 0, bottom: insetV, right: 0))
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(dp(6), .control))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(dp(6), .control))
         }
         let botTip = entry.isBotChat ? String(localized: "\(entry.title) — Bot Chat") : entry.title
         button.toolTip = entry.detail.isEmpty ? botTip : entry.title + "\n" + entry.detail
@@ -1681,7 +1674,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
         if entry.working { config.image = SessionStrip.dot(SessionStrip.workingColor, side: 6) }
         else if entry.unread { config.image = SessionStrip.dot(SessionStrip.unreadColor, side: 6) }
         config.imagePadding = 6
-        let button = UIButton(configuration: config).hqPad()
+        let button = UIButton(configuration: config).inkBotPad()
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
         button.setContentHuggingPriority(.required, for: .horizontal)
         button.heightAnchor.constraint(equalToConstant: pillHeight).isActive = true

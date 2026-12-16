@@ -82,7 +82,7 @@ final class MediaViewerController: UIViewController, UIPageViewControllerDataSou
         let close = PhotoViewerChrome.close(action: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         close.accessibilityLabel = String(localized: "Close")
         close.accessibilityIdentifier = "viewer.close"
-        navigationItem.hqPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac
+        navigationItem.inkBotPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac
         shareItem = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in self?.share() })
         shareItem.accessibilityLabel = String(localized: "Share")
         shareItem.accessibilityIdentifier = "viewer.share"
@@ -144,13 +144,13 @@ final class MediaViewerController: UIViewController, UIPageViewControllerDataSou
 
     private func toggleChrome() {
         // Under VoiceOver activating the photo keeps Close, Share and Save where they are.
-        if HQAccessibility.voiceOver && !chromeHidden { return }
+        if InkBotAccessibility.voiceOver && !chromeHidden { return }
         if PhotoViewerChrome.barsStay { return }   // [mac] Owner 2026-11-18: a click on the photo took Done away
         chromeHidden.toggle()
         arrows?.update(index: index, count: items.count, hidden: chromeHidden)
         navigationController?.setNavigationBarHidden(chromeHidden, animated: true)
         navigationController?.setToolbarHidden(chromeHidden, animated: true)
-        UIView.animate(withDuration: HQMotion.fade) { self.setNeedsStatusBarAppearanceUpdate() } // motion-ok: the status bar fades
+        UIView.animate(withDuration: InkBotMotion.fade) { self.setNeedsStatusBarAppearanceUpdate() } // motion-ok: the status bar fades
     }
 
     // MARK: Paging
@@ -164,7 +164,7 @@ final class MediaViewerController: UIViewController, UIPageViewControllerDataSou
     private func step(forward: Bool) {
         guard let next = PhotoPaging.step(from: index, count: items.count, forward: forward) else { return }
         index = next
-        pages.setViewControllers([page(next)], direction: forward ? .forward : .reverse, animated: !HQMotion.reduced)
+        pages.setViewControllers([page(next)], direction: forward ? .forward : .reverse, animated: !InkBotMotion.reduced)
         updateTitle()
     }
 
@@ -380,9 +380,9 @@ final class MediaPageController: UIViewController, UIScrollViewDelegate {
         }
         let retry = UIAction { [weak self] _ in self?.load() }
         if imageView.image == nil {
-            var config = HQEmptyState.configuration(symbol: "photo", title: String(localized: "Couldn’t Load the Photo"), text: message)
+            var config = InkBotEmptyState.configuration(symbol: "photo", title: String(localized: "Couldn’t Load the Photo"), text: message)
             if canRetry {
-                var button = UIButton.Configuration.hqGlass()
+                var button = UIButton.Configuration.inkBotGlass()
                 button.title = String(localized: "Try Again")
                 config.button = button
                 config.buttonProperties.primaryAction = retry
@@ -390,13 +390,13 @@ final class MediaPageController: UIViewController, UIScrollViewDelegate {
             contentUnavailableConfiguration = config
             return
         }
-        var config = UIButton.Configuration.hqGlass()   // [glass] the Desktop Look's outlined button, never glass, there
+        var config = UIButton.Configuration.inkBotGlass()   // [glass] the Desktop Look's outlined button, never glass, there
         config.title = String(localized: "Showing a Preview")
         config.subtitle = message
         config.image = UIImage(systemName: "arrow.clockwise")
         config.imagePadding = 8
         config.titleAlignment = .leading
-        let caption = UIButton(configuration: config, primaryAction: retry).hqPad()
+        let caption = UIButton(configuration: config, primaryAction: retry).inkBotPad()
         caption.accessibilityHint = String(localized: "Tries to load the full-size photo again")
         caption.accessibilityIdentifier = "viewer.retry"
         caption.titleLabel?.numberOfLines = 0

@@ -11,7 +11,7 @@ struct ThemeCardPreview: View {
 
     var body: some View {
         let set = ThemeResolver.resolve(state)
-        let increased = contrast == .increased || HQAccessibility.overrides.contrast
+        let increased = contrast == .increased || InkBotAccessibility.overrides.contrast
         func tokens(dark: Bool) -> ThemeTokens {
             if increased && set.isStandardLook {
                 return dark ? ThemedColor.increasedDark : ThemedColor.increasedLight
@@ -28,7 +28,7 @@ struct ThemeCardPreview: View {
             }
         }
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Color.hqStroke, lineWidth: HQShape.hairline))
+        .overlay(shape.strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
         .accessibilityHidden(true)
     }
 
@@ -44,7 +44,7 @@ struct ThemeCardPreview: View {
                 let path = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
                 context.fill(path, with: .color(Color(uiColor: fill.uiColor)))
                 if let border {
-                    context.stroke(path, with: .color(Color(uiColor: border.uiColor)), lineWidth: HQShape.hairline)
+                    context.stroke(path, with: .color(Color(uiColor: border.uiColor)), lineWidth: InkBotShape.hairline)
                 }
             }
             func line(_ x: CGFloat, _ y: CGFloat, _ length: CGFloat, _ ink: RGBA) {

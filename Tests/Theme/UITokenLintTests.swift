@@ -43,7 +43,7 @@ import Testing
         return found
     }
 
-    /// Every primitive in `App/Kit/UI/` must use semantic `HQPalette` / `Color.hq*` tokens — never raw RGB/white literals.
+    /// Every primitive in `App/Kit/UI/` must use semantic `InkBotPalette` / `Color.inkBot*` tokens — never raw RGB/white literals.
     @Test func primitivesUseNoRawColorLiterals() {
         let files = swiftFiles(under: "App/Kit/UI")
         #expect(!files.isEmpty, "App/Kit/UI primitives exist")
@@ -51,28 +51,28 @@ import Testing
         #expect(found.isEmpty, "Raw color literals in App/Kit/UI: \(found.joined(separator: "\n"))")
     }
 
-    /// Every primitive in `App/Kit/UI/` must use `HQSpace` / `HQRadius` tokens rather than raw numeric padding/spacing/radius literals.
+    /// Every primitive in `App/Kit/UI/` must use `InkBotSpace` / `InkBotRadius` tokens rather than raw numeric padding/spacing/radius literals.
     @Test func primitivesUseTokenScalesForSpacingAndRadii() {
         let files = swiftFiles(under: "App/Kit/UI")
         #expect(!files.isEmpty, "App/Kit/UI primitives exist")
         let paddingHits = scan(files, pattern: #"\.padding\((?:\.[a-z]+,\s*)?[0-9]"#)
         let spacingHits = scan(files, pattern: #"spacing:\s*[1-9][0-9]*"#)
         let radiusHits = scan(files, pattern: #"cornerRadius:\s*[0-9]"#)
-        #expect(paddingHits.isEmpty, "Literal .padding(...) in App/Kit/UI (use HQSpace): \(paddingHits.joined(separator: "\n"))")
-        #expect(spacingHits.isEmpty, "Literal spacing: in App/Kit/UI (use HQSpace): \(spacingHits.joined(separator: "\n"))")
-        #expect(radiusHits.isEmpty, "Literal cornerRadius: in App/Kit/UI (use HQRadius): \(radiusHits.joined(separator: "\n"))")
+        #expect(paddingHits.isEmpty, "Literal .padding(...) in App/Kit/UI (use InkBotSpace): \(paddingHits.joined(separator: "\n"))")
+        #expect(spacingHits.isEmpty, "Literal spacing: in App/Kit/UI (use InkBotSpace): \(spacingHits.joined(separator: "\n"))")
+        #expect(radiusHits.isEmpty, "Literal cornerRadius: in App/Kit/UI (use InkBotRadius): \(radiusHits.joined(separator: "\n"))")
     }
 
-    /// Ratchet against new raw RGB/white color literals outside `App/Theme/`, `App/Debug/`, and `App/Root/HQPalette.swift`.
+    /// Ratchet against new raw RGB/white color literals outside `App/Theme/`, `App/Debug/`, and `App/Root/InkBotPalette.swift`.
     @Test func rawColorLiteralsOutsideThemeDoNotGrow() {
         let files = swiftFiles(under: "App")
         let found = scan(
             files,
             pattern: #"(?:UIColor|Color)\((?:red|white):"#,
-            skipping: ["App/Theme/", "App/Debug/", "App/Root/HQPalette.swift"]
+            skipping: ["App/Theme/", "App/Debug/", "App/Root/InkBotPalette.swift"]
         )
         let ratchetCeiling = 204
         #expect(found.count <= ratchetCeiling,
-                "Raw color literals outside App/Theme grew to \(found.count) (ceiling \(ratchetCeiling)). Use HQPalette / Color.hq* or mark `// token-ok: <why>`.")
+                "Raw color literals outside App/Theme grew to \(found.count) (ceiling \(ratchetCeiling)). Use InkBotPalette / Color.inkBot* or mark `// token-ok: <why>`.")
     }
 }

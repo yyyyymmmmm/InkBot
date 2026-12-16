@@ -86,7 +86,7 @@ nonisolated enum InlineCameraLogic {
     private let defaults: UserDefaults
     private let onBack: (() -> Void)?
 
-    private let sessionQueue = DispatchQueue(label: "ai.hermes.hqnative.inline-camera", qos: .userInitiated)
+    private let sessionQueue = DispatchQueue(label: "com.inkbot.app.inline-camera", qos: .userInitiated)
     nonisolated(unsafe) private let captureSession = AVCaptureSession()
     nonisolated(unsafe) private let photoOutput = AVCapturePhotoOutput()
     nonisolated(unsafe) private var activeInput: AVCaptureDeviceInput?
@@ -107,13 +107,13 @@ nonisolated enum InlineCameraLogic {
     private let focusReticle = UIView()
     private let flashVeil = UIView()
     private let statusLabel = UILabel()
-    private let closeButton = UIButton(type: .system).hqPad()
-    private let flashButton = UIButton(type: .system).hqPad()
-    private let moreButton = UIButton(type: .system).hqPad()
+    private let closeButton = UIButton(type: .system).inkBotPad()
+    private let flashButton = UIButton(type: .system).inkBotPad()
+    private let moreButton = UIButton(type: .system).inkBotPad()
     private let zoomPillBar = UIStackView()
-    private let fullCameraButton = UIButton(type: .system).hqPad()
+    private let fullCameraButton = UIButton(type: .system).inkBotPad()
     private let shutterButton = ShutterControlButton()
-    private let flipButton = UIButton(type: .system).hqPad()
+    private let flipButton = UIButton(type: .system).inkBotPad()
 
     /// Fitted sheet height: keeps ~45% of the chat visible above on iPhone.
     static let sheetHeight: CGFloat = MacIdiom.pt(418)
@@ -145,7 +145,7 @@ nonisolated enum InlineCameraLogic {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         view.accessibilityIdentifier = "inline-camera.sheet"
         buildUI()
         configureGestures()
@@ -160,11 +160,11 @@ nonisolated enum InlineCameraLogic {
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
         guard let sheet = sheetPresentationController else { return }
-        sheet.hqGlassPage()
+        sheet.inkBotGlassPage()
         if !watchesStyle {
             watchesStyle = true
             registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (page: InlineCameraSheet, _) in
-                page.sheetPresentationController?.hqGlassPage()
+                page.sheetPresentationController?.inkBotGlassPage()
                 page.applyTheme()
             }
         }
@@ -217,7 +217,7 @@ nonisolated enum InlineCameraLogic {
         viewfinderBox.addSubview(flashVeil)
 
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
-        statusLabel.font = HQFont.style(.footnote, weight: .medium)
+        statusLabel.font = InkBotFont.style(.footnote, weight: .medium)
         statusLabel.textColor = UIColor.white.withAlphaComponent(0.8)
         statusLabel.textAlignment = .center
         statusLabel.numberOfLines = 2
@@ -363,7 +363,7 @@ nonisolated enum InlineCameraLogic {
         config.baseForegroundColor = .white
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var out = incoming
-            out.font = HQFont.style(.caption1, weight: .semibold)
+            out.font = InkBotFont.style(.caption1, weight: .semibold)
             return out
         }
         button.configuration = config
@@ -407,12 +407,12 @@ nonisolated enum InlineCameraLogic {
 
     private func startCameraIfAvailable() {
         #if DEBUG && targetEnvironment(simulator)
-        let debugPreview = UserDefaults.standard.bool(forKey: "HQDebugInlineCameraPreview")
+        let debugPreview = UserDefaults.standard.bool(forKey: "InkBotDebugInlineCameraPreview")
         #else
         let debugPreview = false
         #endif
         #if DEBUG && targetEnvironment(simulator)
-        if debugPreview && UserDefaults.standard.bool(forKey: "HQDebugCameraCapture") {
+        if debugPreview && UserDefaults.standard.bool(forKey: "InkBotDebugCameraCapture") {
             let image = Self.demoCaptureImage()
             let preview = UIImageView(image: image)
             preview.frame = previewView.bounds
@@ -560,10 +560,10 @@ nonisolated enum InlineCameraLogic {
         let backdrop = viewfinderBox.viewWithTag(901)
         backdrop?.isHidden = zoomPresets.isEmpty
         for (index, preset) in zoomPresets.enumerated() {
-            let button = UIButton(type: .system).hqPad()
+            let button = UIButton(type: .system).inkBotPad()
             button.tag = index
             button.setTitle(preset.label, for: .normal)
-            button.titleLabel?.font = HQFont.style(.caption2, weight: .semibold)
+            button.titleLabel?.font = InkBotFont.style(.caption2, weight: .semibold)
             button.layer.cornerRadius = dp(12)
             button.contentEdgeInsets = UIEdgeInsets(top: dp(4), left: dp(8), bottom: dp(4), right: dp(8))
             button.addTarget(self, action: #selector(zoomPillTapped(_:)), for: .touchUpInside)
@@ -650,10 +650,10 @@ nonisolated enum InlineCameraLogic {
         focusReticle.center = point
         focusReticle.transform = CGAffineTransform(scaleX: 1.25, y: 1.25)
         focusReticle.alpha = 1
-        HQMotion.animate(HQMotion.pane, delay: 0, options: .curveEaseOut, changes: {
+        InkBotMotion.animate(InkBotMotion.pane, delay: 0, options: .curveEaseOut, changes: {
             self.focusReticle.transform = .identity
         }, completion: { _ in
-            HQMotion.animate(0.25, delay: 0.55) { self.focusReticle.alpha = 0 }
+            InkBotMotion.animate(0.25, delay: 0.55) { self.focusReticle.alpha = 0 }
         })
         sessionQueue.async { [weak self] in
             guard let device = self?.activeDevice, (try? device.lockForConfiguration()) != nil else { return }
@@ -699,7 +699,7 @@ nonisolated enum InlineCameraLogic {
             UIColor.systemYellow.setFill()
             context.cgContext.fillEllipse(in: CGRect(x: 180, y: 240, width: 840, height: 840))
             ("DEMO PHOTO" as NSString).draw(at: CGPoint(x: 180, y: 1180), withAttributes: [
-                .font: HQFont.system(ofSize: 110, weight: .bold), .foregroundColor: UIColor.white,
+                .font: InkBotFont.system(ofSize: 110, weight: .bold), .foregroundColor: UIColor.white,
             ])
         }
     }
@@ -707,7 +707,7 @@ nonisolated enum InlineCameraLogic {
 
     @objc private func shutterTapped() {
         #if DEBUG && targetEnvironment(simulator)
-        if UserDefaults.standard.bool(forKey: "HQDebugCameraCapture") {
+        if UserDefaults.standard.bool(forKey: "InkBotDebugCameraCapture") {
             finishCapture(Self.demoCaptureImage())
             return
         }
@@ -719,7 +719,7 @@ nonisolated enum InlineCameraLogic {
 
         // Crisp shutter flash feedback
         flashVeil.alpha = 0.85
-        HQMotion.animate(HQMotion.fade) { self.flashVeil.alpha = 0 }
+        InkBotMotion.animate(InkBotMotion.fade) { self.flashVeil.alpha = 0 }
 
         let desiredFlash = flashMode.avFlashMode
         let rotationAngle: CGFloat = 90
@@ -820,7 +820,7 @@ private final class ShutterControlButton: UIControl {
 
     override var isHighlighted: Bool {
         didSet {
-            HQMotion.animate(HQMotion.quick) {
+            InkBotMotion.animate(InkBotMotion.quick) {
                 self.inner.transform = self.isHighlighted ? CGAffineTransform(scaleX: 0.88, y: 0.88) : .identity
             }
         }

@@ -69,7 +69,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         static let defaultValue = false
         static let affectsColorAppearance = true
         static let color = UIColor { @Sendable traits in
-            let page = traits[GroupedPage.self] ? HQPalette.paneGroupedPage : HQPalette.panePage
+            let page = traits[GroupedPage.self] ? InkBotPalette.paneGroupedPage : InkBotPalette.panePage
             return page.resolvedColor(with: traits)
         }
     }
@@ -181,7 +181,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         clock.onSlow = { [weak self] in self?.reload(animated: false) }
         return clock
     }()
-    private lazy var skeleton = HQDelayedShow(after: RosterStateCopy.indicatorAfter, while: { [weak self] in self.map { !$0.store.hasList && $0.store.loading } ?? false },
+    private lazy var skeleton = InkBotDelayedShow(after: RosterStateCopy.indicatorAfter, while: { [weak self] in self.map { !$0.store.hasList && $0.store.loading } ?? false },
                                               onShow: { [weak self] in self?.reload(animated: false) })
     private var ideas: TaskIdeasStore { TasksHub.ideas(for: store) }
     private var ideaCards: [String: TaskIdeaCardModel] = [:]
@@ -303,7 +303,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         layoutSidebarAndContent()
-        hqPlaceMacEmptyTitle()
+        inkBotPlaceMacEmptyTitle()
         fitWide()
     }
 
@@ -364,9 +364,9 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
     /// The sidebar was shown, hidden, dragged or reset: it and the list take their places, sliding when `animated`.
     private func sidebarChanged(animated: Bool) {
         guard isViewLoaded else { return }
-        if animated, !HQMotion.reduced, view.window != nil {
+        if animated, !InkBotMotion.reduced, view.window != nil {
             sidebar.beginSlide()
-            HQMotion.animate(HQMotion.pane, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseInOut], changes: { [weak self] in
+            InkBotMotion.animate(InkBotMotion.pane, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseInOut], changes: { [weak self] in
                 guard let self else { return }
                 self.layoutSidebarAndContent()
                 self.listContainer.layoutIfNeeded()
@@ -504,7 +504,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         notices = PageNoticeHost(in: view)
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.pulledToRefresh() }, for: .valueChanged)
-        collectionView.hqInstallRefresh(refresh)
+        collectionView.inkBotInstallRefresh(refresh)
         searchCapsule = PageBarCapsule.search(on: self, page: "tasks", placeholder: String(localized: "Search Tasks"), updater: self)
         configureDataSource()
         claimStore()
@@ -579,7 +579,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
     private static func activeNoticeTarget(fallback: TasksViewController?) -> TasksViewController? {
         let pages = live.allObjects.filter { $0.isViewLoaded }
         #if targetEnvironment(macCatalyst)
-        if let key = pages.first(where: { $0.view.window?.hqIsAppKitKey == true }) { return key }
+        if let key = pages.first(where: { $0.view.window?.inkBotIsAppKitKey == true }) { return key }
         #endif
         if let visible = pages.first(where: { $0.view.window != nil }) { return visible }
         return fallback
@@ -689,7 +689,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         #endif
         if Theme.isDesktop { cell.backgroundConfiguration = DesktopLayout.rowBackground(state); return }
         var background = UIBackgroundConfiguration.clear()
-        background.backgroundColor = state.isHighlighted || state.isSelected ? HQPalette.cellPressed : .clear
+        background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
         cell.backgroundConfiguration = background
     }
 
@@ -700,7 +700,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             cell.contentConfiguration = UIHostingConfiguration {
                 TodoRowView(row: row, toggle: { [weak self] in self?.toggleDone(id) },
                             open: { [weak self] in self.map { $0.collectionView.pressRow(at: $0.dataSource.indexPath(for: .task(id))) } })
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.contentView.alpha = self.dusted.contains(id) ? 0 : 1   // [task-check-off]
             cell.accessibilityIdentifier = "task-row-\(row.title)"
             cell.accessibilityTraits = row.picked ? [.button, .selected] : .button
@@ -720,7 +720,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                 TaskIdeaCell(card: card, open: self.ideaOpen, enabled: enabled,
                              add: { [weak self] start in self?.addIdea(id, start: start) },
                              dismiss: { [weak self] in self?.dismissIdea(id) })
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             // The card is laid out whole from the first frame; the cell shows as much of it as it has grown to.
             cell.clipsToBounds = true
             cell.contentView.clipsToBounds = true
@@ -742,7 +742,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                     return
                 }
                 var background = UIBackgroundConfiguration.clear()
-                background.backgroundColor = state.isHighlighted ? HQPalette.cellPressed : .clear
+                background.backgroundColor = state.isHighlighted ? InkBotPalette.cellPressed : .clear
                 (cell as! UICollectionViewListCell).backgroundConfiguration = background
             }
         }
@@ -762,7 +762,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                               lookNow: { [weak self] in self?.lookForIdeas() },
                               openSources: openSources,
                               settings: { [weak self] in self?.openSettings() })
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let ideaNoteCell = UICollectionView.CellRegistration<SoftCardListCell, TaskIdeasNote> { [weak self] cell, _, note in
@@ -771,14 +771,14 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                 TaskIdeasNoteView(note: note, enabled: enabled,
                                   primary: { [weak self] in self?.notePrimary(note) },
                                   secondary: { [weak self] in self?.importReminders() })
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let filtersCell = UICollectionView.CellRegistration<SoftCardListCell, Item> { [weak self] cell, _, _ in
             guard let self else { return }
             cell.contentConfiguration = UIHostingConfiguration {
                 TaskActiveFiltersBar(filters: self.activeFilters) { [weak self] in self?.clearFilter($0) }
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let weekCell = UICollectionView.CellRegistration<SoftCardListCell, Item> { [weak self] cell, _, _ in
@@ -793,14 +793,14 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                     goToday: { [weak self] in self?.jumpToThisWeek() },
                     onDropTask: { [weak self] taskID, dayKey in self?.rescheduleDroppedTask(taskID, onto: dayKey) ?? false }
                 )
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let offerCell = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, id in
             guard let self, let card = self.offerCards[id] else { return }
             cell.contentConfiguration = UIHostingConfiguration {
                 TaskOfferCard(model: card, enabled: !self.store.readOnlyGateway) { [weak self] button in self?.answerOffer(id, button) }
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let goalOfferCell = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, id in
@@ -810,21 +810,21 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                               tap: { [weak self] button in self?.answerGoalOffer(id, button) },
                               undo: { [weak self] in self?.undoGoalOffer(id) },
                               more: { [weak self] in self?.showGoalOffer(id) })
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let keeperCell = UICollectionView.CellRegistration<SoftCardListCell, String> { cell, _, text in
-            cell.contentConfiguration = UIHostingConfiguration { TaskKeeperRow(text: text) }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { TaskKeeperRow(text: text) }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let moreCell = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
             guard let self else { return }
             let text = TodoViews.moreLine(self.mores[id] ?? 0, list: self.listName(id) ?? String(localized: "List"))
-            cell.contentConfiguration = UIHostingConfiguration { TaskMoreRow(text: text) }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { TaskMoreRow(text: text) }.inkBotMargins().margins(.all, 0)
             cell.configurationUpdateHandler = { cell, state in Self.rowBackground(cell as! UICollectionViewListCell, state) }
         }
         let emptyCell = UICollectionView.CellRegistration<SoftCardListCell, String> { cell, _, text in
-            cell.contentConfiguration = UIHostingConfiguration { TodoViewEmptyRow(text: text) }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { TodoViewEmptyRow(text: text) }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         // [goals] A goal's card (a tap opens its page: `didSelectItemAt`), "+ New Goal", and the view with no goals.
@@ -832,22 +832,22 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             guard let self, let card = self.goalCards[id] else { return }
             cell.contentConfiguration = UIHostingConfiguration {
                 GoalCard(model: card) { [weak self] task in self?.toggleDone(task) }
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
             #if targetEnvironment(macCatalyst)
-            MacHover.ownsHover(cell) { _ in }   // GoalCard paints its own rounded card hover via hqPointerFill
+            MacHover.ownsHover(cell) { _ in }   // GoalCard paints its own rounded card hover via inkBotPointerFill
             #endif
             cell.accessibilityIdentifier = "goal-cell-\(card.title)"
         }
         let newGoalCell = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { cell, _, _ in
-            cell.contentConfiguration = UIHostingConfiguration { GoalNewRow() }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { GoalNewRow() }.inkBotMargins().margins(.all, 0)
             cell.configurationUpdateHandler = { cell, state in Self.rowBackground(cell as! UICollectionViewListCell, state) }
         }
         let goalsEmptyCell = UICollectionView.CellRegistration<SoftCardListCell, Item> { [weak self] cell, _, _ in
             let enabled = !(self?.store.readOnlyGateway ?? true)
             cell.contentConfiguration = UIHostingConfiguration {
                 GoalsEmptyRow(enabled: enabled) { [weak self] in self?.newGoal() }
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         // [goals] Step 2: Today's Goals shelf (its heading and its row of cards, one cell).
@@ -859,7 +859,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                               open: { [weak self] id in PagesHaptics.selection(); self?.openGoal(id) },
                               all: { [weak self] in PagesHaptics.selection(); self?.show(.goals) },
                               look: GoalTeamLook(bots: self.bots))
-            }.hqMargins()
+            }.inkBotMargins()
             .margins(.all, 0)
             // Folded, the line is shorter than a list row's least height: without this the row kept that height and
             // centred "Goals 3" in it, so the heading dropped 6 pt as the cards folded away.
@@ -879,14 +879,14 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                         Task { await self.store.refresh(force: true) }
                     }, identifier: "tasks.slow")
                 }
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let overviewSmartCell = UICollectionView.CellRegistration<SoftCardListCell, Item> { [weak self] cell, _, _ in
             guard let self else { return }
             cell.contentConfiguration = UIHostingConfiguration {
                 TasksSmartGridView(tiles: self.overviewSmart) { [weak self] view in self?.show(view) }
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let overviewSuggestedCell = UICollectionView.CellRegistration<SoftCardListCell, Item> { [weak self] cell, _, _ in
@@ -901,7 +901,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                     onAdd: { [weak self] id, start in self?.addIdea(id, start: start) },
                     onDismiss: { [weak self] id in self?.dismissIdea(id) }
                 )
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let overviewListsCell = UICollectionView.CellRegistration<SoftCardListCell, Item> { [weak self] cell, _, _ in
@@ -911,14 +911,14 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                 TasksOverviewListsCard(lists: self.overviewLists, editsLists: edits,
                                        onPick: { [weak self] id in self?.show(.list(id)) },
                                        actions: self.listActions)
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let overviewAgentsCell = UICollectionView.CellRegistration<SoftCardListCell, Item> { [weak self] cell, _, _ in
             guard let self, let agents = self.overviewAgents else { return }
             cell.contentConfiguration = UIHostingConfiguration {
                 TasksOverviewAgentsCard(agents: agents) { [weak self] view in self?.show(view) }
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
         let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
@@ -1015,7 +1015,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             let count = overviewSuggested?.totalCount ?? 0
             header.contentConfiguration = UIHostingConfiguration {
                 TasksOverviewSuggestedHeader(count: count) { [weak self] in self?.show(.suggested) }
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             header.backgroundConfiguration = .clear()
             header.accessibilityIdentifier = "tasks.section.Suggested"
             return
@@ -1027,7 +1027,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                                            actionTitle: edits ? String(localized: "New List") : nil,
                                            actionIdentifier: "tasks.view.new-list",
                                            action: edits ? { [weak self] in self?.promptNewList(moving: []) } : nil)
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             header.backgroundConfiguration = .clear()
             header.accessibilityIdentifier = "tasks.section.My Lists"
             return
@@ -1035,7 +1035,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         if section == .overviewAgents {
             header.contentConfiguration = UIHostingConfiguration {
                 TasksOverviewSectionHeader(title: String(localized: "Agents"))
-            }.hqMargins().margins(.all, 0)
+            }.inkBotMargins().margins(.all, 0)
             header.backgroundConfiguration = .clear()
             header.accessibilityIdentifier = "tasks.section.Agents"
             return
@@ -1063,7 +1063,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             if !searching { view.fold = (doneOpen ? String(localized: "Hide") : String(localized: "Show"), { [weak self] in self?.toggleDoneSection() }) }
         default: break
         }
-        header.contentConfiguration = UIHostingConfiguration { view }.hqMargins().margins(.all, 0)
+        header.contentConfiguration = UIHostingConfiguration { view }.inkBotMargins().margins(.all, 0)
         header.backgroundConfiguration = .clear()
         header.accessibilityIdentifier = "tasks.section.\(words.title)"
     }
@@ -1319,7 +1319,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             }
         }
         if !changed.isEmpty { snapshot.reconfigureItems(changed) }
-        dataSource.apply(snapshot, animatingDifferences: animated && !HQMotion.reduced)
+        dataSource.apply(snapshot, animatingDifferences: animated && !InkBotMotion.reduced)
         if paneKeepsSelection { markOnShow(onShowTask, keepsSelection: true) }   // [mac] #41
         notePaneListEmpty(!snapshot.itemIdentifiers.contains { taskID(of: $0) != nil })   // [mac] #57
         refreshHeaders()
@@ -1596,7 +1596,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                 showEmpty(nil)
             }
         }
-        hqPlaceMacEmptyTitle()
+        inkBotPlaceMacEmptyTitle()
     }
 
     /// What the page says with no tasks at all (or, in the bar's Filter, none with one bot or of your own).
@@ -1702,7 +1702,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         guard viewIfLoaded?.window != nil, store.hasList, !store.needsAddOn,
               searching || (!isOverviewRoot && current != .goals) else { return }
         let count = current == .suggested && !searching ? ideaCards.count : rows.count + goalCards.count
-        HQAnnounce.say(TaskActiveFilter.announcement(activeFilters, count: count))
+        InkBotAnnounce.say(TaskActiveFilter.announcement(activeFilters, count: count))
     }
 
     private var nestsBotScope: Bool {
@@ -1772,7 +1772,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             let sort = store.settings.sort
             let defaultTitle = currentList != nil ? "My Order" : "Default"
             var sorts: [(String, String, String)] = [("smart", defaultTitle, "hand.draw"), ("due", String(localized: "Due Date"), "calendar"), ("added", String(localized: "Date Added"), "clock")]
-            // [tasks-first] By priority, on an add-on that keeps one (0.9.53).
+            // [tasks-first] By priority, on an add-on that keeps one (0.1.0).
             if store.fieldsSupported || sort == "priority" { sorts.insert(("priority", "Priority", "flag"), at: 2) }
             // Upcoming is by date already, so no Due Date there; a Due Date picked elsewhere reads as Default (by time).
             if current == .upcoming { sorts.removeAll { $0.0 == "due" } }
@@ -2029,9 +2029,9 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         // moves to Done.
         PagesHaptics.success()
         ticking.insert(id)
-        HQAnnounce.say(String(localized: "Done: \(task.title)"))
-        let save = TaskCheckOff.submit(id, store: store, reduced: HQMotion.reduced) { _ = blowAway(id) }
-        if HQMotion.reduced { reload(animated: false) }
+        InkBotAnnounce.say(String(localized: "Done: \(task.title)"))
+        let save = TaskCheckOff.submit(id, store: store, reduced: InkBotMotion.reduced) { _ = blowAway(id) }
+        if InkBotMotion.reduced { reload(animated: false) }
         Task { [weak self] in
             let saved = await save.value
             guard let self else { return }
@@ -2049,7 +2049,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
     /// The row's picture goes up as dust and its cell is left empty. False when the row isn't on screen, or under
     /// Reduce Motion.
     private func blowAway(_ id: String) -> Bool {
-        guard !HQMotion.reduced, view.window != nil, let path = dataSource.indexPath(for: .task(id)),
+        guard !InkBotMotion.reduced, view.window != nil, let path = dataSource.indexPath(for: .task(id)),
               let cell = collectionView.cellForItem(at: path),
               TaskDust.play(over: cell.contentView, in: collectionView) else { return false }
         dusted.insert(id)
@@ -2229,7 +2229,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
 
     // MARK: Ideas ([task-ideas], dedicated Suggested view + inline Overview preview)
 
-    /// Opens the dedicated Suggested view (`-HQPagesTasksIdeas`, PagesDebug).
+    /// Opens the dedicated Suggested view (`-InkBotPagesTasksIdeas`, PagesDebug).
     func showIdeas() {
         show(.suggested)
     }
@@ -2248,7 +2248,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         var snapshot = dataSource.snapshot()
         guard snapshot.itemIdentifiers.contains(.overviewSuggested) else { return }
         snapshot.reconfigureItems([.overviewSuggested])
-        dataSource.apply(snapshot, animatingDifferences: !HQMotion.reduced)
+        dataSource.apply(snapshot, animatingDifferences: !InkBotMotion.reduced)
     }
 
     /// Under Inbox's tasks: "Suggested by <Bot>" and one short row per idea (the bar's Filter and search apply), or
@@ -2300,7 +2300,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         let touched = [before, next].compactMap { $0 }.map(Item.idea).filter { snapshot.itemIdentifiers.contains($0) }
         guard !touched.isEmpty else { return }
         snapshot.reconfigureItems(touched)
-        dataSource.apply(snapshot, animatingDifferences: !HQMotion.reduced)
+        dataSource.apply(snapshot, animatingDifferences: !InkBotMotion.reduced)
     }
 
     private func ideaID(at path: IndexPath) -> String? {
@@ -2325,7 +2325,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             PagesHaptics.success()   // once the gateway took it
             await self.store.refresh(force: true)
             let words = start ? String(localized: "Added. \(self.botName(idea.bot)) is starting on it.") : String(localized: "Added “\(task.title)” to your tasks")
-            HQAnnounce.say(words)
+            InkBotAnnounce.say(words)
             self.notices.show(words, seconds: 5, action: (String(localized: "Show"), { [weak self] in self?.openTask(task.id) }))
         }
     }
@@ -2408,7 +2408,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         return config
     }
 
-    // MARK: Lists (the add-on's sections, hermes-hq-push 0.9.36)
+    // MARK: Lists (the add-on's sections, inkbot-bridge 0.1.0)
 
     private func setLayout(sort: String) {
         PagesHaptics.selection()
@@ -2471,7 +2471,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
     // MARK: [task-lists] Edit List, and a bot's offers
 
     #if DEBUG
-    /// `-HQPagesEditList <name>` (PagesDebug): the sheet a hold on the pill opens.
+    /// `-InkBotPagesEditList <name>` (PagesDebug): the sheet a hold on the pill opens.
     func debugEditList(_ id: String) { editList(id) }
     #endif
 
@@ -2733,7 +2733,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         guard let cell = collectionView.cellForItem(at: indexPath) else { return nil }
         let parameters = UIDragPreviewParameters()
         parameters.visiblePath = UIBezierPath(roundedRect: cell.bounds, cornerRadius: dp(12))
-        parameters.backgroundColor = HQPalette.page
+        parameters.backgroundColor = InkBotPalette.page
         return parameters
     }
 
@@ -2873,7 +2873,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             view.fold = (goalFoldsOpen.contains(key) ? "Hide" : "Show", { [weak self] in self?.toggleGoalFold(key) })
             view.foldID = "goals.fold.\(key.rawValue)"
         }
-        header.contentConfiguration = UIHostingConfiguration { view }.hqMargins().margins(.all, 0)
+        header.contentConfiguration = UIHostingConfiguration { view }.inkBotMargins().margins(.all, 0)
         header.backgroundConfiguration = .clear()
         header.accessibilityIdentifier = "tasks.section.\(title)"
     }
@@ -2885,8 +2885,8 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         var snapshot = dataSource.snapshot()
         guard snapshot.itemIdentifiers.contains(.shelf) else { return }
         snapshot.reconfigureItems([.shelf])
-        dataSource.apply(snapshot, animatingDifferences: !HQMotion.reduced)
-        HQAnnounce.say(GoalShelfFold.folded ? String(localized: "Goals hidden") : String(localized: "Goals shown"))
+        dataSource.apply(snapshot, animatingDifferences: !InkBotMotion.reduced)
+        InkBotAnnounce.say(GoalShelfFold.folded ? String(localized: "Goals hidden") : String(localized: "Goals shown"))
     }
 
     private func toggleGoalFold(_ key: GoalGroupKey) {
@@ -2952,7 +2952,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         }
     }
 
-    /// [goals] `-HQPagesOpenGoal "<title>"`: the Goals view, then that goal's page.
+    /// [goals] `-InkBotPagesOpenGoal "<title>"`: the Goals view, then that goal's page.
     func debugOpenGoal(titled title: String) {
         show(.goals)
         guard let goal = store.goals.first(where: { $0.title.caseInsensitiveCompare(title) == .orderedSame }) else { return }
@@ -3217,7 +3217,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             finish(true)
         }
         done.image = UIImage(systemName: task.isDone ? "arrow.uturn.backward" : "checkmark")
-        done.backgroundColor = task.isDone ? HQPalette.tint : .systemGreen
+        done.backgroundColor = task.isDone ? InkBotPalette.tint : .systemGreen
         let config = UISwipeActionsConfiguration(actions: [done])
         config.performsFirstActionWithFullSwipe = true
         return config
@@ -3241,7 +3241,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                 finish(true)
             }
             schedule.image = UIImage(systemName: "calendar")
-            schedule.backgroundColor = HQPalette.tint
+            schedule.backgroundColor = InkBotPalette.tint
             actions.append(schedule)
         }
         if isStale(path) {
@@ -3250,7 +3250,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                 finish(true)
             }
             keep.image = UIImage(systemName: "pin.fill")
-            keep.backgroundColor = HQPalette.tint
+            keep.backgroundColor = InkBotPalette.tint
             actions.append(keep)
         }
         let config = UISwipeActionsConfiguration(actions: actions)

@@ -28,7 +28,7 @@ enum FavoriteGallerySheet {
     }
 }
 
-private final class FavoriteGalleryHost: UIHostingController<HQScaledRoot<FavoriteGalleryView>> {
+private final class FavoriteGalleryHost: UIHostingController<InkBotScaledRoot<FavoriteGalleryView>> {
     private let liveModel: FavoritesLiveModel
     private let onAddTile: (QuickTile) -> Void
     private let onApplyPreset: ([QuickTile], Bool) -> Void
@@ -60,13 +60,13 @@ private final class FavoriteGalleryHost: UIHostingController<HQScaledRoot<Favori
                 weakSelf?.applyPreset(preset)
             }
         )
-        super.init(rootView: HQScaledRoot(view))
+        super.init(rootView: InkBotScaledRoot(view))
         weakSelf = self
         title = String(localized: "Add to Favorites")
         navigationItem.largeTitleDisplayMode = .never
-        let close = UIBarButtonItem.hqClose(.close, action: UIAction { [weak self] _ in self?.dismiss(animated: true) })
+        let close = UIBarButtonItem.inkBotClose(.close, action: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         close.accessibilityIdentifier = "favorites.gallery.close"
-        navigationItem.hqPlaceFormClose(close)
+        navigationItem.inkBotPlaceFormClose(close)
     }
 
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -232,21 +232,21 @@ private struct FavoriteGalleryView: View {
                             ForEach(Array(group.items.enumerated()), id: \.element.id) { idx, item in
                                 Button { onConfigure(item) } label: {
                                     HStack(spacing: dp(12)) {
-                                        QuickTileIcon(symbol: item.symbol, color: item.color, side: HQFont.scaled(30))
+                                        QuickTileIcon(symbol: item.symbol, color: item.color, side: InkBotFont.scaled(30))
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text(item.title)
-                                                .font(Font.hq(.body, weight: .medium))
-                                                .foregroundStyle(Color.hqLabel)
+                                                .font(Font.inkBot(.body, weight: .medium))
+                                                .foregroundStyle(Color.inkBotLabel)
                                                 .lineLimit(1)
                                             Text(item.detail)
-                                                .font(Font.hq(.footnote))
-                                                .foregroundStyle(Color.hqLabel2)
+                                                .font(Font.inkBot(.footnote))
+                                                .foregroundStyle(Color.inkBotLabel2)
                                                 .lineLimit(1)
                                         }
                                         Spacer(minLength: 4)
                                         Image(systemName: "chevron.right")
-                                            .font(Font.hq(.caption, weight: .semibold))
-                                            .foregroundStyle(Color.hqLabel3)
+                                            .font(Font.inkBot(.caption, weight: .semibold))
+                                            .foregroundStyle(Color.inkBotLabel3)
                                     }
                                     .padding(.horizontal, dp(14))
                                     .padding(.vertical, dp(10))
@@ -255,38 +255,38 @@ private struct FavoriteGalleryView: View {
                                 .buttonStyle(.plain)
                                 .accessibilityIdentifier("favorites.gallery.\(item.id)")
                                 if idx < group.items.count - 1 {
-                                    Divider().overlay(Color.hqStroke).padding(.leading, dp(56))
+                                    Divider().overlay(Color.inkBotStroke).padding(.leading, dp(56))
                                 }
                             }
                         }
-                        .background(RoundedRectangle(cornerRadius: dp(16), style: .continuous).fill(Color(uiColor: HQPalette.sheetCard)))
+                        .background(RoundedRectangle(cornerRadius: dp(16), style: .continuous).fill(Color(uiColor: InkBotPalette.sheetCard)))
                         .padding(.horizontal, dp(16))
                     }
                 }
 
                 if widgetSpecs.isEmpty && actionGroups.isEmpty {
                     Text("No widgets, actions, or pages match “\(trimmed)”.")
-                        .font(Font.hq(.body))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.body))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.horizontal, dp(16))
                         .padding(.top, dp(12))
                 }
             }
             .padding(.vertical, dp(12))
         }
-        .background(Color(uiColor: HQPalette.sheetPage))
+        .background(Color(uiColor: InkBotPalette.sheetPage))
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search widgets, actions & pages"))
     }
 
     private func galleryHeader(_ title: String, detail: String?) -> some View {
         VStack(alignment: .leading, spacing: dp(2)) {
             Text(title)
-                .font(Font.hq(.headline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.headline))
+                .foregroundStyle(Color.inkBotLabel)
             if let detail {
                 Text(detail)
-                    .font(Font.hq(.caption))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
     }
@@ -302,8 +302,8 @@ private struct FavoriteGalleryView: View {
             Button { onConfigure(spec.choice) } label: {
                 ZStack {
                     RoundedRectangle(cornerRadius: dp(18), style: .continuous)
-                        .fill(Color(uiColor: HQPalette.sheetCard))
-                        .overlay(RoundedRectangle(cornerRadius: dp(18), style: .continuous).stroke(Color.hqStroke, lineWidth: 1))
+                        .fill(Color(uiColor: InkBotPalette.sheetCard))
+                        .overlay(RoundedRectangle(cornerRadius: dp(18), style: .continuous).stroke(Color.inkBotStroke, lineWidth: 1))
                     livePreview(for: previewTile, size: spec.defaultSize)
                         .allowsHitTesting(false)
                 }
@@ -316,20 +316,20 @@ private struct FavoriteGalleryView: View {
             HStack(spacing: dp(6)) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(spec.title)
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
                     Text(spec.subtitle)
-                        .font(Font.hq(.caption2))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption2))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 if canQuickAdd {
                     Button { onQuickAdd(previewTile) } label: {
                         Image(systemName: "plus.circle.fill")
-                            .font(Font.hq(.title3))
-                            .foregroundStyle(Color.hqTint)
+                            .font(Font.inkBot(.title3))
+                            .foregroundStyle(Color.inkBotTint)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Add \(spec.title)")
@@ -398,12 +398,12 @@ private struct FavoriteGalleryView: View {
                     .frame(width: dp(132), height: dp(102))
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text(preset.title)
-                        .font(Font.hq(.footnote, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
                     Text(preset.subtitle)
-                        .font(Font.hq(.caption2))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption2))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .lineLimit(2)
                 }
                 .frame(width: dp(132), alignment: .leading)
@@ -411,8 +411,8 @@ private struct FavoriteGalleryView: View {
             .padding(dp(10))
             .background(
                 RoundedRectangle(cornerRadius: dp(16), style: .continuous)
-                    .fill(Color(uiColor: HQPalette.sheetCard))
-                    .overlay(RoundedRectangle(cornerRadius: dp(16), style: .continuous).stroke(Color.hqStroke, lineWidth: 1))
+                    .fill(Color(uiColor: InkBotPalette.sheetCard))
+                    .overlay(RoundedRectangle(cornerRadius: dp(16), style: .continuous).stroke(Color.inkBotStroke, lineWidth: 1))
             )
             .contentShape(Rectangle())
         }

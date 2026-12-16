@@ -22,7 +22,7 @@ public class NullFontFamilySourceTests
     public void NoFontFamilyIsSetToNull()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         var src = Path.Combine(dir, "src");
         var found = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
             .SelectMany(p => File.ReadAllLines(p).Select((l, i) => (p, l, i)))

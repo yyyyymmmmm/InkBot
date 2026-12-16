@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [toolnow] The thinking row names the step that runs, in a few words.
 @Suite struct ToolNowTests {

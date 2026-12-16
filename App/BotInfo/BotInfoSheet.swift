@@ -581,7 +581,7 @@ final class BotInfoModel {
     }
 }
 
-final class BotInfoController: UIHostingController<HQScaledRoot<BotInfoView>> {
+final class BotInfoController: UIHostingController<InkBotScaledRoot<BotInfoView>> {
     let model: BotInfoModel
     private var timer: Timer?
     private var editItem: UIBarButtonItem?
@@ -589,16 +589,16 @@ final class BotInfoController: UIHostingController<HQScaledRoot<BotInfoView>> {
     init(botId: String, fallback: Bot, services: any AppServices) {
         let model = BotInfoModel(botId: botId, fallback: fallback, services: services)
         self.model = model
-        super.init(rootView: HQScaledRoot(BotInfoView(model: model)))
+        super.init(rootView: InkBotScaledRoot(BotInfoView(model: model)))
         model.host = self
         title = String(localized: "Bot Info")
         navigationItem.largeTitleDisplayMode = .never
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak self] _ in
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
         close.accessibilityIdentifier = "bot-info.close"
-        navigationItem.hqPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac, after Edit
-        let edit = UIBarButtonItem.hqWord(String(localized: "Edit"), action: UIAction { [weak self] _ in
+        navigationItem.inkBotPlaceClose(close)   // [mac] Stress test 2026-10-28 #55: trailing on the Mac, after Edit
+        let edit = UIBarButtonItem.inkBotWord(String(localized: "Edit"), action: UIAction { [weak self] _ in
             guard let self else { return }
             self.navigationController?.pushViewController(EditBotController(info: self), animated: true)
         })
@@ -615,8 +615,8 @@ final class BotInfoController: UIHostingController<HQScaledRoot<BotInfoView>> {
             if folded {
                 let bot = model.bot
                 let host = UIHostingController(rootView: HStack(spacing: dp(8)) {
-                    BotAvatar(bot: bot, size: HQFont.scaled(26), tile: true, presence: false)
-                    Text(bot.name).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel).lineLimit(1)
+                    BotAvatar(bot: bot, size: InkBotFont.scaled(26), tile: true, presence: false)
+                    Text(bot.name).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                 }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader))
                 host.view.backgroundColor = .clear
                 // Measured first: handed to the bar unsized, it was given the face's width and the name was cut away.
@@ -629,8 +629,8 @@ final class BotInfoController: UIHostingController<HQScaledRoot<BotInfoView>> {
                 navigationItem.titleView = nil
             }
         }
-        guard let bar = navigationController?.navigationBar, !HQMotion.reduced else { swap(); return }
-        UIView.transition(with: bar, duration: HQMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction], animations: swap)
+        guard let bar = navigationController?.navigationBar, !InkBotMotion.reduced else { swap(); return }
+        UIView.transition(with: bar, duration: InkBotMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction], animations: swap)
     }
 
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -686,7 +686,7 @@ struct BotInfoView: View {
     @State private var barBottom: CGFloat = 0
 
     private var tabsStrip: some View {
-        HQSegmentedTabs(tabs: model.tabs, title: \.title, selection: Binding(get: { model.tab }, set: { model.select($0) }),
+        InkBotSegmentedTabs(tabs: model.tabs, title: \.title, selection: Binding(get: { model.tab }, set: { model.select($0) }),
                        identifier: "bot-info.tab")
     }
 
@@ -705,16 +705,16 @@ struct BotInfoView: View {
                     // [compact] 80 pt (was 96): the header filled half the sheet (owner 2026-10-17).
                     BotInfoFace(model: model, size: Theme.isDesktop ? 96 : 80)
                     Text(bot.name)
-                        .font(Font.hq(.title2, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title2, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("bot-info.name")
                     // The role shows only when it says something the name does not, and not when it is About's own
                     // text (UX study 2026-10-19 #2: the description showed twice).
                     if let role = BotInfoWords.headerRole(name: bot.name, role: bot.role, about: model.description) {
                         Text(role)
-                            .font(Font.hq(.subheadline))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("bot-info.role")
@@ -735,7 +735,7 @@ struct BotInfoView: View {
                     .opacity(model.headerFolded ? 0 : 1)   // [ui-sizing] the pinned copy stands in for it
                     .accessibilityHidden(model.headerFolded)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { tabsTop = $0; refold() }
-                    .hqSegmentRow(otherwise: EdgeInsets(top: 0, leading: 0, bottom: dp(4), trailing: 0))
+                    .inkBotSegmentRow(otherwise: EdgeInsets(top: 0, leading: 0, bottom: dp(4), trailing: 0))
             }
             .listSectionSpacing(.compact)
 
@@ -748,7 +748,7 @@ struct BotInfoView: View {
             case .settings: BotInfoSettingsTab(model: model)
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
         // [desktoplook] The look's header card is an outlined box: it keeps the list's own top inset, as Settings does,
         // instead of butting into the bar (UX study #122).
@@ -763,7 +763,7 @@ struct BotInfoView: View {
                     tabsStrip
                         .padding(.horizontal, dp(16))
                         .padding(.bottom, dp(8))
-                        .background(Color.hqGroupedPage)
+                        .background(Color.inkBotGroupedPage)
                 }
             }
         }
@@ -840,11 +840,11 @@ struct EditFaceBadge: View {
     var height: CGFloat
     var body: some View {
         Image(systemName: "pencil")
-            .font(Font.hqSystem(size: height * 0.5, weight: .bold))
-            .foregroundStyle(Color.hqOnTintFill)   // [paper-ink]
+            .font(Font.inkBotSystem(size: height * 0.5, weight: .bold))
+            .foregroundStyle(Color.inkBotOnTintFill)   // [paper-ink]
             .frame(width: height, height: height)
-            .background(Circle().fill(Color.hqTintFill))
-            .background(Circle().fill(Color.hqGroupedPage).padding(-dp(2)))
+            .background(Circle().fill(Color.inkBotTintFill))
+            .background(Circle().fill(Color.inkBotGroupedPage).padding(-dp(2)))
             .accessibilityHidden(true)
     }
 }
@@ -914,17 +914,17 @@ struct BotInfoSettingsTab: View {
                 }
             } label: {
                 HStack {
-                    Text("Mute Notifications").foregroundStyle(Color.hqLabel)
+                    Text("Mute Notifications").foregroundStyle(Color.inkBotLabel)
                     Spacer()
-                    Text(model.muteValue).foregroundStyle(Color.hqLabel2)
-                    Image(systemName: "chevron.up.chevron.down").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3)
+                    Text(model.muteValue).foregroundStyle(Color.inkBotLabel2)
+                    Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
                 }
             }
             .accessibilityIdentifier("bot-info.mute")
             .accessibilityValue(model.muteValue)
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Notifications")
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             Text(BotMutes.scope)
         } }
 
@@ -934,7 +934,7 @@ struct BotInfoSettingsTab: View {
                 ValueRow(title: "Voice", value: model.voiceValue) { model.openVoice() }
                     .accessibilityIdentifier("bot-info.voice")
                     .disabled(!model.online)
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Talk")
             } }
         }
@@ -966,19 +966,19 @@ struct BotInfoSettingsTab: View {
                     }
                 } label: {
                     HStack {
-                        Text("Section").foregroundStyle(Color.hqLabel)
+                        Text("Section").foregroundStyle(Color.inkBotLabel)
                         Spacer()
-                        Text(model.sectionName).foregroundStyle(Color.hqLabel2)
-                        Image(systemName: "chevron.up.chevron.down").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3)
+                        Text(model.sectionName).foregroundStyle(Color.inkBotLabel2)
+                        Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
                     }
                 }
                 .accessibilityIdentifier("bot-info.section")
                 Button("Duplicate Bot") { model.duplicate() }
                     .accessibilityIdentifier("bot-info.duplicate")
-                    .hqMacPushButton(leading: true)   // [macpass-settings r2] the Mac's push button, not a blue link row
-            } header: { HQSectionLabel {
+                    .inkBotMacPushButton(leading: true)   // [macpass-settings r2] the Mac's push button, not a blue link row
+            } header: { InkBotSectionLabel {
                 Text("Organize")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 if !model.online { Text("You can change this bot again once its gateway is back.") }
             } }
             .disabled(!model.online)
@@ -989,13 +989,13 @@ struct BotInfoSettingsTab: View {
             Section {
                 Button("Delete Bot", role: .destructive) { model.delete(source: nil) }
                     .accessibilityIdentifier("bot-info.delete")
-                    .hqMacFormButton(destructive: true)   // [macpass-settings r2] a red push button under the form, as Sign Out
+                    .inkBotMacFormButton(destructive: true)   // [macpass-settings r2] a red push button under the form, as Sign Out
             }
             .disabled(!model.online)
         }
 
         Section {
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             Text("Bot ID \(bot.id) · \(model.gatewayTitle)")
         } }
     }
@@ -1013,24 +1013,24 @@ struct BotInfoStatusLine: View {
     var body: some View {
         let bot = model.bot
         if let status = BotList.infoStatus(bot) {
-            let colour = status.tone == .tint ? Color.hqTint : status.tone == .attention ? Color.hqOrange : Color.hqLabel2
+            let colour = status.tone == .tint ? Color.inkBotTint : status.tone == .attention ? Color.inkBotOrange : Color.inkBotLabel2
             HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                 // The dot sits in the words (a small type size, so it grows with the text and wraps with the first
                 // line at the largest sizes instead of floating beside the block); the text is the dot's own tone.
                 Text("\(Text(Image(systemName: "circle.fill")).font(dotFont))\u{00A0}\(status.text)")
-                    .font(Font.hq(.footnote))
+                    .font(Font.inkBot(.footnote))
                     .foregroundStyle(colour)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(status.text)
                     .accessibilityIdentifier("bot-info.status")
                 if bot.presence?.usingComputer == true, model.screenAvailable {
-                    Text("·").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
+                    Text("·").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
                     Button { model.screen() } label: {
                         // A 44 pt target (UX study #169) that doesn't make the line taller when Watch comes and goes.
                         Text("Watch").padding(.vertical, dp(14)).contentShape(Rectangle())
                     }
-                        .font(Font.hq(.footnote, weight: .semibold))
+                        .font(Font.inkBot(.footnote, weight: .semibold))
                         .buttonStyle(.borderless)
                         .padding(.vertical, -dp(14))
                         .accessibilityIdentifier("bot-info.watch")
@@ -1041,7 +1041,7 @@ struct BotInfoStatusLine: View {
     }
 
     /// The Desktop Look's type is a fixed size already; the iOS look's grows with Dynamic Type, so it is capped.
-    private var dotFont: Font { Theme.isDesktop ? Font.hq(.caption2) : Font.system(size: min(dotPoint, 14)) }
+    private var dotFont: Font { Theme.isDesktop ? Font.inkBot(.caption2) : Font.system(size: min(dotPoint, 14)) }
 }
 
 /// [botslist] About (parity §3 L213, `info-sheet.tsx:157-166`): the description, four lines; "More" shows only when the
@@ -1056,9 +1056,9 @@ struct BotInfoAbout: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text("About").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).accessibilityAddTraits(.isHeader)
+            Text("About").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).accessibilityAddTraits(.isHeader)
             Text(text)
-                .foregroundStyle(Color.hqLabel)
+                .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(expanded ? nil : 4)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1079,7 +1079,7 @@ struct BotInfoAbout: View {
                 HStack {
                     Spacer(minLength: 0)
                     Button(expanded ? "Less" : "More") { Haptics.play(.selection); expanded.toggle() }
-                        .font(Font.hq(.footnote, weight: .semibold))
+                        .font(Font.inkBot(.footnote, weight: .semibold))
                         .buttonStyle(.borderless)
                         .frame(minHeight: dp(44))
                         .contentShape(Rectangle())
@@ -1162,7 +1162,7 @@ struct BotInfoModelSection: View {
                     .accessibilityIdentifier("bot-info.subagents")
                     .disabled(!model.online)
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             // [model-scope] Owner 2026-11-03 (menu review #2): this bot's alone, and for the default bot the same setting
             // as Settings › Model (only a code comment said so).
             Text(SettingsWords.botModelScope(bot: model.bot.name, isDefault: model.isDefault))
@@ -1184,7 +1184,7 @@ struct BotInfoModelSection: View {
                 link(String(localized: "Dreaming"), id: "bot-info.dreaming", symbol: "moon.stars") { model.openDreaming() }
                 link(String(localized: "Memory & Wiki"), id: "bot-info.memory-wiki", symbol: "book") { model.openMemoryWiki() }
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             if model.soulAvailable { Text(BotInfoWords.instructionsFooter(botName: model.bot.name)) }
         } }
     }
@@ -1194,9 +1194,9 @@ struct BotInfoModelSection: View {
         Button(action: open) {
             HStack {
                 if let symbol, !DeviceWord.isMac {
-                    Image(systemName: symbol).frame(width: dp(24)).foregroundStyle(Color.hqTintText).accessibilityHidden(true)
+                    Image(systemName: symbol).frame(width: dp(24)).foregroundStyle(Color.inkBotTintText).accessibilityHidden(true)
                 }
-                Text(title).foregroundStyle(Color.hqLabel)
+                Text(title).foregroundStyle(Color.inkBotLabel)
                 Spacer()
                 SettingsChevron()
             }
@@ -1239,7 +1239,7 @@ struct BotInfoConversations: View {
                 Button(BotInfoWords.readTitle(unread: bot.unread)) { model.toggleRead() }
                     .accessibilityIdentifier("bot-info.unread")
             }
-        } header: { HQSectionLabel { Text("Conversations") } }
+        } header: { InkBotSectionLabel { Text("Conversations") } }
     }
 
     /// [botinfo-chats] A 1-line action row in the list's tint, matching the read row and Duplicate Bot.
@@ -1256,14 +1256,14 @@ struct BotInfoConversations: View {
     @ViewBuilder private func recentLabel(_ session: SessionSummary) -> some View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: dp(2)) {
-                Text(session.title).foregroundStyle(Color.hqLabel).lineLimit(2)
-                Text(ListTime.string(session.lastActive)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text(session.title).foregroundStyle(Color.inkBotLabel).lineLimit(2)
+                Text(ListTime.string(session.lastActive)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             }
         } else {
             HStack(spacing: dp(8)) {
-                Text(session.title).foregroundStyle(Color.hqLabel).lineLimit(1)
+                Text(session.title).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(ListTime.string(session.lastActive)).foregroundStyle(Color.hqLabel2).lineLimit(1).fixedSize()
+                Text(ListTime.string(session.lastActive)).foregroundStyle(Color.inkBotLabel2).lineLimit(1).fixedSize()
             }
         }
     }

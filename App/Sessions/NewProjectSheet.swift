@@ -34,7 +34,7 @@ import UIKit
         if let sheet = navigation.sheetPresentationController {
             sheet.detents = [.large()]
             sheet.prefersGrabberVisible = false
-            sheet.hqGlassPage()
+            sheet.inkBotGlassPage()
         }
         presenter.present(navigation, animated: true)
     }
@@ -142,7 +142,7 @@ struct NewProjectSheetView: View {
                 ProjectLookPreview(name: draft.name, look: draft.look)
                     .listRowInsets(EdgeInsets(top: dp(6), leading: dp(16), bottom: dp(6), trailing: dp(16)))
                     .listRowBackground(Color.clear)
-                    .hqDesktopBareRow()
+                    .inkBotDesktopBareRow()
             }
 
             Section {
@@ -164,9 +164,9 @@ struct NewProjectSheetView: View {
                 Button(action: onChooseFolder) {
                     HStack(spacing: dp(10)) {
                         Image(systemName: "folder")
-                            .foregroundStyle(Color.hqTintText)
+                            .foregroundStyle(Color.inkBotTintText)
                         Text("Choose Folder…")
-                            .foregroundStyle(Color.hqTintText)
+                            .foregroundStyle(Color.inkBotTintText)
                         Spacer(minLength: 8)
                         SettingsChevron()
                     }
@@ -175,9 +175,9 @@ struct NewProjectSheetView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("project.choose-folder")
             } header: {
-                HQSectionLabel { Text("Project") }
+                InkBotSectionLabel { Text("Project") }
             } footer: {
-                HQSectionFooter {
+                InkBotSectionFooter {
                     Text("A project holds the chats in its folder on \(HostWord.phrase). Leave Folder empty to make a new one.")
                 }
             }
@@ -186,18 +186,18 @@ struct NewProjectSheetView: View {
                 Button(action: onChooseLook) {
                     HStack(spacing: dp(12)) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: HQShape.radius(10, .control), style: .continuous)
-                                .fill(colour.map { $0.opacity(draft.look.emoji != nil ? 0.24 : 0.16) } ?? Color.hqFill3)
-                                .frame(width: HQFont.scaled(36), height: HQFont.scaled(36))
+                            RoundedRectangle(cornerRadius: InkBotShape.radius(10, .control), style: .continuous)
+                                .fill(colour.map { $0.opacity(draft.look.emoji != nil ? 0.24 : 0.16) } ?? Color.inkBotFill3)
+                                .frame(width: InkBotFont.scaled(36), height: InkBotFont.scaled(36))
                             ProjectLookMark(look: draft.look, size: 19, defaultFilled: false)
                         }
                         VStack(alignment: .leading, spacing: dp(2)) {
                             Text("Icon & Color")
-                                .font(Font.hq(.body, weight: .medium))
-                                .foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.body, weight: .medium))
+                                .foregroundStyle(Color.inkBotLabel)
                             Text(draft.look.summaryLabel)
-                                .font(Font.hq(.footnote))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 8)
@@ -214,9 +214,9 @@ struct NewProjectSheetView: View {
                 ProjectLookColorSwatches(color: $draft.look.color, identifierPrefix: "project.new.color")
                     .padding(.vertical, dp(2))
             } header: {
-                HQSectionLabel { Text("Look (Optional)") }
+                InkBotSectionLabel { Text("Look (Optional)") }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .settingsList()
         .listSectionSpacing(.compact)
         .accessibilityIdentifier("project.newSheet")

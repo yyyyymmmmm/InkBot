@@ -155,9 +155,9 @@ struct BrowserCloudSettingsView: View {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
             } else if model.cloud == nil, let reason = model.loadFailure {
                 Section {
-                    HQEmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn’t Load Browser Use Cloud", text: reason, placement: .row) {
+                    InkBotEmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn’t Load Browser Use Cloud", text: reason, placement: .row) {
                         Button("Try Again") { Task { await model.load() } }
-                            .hqProminentButtonStyle()
+                            .inkBotProminentButtonStyle()
                             .buttonBorderShape(.capsule)
                             .accessibilityIdentifier("settings.cloud.retry")
                     }
@@ -168,20 +168,20 @@ struct BrowserCloudSettingsView: View {
             } else {
                 Section {
                     Text("Unavailable")
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .accessibilityIdentifier("settings.cloud.unavailable")
                 }
             }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         .disabled(model.working != nil)
         .overlay(alignment: .bottom) {
             if let working = model.working {
-                HStack(spacing: dp(10)) { ProgressView(); Text(working).font(Font.hq(.subheadline)) }
+                HStack(spacing: dp(10)) { ProgressView(); Text(working).font(Font.inkBot(.subheadline)) }
                     .padding(.horizontal, dp(20)).padding(.vertical, dp(12))
-                    .hqGlassEffect(in: .capsule)
+                    .inkBotGlassEffect(in: .capsule)
                     .padding(.bottom, dp(24))
                     .accessibilityIdentifier("settings.cloud.working")
             }
@@ -216,9 +216,9 @@ struct BrowserCloudSettingsView: View {
                 model.askKey(thenAll: false)
             } label: {
                 HStack {
-                    Text("API Key").foregroundStyle(Color.hqLabel)
+                    Text("API Key").foregroundStyle(Color.inkBotLabel)
                     Spacer()
-                    Text(cloud.keySet ? (cloud.keyHint ?? String(localized: "Saved")) : String(localized: "Add")).foregroundStyle(Color.hqLabel2)
+                    Text(cloud.keySet ? (cloud.keyHint ?? String(localized: "Saved")) : String(localized: "Add")).foregroundStyle(Color.inkBotLabel2)
                 }
                 .contentShape(Rectangle())
             }
@@ -227,7 +227,7 @@ struct BrowserCloudSettingsView: View {
                 Button("Remove API Key", role: .destructive) { model.confirmingForget = true }
                     .accessibilityIdentifier("settings.cloud.forget")
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             Text("Your key from browser-use.com, saved on \(HostWord.phrase) only. Browser Use bills your account by the minute while a bot’s cloud browser is open.")
         } }
     }
@@ -237,10 +237,10 @@ struct BrowserCloudSettingsView: View {
             Section {
                 Toggle("Use for All Bots", isOn: Binding(get: { cloud.all }, set: { model.setAll($0) }))
                     .accessibilityIdentifier("settings.cloud.all")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 VStack(alignment: .leading, spacing: dp(6)) {
                     if let line = BrowserCloudSettingsModel.skippedLine(model.skipped) {
-                        Text(line).foregroundStyle(Color.hqLabel).accessibilityIdentifier("settings.cloud.skipped")
+                        Text(line).foregroundStyle(Color.inkBotLabel).accessibilityIdentifier("settings.cloud.skipped")
                     }
                     Text(cloud.all
                          ? model.hosted
@@ -252,7 +252,7 @@ struct BrowserCloudSettingsView: View {
         } else {
             Section {
                 Text("Update the browser add\u{2011}on on \(HostWord.phrase) to switch every bot at once. Until then, choose Browser Use Cloud for each bot in its Bot Info › Browser.")
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
                     .accessibilityIdentifier("settings.cloud.all.unavailable")
             }
         }

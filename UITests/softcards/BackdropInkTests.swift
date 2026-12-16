@@ -8,7 +8,7 @@
 // off the screen: the ink against what is around it must measure 4.5:1.
 // Run against any stand-in gateway:
 //   TEST_RUNNER_HQN_UI_CREDENTIALS=<creds.json> TEST_RUNNER_HQN_SHOTS_DIR=<dir> xcodebuild … test
-//     -only-testing:HermesHQNativeUITests/BackdropInkTests
+//     -only-testing:InkBotUITests/BackdropInkTests
 
 import UIKit
 import XCTest
@@ -68,12 +68,12 @@ final class BackdropInkTests: XCTestCase {
         app.launchEnvironment["HQN_SIGNIN_USERNAME"] = account.username
         app.launchEnvironment["HQN_SIGNIN_PASSWORD"] = account.password
         // (Accounts reset: a gateway another suite left signed in, and since stopped, puts its notice over the Bots title.)
-        app.launchArguments = ["-HQDebugResetAccounts", "YES",
-                               "-HQDebugNoSwipePeek", "YES", "-HQDebugTalkIntroSeen", "YES", "-HQDebugResetTheme", "YES",
-                               "-HQDebugSkin", skin, "-HQDebugDesktopLook", "NO",
-                               "-HQDebugAppearance", mode, "-hqn.appearance", mode,
-                               "-HQDebugAppBackground", picture, "-HQDebugAppBackgroundDim", "\(dim)",
-                               "-HQDebugAppBackgroundCards", cards ? "YES" : "NO"] + more
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES",
+                               "-InkBotDebugNoSwipePeek", "YES", "-InkBotDebugTalkIntroSeen", "YES", "-InkBotDebugResetTheme", "YES",
+                               "-InkBotDebugSkin", skin, "-InkBotDebugDesktopLook", "NO",
+                               "-InkBotDebugAppearance", mode, "-hqn.appearance", mode,
+                               "-InkBotDebugAppBackground", picture, "-InkBotDebugAppBackgroundDim", "\(dim)",
+                               "-InkBotDebugAppBackgroundCards", cards ? "YES" : "NO"] + more
         app.launch()
         self.app = app
         XCTAssertTrue(tab("Bots").waitForExistence(timeout: 30), "signed in")
@@ -297,7 +297,7 @@ final class BackdropInkTests: XCTestCase {
     @MainActor func testInk6_ChatLook() throws {
         let mode = environment["HQN_INK_MODE"] ?? "light"
         try launch(mode: mode, picture: mode == "light" ? try nightSky() : try paleSky(), dim: 0, cards: true,
-                   more: ["-HQDebugChatBackgroundSame", "YES", "-HQDebugChatBackgroundDim", "0"])
+                   more: ["-InkBotDebugChatBackgroundSame", "YES", "-InkBotDebugChatBackgroundDim", "0"])
         tab("Sessions").tap()
         Thread.sleep(forTimeInterval: 1.0)
         let row = app.staticTexts["Plan next week"].firstMatch

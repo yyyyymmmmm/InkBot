@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("OpenClaw Workspace")
 struct OpenClawWorkspaceTests {
@@ -97,7 +97,7 @@ struct OpenClawWorkspaceTests {
         #expect(OpenClawWorkspaceParser.fallbackDisplayName(forKey: "agent:main:discord:group:guild-9") == "Discord Group")
     }
 
-    @Test("MainTabController uses native HQ SessionsViewController (Chats) with no separate Bots tab on OpenClaw")
+    @Test("MainTabController uses native InkBot SessionsViewController (Chats) with no separate Bots tab on OpenClaw")
     @MainActor
     func mainTabControllerUsesNativeHQChatsTab() {
         let openClawAccount = GatewayAccount(
@@ -113,7 +113,7 @@ struct OpenClawWorkspaceTests {
         tabs.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         tabs.view.layoutIfNeeded()
 
-        // Native tab bar stays intact, with HQ's real SessionsViewController as "Chats" (tag 1) and no separate Bots tab (tag 0).
+        // Native tab bar stays intact, with InkBot's real SessionsViewController as "Chats" (tag 1) and no separate Bots tab (tag 0).
         #expect(tabs.isTabBarHidden == false)
         let tags = (tabs.viewControllers ?? []).map(\.tabBarItem.tag)
         #expect(!tags.contains(0))

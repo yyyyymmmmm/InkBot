@@ -295,7 +295,7 @@ extension SessionsTests {
         let app = launch()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         XCTAssertTrue(waitUntil(10) { self.rpc("projects.tree").contains { $0["profile"] as? String == "default" } }, "projects read with the list")
-        let scheme = ProcessInfo.processInfo.environment["HQN_UI_SCHEME"] ?? "hermeshq-native"
+        let scheme = ProcessInfo.processInfo.environment["HQN_UI_SCHEME"] ?? "inkbot"
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         func openLink(_ query: String) {
             XCUIDevice.shared.system.open(URL(string: "\(scheme)://new-chat?\(query)")!)
@@ -560,7 +560,7 @@ extension SessionsTests {
 
     /// The same under Desktop Look, and at the largest text size, where the subtitle must not be cut short.
     @MainActor func test26c_ShowNamesEachCheckDesktopLookAndLargestText() throws {
-        showNamesEachCheck(launch(extra: ["-HQDebugDesktopLook", "YES"]), "show-desktop")
+        showNamesEachCheck(launch(extra: ["-InkBotDebugDesktopLook", "YES"]), "show-desktop")
         showNamesEachCheck(launch(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]), "show-ax")
     }
 

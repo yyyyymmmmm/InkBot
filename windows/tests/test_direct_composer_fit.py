@@ -9,7 +9,7 @@ import unittest
 from xml.etree import ElementTree as ET
 
 WINDOWS = Path(__file__).resolve().parents[1]
-UI = WINDOWS / 'src/HermesHQ.Windows'
+UI = WINDOWS / 'src/InkBot.Windows'
 FIXTURE = WINDOWS / 'tests/direct-composer'
 PAGE = UI / 'Pages/ChatPage.xaml.cs'
 CONTROLLER = UI / 'Features/Composer/ComposerController.cs'
@@ -34,7 +34,7 @@ def line(text, needle):
 def textbox_defaults():
     """Bind the replay to the app's installed WinUI template, not a guessed inner width."""
     packages = Path(os.environ.get('NUGET_PACKAGES') or Path.home() / '.nuget/packages')
-    app = ET.parse(UI / 'HermesHQ.Windows.csproj')
+    app = ET.parse(UI / 'InkBot.Windows.csproj')
     sdk, = (e.attrib['Version'] for e in app.iter('PackageReference') if e.get('Include') == 'Microsoft.WindowsAppSDK')
     nuspec, = (packages / 'microsoft.windowsappsdk' / sdk).glob('*.nuspec')
     version, = {e.attrib['version'] for e in ET.parse(nuspec).findall('.//{*}dependency')
@@ -113,7 +113,7 @@ class DirectComposerTests(unittest.TestCase):
         command = re.search(r'_commands = Ui.Quiet\(Ui.Glyph\("[^"]+", (\d+)\)', self.controller)
         attach = re.search(r'_plus = new Button\s*\{\s*Style = .*?"QuietButtonStyle".*?FontSize = (\d+)', plus, re.S)
         assert command and attach, 'cannot measure both installed leading buttons'
-        generated = '\n'.join(['global using Features = HermesHQ.Features;', 'partial class Row {',
+        generated = '\n'.join(['global using Features = InkBot.Features;', 'partial class Row {',
             'void Install() { var opening = _ctx; var ctx = opening;', line(self.page, '_composerFit = new('),
             line(self.page, 'opening.SetModelChip ='), line(self.controller, 'ctx.ComposerKeys.Add(OnKey)'), '}',
             'record Args(string Title); public void Title(string title) { var args = new Args(title);',

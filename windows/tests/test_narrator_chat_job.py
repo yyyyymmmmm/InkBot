@@ -96,7 +96,7 @@ class Workflow(unittest.TestCase):
         build = self.doc['jobs']['build']
         self.assertNotIn('needs', build)
         self.assertNotIn('narrator-chat', json.dumps(build).lower())
-        product = [s['with']['path'] for s in build['steps'] if s.get('with', {}).get('name') == 'HermesHQ-win-x64']
+        product = [s['with']['path'] for s in build['steps'] if s.get('with', {}).get('name') == 'InkBot-win-x64']
         self.assertEqual(product, ['windows/build/app'])
         gates = {s.get('name'): s.get('if') for s in build['steps']}
         broad = "runner.os == 'Windows' && runner.environment == 'github-hosted' && vars.HQW_DESKTOP_PROOF == '1'"
@@ -109,10 +109,10 @@ class Workflow(unittest.TestCase):
         self.assertTrue(all('if' not in s for s in self.steps[:6]))
         self.assertEqual(self.steps[3]['run'], 'python -B ci/narrator_chat_job.py admit')
         self.assertEqual(self.steps[4]['run'].strip().splitlines(), [
-            'dotnet restore src/HermesHQ.Windows -r win-x64 -p:Platform=x64 -p:Configuration=Release',
+            'dotnet restore src/InkBot.Windows -r win-x64 -p:Platform=x64 -p:Configuration=Release',
             'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }',
             '$targets = (Resolve-Path ci/narrator-chat/Fixture.targets).Path',
-            'dotnet publish src/HermesHQ.Windows -c Release -r win-x64 -p:Platform=x64 "-p:CustomAfterMicrosoftCommonTargets=$targets" --no-restore -o build/narrator-chat-app',
+            'dotnet publish src/InkBot.Windows -c Release -r win-x64 -p:Platform=x64 "-p:CustomAfterMicrosoftCommonTargets=$targets" --no-restore -o build/narrator-chat-app',
             'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }',
             "if (Test-Path -LiteralPath build/narrator-chat) { throw 'Refusing pre-existing Narrator evidence.' }"])
         self.assertEqual(self.steps[5]['id'], 'walk')

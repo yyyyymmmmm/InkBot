@@ -103,7 +103,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
         let before = a.gets()
         let rosters = a.count("profiles.list")
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearanceArguments
         app.launch()
         XCTAssertTrue(cell(app, "ivy").waitForExistence(timeout: 25), "the saved sign-in opens the list with no gateway")
         XCTAssertTrue(waitUntil(timeout: 6) { self.rowShows(app, "ivy", .photoA) }, "photo A from this phone's own copy")
@@ -418,7 +418,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
     // MARK: - P13 Move and Scale, and its loading state
 
     @MainActor func testP13_MoveAndScaleAndItsLoadingState() throws {
-        let app = launch(pick: ["portrait.jpg"], arguments: ["-HQDebugBotPhotoDelay", "6"])
+        let app = launch(pick: ["portrait.jpg"], arguments: ["-InkBotDebugBotPhotoDelay", "6"])
         openEditBot(app, "notes")
         pickPhoto(app)
         let stage = app.descendants(matching: .any)["photo-framer.stage"]
@@ -768,7 +768,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
 
     @MainActor func testP21_TheReplyPeekShowsThePhoto() throws {
         try a.control("/__photoheads/reply-delay", ["seconds": 12])
-        let app = launch(arguments: ["-HQDebugPeekHold", "YES"])
+        let app = launch(arguments: ["-InkBotDebugPeekHold", "YES"])
         XCTAssertTrue(waitUntil(timeout: 40) { self.rowShows(app, "ivy", .photoA) })
         cell(app, "ivy").tap()
         let field = app.textViews["composer.text"]
@@ -799,8 +799,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
 
     /// L819's alert half, as far as a simulator goes (no pushed alert reaches one from a gateway): a reply that lands
     /// while the app is on the Home Screen is posted by the app itself with the bot as its sender. In the build that
-    /// may send Communication Notifications (the original record's: HQ_IDENTITY=original) the sender's picture is the
-    /// bot's photo; the other build has no such entitlement and iOS shows the app's icon.
+    /// may send Communication Notifications, so the sender's picture is the bot's photo.
     @MainActor func testP21b_AReplyWhileAwayAlertsWithThePhoto() throws {
         try a.control("/__photoheads/reply-delay", ["seconds": 10])
         let app = launch()
@@ -832,7 +831,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
         let screenshot = springboard.screenshot()
         let frame = banner.frame, screen = springboard.frame.size
         XCTAssertTrue(banner.label.localizedCaseInsensitiveContains("Ivy"), "the alert is from Ivy: \(banner.label)")
-        let identity = AppFiles.isOriginal ? "original" : "native"
+        let identity = "inkbot"
         let mode = ProcessInfo.processInfo.environment["HQN_SHOTS_DARK"] == "1" ? "dark" : "light"
         if let dir = ProcessInfo.processInfo.environment["HQN_SHOTS"], !dir.isEmpty {
             try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("photoheads-alert-reply-while-away-\(identity)-\(mode).png"))
@@ -846,11 +845,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
         let pixels = try XCTUnwrap(Pixels(image, points: screen))
         let band = CGRect(x: 0, y: max(0, frame.minY - 40), width: screen.width, height: frame.height + 80)
         let photoRun = pixels.longestRun(of: .photoA, in: band)
-        if AppFiles.isOriginal {
-            XCTAssertGreaterThanOrEqual(photoRun, 14, "the sender's picture is Ivy's photo (banner \(frame))")
-        } else {
-            XCTAssertLessThan(photoRun, 14, "this build sends no sender picture: if it starts to, assert the photo here (banner \(frame))")
-        }
+        XCTAssertGreaterThanOrEqual(photoRun, 14, "the sender's picture is Ivy's photo (banner \(frame))")
         app.activate()
         XCTAssertTrue(cell(app, "ivy").waitForExistence(timeout: 10))
     }
@@ -955,8 +950,8 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
     @MainActor func testS2_NoGatewayOnSaveThenTryAgain() throws {
         // The upload's own wait is 30 s (`BotPhotoTiming.uploadTimeout`: the unit test `theUploadWaitIsThirtySeconds`
         // pins the number and `aNewPhotoGoesUpFirstThenItsKindInOneConfigure` that the upload is sent with it). Here
-        // it is 5 s (`-HQDebugUploadTimeout`), so the test can hold the alert to a narrow window instead of a wide one.
-        let app = launch(pick: ["portrait.jpg"], arguments: ["-HQDebugUploadTimeout", "5"])
+        // it is 5 s (`-InkBotDebugUploadTimeout`), so the test can hold the alert to a narrow window instead of a wide one.
+        let app = launch(pick: ["portrait.jpg"], arguments: ["-InkBotDebugUploadTimeout", "5"])
         XCTAssertTrue(waitUntil(timeout: 40) { self.a.gets() >= 8 })
         openEditBot(app, "ivy")
         stagePhoto(app)
@@ -1100,7 +1095,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
         try Data(repeating: 7, count: 64 * 1024).write(to: picks.appendingPathComponent("left-by-a-closed-pick.jpg"))
         XCTAssertEqual(AppFiles.pickLeftovers(), ["left-by-a-closed-pick.jpg"])
         app = XCUIApplication()
-        app.launchArguments = ["-HQDebugNoDrag", "YES"] + appearanceArguments
+        app.launchArguments = ["-InkBotDebugNoDrag", "YES"] + appearanceArguments
         app.launch()
         XCTAssertTrue(cell(app, "ivy").waitForExistence(timeout: 25))
         XCTAssertTrue(waitUntil(timeout: 8) { self.rowShows(app, "ivy", .photoA) }, "Ivy still wears photo A")
@@ -1151,7 +1146,7 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
     var appearanceArguments: [String] {
         let environment = ProcessInfo.processInfo.environment
         return (environment["HQN_SHOTS_DARK"] == "1" ? ["-hqn.appearance", "dark"] : [])
-            + (environment["HQN_UI_DESKTOPLOOK"] == "1" ? ["-HQDebugDesktopLook", "YES"] : [])
+            + (environment["HQN_UI_DESKTOPLOOK"] == "1" ? ["-InkBotDebugDesktopLook", "YES"] : [])
     }
 
     /// A clean phone signed in to a fixture (the sign-in comes from the launch environment: no typing, no "Save
@@ -1159,8 +1154,8 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
     @MainActor func launch(_ fixture: PhotoFixture? = nil, pick: [String] = [], arguments: [String] = []) -> XCUIApplication {
         let gateway = fixture ?? a!
         let app = XCUIApplication()
-        var all = ["-HQDebugResetAccounts", "YES", "-HQDebugNoDrag", "YES"] + appearanceArguments + arguments
-        if !pick.isEmpty { all += ["-HQDebugBotPhoto", pick.map { (media as NSString).appendingPathComponent($0) }.joined(separator: ",")] }
+        var all = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugNoDrag", "YES"] + appearanceArguments + arguments
+        if !pick.isEmpty { all += ["-InkBotDebugBotPhoto", pick.map { (media as NSString).appendingPathComponent($0) }.joined(separator: ",")] }
         app.launchArguments = all
         app.launchEnvironment = ["HQN_SIGNIN_URL": gateway.url, "HQN_SIGNIN_USERNAME": gateway.username, "HQN_SIGNIN_PASSWORD": gateway.password]
         app.launch()
@@ -1365,10 +1360,9 @@ final class PhotoHeadsEndToEndTests: XCTestCase {
         dismissSavePassword(app, wait: 3)
     }
 
-    /// The original record's build offers to set notifications up when the gateway has no push plugin (the stand-in
+    /// The app offers to set notifications up when the gateway has no push plugin (the stand-in
     /// has none): declined, so it never takes a tap.
     @MainActor func dismissSetupOffer(_ app: XCUIApplication) {
-        guard AppFiles.isOriginal else { return }
         let offer = app.alerts.firstMatch
         if offer.waitForExistence(timeout: 6), offer.buttons["Not Now"].exists { offer.buttons["Not Now"].tap() }
     }

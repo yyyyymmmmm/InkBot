@@ -146,7 +146,7 @@ struct MemoNotice: Equatable {
         return UserDefaults.standard.object(forKey: Self.sendOnReleaseKey) as? Bool ?? true
     }
     #if DEBUG
-    /// `-HQDebugSendOnRelease NO` (this launch only).
+    /// `-InkBotDebugSendOnRelease NO` (this launch only).
     static var debugSendOnRelease: Bool?
     #endif
 

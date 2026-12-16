@@ -7,7 +7,7 @@ import Foundation
 import QuartzCore
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// The socket as a script: what the app sent, and what "Hermes" says back (pushed by the test, or by `onSend`).
 nonisolated final class ScriptedWordsSocket: GatewayWordsSocket, @unchecked Sendable {

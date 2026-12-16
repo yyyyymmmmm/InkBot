@@ -1,14 +1,14 @@
-// [drafts] A bot's draft for review (the add-on's `draft_message`, hermes-hq-push 0.9.47 drafts.py): a message the
+// [drafts] A bot's draft for review (the add-on's `draft_message`, inkbot-bridge 0.1.0 drafts.py): a message the
 // bot wrote for the person to send to someone else (Slack, email, a text), drawn in the chat as a card with the text,
 // Send, Edit and Don't Send. The tool sends nothing and doesn't wait: the card is the tool call, and the person's
 // answer goes back as an ordinary message whose first line names the draft:
 //
-//     [Hermes HQ draft d-1a2b3c4d: send]
+//     [InkBot draft d-1a2b3c4d: send]
 //     Send this to #finance (Slack) exactly as written:
 //
 //     <the final text, edits included>
 //
-//     [Hermes HQ draft d-1a2b3c4d: skip]
+//     [InkBot draft d-1a2b3c4d: skip]
 //     Don't send this draft.
 //
 // The bot then sends that text with its own tool for the place. Everything here reads the transcript alone, so a
@@ -75,7 +75,7 @@ nonisolated enum DraftCards {
     /// add-on keeps `draft_message` from its bots, so a draft is never left where nobody sees a card.
     static let cardsPath = "/drafts/cards"
 
-    /// The add-on has `draft_message` (0.9.47's `draftCards`) and hasn't heard from such an app (`draftCardsShown`).
+    /// The add-on has `draft_message` (0.1.0's `draftCards`) and hasn't heard from such an app (`draftCardsShown`).
     static func cardsUntold(_ status: [String: Any]?) -> Bool {
         (status?["draftCards"] as? NSNumber)?.boolValue == true && (status?["draftCardsShown"] as? NSNumber)?.boolValue != true
     }
@@ -408,7 +408,7 @@ nonisolated enum DraftCards {
         let safeCc = oneLine(draft.cc)
         let safeBcc = oneLine(draft.bcc)
         let safeSubject = oneLine(draft.subject)
-        var lines = ["[Hermes HQ draft \(draft.id): send]",
+        var lines = ["[InkBot draft \(draft.id): send]",
                      (edited ? editedLead : "") + (safeTo.isEmpty ? "Send this on \(safeApp)" : "Send this to \(safePlace)")
                          + (safeFrom.isEmpty ? "" : " from \(safeFrom)") + (safeVia.isEmpty ? "" : " (\(safeVia))") + written]
         if !safeCc.isEmpty { lines.append("Cc: \(safeCc)") }
@@ -419,12 +419,12 @@ nonisolated enum DraftCards {
 
     /// What Don't Send sends.
     static func skipMessage(_ draft: Draft) -> String {
-        "[Hermes HQ draft \(draft.id): skip]\nDon't send this draft."
+        "[InkBot draft \(draft.id): skip]\nDon't send this draft."
     }
 
     /// How every answer starts.
-    static let markLead = "[Hermes HQ draft "
-    private static let mark = TRx(#"^\s*\[Hermes HQ draft (d-[0-9a-f]{8}): (send|skip)\]"#)
+    static let markLead = "[InkBot draft "
+    private static let mark = TRx(#"^\s*\[InkBot draft (d-[0-9a-f]{8}): (send|skip)\]"#)
 
     /// The draft a message of yours answers, and how.
     static func answer(in text: String) -> (id: String, answer: Answer)? {

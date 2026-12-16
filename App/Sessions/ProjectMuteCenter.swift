@@ -31,7 +31,7 @@ final class ProjectMuteCenter {
     /// The signed-in gateway's chats in projects that are not on All (stored id → level): replaces its part of the list.
     func update(_ chats: [String: ProjectNotify]) {
         #if DEBUG
-        // UI tests read which chats the list names (`-HQDebugTextOut`).
+        // UI tests read which chats the list names (`-InkBotDebugTextOut`).
         let named = chats.filter { $0.value != .all }.map { "\($0.key)=\($0.value.rawValue)" }.sorted().joined(separator: "\n")
         if named != lastNamed {
             lastNamed = named

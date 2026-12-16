@@ -41,23 +41,23 @@ done
 echo "attachments fixture on 127.0.0.1:$PORT (pid $FIXTURE_PID)"
 
 xcrun simctl bootstatus $SIM -b >/dev/null 2>&1 || true
-xcrun simctl privacy $SIM grant photos-add com.charlesmcdowell.hermeshq.native >/dev/null 2>&1 || true
+xcrun simctl privacy $SIM grant photos-add com.inkbot.app >/dev/null 2>&1 || true
 
 [[ -n "$HQN_SKIP_XCODEGEN" ]] || xcodegen generate -q   # integration: parallel suites share one project
 ONLY=()
 if [[ -n "$HQN_ATTACH_ONLY" ]]; then
-  for t in ${(s:,:)HQN_ATTACH_ONLY}; do ONLY+=(-only-testing:HermesHQNativeUITests/AttachmentsEndToEndTests/$t); done
+  for t in ${(s:,:)HQN_ATTACH_ONLY}; do ONLY+=(-only-testing:InkBotUITests/AttachmentsEndToEndTests/$t); done
 else
-  ONLY=(-only-testing:HermesHQNativeUITests/AttachmentsEndToEndTests)
+  ONLY=(-only-testing:InkBotUITests/AttachmentsEndToEndTests)
 fi
 FAILED=0
 for run in $(seq 1 $RUNS); do
   TEST_RUNNER_HQN_UI_CREDENTIALS=$FIX/attach.json TEST_RUNNER_HQN_UI_FIXTURE_URL=http://127.0.0.1:$PORT \
   TEST_RUNNER_HQN_ATTACH_MEDIA=$MEDIA TEST_RUNNER_HQN_UI_SHOTS=$SHOTS \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI \
     -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ${HQN_DD:-build/dd} test -quiet $ONLY \
     > build/last-e2e-attachments-$run.log 2>&1 && STATUS=0 || STATUS=$?
-  RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-HermesHQNativeUI-*.xcresult | head -1)
+  RESULT=$(ls -td ${HQN_DD:-build/dd}/Logs/Test/Test-InkBotUI-*.xcresult | head -1)
   python3 scripts/e2e-summary.py "$RESULT" || grep -E "error:|failed" build/last-e2e-attachments-$run.log | tail -20
   echo "e2e-attachments run $run/$RUNS: xcodebuild exit $STATUS"
   [[ $STATUS -eq 0 ]] || FAILED=1

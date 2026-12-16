@@ -2,7 +2,7 @@
 // Lock Screen card and Dynamic Island pill. Adapts automatically:
 // - 1 item: renders the rich single-item view (bot name, step count, live timer, full 2-line step, earlier steps)
 //   so a single active bot never shows a sparse table or duplicate app header.
-// - 2+ items: renders a balanced multi-row card (`[icon] Hermes HQ` left, `3 active` right-aligned over the status
+// - 2+ items: renders a balanced multi-row card (`[icon] InkBot` left, `3 active` right-aligned over the status
 //   column, hairline divider, and natural left-flowing `[Title]  [Subtitle]  [Spacer]  [Status]` rows). Each row is
 //   an individual SwiftUI `Link` opening its exact chat or job directly.
 
@@ -12,14 +12,14 @@ import WidgetKit
 
 struct GroupedActivityWidget: Widget {
     var body: some WidgetConfiguration {
-        ActivityConfiguration(for: HQGroupedLiveAttributes.self) { context in
+        ActivityConfiguration(for: InkBotGroupedLiveAttributes.self) { context in
             let url = (context.state.soleItem?.link ?? context.attributes.link).flatMap(URL.init(string:))
             GroupedBannerView(attributes: context.attributes, state: context.state, stale: context.isStale)
                 .widgetURL(url)
         } dynamicIsland: { context in
             let attributes = context.attributes
             let state = context.state
-            let single = state.soleItem.map { item -> (HQLiveAttributes, LiveActivityContent, LiveCard) in
+            let single = state.soleItem.map { item -> (InkBotLiveAttributes, LiveActivityContent, LiveCard) in
                 let attrs = GroupedLook.singleAttributes(item, accent: attributes.accent)
                 let content = item.singleContent
                 return (attrs, content, LiveCard(attrs, content, stale: context.isStale))
@@ -123,7 +123,7 @@ struct GroupedActivityWidget: Widget {
 /// Switches between the Lock Screen / Notification Center banner (`.medium`) and Apple Watch Smart Stack / CarPlay (`.small`).
 private struct GroupedBannerView: View {
     @Environment(\.activityFamily) private var activityFamily
-    let attributes: HQGroupedLiveAttributes
+    let attributes: InkBotGroupedLiveAttributes
     let state: LiveGroupedContent
     let stale: Bool
 
@@ -164,7 +164,7 @@ private struct GroupedBannerView: View {
 
 /// Compact 2-line banner for Apple Watch Smart Stack and CarPlay (`.small` activity family) when 2+ items exist.
 private struct GroupedSmallBannerView: View {
-    let attributes: HQGroupedLiveAttributes
+    let attributes: InkBotGroupedLiveAttributes
     let state: LiveGroupedContent
     let stale: Bool
 
@@ -213,7 +213,7 @@ private struct GroupedSmallBannerView: View {
 /// Lock Screen grouped card for 2+ items: balanced left/right header with subtle hairline divider over up to 5
 /// individually tappable rows.
 struct GroupedLockScreenView: View {
-    let attributes: HQGroupedLiveAttributes
+    let attributes: InkBotGroupedLiveAttributes
     let state: LiveGroupedContent
     let stale: Bool
 
@@ -408,8 +408,8 @@ enum GroupedLook {
         return (item.title, item.subtitle)
     }
 
-    static func singleAttributes(_ item: LiveGroupedItem, accent: [Double]?) -> HQLiveAttributes {
-        HQLiveAttributes(subject: item.subject, botName: item.botName ?? item.title, detail: item.detail,
+    static func singleAttributes(_ item: LiveGroupedItem, accent: [Double]?) -> InkBotLiveAttributes {
+        InkBotLiveAttributes(subject: item.subject, botName: item.botName ?? item.title, detail: item.detail,
                          link: item.link, accent: accent)
     }
 

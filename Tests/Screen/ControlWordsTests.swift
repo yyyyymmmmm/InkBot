@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// UX study 2026-10-19 #81, #86: Watch Browser and Screen use one pair of words for taking control and giving it back.
 @Suite struct ControlWordsTests {

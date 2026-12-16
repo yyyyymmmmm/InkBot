@@ -4,7 +4,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct DesktopEdgesTests {
     private func edges(_ scroll: UIScrollView) -> [Bool] {

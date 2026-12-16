@@ -11,7 +11,7 @@ import Network
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Security Wave 2: Net, OpenClaw, Terminal", .serialized)
 struct SecurityWave2NetOpenClawTests {
@@ -129,11 +129,11 @@ struct SecurityWave2NetOpenClawTests {
             name: "mac-studio",
             type: "_openclaw-gw._tcp",
             domain: "local.",
-            txt: ["tailnetDns": "studio.tail1234.ts.net", "gatewayPort": "443", "displayName": "Studio\u{202E}Mac\n\u{0007}HQ"]
+            txt: ["tailnetDns": "studio.tail1234.ts.net", "gatewayPort": "443", "displayName": "Studio\u{202E}Mac\n\u{0007}InkBot"]
         ))
         #expect(ts.address == "wss://studio.tail1234.ts.net")
         #expect(!ts.isCleartext)
-        #expect(ts.name == "StudioMac HQ")
+        #expect(ts.name == "StudioMac InkBot")
 
         // Valid .local and RFC 1918 lanHost
         let localWS = try #require(OpenClawDiscovery.parseTXT(
@@ -444,8 +444,8 @@ struct SecurityWave2NetOpenClawTests {
         #expect(TerminalOSCPolicy.maximumClipboardBytes == 64 * 1024)
         #expect(TerminalOSCPolicy.maximumTitleLength == 120)
 
-        // HQTerminalView initializes cleanly with hardened options
-        let view = HQTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 240), font: nil)
+        // InkBotTerminalView initializes cleanly with hardened options
+        let view = InkBotTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 240), font: nil)
         #expect(view.bounds.width == 320)
 
         // Title sanitization: strips control, bidi, invisible chars, collapses whitespace, caps length

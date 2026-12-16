@@ -43,7 +43,7 @@ struct KanbanBoardColumn: Equatable {
     /// them, where every other Tool's cards (Status, Usage, Spawn Tree) start on the title's edge.
     static let margin: CGFloat = MacInset.side
     /// The narrowest a column gets before the board scrolls sideways instead.
-    static var narrowest: CGFloat { HQFont.scaled(224) }
+    static var narrowest: CGFloat { InkBotFont.scaled(224) }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -115,10 +115,10 @@ struct KanbanBoardColumn: Equatable {
             guard dropping != oldValue else { return }
             // A tick as the column lights for a card held over it, as a list's drop target does (Sessions' projects).
             if dropping { Haptics.play(.selection) }
-            if HQMotion.reduced || window == nil {
+            if InkBotMotion.reduced || window == nil {
                 paint()
             } else {
-                UIView.animate(withDuration: HQMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: guarded by HQMotion.reduced
+                UIView.animate(withDuration: InkBotMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: guarded by InkBotMotion.reduced
                     self.paint()
                 }
             }
@@ -194,7 +194,7 @@ struct KanbanBoardColumn: Equatable {
         list.translatesAutoresizingMaskIntoConstraints = false
         list.accessibilityIdentifier = "kanban.column.\(status).cards"
         #if targetEnvironment(macCatalyst)
-        MacHover.drawsOwnHover(list)   // KanbanCardView paints its own shape-fitted hover via hqPointerFill
+        MacHover.drawsOwnHover(list)   // KanbanCardView paints its own shape-fitted hover via inkBotPointerFill
         #endif
         addSubview(list)
 
@@ -204,7 +204,7 @@ struct KanbanBoardColumn: Equatable {
         empty.translatesAutoresizingMaskIntoConstraints = false
         addSubview(empty)
 
-        let dividerHeight = headerDivider.heightAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale))
+        let dividerHeight = headerDivider.heightAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale))
         headerDividerHeight = dividerHeight
 
         NSLayoutConstraint.activate([
@@ -229,7 +229,7 @@ struct KanbanBoardColumn: Equatable {
         let cell = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
             guard let self, let row = self.board?.row(id) else { return }
             let chosen = self.board?.selected == id
-            cell.contentConfiguration = UIHostingConfiguration { KanbanCardView(row: row, selected: chosen) }.hqMargins().margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration { KanbanCardView(row: row, selected: chosen) }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
             cell.accessibilityIdentifier = "kanban-task-\(id)"
         }
@@ -281,7 +281,7 @@ struct KanbanBoardColumn: Equatable {
         override func layoutSubviews() {
             super.layoutSubviews()
             layer.cornerRadius = Theme.isDesktop
-                ? HQShape.desktopRadius(.inline)
+                ? InkBotShape.desktopRadius(.inline)
                 : min(bounds.height / 2, 11)
         }
     }
@@ -293,15 +293,15 @@ struct KanbanBoardColumn: Equatable {
         let isBlockedActive = status == "blocked" && !isEmpty
         let isRunningActive = status == "running" && !isEmpty
 
-        panel.layer.cornerRadius = desktop ? HQShape.desktopRadius(.card) : MacRadius.card
+        panel.layer.cornerRadius = desktop ? InkBotShape.desktopRadius(.card) : MacRadius.card
         if dropping {
-            panel.backgroundColor = HQPalette.tint.withAlphaComponent(0.08)
-            panel.layer.borderWidth = HQShape.line(2)
-            panel.layer.borderColor = HQPalette.tint.resolvedColor(with: traitCollection).cgColor
+            panel.backgroundColor = InkBotPalette.tint.withAlphaComponent(0.08)
+            panel.layer.borderWidth = InkBotShape.line(2)
+            panel.layer.borderColor = InkBotPalette.tint.resolvedColor(with: traitCollection).cgColor
         } else {
             panel.backgroundColor = desktop ? .clear : Self.panelFill
-            panel.layer.borderWidth = HQShape.hairline
-            panel.layer.borderColor = (desktop ? UIColor(Color.hqStroke) : Self.panelBorder)
+            panel.layer.borderWidth = InkBotShape.hairline
+            panel.layer.borderColor = (desktop ? UIColor(Color.inkBotStroke) : Self.panelBorder)
                 .resolvedColor(with: traitCollection).cgColor
         }
 
@@ -309,36 +309,36 @@ struct KanbanBoardColumn: Equatable {
         dot.backgroundColor = isEmpty ? Self.scaledAlpha(statusTone, by: 0.45) : statusTone
 
         name.font = MacType.sectionHeader
-        name.textColor = isEmpty ? HQPalette.label2 : HQPalette.label
+        name.textColor = isEmpty ? InkBotPalette.label2 : InkBotPalette.label
 
         let lockConfig: UIImage.SymbolConfiguration = DeviceWord.isMac
             ? UIImage.SymbolConfiguration(pointSize: (11.5 * MacGlyph.chromeScale).rounded(), weight: .medium)
             : UIImage.SymbolConfiguration(textStyle: .caption2)
         lock.image = UIImage(systemName: "lock.fill", withConfiguration: lockConfig)
-        lock.tintColor = HQPalette.label3
+        lock.tintColor = InkBotPalette.label3
 
-        count.font = HQFont.digits(13, weight: isBlockedActive || isRunningActive ? .semibold : .medium, like: .footnote)
+        count.font = InkBotFont.digits(13, weight: isBlockedActive || isRunningActive ? .semibold : .medium, like: .footnote)
         if isBlockedActive {
-            countPill.backgroundColor = HQPalette.red.withAlphaComponent(0.12)
-            count.textColor = HQPalette.red
+            countPill.backgroundColor = InkBotPalette.red.withAlphaComponent(0.12)
+            count.textColor = InkBotPalette.red
         } else if isRunningActive {
-            let green = UIColor(Color.hqGreen)
+            let green = UIColor(Color.inkBotGreen)
             countPill.backgroundColor = green.withAlphaComponent(0.12)
             count.textColor = green
         } else if isEmpty {
             countPill.backgroundColor = .clear
-            count.textColor = HQPalette.label3
+            count.textColor = InkBotPalette.label3
         } else {
             countPill.backgroundColor = Self.countPillFill
-            count.textColor = HQPalette.headCount()
+            count.textColor = InkBotPalette.headCount()
         }
         countPill.setNeedsLayout()
 
-        headerDividerHeight?.constant = HQShape.pixel(traitCollection.displayScale)
-        headerDivider.backgroundColor = desktop ? Self.scaledAlpha(UIColor(Color.hqStroke), by: 0.6) : Self.dividerTone
+        headerDividerHeight?.constant = InkBotShape.pixel(traitCollection.displayScale)
+        headerDivider.backgroundColor = desktop ? Self.scaledAlpha(UIColor(Color.inkBotStroke), by: 0.6) : Self.dividerTone
 
-        empty.font = HQFont.preferred(.footnote)
-        empty.textColor = HQPalette.label3
+        empty.font = InkBotFont.preferred(.footnote)
+        empty.textColor = InkBotPalette.label3
     }
 
     func apply(_ next: [String], changed: Set<String>, animated: Bool) {
@@ -352,7 +352,7 @@ struct KanbanBoardColumn: Equatable {
         snapshot.appendSections([0])
         snapshot.appendItems(next)
         snapshot.reconfigureItems(next.filter(changed.contains))
-        data.apply(snapshot, animatingDifferences: animated && window != nil && !HQMotion.reduced)
+        data.apply(snapshot, animatingDifferences: animated && window != nil && !InkBotMotion.reduced)
     }
 
     func reconfigure(_ some: [String]) {
@@ -396,7 +396,7 @@ struct KanbanBoardColumn: Equatable {
         guard let cell = collectionView.cellForItem(at: indexPath) else { return nil }
         let parameters = UIDragPreviewParameters()
         parameters.backgroundColor = .clear
-        let radius = Theme.isDesktop ? HQShape.desktopRadius(.control) : KanbanCardView.radius
+        let radius = Theme.isDesktop ? InkBotShape.desktopRadius(.control) : KanbanCardView.radius
         parameters.visiblePath = UIBezierPath(roundedRect: cell.bounds, cornerRadius: radius)
         return parameters
     }
@@ -448,16 +448,16 @@ struct KanbanCardView: View {
     var body: some View {
         let _ = Theme.touch()
         let desktop = Theme.isDesktop
-        let shape = RoundedRectangle(cornerRadius: desktop ? HQShape.desktopRadius(.control) : Self.radius, style: .continuous)
-        let cardFill: Color = desktop ? Color.hqGroupedCard : Color(uiColor: HQPalette.card)
+        let shape = RoundedRectangle(cornerRadius: desktop ? InkBotShape.desktopRadius(.control) : Self.radius, style: .continuous)
+        let cardFill: Color = desktop ? Color.inkBotGroupedCard : Color(uiColor: InkBotPalette.card)
         let strokeColor: Color = selected
-            ? Color.hqTint.opacity(0.68)
-            : Color(uiColor: desktop ? UIColor(Color.hqStroke) : HQPalette.cardEdge)
+            ? Color.inkBotTint.opacity(0.68)
+            : Color(uiColor: desktop ? UIColor(Color.inkBotStroke) : InkBotPalette.cardEdge)
 
         VStack(alignment: .leading, spacing: dp(8)) {
             Text(row.title.isEmpty ? row.id : row.title)
-                .font(Font.hq(.subheadline, weight: .medium))
-                .foregroundStyle(row.isDone ? Color.hqLabel.opacity(0.8) : Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: .medium))
+                .foregroundStyle(row.isDone ? Color.inkBotLabel.opacity(0.8) : Color.inkBotLabel)
                 .lineSpacing(1.5)
                 .lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
@@ -468,20 +468,20 @@ struct KanbanCardView: View {
                     ForEach(Array(row.alertBits.enumerated()), id: \.offset) { _, bit in
                         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                             Image(systemName: "exclamationmark.circle.fill")
-                                .font(Font.hq(.caption2))
-                                .foregroundStyle(Color.hqRed)
+                                .font(Font.inkBot(.caption2))
+                                .foregroundStyle(Color.inkBotRed)
                             Text(bit.text)
-                                .font(Font.hq(.caption, weight: .semibold))
-                                .foregroundStyle(Color.hqRed)
+                                .font(Font.inkBot(.caption, weight: .semibold))
+                                .foregroundStyle(Color.inkBotRed)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.horizontal, dp(8))
                         .padding(.vertical, dp(4))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background {
-                            let badge = RoundedRectangle(cornerRadius: desktop ? HQShape.desktopRadius(.inline) : 6, style: .continuous)
-                            badge.fill(Color.hqRed.opacity(0.10))
-                                .overlay(badge.strokeBorder(Color.hqRed.opacity(0.24), lineWidth: HQShape.hairline))
+                            let badge = RoundedRectangle(cornerRadius: desktop ? InkBotShape.desktopRadius(.inline) : 6, style: .continuous)
+                            badge.fill(Color.inkBotRed.opacity(0.10))
+                                .overlay(badge.strokeBorder(Color.inkBotRed.opacity(0.24), lineWidth: InkBotShape.hairline))
                         }
                     }
                 }
@@ -489,20 +489,20 @@ struct KanbanCardView: View {
             if let running = row.runningText {
                 HStack(spacing: dp(6)) {
                     Circle()
-                        .fill(Color.hqGreen)
+                        .fill(Color.inkBotGreen)
                         .frame(width: dp(6), height: dp(6))
                     Text(running)
-                        .font(Font.hq(.caption, weight: .medium))
+                        .font(Font.inkBot(.caption, weight: .medium))
                         .monospacedDigit()
-                        .foregroundStyle(Color.hqGreen)
+                        .foregroundStyle(Color.inkBotGreen)
                         .lineLimit(1)
                 }
                 .padding(.horizontal, dp(8))
                 .padding(.vertical, dp(4))
                 .background {
-                    let badge = RoundedRectangle(cornerRadius: desktop ? HQShape.desktopRadius(.inline) : 6, style: .continuous)
-                    badge.fill(Color.hqGreen.opacity(0.10))
-                        .overlay(badge.strokeBorder(Color.hqGreen.opacity(0.18), lineWidth: HQShape.hairline))
+                    let badge = RoundedRectangle(cornerRadius: desktop ? InkBotShape.desktopRadius(.inline) : 6, style: .continuous)
+                    badge.fill(Color.inkBotGreen.opacity(0.10))
+                        .overlay(badge.strokeBorder(Color.inkBotGreen.opacity(0.18), lineWidth: InkBotShape.hairline))
                 }
             }
 
@@ -514,15 +514,15 @@ struct KanbanCardView: View {
         .background {
             ZStack {
                 shape.fill(cardFill)
-                if selected { shape.fill(Color.hqTint.opacity(0.12)) }
+                if selected { shape.fill(Color.inkBotTint.opacity(0.12)) }
             }
         }
-        .overlay(shape.strokeBorder(strokeColor, lineWidth: selected ? HQShape.line(1.5) : HQShape.hairline))
+        .overlay(shape.strokeBorder(strokeColor, lineWidth: selected ? InkBotShape.line(1.5) : InkBotShape.hairline))
         .shadow(color: !desktop && colorScheme == .light ? Color.black.opacity(selected ? 0.06 : 0.035) : .clear,
                 radius: selected ? 3 : 2, x: 0, y: 1)
         // [rest-hands 2026-11-17] A card answers the pointer as the app's other cards do: lit under it, deeper while the
         // button is down (a real pointer found it dead; the column lists sit too deep for the screen's row hover).
-        .hqPointerFill(shape, on: !selected)
+        .inkBotPointerFill(shape, on: !selected)
         .contentShape(shape)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.spokenLabel)
@@ -541,8 +541,8 @@ struct KanbanCardView: View {
                     face
                     if let who = row.assigneeLabel {
                         Text(who)
-                            .font(Font.hq(.caption, weight: row.assignee != nil ? .medium : .regular))
-                            .foregroundStyle(row.assignee != nil ? Color.hqLabel2 : Color.hqLabel3)
+                            .font(Font.inkBot(.caption, weight: row.assignee != nil ? .medium : .regular))
+                            .foregroundStyle(row.assignee != nil ? Color.inkBotLabel2 : Color.inkBotLabel3)
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
@@ -556,24 +556,24 @@ struct KanbanCardView: View {
                     if let comments = row.commentCount {
                         HStack(spacing: dp(2)) {
                             Image(systemName: "bubble.left")
-                                .font(Font.hq(.caption2, weight: .medium))
+                                .font(Font.inkBot(.caption2, weight: .medium))
                             Text("\(comments)").monospacedDigit()
                         }
-                        .font(Font.hq(.caption))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize()
                     }
                     if let age = row.ageText {
                         HStack(spacing: dp(4)) {
                             if row.isDone {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .font(Font.hq(.caption2))
-                                    .foregroundStyle(Color.hqGreen.opacity(0.8))
+                                    .font(Font.inkBot(.caption2))
+                                    .foregroundStyle(Color.inkBotGreen.opacity(0.8))
                             }
                             Text(age)
-                                .font(Font.hq(.caption))
+                                .font(Font.inkBot(.caption))
                                 .monospacedDigit()
-                                .foregroundStyle(Color.hqLabel3)
+                                .foregroundStyle(Color.inkBotLabel3)
                         }
                         .fixedSize()
                     }
@@ -587,7 +587,7 @@ struct KanbanCardView: View {
         if let who = row.assignee {
             HeadImage(raw: row.head, profile: who, size: dp(18))
         } else {
-            KanbanUnassignedAvatar(size: 18, cornerRadius: HQShape.radius(5, .inline), strokeWidth: 1, dash: [2, 2])
+            KanbanUnassignedAvatar(size: 18, cornerRadius: InkBotShape.radius(5, .inline), strokeWidth: 1, dash: [2, 2])
         }
     }
 
@@ -598,15 +598,15 @@ struct KanbanCardView: View {
         for (index, bit) in nonAlerts.enumerated() {
             if index > 0 {
                 var dot = AttributedString("\u{00A0}· ")
-                dot.foregroundColor = Color.hqLabel3
+                dot.foregroundColor = Color.inkBotLabel3
                 attributed.append(dot)
             }
             var run = AttributedString(bit.text)
-            run.foregroundColor = Color.hqLabel2
+            run.foregroundColor = Color.inkBotLabel2
             attributed.append(run)
         }
         return Text(attributed)
-            .font(Font.hq(.footnote))
+            .font(Font.inkBot(.footnote))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

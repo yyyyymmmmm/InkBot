@@ -183,7 +183,7 @@ struct NousAccountBox: View {
                       code.isEmpty ? String(localized: "This updates by itself once you’ve approved.") : String(localized: "Check the page shows the code \(code). This updates by itself once you’ve approved."))
                 HStack(spacing: dp(10)) {
                     ProgressView()
-                    Button("Cancel", role: .cancel) { nous.cancel() }.hqBorderedButtonStyle()
+                    Button("Cancel", role: .cancel) { nous.cancel() }.inkBotBorderedButtonStyle()
                         .accessibilityIdentifier("nous.cancel")
                 }
                 .padding(.top, dp(2))
@@ -196,16 +196,16 @@ struct NousAccountBox: View {
                 words(String(localized: "Sign in to Nous to use managed apps."),
                       String(localized: "Gmail, Google Calendar, Slack and more connect through a Nous account. This signs \(HostWord.localizedPhrase) in to Nous, for \(botName) and your other bots."))
                 if case .failed(let reason) = nous.state {
-                    Text(reason).font(Font.hq(.subheadline)).foregroundStyle(Color.hqRed).fixedSize(horizontal: false, vertical: true)
+                    Text(reason).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotRed).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("nous.failed")
                 }
                 if readOnly {
-                    Text("This gateway is read-only. Sign in on \(HostWord.phrase).").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("This gateway is read-only. Sign in on \(HostWord.phrase).").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 } else {
                     Button { nous.start() } label: {
-                        Text("Sign In to Nous").font(Font.hq(.body, weight: .semibold)).frame(maxWidth: .infinity, minHeight: dp(30))
+                        Text("Sign In to Nous").font(Font.inkBot(.body, weight: .semibold)).frame(maxWidth: .infinity, minHeight: dp(30))
                     }
-                    .hqGlassProminentButtonStyle()
+                    .inkBotGlassProminentButtonStyle()
                     .padding(.top, dp(4))
                     .accessibilityIdentifier("nous.sign-in")
                     NousOtherAccountLink(id: "nous.other-account") { nous.startWithOtherAccount() }
@@ -220,17 +220,17 @@ struct NousAccountBox: View {
     private func quiet(_ text: String) -> some View {
         // [mac] Stress test 2026-10-28 #52: the quiet line reads as Connectors' second footer, so it takes the
         // footer's size (it was a size bigger than the footer over it).
-        // [mac] Stress test 2026-10-28 round 8: on the Text itself. `hqMacFont` after the Text's own font only set the
+        // [mac] Stress test 2026-10-28 round 8: on the Text itself. `inkBotMacFont` after the Text's own font only set the
         // environment's, which a Text with a font ignores, so the line kept the subheadline size.
-        Text(text).font(DeviceWord.isMac ? MacType.footnoteFont : Font.hq(.subheadline))
-            .foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(DeviceWord.isMac ? MacType.footnoteFont : Font.inkBot(.subheadline))
+            .foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("nous.unavailable")
     }
 
     @ViewBuilder private func words(_ title: String, _ detail: String) -> some View {
-        Text(title).font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+        Text(title).font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
         if !detail.isEmpty {
-            Text(detail).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+            Text(detail).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

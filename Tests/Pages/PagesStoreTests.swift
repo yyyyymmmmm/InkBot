@@ -5,7 +5,7 @@ import Foundation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // UIKit ignores beginRefreshing on a detached scroll view. Keep a real, non-key
 // window visible for the entire pull, including the delayed completions.
@@ -51,7 +51,7 @@ import UIKit
     }
 
     @Test func successfulEmptyLoadDisarmsTheIndicator() async throws {
-        let delay = HQDelayedShow(after: RosterStateCopy.indicatorAfter)
+        let delay = InkBotDelayedShow(after: RosterStateCopy.indicatorAfter)
         delay.update(waiting: true)
         try await Task.sleep(for: .milliseconds(50))
         delay.update(waiting: false)

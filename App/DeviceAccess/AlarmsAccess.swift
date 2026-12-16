@@ -1,6 +1,6 @@
 // [device-access] Alarms & Timers for Device Access (docs/device-access.md): AlarmKit sets what rings like the Clock
 // app's own alarms and timers. AlarmKit doesn't hand back a label, or which one was a timer, so DeviceAccess+Alarms
-// (HermesKit) keeps a small record of what Hermes HQ itself set, pruned against AlarmKit's own list each time
+// (HermesKit) keeps a small record of what InkBot itself set, pruned against AlarmKit's own list each time
 // alarms.list runs; a bot sees only the alarms in that record. No countdown presentation (that needs a widget this
 // app doesn't have): every alarm and timer is a plain alert with a Stop button. Not on Mac Catalyst: AlarmKit isn't
 // there.
@@ -10,8 +10,8 @@ import Foundation
 import AlarmKit
 import SwiftUI
 
-/// AlarmKit needs a metadata type; Hermes HQ's alarms carry none (the label lives in DeviceAccess+Alarms' own record).
-nonisolated struct HQAlarmMetadata: AlarmMetadata {}
+/// AlarmKit needs a metadata type; InkBot's alarms carry none (the label lives in DeviceAccess+Alarms' own record).
+nonisolated struct InkBotAlarmMetadata: AlarmMetadata {}
 #endif
 
 enum AlarmsAccess: DeviceAccessHandler {
@@ -74,7 +74,7 @@ nonisolated enum AlarmsWork {
         let id = UUID()
         let schedule = Alarm.Schedule.relative(.init(time: .init(hour: plan.hour, minute: plan.minute),
                                                        repeats: plan.repeatDays.isEmpty ? .never : .weekly(Array(plan.repeatDays))))
-        let configuration = AlarmManager.AlarmConfiguration<HQAlarmMetadata>.alarm(schedule: schedule, attributes: attributes(title: plan.label ?? String(localized: "Alarm")))
+        let configuration = AlarmManager.AlarmConfiguration<InkBotAlarmMetadata>.alarm(schedule: schedule, attributes: attributes(title: plan.label ?? String(localized: "Alarm")))
         do { _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration) } catch { return .failed("The alarm couldn’t be set.") }
         DeviceAccess.AlarmStore.remember(id.uuidString, .init(kind: "alarm", label: plan.label ?? "",
                                                                time: DeviceAccess.alarmTimeString(hour: plan.hour, minute: plan.minute),
@@ -86,7 +86,7 @@ nonisolated enum AlarmsWork {
         guard let plan = DeviceAccess.alarmTimerPlan(request) else { return .failed("“seconds” must be between 1 and 86400.") }
         let id = UUID()
         let ends = Date.now.addingTimeInterval(TimeInterval(plan.seconds))
-        let configuration = AlarmManager.AlarmConfiguration<HQAlarmMetadata>.alarm(schedule: .fixed(ends), attributes: attributes(title: plan.label ?? String(localized: "Timer")))
+        let configuration = AlarmManager.AlarmConfiguration<InkBotAlarmMetadata>.alarm(schedule: .fixed(ends), attributes: attributes(title: plan.label ?? String(localized: "Timer")))
         do { _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration) } catch { return .failed("The timer couldn’t be set.") }
         DeviceAccess.AlarmStore.remember(id.uuidString, .init(kind: "timer", label: plan.label ?? "", time: nil, ends: ends, rawRepeat: []))
         return .done(DeviceAccess.alarmTimerWire(id: id.uuidString, label: plan.label, ends: ends))
@@ -97,7 +97,7 @@ nonisolated enum AlarmsWork {
         do { alarms = try AlarmManager.shared.alarms } catch { return .failed("Alarms couldn’t be read.") }
         let records = DeviceAccess.AlarmStore.prune(keeping: Set(alarms.map { $0.id.uuidString }))
         let items: [JSONValue] = alarms.compactMap { alarm in
-            guard let record = records[alarm.id.uuidString] else { return nil }   // not one Hermes HQ set
+            guard let record = records[alarm.id.uuidString] else { return nil }   // not one InkBot set
             return DeviceAccess.alarmListItemWire(id: alarm.id.uuidString, kind: record.kind, time: record.time, ends: record.ends,
                                                    label: record.label, rawRepeat: record.rawRepeat, state: stateWord(alarm.state))
         }
@@ -111,10 +111,10 @@ nonisolated enum AlarmsWork {
         return .done(["cancelled": .string(text)])
     }
 
-    private static func attributes(title: String) -> AlarmAttributes<HQAlarmMetadata> {
+    private static func attributes(title: String) -> AlarmAttributes<InkBotAlarmMetadata> {
         let stop = AlarmButton(text: LocalizedStringResource(stringLiteral: "Stop"), textColor: .white, systemImageName: "stop.fill")
         let alert = AlarmPresentation.Alert(title: LocalizedStringResource(stringLiteral: title), stopButton: stop)
-        return AlarmAttributes(presentation: AlarmPresentation(alert: alert), metadata: HQAlarmMetadata(), tintColor: .accentColor)
+        return AlarmAttributes(presentation: AlarmPresentation(alert: alert), metadata: InkBotAlarmMetadata(), tintColor: .accentColor)
     }
 
     private static func stateWord(_ state: Alarm.State) -> String {

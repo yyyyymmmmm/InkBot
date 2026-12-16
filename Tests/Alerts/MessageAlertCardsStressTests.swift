@@ -1,6 +1,6 @@
 // [alerts] Exhaustive stress-test & regression suite for rich incoming notification and event cards.
 // Exercises every registered service (50+), every plain-text format & category, adversarial non-match guards,
-// SSRF/host-spoofing/bounds hardening, multi-card digests & cron batches, all cross-cutting Hermes HQ hooks
+// SSRF/host-spoofing/bounds hardening, multi-card digests & cron batches, all cross-cutting InkBot hooks
 // (TranscriptCache, ProgressNotes, UpdateGroups, ActivityRows, DraftCards, RosterPreview, SessionSearch, VoiceFold,
 // ToolNow), live UIKit view reuse & hit-testing, extreme Dynamic Type/RTL/CJK layouts, and ReDoS latency.
 // Made-up stand-ins only.
@@ -8,7 +8,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("Alerts: Stress-Test & Exhaustive Coverage Suite")
@@ -450,7 +450,7 @@ struct MessageAlertCardsStressTests {
             #expect(parsed.text == "Handled via \(action.buttonTitle)")
             #expect(MessageAlertCards.bubbleWords(wire) == "Handled via \(action.buttonTitle)")
             let preview = RosterPreview.cleanPreviewText(wire)
-            #expect(!preview.contains("[Hermes HQ "), "Wire tag leaked to preview: \(preview)")
+            #expect(!preview.contains("[InkBot "), "Wire tag leaked to preview: \(preview)")
             #expect(SessionSearch.resultName(title: nil, firstMessage: wire, source: nil) == nil,
                     "Wire tag leaked into SessionSearch resultName for \(action)")
             let uMsg = ChatMessage(id: "u-\(action.wireVerb)", role: .user, parts: [.text(wire)], timestamp: Date(), rowId: 51)

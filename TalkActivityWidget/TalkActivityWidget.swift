@@ -10,7 +10,7 @@ import WidgetKit
 // (ReplyActivityWidget.swift, docs/spec/3x-presence.md §17, docs/spec/3x-jobs.md §12). Reusing this target — already
 // embedded, already registered — means neither needs an App ID of its own.
 @main
-struct HermesHQActivitiesBundle: WidgetBundle {
+struct InkBotActivitiesBundle: WidgetBundle {
     var body: some Widget {
         TalkActivityWidget()
         ReplyActivityWidget()

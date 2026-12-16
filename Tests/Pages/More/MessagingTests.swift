@@ -6,7 +6,7 @@ import Foundation
 import Synchronization
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private func platform(configured: Bool = true, enabled: Bool = true, running: Bool = true, state: String? = "connected",
                                   error: String? = nil, updated: String? = "2026-10-13T09:00:00Z") -> MessagingPlatform {

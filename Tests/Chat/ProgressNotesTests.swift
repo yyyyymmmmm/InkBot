@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [narration] A long turn's progress notes show as it writes them, then join its line once it has settled; only its
 /// last words stay a bubble (owner, 2026-11-18: "Live while working, then fold into the Worked line when done").

@@ -4,7 +4,7 @@
 import SwiftUI
 import UIKit
 
-final class CapabilitiesViewController: UIHostingController<HQScaledRoot<CapabilitiesView>>, UISearchResultsUpdating {
+final class CapabilitiesViewController: UIHostingController<InkBotScaledRoot<CapabilitiesView>>, UISearchResultsUpdating {
     let model: CapabilitiesModel
     private var searchCapsule: PageBarCapsule?
 
@@ -16,7 +16,7 @@ final class CapabilitiesViewController: UIHostingController<HQScaledRoot<Capabil
         model.settingsPage = settingsPage
         self.model = model
         let router = SettingsRouter(services: services, navigation: nil)
-        super.init(rootView: HQScaledRoot(CapabilitiesView(model: model, router: router, botLocked: botLocked, settingsPage: settingsPage)))
+        super.init(rootView: InkBotScaledRoot(CapabilitiesView(model: model, router: router, botLocked: botLocked, settingsPage: settingsPage)))
         title = tab.title
         navigationItem.largeTitleDisplayMode = .never
         view.accessibilityIdentifier = "capabilities.\(tab.rawValue)"
@@ -181,7 +181,7 @@ struct CapabilitiesView: View {
     let router: SettingsRouter
     var botLocked = false
     /// [mac] Stress test 2026-10-28 round 9: opened from Settings (Skills, Tools, Plugins), so its rows are the
-    /// Settings pages' rows (`hqMacForm(settings:)`); More's Capabilities keeps its own.
+    /// Settings pages' rows (`inkBotMacForm(settings:)`); More's Capabilities keeps its own.
     var settingsPage = false
 
     private var connectorTitle: String {
@@ -193,17 +193,17 @@ struct CapabilitiesView: View {
     @ViewBuilder private var directoryTabs: some View {
         switch model.tab {
         case .skills:
-            HQSegmentedTabs(tabs: [true, false], title: { $0 ? String(localized: "Installed") : String(localized: "Discover Skills") },
+            InkBotSegmentedTabs(tabs: [true, false], title: { $0 ? String(localized: "Installed") : String(localized: "Discover Skills") },
                             selection: $model.showInstalledSkills, identifier: "capabilities.skills.tabs")
         case .plugins:
-            HQSegmentedTabs(tabs: [true, false], title: { $0 ? String(localized: "Installed") : String(localized: "Discover Plugins") },
+            InkBotSegmentedTabs(tabs: [true, false], title: { $0 ? String(localized: "Installed") : String(localized: "Discover Plugins") },
                             selection: $model.showInstalledPlugins, identifier: "capabilities.plugins.tabs")
         case .connectors:
-            HQSegmentedTabs(tabs: [true, false], title: { $0 ? connectorTitle : String(localized: "Available to Connect") },
+            InkBotSegmentedTabs(tabs: [true, false], title: { $0 ? connectorTitle : String(localized: "Available to Connect") },
                             selection: $model.showConnectedConnectors, identifier: "capabilities.connectors.tabs")
         case .tools:
             if let items = model.toolsets, !items.isEmpty {
-                HQSegmentedTabs(tabs: ToolFilter.allCases, title: { $0.title(in: items) },
+                InkBotSegmentedTabs(tabs: ToolFilter.allCases, title: { $0.title(in: items) },
                                 selection: $model.toolFilter, identifier: "capabilities.tools.tabs")
             }
         }
@@ -229,7 +229,7 @@ struct CapabilitiesView: View {
             }
         }
         .id(model.profile)
-        .background(Color.hqGroupedPage.ignoresSafeArea())
+        .background(Color.inkBotGroupedPage.ignoresSafeArea())
     }
 
     private func directoryList(search: Bool) -> some View {
@@ -248,7 +248,7 @@ struct CapabilitiesView: View {
         .contentMargins(.horizontal, dp(20), for: .scrollContent)
         .contentMargins(.top, dp(10), for: .scrollContent)
         #endif
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .accessibilityIdentifier("capabilities.list")
         .refreshable { await model.refresh() }
     }
@@ -266,7 +266,7 @@ struct CapabilitiesView: View {
                     model.focusServer = nil
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(350))   // the rows are laid out first
-                        if HQMotion.reduced { proxy.scrollTo(target, anchor: .center) } else { withAnimation { proxy.scrollTo(target, anchor: .center) } }
+                        if InkBotMotion.reduced { proxy.scrollTo(target, anchor: .center) } else { withAnimation { proxy.scrollTo(target, anchor: .center) } }
                         model.spokenServer = target
                     }
                 }
@@ -276,12 +276,12 @@ struct CapabilitiesView: View {
     @ViewBuilder private var refreshFailure: some View {
         if let failed = model.refreshFailed, failed == model.tab, failed != .tools || model.isConnected {
             Section {
-                HQResponsiveRow {
+                InkBotResponsiveRow {
                     Text("Couldn’t refresh. Showing the last list.")
-                        .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                 } trailing: {
-                    HQAsyncButton(String(localized: "Try Again"), role: .secondary, loadingTitle: String(localized: "Refreshing…")) { await model.refresh() }
+                    InkBotAsyncButton(String(localized: "Try Again"), role: .secondary, loadingTitle: String(localized: "Refreshing…")) { await model.refresh() }
                 }
                 .padding(.vertical, dp(4))
                 .accessibilityIdentifier("capabilities.refresh-failed")
@@ -307,13 +307,13 @@ struct CapabilitiesView: View {
                 // row, not a menu with one choice.
                 if botLocked {
                     LabeledContent {
-                        Text(model.botName).foregroundStyle(Color.hqLabel2)
+                        Text(model.botName).foregroundStyle(Color.inkBotLabel2)
                     } label: {
                         HStack(spacing: dp(12)) {
                             if let bot = model.pickerBots.first(where: { $0.id == model.profile }) {
                                 HeadImage(raw: bot.head, profile: bot.id, size: dp(28))
                             }
-                            Text("Bot").foregroundStyle(Color.hqLabel)
+                            Text("Bot").foregroundStyle(Color.inkBotLabel)
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -336,12 +336,12 @@ struct CapabilitiesView: View {
             }
             refreshFailure
             pageSections
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         // [mac] Stress test 2026-10-28 round 8: the empty states (No Tools, No Plugins) know the list's height, so they
         // are centred in the room under the Bot row. Without it they had their 280 pt floor, too short for Plugins'
         // symbol, title, line and button: ContentUnavailableView dropped the symbol and its title stood about 80 pt
         // higher than Tools'.
-        .hqMacListHeight()
+        .inkBotMacListHeight()
         .inkBotSettingsList(settingsPage: settingsPage)
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // [mac] Stress test 2026-10-28 #53
@@ -352,7 +352,7 @@ struct CapabilitiesView: View {
 
 }
 
-/// Keep the segment width aligned with the grouped rows. HQSegmentedTabs switches to
+/// Keep the segment width aligned with the grouped rows. InkBotSegmentedTabs switches to
 /// a menu at accessibility sizes and respects desktop styling and the app's UI scale.
 struct CapabilityTabs<Selection: Hashable>: View {
     let options: [(title: String, value: Selection)]
@@ -361,7 +361,7 @@ struct CapabilityTabs<Selection: Hashable>: View {
 
     var body: some View {
         Section {
-            HQSegmentedTabs(tabs: options.map(\.value), title: { value in
+            InkBotSegmentedTabs(tabs: options.map(\.value), title: { value in
                 options.first { $0.value == value }?.title ?? ""
             }, selection: $selection, identifier: identifier)
             .listRowInsets(EdgeInsets())
@@ -421,10 +421,10 @@ struct SkillsSections: View {
             if !searching, !model.skillUpdates.isEmpty, !model.readOnly { updates }
             if skills.isEmpty, !searching {
                 Section {
-                    HQEmptyStateView(symbol: "sparkles", title: String(localized: "No Skills Installed"),
+                    InkBotEmptyStateView(symbol: "sparkles", title: String(localized: "No Skills Installed"),
                                      text: String(localized: "Choose a skill to teach \(model.botName) a new task."), placement: .row) {
                         Button("Discover Skills") { model.showInstalledSkills = false }
-                            .hqBorderedButtonStyle()
+                            .inkBotBorderedButtonStyle()
                             .accessibilityIdentifier("skills.empty.discover")
                     }
                     .listRowBackground(Color.clear)
@@ -446,12 +446,12 @@ struct SkillsSections: View {
                             } label: {
                                 HStack(spacing: dp(14)) {
                                     Image(systemName: "square.stack.3d.up.fill")
-                                        .font(Font.hq(.title2))
-                                        .foregroundStyle(Color.hqTintText)
-                                        .frame(width: HQFont.scaled(42))
+                                        .font(Font.inkBot(.title2))
+                                        .foregroundStyle(Color.inkBotTintText)
+                                        .frame(width: InkBotFont.scaled(42))
                                     Text("Explore more skills")
-                                        .font(Font.hq(.callout, weight: .semibold))
-                                        .foregroundStyle(Color.hqLabel)
+                                        .font(Font.inkBot(.callout, weight: .semibold))
+                                        .foregroundStyle(Color.inkBotLabel)
                                     Spacer(minLength: 0)
                                     SettingsChevron()
                                 }
@@ -459,8 +459,8 @@ struct SkillsSections: View {
                                 .frame(minHeight: dp(60))
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(HQPressStyle.card)
-                            .listRowBackground(Color.hqTint.opacity(0.08))
+                            .buttonStyle(InkBotPressStyle.card)
+                            .listRowBackground(Color.inkBotTint.opacity(0.08))
                             .accessibilityIdentifier("skills.explore")
                         }
                     }
@@ -469,7 +469,7 @@ struct SkillsSections: View {
         } else if let error = model.skillsError {
             LoadErrorSection(title: String(localized: "Couldn’t Load Skills"), reason: error) { Task { await model.reloadSkills() } }
         } else if !model.isConnected {
-            Section { Text("Waiting for your gateway…").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12)) }
+            Section { Text("Waiting for your gateway…").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12)) }
         } else {
             Section { ForEach(0..<3, id: \.self) { _ in SkeletonLine() } }
         }
@@ -487,7 +487,7 @@ struct SkillsSections: View {
                 if !title.isEmpty { skillHeading(title, count: skills.count) }
             } footer: {
                 if last {
-                    HQSectionFooter {
+                    InkBotSectionFooter {
                         if let progress = model.disabling {
                             Text("Turning off \(progress.done) of \(progress.total)…").accessibilityIdentifier("skills.disabling")
                         } else if !model.isConnected {
@@ -501,7 +501,7 @@ struct SkillsSections: View {
 
     @ViewBuilder private func skillHeading(_ title: String, count: Int) -> some View {
         if DeviceWord.isMac {
-            HQSectionLabel { Text(title) }
+            InkBotSectionLabel { Text(title) }
         } else {
             ConnectorGroupHeader(title: title, count: count)
                 .listRowInsets(EdgeInsets(top: 0, leading: dp(4), bottom: dp(10), trailing: dp(4)))
@@ -528,7 +528,7 @@ struct SkillsSections: View {
                             } label: {
                                 SkillFeature(feature: feature)
                             }
-                            .buttonStyle(HQPressStyle.card)
+                            .buttonStyle(InkBotPressStyle.card)
                             .accessibilityIdentifier("skills.feature.\(feature.skill.name)")
                         }
                         if categories.count > 1 { filters(categories, active: active) }
@@ -554,18 +554,18 @@ struct SkillsSections: View {
         if !searching && model.skills == nil, let error = model.skillsError {
             LoadErrorSection(title: String(localized: "Couldn’t Load Skills"), reason: error) { Task { await model.reloadSkills() } }
         } else if !searching && !model.isConnected {
-            Section { Text("Waiting for your gateway…").foregroundStyle(Color.hqLabel2) }
+            Section { Text("Waiting for your gateway…").foregroundStyle(Color.inkBotLabel2) }
         } else if available.isEmpty, matches.isEmpty, model.officialError == nil, market.error == nil {
             if (model.skillsLoading && model.official == nil) || market.entries == nil {
-                Section { HQDelayedProgressView(label: String(localized: "Loading skills…"), labelFont: Font.hq(.body)) }
+                Section { InkBotDelayedProgressView(label: String(localized: "Loading skills…"), labelFont: Font.inkBot(.body)) }
             } else if searching, model.skills != nil, model.shownSkills.isEmpty, model.shownHub == nil, !model.hubSearching {
-                Section { Text("No Results for “\(model.hubTerm)”").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12)) }
+                Section { Text("No Results for “\(model.hubTerm)”").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12)) }
             } else if !searching, model.skills != nil {
                 Section {
-                    HQEmptyStateView(symbol: "sparkles", title: String(localized: "No New Skills"),
+                    InkBotEmptyStateView(symbol: "sparkles", title: String(localized: "No New Skills"),
                                      text: String(localized: "All available skills are already installed."), placement: .row) {
                         Button("View installed skills") { model.showInstalledSkills = true }
-                            .hqBorderedButtonStyle()
+                            .inkBotBorderedButtonStyle()
                     }
                     .listRowBackground(Color.clear)
                 }
@@ -607,16 +607,16 @@ struct SkillsSections: View {
             category = choice
         } label: {
             Text(title)
-                .font(Font.hq(.subheadline, weight: selected ? .semibold : .medium))
-                .foregroundStyle(selected ? Color.hqGroupedCard : Color.hqLabel)
+                .font(Font.inkBot(.subheadline, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Color.inkBotGroupedCard : Color.inkBotLabel)
                 .padding(.horizontal, dp(12))
                 .padding(.vertical, dp(8))
                 .frame(minWidth: dp(44), minHeight: dp(36))
-                .background(selected ? Color.hqLabel : Color.hqGroupedCard, in: Capsule())
+                .background(selected ? Color.inkBotLabel : Color.inkBotGroupedCard, in: Capsule())
                 .frame(minHeight: dp(44))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(HQPressStyle.tile)
+        .buttonStyle(InkBotPressStyle.tile)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("skills.category.\(choice ?? "all")")
     }
@@ -627,12 +627,12 @@ struct SkillsSections: View {
                 HStack(spacing: dp(12)) {
                     VStack(alignment: .leading, spacing: SkillRowMetrics.lineGap) {
                         Text(DisplayName.title(update.name))
-                            .font(Font.hq(.body, weight: SkillRowMetrics.titleWeight))
-                            .foregroundStyle(Color.hqLabel)
+                            .font(Font.inkBot(.body, weight: SkillRowMetrics.titleWeight))
+                            .foregroundStyle(Color.inkBotLabel)
                         if !update.source.isEmpty {
                             Text(update.source)
-                                .font(Font.hq(.caption))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.caption))
+                                .foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                     Spacer(minLength: 8)
@@ -644,17 +644,17 @@ struct SkillsSections: View {
                 HStack(spacing: dp(8)) {
                     ProgressView().controlSize(.small)
                     Text("Updating skills…")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 .padding(.vertical, dp(4))
             } else {
                 Button("Update All") { model.updateAllSkills() }
-                    .font(Font.hq(.body, weight: .semibold))
+                    .font(Font.inkBot(.body, weight: .semibold))
                     .disabled(!model.canEditSkills)
                     .accessibilityIdentifier("skills.update-all")
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text("Updates Available")
         } }
     }
@@ -664,7 +664,7 @@ extension View {
     /// [mac] Stress test 2026-10-28 round 6: a row's trailing switch with its label hidden takes only the switch's
     /// width on the Mac. The Mac's switch style gives its (empty) label all the room it can, so the row's subtitle
     /// stopped at about half the row ("Search the web an…") with ~300 pt free before the switch. Elsewhere nothing.
-    @ViewBuilder func hqMacRowSwitch() -> some View {
+    @ViewBuilder func inkBotMacRowSwitch() -> some View {
         if DeviceWord.isMac { self.fixedSize() } else { self }
     }
 }
@@ -706,14 +706,14 @@ struct SkillRow: View {
                     SkillIcon(name: skill.name, category: skill.category, size: Theme.isDesktop ? 34 : 42)
                 }
             }
-            .buttonStyle(HQPressStyle.card)
+            .buttonStyle(InkBotPressStyle.card)
             .accessibilityElement(children: .combine)
             .accessibilityValue(purpose.isEmpty ? "" : caption)
             .accessibilityIdentifier("skill-row-\(skill.name)")
             Toggle("", isOn: Binding(get: { skill.enabled }, set: { toggle($0) }))
                 .labelsHidden()
-                .hqMacRowSwitch()
-                .tint(Color.hqTintFill)
+                .inkBotMacRowSwitch()
+                .tint(Color.inkBotTintFill)
                 .disabled(busy)
                 .accessibilityLabel(title)
                 .accessibilityIdentifier("skill-switch-\(skill.name)")
@@ -740,9 +740,9 @@ struct OfficialSkillRow: View {
                 HStack(spacing: dp(14)) {
                     SkillIcon(name: skill.name, category: skill.category, size: Theme.isDesktop ? 34 : 42)
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(title).font(Font.hq(.callout, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.hqLabel)
+                        Text(title).font(Font.inkBot(.callout, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.inkBotLabel)
                         Text(purpose.isEmpty ? SkillPresentation.category(skill.category) : purpose)
-                            .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                             .lineLimit(wide ? nil : 2)
                     }
                     .multilineTextAlignment(.leading)
@@ -753,7 +753,7 @@ struct OfficialSkillRow: View {
                 .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(HQPressStyle.card)
+            .buttonStyle(InkBotPressStyle.card)
             .accessibilityIdentifier("skill-preview-\(skill.name)")
             if installing {
                 ProgressView().frame(minWidth: dp(60), minHeight: dp(44))
@@ -775,16 +775,16 @@ struct SkillGetButton: View {
     var body: some View {
         Button(action: action) {
             Text("Get")
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqTintText)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotTintText)
                 .padding(.horizontal, dp(10))
                 .padding(.vertical, dp(8))
                 .frame(minWidth: dp(60), minHeight: dp(34))
-                .background(Color.hqTint.opacity(0.08), in: Capsule())
+                .background(Color.inkBotTint.opacity(0.08), in: Capsule())
                 .frame(minHeight: dp(44))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(HQPressStyle.tile)
+        .buttonStyle(InkBotPressStyle.tile)
         .fixedSize()
         .accessibilityLabel("Get \(name)")
     }
@@ -833,15 +833,15 @@ private struct SkillFeature: View {
             VStack(alignment: .leading, spacing: dp(12)) {
                 HStack(spacing: dp(8)) {
                     SkillIcon(name: skill.name, category: skill.category, size: 22)
-                    Text(SkillPresentation.title(skill.name)).font(Font.hq(.footnote, weight: .semibold))
+                    Text(SkillPresentation.title(skill.name)).font(Font.inkBot(.footnote, weight: .semibold))
                 }
-                Text(feature.title).font(Font.hq(.title3, weight: .hqBold))
+                Text(feature.title).font(Font.inkBot(.title3, weight: .inkBotBold))
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: dp(4)) {
                     Text("See how it works")
-                    Image(systemName: "chevron.forward").font(Font.hq(.caption2, weight: .semibold))
+                    Image(systemName: "chevron.forward").font(Font.inkBot(.caption2, weight: .semibold))
                 }
-                .font(Font.hq(.footnote, weight: .semibold))
+                .font(Font.inkBot(.footnote, weight: .semibold))
             }
             .padding(.leading, dp(20))
             .padding(.vertical, dp(16))
@@ -897,7 +897,7 @@ private struct SkillFeatureArt: View {
                     .shadow(color: .indigo.opacity(0.32), radius: dp(7), y: dp(8))
             }
             Image(systemName: "sparkles")
-                .font(Font.hq(.title2, weight: .semibold))
+                .font(Font.inkBot(.title2, weight: .semibold))
                 .foregroundStyle(.white)
                 .offset(x: dp(39), y: dp(-40))
         }
@@ -911,24 +911,24 @@ struct LoadErrorSection: View {
 
     var body: some View {
         Section {
-            HQBanner(tone: .warning, title: title, message: reason, recordError: false,
+            InkBotBanner(tone: .warning, title: title, message: reason, recordError: false,
                      actionTitle: String(localized: "Try Again"), onAction: retry)
                 .listRowInsets(EdgeInsets(top: dp(4), leading: dp(4), bottom: dp(4), trailing: dp(4)))
                 .listRowBackground(Color.clear)
-                .hqDesktopBareRow()
+                .inkBotDesktopBareRow()
         }
     }
 }
 
-/// A skill row's placeholder: its name and a line of its description, in the one placeholder (`HQSkeleton`).
+/// A skill row's placeholder: its name and a line of its description, in the one placeholder (`InkBotSkeleton`).
 struct SkeletonLine: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
-            HQSkeletonBar(width: dp(120), height: dp(15))
-            HQSkeletonBar(height: dp(12))
+            InkBotSkeletonBar(width: dp(120), height: dp(15))
+            InkBotSkeletonBar(height: dp(12))
         }
         .padding(.vertical, SkillRowMetrics.pad) // [compact] iOS look: the list row's own inset only
-        .hqSkeletonShine()
+        .inkBotSkeletonShine()
     }
 }
 
@@ -945,14 +945,14 @@ struct NoticeRow: View {
         HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
             Image(systemName: symbol).foregroundStyle(tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(8)) {
-                Text(text).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
-                if let action, let run { Button(action, action: run).hqBorderedButtonStyle().font(Font.hq(.subheadline, weight: .semibold)) }
+                Text(text).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
+                if let action, let run { Button(action, action: run).inkBotBorderedButtonStyle().font(Font.inkBot(.subheadline, weight: .semibold)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let close {
-                Button(action: close) { Image(systemName: "xmark").font(Font.hq(.footnote, weight: .semibold)) }
-                    .buttonStyle(.plain).foregroundStyle(Color.hqLabel2).frame(minWidth: dp(44), minHeight: dp(44))
-                    .hqIconLabel("Close")   // [Mac AAA 2026-11-16] its name as the pointer's tip too
+                Button(action: close) { Image(systemName: "xmark").font(Font.inkBot(.footnote, weight: .semibold)) }
+                    .buttonStyle(.plain).foregroundStyle(Color.inkBotLabel2).frame(minWidth: dp(44), minHeight: dp(44))
+                    .inkBotIconLabel("Close")   // [Mac AAA 2026-11-16] its name as the pointer's tip too
             }
         }
         .padding(.vertical, dp(4))
@@ -965,12 +965,12 @@ struct InstallNoticeRow: View {
     var body: some View {
         HStack(spacing: dp(16)) {
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(notice.title).font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel)
-                Text(notice.message).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                Text(notice.title).font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                Text(notice.message).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if notice.done {
-                Image(systemName: "checkmark.circle.fill").font(Font.hq(.title3)).foregroundStyle(Color.hqGreen).accessibilityHidden(true)
+                Image(systemName: "checkmark.circle.fill").font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotGreen).accessibilityHidden(true)
             } else {
                 ProgressView()
             }

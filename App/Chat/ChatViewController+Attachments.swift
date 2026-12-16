@@ -54,7 +54,7 @@ extension ChatViewController: ChatMediaCellDelegate {
         let copyPath = UIAction(title: String(localized: "Copy Path"), image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
             UIPasteboard.general.string = item.attachment.gatewayPath ?? item.attachment.name
             Haptics.play(.success)
-            HQToast.copied(over: self?.view)
+            InkBotToast.copied(over: self?.view)
         }
         if item.attachment.kind == .folder { return UIMenu(children: [copyPath]) }
         // [pins] A file or link on the bot's side can be pinned to Artifacts (not your own just-sent file's phone copy).
@@ -67,7 +67,7 @@ extension ChatViewController: ChatMediaCellDelegate {
             let copy = UIAction(title: String(localized: "Copy Link"), image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
                 UIPasteboard.general.string = item.attachment.gatewayPath ?? item.attachment.name
                 Haptics.play(.success)
-                HQToast.copied(over: self?.view)
+                InkBotToast.copied(over: self?.view)
             }
             return UIMenu(children: [copy] + (pin.map { [$0] } ?? []))
         }

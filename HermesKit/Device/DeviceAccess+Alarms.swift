@@ -1,6 +1,6 @@
 // [device-access] Alarms & Timers for Device Access (docs/device-access.md), the parts that don't touch AlarmKit:
 // parsing a time ("07:30") or a seconds count, "mon"…"sun" tokens, the next moment an alarm goes off, formatting the
-// answers, and a small record of what Hermes HQ itself set. AlarmKit doesn't hand back a label, or which alarms were
+// answers, and a small record of what InkBot itself set. AlarmKit doesn't hand back a label, or which alarms were
 // timers, so App/DeviceAccess/AlarmsAccess.swift keeps this record in UserDefaults and prunes it against AlarmKit's
 // own list; everything here is pure Foundation, so it's tested without AlarmKit.
 
@@ -114,9 +114,9 @@ nonisolated extension DeviceAccess {
         return .object(out)
     }
 
-    // MARK: Hermes HQ's own record
+    // MARK: InkBot's own record
 
-    /// One alarm or timer Hermes HQ set: AlarmKit doesn't hand back a label or which were a timer, so this is kept
+    /// One alarm or timer InkBot set: AlarmKit doesn't hand back a label or which were a timer, so this is kept
     /// only so `alarms.list` can say them. Pruned against AlarmKit's own list each time it's read.
     struct AlarmRecord: Codable, Equatable, Sendable {
         var kind: String   // "alarm" or "timer"

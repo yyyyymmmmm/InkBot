@@ -832,7 +832,7 @@ nonisolated enum PCMCarry {
 // MARK: - The real output
 
 @MainActor final class EngineSpeechOutput: SpeechOutput {
-    /// No sound leaves the Mac: the default for a DEBUG build on the Simulator (`-HQDebugTalkSpeaker silent`).
+    /// No sound leaves the Mac: the default for a DEBUG build on the Simulator (`-InkBotDebugTalkSpeaker silent`).
     nonisolated static let silent = Mutex<Bool>(EngineSpeechOutput.silentByDefault)
     nonisolated static var silentByDefault: Bool {
         #if DEBUG && targetEnvironment(simulator)
@@ -1098,7 +1098,7 @@ nonisolated final class SpeechEngineBox: @unchecked Sendable {
 // MARK: - The stand-in output
 
 #if DEBUG
-/// No audio objects at all: time passes as the bytes say (`-HQDebugTalkSpeaker fixture`).
+/// No audio objects at all: time passes as the bytes say (`-InkBotDebugTalkSpeaker fixture`).
 @MainActor final class FixtureSpeechOutput: SpeechOutput {
     private var rate = 24_000.0
     private var channels = 1

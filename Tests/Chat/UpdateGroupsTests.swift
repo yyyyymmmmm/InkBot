@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [updates] Finished work, other bots' messages and notes between your messages fold into one centred line.
 @MainActor

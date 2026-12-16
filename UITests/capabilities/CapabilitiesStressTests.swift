@@ -154,7 +154,7 @@ extension CapabilitiesEndToEndTests {
 
     @MainActor func testS6_ConnectAppsRelaunchMidSwitch() throws {
         try XCTSkipIf(composio.isEmpty, "needs the Composio stand-in")
-        var app = launch(["-HQDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
+        var app = launch(["-InkBotDebugResetConnectApps", "YES"], environment: ["HQN_CAP_AUTH": "allow", "HQN_COMPOSIO_BASE": composio])
         openConnectApps(app)
         let key = app.secureTextFields["connect-apps.key"]
         XCTAssertTrue(key.waitForExistence(timeout: 10))

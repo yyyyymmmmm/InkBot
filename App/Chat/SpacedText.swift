@@ -117,9 +117,9 @@ nonisolated enum SpacedText {
         return acronyms(out)
     }
 
-    /// "HQT|estFlight" → "HQ|TestFlight" when the acronym's last capital starts the word; "STOPGOG|authorization"
+    /// "InkBotT|estFlight" → "InkBot|TestFlight" when the acronym's last capital starts the word; "STOPGOG|authorization"
     /// stays; a lowercase tail under three letters ("IDs") stays with its capitals. Two capitals come off only before
-    /// real words ("HQ|desktopapp"); "OAuth" stays whole.
+    /// real words ("InkBot|desktopapp"); "OAuth" stays whole.
     private static func acronyms(_ parts: [String]) -> [String] {
         var out: [String] = []
         var i = 0

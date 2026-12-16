@@ -6,7 +6,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct MathExtractTests {
     @Test func formulasBecomeTokensAndComeBackAsWritten() {

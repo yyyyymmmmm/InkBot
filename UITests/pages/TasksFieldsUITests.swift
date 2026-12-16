@@ -1,5 +1,5 @@
 // [tasks-first] Step 3 (owner 2026-11-12: "complex enough to handle any task or use case"; mockup 3-task-your-own):
-// what a task manager's task has, on an add-on that keeps it (hermes-hq-push 0.9.53): priority (the circle's colour),
+// what a task manager's task has, on an add-on that keeps it (inkbot-bridge 0.1.53): priority (the circle's colour),
 // tags, an alert before it's due, a start day, and your own files and links. Each is one row once set; what isn't set
 // waits as quiet words under the who row. An older add-on shows none of it.
 // Run with scripts/e2e-pages.sh (HQN_PAGES_ONLY=testTasks_Fields); HQN_TASKS_LOOK picks the look.
@@ -9,7 +9,7 @@ import XCTest
 extension PagesTests {
     @MainActor func testTasks_Fields() throws {
         // A task with everything set: one row each, and a file of your own under Files.
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Go through the open job applications"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Go through the open job applications"])
         let priority = app.descendants(matching: .any)["task.priority"].firstMatch
         XCTAssertTrue(priority.waitForExistence(timeout: 15), "the priority row")
         XCTAssertTrue(priority.label.contains("High priority"), priority.label)
@@ -25,7 +25,7 @@ extension PagesTests {
 
         // A task that has started: in Today until it's due; its start day is a row.
         app.terminate()
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesSeedFile", "brief.pdf"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesSeedFile", "brief.pdf"])
         let taxes = app.cells["task-row-Gather the tax papers"].firstMatch
         XCTAssertTrue(taxes.waitForExistence(timeout: 15), "a task that has started is in Today")
         let spoken = taxes.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Medium priority")).firstMatch
@@ -123,7 +123,7 @@ extension PagesTests {
 
     @MainActor private func wordAttachment() throws -> XCUIElement {
         try account.control("/__fixture/tasks-mode", ["word_file": true])
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Find 3 venues for the party"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Find 3 venues for the party"])
         let file = app.buttons["task.made.file"].firstMatch
         XCTAssertTrue(file.waitForExistence(timeout: 20))
         return file
@@ -148,11 +148,11 @@ extension PagesTests {
         XCTAssertFalse(reads.contains { $0.path == "/api/fs/read-text" })
     }
 
-    /// An add-on before 0.9.53 keeps none of it: no rows, no quiet words, no priority in Sort By.
+    /// An add-on before 0.1.53 keeps none of it: no rows, no quiet words, no priority in Sort By.
     @MainActor func testTasks_FieldsNeedTheAddOn() throws {
         try account.control("/__fixture/tasks-mode", ["older_addon": true])
         defer { _ = try? account.control("/__fixture/tasks-mode", ["older_addon": false]) }
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks", "-HQPagesOpenTask", "Pick up dry cleaning"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks", "-InkBotPagesOpenTask", "Pick up dry cleaning"])
         XCTAssertTrue(app.descendants(matching: .any)["task.who"].firstMatch.waitForExistence(timeout: 15), "the task opens")
         XCTAssertTrue(app.descendants(matching: .any)["task.repeat.add"].firstMatch.exists, "what it always had")
         for id in ["task.priority", "task.priority.add", "task.tags", "task.tags.add", "task.start", "task.start.add", "task.file.add", "task.files.add"] {

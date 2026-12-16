@@ -16,7 +16,7 @@ extension PagesTests {
         case "desktop-dark": ["-hqn.appearance", "dark", "-hqn.theme.desktopLook", "<true/>"]
         default: ["-hqn.appearance", "light"]
         }
-        app = launchSignedIn(arguments + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(arguments + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let plus = app.buttons["tasks.new"].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "the page has +")
         // The bar has three buttons, Search in the middle (owner 2026-11-04): [Filter] [Search] [+]. [tasks-first] The
@@ -83,7 +83,7 @@ extension PagesTests {
 
 
     @MainActor func testTasks_OwnershipSoloAndBackToYou() throws {
-        app = launchSignedIn(Self.look + ["-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(Self.look + ["-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let plus = app.buttons["tasks.new"].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 20))
         plus.tap()

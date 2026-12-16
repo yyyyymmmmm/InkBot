@@ -16,7 +16,7 @@ final class LiveWordsView: UIView, UITextViewDelegate {
     /// At most this many lines; the oldest words give way.
     var maxLines = 4 { didSet { if maxLines != oldValue { label.numberOfLines = maxLines; render() } } }
     /// The upright face the words are set from (the composer's text, the Talk bar's).
-    var baseFont: UIFont = HQFont.preferred(.body) {
+    var baseFont: UIFont = InkBotFont.preferred(.body) {
         didSet {
             guard baseFont != oldValue else { return }
             font = Self.italic(baseFont)
@@ -155,9 +155,8 @@ final class LiveWordsView: UIView, UITextViewDelegate {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// Italics of `font` (the face itself where it has none; [portal] Mona Sans slanted, which has none).
+    /// Italics of `font` (the face itself where it has none).
     private static func italic(_ font: UIFont) -> UIFont {
-        if let slanted = HQFont.portalItalic(font) { return slanted }
         let traits = font.fontDescriptor.symbolicTraits.union(.traitItalic)
         guard let descriptor = font.fontDescriptor.withSymbolicTraits(traits) else { return font }
         return UIFont(descriptor: descriptor, size: font.pointSize)

@@ -29,9 +29,9 @@ jobs:
       - name: Test the evidence contract
         run: python tests/test_app_proof.py
       - name: Core tests
-        run: dotnet test HermesHQ.sln --filter "Category!=E2E"
+        run: dotnet test InkBot.sln --filter "Category!=E2E"
       - name: Build the native app
-        run: dotnet publish src/HermesHQ.Windows -c Release -r win-x64 -p:Platform=x64 -o build/app
+        run: dotnet publish src/InkBot.Windows -c Release -r win-x64 -p:Platform=x64 -o build/app
       - name: Run the app against local stand-ins
         run: python ci/app_proof.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -43,5 +43,5 @@ jobs:
           path: |
             windows/build/shots/*.png
             windows/build/shots/automation.log
-            windows/build/shots/hermes-hq.log
-            windows/build/shots/hermes-hq.log.1
+            windows/build/shots/inkbot.log
+            windows/build/shots/inkbot.log.1

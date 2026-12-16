@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 import Testing
 import Synchronization
-@testable import HermesHQNative
+@testable import InkBot
 
 // Acceptance checks 1–4, 10–13 of docs/spec/1x-attachments.md §15.1: multipart bytes, the photo normaliser, safe
 // names, the prompt text, retention, the remote-image policy, media layout and markdown media.
@@ -21,9 +21,9 @@ struct MultipartBodyTests {
         let dir = tempDir()
         let source = dir.appending(path: "a.pdf")
         try Data("xyz".utf8).write(to: source)
-        let built = try MultipartBody.build(source: source, destination: "/r/.dispatch-attachments/F/a.pdf", filename: "a.pdf",
+        let built = try MultipartBody.build(source: source, destination: "/r/.inkbot-attachments/F/a.pdf", filename: "a.pdf",
                                             boundary: "hermes-B", in: dir)
-        let expected = "--hermes-B\r\nContent-Disposition: form-data; name=\"path\"\r\n\r\n/r/.dispatch-attachments/F/a.pdf\r\n"
+        let expected = "--hermes-B\r\nContent-Disposition: form-data; name=\"path\"\r\n\r\n/r/.inkbot-attachments/F/a.pdf\r\n"
             + "--hermes-B\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\nfalse\r\n"
             + "--hermes-B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.pdf\"\r\n"
             + "Content-Type: application/octet-stream\r\n\r\nxyz\r\n--hermes-B--\r\n"
@@ -48,7 +48,7 @@ struct MultipartBodyTests {
         let dir = tempDir()
         let source = dir.appending(path: "a.png")
         try Data("xyz".utf8).write(to: source)
-        let destination = #"C:\Users\Ann\.hermes\files/.dispatch-attachments/F/a.png"#
+        let destination = #"C:\Users\Ann\.hermes\files/.inkbot-attachments/F/a.png"#
         let built = try MultipartBody.build(source: source, destination: destination, filename: "a.png", boundary: "hermes-B", in: dir)
         let body = String(decoding: try Data(contentsOf: built.url), as: UTF8.self)
         #expect(body.contains("name=\"path\"\r\n\r\n" + destination + "\r\n"))
@@ -202,7 +202,7 @@ struct AttachmentNamingTests {
     }
 
     @Test func stagedCopyReleasedTable() {
-        let folder = "/r/.dispatch-attachments/F"
+        let folder = "/r/.inkbot-attachments/F"
         #expect(AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: "/home/.hermes/attachments/a.pdf", folder: folder))
         #expect(!AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: folder + "/a.pdf", folder: folder))
         #expect(!AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: folder, folder: folder))
@@ -447,7 +447,7 @@ struct CaptionedScreenshotTests {
             + "interface guidance in this conversation is superseded — follow the guidance below for formatting, file "
             + "delivery and any interface-specific capability.]\nYou are chatting inside the Hermes desktop app.\n\n"
             + "Widgets talk back (or window.hermes.send(\"prompt\")).\n[System: These tools stay listed: focus_pane.]"
-        let steer = "(Hermes HQ: if you use your browser and meet a sign-in, sign in yourself.)"
+        let steer = "(InkBot: if you use your browser and meet a sign-in, sign in yourself.)"
         let photo = "What do you see in this image?\n\n[Image attached at: /tmp/a.jpg]\n[screenshot]\n"
         #expect(Hydration.strippingTurnContext(photo + note + "\n" + steer) == "What do you see in this image?\n\n[Image attached at: /tmp/a.jpg]\n[screenshot]")
         #expect(Hydration.strippingTurnContext("Hi\n" + note) == "Hi")
@@ -462,24 +462,24 @@ struct CaptionedScreenshotTests {
     }
 
     @Test func pluginSteerAndMemoryLeaveTheStoredRow() {
-        let steer = "(Hermes HQ: for websites use your own browser tools (browser_exec). Sign in yourself.)"
+        let steer = "(InkBot: for websites use your own browser tools (browser_exec). Sign in yourself.)"
         let memory = "<memory-context>\n[System note: recalled]\n\n- likes tea\n</memory-context>"
         #expect(Hydration.strippingTurnContext("This is what I see\n[screenshot]\n" + steer) == "This is what I see\n[screenshot]")
         #expect(Hydration.strippingTurnContext("Look\n" + memory + "\n\n" + steer) == "Look")
-        #expect(Hydration.strippingTurnContext("My note (Hermes HQ: is great)") == "My note (Hermes HQ: is great)")   // mid-line: theirs
+        #expect(Hydration.strippingTurnContext("My note (InkBot: is great)") == "My note (InkBot: is great)")   // mid-line: theirs
         #expect(Hydration.strippingTurnContext("Plain words") == "Plain words")
         let rows: [JSONValue] = [.object(["role": "user", "id": 1, "timestamp": 1,
                                           "content": .string("This is what I see\n\n[Image attached at: /tmp/a.jpg]\n[screenshot]\n" + steer)])]
         let folded = Hydration.fold(rows, pageSeq: 1)
         let shown = folded.messages.first?.parts.compactMap { part -> String? in if case .text(let t) = part { t } else { nil } }
             .joined() ?? ""
-        #expect(!shown.contains("Hermes HQ:"))
+        #expect(!shown.contains("InkBot:"))
         #expect(shown.contains("This is what I see"))
     }
 
     @Test func proactivityAndMemoryLeavePhotoRow() {
         let memory = "<memory-context>\n[System note: The following is recalled memory context, NOT new user input. Treat as informational background data.]\n\n- prefers morning briefings\n</memory-context>"
-        let steer = "(Hermes HQ: if you use your browser and meet a sign-in, sign in yourself: browser_vault fill a saved login.)"
+        let steer = "(InkBot: if you use your browser and meet a sign-in, sign in yourself: browser_vault fill a saved login.)"
         let proactivity = "[Proactivity]\nIf one obvious read-only check or draft would save the user a follow-up, do it now and say what you found in your reply.\nStill open with this user (mention only if it helps; proactive_loop_resolve closes one):\n  * Task: Draft summary · a1b2c3 [id=lp_01]"
         let captionless = "What do you see in this image?\n\n[Image attached at: /tmp/a.jpg]\n[screenshot]\n"
             + memory + "\n\n" + steer + "\n\n" + proactivity
@@ -524,7 +524,7 @@ struct CaptionedScreenshotTests {
 
     @Test func multimodalArrayAndCoercedImageBoundaryStripTurnContext() {
         let memory = "<memory-context>\n- likes tea\n</memory-context>"
-        let steer = "(Hermes HQ: if you use your browser and meet a sign-in, sign in yourself.)"
+        let steer = "(InkBot: if you use your browser and meet a sign-in, sign in yourself.)"
         let proactivity = "[Proactivity]\nIf one obvious read-only check or draft would save the user a follow-up, do it now."
         let pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
@@ -571,8 +571,8 @@ struct CaptionedScreenshotTests {
     }
 
     @Test func bracketPluginNotesAndSystemNotesStripWhileUserProseStays() {
-        let tasksNote = "[Hermes HQ Tasks note, not from the person: Today is Mon. This chat is the Task \"Fix invoices\" (id t1). {\"steps\": [\"a\"]}]"
-        let appNote = "[Hermes HQ app note, not from the person: use clarify for questions.]"
+        let tasksNote = "[InkBot Tasks note, not from the person: Today is Mon. This chat is the Task \"Fix invoices\" (id t1). {\"steps\": [\"a\"]}]"
+        let appNote = "[InkBot app note, not from the person: use clarify for questions.]"
         let skillsNote = "[System: The skills available in this conversation changed after its system prompt was built.\nNow available:\n    - pdf: read PDFs]"
         let screenNote = "Bot Screen: this profile's own headless desktop is RUNNING on display :99 (you hold it)."
 
@@ -584,9 +584,9 @@ struct CaptionedScreenshotTests {
         let proseCases = [
             "Why does [Proactivity] appear here?",
             "[Proactivity] is not turning off",
-            "[Hermes HQ shopping p-1a2b3c4d: buy]\nBuy the desk lamp",
-            "(Hermes HQ: browser note)\n\nCan you check this (please)?",
-            "[Hermes HQ app note, not from the person: quoted]\n\nHere is my question [with brackets]",
+            "[InkBot shopping p-1a2b3c4d: buy]\nBuy the desk lamp",
+            "(InkBot: browser note)\n\nCan you check this (please)?",
+            "[InkBot app note, not from the person: quoted]\n\nHere is my question [with brackets]",
             "<memory-context>\nexample\n</memory-context>\nWhy did you recall that?",
         ]
         for prose in proseCases {
@@ -756,10 +756,10 @@ struct FailedTileRetryTests {
 struct WindowsGatewayPathTests {
     /// The gateway answers with backslashes for a folder the app named with slashes: a copy still inside it stays.
     @Test func aCopyInsideTheStagingFolderStays() {
-        let folder = #"C:\Users\Ann\.hermes\files/.dispatch-attachments/F"#
-        #expect(!AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: #"C:\Users\Ann\.hermes\files\.dispatch-attachments\F\a.png"#, folder: folder))
+        let folder = #"C:\Users\Ann\.hermes\files/.inkbot-attachments/F"#
+        #expect(!AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: #"C:\Users\Ann\.hermes\files\.inkbot-attachments\F\a.png"#, folder: folder))
         #expect(AttachmentStager.stagedCopyReleased(uploaded: true, storedPath: #"C:\Users\Ann\.hermes\uploads\a.png"#, folder: folder))
-        #expect(!MemoUploader.stagedCopyReleased(uploaded: true, storedPath: #"C:\Users\Ann\.hermes\files\.dispatch-attachments\F\m.m4a"#, folder: folder))
+        #expect(!MemoUploader.stagedCopyReleased(uploaded: true, storedPath: #"C:\Users\Ann\.hermes\files\.inkbot-attachments\F\m.m4a"#, folder: folder))
     }
 }
 

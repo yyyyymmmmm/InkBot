@@ -1,7 +1,7 @@
 #!/bin/zsh
 # [island-fit] Photographs the Dynamic Island's small views in every shape (UITests/live/IslandFitTests.swift).
 # Usage: scripts/island-shots.sh [SIM_UDID]   (HQN_ISLAND_SPECS="turn:970;turn:970,talk:30" for a few; shots: .build/island)
-# Builds the Hermes HQ identity: only it carries the widget extension.
+# The app carries the widget extension.
 set -e
 cd "$(dirname "$0")/.."
 [[ -z $DEVELOPER_DIR && -d /Applications/Xcode-27.2.app ]] && export DEVELOPER_DIR=/Applications/Xcode-27.2.app/Contents/Developer
@@ -12,13 +12,12 @@ mkdir -p $SHOTS build
 (cd TestSupport/IslandTwin && xcodegen generate -q && xcodebuild -project Twin.xcodeproj -scheme Twin \
   -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath ../../build/island-twin build -quiet) > build/last-island-twin.log 2>&1
 xcrun simctl install $SIM build/island-twin/Build/Products/Debug-iphonesimulator/Twin.app
-export HQ_ORIGINAL=YES
 xcodegen generate -q
 STATUS=0
 TEST_RUNNER_HQN_SHOTS=$SHOTS TEST_RUNNER_HQN_ISLAND_SPECS=$HQN_ISLAND_SPECS \
-  xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+  xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
   -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never test -quiet \
-  -only-testing:HermesHQNativeUITests/IslandFitTests > build/last-island-shots.log 2>&1 || STATUS=$?
+  -only-testing:InkBotUITests/IslandFitTests > build/last-island-shots.log 2>&1 || STATUS=$?
 grep -E "error:|failed" build/last-island-shots.log | tail -20
 # Each shot's top strip, with nothing else to look at.
 python3 - "$SHOTS" <<'PY'

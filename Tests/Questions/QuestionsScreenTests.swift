@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A chat screen's model that shows the centre's requests for one runtime (no transcript work).
 @MainActor

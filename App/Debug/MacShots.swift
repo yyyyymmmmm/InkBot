@@ -1,9 +1,9 @@
-// [mac] DEBUG: `-HQDebugMacShots <name>` photographs the window on every tab, then with a chat open on the right,
+// [mac] DEBUG: `-InkBotDebugMacShots <name>` photographs the window on every tab, then with a chat open on the right,
 // and quits. The pictures land in the app's own tmp folder (`<container>/Data/tmp/mac-shots/<name>-<n>-<tab>.png`):
 // the Mac's screen can't be recorded from a script without permission, so the app draws its own window. Pair it with
-// `-HQDemoLists` (no gateway needed) and `-HQDemoOpen <bot id>` is not needed: the tour opens the first bot itself.
+// `-InkBotDemoLists` (no gateway needed) and `-InkBotDemoOpen <bot id>` is not needed: the tour opens the first bot itself.
 // Signed in to a gateway (the stand-in, `HQN_SIGNIN_*`) it also narrows the window to one pane and widens it back, as
-// only the real root has two panes. `-HQDebugMacShotsPins`: Artifacts' pins and Bot Info › Artifacts. `-HQDebugMacShotsPost http://127.0.0.1:<port>` sends each file to a local listener. `-HQDebugMacShotsWait <s>`: one picture after the wait ([page-tabs] and `<name>-sheet.png` of a sheet over it, a window of its own; [mac-audit] `-HQDebugMacShotsMenu` adds the chat ⋯'s rows, `dumpMoreMenu`; `-HQDebugMacShotsDrop`: the chat's "Drop to Attach" card and a drop, `dropTour`; `-HQDebugMacShotsFiles`: Files, Changes and Artifacts with each row's menu and drag, `filesTour`).
+// only the real root has two panes. `-InkBotDebugMacShotsPins`: Artifacts' pins and Bot Info › Artifacts. `-InkBotDebugMacShotsPost http://127.0.0.1:<port>` sends each file to a local listener. `-InkBotDebugMacShotsWait <s>`: one picture after the wait ([page-tabs] and `<name>-sheet.png` of a sheet over it, a window of its own; [mac-audit] `-InkBotDebugMacShotsMenu` adds the chat ⋯'s rows, `dumpMoreMenu`; `-InkBotDebugMacShotsDrop`: the chat's "Drop to Attach" card and a drop, `dropTour`; `-InkBotDebugMacShotsFiles`: Files, Changes and Artifacts with each row's menu and drag, `filesTour`).
 
 #if DEBUG && targetEnvironment(macCatalyst)
 import UIKit
@@ -70,10 +70,10 @@ enum MacShots {
     }
 
     static func startIfAsked(_ window: UIWindow) {
-        guard let name = UserDefaults.standard.string(forKey: "HQDebugMacShots"), !name.isEmpty else { return }
+        guard let name = UserDefaults.standard.string(forKey: "InkBotDebugMacShots"), !name.isEmpty else { return }
         let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "mac-shots")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        MacProbe.startIfAsked(window)   // [Mac AAA 2026-11-16] `-HQDebugProbe <url>`: a script's checks while the tour waits
+        MacProbe.startIfAsked(window)   // [Mac AAA 2026-11-16] `-InkBotDebugProbe <url>`: a script's checks while the tour waits
         // The same window every time (the size docs/mac.md measured at): 1280 × 800 on the Mac's screen.
         let frame = CGRect(x: 80, y: 80, width: 1280, height: 800)
         window.windowScene?.requestGeometryUpdate(.Mac(systemFrame: frame)) { _ in }
@@ -85,19 +85,19 @@ enum MacShots {
                 "app category: \(UIApplication.shared.preferredContentSizeCategory.rawValue)",
                 "window category: \(window.traitCollection.preferredContentSizeCategory.rawValue)",
                 "current category: \(UITraitCollection.current.preferredContentSizeCategory.rawValue)",
-                // The system's own sizes, read from descriptors (the app's fonts come from HQFont: ThemeLintTests).
+                // The system's own sizes, read from descriptors (the app's fonts come from InkBotFont: ThemeLintTests).
                 "body: \(UIFontDescriptor.preferredFontDescriptor(withTextStyle: .body).pointSize)",
                 "body (window traits): \(UIFontDescriptor.preferredFontDescriptor(withTextStyle: .body, compatibleWith: window.traitCollection).pointSize)",
                 "body (XXL traits): \(UIFontDescriptor.preferredFontDescriptor(withTextStyle: .body, compatibleWith: xl).pointSize)",
                 "metrics 17: \(UIFontMetrics(forTextStyle: .body).scaledValue(for: 17))",
-                "HQFont body: \(HQFont.preferred(.body).pointSize)",
+                "InkBotFont body: \(InkBotFont.preferred(.body).pointSize)",
             ].joined(separator: "\n")
             try? probe.write(to: folder.appending(path: "\(name)-fonts.txt"), atomically: true, encoding: .utf8)
             // Signed in for real, the tabs come once the gateway answers.
-            // [tinted-bubbles] `-HQDemoChat` has no tabs: it takes the waited picture alone. [nous-different-account]
-            // Nor has `-HQDemoSignIn`.
-            let demoChat = ChatDemo.argument("-HQDemoChat") != nil || ProcessInfo.processInfo.arguments.contains("-HQDemoSignIn")
-            // [Mac AAA 2026-11-16] `-HQDebugSignedOutTour`: the signed-out window, no tabs to wait for.
+            // [tinted-bubbles] `-InkBotDemoChat` has no tabs: it takes the waited picture alone. [nous-different-account]
+            // Nor has `-InkBotDemoSignIn`.
+            let demoChat = ChatDemo.argument("-InkBotDemoChat") != nil || ProcessInfo.processInfo.arguments.contains("-InkBotDemoSignIn")
+            // [Mac AAA 2026-11-16] `-InkBotDebugSignedOutTour`: the signed-out window, no tabs to wait for.
             if await SettingsWindowTour.signedOutTourIfAsked(window, name: name, folder: folder) { exit(0) }
             var tabs = find(MainTabController.self, in: window.rootViewController)
             for _ in 0..<40 where tabs == nil && !demoChat {
@@ -106,22 +106,22 @@ enum MacShots {
             }
             guard tabs != nil || demoChat else { return }
             try? await Task.sleep(for: .seconds(2))
-            // [owner 2026-11-18] `-HQDebugMacShotsPeek YES`: the reply peek, short and long, in both appearances.
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsPeek") { await peekTour(window, name: name, folder: folder); exit(0) }
-            // [Mac AAA 2026-11-16] `-HQDebugSheetsTour <stops>`: update sheets, alerts, Add Gateway (SheetsTour.swift).
+            // [owner 2026-11-18] `-InkBotDebugMacShotsPeek YES`: the reply peek, short and long, in both appearances.
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsPeek") { await peekTour(window, name: name, folder: folder); exit(0) }
+            // [Mac AAA 2026-11-16] `-InkBotDebugSheetsTour <stops>`: update sheets, alerts, Add Gateway (SheetsTour.swift).
             if let tabs, await SheetsTour.runIfAsked(window, tabs: tabs, name: name, folder: folder) { exit(0) }
-            // Mac audit #11: `-HQDemoChat 12 -HQDemoAutoOpen -HQDebugMacShotsSelect YES` selects in the demo's rich replies.
-            if demoChat, UserDefaults.standard.bool(forKey: "HQDebugMacShotsSelect") {
+            // Mac audit #11: `-InkBotDemoChat 12 -InkBotDemoAutoOpen -InkBotDebugMacShotsSelect YES` selects in the demo's rich replies.
+            if demoChat, UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsSelect") {
                 await selectTour(window, tabs: nil, name: name, folder: folder)
                 exit(0)
             }
-            // `-HQDebugMacShotsWait <seconds>`: one picture of the window as other debug arguments left it (a chat
-            // opened by `-HQDebugOpenBot`, a memo or Talk shot), after the wait.
-            let wait = UserDefaults.standard.double(forKey: "HQDebugMacShotsWait")
+            // `-InkBotDebugMacShotsWait <seconds>`: one picture of the window as other debug arguments left it (a chat
+            // opened by `-InkBotDebugOpenBot`, a memo or Talk shot), after the wait.
+            let wait = UserDefaults.standard.double(forKey: "InkBotDebugMacShotsWait")
             guard let tabs, wait <= 0 else {
                 // Exercise the visible control in the demo, including the ordinary draft and Tools actions.
-                if UserDefaults.standard.bool(forKey: "HQDemoLists"),
-                   let id = UserDefaults.standard.string(forKey: "HQDebugMacShotsPress"),
+                if UserDefaults.standard.bool(forKey: "InkBotDemoLists"),
+                   let id = UserDefaults.standard.string(forKey: "InkBotDebugMacShotsPress"),
                    ["mac-sidebar.tools-menu", "chat.intro.starter.0"].contains(id) {
                     @MainActor func button(in view: UIView) -> UIButton? {
                         guard !view.isHidden, view.alpha > 0 else { return nil }
@@ -134,9 +134,9 @@ enum MacShots {
                     button(in: window)?.sendActions(for: .primaryActionTriggered)
                 }
                 try? await Task.sleep(for: .seconds(max(wait, 1)))
-                // [glass-audit] `-HQDebugTourScroll <pt>`: the top sheet's (else the window's) biggest list scrolled
+                // [glass-audit] `-InkBotDebugTourScroll <pt>`: the top sheet's (else the window's) biggest list scrolled
                 // down first, so its rows sit under the page's bar.
-                let scroll = UserDefaults.standard.double(forKey: "HQDebugTourScroll")
+                let scroll = UserDefaults.standard.double(forKey: "InkBotDebugTourScroll")
                 if scroll > 0 {
                     var top = window.rootViewController
                     while let next = top?.presentedViewController { top = next }
@@ -149,16 +149,16 @@ enum MacShots {
                         try? await Task.sleep(for: .seconds(1))
                     }
                 }
-                // [rail-ring] `-HQDebugRailMark <bot id>`: that head marked as the open chat (`-HQDebugRailFocus`: with
+                // [rail-ring] `-InkBotDebugRailMark <bot id>`: that head marked as the open chat (`-InkBotDebugRailFocus`: with
                 // the sidebar's focus, the accent ring).
-                if let mark = UserDefaults.standard.string(forKey: "HQDebugRailMark"), let sidebar = findView(MacSidebar.self, in: window) {
-                    if UserDefaults.standard.bool(forKey: "HQDebugRailFocus") { MacSelection.focus(on: .sidebar) }
+                if let mark = UserDefaults.standard.string(forKey: "InkBotDebugRailMark"), let sidebar = findView(MacSidebar.self, in: window) {
+                    if UserDefaults.standard.bool(forKey: "InkBotDebugRailFocus") { MacSelection.focus(on: .sidebar) }
                     sidebar.markOpen(bot: mark)
                     sidebar.focusChanged()
                     try? await Task.sleep(for: .seconds(0.5))
                 }
-                // [rail-top] `-HQDebugRailScroll <pt>`: the sidebar's rows scrolled down first.
-                let railScroll = UserDefaults.standard.double(forKey: "HQDebugRailScroll")
+                // [rail-top] `-InkBotDebugRailScroll <pt>`: the sidebar's rows scrolled down first.
+                let railScroll = UserDefaults.standard.double(forKey: "InkBotDebugRailScroll")
                 if railScroll > 0, let sidebar = findView(MacSidebar.self, in: window) {
                     let rows = sidebar.debugScroll
                     rows.setContentOffset(CGPoint(x: 0, y: -rows.contentInset.top + railScroll), animated: false)
@@ -166,13 +166,13 @@ enum MacShots {
                     try? "scroll frame \(rows.frame) in \(rows.superview.map { String(describing: type(of: $0)) } ?? "-") offset \(rows.contentOffset) inset \(rows.contentInset) content \(rows.contentSize) clips \(rows.clipsToBounds) sidebar \(sidebar.frame)".write(to: folder.appending(path: "\(name)-rail.txt"), atomically: true, encoding: .utf8)
                     post(folder.appending(path: "\(name)-rail.txt"))
                 }
-                // [gateway-foot] `-HQDebugGatewayFoot YES`: the foot's gateway switcher and the rail's top one, as text.
-                if UserDefaults.standard.bool(forKey: "HQDebugGatewayFoot"), let sidebar = findView(MacSidebar.self, in: window) {
+                // [gateway-foot] `-InkBotDebugGatewayFoot YES`: the foot's gateway switcher and the rail's top one, as text.
+                if UserDefaults.standard.bool(forKey: "InkBotDebugGatewayFoot"), let sidebar = findView(MacSidebar.self, in: window) {
                     try? sidebar.debugFootGateway.write(to: folder.appending(path: "\(name)-gateway.txt"), atomically: true, encoding: .utf8)
                     post(folder.appending(path: "\(name)-gateway.txt"))
                 }
-                // [icon-study] `-HQDebugIconInk YES`: each sidebar row's icon drawn alone, its ink box in points.
-                if UserDefaults.standard.bool(forKey: "HQDebugIconInk"), let sidebar = findView(MacSidebar.self, in: window) {
+                // [icon-study] `-InkBotDebugIconInk YES`: each sidebar row's icon drawn alone, its ink box in points.
+                if UserDefaults.standard.bool(forKey: "InkBotDebugIconInk"), let sidebar = findView(MacSidebar.self, in: window) {
                     var text = "rows:\n" + iconInk(sidebar.debugIcons)
                     // Every place's icon as a sidebar row draws it (the demo has only Bots and Sessions on show).
                     let places: [(String, UIImage?)] = [
@@ -188,7 +188,7 @@ enum MacShots {
                         let views: [(String, UIView)] = places.map { title, image in
                             let view = TabIconView()
                             view.contentMode = .center
-                            let drawn = UserDefaults.standard.bool(forKey: "HQDebugIconInkBefore")
+                            let drawn = UserDefaults.standard.bool(forKey: "InkBotDebugIconInkBefore")
                                 ? (TabIcons.redrawn(image, pointSize: size) ?? image, size) : MacSidebar.rowIcon(image, folded: folded)
                             view.icon = drawn.0
                             view.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: drawn.1, weight: .regular)
@@ -228,9 +228,9 @@ enum MacShots {
                 try? theme.write(to: folder.appending(path: "\(name)-theme.txt"), atomically: true, encoding: .utf8)
                 post(folder.appending(path: "\(name)-theme.txt"))
                 writeWindowButtons(window, to: folder.appending(path: "\(name)-buttons.txt"))
-                // [Mac AAA 2026-11-16] `-HQDebugBarViews <y>`: every view drawn across that height of the window in the
+                // [Mac AAA 2026-11-16] `-InkBotDebugBarViews <y>`: every view drawn across that height of the window in the
                 // middle of the right pane (a line or band under a bar: whose is it?).
-                let barY = UserDefaults.standard.double(forKey: "HQDebugBarViews")
+                let barY = UserDefaults.standard.double(forKey: "InkBotDebugBarViews")
                 if barY > 0 {
                     var out = ""
                     func walk(_ view: UIView, _ depth: Int) {
@@ -266,176 +266,176 @@ enum MacShots {
                     try? out.write(to: folder.appending(path: "\(name)-bar.txt"), atomically: true, encoding: .utf8)
                     post(folder.appending(path: "\(name)-bar.txt"))
                 }
-                if UserDefaults.standard.bool(forKey: "HQDebugMacShotsMenu") { dumpMoreMenu(window, name: name, folder: folder) }
-                // [page-tabs] A Mac sheet is a window of its own (Bot Info, Settings from `-HQDebugTour`): it too.
+                if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsMenu") { dumpMoreMenu(window, name: name, folder: folder) }
+                // [page-tabs] A Mac sheet is a window of its own (Bot Info, Settings from `-InkBotDebugTour`): it too.
                 var top = window.rootViewController
                 while let next = top?.presentedViewController { top = next }
                 if let sheet = top?.viewIfLoaded?.window, sheet !== window {
                     shoot(sheet, to: folder.appending(path: "\(name)-sheet.png"))
                 }
-                // Mac polish #35: the tours' Settings (`-HQDebugTour settings`, `theme`, Talk's, Theme's) opens in the
+                // Mac polish #35: the tours' Settings (`-InkBotDebugTour settings`, `theme`, Talk's, Theme's) opens in the
                 // Settings window now, not a sheet over this one: it too, as `<name>-settings.png` (the
-                // `-HQDebugSettingsWindow` shot takes its own).
-                if UserDefaults.standard.string(forKey: "HQDebugSettingsWindow")?.isEmpty != false,
+                // `-InkBotDebugSettingsWindow` shot takes its own).
+                if UserDefaults.standard.string(forKey: "InkBotDebugSettingsWindow")?.isEmpty != false,
                    let settings = MacSettingsWindow.scene?.windows.first {
                     shoot(settings, to: folder.appending(path: "\(name)-settings.png"))
                 }
-                try? await Task.sleep(for: .seconds(2))   // `-HQDebugMacShotsPost`'s upload
+                try? await Task.sleep(for: .seconds(2))   // `-InkBotDebugMacShotsPost`'s upload
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsDeep") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsDeep") {
                 await deepTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsSubagents") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsSubagents") {
                 await subagentsTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsSelect") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsSelect") {
                 await selectTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsGlass") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsGlass") {
                 await glassTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsPreviewTable") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsPreviewTable") {
                 await previewTableTour(window, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsDrop") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsDrop") {
                 await dropTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsTable") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsTable") {
                 await tableTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsBotModels") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsBotModels") {
                 await botModelsTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
             // [mac-polish new group, 2026-11-07, not committed] a group chat answering, and Switch Model's rows.
-            if let words = UserDefaults.standard.string(forKey: "HQDebugMacShotsRoom"), !words.isEmpty {
+            if let words = UserDefaults.standard.string(forKey: "InkBotDebugMacShotsRoom"), !words.isEmpty {
                 await roomTour(window, tabs: tabs, name: name, folder: folder, words: words)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsModelMenu") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsModelMenu") {
                 await modelMenuTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if let stops = UserDefaults.standard.string(forKey: "HQDebugMacShotsHostile"), !stops.isEmpty {   // [Mac glass 2026-11-17]
+            if let stops = UserDefaults.standard.string(forKey: "InkBotDebugMacShotsHostile"), !stops.isEmpty {   // [Mac glass 2026-11-17]
                 await hostileTour(window, tabs: tabs, name: name, folder: folder, stops: stops)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsPopups") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsPopups") {
                 await popupsTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsPages") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsPages") {
                 await pagesTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsRailMore") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsRailMore") {
                 await railMoreTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsRailNames") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsRailNames") {
                 await railNamesTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsRail") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsRail") {
                 await railTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsSessions") {   // [mac-switch] MacShotsSessions.swift
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsSessions") {   // [mac-switch] MacShotsSessions.swift
                 await sessionsTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsBotsLane") {   // [mac] MacShotsBotsLane.swift
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsBotsLane") {   // [mac] MacShotsBotsLane.swift
                 await botsLaneTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsFrame") {   // [Mac AAA 2026-11-16] MacShotsFrame.swift
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsFrame") {   // [Mac AAA 2026-11-16] MacShotsFrame.swift
                 await frameTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsTools") {   // [mac-favorites] MacShotsTools.swift
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsTools") {   // [mac-favorites] MacShotsTools.swift
                 await toolsTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsDivider") {   // [sidebar-divider] MacShotsDivider.swift
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsDivider") {   // [sidebar-divider] MacShotsDivider.swift
                 await dividerTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsSidebar") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsSidebar") {
                 await sidebarTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsMenus") {   // [mac-audit K] MacShots+Menus.swift
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsMenus") {   // [mac-audit K] MacShots+Menus.swift
                 await menusTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsFiles") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsFiles") {
                 await filesTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsTerminal") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsTerminal") {
                 await terminalTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsAlerts") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsAlerts") {
                 await alertsTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsLayout") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsLayout") {
                 await layoutTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsDash") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsDash") {
                 await dashTour(window, tabs: tabs, name: name, folder: folder)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsGrids") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsGrids") {
                 await gridsTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsFilesTable") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsFilesTable") {
                 await filesTableTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsLists") {   // [Mac AAA 2026-11-16] MacShotsLists.swift
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsLists") {   // [Mac AAA 2026-11-16] MacShotsLists.swift
                 await listsTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsKanban") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsKanban") {
                 await kanbanTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsResize") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsResize") {
                 await resizeTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsCore") {   // [Mac AAA 2026-11-16] MacShotsCore.swift
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsCore") {   // [Mac AAA 2026-11-16] MacShotsCore.swift
                 await coreTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if let stops = UserDefaults.standard.string(forKey: "HQDebugMacShotsRest"), !stops.isEmpty {   // [Mac AAA 2026-11-17] MacShotsRest.swift
+            if let stops = UserDefaults.standard.string(forKey: "InkBotDebugMacShotsRest"), !stops.isEmpty {   // [Mac AAA 2026-11-17] MacShotsRest.swift
                 await restTour(window, tabs: tabs, name: name, folder: folder, stops: stops)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsFloat") {   // [Mac AAA 2026-11-17] MacShotsFloat.swift
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsFloat") {   // [Mac AAA 2026-11-17] MacShotsFloat.swift
                 await floatTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsChatSizes") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsChatSizes") {
                 await chatSizesTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsChats") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsChats") {
                 await chatsTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsNav") {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsNav") {
                 await navTour(window, tabs: tabs, name: name, folder: folder)
                 exit(0)
             }
@@ -591,7 +591,7 @@ enum MacShots {
         return out
     }
 
-    /// `-HQDebugMacShotsPages`: the places the first tour skipped. Each tab's first item opened; every row of More
+    /// `-InkBotDebugMacShotsPages`: the places the first tour skipped. Each tab's first item opened; every row of More
     /// opened in turn; every item of a chat's ⋯ chosen in turn (all but Share and the destructive ones), with whatever
     /// it presents. `<name>-pages.txt` lists each picture with its title, the ⋯'s items, and every window on show.
     @MainActor private static func pagesTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
@@ -665,9 +665,9 @@ enum MacShots {
                     await dismissAll()
                 }
             }
-            // [Mac UI check 2026-11-13] `-HQDebugMacShotsPushed YES`: a page pushed over a More page (Capabilities ›
+            // [Mac UI check 2026-11-13] `-InkBotDebugMacShotsPushed YES`: a page pushed over a More page (Capabilities ›
             // Skills, as its row opens it), at the tour's width and at 1000 and 760, so its "‹ Back  Title" shows.
-            if UserDefaults.standard.bool(forKey: "HQDebugMacShotsPushed"), let more = nav.viewControllers.first as? MoreViewController {
+            if UserDefaults.standard.bool(forKey: "InkBotDebugMacShotsPushed"), let more = nav.viewControllers.first as? MoreViewController {
                 nav.popToRootViewController(animated: false)
                 more.open(rowId: "capabilities")
                 try? await Task.sleep(for: .seconds(1.6))
@@ -765,7 +765,7 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(1.5))
     }
 
-    /// `-HQDebugMacShotsDeep`: the pages one level further in. Every Settings page (each root page and each config
+    /// `-InkBotDebugMacShotsDeep`: the pages one level further in. Every Settings page (each root page and each config
     /// section and page, opened as their rows open them); the page behind the first row of each More page; a bot chat
     /// scrolled top to bottom; and the main tabs in a laptop-sized window. `<name>-deep.txt` lists them.
     @MainActor private static func deepTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
@@ -803,8 +803,8 @@ enum MacShots {
         more.open(rowId: "settings")
         try? await Task.sleep(for: .seconds(2))
         if let root = find(SettingsRootController.self, in: window.rootViewController), let stack = root.router.navigation {
-            // `-HQDebugMacShotsRoots a,b,c` photographs only those root pages and stops there.
-            let only = UserDefaults.standard.string(forKey: "HQDebugMacShotsRoots")?.split(separator: ",").map(String.init)
+            // `-InkBotDebugMacShotsRoots a,b,c` photographs only those root pages and stops there.
+            let only = UserDefaults.standard.string(forKey: "InkBotDebugMacShotsRoots")?.split(separator: ",").map(String.init)
             let roots = only ?? ["gateway", "notifications", "providers", "keys", "vault", "billing", "sessions", "capabilities", "skills",
                                  "tools", "plugins", "connectors", "auxiliary-models", "theme", "tab-order", "about", "diagnostics", "tool-calls",
                                  "sound-picker", "attachment-limit"]
@@ -922,7 +922,7 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(1.5))
     }
 
-    /// [mac-popups] `-HQDebugMacShotsPopups`: the composer's pop-overs in a bot chat. ☰ Commands as it opens, after ↓↓↓,
+    /// [mac-popups] `-InkBotDebugMacShotsPopups`: the composer's pop-overs in a bot chat. ☰ Commands as it opens, after ↓↓↓,
     /// searched; Models as it opens; the slash drawer. Each as the whole window and as a close crop round the pop-over
     /// (`-crop`). `<name>-popups.txt` has the panel frames and what is marked.
     @MainActor private static func popupsTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
@@ -1053,7 +1053,7 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(1.5))
     }
 
-    /// [mac-polish new group, 2026-11-07] `-HQDebugMacShotsRoom <words>`: the first group chat opened, those words
+    /// [mac-polish new group, 2026-11-07] `-InkBotDebugMacShotsRoom <words>`: the first group chat opened, those words
     /// typed and sent, the room photographed while its bots answer (Stop is the composer's square) and after, then
     /// Group Info (its own window: `-sheet`). Slow answers come from the stand-in (groups `turn-mode` slow:<s>).
     /// `<name>-room.txt`: what each picture had on show.
@@ -1103,13 +1103,13 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(2))
     }
 
-    /// [mac-polish new group, 2026-11-07] `-HQDebugMacShotsModelMenu YES`: the first bot's chat with the model panel
+    /// [mac-polish new group, 2026-11-07] `-InkBotDebugMacShotsModelMenu YES`: the first bot's chat with the model panel
     /// open. [Mac model selector] Owner 2026-11-17 (design B): on the Mac that is the Models list with the model card's
     /// settings at its foot, photographed in its states: just opened (the name's click); a model picked with ↓ ↓ Return
     /// and the panel still open; Thinking stepped with Tab and →; a search with results and with none; every provider
     /// folded; a failed switch's alert over it; Escape (the caret back in the box); then at 1000 × 700 with the
-    /// inspector open, opened by Chat › Choose Model… (⌃⌘M). `-HQDebugModelPanelSample YES` for a full foot,
-    /// `-HQDebugModelPanelCase offline` for an offline one. `<name>-modelmenu.txt`: the panel's frame, Tab's place, the
+    /// inspector open, opened by Chat › Choose Model… (⌃⌘M). `-InkBotDebugModelPanelSample YES` for a full foot,
+    /// `-InkBotDebugModelPanelCase offline` for an offline one. `<name>-modelmenu.txt`: the panel's frame, Tab's place, the
     /// foot's facts and Approval Mode's menu, step by step.
     @MainActor private static func modelMenuTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
         var log = ""
@@ -1241,7 +1241,7 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(1.5))
     }
 
-    /// [mac-audit G] `-HQDebugMacShotsNav YES` (Mac audit 2026-11-02 #14, #15, #18, #19): every tab as a sidebar click
+    /// [mac-audit G] `-InkBotDebugMacShotsNav YES` (Mac audit 2026-11-02 #14, #15, #18, #19): every tab as a sidebar click
     /// leaves it (its pane bar, and the empty states beside an empty list); a bot's chat opened on Bots and a chat on
     /// Sessions, then tabs switched away and back (each comes back); ⌘K over the Bots chat, then its first result
     /// picked (where it lands, which tab is marked).
@@ -1257,7 +1257,7 @@ enum MacShots {
             let pane = tabs.split?.detail.viewControllers.map { String(describing: type(of: $0)) } ?? []
             log += "n\(step) \(label): tab \(tabs.shownTab.map { "\($0)" } ?? "-"), right pane \(pane), chat \(chat)\n"
         }
-        func click(_ tab: HQTab) async {
+        func click(_ tab: InkBotTab) async {
             guard let controller = tabs.controller(for: tab) else { log += "no \(tab) tab\n"; return }
             tabs.pick(controller)
             tabs.split?.followSelectedTab()
@@ -1354,7 +1354,7 @@ enum MacShots {
         return nil
     }
 
-    /// [mac-audit] `-HQDebugMacShotsMenu` (with `-HQDebugMacShotsWait`): the open chat's ⋯ as the Mac lays it out
+    /// [mac-audit] `-InkBotDebugMacShotsMenu` (with `-InkBotDebugMacShotsWait`): the open chat's ⋯ as the Mac lays it out
     /// (a real menu is a window of the system's that the app can't draw), as text (`<name>-menu.txt`, "—" a separator,
     /// "▸" a submenu) and as a plain drawn list of the same rows (`<name>-menu.png`).
     private static func dumpMoreMenu(_ window: UIWindow, name: String, folder: URL) {
@@ -1402,7 +1402,7 @@ enum MacShots {
                 let color: UIColor = line.red ? .systemRed : .black
                 line.symbol?.withTintColor(color, renderingMode: .alwaysOriginal).draw(in: CGRect(x: 14 + indent, y: y + 3, width: 16, height: 16))
                 (line.text.trimmingCharacters(in: .whitespaces) as NSString).draw(at: CGPoint(x: 40 + indent, y: y + 3),
-                    withAttributes: [.font: HQFont.face(ofSize: 13, weight: .regular), .foregroundColor: color])
+                    withAttributes: [.font: InkBotFont.face(ofSize: 13, weight: .regular), .foregroundColor: color])
                 y += rowH
             }
         }
@@ -1421,9 +1421,9 @@ enum MacShots {
         post(url)
     }
 
-    /// `-HQDebugMacShotsPost <url>`: each file is also sent there, as the sandbox keeps the container from scripts.
+    /// `-InkBotDebugMacShotsPost <url>`: each file is also sent there, as the sandbox keeps the container from scripts.
     static func post(_ file: URL) {
-        guard let base = UserDefaults.standard.string(forKey: "HQDebugMacShotsPost").flatMap(URL.init(string:)),
+        guard let base = UserDefaults.standard.string(forKey: "InkBotDebugMacShotsPost").flatMap(URL.init(string:)),
               let data = try? Data(contentsOf: file) else { return }
         var request = URLRequest(url: base.appending(path: file.lastPathComponent))
         request.httpMethod = "POST"
@@ -1484,7 +1484,7 @@ enum MacShots {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// `-HQDebugMacShotsSelect YES` (Mac audit 2026-11-02 #11, ChatTextSelection.swift): the first bot's chat; part of
+    /// `-InkBotDebugMacShotsSelect YES` (Mac audit 2026-11-02 #11, ChatTextSelection.swift): the first bot's chat; part of
     /// its biggest reply selected through the drag's own `begin` / `move`, then ⌘C, ⌘A and ⌘C, a click away, the same
     /// with the composer holding the keyboard, your own bubble, and an opened folded reply when the chat has one. Each
     /// step's picture, and `<name>-select.txt`: what was selected, who had the keyboard, what the pasteboard got.
@@ -1587,10 +1587,10 @@ enum MacShots {
         }
         save()
         AppLog.note("debug", "mac select shots written to \(folder.path)")
-        try? await Task.sleep(for: .seconds(2))   // the last upload (-HQDebugMacShotsPost) lands before the app quits
+        try? await Task.sleep(for: .seconds(2))   // the last upload (-InkBotDebugMacShotsPost) lands before the app quits
     }
 
-    /// `-HQDebugMacShotsGlass YES` (2026-10-30 Mac glass): the first bot's chat with the sidebar, Open Quickly over it,
+    /// `-InkBotDebugMacShotsGlass YES` (2026-10-30 Mac glass): the first bot's chat with the sidebar, Open Quickly over it,
     /// then Model Prices; the Desktop Look switched live and the same three again, then switched back.
     @MainActor private static func glassTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
         tabs.selectedIndex = 0
@@ -1619,7 +1619,7 @@ enum MacShots {
         }
     }
 
-    /// `-HQDebugMacShotsTable YES` (2026-10-29 table card and Table page): the first bot's chat at its top, its first
+    /// `-InkBotDebugMacShotsTable YES` (2026-10-29 table card and Table page): the first bot's chat at its top, its first
     /// table's page as it opens, the page fitted to the window and not, then quits.
     /// Tester 2026-10-30: a bot's own Fallback Models and Auxiliary Models. Bot Info for the first bot that isn't the
     /// default, scrolled to Brain, then each page pushed inside the sheet (a Mac sheet is a window of its own).
@@ -1645,10 +1645,10 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(2.5))
         shoot(sheet, to: folder.appending(path: "\(name)-2-auxiliary.png"))
         AppLog.note("debug", "mac bot-model shots written to \(folder.path)")
-        try? await Task.sleep(for: .seconds(2))   // the last upload (-HQDebugMacShotsPost) lands before the app quits
+        try? await Task.sleep(for: .seconds(2))   // the last upload (-InkBotDebugMacShotsPost) lands before the app quits
     }
 
-    /// A tester 2026-11-07 ("drag and drop … screenshots and files"): `-HQDebugMacShotsDrop YES` opens the first
+    /// A tester 2026-11-07 ("drag and drop … screenshots and files"): `-InkBotDebugMacShotsDrop YES` opens the first
     /// bot's chat and photographs the "Drop to Attach" card a drag of files over it shows (one file, then three), then
     /// the tray after a picture and a text file are dropped through the drop's own path.
     @MainActor private static func dropTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
@@ -1711,7 +1711,7 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(1))
     }
 
-    /// [preview-tables] `-HQDebugMacShotsPreviewTable YES`: a Markdown file's Preview with a table wider than the page
+    /// [preview-tables] `-InkBotDebugMacShotsPreviewTable YES`: a Markdown file's Preview with a table wider than the page
     /// (the chat's table card over its place in the text), then scrolled sideways.
     @MainActor private static func previewTableTour(_ window: UIWindow, name: String, folder: URL) async {
         let markdown = "# Junk mail tracker\n\nStatus as of today.\n\n## Confirmed removed\n\n| Sender | Date confirmed | Note |\n|---|---|---|\n"
@@ -1733,10 +1733,10 @@ enum MacShots {
         }
         try? await Task.sleep(for: .seconds(1))
         shoot(window, to: folder.appending(path: "\(name)-1-scrolled.png"))
-        try? await Task.sleep(for: .seconds(2))   // `-HQDebugMacShotsPost`'s upload
+        try? await Task.sleep(for: .seconds(2))   // `-InkBotDebugMacShotsPost`'s upload
     }
 
-    /// `-HQDebugMacShotsSubagents YES`: the first bot's chat; once its Subagents chip shows (the stand-in's events),
+    /// `-InkBotDebugMacShotsSubagents YES`: the first bot's chat; once its Subagents chip shows (the stand-in's events),
     /// the card opened (the list and the first page side by side), then the second helper picked.
     @MainActor private static func subagentsTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
         tabs.selectedIndex = 0
@@ -1791,7 +1791,7 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(2))
     }
 
-    /// [Mac AAA 2026-11-16] `-HQDebugMacShotsChatSizes YES` (`-HQDebugScrollChat <points>` to start up the chat): the
+    /// [Mac AAA 2026-11-16] `-InkBotDebugMacShotsChatSizes YES` (`-InkBotDebugScrollChat <points>` to start up the chat): the
     /// first bot's chat scrolled up a little, then the inspector shut, the window wide, the inspector open again, the
     /// window narrow and back. `<name>-sizes.txt` lists the rows on show after each step (the reading place must hold).
     @MainActor private static func chatSizesTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
@@ -1803,7 +1803,7 @@ enum MacShots {
         tabs.botsViewController.open(first)
         try? await Task.sleep(for: .seconds(3))
         guard let chat = find(ChatViewController.self, in: window.rootViewController) else { return }
-        let up = UserDefaults.standard.double(forKey: "HQDebugScrollChat")
+        let up = UserDefaults.standard.double(forKey: "InkBotDebugScrollChat")
         if up == 0 { chat.debugScroll(by: 600) }
         try? await Task.sleep(for: .seconds(1.5))
         func snap(_ label: String) async {
@@ -1833,8 +1833,8 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(1))
     }
 
-    /// `-HQDebugMacShotsChats YES` (Mac stress test round 4): what a chat draws on the Mac, against whichever stand-in
-    /// is signed in. With `-HQDebugMacShotsSend <text>` the first bot's chat is sent that text and photographed while
+    /// `-InkBotDebugMacShotsChats YES` (Mac stress test round 4): what a chat draws on the Mac, against whichever stand-in
+    /// is signed in. With `-InkBotDebugMacShotsSend <text>` the first bot's chat is sent that text and photographed while
     /// the turn runs; then every bot's chat (up to 8) top to bottom a screen at a time, and the first Sessions rows
     /// opened. Sheets and popovers in windows of their own get their own pictures. `<name>-chats.txt` lists them.
     @MainActor private static func chatsTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
@@ -1852,7 +1852,7 @@ enum MacShots {
         tabs.selectedIndex = 0
         try? await Task.sleep(for: .seconds(0.8))
         let bots = tabs.services.bots.prefix(8).map(\.id)
-        if let text = UserDefaults.standard.string(forKey: "HQDebugMacShotsSend"), !text.isEmpty, let first = bots.first {
+        if let text = UserDefaults.standard.string(forKey: "InkBotDebugMacShotsSend"), !text.isEmpty, let first = bots.first {
             tabs.botsViewController.open(first)
             try? await Task.sleep(for: .seconds(2.5))
             if let chat = find(ChatViewController.self, in: window.rootViewController) {
@@ -1905,11 +1905,11 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(1.5))
     }
 
-    /// [mac-sidebar] `-HQDebugMacShotsSidebar YES` (owner 2026-10-31 "add more options to the sidebar"): with many rows
+    /// [mac-sidebar] `-InkBotDebugMacShotsSidebar YES` (owner 2026-10-31 "add more options to the sidebar"): with many rows
     /// (`-hqn.tabOrder`), each row clicked in turn and where its page landed (its own stack, never the system's More),
     /// the menus a Control-click gives (as titles: a menu can't be photographed), ⌘7 and ⌘9, adding, moving and
     /// removing a place, a short window (the list scrolls), the folded rail and Sidebar Settings….
-    /// [rail-names] `-HQDebugMacShotsRailNames YES`: a bot's chat beside the folded rail at the faces' width, the edge
+    /// [rail-names] `-InkBotDebugMacShotsRailNames YES`: a bot's chat beside the folded rail at the faces' width, the edge
     /// held past halfway (the names come), let go (it settles at the names' width), then Sessions beside it. The rail's
     /// fold and width the person had go back at the end.
     @MainActor private static func railNamesTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
@@ -1942,7 +1942,7 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(2))
     }
 
-    /// [rail-more] `-HQDebugMacShotsRailMore YES` (Mac audit #25): at each rail width (faces alone, then names) the rail
+    /// [rail-more] `-InkBotDebugMacShotsRailMore YES` (Mac audit #25): at each rail width (faces alone, then names) the rail
     /// with its group chats and, with a second gateway saved (`HQN_ADD_*`), the switcher at its top; a head held mid-drag
     /// over another (the drop line), dropped, and dragged back; a group chat's head clicked. The menus go in
     /// `<name>-more.txt` as titles. A gateway added for the shot is removed again, and the fold and width go back.
@@ -2015,7 +2015,7 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(2))
     }
 
-    /// [bots-rail] `-HQDebugMacShotsRail YES`: the sidebar open with a chat, folded into the heads, a second head
+    /// [bots-rail] `-InkBotDebugMacShotsRail YES`: the sidebar open with a chat, folded into the heads, a second head
     /// clicked, Sessions (its list back beside the rail), a head again, a narrow window, then open again. The fold
     /// the person had goes back at the end. Each step's panes and marks go in `<name>-rail.txt`.
     @MainActor private static func railTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
@@ -2076,14 +2076,14 @@ enum MacShots {
     @MainActor private static func sidebarTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
         var log = ""
         guard let bar = tabs.split?.macSidebar else { return }
-        // The rows to start from, `-HQDebugSidebarTabs sessions,bots,page.files…` (not `-hqn.tabOrder`: an argument
+        // The rows to start from, `-InkBotDebugSidebarTabs sessions,bots,page.files…` (not `-hqn.tabOrder`: an argument
         // would hide every change made here). What was stored goes back at the end: the Debug app shares its container.
-        // `-HQDebugSidebarKeep YES` leaves the rows and a tenth row on show for the next launch, which
-        // `-HQDebugSidebarLaunch YES` photographs (the place restored) before it puts the default rows back.
+        // `-InkBotDebugSidebarKeep YES` leaves the rows and a tenth row on show for the next launch, which
+        // `-InkBotDebugSidebarLaunch YES` photographs (the place restored) before it puts the default rows back.
         let accountId = tabs.services.account?.id
         let orderKey = accountId.map(TabOrder.key(for:)) ?? TabOrder.key
-        let keep = UserDefaults.standard.bool(forKey: "HQDebugSidebarKeep")
-        let launchCheck = UserDefaults.standard.bool(forKey: "HQDebugSidebarLaunch")
+        let keep = UserDefaults.standard.bool(forKey: "InkBotDebugSidebarKeep")
+        let launchCheck = UserDefaults.standard.bool(forKey: "InkBotDebugSidebarLaunch")
         let stored = launchCheck ? nil : UserDefaults.standard.object(forKey: orderKey)
         let separatorKey = accountId.map(SidebarLayout.key(for:)) ?? SidebarLayout.key
         let storedSeparators = launchCheck ? nil : UserDefaults.standard.object(forKey: separatorKey)
@@ -2094,7 +2094,7 @@ enum MacShots {
             }
         }
         log += "stored before: \(UserDefaults.standard.object(forKey: orderKey).map { "\($0)" } ?? "nothing (default)")\n"
-        if let keys = UserDefaults.standard.string(forKey: "HQDebugSidebarTabs") {
+        if let keys = UserDefaults.standard.string(forKey: "InkBotDebugSidebarTabs") {
             TabOrder.setTabs(keys.split(separator: ",").compactMap { TabChoice(key: String($0)) }, for: accountId)
             try? await Task.sleep(for: .seconds(1.2))
         }
@@ -2169,7 +2169,7 @@ enum MacShots {
         }
         for number in [6, 8] {
             let command = UIKeyCommand(title: "?", action: KeyCommands.selectTab, input: String(number + 1), modifierFlags: .command, propertyList: number)
-            delegate?.hqSelectTab(command)
+            delegate?.inkBotSelectTab(command)
             try? await Task.sleep(for: .seconds(0.9))
             log += state("⌘\(number + 1)")
         }
@@ -2245,11 +2245,11 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(1))
     }
 
-    /// [mac-audit] `-HQDebugMacShotsFiles YES` (Mac audit J1–J3, against scripts/fixtures/morepages-gateway.py): More ›
+    /// [mac-audit] `-InkBotDebugMacShotsFiles YES` (Mac audit J1–J3, against scripts/fixtures/morepages-gateway.py): More ›
     /// Files and Changes and Artifacts photographed; `<name>-files.txt` lists each row's menu (as the Mac lays it out,
     /// menus can't be photographed) and its drag: the types it offers, then the file a drop would get, loaded through
     /// the provider as the Finder loads it. Then Files' first file's Save As… is chosen and its panel left up
-    /// `-HQDebugMacShotsHold` seconds (default 12) for a screen capture from outside.
+    /// `-InkBotDebugMacShotsHold` seconds (default 12) for a screen capture from outside.
     /// With `HQN_ADD_URL` (the stand-in saved as a second gateway at launch) the tour switches to it first, and back to
     /// the gateway in use, forgetting the stand-in, at the end: the Debug app's sign-in is shared by every run on this Mac.
     @MainActor private static func filesTour(_ window: UIWindow, tabs first: MainTabController, name: String, folder: URL) async {
@@ -2364,7 +2364,7 @@ enum MacShots {
             try? await Task.sleep(for: .seconds(4))
             let presented = window.rootViewController.flatMap(topPresented)
             log += "save as: presented \(presented.map { String(describing: type(of: $0)) } ?? "-")\n"
-            let hold = UserDefaults.standard.double(forKey: "HQDebugMacShotsHold")
+            let hold = UserDefaults.standard.double(forKey: "InkBotDebugMacShotsHold")
             try? await Task.sleep(for: .seconds(hold > 0 ? hold : 12))
             presented?.dismiss(animated: false)
         }
@@ -2375,7 +2375,7 @@ enum MacShots {
         await restore()
     }
 
-    /// [terminal] `-HQDebugMacShotsTerminal YES` (with `-HQTerminalNoLock YES`, against scripts/fixtures/terminal-gateway.py):
+    /// [terminal] `-InkBotDebugMacShotsTerminal YES` (with `-InkBotTerminalNoLock YES`, against scripts/fixtures/terminal-gateway.py):
     /// More › Terminal in each look, typed into; View › Make Text Bigger and Actual Size; Select All + ⌘C, then ⌘V of
     /// several lines; Escape. `<name>-terminal.txt` says what each step left (font size, pasteboard, first responder).
     @MainActor private static func terminalTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
@@ -2416,9 +2416,9 @@ enum MacShots {
             try? await Task.sleep(for: .seconds(2))
             log += "\(look): live, first responder \(responder()), font \(page.debugTerminal.font.pointSize), size \(page.debugTerminal.terminalDimensions)\n"
             shoot(window, to: folder.appending(path: "\(name)-\(step)-\(look).png"))
-            // [mac] With the lock on (`-HQTerminalFakeUnlock YES`, no `-HQTerminalNoLock`): the app hidden locks the
+            // [mac] With the lock on (`-InkBotTerminalFakeUnlock YES`, no `-InkBotTerminalNoLock`): the app hidden locks the
             // shells again, and coming back asks (passed here without a prompt) and shows them again.
-            if step == 0, UserDefaults.standard.bool(forKey: "HQTerminalFakeUnlock") {
+            if step == 0, UserDefaults.standard.bool(forKey: "InkBotTerminalFakeUnlock") {
                 NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
                 NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
                 try? await Task.sleep(for: .seconds(1))
@@ -2474,9 +2474,9 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(2))
     }
 
-    /// [mac] Audit 2026-11-02 #6/#17: `-HQDebugMacShotsAlerts YES` (with `-HQTerminalNoLock YES`). The Terminal's
+    /// [mac] Audit 2026-11-02 #6/#17: `-InkBotDebugMacShotsAlerts YES` (with `-InkBotTerminalNoLock YES`). The Terminal's
     /// first-time question and the page behind it, then a one-field prompt and a destructive confirmation. Before each
-    /// waits for a key, it posts `<name>-await-<step>.txt` (to `-HQDebugMacShotsPost`) and gives a script outside 20 s
+    /// waits for a key, it posts `<name>-await-<step>.txt` (to `-InkBotDebugMacShotsPost`) and gives a script outside 20 s
     /// to press Return or Escape in the window; `<name>-alerts.txt` says what each key did.
     @MainActor private static func alertsTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
         var log = ""
@@ -2601,8 +2601,8 @@ enum MacShots {
         return nil
     }
 
-    /// [mac-layout] `-HQDebugMacShotsLayout YES` (with -HQDemoRealChat -HQDemoHelpers -HQDemoOpen <bot>
-    /// -HQMacInspectorShown YES): the layout pass's sweep. The chat with each inspector tab, every place and tool with
+    /// [mac-layout] `-InkBotDebugMacShotsLayout YES` (with -InkBotDemoRealChat -InkBotDemoHelpers -InkBotDemoOpen <bot>
+    /// -InkBotMacInspectorShown YES): the layout pass's sweep. The chat with each inspector tab, every place and tool with
     /// the inspector open, the window at 1000 and 760 wide, then the Settings window, a page pushed in it and the list
     /// scrolled. Nothing is saved but the inspector's last tab.
     @MainActor private static var layoutTourStarted = false
@@ -2664,9 +2664,9 @@ enum MacShots {
         try? await Task.sleep(for: .seconds(1))
     }
 
-    /// [mac-tools] `-HQDebugMacShotsFilesTable YES`: the Mac's Files and Changes tables (morepages fixture). Files' root,
+    /// [mac-tools] `-InkBotDebugMacShotsFilesTable YES`: the Mac's Files and Changes tables (morepages fixture). Files' root,
     /// a folder opened in place, a file beside the table, the window at 1000 wide; then Changes and a change's diff;
-    /// then (with `-HQDebugKanbanHold <seconds>`) Files left open for a real pointer.
+    /// then (with `-InkBotDebugKanbanHold <seconds>`) Files left open for a real pointer.
     @MainActor private static func filesTableTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
         var step = 0
         func snap(_ label: String) async {
@@ -2712,16 +2712,16 @@ enum MacShots {
             await snap("diff")
             tabs.split?.closeDetail(animated: false)
         }
-        let hold = UserDefaults.standard.double(forKey: "HQDebugKanbanHold")
+        let hold = UserDefaults.standard.double(forKey: "InkBotDebugKanbanHold")
         if hold > 0 {
             _ = await open("Files")
             try? await Task.sleep(for: .seconds(hold))
         }
     }
 
-    /// [mac-tools] `-HQDebugMacShotsGrids YES`: the Mac's grids (morepages fixture). Artifacts over the whole window, its
+    /// [mac-tools] `-InkBotDebugMacShotsGrids YES`: the Mac's grids (morepages fixture). Artifacts over the whole window, its
     /// Files segment, a file open beside it, the window at 1000 wide; Marketplace;
-    /// then (with `-HQDebugKanbanHold <seconds>`) Artifacts left open for a real pointer.
+    /// then (with `-InkBotDebugKanbanHold <seconds>`) Artifacts left open for a real pointer.
     @MainActor private static func gridsTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
         var step = 0
         func snap(_ label: String) async {
@@ -2750,7 +2750,7 @@ enum MacShots {
             artifacts.select(filter: .file)
             await snap("files")
             artifacts.select(filter: nil)
-            artifacts.debugOpen(UserDefaults.standard.string(forKey: "HQDebugGridsOpen") ?? "plan.md")   // -HQDebugGridsOpen index.html
+            artifacts.debugOpen(UserDefaults.standard.string(forKey: "InkBotDebugGridsOpen") ?? "plan.md")   // -InkBotDebugGridsOpen index.html
             try? await Task.sleep(for: .seconds(3))
             await snap("file-open")
             tabs.split?.closeDetail(animated: false)
@@ -2798,15 +2798,15 @@ enum MacShots {
             }
         }
         try? await Task.sleep(for: .seconds(2))   // the last picture is still on its way to the receiver
-        let hold = UserDefaults.standard.double(forKey: "HQDebugKanbanHold")
+        let hold = UserDefaults.standard.double(forKey: "InkBotDebugKanbanHold")
         if hold > 0 {
-            _ = await open(UserDefaults.standard.string(forKey: "HQDebugGridsHoldOn") ?? "Artifacts")
+            _ = await open(UserDefaults.standard.string(forKey: "InkBotDebugGridsHoldOn") ?? "Artifacts")
             try? await Task.sleep(for: .seconds(hold))
         }
     }
 
-    /// [mac-tools] `-HQDebugMacShotsDash YES`: the Mac's dashboards (morepages fixture): Status & Maintenance, Usage and
-    /// Spawn Tree over the whole window, then (with `-HQDebugKanbanHold <seconds>`) `-HQDebugGridsHoldOn`'s left open
+    /// [mac-tools] `-InkBotDebugMacShotsDash YES`: the Mac's dashboards (morepages fixture): Status & Maintenance, Usage and
+    /// Spawn Tree over the whole window, then (with `-InkBotDebugKanbanHold <seconds>`) `-InkBotDebugGridsHoldOn`'s left open
     /// for a real pointer.
     @MainActor private static func dashTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
         var step = 0
@@ -2823,8 +2823,8 @@ enum MacShots {
             return true
         }
         try? await Task.sleep(for: .seconds(4))
-        // `-HQDebugDashPlaces "Tasks,Terminal"`: other places than the three dashboards.
-        let places = UserDefaults.standard.string(forKey: "HQDebugDashPlaces")?.components(separatedBy: ",")
+        // `-InkBotDebugDashPlaces "Tasks,Terminal"`: other places than the three dashboards.
+        let places = UserDefaults.standard.string(forKey: "InkBotDebugDashPlaces")?.components(separatedBy: ",")
             ?? ["Status & Maintenance", "Usage", "Spawn Tree"]
         for title in places where await open(title) {
             try? await Task.sleep(for: .seconds(1.5))
@@ -2833,15 +2833,15 @@ enum MacShots {
             shoot(window, to: folder.appending(path: "\(name)-\(String(format: "%02d", step))-\(label).png"))
         }
         try? await Task.sleep(for: .seconds(2))   // the last picture is still on its way to the receiver
-        let hold = UserDefaults.standard.double(forKey: "HQDebugKanbanHold")
+        let hold = UserDefaults.standard.double(forKey: "InkBotDebugKanbanHold")
         if hold > 0 {
-            _ = await open(UserDefaults.standard.string(forKey: "HQDebugGridsHoldOn") ?? "Status & Maintenance")
+            _ = await open(UserDefaults.standard.string(forKey: "InkBotDebugGridsHoldOn") ?? "Status & Maintenance")
             try? await Task.sleep(for: .seconds(hold))
         }
     }
 
-    /// [mac-tools] `-HQDebugMacShotsKanban YES`: the Mac's Kanban board. The board, a task open beside it, the window
-    /// at 1000 wide with and without the task, then (with `-HQDebugKanbanHold <seconds>`) the board left open for a
+    /// [mac-tools] `-InkBotDebugMacShotsKanban YES`: the Mac's Kanban board. The board, a task open beside it, the window
+    /// at 1000 wide with and without the task, then (with `-InkBotDebugKanbanHold <seconds>`) the board left open for a
     /// real pointer.
     @MainActor private static func kanbanTour(_ window: UIWindow, tabs: MainTabController, name: String, folder: URL) async {
         var step = 0
@@ -2869,11 +2869,11 @@ enum MacShots {
         await snap("narrow-board")
         window.windowScene?.requestGeometryUpdate(.Mac(systemFrame: frame)) { _ in }
         try? await Task.sleep(for: .seconds(2))
-        let hold = UserDefaults.standard.double(forKey: "HQDebugKanbanHold")
+        let hold = UserDefaults.standard.double(forKey: "InkBotDebugKanbanHold")
         if hold > 0 { try? await Task.sleep(for: .seconds(hold)) }
     }
 
-    /// [mac-audit B] `-HQDebugMacShotsResize`: a chat open, the sidebar folded and opened again (its bar photographed
+    /// [mac-audit B] `-InkBotDebugMacShotsResize`: a chat open, the sidebar folded and opened again (its bar photographed
     /// each time, audit #5), then the window dragged narrower and wider in 20 steps 16 ms apart, as a live resize sends
     /// them (audit #4). `<name>-resize.txt` has the chat's bar appearance per stage and how many full relayouts each
     /// stage cost.

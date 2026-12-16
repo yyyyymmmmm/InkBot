@@ -217,7 +217,7 @@ public sealed class MemoControllerTests : IDisposable
         Assert.True(draft.Detail == "Couldn’t send the voice memo. Your gateway ran into a problem (error 500). Try again." && draft.Draft);
         Assert.Null(MemoNotice.SavedAsDraft("Ivy").Detail);
         // Not here: GroupRoomSession.memoRefusal (Windows' group room sends no memos yet; a gap on the card).
-        Assert.Equal("Hermes HQ", MemoNotice.AppName);   // "Hermes HQ" on every identity
+        Assert.Equal("InkBot", MemoNotice.AppName);   // "InkBot" on every identity
     }
 
     // MARK: MemoController.swift's other paths

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Session edits behind Hermes 0.22.3's revision fence (SessionWrite.swift): the snapshot read, the identity sent, a
 /// conflict read again, a lost answer replayed with the same request id, and gateways older than the fence.

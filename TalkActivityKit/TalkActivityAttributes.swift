@@ -1,6 +1,6 @@
 // [talk-background] The Live Activity a voice conversation shows on the Lock Screen and in the Dynamic Island while it
 // runs (docs/spec/3x-talk-background.md). Built into the app (which starts, updates and ends it) and the
-// HermesHQTalkActivity widget extension (which draws it). The buttons' intents run in the app's process.
+// InkBotTalkActivity widget extension (which draws it). The buttons' intents run in the app's process.
 
 #if canImport(ActivityKit) && !targetEnvironment(macCatalyst)
 import ActivityKit
@@ -27,7 +27,7 @@ nonisolated struct TalkActivityAttributes: ActivityAttributes {
     var startedAt: Date
     /// `<scheme>://session/<stored id>`: a tap opens the conversation's chat (nil before the chat has an id).
     var link: String?
-    /// The app's accent, as `HQLiveAttributes.accent`.
+    /// The app's accent, as `InkBotLiveAttributes.accent`.
     var accent: [Double]? = nil
 }
 

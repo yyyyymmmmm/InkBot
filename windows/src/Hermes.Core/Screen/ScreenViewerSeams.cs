@@ -39,7 +39,7 @@ public interface IScreenViewerHost
     void RaiseKeyboard() { }
     void LowerKeyboard() { }
     void Haptic(ScreenHaptic kind) { }
-    /// `HQAnnounce.say`: spoken by the screen reader.
+    /// `InkBotAnnounce.say`: spoken by the screen reader.
     void Announce(string text) { }
     /// `UIPasteboard.general.string = …`.
     void CopyText(string text) { }

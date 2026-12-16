@@ -91,7 +91,7 @@ struct UpdateHermesView: View {
                     .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
         }
-        .background(Color.hqPage.ignoresSafeArea())
+        .background(Color.inkBotPage.ignoresSafeArea())
         // In the Add Gateway sheet this is pushed on a stack: the hosting controller follows SwiftUI's own setting,
         // so the Back button is hidden here as well as on the navigation item.
         .navigationBarBackButtonHidden(true)
@@ -102,57 +102,57 @@ struct UpdateHermesView: View {
         VStack(spacing: 0) {
             InkBotConnectionMark(side: dp(86))
             Text(OutdatedCopy.title)
-                .font(Font.hq(.title2, weight: .hqBold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title2, weight: .inkBotBold))
+                .foregroundStyle(Color.inkBotLabel)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("update-hermes.title")
                 .padding(.top, dp(20))
             Text(model.recovery)
-                .font(Font.hq(.body))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.body))
+                .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("update-hermes.recovery")
                 .padding(.top, dp(12))
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(model.name).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                Text(model.name).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                     .accessibilityIdentifier("update-hermes.name")
-                Text(model.release).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text(model.release).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     .accessibilityIdentifier("update-hermes.release")
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, dp(14))
             .padding(.horizontal, dp(16))
-            .background(RoundedRectangle(cornerRadius: HQShape.radius(14, .card), style: .continuous).fill(Color(uiColor: HQPalette.groupedCard)))
+            .background(RoundedRectangle(cornerRadius: InkBotShape.radius(14, .card), style: .continuous).fill(Color(uiColor: InkBotPalette.groupedCard)))
             .padding(.top, dp(24))
             VStack(spacing: dp(12)) {
                 if model.canUpdateHere {
                     // [update-flow] The same sheet as Command Center's: names the gateway, waits for its bots, confirms.
                     Button(action: model.updateHermes) {
-                        Text("Update Hermes").font(Font.hq(.headline)).frame(maxWidth: .infinity, minHeight: height)
+                        Text("Update Hermes").font(Font.inkBot(.headline)).frame(maxWidth: .infinity, minHeight: height)
                     }
-                    .hqGlassProminentButtonStyle()
-                    .tint(Color.hqTint)
+                    .inkBotGlassProminentButtonStyle()
+                    .tint(Color.inkBotTint)
                     .accessibilityIdentifier("update-hermes.update")
                     Button(action: model.checkAgain) {
-                        Text(OutdatedCopy.checkAgain).font(Font.hq(.headline)).frame(maxWidth: .infinity, minHeight: height)
+                        Text(OutdatedCopy.checkAgain).font(Font.inkBot(.headline)).frame(maxWidth: .infinity, minHeight: height)
                     }
                     .modifier(UpdateHermesSecondaryButton())
                     .accessibilityIdentifier("update-hermes.check")
                 } else {
                     Button(action: model.checkAgain) {
-                        Text(OutdatedCopy.checkAgain).font(Font.hq(.headline)).frame(maxWidth: .infinity, minHeight: height)
+                        Text(OutdatedCopy.checkAgain).font(Font.inkBot(.headline)).frame(maxWidth: .infinity, minHeight: height)
                     }
-                    .hqGlassProminentButtonStyle()
-                    .tint(Color.hqTint)
+                    .inkBotGlassProminentButtonStyle()
+                    .tint(Color.inkBotTint)
                     .accessibilityIdentifier("update-hermes.check")
                 }
                 Button(action: model.continueAnyway) {
-                    Text(OutdatedCopy.continueAnyway).font(Font.hq(.headline)).frame(maxWidth: .infinity, minHeight: height)
+                    Text(OutdatedCopy.continueAnyway).font(Font.inkBot(.headline)).frame(maxWidth: .infinity, minHeight: height)
                 }
                 .modifier(UpdateHermesSecondaryButton())
                 .accessibilityIdentifier("update-hermes.continue")
@@ -163,8 +163,8 @@ struct UpdateHermesView: View {
             HStack(spacing: dp(8)) {
                 if model.busy { ProgressView().controlSize(.small) }
                 Text(model.status)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("update-hermes.status")
@@ -174,7 +174,7 @@ struct UpdateHermesView: View {
             .accessibilityHidden(model.status.isEmpty)
             .padding(.top, dp(16))
         }
-        .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: model.phase)
+        .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.fade), fades: true), value: model.phase)
     }
 }
 
@@ -192,7 +192,7 @@ enum UpdateHermesScreen {
         }
         let controller = UIHostingController(rootView: UpdateHermesView(model: model))
         model.host = controller
-        controller.view.backgroundColor = HQPalette.page
+        controller.view.backgroundColor = InkBotPalette.page
         controller.navigationItem.hidesBackButton = true
         controller.navigationItem.largeTitleDisplayMode = .never
         return controller
@@ -210,6 +210,6 @@ enum UpdateHermesScreen {
 /// under the prominent button. The iPhone and iPad keep the glass.
 private struct UpdateHermesSecondaryButton: ViewModifier {
     func body(content: Content) -> some View {
-        if DeviceWord.isMac { content.hqBorderedButtonStyle() } else { content.hqGlassButtonStyle() }
+        if DeviceWord.isMac { content.inkBotBorderedButtonStyle() } else { content.inkBotGlassButtonStyle() }
     }
 }

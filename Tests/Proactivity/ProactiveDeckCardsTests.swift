@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 // [proactive-deck] The swipeable task deck is drawn from what the plugin ADMITTED (the finished call's result, with
 // the plugin's own card ids), never from what the bot proposed. Every name, place and figure here is made up.
@@ -39,7 +39,7 @@ private func arguments(_ proposals: [JSONValue], intro: String = "Tasks I could 
     ["intro": .string(intro), "tasks": .array(proposals)]
 }
 
-/// A card as hermes-hq-proactive 0.6.0 answers with it.
+/// A card as inkbot-proactive 0.6.0 answers with it.
 private func admittedCard(_ id: String, _ w: Words, icon: String = "draft", category: String = "prepared_draft",
                           source: String? = nil, loop: String? = nil) -> JSONValue {
     var o: [String: JSONValue] = ["card_id": .string(id), "title": .string(w.title), "pitch": .string(w.pitch),
@@ -215,7 +215,7 @@ struct ProactiveDeckCardsTests {
         #expect(deck.tasks.count == Deck.maxTasks)
     }
 
-    // MARK: hermes-hq-proactive 0.5.0 (the result has no pitch)
+    // MARK: inkbot-proactive 0.5.0 (the result has no pitch)
 
     @Test("0.5.0: the result's card ids pick the proposals, so a rejected proposal stays out")
     func oldResultIntersectsTheProposals() throws {
@@ -465,7 +465,7 @@ struct ProactiveDeckCardsTests {
         #expect(deck.tasks.count == 4)
         #expect(deck.tasks.allSatisfy { $0.actionPrompt.count == 1600 && $0.pitch.count == 320 && $0.title.count == 90 })
         // The Start message names the card and carries the plan's opening.
-        #expect(Deck.startMessage(deck.tasks[3]).hasPrefix("[Hermes HQ proactive pt-4444444444: start]\n4 Draft the plan."))
+        #expect(Deck.startMessage(deck.tasks[3]).hasPrefix("[InkBot proactive pt-4444444444: start]\n4 Draft the plan."))
     }
 
     // MARK: Start trigger and transcript state
@@ -474,7 +474,7 @@ struct ProactiveDeckCardsTests {
     func startMessageAndBubbleWords() {
         let card = task("pt-a1b2c3d4e5", agenda)
         let msg = Deck.startMessage(card)
-        #expect(msg.hasPrefix("[Hermes HQ proactive pt-a1b2c3d4e5: start]"))
+        #expect(msg.hasPrefix("[InkBot proactive pt-a1b2c3d4e5: start]"))
         #expect(Deck.action(in: msg)?.id == "pt-a1b2c3d4e5")
         #expect(Deck.action(in: msg)?.kind == "start")
         #expect(Deck.bubbleWords(msg) == agenda.title)
@@ -1150,8 +1150,8 @@ struct ProactiveDeckCardsTests {
         await store.sendWaiting(client: client, profile: "otto", scope: scope)
         #expect(store.waiting(scope: scope).isEmpty)
         let sent = client.restLog.dropFirst(before)
-        #expect(sent.map(\.path) == ["/api/plugins/hermes-hq-proactive/tasks/pt-1111111111/hide",
-                                     "/api/plugins/hermes-hq-proactive/tasks/pt-2222222222/start"])
+        #expect(sent.map(\.path) == ["/api/plugins/inkbot-proactive/tasks/pt-1111111111/hide",
+                                     "/api/plugins/inkbot-proactive/tasks/pt-2222222222/start"])
         #expect(sent.allSatisfy { $0.query == [URLQueryItem(name: "profile", value: "otto")] })
         #expect(ProactiveDeckStore(defaults: defaults).waiting(scope: scope).isEmpty)
 
@@ -1430,26 +1430,26 @@ struct ProactiveDeckSettleTests {
 
     @Test("Hide says so, and Undo is offered only by a plugin that can take a Hide back")
     func undoNeedsAnUnhidePlugin() {
-        #expect(ProactivityBeta.hiddenWords == "Hidden · Fewer like this")
-        #expect(ProactivityBeta.undoTitle == "Undo")
-        #expect(ProactivityBeta.undoHideVersion == "0.8.0-beta.1")
+        #expect(ProactivePlugin.hiddenWords == "Hidden · Fewer like this")
+        #expect(ProactivePlugin.undoTitle == "Undo")
+        #expect(ProactivePlugin.undoHideVersion == "0.1.0")
         #expect(Deck.undoSeconds == 5)
         #expect(!Deck.supportsUnhide(version: nil))
         #expect(!Deck.supportsUnhide(version: ""))
-        #expect(!Deck.supportsUnhide(version: "0.7.9"))
-        #expect(!Deck.supportsUnhide(version: "0.8.0-alpha.1"))
-        #expect(Deck.supportsUnhide(version: "0.8.0-beta.1"))
-        #expect(Deck.supportsUnhide(version: "0.8.0"))
-        #expect(Deck.supportsUnhide(version: "0.10.2"))
-        #expect(Deck.taskPath("pt-1111111111", "unhide") == "/api/plugins/hermes-hq-proactive/tasks/pt-1111111111/unhide")
-        #expect(ProactiveDeckStore.version(in: Data(#"{"version":"0.8.0-beta.1","enabled":true}"#.utf8)) == "0.8.0-beta.1")
+        #expect(!Deck.supportsUnhide(version: "0.0.9"))
+        #expect(!Deck.supportsUnhide(version: "0.8.0-beta.1"), "a retired-line version does not count")
+        #expect(Deck.supportsUnhide(version: "0.1.0"))
+        #expect(Deck.supportsUnhide(version: "0.1.1"))
+        
+        #expect(Deck.taskPath("pt-1111111111", "unhide") == "/api/plugins/inkbot-proactive/tasks/pt-1111111111/unhide")
+        #expect(ProactiveDeckStore.version(in: Data(#"{"version":"0.1.0","enabled":true}"#.utf8)) == "0.1.0")
         #expect(ProactiveDeckStore.version(in: Data("{}".utf8)) == nil)
 
         let store = ProactiveDeckStore(defaults: Self.freshDefaults())
         #expect(!store.canUndoHide(scope: "account|otto"), "version not known yet")
-        store.noteVersion("0.7.4", scope: "account|otto")
+        store.noteVersion("0.0.9", scope: "account|otto")
         #expect(!store.canUndoHide(scope: "account|otto"))
-        store.noteVersion("0.8.0-beta.1", scope: "account|otto")
+        store.noteVersion("0.1.0", scope: "account|otto")
         #expect(store.canUndoHide(scope: "account|otto"))
         #expect(!store.canUndoHide(scope: "account|ivy"))
     }
@@ -1486,7 +1486,7 @@ struct ProactiveDeckSettleTests {
         await settle { said.count == 1 }
         #expect(said == [true])
         #expect(store.states(scope: scope).hidden.isEmpty)
-        #expect(client.restLog.map(\.path) == ["/api/plugins/hermes-hq-proactive/tasks/pt-1111111111/unhide"])
+        #expect(client.restLog.map(\.path) == ["/api/plugins/inkbot-proactive/tasks/pt-1111111111/unhide"])
         #expect(client.restLog.first?.query == [URLQueryItem(name: "profile", value: "otto")])
 
         // An older plugin has no such route: the card is hidden again, and this bot offers no Undo any more.

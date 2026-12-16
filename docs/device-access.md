@@ -34,7 +34,7 @@ Nothing asked or found is logged: only the request's op, its outcome and a count
 the phone: Answered, Unavailable (a switch off, iOS's permission, the app closed or the device locked, something this
 device can't do), Failed, or Answer Not Sent when posting the answer back failed (09-13, 09-9).
 
-What bots hear names the device and the app as they are ("on this Mac", "Hermes HQ isn’t allowed…"), since a bot
+What bots hear names the device and the app as they are ("on this Mac", "InkBot isn’t allowed…"), since a bot
 may say it back (09-12). The words below are an iPhone's.
 
 The Settings page: a switch left on after iOS Settings took the permission away can still be turned off (09-3). A
@@ -99,7 +99,7 @@ A missing argument takes the default shown in the tables below. A bad argument i
     adds `note` ("…only roughly where the user is (within about N km)."); the page's footer says so too.
 
 Without the `locked` switch, a request that arrives while the app isn't active comes back as `unavailable`:
-"Location needs Hermes HQ open on the iPhone (While Locked is off)." With it on but iOS's Location permission set back to
+"Location needs InkBot open on the iPhone (While Locked is off)." With it on but iOS's Location permission set back to
 While Using, the answer is the same with "(Location isn’t set to Always)".
 
 ### Reminders
@@ -161,7 +161,7 @@ All of these need the `set` switch.
 | `alarms.list` | none | `{alarms: [{id, kind: alarm\|timer, time?, ends?, label, repeat?, state}], count}` |
 | `alarms.cancel` | `id` | `{cancelled: id}` |
 
-Bots see only the alarms Hermes HQ set. A timer is an alarm at now plus `seconds`.
+Bots see only the alarms InkBot set. A timer is an alarm at now plus `seconds`.
 
 ### Photos
 

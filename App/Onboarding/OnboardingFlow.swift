@@ -7,7 +7,7 @@ import SwiftUI
 import UIKit
 
 /// One screen of the flow. It carries its step (the Mac and Linux screens share classes).
-final class OnboardingStepController: UIHostingController<HQScaledRoot<AnyView>> {
+final class OnboardingStepController: UIHostingController<InkBotScaledRoot<AnyView>> {
     let step: OnboardingStep
     /// [Mac calls 2026-11-17] Whether the screen centres its block top to bottom (the Mac's first-run window).
     let layout = FirstRunLayout()
@@ -15,8 +15,8 @@ final class OnboardingStepController: UIHostingController<HQScaledRoot<AnyView>>
     init<Content: View>(step: OnboardingStep, title: String = "", @ViewBuilder content: () -> Content) {
         self.step = step
         let layout = self.layout
-        super.init(rootView: HQScaledRoot(AnyView(content().environment(layout))))
-        view.backgroundColor = HQPalette.page
+        super.init(rootView: InkBotScaledRoot(AnyView(content().environment(layout))))
+        view.backgroundColor = InkBotPalette.page
         // DECISION D4: the web's eyebrow is the small title on the bar row; the heading is content.
         navigationItem.title = title
         navigationItem.largeTitleDisplayMode = .never
@@ -40,8 +40,8 @@ final class OnboardingStepController: UIHostingController<HQScaledRoot<AnyView>>
     #if targetEnvironment(macCatalyst)
     // [macpass-settings2] The sign-in form's own Tab and Shift-Tab (SignInTabKeys).
     override var keyCommands: [UIKeyCommand]? { (step == .connect || step == .access) ? SignInTabKeys.commands : super.keyCommands }
-    @objc func hqSignInTab() { SignInTabKeys.move(back: false) }
-    @objc func hqSignInTabBack() { SignInTabKeys.move(back: true) }
+    @objc func inkBotSignInTab() { SignInTabKeys.move(back: false) }
+    @objc func inkBotSignInTabBack() { SignInTabKeys.move(back: true) }
     #endif
 }
 
@@ -107,7 +107,7 @@ final class OnboardingNavigationController: UINavigationController {
          notice: String? = nil, actions: GuideActions? = nil, onOutcome: @escaping (SignInOutcome) -> Void) {
         self.mode = mode
         let navigation = OnboardingNavigationController()
-        navigation.view.backgroundColor = HQPalette.page
+        navigation.view.backgroundColor = InkBotPalette.page
         navigationController = navigation
         navigation.delegate = navigation
         self.actions = actions ?? .live { [weak navigation] in navigation }
@@ -210,7 +210,7 @@ final class OnboardingNavigationController: UINavigationController {
         // In the sheet, Cancel closes it from any depth: leading on the form, trailing beside Back on a guide screen.
         if case .sheet(_, let identifier) = mode, controller.navigationItem.leftBarButtonItem == nil,
            controller.navigationItem.rightBarButtonItem == nil {
-            let item = UIBarButtonItem.hqClose(.cancel, action: UIAction { [weak self] _ in
+            let item = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak self] _ in
                 self?.navigationController.dismiss(animated: true)
             })
             item.accessibilityIdentifier = identifier
@@ -360,7 +360,7 @@ final class FeatherTransition: NSObject, UIViewControllerAnimatedTransitioning {
     }
 
     func transitionDuration(using transitionContext: UIViewControllerContextTransitioning?) -> TimeInterval {
-        HQMotion.reduced ? HQMotion.fade : 0.51
+        InkBotMotion.reduced ? InkBotMotion.fade : 0.51
     }
 
     func animateTransition(using context: UIViewControllerContextTransitioning) {
@@ -386,8 +386,8 @@ final class FeatherTransition: NSObject, UIViewControllerAnimatedTransitioning {
     @discardableResult static func glide(in container: UIView, source: UIView?, target: UIView?, duration: TimeInterval,
                                          changes: @escaping () -> Void, completion: @escaping () -> Void) -> FeatherImage? {
         var movingMark: FeatherImage?
-        let reduced = HQMotion.reduced
-        let animator = UIViewPropertyAnimator(duration: reduced ? HQMotion.fade : duration,
+        let reduced = InkBotMotion.reduced
+        let animator = UIViewPropertyAnimator(duration: reduced ? InkBotMotion.fade : duration,
                                               controlPoint1: CGPoint(x: 0.32, y: 0.04),
                                               controlPoint2: CGPoint(x: 0.18, y: 1))
         if !reduced, let source, let target, source.window != nil, target.window != nil,
@@ -412,7 +412,7 @@ final class FeatherTransition: NSObject, UIViewControllerAnimatedTransitioning {
                     source.isHidden = false
                     target.alpha = opacity
                     if !(target is FeatherImage) {
-                        UIView.animate(withDuration: HQMotion.move, animations: { copy.alpha = 0 }) { _ in copy.removeFromSuperview() }  // motion-ok: opacity only, inside the non-reduced branch
+                        UIView.animate(withDuration: InkBotMotion.move, animations: { copy.alpha = 0 }) { _ in copy.removeFromSuperview() }  // motion-ok: opacity only, inside the non-reduced branch
                     } else {
                         copy.removeFromSuperview()
                     }

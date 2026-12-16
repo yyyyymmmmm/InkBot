@@ -5,13 +5,13 @@
 import SwiftUI
 import UIKit
 
-final class SkillCatalogEntryController: UIHostingController<HQScaledRoot<SkillCatalogEntryView>> {
+final class SkillCatalogEntryController: UIHostingController<InkBotScaledRoot<SkillCatalogEntryView>> {
     private let page: SkillCatalogEntryModel
 
     init(model: CapabilitiesModel, entry: MarketSkill, router: SettingsRouter) {
         let page = SkillCatalogEntryModel(parent: model, entry: entry)
         self.page = page
-        super.init(rootView: HQScaledRoot(SkillCatalogEntryView(page: page, router: router)))
+        super.init(rootView: InkBotScaledRoot(SkillCatalogEntryView(page: page, router: router)))
         title = SkillPresentation.title(entry.name)
         navigationItem.largeTitleDisplayMode = .never
         page.host = self
@@ -107,17 +107,17 @@ struct SkillCatalogEntryView: View {
                     HStack(alignment: .center, spacing: dp(14)) {
                         SkillIcon(name: entry.name, category: entry.category, size: 56)
                         VStack(alignment: .leading, spacing: dp(6)) {
-                            Text(SkillPresentation.title(entry.name)).font(Font.hq(.title3, weight: .hqBold)).foregroundStyle(Color.hqLabel)
+                            Text(SkillPresentation.title(entry.name)).font(Font.inkBot(.title3, weight: .inkBotBold)).foregroundStyle(Color.inkBotLabel)
                                 .fixedSize(horizontal: false, vertical: true)
                             HStack(spacing: dp(6)) {
                                 PluginTierBadge(words: entry.badge)
-                                Text(SkillPresentation.category(entry.category)).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                                Text(SkillPresentation.category(entry.category)).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if !entry.description.isEmpty {
-                        Text(SkillPresentation.purpose(entry.name, description: entry.description)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text(SkillPresentation.purpose(entry.name, description: entry.description)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                     }
@@ -138,7 +138,7 @@ struct SkillCatalogEntryView: View {
                         Text(example).textSelection(.enabled)
                     }
                 } header: {
-                    if !page.installed { HQSectionLabel { Text("Example request") } }
+                    if !page.installed { InkBotSectionLabel { Text("Example request") } }
                 }
             }
             installSection
@@ -154,7 +154,7 @@ struct SkillCatalogEntryView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("skill-catalog.read")
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text("The instructions \(page.parent.botName) follows when the skill is loaded.")
                 } }
             }
@@ -164,7 +164,7 @@ struct SkillCatalogEntryView: View {
                 detail(String(localized: "Kind"), entry.categoryLabel)
                 if !entry.tags.isEmpty { detail(String(localized: "Tags"), entry.tags.prefix(12).joined(separator: ", ")) }
                 if let site = entry.pageURL { link("See in the Hermes Marketplace", site, id: "skill-catalog.website") }
-            } header: { HQSectionLabel { Text("Details") } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel { Text("Details") } } footer: { InkBotSectionFooter {
                 Text(entry.isOfficial
                      ? "An official skill from Nous. The gateway checks it before it is installed."
                      : "Published by \(entry.sourceWord) and listed in the Hermes Marketplace. The gateway checks it before it is installed.")
@@ -177,14 +177,14 @@ struct SkillCatalogEntryView: View {
                             router.push(SkillCatalogEntryController(model: page.parent, entry: other, router: router))
                         }
                     }
-                } header: { HQSectionLabel { Text("More \(entry.categoryLabel) Skills") } }
+                } header: { InkBotSectionLabel { Text("More \(entry.categoryLabel) Skills") } }
             }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("skill-catalog.page")
-        .hqMacForm(settings: page.parent.settingsPage)   // [macpass-settings2] the list's column, not the pane's width
+        .inkBotMacForm(settings: page.parent.settingsPage)   // [macpass-settings2] the list's column, not the pane's width
     }
 
     // [marketplace] Install To stands in its own card: in the same section as the clear button row, the card ended
@@ -196,24 +196,24 @@ struct SkillCatalogEntryView: View {
         Section {
             VStack(spacing: dp(10)) {
                 if !page.current {
-                    Text("The agent changed. Reopen this skill from the list.").foregroundStyle(Color.hqLabel2)
+                    Text("The agent changed. Reopen this skill from the list.").foregroundStyle(Color.inkBotLabel2)
                 } else if page.installed {
                     Label("Installed for \(page.parent.botName)", systemImage: "checkmark.circle.fill")
-                        .font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqGreen)
+                        .font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotGreen)
                         .accessibilityIdentifier("skill-catalog.installed")
                 } else {
                     Button { page.install() } label: {
                         HStack(spacing: dp(8)) {
-                            if page.installing { ProgressView().tint(Color.hqOnTintFill) }
-                            Text(page.installing ? "Installing…" : "Install for \(page.parent.botName)").font(Font.hq(.body, weight: .semibold))
+                            if page.installing { ProgressView().tint(Color.inkBotOnTintFill) }
+                            Text(page.installing ? "Installing…" : "Install for \(page.parent.botName)").font(Font.inkBot(.body, weight: .semibold))
                         }
                         .frame(maxWidth: .infinity, minHeight: dp(34))
                     }
-                    .hqGlassProminentButtonStyle()
+                    .inkBotGlassProminentButtonStyle()
                     .disabled(!page.canInstall)
                     .accessibilityIdentifier("skill-catalog.install")
                     if let note {
-                        Text(note).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                        Text(note).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -234,8 +234,8 @@ struct SkillCatalogEntryView: View {
 
     private func detail(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text(label).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
-            Text(value).foregroundStyle(Color.hqLabel).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            Text(label).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+            Text(value).foregroundStyle(Color.inkBotLabel).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, dp(4))
         .accessibilityElement(children: .combine)
@@ -246,9 +246,9 @@ struct SkillCatalogEntryView: View {
             if let host = page.host { LinkOpener.open(url, from: host) }
         } label: {
             HStack {
-                Text(title).foregroundStyle(Color.hqTint)
+                Text(title).foregroundStyle(Color.inkBotTint)
                 Spacer()
-                Image(systemName: "arrow.up.right").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel3)
+                Image(systemName: "arrow.up.right").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel3)
             }
             .contentShape(Rectangle())
         }
@@ -263,17 +263,17 @@ struct MarketplaceCommand: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: dp(6)) {
-            Text("Or from a terminal:").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+            Text("Or from a terminal:").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             HStack(spacing: dp(8)) {
-                Text(command).font(Font.hqMono(.footnote)).foregroundStyle(Color.hqLabel)
+                Text(command).font(Font.inkBotMono(.footnote)).foregroundStyle(Color.inkBotLabel)
                     .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     UIPasteboard.general.string = command
                     Haptics.play(.success)
-                    HQToast.copied()   // [toast] the one "Copied"
+                    InkBotToast.copied()   // [toast] the one "Copied"
                 } label: {
-                    Image(systemName: "doc.on.doc").font(Font.hq(.subheadline, weight: .semibold))
+                    Image(systemName: "doc.on.doc").font(Font.inkBot(.subheadline, weight: .semibold))
                         .frame(width: dp(30), height: dp(30))
                         .contentShape(Rectangle().inset(by: -7))   // a 44 pt target (audit 10-18)
                 }
@@ -282,7 +282,7 @@ struct MarketplaceCommand: View {
                 .accessibilityIdentifier("marketplace.copy-command")
             }
             .padding(.horizontal, dp(10)).padding(.vertical, dp(6))
-            .background(Color.hqFill3, in: RoundedRectangle(cornerRadius: dp(8), style: .continuous))
+            .background(Color.inkBotFill3, in: RoundedRectangle(cornerRadius: dp(8), style: .continuous))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

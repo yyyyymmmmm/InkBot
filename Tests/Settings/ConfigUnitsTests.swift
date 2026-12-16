@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct ConfigUnitsTests {
     private let us = Locale(identifier: "en_US")

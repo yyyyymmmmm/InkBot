@@ -30,15 +30,15 @@ struct ProjectRepositoryPage: View {
                 Section {
                     HStack(spacing: dp(10)) {
                         Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(Color.hqOrange)
+                            .foregroundStyle(Color.inkBotOrange)
                             .accessibilityHidden(true)
                         Text("Couldn’t load linked repositories from the gateway.")
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                         Spacer(minLength: 8)
                         Button("Retry") { reloadRepos() }
-                            .font(Font.hq(.footnote, weight: .semibold))
-                            .foregroundStyle(Color.hqTintText)
+                            .font(Font.inkBot(.footnote, weight: .semibold))
+                            .foregroundStyle(Color.inkBotTintText)
                             .disabled(busy)
                             .accessibilityIdentifier("project.repository.retry")
                     }
@@ -52,7 +52,7 @@ struct ProjectRepositoryPage: View {
                     .accessibilityIdentifier("project.repository.folder")
                 errorNote(for: .folder)
                 if let statusNote {
-                    Text(statusNote).font(Font.hq(.footnote)).foregroundStyle(Color.hqGreen)
+                    Text(statusNote).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotGreen)
                         .accessibilityIdentifier("project.repository.status")
                 }
                 // [repo-pickers] The repositories Hermes already knows, one tap each (owner 2026-11-21: "These fields
@@ -60,7 +60,7 @@ struct ProjectRepositoryPage: View {
                 // for a folder none of them is.
                 ForEach(choices.here, id: \.self) { folderChoice($0) }
                 if !choices.elsewhere.isEmpty { otherFolders }
-            } header: { HQSectionLabel { Text("Folder") } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel { Text("Folder") } } footer: { InkBotSectionFooter {
                 Text("The git repository on the computer running Hermes that this project’s chats work in. Each chat’s mark is read from the branches it made there.")
             } }
             Section {
@@ -75,22 +75,22 @@ struct ProjectRepositoryPage: View {
                     }
                 errorNote(for: .publicRepository)
                 choiceRow(publicRepo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, id: "public.own") {
-                    Text("The Folder’s Own").foregroundStyle(Color.hqLabel)
-                    Text("Whatever GitHub repository its origin is").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text("The Folder’s Own").foregroundStyle(Color.inkBotLabel)
+                    Text("Whatever GitHub repository its origin is").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 } pick: { publicRepo = "" }
                 ForEach(publicChoices, id: \.self) { name in
                     choiceRow(SessionStore.ownerRepo(from: publicRepo).lowercased() == name.lowercased(), id: "public.\(name)") {
-                        Text(name).foregroundStyle(Color.hqLabel).lineLimit(1).truncationMode(.middle)
+                        Text(name).foregroundStyle(Color.inkBotLabel).lineLimit(1).truncationMode(.middle)
                     } pick: { publicRepo = name }
                 }
-            } header: { HQSectionLabel { Text("Public Repository") } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel { Text("Public Repository") } } footer: { InkBotSectionFooter {
                 Text("Leave it on The Folder’s Own unless the code is published to a different GitHub repository than the folder’s own. You can paste a GitHub link.")
             } }
             if let linked {
                 Section {
                     row(String(localized: "Main Branch"), linked.main, id: "main")
                     if let name = linked.publicRepo { row(linked.mirror ? String(localized: "Publishes To") : String(localized: "On GitHub"), name, id: "github") }
-                } header: { HQSectionLabel { Text("Linked") } }
+                } header: { InkBotSectionLabel { Text("Linked") } }
             }
             Section {
                 Button(linked == nil ? String(localized: "Link Repository") : String(localized: "Update Link")) { link() }
@@ -102,7 +102,7 @@ struct ProjectRepositoryPage: View {
                         .accessibilityIdentifier("project.repository.unlink")
                 }
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .settingsList()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -133,7 +133,7 @@ struct ProjectRepositoryPage: View {
 
     @ViewBuilder private func errorNote(for field: Field) -> some View {
         if problemField == field, let problem {
-            Text(problem).font(Font.hq(.footnote)).foregroundStyle(Color.hqRed)
+            Text(problem).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
                 .accessibilityIdentifier("project.repository.error")
         }
     }
@@ -177,13 +177,13 @@ struct ProjectRepositoryPage: View {
     /// Every other repository known here, folded under one row (there can be dozens).
     @ViewBuilder private var otherFolders: some View {
         let label = HStack {
-            Text(choices.here.isEmpty ? String(localized: "Repositories") : String(localized: "Other Repositories")).foregroundStyle(Color.hqLabel)
+            Text(choices.here.isEmpty ? String(localized: "Repositories") : String(localized: "Other Repositories")).foregroundStyle(Color.inkBotLabel)
             Spacer(minLength: 8)
-            Text("\(choices.elsewhere.count)").foregroundStyle(Color.hqLabel2)
+            Text("\(choices.elsewhere.count)").foregroundStyle(Color.inkBotLabel2)
         }
         if DeviceWord.isMac {
             Button {
-                withAnimation(HQMotion.swiftUI(.smooth(duration: HQMotion.pane))) { othersOpen.toggle() }
+                withAnimation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.pane))) { othersOpen.toggle() }
             } label: {
                 HStack(spacing: dp(8)) {
                     label.frame(maxWidth: .infinity, alignment: .leading)
@@ -198,15 +198,15 @@ struct ProjectRepositoryPage: View {
             DisclosureGroup(isExpanded: $othersOpen) {
                 ForEach(choices.elsewhere, id: \.self) { folderChoice($0) }
             } label: { label }
-            .tint(Color.hqLabel2)
+            .tint(Color.inkBotLabel2)
             .accessibilityIdentifier("project.repository.others")
         }
     }
 
     private func folderChoice(_ path: String) -> some View {
         choiceRow(SessionStore.tidyFolder(folder) == path, id: "folder.\(SessionStore.folderName(path))") {
-            Text(SessionStore.folderName(path)).foregroundStyle(Color.hqLabel).lineLimit(1)
-            Text((path as NSString).deletingLastPathComponent).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+            Text(SessionStore.folderName(path)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
+            Text((path as NSString).deletingLastPathComponent).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1).truncationMode(.head)
         } pick: {
             folder = path
@@ -225,7 +225,7 @@ struct ProjectRepositoryPage: View {
             HStack(spacing: dp(12)) {
                 VStack(alignment: .leading, spacing: dp(2)) { label() }
                 Spacer(minLength: 8)
-                if picked { Image(systemName: "checkmark").foregroundStyle(Color.hqTintText).fontWeight(.semibold) }
+                if picked { Image(systemName: "checkmark").foregroundStyle(Color.inkBotTintText).fontWeight(.semibold) }
             }
             .contentShape(Rectangle())
         }
@@ -237,9 +237,9 @@ struct ProjectRepositoryPage: View {
 
     private func row(_ title: String, _ value: String, id: String) -> some View {
         HStack {
-            Text(title).foregroundStyle(Color.hqLabel)
+            Text(title).foregroundStyle(Color.inkBotLabel)
             Spacer(minLength: 12)
-            Text(value).foregroundStyle(Color.hqLabel2).lineLimit(1).truncationMode(.middle)
+            Text(value).foregroundStyle(Color.inkBotLabel2).lineLimit(1).truncationMode(.middle)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("project.repository.\(id)")

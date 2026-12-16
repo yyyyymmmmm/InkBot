@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Owner 2026-12-05 (Grok Bot design study, step 4): small behaviours that make the app feel thought-through.
 /// The approval receipts' words, and the one command table every tooltip reads.

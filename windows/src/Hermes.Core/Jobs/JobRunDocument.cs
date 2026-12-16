@@ -51,7 +51,7 @@ public sealed class GatewayJobRunDocumentSource(GatewaySession session, string? 
 {
     public async Task<byte[]> ReadAsync(string path, string profile, CancellationToken ct)
     {
-        var folder = scratch ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "HermesHQ-job-runs");
+        var folder = scratch ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "InkBot-job-runs");
         Directory.CreateDirectory(folder);
         var file = System.IO.Path.Combine(folder, Guid.NewGuid().ToString("N") + ".md");
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);

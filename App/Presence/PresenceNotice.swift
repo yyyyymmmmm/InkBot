@@ -75,13 +75,13 @@ import UIKit.UIGestureRecognizerSubclass
         current = alert
         let notice = replacing ? view! : makeView(in: window)
         if replacing && !sameBot {
-            UIView.transition(with: notice.contentStack, duration: HQMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction]) { notice.fill(alert) }   // motion-ok: cross-dissolve, nothing moves
+            UIView.transition(with: notice.contentStack, duration: InkBotMotion.fade, options: [.transitionCrossDissolve, .allowUserInteraction]) { notice.fill(alert) }   // motion-ok: cross-dissolve, nothing moves
         } else {
             notice.fill(alert)
         }
         layout(notice, in: window)
         if !replacing { appear(notice) }
-        HQAnnounce.say(alert.message)
+        InkBotAnnounce.say(alert.message)
         // A capsule that is refreshed or handed to another bot under a finger or VoiceOver's cursor is still held: it
         // stays until that hold is let go, and only then starts its 8 s. A new capsule starts with no holds.
         if !replacing { holders = []; restingTimer?.invalidate(); restingTimer = nil }
@@ -226,10 +226,10 @@ import UIKit.UIGestureRecognizerSubclass
 
     private func appear(_ notice: NoticeView) {
         notice.materialize(false)
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             notice.alpha = 0
             notice.materialize(true)
-            UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.allowUserInteraction]) { notice.alpha = 1 }
+            UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.allowUserInteraction]) { notice.alpha = 1 }
             return
         }
         notice.alpha = 0
@@ -255,9 +255,9 @@ import UIKit.UIGestureRecognizerSubclass
         var hold = false
         #if DEBUG
         // UI tests read the capsule before it leaves.
-        hold = UserDefaults.standard.bool(forKey: "HQDebugNoticeHold")
+        hold = UserDefaults.standard.bool(forKey: "InkBotDebugNoticeHold")
         #endif
-        let shown = Self.shownFor(voiceOver: HQAccessibility.voiceOver, hold: hold)
+        let shown = Self.shownFor(voiceOver: InkBotAccessibility.voiceOver, hold: hold)
         timer = Timer.scheduledTimer(withTimeInterval: shown, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.dismiss(up: true) }
         }
@@ -275,7 +275,7 @@ import UIKit.UIGestureRecognizerSubclass
         current = nil
         onWatch = nil
         guard animated else { notice.removeFromSuperview(); return }
-        let motion = !HQMotion.reduced
+        let motion = !InkBotMotion.reduced
         let height = notice.bounds.height
         UIView.animate(withDuration: up ? 0.3 : 0.2, delay: 0, options: [.curveEaseIn, .beginFromCurrentState]) {
             notice.alpha = 0
@@ -337,8 +337,8 @@ import UIKit.UIGestureRecognizerSubclass
             face.clipsToBounds = true
             face.layer.cornerRadius = dp(20)
             face.layer.cornerCurve = .continuous
-            initial.font = HQFont.system(ofSize: 16, weight: .semibold)   // scale-ok: an initial sized to its circle, not text
-            initial.textColor = HQPalette.onTintFill
+            initial.font = InkBotFont.system(ofSize: 16, weight: .semibold)   // scale-ok: an initial sized to its circle, not text
+            initial.textColor = InkBotPalette.onTintFill
             initial.textAlignment = .center
             initial.frame = CGRect(x: 0, y: 0, width: dp(40), height: dp(40))
             face.addSubview(initial)
@@ -351,7 +351,7 @@ import UIKit.UIGestureRecognizerSubclass
             message.setContentHuggingPriority(.defaultLow, for: .horizontal)
             message.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             watch.text = String(localized: "Watch")
-            watch.textColor = HQPalette.tintText
+            watch.textColor = InkBotPalette.tintText
             watch.setContentHuggingPriority(.required, for: .horizontal)
             watch.setContentCompressionResistancePriority(.required, for: .horizontal)   // never truncated
             applyTextSize()
@@ -391,7 +391,7 @@ import UIKit.UIGestureRecognizerSubclass
         /// 15 pt semibold at the default size, scaling with Dynamic Type (capped by `maximumContentSizeCategory`); at
         /// accessibility sizes the face steps aside to leave the words their room.
         func applyTextSize() {
-            let base = HQFont.system(ofSize: 15, weight: .semibold)
+            let base = InkBotFont.system(ofSize: 15, weight: .semibold)
             let scaled = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: base, compatibleWith: traitCollection)
             message.font = scaled
             watch.font = scaled
@@ -433,7 +433,7 @@ import UIKit.UIGestureRecognizerSubclass
             } else {
                 face.image = nil
                 face.layer.cornerRadius = dp(20)
-                face.backgroundColor = HQPalette.tintFill
+                face.backgroundColor = InkBotPalette.tintFill
                 initial.text = alert.name.first.map { String($0).uppercased() }
                 initial.isHidden = false
             }
@@ -508,8 +508,8 @@ import UIKit.UIGestureRecognizerSubclass
 
         private func settle() {
             guard transform != .identity else { return }
-            if HQMotion.reduced { transform = .identity; return }
-            UIView.animate(withDuration: HQMotion.move, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0,
+            if InkBotMotion.reduced { transform = .identity; return }
+            UIView.animate(withDuration: InkBotMotion.move, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0,
                            options: [.allowUserInteraction, .beginFromCurrentState]) { self.transform = .identity }
         }
     }

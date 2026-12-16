@@ -340,8 +340,8 @@ nonisolated enum SettingsSearch {
     }
 
     /// `side`: whose words the side's own rows carry (`appRows(for:)`). The saved side unless the caller knows the
-    /// gateway: [portal] a search on an OpenClaw gateway asks for OpenClaw's, so the Theme row never brings the Hermes
-    /// side's theme names ("nous", "hermes portal") to it while the saved side lags behind the account.
+    /// gateway: a search on an OpenClaw gateway asks for OpenClaw's, so the Theme row never brings the Hermes
+    /// side's theme names to it while the saved side lags behind the account.
     static func index(schema: [String: ConfigFieldSchema] = [:], side: ThemeSide = .current,
                       tasks: Bool = true, calls: Bool = false) -> [SettingsSearchEntry] {
         configEntries(schema: schema, tasks: tasks, calls: calls) + rootPages + appRows(for: side).filter { (hasHaptics || $0.id != "app:haptics") && (liveActivities || ($0.id != "app:live-activities" && $0.id != "app:live-activities-group")) && (!hasHaptics || !$0.id.hasPrefix("app:new-chat-")) && (hasHaptics || $0.id != "app:shortcut-default-bot") && (hasHaptics || $0.id != "app:swipe-left") } + actions

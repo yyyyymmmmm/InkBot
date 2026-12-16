@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Settings › About › Share Logs reads what these write (HermesKit/Diagnostics/DiagnosticLog.swift).
 @Suite(.serialized) struct DiagnosticLogTests {
@@ -59,8 +59,8 @@ import Testing
     @Test func pathTagsIdsAndDropsTheQuery() {
         let url = URL(string: "https://gw.example/api/sessions/20251027_101010_ab12cd/messages?limit=50")!
         #expect(AppLog.path(url) == "/api/sessions/\(AppLog.tag("20251027_101010_ab12cd"))/messages?…")
-        #expect(AppLog.path(URL(string: "https://gw.example/api/plugins/hermes-hq-push/logs")!) == "/api/plugins/hermes-hq-push/logs")
-        #expect(AppLog.path(URL(string: "https://gw.example/api/plugins/hermes-hq-browser/health")!) == "/api/plugins/hermes-hq-browser/health")
+        #expect(AppLog.path(URL(string: "https://gw.example/api/plugins/inkbot-bridge/logs")!) == "/api/plugins/inkbot-bridge/logs")
+        #expect(AppLog.path(URL(string: "https://gw.example/api/plugins/inkbot-browser/health")!) == "/api/plugins/inkbot-browser/health")
     }
 
     @Test func scrubTagsIdsInGatewayWords() {

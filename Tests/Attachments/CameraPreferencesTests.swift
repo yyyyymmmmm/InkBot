@@ -1,7 +1,7 @@
 import AVFoundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor struct CameraPreferencesTests {
     private func isolated(_ test: @MainActor (UserDefaults) throws -> Void) throws {

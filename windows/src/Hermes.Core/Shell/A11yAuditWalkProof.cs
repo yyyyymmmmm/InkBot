@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Hermes.Core.Shell;
 
-/// One control the "a11y-audit" walk (HermesHQ.Windows Services/ProofWalks.A11yAudit.cs) found with no name Narrator
+/// One control the "a11y-audit" walk (InkBot.Windows Services/ProofWalks.A11yAudit.cs) found with no name Narrator
 /// can read: the page it was on, its control type and its x:Name or automation id (empty when it has neither).
 public sealed record A11yFinding(string Page, string Type, string Id);
 

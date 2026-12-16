@@ -33,7 +33,7 @@ struct InkBotConnectionMark: View {
     var body: some View {
         FeatherAnchor()
             .frame(width: side, height: side)
-            .shadow(color: Color.hqTint.opacity(0.18), radius: side * 0.13, y: side * 0.06)
+            .shadow(color: Color.inkBotTint.opacity(0.18), radius: side * 0.13, y: side * 0.06)
             .accessibilityHidden(true)
     }
 }
@@ -47,7 +47,7 @@ struct FeatherHalo: View {
     var body: some View {
         Canvas { context, size in
             context.translateBy(x: size.width / 2, y: size.height / 2)
-            let blue = Color.hqTint
+            let blue = Color.inkBotTint
             let white = Color.white.opacity(scheme == .dark ? 0.22 : 0.72)
             let glow = Gradient(colors: [blue.opacity(0.4), Color.cyan.opacity(0.08), .clear])
             context.fill(Path(ellipseIn: CGRect(x: -245, y: -245, width: 490, height: 490)),
@@ -93,13 +93,13 @@ struct FeatherButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Font.hq(.headline))
-            .foregroundStyle(Color.hqOnTintFill)
+            .font(Font.inkBot(.headline))
+            .foregroundStyle(Color.inkBotOnTintFill)
             .padding(.horizontal, 20).padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 55)
-            .background(Color.hqTint, in: Capsule())
+            .background(Color.inkBotTint, in: Capsule())
             .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.12), .clear], startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .shadow(color: Color.hqTint.opacity(0.18), radius: 12, y: 6)
+            .shadow(color: Color.inkBotTint.opacity(0.18), radius: 12, y: 6)
             .opacity(enabled ? configuration.isPressed ? 0.84 : 1 : 0.5)
             .scaleEffect(configuration.isPressed && !reduced ? 0.98 : 1)
             .animation(reduced ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
@@ -131,7 +131,7 @@ struct FeatherPage: View {
                         if let guide {
                             Button(action: guide) {
                                 Label(String(localized: "Connection guide"), systemImage: "book")
-                                    .font(Font.hq(.subheadline, weight: .medium))
+                                    .font(Font.inkBot(.subheadline, weight: .medium))
                                     .frame(minHeight: 44)
                             }.accessibilityIdentifier("onboarding.welcome.guide")
                         }
@@ -142,13 +142,13 @@ struct FeatherPage: View {
                     VStack(spacing: 14) {
                         if let engine {
                             Text(engine == .hermes ? String(localized: "Hermes is ready") : String(localized: "OpenClaw is ready"))
-                                .font(Font.hq(.title, weight: .hqBold))
+                                .font(Font.inkBot(.title, weight: .inkBotBold))
                                 .accessibilityIdentifier("onboarding.ready")
                         } else {
-                            Text(verbatim: "InkBot").font(Font.hq(.largeTitle, weight: .hqBold))
+                            Text(verbatim: "InkBot").font(Font.inkBot(.largeTitle, weight: .inkBotBold))
                                 .accessibilityIdentifier("onboarding.welcome")
                             Text(String(localized: "Connect your AI agent"))
-                                .font(Font.hq(.body)).foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel2)
                         }
                     }
                     .opacity(waiting ? 0 : 1).accessibilityHidden(waiting)
@@ -166,7 +166,7 @@ struct FeatherPage: View {
                     .accessibilityIdentifier(engine == nil ? "onboarding.welcome.start" : "onboarding.enter")
                     if engine == nil {
                         Text(String(localized: "Supports Hermes and OpenClaw"))
-                            .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).padding(.top, 16)
+                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).padding(.top, 16)
                     }
                 }
                 .padding(.horizontal, 28).padding(.bottom, engine == nil ? 22 : 54)
@@ -176,10 +176,10 @@ struct FeatherPage: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .foregroundStyle(Color.hqLabel)
-        .tint(Color.hqTintText)
-        .background(LinearGradient(colors: [Color.hqTint.opacity(0.04), .clear, .clear],
-                                   startPoint: .top, endPoint: .bottom).background(Color.hqPage).ignoresSafeArea())
+        .foregroundStyle(Color.inkBotLabel)
+        .tint(Color.inkBotTintText)
+        .background(LinearGradient(colors: [Color.inkBotTint.opacity(0.04), .clear, .clear],
+                                   startPoint: .top, endPoint: .bottom).background(Color.inkBotPage).ignoresSafeArea())
     }
 }
 
@@ -205,7 +205,7 @@ struct FeatherPage: View {
         var body: some View {
             if let arrival {
                 FeatherPage(engine: arrival.engine, waiting: arrival.waiting, action: { [weak arrival] in arrival?.enter() })
-                    .animation(HQMotion.swiftUI(.easeOut(duration: HQMotion.move), fades: true), value: arrival.waiting)
+                    .animation(InkBotMotion.swiftUI(.easeOut(duration: InkBotMotion.move), fades: true), value: arrival.waiting)
             }
         }
     }

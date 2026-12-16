@@ -641,7 +641,7 @@ For a 402 pt-wide phone with a 34 pt home-indicator inset:
       Model submenu with its own picker, Reasoning and Fast; owner 2026-11-01 ("Do the weak points"): one control,
       one place. Its blocks rise in one
     by one. Owner, on a first build that followed another app's Model Settings sheet: "rebuild it to be our own … the
-    slider even … unique to Hermes HQ".
+    slider even … unique to InkBot".
     - **What it is for:** how this chat thinks, and nothing else. Its model, thinking, Fast and skipping approvals are
       this chat's alone in Hermes (session-scoped `config.set`); only the approval mode is the bot's. The bot's own
       models (default, fallbacks, auxiliary) are in its Bot Info, and app-wide things (saved prompts) and the chat's
@@ -718,8 +718,8 @@ For a 402 pt-wide phone with a 34 pt home-indicator inset:
           - **Drop**, letting go in the warp: a thud with a dying rumble and a tick as it docks; the tails snap into
             their stars in 120 ms, and the page opens out from the centre by 700 ms. A lift lower down just fades.
           - The page flashes at most once in 1.5 s, and only after the knob has been back under the last level; beats
-            never touch it. Without Metal the older lines draw. `-HQDebugWarpFreeze <stage:value>` holds a moment for
-            screenshots; census `modelpanel-warp` sweeps it (`-HQDebugWarpDown YES` for the old path back to High).
+            never touch it. Without Metal the older lines draw. `-InkBotDebugWarpFreeze <stage:value>` holds a moment for
+            screenshots; census `modelpanel-warp` sweeps it (`-InkBotDebugWarpDown YES` for the old path back to High).
         - **Afterburner:** the knob is an engine and the bar its exhaust. The plume runs from the tint through magenta
           and orange to white at the nozzle, heat streams back through it, lens-shaped shock diamonds stand behind the
           nozzle from Medium up, sparks streak off the knob from High up, and every beat sends a tongue of flame back
@@ -1248,13 +1248,13 @@ Rows sit on the page colour (`src/phone-tabs.css:151`).
 
 0. **Glass when possible** (owner, 2026-10-30: "make sure we use Liquid Glass when possible in the main theming"). In
    the iOS look, anything that floats over content is Liquid Glass by default: bars, floating buttons, capsules, menus,
-   and every half-height sheet (`hqGlassPage()`, App/Kit/SheetStyle.swift; full height turns solid on its own, unless
-   the sheet asks for `hqGlassPage(everyHeight: true)`: New Job, owner 2026-10-31, "the entire pop-up should be liquid
+   and every half-height sheet (`inkBotGlassPage()`, App/Kit/SheetStyle.swift; full height turns solid on its own, unless
+   the sheet asks for `inkBotGlassPage(everyHeight: true)`: New Job, owner 2026-10-31, "the entire pop-up should be liquid
    glass". iOS 26.1 draws nothing for a glass effect set on a full-height detent, so the detent's effect is a clear
    colour and the sheet's own `UIGlassEffect` view sits behind its content, with the container's concentric corners).
    Something floating that stays solid needs a written reason on the line that makes it solid (`solid-ok: …`), and
    ThemeTests enforces the marker for sheets (`sheetsAreGlassUnlessALineSaysWhyNot`). The Desktop Look has no glass at
-   all; it flattens everything (`ThemeChrome`, `hqGlass*` helpers in App/Theme/DesktopLayout.swift), and the Mac and
+   all; it flattens everything (`ThemeChrome`, `inkBotGlass*` helpers in App/Theme/DesktopLayout.swift), and the Mac and
    regular-width form sheets stay opaque.
 1. **Only system glass:**
    - UIKit: `UIGlassEffect(style: .regular)` inside a `UIVisualEffectView`; group neighbours in
@@ -1274,14 +1274,14 @@ Rows sit on the page colour (`src/phone-tabs.css:151`).
      +, the field, and the jump button (**DECISION**, §4.4);
    - lists: the Bots bar capsule;
    - the tab bar (system `UITabBar`, floating glass);
-   - sheets at half height (system sheets are glass on iOS 26; the page under them is clear, `HQPalette.sheetPage`),
+   - sheets at half height (system sheets are glass on iOS 26; the page under them is clear, `InkBotPalette.sheetPage`),
      with a sheet bar ✕ as a glass circle and a verb as a tinted glass capsule;
    - HUD, Undo and "Reconnecting…" capsules;
    - the reply-peek banner (`memory/liquid-glass.md`, `memory/liquid-glass-more.md`).
 5. **What sits on the glass is designed for it** (owner, 2026-10-30: "design all of the stuff that is on top of the
    Liquid Glass better"). The glass is the frame; the content is solid:
-   - lines people read or pick from sit on solid cards (`HQPalette.sheetCard`, `hqSolidOnGlass()` for table cells,
-     `.hqSheetRows()` in SwiftUI), never on bare glass: bubbles behind the glass tinted the values in verification
+   - lines people read or pick from sit on solid cards (`InkBotPalette.sheetCard`, `inkBotSolidOnGlass()` for table cells,
+     `.inkBotSheetRows()` in SwiftUI), never on bare glass: bubbles behind the glass tinted the values in verification
      round 3;
    - text that must sit on the glass itself (titles, section headers, empty states) uses strong ink (never the
      tertiary label) and passes 4.5:1 over a busy chat (3:1 for bold text of 17 pt and up);
@@ -1289,12 +1289,12 @@ Rows sit on the page colour (`src/phone-tabs.css:151`).
    - except picks (owner, 2026-10-31, New Job: "as much that is inside of it as possible should be liquid glass too,
      with all of it themed so that it looks right on top of liquid glass"): a strip of choices standing on the sheet's
      glass (bot tiles, template cards, frequency chips, a header's See All) is interactive glass itself
-     (`hqPickGlass`, the chosen one tinted 16 % and ringed in the tint, a chip filled with the tint, a third darker in
-     the dark), grouped in one `GlassEffectContainer` with spacing 0 (`hqPickGlassRow`: glass can't sample glass, so
+     (`inkBotPickGlass`, the chosen one tinted 16 % and ringed in the tint, a chip filled with the tint, a third darker in
+     the dark), grouped in one `GlassEffectContainer` with spacing 0 (`inkBotPickGlassRow`: glass can't sample glass, so
      a lone pick smeared its tinted neighbour along its edge). Words on a pick are full ink. The strip runs edge to
      edge (`listSectionMargins(.horizontal, 0)`, the content margins at the gutter) so picks scroll out at the
      sheet's edges instead of being cut off inside a card. Fields and rows people read stay on solid cards, and a
-     placeholder there is `HQPalette.cardNote` (the system's measured 1.7:1);
+     placeholder there is `InkBotPalette.cardNote` (the system's measured 1.7:1);
    - panels over the chat with lists to pick from (the `/`-command list, the @ list, toasts, notice cards) stay solid
      elevated surfaces; the web made them opaque because see-through text was unreadable (`phone-ui-chat.css:645-661`;
      `memory/chat-visibility-alignment.md`).

@@ -52,7 +52,7 @@ final class ArtifactImageViewer: UIViewController, UIPageViewControllerDataSourc
         pages.delegate = self
         pages.setViewControllers([page(index)], direction: .forward, animated: false)
         // [mac] Stress test 2026-10-28 #55: trailing on the Mac; owner 2026-11-18: filled there (`PhotoViewerChrome`).
-        navigationItem.hqPlaceClose(PhotoViewerChrome.close(action: UIAction { [weak self] _ in
+        navigationItem.inkBotPlaceClose(PhotoViewerChrome.close(action: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         }))
         let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: nil)
@@ -98,7 +98,7 @@ final class ArtifactImageViewer: UIViewController, UIPageViewControllerDataSourc
     private func step(forward: Bool) {
         guard let next = PhotoPaging.step(from: index, count: records.count, forward: forward) else { return }
         index = next
-        pages.setViewControllers([page(next)], direction: forward ? .forward : .reverse, animated: !HQMotion.reduced)
+        pages.setViewControllers([page(next)], direction: forward ? .forward : .reverse, animated: !InkBotMotion.reduced)
         updateTitle()
     }
 
@@ -174,7 +174,7 @@ final class ArtifactImageViewer: UIViewController, UIPageViewControllerDataSourc
         sheet.addAction(UIAlertAction(title: String(localized: "Copy Path"), style: .default) { [weak self] _ in
             UIPasteboard.general.string = record.value
             PagesHaptics.success()
-            if let self { HQToast.copied(in: self) }
+            if let self { InkBotToast.copied(in: self) }
         })
         sheet.addAction(UIAlertAction(title: String(localized: "Done"), style: .cancel))
         sheet.popoverPresentationController?.sourceItem = toolbarItems?.last
@@ -231,7 +231,7 @@ final class ZoomImagePage: UIViewController, UIScrollViewDelegate {
         failure.textColor = .white
         failure.numberOfLines = 0
         failure.textAlignment = .center
-        failure.font = HQFont.preferred(.body)
+        failure.font = InkBotFont.preferred(.body)
         failure.translatesAutoresizingMaskIntoConstraints = false
         failure.isHidden = true
         view.addSubview(failure)
@@ -276,11 +276,11 @@ final class ZoomImagePage: UIViewController, UIScrollViewDelegate {
     /// An image on another site (not fetched here, `RemoteImageFetch`): Open hands its link to the browser.
     private func addOpenButton() {
         guard let url = URL(string: record.value), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
-        var config = UIButton.Configuration.hqGlass()
+        var config = UIButton.Configuration.inkBotGlass()
         config.title = String(localized: "Open")
         config.image = UIImage(systemName: "safari")
         config.imagePadding = 6
-        let button = UIButton(configuration: config, primaryAction: UIAction { _ in LinkOpener.openOutside(url) }).hqPad()
+        let button = UIButton(configuration: config, primaryAction: UIAction { _ in LinkOpener.openOutside(url) }).inkBotPad()
         button.accessibilityIdentifier = "artifact.image.open"
         button.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(button)

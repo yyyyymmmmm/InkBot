@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("Asks: the ask-to-act card and its answers")
@@ -124,14 +124,14 @@ struct AskCardsTests {
         let a = try ask()
         let yes = try #require(AskCards.choiceMessage(a, index: 0))
         #expect(yes == """
-        [Hermes HQ ask a-9cfc6386: 1]
+        [InkBot ask a-9cfc6386: 1]
         Yes.
         (Your question was: "Start with the pilot group?" Go on as you said: I'll draft the reply. Nothing gets sent.)
         """)
         #expect(AskCards.answer(in: yes)?.id == "a-9cfc6386")
         #expect(AskCards.answer(in: yes)?.answer == .choice(1, "Yes."))
         let no = try #require(AskCards.choiceMessage(a, index: 1))
-        #expect(no.hasPrefix("[Hermes HQ ask a-9cfc6386: 2]\nNo.\n"))
+        #expect(no.hasPrefix("[InkBot ask a-9cfc6386: 2]\nNo.\n"))
         #expect(AskCards.choiceMessage(a, index: 2) == nil)
         // A choice that ends in its own mark keeps it; without `then` the line just names the question.
         #expect(AskCards.sentence("Really?") == "Really?" && AskCards.sentence("Not yet") == "Not yet.")
@@ -146,7 +146,7 @@ struct AskCardsTests {
     @Test func somethingElseGoesBackAsYourWords() throws {
         let a = try ask()
         let other = AskCards.otherMessage(a, text: "  Only the two team leads first.\n")
-        #expect(other == "[Hermes HQ ask a-9cfc6386: other]\nOnly the two team leads first.\n(Your question was: \"Start with the pilot group?\")")
+        #expect(other == "[InkBot ask a-9cfc6386: other]\nOnly the two team leads first.\n(Your question was: \"Start with the pilot group?\")")
         #expect(AskCards.answer(in: other)?.answer == .other("Only the two team leads first."))
         #expect(AskCards.bubbleWords(other) == "Only the two team leads first.")
         #expect(AskCards.status(a, .other("Only the two team leads first.")) == "You answered: Only the two team leads first.")
@@ -162,7 +162,7 @@ struct AskCardsTests {
         #expect(AskCards.receiptTitle(a, found.answer) == "Only the two team leads first. And cc the project channel.")
         #expect(AskCards.status(a, found.answer) == "You answered: Only the two team leads first. And cc the project channel.")
         // Without the trailing question line, everything after the mark is yours.
-        #expect(AskCards.answer(in: "[Hermes HQ ask a-9cfc6386: other]\nLeads first.\nThen everyone.")?.answer == .other("Leads first.\nThen everyone."))
+        #expect(AskCards.answer(in: "[InkBot ask a-9cfc6386: other]\nLeads first.\nThen everyone.")?.answer == .other("Leads first.\nThen everyone."))
     }
 
     @Test func bubbleWordsAreTheChoice() throws {
@@ -172,9 +172,9 @@ struct AskCardsTests {
         let no = try #require(AskCards.choiceMessage(a, index: 1))
         #expect(AskCards.bubbleWords(no) == "No")
         #expect(AskCards.bubbleWords("Yes, start with the pilot group") == nil)
-        #expect(AskCards.bubbleWords("Please [Hermes HQ ask a-9cfc6386: 1]") == nil)   // only a first line is an answer
-        #expect(AskCards.bubbleWords("[Hermes HQ ask a-9cfc6386: 4]\nFour.") == nil)   // 1…3 only
-        #expect(AskCards.bubbleWords("[Hermes HQ ask a-9cfc6386: 2]") == "Choice 2")
+        #expect(AskCards.bubbleWords("Please [InkBot ask a-9cfc6386: 1]") == nil)   // only a first line is an answer
+        #expect(AskCards.bubbleWords("[InkBot ask a-9cfc6386: 4]\nFour.") == nil)   // 1…3 only
+        #expect(AskCards.bubbleWords("[InkBot ask a-9cfc6386: 2]") == "Choice 2")
         #expect(AskCards.status(a, .choice(1, "Yes.")) == "You answered: Yes")
         // The queue shows the same short words; an adjacent answer echo is suppressed because the card right above
         // already shows the choice, while a non-adjacent answer still draws the short user bubble.
@@ -433,7 +433,7 @@ struct AskCardsTests {
         let a = try ask(replyArgs)
         let send = try #require(AskCards.sendMessage(a, index: 0, reply: yesReply))
         #expect(send == """
-        [Hermes HQ ask a-9cfc6386: 1 send]
+        [InkBot ask a-9cfc6386: 1 send]
         Yes. Send this to Dana Reyes (Slack) exactly as written:
 
         \(yesReply)
@@ -445,19 +445,19 @@ struct AskCardsTests {
         full["reply_to"] = .object(["app": .string("Email"), "to": .string("dana@example.com"), "subject": .string("Q3 plan"),
                                     "from": .string("me@example.com")])
         let mail = try #require(AskCards.sendMessage(try ask(full), index: 0, reply: yesReply))
-        #expect(mail == "[Hermes HQ ask a-9cfc6386: 1 send]\nYes. Send this to dana@example.com (Email) from me@example.com exactly as written:\n"
+        #expect(mail == "[InkBot ask a-9cfc6386: 1 send]\nYes. Send this to dana@example.com (Email) from me@example.com exactly as written:\n"
                 + "Subject: Q3 plan\n\n" + yesReply)
         var nobody = replyArgs
         nobody["reply_to"] = .object(["app": .string("Slack")])
         let on = try #require(AskCards.sendMessage(try ask(nobody), index: 0, reply: yesReply))
-        #expect(on.hasPrefix("[Hermes HQ ask a-9cfc6386: 1 send]\nYes. Send this on Slack exactly as written:\n\n"))
+        #expect(on.hasPrefix("[InkBot ask a-9cfc6386: 1 send]\nYes. Send this on Slack exactly as written:\n\n"))
     }
 
     @Test func anEditedReplySaysSo() throws {
         let a = try ask(replyArgs)
         let edited = "Yes, pilot group first. Everyone else after."
         let send = try #require(AskCards.sendMessage(a, index: 0, reply: "  \(edited)\n"))
-        #expect(send == "[Hermes HQ ask a-9cfc6386: 1 send]\nI edited it. Yes. Send this to Dana Reyes (Slack) exactly as written:\n\n" + edited)
+        #expect(send == "[InkBot ask a-9cfc6386: 1 send]\nI edited it. Yes. Send this to Dana Reyes (Slack) exactly as written:\n\n" + edited)
         #expect(AskCards.answer(in: send)?.answer == .sent(1, "Yes.", reply: edited))
         #expect(AskCards.bubbleWords(send) == "Yes · Send it with my edits")
         // Unchanged words (spaces aside) aren't an edit.
@@ -470,19 +470,19 @@ struct AskCardsTests {
         let send = try #require(AskCards.sendMessage(a, index: 0, reply: yesReply))
         let found = try #require(AskCards.answer(in: send))
         #expect(found.id == "a-9cfc6386" && found.answer == .sent(1, "Yes.", reply: yesReply))
-        #expect(AskCards.answer(in: "  [Hermes HQ ask a-9cfc6386: 2 send]\nNo. Send this on Slack exactly as written:\n\nNot yet.")?.answer
+        #expect(AskCards.answer(in: "  [InkBot ask a-9cfc6386: 2 send]\nNo. Send this on Slack exactly as written:\n\nNot yet.")?.answer
                 == .sent(2, "No.", reply: "Not yet."))
         // Without " send": v1's plain answer, unchanged.
         let plain = try #require(AskCards.choiceMessage(a, index: 0))
         #expect(AskCards.answer(in: plain)?.answer == .choice(1, "Yes."))
         // A send mark without a reply after it still names the card.
-        #expect(AskCards.answer(in: "[Hermes HQ ask a-9cfc6386: 1 send]")?.answer == .sent(1, "", reply: ""))
+        #expect(AskCards.answer(in: "[InkBot ask a-9cfc6386: 1 send]")?.answer == .sent(1, "", reply: ""))
         // Anything else in the brackets isn't an answer.
-        #expect(AskCards.answer(in: "[Hermes HQ ask a-9cfc6386: 1 sent]") == nil)
-        #expect(AskCards.answer(in: "[Hermes HQ ask a-9cfc6386: 1send]") == nil)
-        #expect(AskCards.answer(in: "[Hermes HQ ask a-9cfc6386: 4 send]") == nil)
-        #expect(AskCards.answer(in: "[Hermes HQ ask a-9cfc6386: other send]\nHi") == nil)   // only a choice carries a reply
-        #expect(AskCards.answer(in: "[Hermes HQ ask a-9cfc6386: other]\nHi")?.answer == .other("Hi"))
+        #expect(AskCards.answer(in: "[InkBot ask a-9cfc6386: 1 sent]") == nil)
+        #expect(AskCards.answer(in: "[InkBot ask a-9cfc6386: 1send]") == nil)
+        #expect(AskCards.answer(in: "[InkBot ask a-9cfc6386: 4 send]") == nil)
+        #expect(AskCards.answer(in: "[InkBot ask a-9cfc6386: other send]\nHi") == nil)   // only a choice carries a reply
+        #expect(AskCards.answer(in: "[InkBot ask a-9cfc6386: other]\nHi")?.answer == .other("Hi"))
     }
 
     @Test func answersCountSendsAndTheNewestWins() throws {
@@ -650,7 +650,7 @@ struct AskCardsTests {
         #expect(AskCards.cardsUntold(["actCards": true]))
         #expect(!AskCards.cardsUntold(["actCards": true, "actCardsShown": true]))
         #expect(!AskCards.cardsUntold(["actCards": false]))
-        // `askCards` is the add-on's older clarify note (0.9.12), on every add-on since: it never means ask_to_act.
+        // `askCards` is the add-on's older clarify note (0.1.12), on every add-on since: it never means ask_to_act.
         #expect(!AskCards.cardsUntold(["askCards": true, "askCardsShown": false]))
         #expect(!AskCards.cardsUntold(["draftCards": true, "shoppingCards": true]))
         #expect(!AskCards.cardsUntold(nil))
@@ -712,7 +712,7 @@ struct AskCardsTests {
                 let fill = try #require(host.backgroundColor?.resolvedColor(with: cell.traitCollection))
                 #expect(fill == set.light.ask.fill.uiColor)
                 #expect(host.layer.borderColor == set.light.ask.edge.uiColor.cgColor)
-                #expect(host.layer.borderWidth == HQShape.pixel(cell.traitCollection.displayScale))
+                #expect(host.layer.borderWidth == InkBotShape.pixel(cell.traitCollection.displayScale))
             }
         }
     }

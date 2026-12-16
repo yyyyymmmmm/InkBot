@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct ComposerStyleTests {
     @Test func adaptiveBarSharesOneTrailingSlotAndExpandsForText() {
@@ -54,21 +54,13 @@ import UIKit
         #expect(!composer.mic.isHidden && composer.primaryView.isHidden)
     }
 
-    @Test func macCompactBoxDoesNotReserveHiddenModelChipWidth() {
-        // Compact mode hides the inline model chip into + outside Portal, so Mac's one-box text span must not
-        // reserve trailing width for it.
-        #expect(!ComposerView.showsMacBoxChip(mac: true, oneBox: true, portalCard: false,
-                                              hasRecorder: false, hasMemoChip: false))
-        // Portal card on Mac keeps its inline model pill.
-        #expect(ComposerView.showsMacBoxChip(mac: true, oneBox: true, portalCard: true,
-                                             hasRecorder: false, hasMemoChip: false))
-        // Active recorder, draft memo chip, or non-Mac never reserves Mac box chip width.
-        #expect(!ComposerView.showsMacBoxChip(mac: true, oneBox: true, portalCard: true,
-                                              hasRecorder: true, hasMemoChip: false))
-        #expect(!ComposerView.showsMacBoxChip(mac: true, oneBox: true, portalCard: true,
-                                              hasRecorder: false, hasMemoChip: true))
-        #expect(!ComposerView.showsMacBoxChip(mac: false, oneBox: true, portalCard: true,
-                                              hasRecorder: false, hasMemoChip: false))
+    @MainActor @Test func modelChipAndDictateButtonStayOutOfTheComposer() {
+        let composer = ComposerView(frame: CGRect(x: 0, y: 0, width: 390, height: 120))
+        composer.onDictate = {}
+        composer.modelChipTitle = { ModelChip.Title(name: "Opus 5.5", effort: "High") }
+        composer.layoutIfNeeded()
+        #expect(composer.modelChip.isHidden, "the model choice lives in the menu, not the composer")
+        #expect(composer.dictateButton.isHidden, "dictation lives in the mic control, not a second button")
     }
 
     @Test func plusMenuKeepsAttachmentTilesAndShowsOnlyRelevantShortcuts() {

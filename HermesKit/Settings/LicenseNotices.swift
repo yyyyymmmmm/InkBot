@@ -10,7 +10,7 @@ nonisolated struct LicenseNotice: Codable, Sendable, Hashable, Identifiable {
     var text: String
     var id: String { name }
 
-    /// "0.9.0 · Apache-2.0"; no leading dot when there is no version (`noticeMeta`, `S/licenses-sheet.tsx:19-20`).
+    /// "0.1.0 · Apache-2.0"; no leading dot when there is no version (`noticeMeta`, `S/licenses-sheet.tsx:19-20`).
     var meta: String { [version, license].filter { !$0.isEmpty }.joined(separator: " · ") }
 }
 

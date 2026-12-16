@@ -1,7 +1,7 @@
 // The model panel's thinking bar under a real finger (docs/spec/06-native-feel-and-design.md, Model panel ›
 // Thinking). Owner 2026-10-31, on the ring before it: "The effort selector is hard to use and when you try to drag it to
 // the right it ends up trying to pull the entire page off to go back." The panel shows the sample model
-// (-HQDebugModelPanelSample: Off then minimal … ultra, at High); the level a drag settles on reaches the stand-in as
+// (-InkBotDebugModelPanelSample: Off then minimal … ultra, at High); the level a drag settles on reaches the stand-in as
 // config.set reasoning.
 
 import XCTest
@@ -15,7 +15,7 @@ extension ComposerUITests {
     /// Don't use start(): it taps the field, which masks a selector that only appears on keyboard layout.
     @MainActor func testModelSelectorReturnsFromBotInfoWithoutOpeningKeyboard() throws {
         let account = try FixtureAccount.load()
-        let app = IPad.launch(account, arguments: ["-HQDebugModelPanelSample", "YES"])
+        let app = IPad.launch(account, arguments: ["-InkBotDebugModelPanelSample", "YES"])
         IPad.openBot(app)
         let chip = app.buttons["composer.model"]
         for _ in 0..<2 {
@@ -34,7 +34,7 @@ extension ComposerUITests {
 
     /// A drag along the thinking bar sets the level (right harder, left softer) and the page stays put.
     @MainActor func test29_ADragAlongTheThinkingBarKeepsThePage() throws {
-        let (account, app) = try start(arguments: ["-HQDebugModelPanelSample", "YES"])
+        let (account, app) = try start(arguments: ["-InkBotDebugModelPanelSample", "YES"])
         _ = IPad.focusField(app)
         let bubble = app.buttons["composer.model"]
         XCTAssertTrue(bubble.waitForExistence(timeout: 10), "the model bubble shows in the two-row bar")
@@ -67,7 +67,7 @@ extension ComposerUITests {
     /// switch for this chat through config.set yolo. Owner 2026-11-01 ("Do the weak points"): the two reaches are two
     /// rows, each saying how far it goes. Fast sits above them.
     @MainActor func test31_ApprovalsFromTheModelPanel() throws {
-        let (account, app) = try start(arguments: ["-HQDebugModelPanelSample", "YES"])
+        let (account, app) = try start(arguments: ["-InkBotDebugModelPanelSample", "YES"])
         _ = IPad.focusField(app)
         let bubble = app.buttons["composer.model"]
         XCTAssertTrue(bubble.waitForExistence(timeout: 10), "the model bubble shows in the two-row bar")
@@ -108,7 +108,7 @@ extension ComposerUITests {
     /// (the bot's own models), the Price fact opens Model Prices, and the name opens Switch Model. Each closes the panel
     /// first. No Prompts and no chat actions in it: those are the ⋯'s.
     @MainActor func test32_TheWaysOutOfTheModelPanel() throws {
-        let (_, app) = try start(arguments: ["-HQDebugModelPanelSample", "YES"])
+        let (_, app) = try start(arguments: ["-InkBotDebugModelPanelSample", "YES"])
         _ = IPad.focusField(app)
         let bubble = app.buttons["composer.model"]
         XCTAssertTrue(bubble.waitForExistence(timeout: 10))
@@ -161,11 +161,11 @@ extension ComposerUITests {
     /// 2026-11-01), its bubble there with the keys down and after the panel closes; the card rests above it. The
     /// Desktop Look has no bubble: the card rises in place.
     @MainActor func test33_TheMoreMenuOpensTheModelPanel() throws {
-        for (look, arguments) in [("ios", ["-HQDebugDesktopLook", "NO"]), ("desktop", ["-HQDebugDesktopLook", "YES"])] {
+        for (look, arguments) in [("ios", ["-InkBotDebugDesktopLook", "NO"]), ("desktop", ["-InkBotDebugDesktopLook", "YES"])] {
             // Not start(): it puts the caret in the field, and nothing here takes the keys away again.
             let account = try FixtureAccount.load()
             try account.control("/__composer/reset", [:])
-            let app = IPad.launch(account, arguments: ["-HQDebugModelPanelSample", "YES"] + arguments)
+            let app = IPad.launch(account, arguments: ["-InkBotDebugModelPanelSample", "YES"] + arguments)
             IPad.openBot(app)
             let bubble = app.buttons["composer.model"]
             XCTAssertTrue(app.textViews["composer.text"].waitForExistence(timeout: 8))
@@ -206,7 +206,7 @@ extension ComposerUITests {
     /// The panel left open from before the first message closes on its send (tester, 2026-11-06: "when I
     /// send the message I'd like this to close automatically").
     @MainActor func test34_SendingClosesTheModelPanel() throws {
-        let (_, app) = try start(arguments: ["-HQDebugModelPanelSample", "YES"])
+        let (_, app) = try start(arguments: ["-InkBotDebugModelPanelSample", "YES"])
         // Typed first, then the panel for the thinking level (it takes the keys' place), then Send under it.
         IPad.focusField(app).typeText("Hello from under the panel")
         let bubble = app.buttons["composer.model"]
@@ -244,7 +244,7 @@ extension ComposerUITests {
     /// [quick-thinking] Swiping up from the message box opens the compact thinking slider above the composer:
     /// a quick flick pins it open for direct dragging, and tapping outside dismisses it.
     @MainActor func test35_SwipeUpFromMessageBoxAdjustsThinkingLevel() throws {
-        let (account, app) = try start(arguments: ["-HQDebugModelPanelSample", "YES"])
+        let (account, app) = try start(arguments: ["-InkBotDebugModelPanelSample", "YES"])
         let field = app.textViews["composer.text"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         let center = field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -262,7 +262,7 @@ extension ComposerUITests {
     }
 
     @MainActor func test36_PinnedThinkingCardResistsUpwardTugAndDismissesDownward() throws {
-        let (_, app) = try start(arguments: ["-HQDebugModelPanelSample", "YES"])
+        let (_, app) = try start(arguments: ["-InkBotDebugModelPanelSample", "YES"])
         let field = app.textViews["composer.text"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         let center = field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -280,7 +280,7 @@ extension ComposerUITests {
     }
 
     @MainActor func testTappingMessageBoxDismissesQuickThinkingAndKeepsEditing() throws {
-        let (account, app) = try start(arguments: ["-HQDebugModelPanelSample", "YES"])
+        let (account, app) = try start(arguments: ["-InkBotDebugModelPanelSample", "YES"])
         let field = IPad.field(app)
         field.typeText("Draft")
         let center = field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -300,7 +300,7 @@ extension ComposerUITests {
 
     @MainActor func testTappingMessageBoxDismissesQuickThinkingAndOpensKeyboard() throws {
         let account = try FixtureAccount.load()
-        let app = IPad.launch(account, arguments: ["-HQDebugModelPanelSample", "YES"])
+        let app = IPad.launch(account, arguments: ["-InkBotDebugModelPanelSample", "YES"])
         IPad.openBot(app)
         let field = IPad.field(app)
         XCTAssertTrue(field.waitForExistence(timeout: 8))
@@ -319,7 +319,7 @@ extension ComposerUITests {
     }
 
     @MainActor func testQuickThinkingSwipeIgnoresRetiredSwitch() throws {
-        let arguments = ["-HQDebugModelPanelSample", "YES", "-hqn.quickThinkingSwipe", "NO"]
+        let arguments = ["-InkBotDebugModelPanelSample", "YES", "-hqn.quickThinkingSwipe", "NO"]
         let (_, app) = try start(arguments: arguments)
         let field = IPad.field(app)
         let card = app.descendants(matching: .any)["quick.thinking"]

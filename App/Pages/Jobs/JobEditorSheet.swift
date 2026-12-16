@@ -15,7 +15,7 @@ enum JobEditorSheet {
         let host = JobEditorHostController(model: model, results: results, head: head, onDone: onDone)
         let navigation = ChatSheet.wrap(host, title: model.title, detents: [.large()])
         // On glass at full height too, its pieces glass on it (owner 2026-10-31); the Desktop Look stays solid.
-        navigation.sheetPresentationController?.hqGlassPage(everyHeight: true)
+        navigation.sheetPresentationController?.inkBotGlassPage(everyHeight: true)
         host.installClose()
         // A changed form asks before a swipe down closes it (D-J5).
         let guardian = SheetEditGuard(navigation: navigation)
@@ -25,7 +25,7 @@ enum JobEditorSheet {
     }
 }
 
-final class JobEditorHostController: UIHostingController<HQScaledRoot<JobEditorView>>, EditingPage {
+final class JobEditorHostController: UIHostingController<InkBotScaledRoot<JobEditorView>>, EditingPage {
     let model: JobEditorModel
     private let results: JobEditorResults?
     private lazy var moreItem: UIBarButtonItem = {
@@ -45,9 +45,9 @@ final class JobEditorHostController: UIHostingController<HQScaledRoot<JobEditorV
         self.model = model
         self.results = results
         self.onDone = onDone
-        super.init(rootView: HQScaledRoot(JobEditorView(model: model, pickModel: {})))
+        super.init(rootView: InkBotScaledRoot(JobEditorView(model: model, pickModel: {})))
         results?.controller = self
-        rootView = HQScaledRoot(JobEditorView(model: model,
+        rootView = InkBotScaledRoot(JobEditorView(model: model,
                                  pickModel: { [weak self] in self?.pushModelPicker() },
                                  head: head, results: results))
         title = model.title
@@ -70,19 +70,19 @@ final class JobEditorHostController: UIHostingController<HQScaledRoot<JobEditorV
     /// ✕ (after `ChatSheet.wrap`): a pristine form closes at once, a changed one asks, a saving one holds.
     func installClose() {
         // [mac] Stress test 2026-10-28 #55: a form beside Save closes with Cancel on the leading edge on the Mac.
-        let close = UIBarButtonItem.hqClose(DeviceWord.isMac ? .cancel : .close, action: UIAction { [weak self] _ in
+        let close = UIBarButtonItem.inkBotClose(DeviceWord.isMac ? .cancel : .close, action: UIAction { [weak self] _ in
             guard let self else { return }
             self.view.endEditing(true)
             self.confirmLeaving { [weak self] in self?.dismiss(animated: true) }
         })
         close.accessibilityIdentifier = "sheet.close"
-        navigationItem.hqPlaceFormClose(close)
+        navigationItem.inkBotPlaceFormClose(close)
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.accessibilityIdentifier = "job.editor"
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         observeForm()
         observeJobs()
         refreshBar()
@@ -223,7 +223,7 @@ final class JobEditorHostController: UIHostingController<HQScaledRoot<JobEditorV
                     navigation.popToViewController(self, animated: true)
                 }
                 if let reason = self.model.failure {
-                    _ = HQAnnounce.say(String(localized: "Couldn’t save the job. \(reason)"))
+                    _ = InkBotAnnounce.say(String(localized: "Couldn’t save the job. \(reason)"))
                 }
             case .created, .saved:
                 let done = self.onDone
@@ -252,11 +252,11 @@ final class JobPickerQuery {
 }
 
 /// A picker pushed inside the sheet: small title, the system back button, a search field when the list is long.
-class JobPickerController: UIHostingController<HQScaledRoot<AnyView>>, UISearchResultsUpdating {
+class JobPickerController: UIHostingController<InkBotScaledRoot<AnyView>>, UISearchResultsUpdating {
     let query = JobPickerQuery()
 
     init(title: String, root: AnyView) {
-        super.init(rootView: HQScaledRoot(root))
+        super.init(rootView: InkBotScaledRoot(root))
         self.title = title
         navigationItem.largeTitleDisplayMode = .never
     }
@@ -265,7 +265,7 @@ class JobPickerController: UIHostingController<HQScaledRoot<AnyView>>, UISearchR
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
     }
 
     func setSearch(_ shown: Bool, placeholder: String) {
@@ -301,7 +301,7 @@ final class JobModelPickerViewController: JobPickerController {
     init(model: JobEditorModel) {
         self.model = model
         super.init(title: String(localized: "Model"), root: AnyView(EmptyView()))
-        rootView = HQScaledRoot(AnyView(JobModelPickerView(model: model, query: query) { [weak self] in self?.picked() }))
+        rootView = InkBotScaledRoot(AnyView(JobModelPickerView(model: model, query: query) { [weak self] in self?.picked() }))
     }
 
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -338,17 +338,17 @@ struct JobCheckRow: View {
                 if let icon { icon.opacity(enabled ? 1 : 0.5) }
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text(title)
-                        .foregroundStyle(enabled ? Color.hqLabel : Color.hqLabel3)
+                        .foregroundStyle(enabled ? Color.inkBotLabel : Color.inkBotLabel3)
                         .multilineTextAlignment(.leading)
                     if let note, !note.isEmpty {
-                        Text(note).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).multilineTextAlignment(.leading)
+                        Text(note).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.leading)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if checked {
                     Image(systemName: "checkmark")
-                        .font(Font.hq(.body, weight: .semibold))
-                        .foregroundStyle(Color.hqTint)
+                        .font(Font.inkBot(.body, weight: .semibold))
+                        .foregroundStyle(Color.inkBotTint)
                         .accessibilityHidden(true)
                 }
             }
@@ -384,14 +384,14 @@ struct JobModelPickerView: View {
             if words.isEmpty {
                 Section {
                     JobCheckRow(title: String(localized: "Default (global model)"), checked: model.form.model == nil, identifier: "job.editor.model.default") { choose(nil) }
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text("Uses whatever model this bot is set to.")
                 } }
                 if let pinned = model.unlistedModel {
                     Section {
                         JobCheckRow(title: ModelNames.displayModelName(pinned.model, provider: pinned.provider), note: pinned.model, checked: true,
                                     identifier: "job.editor.model.current") { choose(pinned) }
-                    } header: { HQSectionLabel { Text("Current") } }
+                    } header: { InkBotSectionLabel { Text("Current") } }
                 }
             }
             switch model.modelsState {
@@ -399,7 +399,7 @@ struct JobModelPickerView: View {
                 Section { HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, dp(6)) }
             case .failed:
                 Section {
-                    Text("Couldn’t load the models.").foregroundStyle(Color.hqLabel2)
+                    Text("Couldn’t load the models.").foregroundStyle(Color.inkBotLabel2)
                     Button("Try Again") { Task { await model.reloadModels() } }
                         .accessibilityIdentifier("job.editor.models.retry")
                 }
@@ -417,12 +417,12 @@ struct JobModelPickerView: View {
                                 JobCheckRow(title: name, note: repeated.contains(name) ? id : nil, checked: model.form.model == choice,
                                             identifier: "job.editor.model.\(provider.slug).\(id)") { choose(choice) }
                             }
-                        } header: { HQSectionLabel { Text(ProviderPrefs.active.providerName(provider.slug) ?? ModelNames.plainProviderName(provider.name)) } }
+                        } header: { InkBotSectionLabel { Text(ProviderPrefs.active.providerName(provider.slug) ?? ModelNames.plainProviderName(provider.name)) } }
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
     }
 }

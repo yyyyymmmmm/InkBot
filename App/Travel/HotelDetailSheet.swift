@@ -14,7 +14,7 @@ enum HotelDetailSheet {
                         from vc: UIViewController,
                         onAsk: @escaping (TravelCards.Ask) -> Void) -> UIViewController {
         let box = WeakPresenterBox(vc: nil)
-        let host = UIHostingController(rootView: HQScaledRoot(HotelDetailView(
+        let host = UIHostingController(rootView: InkBotScaledRoot(HotelDetailView(
             hotel: hotel,
             trip: trip,
             asks: asks,
@@ -97,7 +97,7 @@ private struct HotelDetailView: View {
             .padding(.horizontal, dp(16))
             .padding(.vertical, dp(12))
         }
-        .background(Color(uiColor: HQPalette.sheetPage))
+        .background(Color(uiColor: InkBotPalette.sheetPage))
         .accessibilityIdentifier("travel.hotel.sheet")
         .task(id: hotel.id) {
             guard hotel.images.isEmpty else { return }
@@ -124,7 +124,7 @@ private struct HotelDetailView: View {
         let visibleSlots = count <= 1 ? 1 : 2
         let current = min(max(0, photoAnchor ?? 0), max(0, count - 1))
         let maxAnchor = max(0, count - visibleSlots)
-        let cardRadius = HQShape.radius(14, .card)
+        let cardRadius = InkBotShape.radius(14, .card)
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: dp(10)) {
                 ForEach(Array(images.enumerated()), id: \.offset) { idx, url in
@@ -149,11 +149,11 @@ private struct HotelDetailView: View {
                             .frame(height: DeviceWord.isMac && count == 1 ? dp(200) : dp(168))
                             .clipShape(.rect(cornerRadius: cardRadius))
                             .contentShape(.rect)
-                            .hqPointerFill(RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
+                            .inkBotPointerFill(RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
                             .overlay(alignment: .bottomTrailing) {
                                 if count > 1 {
                                     Text("\(idx + 1) / \(count)")
-                                        .font(Font.hq(.caption2, weight: .semibold))
+                                        .font(Font.inkBot(.caption2, weight: .semibold))
                                         .foregroundStyle(.white)
                                         .padding(.horizontal, dp(8)).padding(.vertical, dp(4))
                                         .background(Color.black.opacity(0.56), in: .capsule)
@@ -177,12 +177,12 @@ private struct HotelDetailView: View {
                 HStack {
                     photoArrow(symbol: "chevron.left", label: "Previous Photos", enabled: current > 0) {
                         let target = max(0, current - visibleSlots)
-                        HQMotion.withAnimation(.snappy) { photoAnchor = target }
+                        InkBotMotion.withAnimation(.snappy) { photoAnchor = target }
                     }
                     Spacer()
                     photoArrow(symbol: "chevron.right", label: "Next Photos", enabled: current < maxAnchor) {
                         let target = min(maxAnchor, current + visibleSlots)
-                        HQMotion.withAnimation(.snappy) { photoAnchor = target }
+                        InkBotMotion.withAnimation(.snappy) { photoAnchor = target }
                     }
                 }
                 .padding(.horizontal, dp(8))
@@ -198,21 +198,21 @@ private struct HotelDetailView: View {
             action()
         } label: {
             Image(systemName: symbol)
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .frame(width: dp(30), height: dp(30))
                 .background(.regularMaterial, in: Circle())
-                .overlay { Circle().strokeBorder(Color(uiColor: HQPalette.separator)) }
+                .overlay { Circle().strokeBorder(Color(uiColor: InkBotPalette.separator)) }
                 .shadow(color: .black.opacity(0.18), radius: 4, y: 1)
                 .contentShape(Circle())
-                .hqPointerFill(Circle())
+                .inkBotPointerFill(Circle())
         }
         .buttonStyle(.plain)
         .opacity(enabled ? 1 : 0)
         .disabled(!enabled)
         .allowsHitTesting(enabled)
         .accessibilityHidden(!enabled)
-        .hqIconLabel(label)
+        .inkBotIconLabel(label)
         .accessibilityIdentifier("travel.hotel.photos.\(symbol == "chevron.left" ? "previous" : "next")")
     }
     #endif
@@ -222,8 +222,8 @@ private struct HotelDetailView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(hotel.name)
-                        .font(Font.hq(.title3, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title3, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                     // [rich-cards] ★ is the hotel's class; the guest rating reads "4.3/5" (1,203), as on its tile.
                     let subParts: [String] = [
                         hotel.stars.map { String(repeating: "★", count: $0) },
@@ -233,8 +233,8 @@ private struct HotelDetailView: View {
                     ].compactMap { $0 }
                     if !subParts.isEmpty {
                         Text(subParts.joined(separator: " · "))
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 Spacer(minLength: 8)
@@ -244,27 +244,27 @@ private struct HotelDetailView: View {
                         // never under the total.
                         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                             Text("\(ShoppingCards.price(nightly, currency: hotel.currency, display: true))/nt")
-                                .font(Font.hq(.headline, weight: .bold))
-                                .foregroundStyle(Color.hqLabel)
+                                .font(Font.inkBot(.headline, weight: .bold))
+                                .foregroundStyle(Color.inkBotLabel)
                             if let was = hotel.was {
                                 Text(ShoppingCards.price(was, currency: hotel.currency, display: true))
-                                    .font(Font.hq(.caption))
+                                    .font(Font.inkBot(.caption))
                                     .strikethrough()
-                                    .foregroundStyle(Color.hqLabel2)
+                                    .foregroundStyle(Color.inkBotLabel2)
                             }
                         }
                     }
                     if let total = hotel.totalPrice {
                         Text("\(ShoppingCards.price(total, currency: hotel.currency, display: true)) total")
-                            .font(Font.hq(.caption))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.caption))
+                            .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
             }
             if !tripContextText.isEmpty {
                 Label(tripContextText, systemImage: "calendar")
-                    .font(Font.hq(.footnote, weight: .medium))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             if !hotel.cancellation.isEmpty || !hotel.breakfast.isEmpty || !hotel.badge.isEmpty {
                 PagesFlowLayout(spacing: dp(8), lineSpacing: 8) {
@@ -276,15 +276,15 @@ private struct HotelDetailView: View {
             }
         }
         .padding(dp(14))
-        .background(Color(uiColor: HQPalette.sheetCard), in: .rect(cornerRadius: HQShape.radius(16, .card)))
+        .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
     private func pill(_ text: String, tint: Bool) -> some View {
         Text(text)
-            .font(Font.hq(.caption, weight: .medium))
-            .foregroundStyle(tint ? Color.hqTint : Color.hqLabel2)
+            .font(Font.inkBot(.caption, weight: .medium))
+            .foregroundStyle(tint ? Color.inkBotTint : Color.inkBotLabel2)
             .padding(.horizontal, dp(10)).padding(.vertical, dp(6))
-            .background(tint ? Color.hqTint.opacity(0.12) : Color.hqFill3, in: RoundedRectangle(cornerRadius: dp(10), style: .continuous))
+            .background(tint ? Color.inkBotTint.opacity(0.12) : Color.inkBotFill3, in: RoundedRectangle(cornerRadius: dp(10), style: .continuous))
             .lineLimit(3)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -295,8 +295,8 @@ private struct HotelDetailView: View {
             VStack(alignment: .leading, spacing: dp(8)) {
                 HStack {
                     Text("LOCATION")
-                        .font(Font.hq(.caption, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel2)
                     Spacer()
                     Button {
                         Haptics.play(.selection)
@@ -308,8 +308,8 @@ private struct HotelDetailView: View {
                         if let mapURL = comps?.url { UIApplication.shared.open(mapURL) }
                     } label: {
                         Label("Open in Maps", systemImage: "map")
-                            .font(Font.hq(.caption, weight: .semibold))
-                            .foregroundStyle(Color.hqTint)
+                            .font(Font.inkBot(.caption, weight: .semibold))
+                            .foregroundStyle(Color.inkBotTint)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("travel.hotel.openMaps")
@@ -321,7 +321,7 @@ private struct HotelDetailView: View {
                         command: $mapCommand
                     )
                     .frame(height: dp(190))
-                    .clipShape(.rect(cornerRadius: HQShape.radius(14, .card)))
+                    .clipShape(.rect(cornerRadius: InkBotShape.radius(14, .card)))
                     .accessibilityIdentifier("travel.hotel.map")
 
                     VStack(spacing: dp(6)) {
@@ -339,7 +339,7 @@ private struct HotelDetailView: View {
                 }
             }
             .padding(dp(14))
-            .background(Color(uiColor: HQPalette.sheetCard), in: .rect(cornerRadius: HQShape.radius(16, .card)))
+            .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
         }
     }
 
@@ -349,79 +349,79 @@ private struct HotelDetailView: View {
             action()
         }) {
             Image(systemName: symbol)
-                .font(Font.hq(.footnote, weight: .semibold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel)
                 .frame(width: dp(34), height: dp(34))
-                .hqGlassEffect(in: .circle)
-                .hqPointerFill(HQPill(desktop: Theme.isDesktop))
+                .inkBotGlassEffect(in: .circle)
+                .inkBotPointerFill(InkBotPill(desktop: Theme.isDesktop))
         }
         .buttonStyle(.plain)
-        .hqIconLabel(label)
+        .inkBotIconLabel(label)
         .accessibilityIdentifier(id)
     }
 
     private var addressCard: some View {
         HStack(spacing: dp(12)) {
             Image(systemName: "mappin.and.ellipse")
-                .font(Font.hq(.body))
-                .foregroundStyle(Color.hqTint)
+                .font(Font.inkBot(.body))
+                .foregroundStyle(Color.inkBotTint)
             Text(hotel.address)
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Button {
                 UIPasteboard.general.string = hotel.address
                 Haptics.play(.success)
-                HQToast.copied()   // [toast] the one "Copied"
+                InkBotToast.copied()   // [toast] the one "Copied"
             } label: {
                 Label("Copy Address", systemImage: "doc.on.doc")
-                    .font(Font.hq(.footnote, weight: .semibold))
+                    .font(Font.inkBot(.footnote, weight: .semibold))
             }
-            .hqBorderedButtonStyle()
+            .inkBotBorderedButtonStyle()
             .accessibilityIdentifier("travel.hotel.copyAddress")
         }
         .padding(dp(14))
-        .background(Color(uiColor: HQPalette.sheetCard), in: .rect(cornerRadius: HQShape.radius(16, .card)))
+        .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
     private var amenitiesCard: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             Text("AMENITIES")
-                .font(Font.hq(.caption, weight: .semibold))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.caption, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
             Text(hotel.amenities.joined(separator: " · "))
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(dp(14))
-        .background(Color(uiColor: HQPalette.sheetCard), in: .rect(cornerRadius: HQShape.radius(16, .card)))
+        .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
     private var notesCard: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             if !hotel.why.isEmpty {
-                Text("WHY IT FITS").font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+                Text("WHY IT FITS").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                 ForEach(Array(hotel.why.enumerated()), id: \.offset) { _, line in
                     Label(line, systemImage: "checkmark.circle.fill")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel)
                 }
             }
             if !hotel.caution.isEmpty {
-                Text("THINGS TO NOTE").font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqOrange)
+                Text("THINGS TO NOTE").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotOrange)
                 ForEach(Array(hotel.caution.enumerated()), id: \.offset) { _, line in
                     Label(line, systemImage: "exclamationmark.triangle.fill")
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(dp(14))
-        .background(Color(uiColor: HQPalette.sheetCard), in: .rect(cornerRadius: HQShape.radius(16, .card)))
+        .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
     private var actionsSection: some View {
@@ -429,26 +429,26 @@ private struct HotelDetailView: View {
         return VStack(spacing: dp(10)) {
             if asks.contains(.book) {
                 Label("Booking Requested", systemImage: "checkmark.circle.fill")
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, dp(12))
-                    .background(Color(uiColor: HQPalette.sheetCard), in: .capsule)
+                    .background(Color(uiColor: InkBotPalette.sheetCard), in: .capsule)
                     .accessibilityIdentifier("travel.hotel.booked")
             } else if bookingLocked {
                 VStack(spacing: dp(6)) {
                     Text("Another hotel from this search was already requested")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .multilineTextAlignment(.center)
                     Button {
                         confirmingSwitch = true
                     } label: {
                         Text("Book This Hotel Instead")
-                            .font(Font.hq(.subheadline, weight: .semibold))
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
                             .frame(maxWidth: .infinity)
                     }
-                    .hqBorderedButtonStyle()
+                    .inkBotBorderedButtonStyle()
                     .disabled(submitted)
                     .accessibilityIdentifier("travel.hotel.bookInstead")
                 }
@@ -460,10 +460,10 @@ private struct HotelDetailView: View {
                         ?? hotel.totalPrice.map { " · \(ShoppingCards.price($0, currency: hotel.currency, display: true)) total" }
                         ?? ""
                     Text("Book Hotel\(rate)")
-                        .font(Font.hq(.body, weight: .semibold))
+                        .font(Font.inkBot(.body, weight: .semibold))
                         .frame(maxWidth: .infinity)
                 }
-                .hqProminentButtonStyle()
+                .inkBotProminentButtonStyle()
                 .disabled(submitted)
                 .accessibilityIdentifier("travel.hotel.book")
             }
@@ -471,19 +471,19 @@ private struct HotelDetailView: View {
                 if canWatchRate {
                     if asks.contains(.watchPrice) {
                         Label("Watching Rate", systemImage: "bell.fill")
-                            .font(Font.hq(.footnote, weight: .semibold))
-                            .foregroundStyle(Color.hqLabel2)
+                            .font(Font.inkBot(.footnote, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel2)
                             .frame(maxWidth: .infinity, minHeight: dp(40))
-                            .background(Color(uiColor: HQPalette.sheetCard), in: .capsule)
+                            .background(Color(uiColor: InkBotPalette.sheetCard), in: .capsule)
                     } else {
                         Button {
                             submit(.watchPrice)
                         } label: {
                             Label("Watch Rate", systemImage: "bell")
-                                .font(Font.hq(.subheadline, weight: .medium))
+                                .font(Font.inkBot(.subheadline, weight: .medium))
                                 .frame(maxWidth: .infinity)
                         }
-                        .hqBorderedButtonStyle()
+                        .inkBotBorderedButtonStyle()
                         .disabled(submitted)
                         .accessibilityIdentifier("travel.hotel.watch")
                     }
@@ -492,10 +492,10 @@ private struct HotelDetailView: View {
                     onOpenSite()
                 } label: {
                     Label("Open Site", systemImage: "safari")
-                        .font(Font.hq(.subheadline, weight: .medium))
+                        .font(Font.inkBot(.subheadline, weight: .medium))
                         .frame(maxWidth: .infinity)
                 }
-                .hqBorderedButtonStyle()
+                .inkBotBorderedButtonStyle()
                 .accessibilityIdentifier("travel.hotel.site")
             }
         }
@@ -548,7 +548,7 @@ private struct HotelMapRepresentable: UIViewRepresentable {
         }
         guard let cmd = command, cmd != context.coordinator.lastCommand else { return }
         context.coordinator.lastCommand = cmd
-        let animated = !HQMotion.reduced
+        let animated = !InkBotMotion.reduced
         switch cmd {
         case .zoomIn:
             var region = map.region
@@ -632,7 +632,7 @@ final class HotelPhotoGalleryController: UIViewController, UIScrollViewDelegate,
         let close = PhotoViewerChrome.close(action: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         close.accessibilityLabel = String(localized: "Close")
         close.accessibilityIdentifier = "travel.hotel.gallery.close"
-        navigationItem.hqPlaceClose(close)
+        navigationItem.inkBotPlaceClose(close)
 
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.delegate = self
@@ -723,12 +723,12 @@ final class HotelPhotoGalleryController: UIViewController, UIScrollViewDelegate,
 
     @objc private func doubleTapped(_ tap: UITapGestureRecognizer) {
         if scroll.zoomScale > 1.01 {
-            scroll.setZoomScale(1, animated: !HQMotion.reduced)
+            scroll.setZoomScale(1, animated: !InkBotMotion.reduced)
         } else {
             let point = tap.location(in: imageView)
             let size = CGSize(width: scroll.bounds.width / 2.5, height: scroll.bounds.height / 2.5)
             scroll.zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height),
-                        animated: !HQMotion.reduced)
+                        animated: !InkBotMotion.reduced)
         }
     }
 
@@ -758,7 +758,7 @@ final class HotelPhotoGalleryController: UIViewController, UIScrollViewDelegate,
         guard urls.count > 1 else { return }
         var x: CGFloat = 0
         for (i, url) in urls.enumerated() {
-            let btn = UIButton(type: .custom).hqPad()
+            let btn = UIButton(type: .custom).inkBotPad()
             btn.frame = CGRect(x: x, y: dp(4), width: dp(56), height: dp(56))
             btn.layer.cornerRadius = dp(8)
             btn.layer.cornerCurve = .continuous
@@ -806,7 +806,7 @@ final class HotelPhotoGalleryController: UIViewController, UIScrollViewDelegate,
             btn.alpha = i == index ? 1.0 : 0.6
         }
         if thumbButtons.indices.contains(index), thumbScroll.bounds.width > 0 {
-            thumbScroll.scrollRectToVisible(thumbButtons[index].frame.insetBy(dx: -dp(12), dy: 0), animated: !HQMotion.reduced)
+            thumbScroll.scrollRectToVisible(thumbButtons[index].frame.insetBy(dx: -dp(12), dy: 0), animated: !InkBotMotion.reduced)
         }
     }
 }

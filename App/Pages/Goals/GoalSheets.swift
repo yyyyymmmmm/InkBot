@@ -28,7 +28,7 @@ enum GoalUpdateSheet {
     }
 }
 
-final class GoalUpdateHost: UIHostingController<HQScaledRoot<GoalUpdateView>> {
+final class GoalUpdateHost: UIHostingController<InkBotScaledRoot<GoalUpdateView>> {
     let model: GoalUpdateModel
     private let save: (Double) -> Void
     private var fitted: CGFloat = 120
@@ -36,8 +36,8 @@ final class GoalUpdateHost: UIHostingController<HQScaledRoot<GoalUpdateView>> {
     init(model: GoalUpdateModel, save: @escaping (Double) -> Void) {
         self.model = model
         self.save = save
-        super.init(rootView: HQScaledRoot(GoalUpdateView(model: model)))
-        rootView = HQScaledRoot(GoalUpdateView(model: model, onHeight: { [weak self] in self?.fit($0) },
+        super.init(rootView: InkBotScaledRoot(GoalUpdateView(model: model)))
+        rootView = InkBotScaledRoot(GoalUpdateView(model: model, onHeight: { [weak self] in self?.fit($0) },
                                                commit: { [weak self] in self?.commit() },
                                                close: { [weak self] in self?.dismiss(animated: true) }))
         QuickAddSheet.configure(self, identifier: "goal.update") { [weak self] in self?.fitted ?? 120 }
@@ -79,26 +79,26 @@ struct GoalUpdateView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                 Text("Update")
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 if DeviceWord.isMac {
                     Button(action: close) {
-                        Image(systemName: "xmark").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+                        Image(systemName: "xmark").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                             .frame(width: dp(24), height: dp(24)).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .hqIconLabel(String(localized: "Close"))
+                    .inkBotIconLabel(String(localized: "Close"))
                     .accessibilityIdentifier("sheet.close")
                 }
             }
             .padding(.top, dp(16))
             HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                if model.measure.unit == "$" { Text("$").font(Font.hq(.title2, weight: .semibold)).foregroundStyle(Color.hqLabel2) }
+                if model.measure.unit == "$" { Text("$").font(Font.inkBot(.title2, weight: .semibold)).foregroundStyle(Color.inkBotLabel2) }
                 TextField("Now", text: $model.text)
                     .keyboardType(.decimalPad)
-                    .font(Font.hq(.title2, weight: .semibold))
+                    .font(Font.inkBot(.title2, weight: .semibold))
                     .monospacedDigit()
                     .focused($focused)
                     .submitLabel(.done)
@@ -106,15 +106,15 @@ struct GoalUpdateView: View {
                     .accessibilityLabel("Where It Stands Now")
                     .accessibilityIdentifier("goal.update.field")
                 if !model.measure.unit.isEmpty, model.measure.unit != "$" {
-                    Text(model.measure.unit).font(Font.hq(.body)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                    Text(model.measure.unit).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                 }
                 QuickAddButton(enabled: model.value != nil, saving: false, identifier: "goal.update.save", label: "Update", action: commit)
-                    .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + HQFont.preferred(.title2).capHeight / 2 }
+                    .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + InkBotFont.preferred(.title2).capHeight / 2 }
             }
             .padding(.top, dp(6))
             Text(wasLine)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, dp(4))
                 .padding(.bottom, dp(14))
@@ -175,7 +175,7 @@ final class GoalNumberModel {
 enum GoalNumberSheet {
     static func make(measure: GoalMeasure?, title: String, save: @escaping (GoalMeasure) -> Void) -> UINavigationController {
         let model = GoalNumberModel(measure: measure)
-        let host = UIHostingController(rootView: HQScaledRoot(GoalNumberView(model: model)))
+        let host = UIHostingController(rootView: InkBotScaledRoot(GoalNumberView(model: model)))
         // Full height: it opens with the keys up, and at half height they covered To and Now (step 2's UI test).
         let nav = ChatSheet.wrap(host, title: title, detents: [.large()])
         let item = UIBarButtonItem(title: String(localized: "Done"), primaryAction: UIAction { [weak host] _ in
@@ -207,19 +207,19 @@ struct GoalNumberView: View {
                     field(String(localized: "Now"), text: $model.now, prompt: model.start, field: .now, id: "goal.number.now", numeric: true)
                 }
             } footer: {
-                HQSectionFooter {
+                InkBotSectionFooter {
                     Text("The ring follows this number: how far it has come from where it started. A target under the start counts down (a weight to lose).")
                 }
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .onAppear { focus = model.editing ? .now : .unit }
     }
 
     private func field(_ label: String, text: Binding<String>, prompt: String, field: Field, id: String, numeric: Bool) -> some View {
         HStack(spacing: dp(12)) {
-            Text(label).foregroundStyle(Color.hqLabel)
+            Text(label).foregroundStyle(Color.inkBotLabel)
             TextField(label, text: text, prompt: Text(prompt))
                 .multilineTextAlignment(.trailing)
                 .keyboardType(numeric ? .decimalPad : .default)
@@ -355,13 +355,13 @@ enum GoalEditSheet {
 }
 
 /// [goals step 6] Edit Goal's page: on its close, a new first lead is asked for a plan (`GoalEditModel.closed`).
-final class GoalEditHost: UIHostingController<HQScaledRoot<GoalEditView>> {
+final class GoalEditHost: UIHostingController<InkBotScaledRoot<GoalEditView>> {
     let model: GoalEditModel
     private var didClose = false
 
     init(model: GoalEditModel) {
         self.model = model
-        super.init(rootView: HQScaledRoot(GoalEditView(model: model)))
+        super.init(rootView: InkBotScaledRoot(GoalEditView(model: model)))
     }
 
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -384,7 +384,7 @@ struct GoalEditView: View {
         Form {
             Section {
                 HStack(spacing: dp(10)) {
-                    GoalMark(color: goal?.tint ?? .blue).font(Font.hq(.body)).frame(width: dp(24))
+                    GoalMark(color: goal?.tint ?? .blue).font(Font.inkBot(.body)).frame(width: dp(24))
                     TextField("Goal", text: $model.name)
                         .focused($naming)
                         .submitLabel(.done)
@@ -393,16 +393,16 @@ struct GoalEditView: View {
                         .accessibilityIdentifier("goal.edit.name")
                 }
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
 
             Section {
                 TaskColorSwatches(picked: goal?.tint, identifier: "goal.edit.color", clears: false) { choice in
                     if let choice { model.setColor(choice) }
                 }
-            } header: { HQSectionLabel { Text("Colour") } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel { Text("Colour") } } footer: { InkBotSectionFooter {
                 Text("The ring, the bar and the goal’s mark take this colour.")
             } }
-            .hqSheetRows()
+            .inkBotSheetRows()
 
             if let goal, model.store.goalBotsSupported, !model.bots.isEmpty {
                 GoalTeamRows(model: model, goal: goal)
@@ -413,25 +413,25 @@ struct GoalEditView: View {
                     Button { model.togglePause() } label: {
                         Label(goal.state == .paused ? "Resume Goal" : "Pause Goal",
                               systemImage: goal.state == .paused ? "play.circle" : "pause.circle")
-                            .foregroundStyle(Color.hqTintText)
+                            .foregroundStyle(Color.inkBotTintText)
                     }
                     .accessibilityIdentifier("goal.edit.pause")
-                } footer: { HQSectionFooter {
+                } footer: { InkBotSectionFooter {
                     Text(goal.state == .paused ? "It goes back under your active goals."
                                                : String(localized: "A paused goal waits under Someday, and its tasks stay out of Today’s next tasks."))
                 } }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
 
             Section {
                 Button(role: .destructive) { PagesHaptics.selection(); model.onDelete?() } label: {
-                    Label("Delete Goal…", systemImage: "trash").foregroundStyle(Color.hqRed)
+                    Label("Delete Goal…", systemImage: "trash").foregroundStyle(Color.inkBotRed)
                 }
                 .accessibilityIdentifier("goal.edit.delete")
             }
-            .hqSheetRows()
+            .inkBotSheetRows()
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .onDisappear { model.commitName() }
     }
 }
@@ -448,14 +448,14 @@ struct GoalTeamRows: View {
             let who = GoalBots.whoLine(goal, botName: model.botName) ?? GoalBots.justMe
             Button { model.openTeam() } label: {
                 HStack(spacing: dp(8)) {
-                    Text("Bots").foregroundStyle(Color.hqLabel)
+                    Text("Bots").foregroundStyle(Color.inkBotLabel)
                     Spacer(minLength: 8)
                     ForEach(goal.team.prefix(3), id: \.self) { face in
                         HeadImage(raw: model.bots.first { $0.id == face }?.head, profile: face, size: dp(20)).frame(width: dp(20), height: dp(20)).accessibilityHidden(true)
                     }
                     Text(goal.team.isEmpty ? String(localized: "Add Bots") : who)
-                        .foregroundStyle(goal.team.isEmpty ? Color.hqTintText : Color.hqLabel2).lineLimit(1)
-                    Image(systemName: "chevron.right").font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
+                        .foregroundStyle(goal.team.isEmpty ? Color.inkBotTintText : Color.inkBotLabel2).lineLimit(1)
+                    Image(systemName: "chevron.right").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }
@@ -479,10 +479,10 @@ struct GoalTeamRows: View {
                 .accessibilityLabel("Check-in, \(GoalBots.reviewWords(goal.review))")
                 .accessibilityIdentifier("goal.edit.review")
             }
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             Text("The lead plans, checks in and keeps the goal’s page. Helpers take tasks.")
         } }
-        .hqSheetRows()
+        .inkBotSheetRows()
 
         Section {
             Menu {
@@ -511,21 +511,21 @@ struct GoalTeamRows: View {
                 Text("Tell My Other Bots")
             }
             .accessibilityIdentifier("goal.edit.known")
-        } footer: { HQSectionFooter {
+        } footer: { InkBotSectionFooter {
             Text("Other bots know this goal’s name and why, so they can point things to it.")
         } }
-        .hqSheetRows()
+        .inkBotSheetRows()
     }
 
     private func row(_ label: String, value: String, face: String?) -> some View {
         HStack(spacing: dp(8)) {
-            Text(label).foregroundStyle(Color.hqLabel)
+            Text(label).foregroundStyle(Color.inkBotLabel)
             Spacer(minLength: 8)
             if let face {
                 HeadImage(raw: model.bots.first { $0.id == face }?.head, profile: face, size: dp(20)).frame(width: dp(20), height: dp(20)).accessibilityHidden(true)
             }
-            Text(value).foregroundStyle(Color.hqLabel2).lineLimit(1)
-            Image(systemName: "chevron.right").font(Font.hq(.caption, weight: .semibold)).foregroundStyle(Color.hqLabel3).accessibilityHidden(true)
+            Text(value).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
+            Image(systemName: "chevron.right").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
         }
         .contentShape(Rectangle())
     }

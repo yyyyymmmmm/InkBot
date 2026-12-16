@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Automated session wakes")
 @MainActor
@@ -115,10 +115,10 @@ struct ScheduledWakeTests {
         #expect(msg.job == "Forum release check")
         #expect(page.meta[msg.id]?.asyncResult == "Re-read live candidates and post once.")
 
-        // Cache round-trip preserves HQT7 magic and the scheduled wake clock marker.
+        // Cache round-trip preserves InkBotT7 magic and the scheduled wake clock marker.
         let entry = TranscriptEntry(messages: page.messages, meta: page.meta, savedAt: Date(timeIntervalSince1970: 1_790_000_000))
         let encoded = entry.encoded()
-        #expect(Array(encoded.prefix(4)) == Array("HQT7".utf8))
+        #expect(Array(encoded.prefix(4)) == Array("InkBotT7".utf8))
         let decoded = try TranscriptEntry.decode(encoded)
         let restored = try #require(decoded.messages.first)
         #expect(restored.role == .system)

@@ -1,6 +1,6 @@
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [passwords-page] More › Passwords: a section per kind, Logins first, each by name; one line a row.
 @MainActor @Suite struct PasswordsPageTests {

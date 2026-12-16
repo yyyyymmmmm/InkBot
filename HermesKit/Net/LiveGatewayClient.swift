@@ -115,8 +115,7 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     private func send(_ method: String, _ path: String, query: [URLQueryItem], body: Data?, contentType: String,
                       timeout: TimeInterval) async throws -> Data {
         if closed.value { throw GatewayFailure.connectionChanged }
-        let resolved = try await auth.pluginPath(path, timeout: timeout)
-        let url = try GatewayAddress.endpoint(base: account.baseURL, path: resolved, query: query)
+        let url = try GatewayAddress.endpoint(base: account.baseURL, path: path, query: query)
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
         request.httpBody = body
@@ -271,7 +270,7 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
         return try sshRoute.tunnels.authorizeRequest(request, forSavedPort: sshRoute.savedLocalPort)
     }
 
-    // [browser] A gateway plugin's websocket (hermes-hq-browser's activity list and watch stream): a fresh single-use
+    // [browser] A gateway plugin's websocket (inkbot-browser's activity list and watch stream): a fresh single-use
     // ticket per socket, as the web app's native shell minted one for every sibling socket. Not the /api/ws lane.
     func pluginSocket(path: String, query: [URLQueryItem]) async throws -> URLSessionWebSocketTask {
         if closed.value { throw GatewayFailure.connectionChanged }
@@ -319,15 +318,14 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
         return ScreenSocket(task)
     }
 
-    // [terminal] The Terminal page's shell socket (hermes-hq-push 0.9.25's /terminal): a fresh single-use ticket per
+    // [terminal] The Terminal page's shell socket (inkbot-bridge 0.1.0's /terminal): a fresh single-use ticket per
     // socket, as for a plugin socket. `TerminalWire.socketURL` builds only that one address.
     func terminalSocket(query: [URLQueryItem]) async throws -> any TerminalSocketing {
         if closed.value { throw GatewayFailure.connectionChanged }
         guard GatewayAddress.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
-        let terminalPath = try await auth.pluginPath(TerminalWire.path)
         let ticket = try await auth.mintTicket(timeout: .seconds(10))
         if closed.value { throw GatewayFailure.connectionChanged }
-        guard let url = TerminalWire.socketURL(base: account.baseURL, query: query, ticket: ticket, path: terminalPath) else {
+        guard let url = TerminalWire.socketURL(base: account.baseURL, query: query, ticket: ticket, path: TerminalWire.path) else {
             throw GatewayFailure.invalidURL
         }
         let task = try transport.webSocketTask(with: try socketRequest(url))
@@ -445,8 +443,7 @@ extension LiveGatewayClient: GatewayFileTransfers {
     func upload(_ path: String, query: [URLQueryItem], contentType: String, bodyFile: URL, timeout: TimeInterval,
                 priority: Float, progress: (@Sendable (Int64, Int64) -> Void)?) async throws -> Data {
         if closed.value { throw GatewayFailure.connectionChanged }
-        let resolved = try await auth.pluginPath(path)
-        return try await GatewayTransfer.upload(auth: auth, transport: transport, base: account.baseURL, path: resolved, query: query,
+        return try await GatewayTransfer.upload(auth: auth, transport: transport, base: account.baseURL, path: path, query: query,
                                                 contentType: contentType, bodyFile: bodyFile, timeout: timeout, priority: priority,
                                                 progress: progress)
     }
@@ -454,8 +451,7 @@ extension LiveGatewayClient: GatewayFileTransfers {
     func download(_ path: String, query: [URLQueryItem], to file: URL, ceiling: Int64, priority: Float,
                   progress: (@Sendable (Int64, Int64) -> Void)?) async throws -> HTTPURLResponse {
         if closed.value { throw GatewayFailure.connectionChanged }
-        let resolved = try await auth.pluginPath(path)
-        return try await GatewayTransfer.download(auth: auth, transport: transport, base: account.baseURL, path: resolved, query: query,
+        return try await GatewayTransfer.download(auth: auth, transport: transport, base: account.baseURL, path: path, query: query,
                                                   to: file, ceiling: ceiling, priority: priority, progress: progress)
     }
 }
@@ -485,7 +481,7 @@ extension LiveGatewayClient: GatewayFileTransfers {
     }
 
     /// Begins (or keeps) the task; false when the system grants no background time.
-    func begin(name: String = "Hermes HQ socket grace", expired: @escaping @Sendable () -> Void) -> Bool {
+    func begin(name: String = "InkBot socket grace", expired: @escaping @Sendable () -> Void) -> Bool {
         end()
         guard !Self.quitting else { return false }
         Self.live.add(self)
@@ -506,7 +502,7 @@ extension LiveGatewayClient: GatewayFileTransfers {
 /// NWPathMonitor, coalesced: a change is reported once the path stayed put for 2 s (spec 01 §13.7).
 nonisolated final class PathWatcher: @unchecked Sendable { // State lives on `queue`.
     private let monitor = NWPathMonitor()
-    private let queue = DispatchQueue(label: "ai.hermes.hqnative.path")
+    private let queue = DispatchQueue(label: "com.inkbot.app.path")
     private let report: @Sendable (PathChange) -> Void
     private var settled: String?
     private var latest: String?

@@ -129,10 +129,10 @@ final class PagesTabs {
         return store
     }
 
-    /// `-HQPagesReadOnly YES` (DEBUG): every page write refused (the read-only gateway switch, P-JOB-11).
+    /// `-InkBotPagesReadOnly YES` (DEBUG): every page write refused (the read-only gateway switch, P-JOB-11).
     private static var debugReadOnly: Bool {
         #if DEBUG
-        return UserDefaults.standard.bool(forKey: "HQPagesReadOnly")
+        return UserDefaults.standard.bool(forKey: "InkBotPagesReadOnly")
         #else
         return false
         #endif
@@ -187,8 +187,8 @@ final class PagesTabs {
 
     init(services: any AppServices, makeChat: @escaping (any ChatSessionModel) -> UIViewController, host: UITabBarController) {
         #if DEBUG
-        // Launch timing (`-HQLaunchTime`, P-NAV-6): what building the page tabs costs inside MainTabController.init.
-        let started = ProcessInfo.processInfo.arguments.contains("-HQLaunchTime") ? Date() : nil
+        // Launch timing (`-InkBotLaunchTime`, P-NAV-6): what building the page tabs costs inside MainTabController.init.
+        let started = ProcessInfo.processInfo.arguments.contains("-InkBotLaunchTime") ? Date() : nil
         defer {
             if let started { print(String(format: "[Launch] pagesTabs.init %.1f ms", Date().timeIntervalSince(started) * 1000)) }
         }
@@ -214,9 +214,9 @@ final class PagesTabs {
         self.scope = scope
         defer { BotArtifactsHook.attach(self) }   // [pins] Bot Info › Artifacts
         #if DEBUG
-        // [kanban-tab-one] `-HQDebugForgetKanbanTip YES`: UI tests see the Kanban tip again, as a person who never chose
+        // [kanban-tab-one] `-InkBotDebugForgetKanbanTip YES`: UI tests see the Kanban tip again, as a person who never chose
         // Kanban Tab (no override) and never saw it would.
-        if UserDefaults.standard.bool(forKey: "HQDebugForgetKanbanTip") {
+        if UserDefaults.standard.bool(forKey: "InkBotDebugForgetKanbanTip") {
             for key in [Self.overrideKey(account), Self.kanbanTabTipKey(account)] { UserDefaults.standard.removeObject(forKey: key) }
         }
         #endif
@@ -290,9 +290,9 @@ final class PagesTabs {
         var count = jobsStore.workingCount
         var attention = jobsStore.attentionCount(clear: JobsBadgePref.clear, now: now)
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugJobsRunning") { count = max(count, 1) }   // screenshots of the spinner
-        // `-HQDebugJobsAttention <n>`: screenshots of the badge.
-        if UserDefaults.standard.object(forKey: "HQDebugJobsAttention") != nil { attention = UserDefaults.standard.integer(forKey: "HQDebugJobsAttention") }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugJobsRunning") { count = max(count, 1) }   // screenshots of the spinner
+        // `-InkBotDebugJobsAttention <n>`: screenshots of the badge.
+        if UserDefaults.standard.object(forKey: "InkBotDebugJobsAttention") != nil { attention = UserDefaults.standard.integer(forKey: "InkBotDebugJobsAttention") }
         #endif
         item.accessibilityValue = [count > 0 ? "\(count) running" : nil,
                                    attention > 0 ? "\(attention) \(attention == 1 ? "needs" : "need") attention" : nil]
@@ -358,7 +358,7 @@ final class PagesTabs {
 
     /// Bots' and Sessions' stacks among `controllers`, which the host keeps when these tabs are built again.
     private static func listTabs(_ controllers: [UIViewController]) -> [UIViewController] {
-        controllers.filter { $0.tabBarItem.tag == HQTab.bots.rawValue || $0.tabBarItem.tag == HQTab.sessions.rawValue }
+        controllers.filter { $0.tabBarItem.tag == InkBotTab.bots.rawValue || $0.tabBarItem.tag == InkBotTab.sessions.rawValue }
     }
 
     /// Shows the tab tagged `tag` again after the bar was set, if it is still there.
@@ -817,7 +817,7 @@ final class PagesTabs {
                 self.jobsStore?.appDidEnterBackground()
                 self.madeKanban?.appDidEnterBackground()
                 self.madeArtifacts?.index.save()
-                let task = BackgroundTime.begin("Hermes HQ pages cache")   // [diagnostics] §14: always ends
+                let task = BackgroundTime.begin("InkBot pages cache")   // [diagnostics] §14: always ends
                 DispatchQueue.global(qos: .utility).async {
                     PagesCache.flush()
                     DispatchQueue.main.async { task.end() }

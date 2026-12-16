@@ -3,7 +3,7 @@
 // drawn at once by that page's cards and by the tabs' lists, with no relaunch.
 // Run against any stand-in gateway:
 //   TEST_RUNNER_HQN_UI_CREDENTIALS=<creds.json> TEST_RUNNER_HQN_SHOTS_DIR=<dir> xcodebuild … test
-//     -only-testing:HermesHQNativeUITests/SoftCardStyleTests
+//     -only-testing:InkBotUITests/SoftCardStyleTests
 // TEST_RUNNER_HQN_SOFT_MODE (dark|light), _PIC (a picture id), _SKIN.
 
 import XCTest
@@ -22,11 +22,11 @@ final class SoftCardStyleTests: XCTestCase {
         app.launchEnvironment["HQN_SIGNIN_URL"] = account.url
         app.launchEnvironment["HQN_SIGNIN_USERNAME"] = account.username
         app.launchEnvironment["HQN_SIGNIN_PASSWORD"] = account.password
-        app.launchArguments = ["-HQDebugNoSwipePeek", "YES", "-HQDebugTalkIntroSeen", "YES", "-HQDebugResetTheme", "YES",
-                               "-HQDebugSkin", environment["HQN_SOFT_SKIN"] ?? "nous", "-HQDebugDesktopLook", "NO",
-                               "-HQDebugAppearance", mode, "-hqn.appearance", mode,
-                               "-HQDebugAppBackground", environment["HQN_SOFT_PIC"] ?? "doodleTravel",
-                               "-HQDebugAppBackgroundCards", "YES", "-HQDebugAppBackgroundCardStyle", "tinted"]
+        app.launchArguments = ["-InkBotDebugNoSwipePeek", "YES", "-InkBotDebugTalkIntroSeen", "YES", "-InkBotDebugResetTheme", "YES",
+                               "-InkBotDebugSkin", environment["HQN_SOFT_SKIN"] ?? "nous", "-InkBotDebugDesktopLook", "NO",
+                               "-InkBotDebugAppearance", mode, "-hqn.appearance", mode,
+                               "-InkBotDebugAppBackground", environment["HQN_SOFT_PIC"] ?? "doodleTravel",
+                               "-InkBotDebugAppBackgroundCards", "YES", "-InkBotDebugAppBackgroundCardStyle", "tinted"]
         app.launch()
         self.app = app
     }
@@ -69,7 +69,7 @@ final class SoftCardStyleTests: XCTestCase {
             if settingsRow.waitForExistence(timeout: 2), settingsRow.isHittable { break }
         }
         settingsRow.tap()
-        app.hqOpenAppearance()   // [appearance-groups]
+        app.inkBotOpenAppearance()   // [appearance-groups]
         let backgroundsRow = app.buttons["settings.backgrounds-row"]
         scrollTo(backgroundsRow)
         XCTAssertTrue(backgroundsRow.waitForExistence(timeout: 10), "Backgrounds in Settings")

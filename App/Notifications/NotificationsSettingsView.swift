@@ -132,13 +132,13 @@ final class NotificationsSettingsModel {
 
 }
 
-final class NotificationsSettingsController: UIHostingController<HQScaledRoot<NotificationsSettingsView>> {
+final class NotificationsSettingsController: UIHostingController<InkBotScaledRoot<NotificationsSettingsView>> {
     let model: NotificationsSettingsModel
 
     init(app: AppModel?, reveal: String? = nil) {
         let model = NotificationsSettingsModel(app: app)
         self.model = model
-        super.init(rootView: HQScaledRoot(NotificationsSettingsView(model: model, reveal: reveal)))
+        super.init(rootView: InkBotScaledRoot(NotificationsSettingsView(model: model, reveal: reveal)))
         title = String(localized: "Notifications & Sounds")
         navigationItem.largeTitleDisplayMode = .never
     }
@@ -193,7 +193,7 @@ struct NotificationsSettingsView: View {
                 if model.systemAlertsEnabled {
                     delivery
                 }
-            }.hqMacSettingsRowInsets() }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsList()
             .accessibilityIdentifier("notifications.list")
             .task(id: reveal) {
@@ -201,7 +201,7 @@ struct NotificationsSettingsView: View {
                 if row == SoundsHapticsRows.sound && !CompletionCue.isOn { row = SoundsHapticsRows.completionSound }
                 try? await Task.sleep(for: .milliseconds(350))
                 guard !Task.isCancelled else { return }
-                HQMotion.withAnimation { proxy.scrollTo(row, anchor: .center) }
+                InkBotMotion.withAnimation { proxy.scrollTo(row, anchor: .center) }
                 revealed = row
                 try? await Task.sleep(for: .seconds(1.4))
                 revealed = nil
@@ -232,7 +232,7 @@ struct NotificationsSettingsView: View {
             }
         } footer: {
             if model.systemAlertsEnabled && !model.prefs.previews {
-                HQSectionFooter { Text("Off, alerts only say who needs you.") }
+                InkBotSectionFooter { Text("Off, alerts only say who needs you.") }
             }
         }
     }
@@ -252,10 +252,10 @@ struct NotificationsSettingsView: View {
                     .accessibilityIdentifier("notifications.outside")
             }
         } header: {
-            HQSectionTitle(String(localized: "Notification Types"))
+            InkBotSectionTitle(String(localized: "Notification Types"))
         } footer: {
             if model.outsideShown {
-                HQSectionFooter { Text("Replies and approvals in Telegram, Discord and other apps.") }
+                InkBotSectionFooter { Text("Replies and approvals in Telegram, Discord and other apps.") }
             }
         }
     }
@@ -272,7 +272,7 @@ struct NotificationsSettingsView: View {
                 }
                 SoundsHapticsRowsContent(revealed: revealed, showsIcons: false)
             } header: {
-                HQSectionTitle(String(localized: "In the App"))
+                InkBotSectionTitle(String(localized: "In the App"))
             }
         }
     }
@@ -288,7 +288,7 @@ struct NotificationsSettingsView: View {
                 }
             } footer: {
                 if model.liveActivities {
-                    HQSectionFooter {
+                    InkBotSectionFooter {
                         Text(LiveActivityWords.footer(island: UIDevice.current.userInterfaceIdiom == .phone,
                                                       grouped: model.groupLiveActivities))
                     }
@@ -301,7 +301,7 @@ struct NotificationsSettingsView: View {
         Section {
             if model.status != .notDetermined {
                 StackingValueRow(label: String(localized: "While the App Is Closed"), value: model.pushTitle, valueID: "notifications.push")
-                    .hqRowPadding(4)
+                    .inkBotRowPadding(4)
                 if model.canPush, let unopened = SettingsWords.unopenedAlerts(model.unopened) {
                     Text(unopened).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("notifications.unopened")
@@ -311,7 +311,7 @@ struct NotificationsSettingsView: View {
                 .disabled(model.sendingTest || model.testBlocker != nil)
                 .accessibilityIdentifier("notifications.test")
         } footer: {
-            HQSectionFooter {
+            InkBotSectionFooter {
                 VStack(alignment: .leading, spacing: dp(6)) {
                     if let note = model.testBlocker ?? model.testNote {
                         Text(note).accessibilityIdentifier("notifications.test-note")
@@ -348,6 +348,6 @@ private struct StackingValueRow: View {
     }
 
     private var valueText: some View {
-        Text(value).foregroundStyle(Color.hqLabel2).accessibilityIdentifier(valueID ?? "")
+        Text(value).foregroundStyle(Color.inkBotLabel2).accessibilityIdentifier(valueID ?? "")
     }
 }

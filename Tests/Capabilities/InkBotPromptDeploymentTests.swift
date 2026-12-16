@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct InkBotPromptDeploymentTests {
     private func snapshot(_ id: String, legacy: Bool = false) throws -> InkBotPromptSnapshot {

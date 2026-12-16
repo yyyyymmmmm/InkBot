@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 // Against the stand-in gateways (docs/spec/05-fixtures-release.md A5, A6), started with the commands in that spec:
 //   performance fixture on 127.0.0.1:9711, credentials in build/fixtures/perf.json

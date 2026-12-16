@@ -4,9 +4,9 @@
 # installing and upgrade testing are separate gates that stay open.
 #
 # Run on Windows from the repo root, after a publish, e.g. after CI's "Build the app" step or scripts/build.ps1:
-#   dotnet publish windows/src/HermesHQ.Windows -c Release -r win-x64 -p:Platform=x64 -p:HermesShipRelease=true -o windows/build/app
+#   dotnet publish windows/src/InkBot.Windows -c Release -r win-x64 -p:Platform=x64 -p:HermesShipRelease=true -o windows/build/app
 #   pwsh windows/scripts/pack-msix.ps1 -Publish windows/build/app -Arch x64
-# Writes windows/build/msix/HermesHQ-<arch>-unsigned.msix and windows/build/msix/work-<arch>/ (manifest, mapping, unpacked).
+# Writes windows/build/msix/InkBot-<arch>-unsigned.msix and windows/build/msix/work-<arch>/ (manifest, mapping, unpacked).
 # MakeAppx comes from the Microsoft.Windows.SDK.BuildTools package the app already restores, else Windows Kits;
 # -MakeAppx overrides. Exits non-zero on any failed check or tool failure.
 param(
@@ -19,8 +19,8 @@ $windows = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Publish = (Resolve-Path $Publish).Path
 
 if (-not $MakeAppx) {
-    # The SDK build tools version HermesHQ.Windows.csproj references (no new package).
-    [xml] $proj = Get-Content (Join-Path $windows 'src/HermesHQ.Windows/HermesHQ.Windows.csproj')
+    # The SDK build tools version InkBot.Windows.csproj references (no new package).
+    [xml] $proj = Get-Content (Join-Path $windows 'src/InkBot.Windows/InkBot.Windows.csproj')
     $ver = ($proj.Project.ItemGroup.PackageReference | Where-Object { $_.Include -eq 'Microsoft.Windows.SDK.BuildTools' }).Version
     $nuget = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $HOME '.nuget/packages' }
     $hostArch = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') { 'arm64' } else { 'x64' }
@@ -30,20 +30,20 @@ if (-not $MakeAppx) {
         $candidates = @(Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter makeappx.exe -ErrorAction SilentlyContinue |
             Where-Object { $_.Directory.Name -eq $hostArch } | Sort-Object FullName -Descending)
     }
-    if (-not $candidates) { throw "makeappx.exe not found (restore windows/src/HermesHQ.Windows first, or pass -MakeAppx)" }
+    if (-not $candidates) { throw "makeappx.exe not found (restore windows/src/InkBot.Windows first, or pass -MakeAppx)" }
     $MakeAppx = $candidates[0].FullName
 }
 Write-Host "MakeAppx: $MakeAppx"
 
 $out = Join-Path $windows 'build/msix'
 New-Item -ItemType Directory -Force $out | Out-Null
-$msix = Join-Path $out "HermesHQ-$Arch-unsigned.msix"
+$msix = Join-Path $out "InkBot-$Arch-unsigned.msix"
 $work = Join-Path $out "work-$Arch"
 
 Push-Location $windows
 try {
     dotnet run --project tools/msix-pack -c Release -- pack --publish $Publish --arch $Arch --out $msix --work $work --makeappx $MakeAppx `
-        --project (Join-Path $windows 'src/HermesHQ.Windows/HermesHQ.Windows.csproj')
+        --project (Join-Path $windows 'src/InkBot.Windows/InkBot.Windows.csproj')
     if ($LASTEXITCODE) { throw "msix-pack failed (exit $LASTEXITCODE)" }
 } finally { Pop-Location }
 

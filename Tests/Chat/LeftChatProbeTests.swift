@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct LeftChatProbeTests {
     private func reply(_ text: String, at: Date?, row: Int? = nil) -> ChatMessage {

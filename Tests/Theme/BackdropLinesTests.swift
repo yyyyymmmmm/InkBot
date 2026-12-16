@@ -6,7 +6,7 @@ import CoreGraphics
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct BackdropLinesTests {
     private func pair() -> (app: Backdrop, chats: Backdrop, suite: UserDefaults) {
@@ -59,7 +59,7 @@ import UIKit
     @Test func theBreadcrumbSaysTheBotThenTheChat() {
         var crumb = ChatCrumb(bot: "otto", chat: ChatCrumb.mainName, isMain: true)
         #expect(crumb.helpersWords == nil && crumb.spoken == ["otto", "Main"])
-        let font = HQFont.system(ofSize: 13, weight: .regular)
+        let font = InkBotFont.system(ofSize: 13, weight: .regular)
         let traits = UITraitCollection(userInterfaceStyle: .dark)
         let main = crumb.lead(font: font, traits: traits)
         #expect(main.string.hasPrefix("otto") && main.string.contains("/"))

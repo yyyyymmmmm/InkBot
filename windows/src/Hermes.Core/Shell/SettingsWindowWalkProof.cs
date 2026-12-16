@@ -1,6 +1,6 @@
 namespace Hermes.Core.Shell;
 
-/// [WIN-48] What the settings-window walk (HermesHQ.Windows Services/ProofWalks.SettingsWindow.cs) checks on the settings
+/// [WIN-48] What the settings-window walk (InkBot.Windows Services/ProofWalks.SettingsWindow.cs) checks on the settings
 /// stand-in: one window titled Settings, the main window as it was, and the category on show and marked. Null when so,
 /// else what is wrong. Kept apart from WalkProof.cs so lanes don't collide.
 public static class SettingsWindowWalkProof

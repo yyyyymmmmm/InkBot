@@ -118,7 +118,7 @@ nonisolated enum ImageMarkupRenderer {
 
         // Numbered pin callout badges
         let badgeDiameter = fixedBadge ?? Self.badgeDiameter(forMinSide: minSide)
-        let font = HQFont.face(ofSize: max(13, badgeDiameter * 0.54), weight: .bold)
+        let font = InkBotFont.face(ofSize: max(13, badgeDiameter * 0.54), weight: .bold)
         for pin in state.pins {
             let pt = pin.point.cgPoint(in: size)
             let center = CGPoint(x: bounds.minX + pt.x, y: bounds.minY + pt.y)
@@ -376,7 +376,7 @@ final class ImageMarkupController: UIViewController, UITextFieldDelegate {
     private let colorsStack = UIStackView()
     private let noteField = UITextField()
     private let pinsBadge = UILabel()
-    private let submitButton = UIButton(type: .system).hqPad()
+    private let submitButton = UIButton(type: .system).inkBotPad()
 
     private var toolButtons: [ImageMarkupTool: UIButton] = [:]
     private var colorButtons: [ImageMarkupColor: UIButton] = [:]
@@ -495,7 +495,7 @@ final class ImageMarkupController: UIViewController, UITextFieldDelegate {
         toolsStack.distribution = .fillEqually
         toolsStack.spacing = dp(6)
         for tool in ImageMarkupTool.allCases {
-            let btn = UIButton(type: .system).hqPad()
+            let btn = UIButton(type: .system).inkBotPad()
             var cfg = UIButton.Configuration.plain()
             cfg.image = UIImage(systemName: tool.symbol)
             cfg.cornerStyle = .capsule
@@ -523,7 +523,7 @@ final class ImageMarkupController: UIViewController, UITextFieldDelegate {
         colorsStack.alignment = .center
         colorsStack.spacing = dp(14)
         for color in ImageMarkupColor.allCases {
-            let btn = UIButton(type: .custom).hqPad()
+            let btn = UIButton(type: .custom).inkBotPad()
             btn.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
                 btn.widthAnchor.constraint(equalToConstant: dp(28)),
@@ -556,7 +556,7 @@ final class ImageMarkupController: UIViewController, UITextFieldDelegate {
         noteRow.spacing = dp(8)
 
         noteField.placeholder = String(localized: "Add edit note (optional)…")
-        noteField.font = HQFont.preferred(.subheadline)
+        noteField.font = InkBotFont.preferred(.subheadline)
         noteField.adjustsFontForContentSizeCategory = true
         noteField.textColor = .white
         noteField.attributedPlaceholder = NSAttributedString(
@@ -577,7 +577,7 @@ final class ImageMarkupController: UIViewController, UITextFieldDelegate {
         noteField.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(38)).isActive = true
         noteRow.addArrangedSubview(noteField)
 
-        pinsBadge.font = HQFont.style(.caption1, weight: .semibold)
+        pinsBadge.font = InkBotFont.style(.caption1, weight: .semibold)
         pinsBadge.textColor = UIColor.white.withAlphaComponent(0.8)
         pinsBadge.isHidden = true
         pinsBadge.accessibilityIdentifier = "markup.pinsBadge"
@@ -590,12 +590,12 @@ final class ImageMarkupController: UIViewController, UITextFieldDelegate {
         var subCfg = UIButton.Configuration.filled()
         subCfg.title = submitTitle
         subCfg.cornerStyle = .capsule
-        subCfg.baseBackgroundColor = HQPalette.tint
+        subCfg.baseBackgroundColor = InkBotPalette.tint
         subCfg.baseForegroundColor = .white
         subCfg.contentInsets = NSDirectionalEdgeInsets(top: dp(8), leading: dp(14), bottom: dp(8), trailing: dp(14))
         subCfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
             var out = a
-            out.font = HQFont.style(.subheadline, weight: .semibold)
+            out.font = InkBotFont.style(.subheadline, weight: .semibold)
             return out
         }
         submitButton.configuration = subCfg
@@ -624,7 +624,7 @@ final class ImageMarkupController: UIViewController, UITextFieldDelegate {
         for (t, btn) in toolButtons {
             let active = (t == canvas.tool)
             var cfg = btn.configuration
-            cfg?.background.backgroundColor = active ? HQPalette.tint : UIColor.white.withAlphaComponent(0.08)
+            cfg?.background.backgroundColor = active ? InkBotPalette.tint : UIColor.white.withAlphaComponent(0.08)
             cfg?.baseForegroundColor = active ? .white : UIColor.white.withAlphaComponent(0.8)
             btn.configuration = cfg
             btn.isSelected = active

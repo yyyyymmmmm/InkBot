@@ -43,9 +43,9 @@ nonisolated enum PhoneChatCardLayout {
     static let icon: CGFloat = MacIdiom.pt(38)
     static let gap: CGFloat = MacIdiom.pt(12)
 
-    static func titleFont(_ style: ChatStyle) -> UIFont { HQFont.style(.body, weight: .semibold, category: style.category) }
+    static func titleFont(_ style: ChatStyle) -> UIFont { InkBotFont.style(.body, weight: .semibold, category: style.category) }
     static func detailFont(_ style: ChatStyle) -> UIFont {
-        HQFont.scaled(14, like: .subheadline, category: style.category)
+        InkBotFont.scaled(14, like: .subheadline, category: style.category)
     }
     static func reviewWidth(_ style: ChatStyle) -> CGFloat {
         ceil((String(localized: "Review") as NSString).size(withAttributes: [.font: titleFont(style)]).width) + dp(24)
@@ -90,7 +90,7 @@ final class PhoneChatCardControl: UIButton {
 
     init() {
         super.init(frame: .zero)
-        hqPad()   // [mac-idiom] the app draws this button itself
+        inkBotPad()   // [mac-idiom] the app draws this button itself
         for view in [icon, headlineLabel, detailLabel, review, chevron] {
             view.isAccessibilityElement = false
             view.isUserInteractionEnabled = false
@@ -118,11 +118,11 @@ final class PhoneChatCardControl: UIButton {
 
     private func styleCard() {
         backgroundColor = ChatPalette.promptCard
-        layer.cornerRadius = HQShape.radius(18, .card)
+        layer.cornerRadius = InkBotShape.radius(18, .card)
         layer.cornerCurve = .continuous
         let edge = ChatPalette.promptEdge.resolvedColor(with: traitCollection)
         layer.borderColor = edge.cgColor
-        layer.borderWidth = edge.cgColor.alpha > 0 ? max(HQShape.pixel(traitCollection.displayScale), 1) : 0
+        layer.borderWidth = edge.cgColor.alpha > 0 ? max(InkBotShape.pixel(traitCollection.displayScale), 1) : 0
     }
 
     override var isHighlighted: Bool { didSet { alpha = PointerEffects.dim(isHighlighted, to: 0.72) } }
@@ -148,7 +148,7 @@ final class PhoneChatCardControl: UIButton {
         review.font = PhoneChatCardLayout.titleFont(style)
         review.textColor = PhoneCardColors.onAccent
         review.backgroundColor = ChatPalette.tintFill
-        review.layer.cornerRadius = HQShape.radius(16, .card)
+        review.layer.cornerRadius = InkBotShape.radius(16, .card)
         review.clipsToBounds = true
         accessibilityLabel = card.spoken
         accessibilityHint = card.isProposal ? nil : String(localized: "Opens the call")
@@ -223,12 +223,12 @@ final class PhoneResultCell: ChatBaseCell, UIContextMenuInteractionDelegate {
             let summary = UIAction(title: String(localized: "Copy Summary"), image: UIImage(systemName: "doc.on.doc")) { _ in
                 UIPasteboard.general.string = result.summary.flatMap { $0.isEmpty ? nil : $0 } ?? result.display
                 Haptics.play(.success)
-                HQToast.copied(over: self)   // [toast] the one "Copied"
+                InkBotToast.copied(over: self)   // [toast] the one "Copied"
             }
             let number = UIAction(title: String(localized: "Copy Number"), image: UIImage(systemName: "number")) { _ in
                 UIPasteboard.general.string = result.number   // the full number, ready to dial
                 Haptics.play(.success)
-                HQToast.copied(over: self)
+                InkBotToast.copied(over: self)
             }
             return UIMenu(children: [open, summary, number])
         }
@@ -245,12 +245,12 @@ enum PhoneCardColors {
         traits.userInterfaceStyle == .dark ? ChatPalette.orange.resolvedColor(with: traits)
             : UIColor(red: 1, green: 0.584, blue: 0, alpha: 1)
     }
-    static let onAccent = ink(on: HQPalette.tintFill)
-    static let onRed = ink(on: HQPalette.red)
+    static let onAccent = ink(on: InkBotPalette.tintFill)
+    static let onRed = ink(on: InkBotPalette.red)
 
     /// Preserve the skin's ink when it reads against the fill. Bright fills may need darker ink.
     static func ink(on fill: UIColor, minimum: Double = 4.5) -> UIColor {
-        let preferred = HQPalette.onTintFill
+        let preferred = InkBotPalette.onTintFill
         return UIColor { @Sendable traits in
             func rgba(_ color: UIColor) -> RGBA? {
                 var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0

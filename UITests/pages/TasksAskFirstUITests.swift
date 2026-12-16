@@ -16,7 +16,7 @@ extension PagesTests {
         case "desktop-dark": ["-hqn.appearance", "dark", "-hqn.theme.desktopLook", "<true/>"]
         default: ["-hqn.appearance", "light"]
         }
-        app = launchSignedIn(arguments + ["-HQDebugHapticsProbe", "YES", "-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(arguments + ["-InkBotDebugHapticsProbe", "YES", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
 
         // [tasks-first] They have no date and no list, so they are in Inbox: the group sits under its tasks, above
         // Done, and says why.
@@ -65,7 +65,7 @@ extension PagesTests {
         shot("tasks-ask-first-settings" + name)
     }
 
-    /// The DEBUG probe's count of cues that would have played (`-HQDebugHapticsProbe YES`).
+    /// The DEBUG probe's count of cues that would have played (`-InkBotDebugHapticsProbe YES`).
     @MainActor private func hapticCount() -> Int {
         let probe = app.descendants(matching: .any)["debug.haptics"]
         guard probe.waitForExistence(timeout: 5), let value = probe.value as? String,

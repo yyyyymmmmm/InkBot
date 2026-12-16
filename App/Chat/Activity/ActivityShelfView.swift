@@ -42,7 +42,7 @@ final class ActivityShelfView: UIView {
     /// [collapse-all] Owner 2026-11-19: "there needs to be an icon in this circle area to completely collapse the entire
     /// thing no matter how many sub levels you have expanded … moving the arrow by Activity to the right side and
     /// changing its function." Shown only while expanded (the overview or a detail), at the header's trailing edge.
-    let collapseAll = UIButton(type: .system).hqPad()
+    let collapseAll = UIButton(type: .system).inkBotPad()
     private var collapseGlyphSize: CGFloat = 0
 
     private static func makeRule() -> UIView {
@@ -65,7 +65,7 @@ final class ActivityShelfView: UIView {
             addSubview(backing)
         }
         addSubview(glass)
-        callNotice.backgroundColor = HQPalette.solidSheetCard
+        callNotice.backgroundColor = InkBotPalette.solidSheetCard
         callNotice.isUserInteractionEnabled = false
         callNotice.isAccessibilityElement = false
         callNotice.layer.cornerCurve = .continuous
@@ -162,7 +162,7 @@ final class ActivityShelfView: UIView {
         let over = recognizer.state == .began || recognizer.state == .changed
         guard over != collapseHovering else { return }
         collapseHovering = over
-        UIView.animate(withDuration: HQMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { // motion-ok: tint only
+        UIView.animate(withDuration: InkBotMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { // motion-ok: tint only
             self.collapseAll.tintColor = over ? ChatPalette.label : ChatPalette.label2
         }
     }
@@ -307,7 +307,7 @@ final class ActivityShelfView: UIView {
         summaryHeader.frame = CGRect(x: x, y: 0, width: actualW, height: headerH)
         if direct {
             callNotice.frame = summaryHeader.frame
-            let radius = HQShape.radius(18, .toolCard)
+            let radius = InkBotShape.radius(18, .toolCard)
             callNotice.layer.cornerRadius = radius
             callNotice.layer.shadowPath = UIBezierPath(roundedRect: callNotice.bounds, cornerRadius: radius).cgPath
         }
@@ -347,7 +347,7 @@ final class ActivityShelfView: UIView {
             if p.superview !== parent { parent.addSubview(p) }
             if let frame = frames[p.kind] { p.place(frame) }
         }
-        let hair = HQShape.pixel(traitCollection.displayScale)
+        let hair = InkBotShape.pixel(traitCollection.displayScale)
         headerRule.isHidden = !expanded
         headerRule.frame = CGRect(x: dp(14), y: headerH - hair, width: max(0, actualW - 28), height: hair)
         let rows = detail == nil ? frames.values.map(\.minY).sorted().dropFirst() : []
@@ -361,7 +361,7 @@ final class ActivityShelfView: UIView {
             if index < rows.count {
                 overview.bringSubviewToFront(rule)
                 // [mac-polish-1209] One whole screen pixel on the Mac (was half a pixel off, two soft rows at 1x).
-                rule.frame = HQShape.rule(x: 14, y: rows[rows.startIndex + index], width: max(0, actualW - 28),
+                rule.frame = InkBotShape.rule(x: 14, y: rows[rows.startIndex + index], width: max(0, actualW - 28),
                                           scale: traitCollection.displayScale, in: overview)
             }
         }
@@ -459,7 +459,7 @@ final class ShelfPieceView: UIView {
     /// Capsule chip, 18 pt card; the Desktop Look's corners either way (its flat panels).
     private func applyCorners() {
         cornerConfiguration = Theme.isDesktop
-            ? .corners(radius: .fixed(HQShape.radius(isOpen ? dp(18) : dp(22), isOpen ? .card : .capsule)))
+            ? .corners(radius: .fixed(InkBotShape.radius(isOpen ? dp(18) : dp(22), isOpen ? .card : .capsule)))
             : isOpen ? .corners(radius: .fixed(dp(18))) : .capsule()
     }
 
@@ -519,14 +519,14 @@ final class ShelfPieceView: UIView {
     func setPresent(_ present: Bool, animated: Bool) {
         guard present != isPresent else { return }
         isPresent = present
-        let motion = animated && window != nil && !HQMotion.reduced
+        let motion = animated && window != nil && !InkBotMotion.reduced
         if present {
             leavingFromBottom = nil
             isHidden = false
             if motion {
                 alpha = 0
                 transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
-                UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {   // motion-ok: `motion` is false under Reduce Motion
+                UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {   // motion-ok: `motion` is false under Reduce Motion
                     self.alpha = 1
                     self.transform = .identity
                 }
@@ -535,7 +535,7 @@ final class ShelfPieceView: UIView {
                 transform = .identity
             }
         } else if motion {
-            UIView.animate(withDuration: HQMotion.fade, delay: 0, options: [.curveEaseIn, .allowUserInteraction]) {   // motion-ok: `motion` is false under Reduce Motion
+            UIView.animate(withDuration: InkBotMotion.fade, delay: 0, options: [.curveEaseIn, .allowUserInteraction]) {   // motion-ok: `motion` is false under Reduce Motion
                 self.alpha = 0
             } completion: { _ in if !self.isPresent { self.isHidden = true; self.leavingFromBottom = nil } }
         } else {
@@ -563,9 +563,9 @@ final class ShelfPieceView: UIView {
         if open {
             scroll.isHidden = false
             scroll.contentOffset = .zero
-            if animated && !HQMotion.reduced {
+            if animated && !InkBotMotion.reduced {
                 scroll.alpha = 0
-                UIView.animate(withDuration: HQMotion.quick, delay: 0.2, options: [.allowUserInteraction]) { self.scroll.alpha = 1 }
+                UIView.animate(withDuration: InkBotMotion.quick, delay: 0.2, options: [.allowUserInteraction]) { self.scroll.alpha = 1 }
             } else {
                 scroll.alpha = 1
             }
@@ -603,7 +603,7 @@ final class ShelfHeader: UIControl {
     let leadingDot = UIView()
     /// [browser] A symbol before the words (the browser chip's globe), shown whenever it has an image.
     let leadingIcon = UIImageView()
-    let more = UIButton(type: .system).hqPad()
+    let more = UIButton(type: .system).inkBotPad()
     private var open = false
     /// An urgent summary must remain readable even at a narrow ordinary text size.
     var requiresFullText = false {
@@ -669,13 +669,13 @@ final class ShelfHeader: UIControl {
     private var labelToken = 0
 
     fileprivate func updateFonts() {
-        let size = min(HQFont.preferred(.subheadline, compatibleWith: traitCollection).pointSize, 22)
-        let nextFont = HQFont.face(ofSize: size, weight: callBadge ? .semibold : .regular)
+        let size = min(InkBotFont.preferred(.subheadline, compatibleWith: traitCollection).pointSize, 22)
+        let nextFont = InkBotFont.face(ofSize: size, weight: callBadge ? .semibold : .regular)
         if label.font != nextFont {
             label.font = nextFont
             labelToken &+= 1
         }
-        valueLabel.font = HQFont.face(ofSize: size)
+        valueLabel.font = InkBotFont.face(ofSize: size)
         label.numberOfLines = wrapsNow ? maximumWrappedLines : 1
         let config = UIImage.SymbolConfiguration(pointSize: (size * 0.7).rounded(), weight: .semibold)
         let symbol = switch chevronStyle { case .disclosure: "chevron.right"; case .expand, .hidden: "chevron.down"; case .back: "chevron.left" }
@@ -683,7 +683,7 @@ final class ShelfHeader: UIControl {
         chevron.isHidden = chevronStyle == .hidden
         // The ⋯ grows with the words too (it stayed at the system's default size while the chevron followed them).
         more.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: size, weight: .semibold), forImageIn: .normal)
-        spinner?.font = HQFont.monoFace(ofSize: size, weight: .regular)
+        spinner?.font = InkBotFont.monoFace(ofSize: size, weight: .regular)
     }
 
     /// What VoiceOver reads for the row (without ", running"): `spoken` when given, else the words and value.
@@ -728,7 +728,7 @@ final class ShelfHeader: UIControl {
         let target = CGAffineTransform(rotationAngle: angle)
         if chevron.transform != target {
             let turn = { self.chevron.transform = target }
-            if animated && !HQMotion.reduced { HQMotion.ease(HQMotion.pane, changes: turn) } else { turn() }
+            if animated && !InkBotMotion.reduced { InkBotMotion.ease(InkBotMotion.pane, changes: turn) } else { turn() }
         }
         if changed { setNeedsLayout() }
     }

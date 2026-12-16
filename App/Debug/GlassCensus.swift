@@ -1,4 +1,4 @@
-// [glass-census] DEBUG audit: `-HQDebugGlassCensus YES` walks every window every 2 s and appends each glass / blur /
+// [glass-census] DEBUG audit: `-InkBotDebugGlassCensus YES` walks every window every 2 s and appends each glass / blur /
 // edge-effect surface it has not logged before to <tmp>/glass-census.jsonl (one JSON object per line).
 #if DEBUG
 import ObjectiveC
@@ -10,7 +10,7 @@ import UIKit
     static var url: URL { FileManager.default.temporaryDirectory.appendingPathComponent("glass-census.jsonl") }
 
     static func start() {
-        guard UserDefaults.standard.bool(forKey: "HQDebugGlassCensus"), timer == nil else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugGlassCensus"), timer == nil else { return }
         try? FileManager.default.removeItem(at: url)
         FileManager.default.createFile(atPath: url.path, contents: nil)
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in MainActor.assumeIsolated { sweep() } }
@@ -18,7 +18,7 @@ import UIKit
 
     /// What ThemeChrome's didMoveToWindow hook saw (glass only): the chain at that moment and isOurs then.
     static func noteMove(_ fx: UIVisualEffectView) {
-        guard UserDefaults.standard.bool(forKey: "HQDebugGlassCensus"), fx.effect is UIGlassEffect || fx.effect is UIGlassContainerEffect else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugGlassCensus"), fx.effect is UIGlassEffect || fx.effect is UIGlassContainerEffect else { return }
         let o: [String: Any] = ["kind": "move", "class": NSStringFromClass(type(of: fx)), "chain": chain(fx), "isOursAtMove": ThemeChrome.isOurs(fx),
                                 "id": fx.accessibilityIdentifier ?? "", "owner": owner(fx), "visible": true, "frame": [0, 0, 0, 0], "top": "-"]
         guard let d = try? JSONSerialization.data(withJSONObject: o), let h = try? FileHandle(forWritingTo: url) else { return }
@@ -80,9 +80,9 @@ import UIKit
         h.write((lines.joined(separator: "\n") + "\n").data(using: .utf8)!)
         try? h.close()
         #if targetEnvironment(macCatalyst)
-        // [Mac glass 2026-11-17] With a photo tour's receiver (`-HQDebugMacShotsPost`), the census so far goes with
+        // [Mac glass 2026-11-17] With a photo tour's receiver (`-InkBotDebugMacShotsPost`), the census so far goes with
         // the pictures (as `<tour>-glass-census.jsonl`), since the app's tmp folder can't be read from a script.
-        if let name = UserDefaults.standard.string(forKey: "HQDebugMacShots"), !name.isEmpty {
+        if let name = UserDefaults.standard.string(forKey: "InkBotDebugMacShots"), !name.isEmpty {
             let copy = FileManager.default.temporaryDirectory.appendingPathComponent("\(name)-glass-census.jsonl")
             try? FileManager.default.removeItem(at: copy)
             try? FileManager.default.copyItem(at: url, to: copy)

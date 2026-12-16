@@ -4,7 +4,7 @@ import AVFAudio
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Memo stores (A-U5)", .serialized)
 @MainActor

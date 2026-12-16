@@ -1,4 +1,4 @@
-// [task-ideas] The Tasks page's Ideas (hermes-hq-push 0.9.39). Owner 2026-11-05: "you land on the main tasks page but
+// [task-ideas] The Tasks page's Ideas (inkbot-bridge 0.1.0). Owner 2026-11-05: "you land on the main tasks page but
 // you can click the additional tab/page to see tasks that your agent suggests could be started based on all of your
 // context … maybe a daily cron that searches all past activity and stuff it has access to (in a safe way)". Once
 // you turn it on, one bot looks over your recent chats (and whatever else it can reach) each day and suggests a few
@@ -164,12 +164,12 @@ nonisolated struct TaskIdeasPage: Codable, Hashable, Sendable {
     var on = false
     /// Primary bot that looks each day.
     var bot = "default"
-    /// [task-ideas 0.9.86] Participating bots for multi-bot sweeps.
+    /// [task-ideas 0.1.0] Participating bots for multi-bot sweeps.
     var bots: [String]?
     /// "07:30", on the computer's clock.
     var at = "07:30"
     var max = 3
-    /// [task-ideas 0.9.86] Active sources, instructions, and auto-discovered connectors.
+    /// [task-ideas 0.1.0] Active sources, instructions, and auto-discovered connectors.
     var sources: TodoIdeasSources?
     var note: String?
     var availableSources: TaskIdeasAvailableSources?

@@ -5,7 +5,7 @@ import XCTest
 final class KeyboardTapOutTests: XCTestCase {
     @MainActor func testTapOutsideTicksThenClosesKeyboard() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-HQDemoChat", "20", "-HQDemoAutoOpen", "-HQDebugHapticsProbe", "YES"]
+        app.launchArguments = ["-InkBotDemoChat", "20", "-InkBotDemoAutoOpen", "-InkBotDebugHapticsProbe", "YES"]
         app.launch()
         let box = app.textViews["composer.text"]
         XCTAssertTrue(box.waitForExistence(timeout: 15), "the chat opens")

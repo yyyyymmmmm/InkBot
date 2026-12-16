@@ -30,17 +30,18 @@ public static class OnboardingCopy
 
     // ---------------------------------------------------------------- commands and messages
 
-    public const string ConnectCommand = "curl -fsSL https://raw.githubusercontent.com/mrcharlesiv/hermes-hq/main/connect.sh | sh";
-    public const string ConnectPage = "github.com/mrcharlesiv/hermes-hq";
+    // No public one-command setup source yet (owner 2026-12-16): the upstream one-command entry is removed.
+    public const string ConnectCommand = "One-command setup isn't available yet: there's no public source for it. Use Set It Up Myself instead.";
 
     /// The message for the person's own Hermes (`HERMES_CONNECT_PROMPT`): "the iPhone app" on every device, as the web's.
     public const string HermesConnectPrompt =
         "Please connect this computer to InkBot, the Windows app for Hermes, so I can reach you from anywhere and sign in with my Nous account.\n\n"
-        + "Run this in your terminal, on this computer itself (if your terminal runs in a container, sandbox or another machine, stop and tell me):\n"
-        + ConnectCommand + " -s -- --agent\n\n"
-        + "It's safe to run again and again. Each time it either finishes or prints a NEXT STEP. If the next step is for you, do it. If it's for me (a link to open, a code, or a command that needs my password), send it to me word for word and wait until I say I've done it. Then run the command again, until it says DONE.\n\n"
-        + "It uses Tailscale on this computer (free) to give it an address my phone can reach; my phone doesn't need Tailscale. Never send me files from this computer, and put any file path you mention in backticks.\n\n"
-        + "When it says DONE, send me the address it prints and tell me to paste it into InkBot and tap Sign in with Nous. If it says it can't run on this computer, tell me why.";
+        +
+        "There's no public one-command setup source for InkBot yet, so please set it up manually on this computer itself (if your terminal runs in a container, sandbox or another machine, stop and tell me): install Tailscale and sign in, share Hermes with `tailscale serve --bg 9119`, turn on sign-in in ~/.hermes/.env, and start Hermes with `hermes dashboard --no-open`. If a step needs me (a link to open, a code, or a password), send it to me word for word and wait until I say I've done it.\n\n"
+        +
+        "It uses Tailscale on this computer (free) to give it an address my phone can reach; my phone doesn't need Tailscale. Never send me files from this computer, and put any file path you mention in backticks.\n\n"
+        +
+        "When you're done, send me the address and tell me to paste it into InkBot and tap Sign in with Nous. If it can't run on this computer, tell me why.";
 
     public static class Setup
     {
@@ -240,7 +241,7 @@ public static class OnboardingCopy
             Heading1 = $"Get the setup command onto {it}.",
             Lead1 = (mac ? "You’ll paste one line into Terminal on your Mac." : "You’ll paste one line into a terminal on the computer running Hermes, or into an SSH session to it.")
                 + " It sets up everything else for you.",
-            Footnote1 = $"Or {(mac ? "on your Mac" : "on the computer you’ll type it on")}, open **{ConnectPage}** in a web browser and copy the command from there.",
+            Footnote1 = "There's no public source for a one-command setup yet, so use Set It Up Myself instead.",
             Heading2 = mac ? $"Run it in Terminal on {it}." : "Run it in a terminal there.",
             Steps2 = steps2,
             Note2 = $"It takes about five minutes. Tailscale runs only on {(mac ? "your Mac" : "that computer")}: your {Device} doesn’t need it. If you stop partway, run the command again: it picks up where it left off.",
@@ -273,10 +274,9 @@ public static class OnboardingCopy
     {
         public const string ToggleTitle = "This " + Device + " already uses Tailscale";
         public const string ToggleText = "Keep Hermes off the internet: only devices on your Tailscale network can reach it.";
-        public const string Command = ConnectCommand + " -s -- --private";
+        public const string Command = ConnectCommand;
         public static readonly string Prompt = HermesConnectPrompt
             .Replace("so I can reach you from anywhere", "so I can reach you from my phone over Tailscale")
-            .Replace(ConnectCommand + " -s -- --agent", ConnectCommand + " -s -- --agent --private")
             .Replace("It uses Tailscale on this computer (free) to give it an address my phone can reach; my phone doesn't need Tailscale.",
                 "It uses Tailscale on this computer (free) and keeps the address off the internet: only devices on my Tailscale network can reach it. My phone already runs Tailscale, so sign this computer in to the same Tailscale account.");
         public static readonly string[] LetHermesSteps =

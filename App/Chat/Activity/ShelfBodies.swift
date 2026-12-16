@@ -6,13 +6,13 @@ import UIKit
 // live update never rebuilds what is on screen (no flashing, no doubled text — M:subagent-card-glass.md).
 
 enum ShelfText {
-    static var footnote: UIFont { HQFont.preferred(.footnote) }
+    static var footnote: UIFont { InkBotFont.preferred(.footnote) }
     static var footnoteBold: UIFont {
-        let f = HQFont.preferred(.footnote)
-        return HQFont.face(ofSize: f.pointSize, weight: .semibold)
+        let f = InkBotFont.preferred(.footnote)
+        return InkBotFont.face(ofSize: f.pointSize, weight: .semibold)
     }
-    static var caption: UIFont { HQFont.preferred(.caption1) }
-    static var subheadline: UIFont { HQFont.preferred(.subheadline) }
+    static var caption: UIFont { InkBotFont.preferred(.caption1) }
+    static var subheadline: UIFont { InkBotFont.preferred(.subheadline) }
 
     static func label(_ font: UIFont, color: UIColor = ChatPalette.label, lines: Int = 0) -> UILabel {
         let l = UILabel()
@@ -107,7 +107,7 @@ final class TasksBody: UIView, ShelfMeasuredBody {
 
 final class TaskRowView: UIView {
     private let glyph = UIImageView()
-    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: HQFont.symbolSize(14, like: .subheadline, cap: 24))
+    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: InkBotFont.symbolSize(14, like: .subheadline, cap: 24))
     private let title = ShelfText.label(ShelfText.footnote)
     private var indent: NSLayoutConstraint!
 
@@ -118,7 +118,7 @@ final class TaskRowView: UIView {
         indent = glyph.leadingAnchor.constraint(equalTo: leadingAnchor)
         // [ui-sizing 2026-11-09] A to-do is read, not tapped: 6 pt over and under (as a subagent's steps), no 44 pt
         // minimum. Ten to-dos took about 440 pt. The glyph's box is the spinner's size, so the two don't jump.
-        let side = max(16, HQFont.symbolSize(14, like: .subheadline, cap: 24))
+        let side = max(16, InkBotFont.symbolSize(14, like: .subheadline, cap: 24))
         NSLayoutConstraint.activate([
             indent,
             glyph.widthAnchor.constraint(equalToConstant: side), glyph.heightAnchor.constraint(equalToConstant: side),
@@ -140,7 +140,7 @@ final class TaskRowView: UIView {
         if title.text != item.content { title.text = item.content }
         let done = item.status == .completed || item.status == .cancelled
         title.textColor = done ? ChatPalette.label2 : ChatPalette.label
-        let config = UIImage.SymbolConfiguration(pointSize: HQFont.symbolSize(15, like: .subheadline, cap: 24), weight: .regular)   // [ui-sizing] grows with the text
+        let config = UIImage.SymbolConfiguration(pointSize: InkBotFont.symbolSize(15, like: .subheadline, cap: 24), weight: .regular)   // [ui-sizing] grows with the text
         var spinning = false
         switch item.status {
         case .pending:
@@ -183,16 +183,16 @@ final class GoalBody: UIView, ShelfMeasuredBody {
 
     private let stack = UIStackView()
     private let errorLabel = ShelfText.label(ShelfText.footnote, color: ChatPalette.red)
-    private let errorClose = UIButton(type: .system).hqPad()
+    private let errorClose = UIButton(type: .system).inkBotPad()
     private let titleRow = UIStackView()
     private let flag = UIImageView(image: UIImage(systemName: "flag"))
     private let titleLabel = ShelfText.label(ShelfText.subheadline)
     private let reasonLabel = ShelfText.label(ShelfText.footnote, color: ChatPalette.label2)
-    private let detailsButton = UIButton(type: .system).hqPad()
+    private let detailsButton = UIButton(type: .system).inkBotPad()
     private let separator = UIView()
     private let criteriaHeader = ShelfText.label(ShelfText.footnoteBold, color: ChatPalette.label2)
-    private let addButton = UIButton(type: .system).hqPad()
-    private let clearButton = UIButton(type: .system).hqPad()
+    private let addButton = UIButton(type: .system).inkBotPad()
+    private let clearButton = UIButton(type: .system).inkBotPad()
     private let criteria = UIStackView()
     private var busy = false
 
@@ -313,8 +313,8 @@ final class GoalBody: UIView, ShelfMeasuredBody {
 final class CriterionRow: UIView {
     let text: String
     var onRemove: (() -> Void)?
-    private let copy = UIButton(type: .system).hqPad()
-    private let remove = UIButton(type: .system).hqPad()
+    private let copy = UIButton(type: .system).inkBotPad()
+    private let remove = UIButton(type: .system).inkBotPad()
 
     init(text: String) {
         self.text = text
@@ -330,7 +330,7 @@ final class CriterionRow: UIView {
         copy.addAction(UIAction { _ in
             UIPasteboard.general.string = text
             Haptics.play(.success)
-            HQAnnounce.say(String(localized: "Criterion copied to clipboard"))
+            InkBotAnnounce.say(String(localized: "Criterion copied to clipboard"))
         }, for: .touchUpInside)
         remove.setImage(UIImage(systemName: "xmark", withConfiguration: small), for: .normal)
         remove.tintColor = ChatPalette.label2

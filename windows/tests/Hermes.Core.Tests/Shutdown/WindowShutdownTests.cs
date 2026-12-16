@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Runtime.Loader;
-using HermesHQ.Services;
+using InkBot.Services;
 
 namespace Hermes.Core.Tests;
 

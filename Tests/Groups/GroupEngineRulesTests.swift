@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite struct GroupEngineRulesTests {
     private let seats = GroupsTest.launch

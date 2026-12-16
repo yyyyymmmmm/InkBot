@@ -2,7 +2,7 @@
 // (HermesKit/Layout/ViewerKeys.swift).
 import CoreGraphics
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct ViewerKeysTests {
     @Test func zoomKeys() {

@@ -174,12 +174,12 @@ final class DesktopTabBar: UIView {
             stack.leadingAnchor.constraint(equalTo: leadingAnchor), stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.topAnchor.constraint(equalTo: topAnchor), stack.heightAnchor.constraint(equalToConstant: Self.barHeight),
             topHairline.leadingAnchor.constraint(equalTo: leadingAnchor), topHairline.trailingAnchor.constraint(equalTo: trailingAnchor),
-            topHairline.topAnchor.constraint(equalTo: topAnchor), topHairline.heightAnchor.constraint(equalToConstant: HQShape.hairline),
+            topHairline.topAnchor.constraint(equalTo: topAnchor), topHairline.heightAnchor.constraint(equalToConstant: InkBotShape.hairline),
         ])
         themeToken = NotificationCenter.default.addObserver(forName: Theme.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.sync() }
         }
-        a11yToken = NotificationCenter.default.addObserver(forName: HQAccessibility.didChange, object: nil, queue: .main) { [weak self] _ in
+        a11yToken = NotificationCenter.default.addObserver(forName: InkBotAccessibility.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.recolor() }
         }
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, UITraitPreferredContentSizeCategory.self, UITraitAccessibilityContrast.self]) {
@@ -391,7 +391,7 @@ final class DesktopTabBar: UIView {
             hoverPill.alpha = 1
         } else {
             hoveredIndex = nil
-            UIView.animate(withDuration: HQMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { // motion-ok: hover fill fades opacity only
+            UIView.animate(withDuration: InkBotMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { // motion-ok: hover fill fades opacity only
                 self.hoverPill.alpha = 0
             }
         }
@@ -462,7 +462,7 @@ final class DesktopTabBar: UIView {
     }
 
     #if DEBUG
-    /// [tabmotion] `-HQDebugTabMotion`: the tab's motion without a tap.
+    /// [tabmotion] `-InkBotDebugTabMotion`: the tab's motion without a tap.
     func playMotion(at index: Int) {
         if buttons.indices.contains(index) { buttons[index].playMotion() }
     }
@@ -490,8 +490,8 @@ final class DesktopTabBar: UIView {
                 if solid, platter.effect != nil { platter.effect = nil }
                 if !solid, platter.effect == nil { platter.effect = UIGlassEffect(style: .regular) }
                 platter.backgroundColor = claw ? Self.openClawSurface : solid ? ChatPalette.promptCard : nil
-                platter.layer.borderWidth = solid ? HQShape.hairline : 0
-                platter.layer.borderColor = (claw ? HQPalette.label.withAlphaComponent(HQAlpha.border) : ChatPalette.strokeSecondary)
+                platter.layer.borderWidth = solid ? InkBotShape.hairline : 0
+                platter.layer.borderColor = (claw ? InkBotPalette.label.withAlphaComponent(InkBotAlpha.border) : ChatPalette.strokeSecondary)
                     .resolvedColor(with: traitCollection).cgColor
                 selectionPill.backgroundColor = claw ? Self.openClawSelection : solid ? Self.paperSelection : Self.selectionFill
                 if claw {
@@ -499,7 +499,7 @@ final class DesktopTabBar: UIView {
                         clawFade.locations = [0, NSNumber(value: Double((Self.clawFadeTop - Self.clawFadeEnd) / Self.clawFadeTop)), 1]
                         layer.insertSublayer(clawFade, at: 0)
                     }
-                    let page = HQPalette.page.resolvedColor(with: traitCollection)
+                    let page = InkBotPalette.page.resolvedColor(with: traitCollection)
                     clawFade.colors = [page.withAlphaComponent(0).cgColor, page.cgColor, page.cgColor]
                 } else if clawFade.superlayer != nil {
                     clawFade.removeFromSuperlayer()
@@ -512,8 +512,8 @@ final class DesktopTabBar: UIView {
             }
             setNeedsLayout()
         } else {
-            let surface = HQPalette.barSurface
-            let solid = HQAccessibility.reduceTransparency
+            let surface = InkBotPalette.barSurface
+            let solid = InkBotAccessibility.reduceTransparency
             layer.shadowOpacity = 0   // [openclaw-look] the capsule's lift goes with it, and the rows' fade
             if clawFade.superlayer != nil { clawFade.removeFromSuperlayer() }
             // Crisp Frosted Chrome: plain systemThinMaterial blur + 76 % skin-tinted veil + whisper top hairline.
@@ -524,7 +524,7 @@ final class DesktopTabBar: UIView {
                 desktopVeil.backgroundColor = surface
             } else {
                 if desktopFrost.effect == nil { desktopFrost.effect = UIBlurEffect(style: .systemThinMaterial) }
-                desktopVeil.backgroundColor = DesktopFrost.barVeil(surface, alpha: DesktopFrost.tabBarTintAlpha)   // [portal] the canvas, near whole
+                desktopVeil.backgroundColor = DesktopFrost.barVeil(surface, alpha: DesktopFrost.tabBarTintAlpha)
             }
             topHairline.isHidden = false
             topHairline.backgroundColor = ChatPalette.strokeSecondary
@@ -536,7 +536,7 @@ final class DesktopTabBar: UIView {
     private func movePill() {
         hoveredIndex = nil
         hoverPill.alpha = 0
-        HQMotion.spring(duration: 0.35, damping: 0.85, changes: { [weak self] in
+        InkBotMotion.spring(duration: 0.35, damping: 0.85, changes: { [weak self] in
             self?.setNeedsLayout()
             self?.layoutIfNeeded()
         })
@@ -764,18 +764,18 @@ private final class TabButton: UIControl {
             let standard = Theme.isStandard(Theme.shared.state)
             // [openclaw-look] The mockup's tabs: the picked one in the accent, the others in the bar's bright ink.
             let colour: UIColor = selected
-                ? (claw ? HQPalette.tint : standard ? (tintColor ?? .tintColor) : HQPalette.tabSelected)
-                : (claw ? OCLookBar.ink : standard ? .label : HQPalette.tabIdle)
+                ? (claw ? InkBotPalette.tint : standard ? (tintColor ?? .tintColor) : InkBotPalette.tabSelected)
+                : (claw ? OCLookBar.ink : standard ? .label : InkBotPalette.tabIdle)
             icon.tintColor = colour
             label.font = phone
                 ? UIFont.systemFont(ofSize: dp(10), weight: selected || claw ? .semibold : .medium)   // a11y-font-ok: the iPhone system tab bar's label (Paper's stand-in)
-                : HQFont.macTabLabel
+                : InkBotFont.macTabLabel
             label.textColor = colour
             accessibilityTraits = selected ? [.button, .selected] : .button
             return
         }
         let colour = selected ? ChatPalette.tabSelected : ChatPalette.tabIdle
-        let scale = min(HQFont.scale, 1.25 * MacIdiom.design)
+        let scale = min(InkBotFont.scale, 1.25 * MacIdiom.design)
         icon.tintColor = colour
         icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(
             pointSize: TabIcons.pointSize * scale, weight: selected ? .semibold : .regular
@@ -786,9 +786,9 @@ private final class TabButton: UIControl {
             icon.icon = image
             drawnScale = scale
         }
-        let size = min(10 * HQFont.scale, dp(12.5))
+        let size = min(10 * InkBotFont.scale, dp(12.5))
         label.attributedText = NSAttributedString(string: item.title ?? "", attributes: [
-            .font: HQFont.face(ofSize: size, weight: selected ? .semibold : .medium), .foregroundColor: colour,
+            .font: InkBotFont.face(ofSize: size, weight: selected ? .semibold : .medium), .foregroundColor: colour,
         ])
         accessibilityTraits = selected ? [.button, .selected] : .button
     }

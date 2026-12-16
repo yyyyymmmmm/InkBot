@@ -7,8 +7,8 @@
 // - Choose File is the Files browser for images, as a copy.
 // - The file is read as an ImageIO thumbnail (1024 px at most, turned upright, never decoded whole), off the main
 //   thread. Only pixels go on: location and camera details never leave the phone.
-// - DEBUG: `-HQDebugBotPhoto "<abs path>[,<abs path>…]"` stands in for both pickers (each pick takes the next file),
-//   and `-HQDebugBotPhotoDelay <seconds>` holds the read that long (the loading state). App/Debug/DebugHooks.swift.
+// - DEBUG: `-InkBotDebugBotPhoto "<abs path>[,<abs path>…]"` stands in for both pickers (each pick takes the next file),
+//   and `-InkBotDebugBotPhotoDelay <seconds>` holds the read that long (the loading state). App/Debug/DebugHooks.swift.
 
 import PhotosUI
 import UIKit
@@ -308,19 +308,19 @@ nonisolated final class PickedFile: Sendable {
 }
 
 #if DEBUG
-/// `-HQDebugBotPhoto` and `-HQDebugBotPhotoDelay`: the pickers' stand-in for UI tests and screenshots (the system
+/// `-InkBotDebugBotPhoto` and `-InkBotDebugBotPhotoDelay`: the pickers' stand-in for UI tests and screenshots (the system
 /// pickers run in another process). The file goes through the same read as a picked one.
 @MainActor enum DebugBotPhoto {
     private static var next = 0
 
     static func nextLoad() -> PhotoLoad? {
         let defaults = UserDefaults.standard
-        let paths = (defaults.string(forKey: "HQDebugBotPhoto") ?? "").split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
+        let paths = (defaults.string(forKey: "InkBotDebugBotPhoto") ?? "").split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
         guard !paths.isEmpty else { return nil }
         let path = paths[next % paths.count]
         next += 1
-        let seconds = defaults.double(forKey: "HQDebugBotPhotoDelay")
+        let seconds = defaults.double(forKey: "InkBotDebugBotPhotoDelay")
         return PhotoLoad(file: URL(fileURLWithPath: path), owned: false, delay: seconds > 0 ? .milliseconds(Int(seconds * 1000)) : .zero)
     }
 }

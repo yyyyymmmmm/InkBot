@@ -24,7 +24,7 @@ struct ManualSetupView: View {
                 GuideTintedButton(title: copy.copyAll, id: "onboarding.manual.copy-all") { feedback.copy() }
                 GuideStatusLine(text: feedback.status, id: "onboarding.manual.status")
             }
-            .animation(HQMotion.swiftUI(.smooth(duration: HQMotion.fade), fades: true), value: feedback.status)
+            .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.fade), fades: true), value: feedback.status)
             section(1, copy.title1) {
                 GuideBlock(text: setup.serve, id: "onboarding.manual.serve")
                 GuideParagraph(copy.text1, font: .subheadline)
@@ -52,7 +52,7 @@ struct ManualSetupView: View {
     private func section<Content: View>(_ number: Int, _ title: String, @ViewBuilder content: () -> Content) -> some View {
         GuideStepRow(number: number, badge: badge) {
             VStack(alignment: .leading, spacing: dp(10)) {
-                Text(title).font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
+                Text(title).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("\(number). \(title)")
                     .accessibilityAddTraits(.isHeader)
@@ -63,8 +63,8 @@ struct ManualSetupView: View {
 
     private func link(_ title: String, _ address: String, _ id: String) -> some View {
         Button(title) { links.open(address) }
-            .font(Font.hq(.subheadline))
-            .foregroundStyle(Color.hqTint)
+            .font(Font.inkBot(.subheadline))
+            .foregroundStyle(Color.inkBotTint)
             .frame(minHeight: dp(44), alignment: .leading)
             .accessibilityAddTraits(.isLink)
             .accessibilityIdentifier(id)

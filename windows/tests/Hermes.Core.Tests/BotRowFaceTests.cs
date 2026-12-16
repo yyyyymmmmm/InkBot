@@ -118,8 +118,8 @@ public class BotRowFaceTests
     private static string Source(params string[] parts)
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
-        return File.ReadAllText(Path.Combine([dir, "src", "HermesHQ.Windows", .. parts]));
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        return File.ReadAllText(Path.Combine([dir, "src", "InkBot.Windows", .. parts]));
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public class BotRowFaceTests
         var row = Regex.Match(items, @"private static UIElement BotRowView\(SidebarBot b, ListViewItem row\)(?<b>.*?)\n    \}", RegexOptions.Singleline).Groups["b"].Value;
         Assert.Contains("g.Children.Add(Face(bot, z.Face));", row);
         Assert.Contains("WorkingRing.ShowsBotRing(bot, WorkingRing.IsOn)", row);
-        // The unread presence dot is the label colour (`Color.hqLabel`), not the accent; the working dots sit on the accent.
+        // The unread presence dot is the label colour (`Color.inkBotLabel`), not the accent; the working dots sit on the accent.
         var presence = Regex.Match(items, @"private static Grid PresenceDot\(double dot\)(?<b>.*?)\n    \}", RegexOptions.Singleline).Groups["b"].Value;
         Assert.Contains("TextFillColorPrimaryBrush", presence);
         var working = Regex.Match(items, @"private static Grid WorkingBadge\(double badge\)(?<b>.*?)\n    \}", RegexOptions.Singleline).Groups["b"].Value;

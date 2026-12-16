@@ -144,13 +144,13 @@ private nonisolated final class CueReleaseDelegate: NSObject, AVAudioPlayerDeleg
 }
 
 #if DEBUG
-/// UI tests (`-HQDebugCueCount YES`): a one-point element on the key window whose value is "played=N heard=M", so a test
+/// UI tests (`-InkBotDebugCueCount YES`): a one-point element on the key window whose value is "played=N heard=M", so a test
 /// can tell a reply that played the cue from one the switch silenced.
 @MainActor enum CueTestProbe {
     private static weak var label: UILabel?
 
     static func update() {
-        guard UserDefaults.standard.bool(forKey: "HQDebugCueCount") else { return }
+        guard UserDefaults.standard.bool(forKey: "InkBotDebugCueCount") else { return }
         let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
         let probe = label ?? {
             let made = UILabel(frame: CGRect(x: 0, y: 0, width: 1, height: 1))

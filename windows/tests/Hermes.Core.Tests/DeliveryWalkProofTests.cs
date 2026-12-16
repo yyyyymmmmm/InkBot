@@ -181,7 +181,7 @@ public sealed class DeliveryWalkProofTests
     private static string Read(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "HermesHQ.Windows"))) dir = dir.Parent;
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "InkBot.Windows"))) dir = dir.Parent;
         Assert.NotNull(dir);
         return File.ReadAllText(Path.Combine([dir!.FullName, .. parts])).ReplaceLineEndings("\n");
     }
@@ -189,8 +189,8 @@ public sealed class DeliveryWalkProofTests
     [Fact]
     public void TheWalkIsWiredAndPressesThroughAutomationPeersOnly()
     {
-        Assert.Contains("RegisterDeliveryWalks();", Read("src", "HermesHQ.Windows", "Services", "ProofWalks.cs"));
-        var walk = Read("src", "HermesHQ.Windows", "Services", "ProofWalks.Delivery.cs");
+        Assert.Contains("RegisterDeliveryWalks();", Read("src", "InkBot.Windows", "Services", "ProofWalks.cs"));
+        var walk = Read("src", "InkBot.Windows", "Services", "ProofWalks.Delivery.cs");
         Assert.Contains($"Automation.NamedWalks[\"{Proof.Walk}\"]", walk);
         foreach (var shot in Proof.Shots.Append(Proof.FinalShot))
             Assert.Contains($"await shot(\"{shot}\")", walk);

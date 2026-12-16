@@ -9,8 +9,8 @@ belong outside the repository.
 1. Start `python3 scripts/fixtures/lost-send-gateway.py --port 9821 --credentials <private-file>`.
 2. Launch a DEBUG simulator build with the existing `HQN_SIGNIN_URL`,
    `HQN_SIGNIN_USERNAME`, `HQN_SIGNIN_PASSWORD` environment variables, using the
-   credentials file. Pass `-HQDebugResetAccounts YES -HQDebugResetSessionsView YES
-   -HQDebugOpenBot default -HQDebugNoWarmer YES`. ResetSessionsView also clears
+   credentials file. Pass `-InkBotDebugResetAccounts YES -InkBotDebugResetSessionsView YES
+   -InkBotDebugOpenBot default -InkBotDebugNoWarmer YES`. ResetSessionsView also clears
    locally kept lost sends from a previous run; ResetAccounts alone does not.
    Never put credentials in launch arguments.
 3. Wait for Demo history 32, then send `Please save the blue garden plan.`. The

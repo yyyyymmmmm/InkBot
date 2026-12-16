@@ -1,5 +1,5 @@
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// UX study 2026-10-19 #115: the task sheet's words say who is working and which way Priority counts.
 struct KanbanWordsTests {

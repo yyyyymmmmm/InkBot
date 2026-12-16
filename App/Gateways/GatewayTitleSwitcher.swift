@@ -102,16 +102,16 @@ import UIKit
         var title = AttributedString()
         if news {
             var dot = AttributedString("● ")
-            dot.foregroundColor = HQPalette.tint
-            dot.font = HQFont.system(ofSize: 9, weight: .bold) // a11y-font-ok: a decorative dot, hidden from VoiceOver
+            dot.foregroundColor = InkBotPalette.tint
+            dot.font = InkBotFont.system(ofSize: 9, weight: .bold) // a11y-font-ok: a decorative dot, hidden from VoiceOver
             dot.baselineOffset = 1.5
             title += dot
         }
         var words = AttributedString(text)
         // [backdrop-ink] Straight on the app's picture: the ink that reads on it (the second label otherwise).
-        let ink = BackdropBarInk.ink(of: item)?.label2 ?? HQPalette.label2
+        let ink = BackdropBarInk.ink(of: item)?.label2 ?? InkBotPalette.label2
         words.foregroundColor = ink
-        words.font = HQFont.preferred(.footnote)
+        words.font = InkBotFont.preferred(.footnote)
         title += words
         // [botslist] One spoken line (parity §2 L128). The page's name is left out: the large title beside this button is
         // its own VoiceOver element on iOS (a header reading "Bots"), so "Bots" would be read twice.
@@ -135,7 +135,7 @@ import UIKit
         // The switch landed: say where we are now (once, from the page on screen).
         if let was = announcedSwitch, switching == nil {
             announcedSwitch = nil
-            if was == rowsCurrentTitle, host?.viewIfLoaded?.window != nil { HQAnnounce.say(String(localized: "Now on \(was)")) }
+            if was == rowsCurrentTitle, host?.viewIfLoaded?.window != nil { InkBotAnnounce.say(String(localized: "Now on \(was)")) }
         } else if let switching {
             announcedSwitch = switching
         }
@@ -157,11 +157,11 @@ import UIKit
         config.image = UIImage(systemName: "chevron.down", withConfiguration: chevronConfig)
         config.imagePlacement = .trailing
         config.imagePadding = 4
-        config.baseForegroundColor = HQPalette.label2
+        config.baseForegroundColor = InkBotPalette.label2
         // [mac-audit] Owner 2026-11-02: one line, cut at the end; a long computer name ("alex’s Mac Studio") wrapped
         // onto two clipped lines under the title.
         config.titleLineBreakMode = .byTruncatingTail
-        let button = TallTouchButton(configuration: config).hqPad()
+        let button = TallTouchButton(configuration: config).inkBotPad()
         button.showsMenuAsPrimaryAction = true
         button.menu = UIMenu(title: String(localized: "Gateways"), children: [UIDeferredMenuElement.uncached { [weak self] completion in
             completion(self.map { $0.menu([]).children } ?? [])

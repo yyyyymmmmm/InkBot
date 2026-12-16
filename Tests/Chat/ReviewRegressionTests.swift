@@ -4,7 +4,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private func joinedText(_ m: ChatMessage?) -> String {
     (m?.parts ?? []).compactMap { if case .text(let t) = $0 { return t } else { return nil } }.joined()
@@ -882,7 +882,7 @@ struct ReviewDataRegressionTests {
 
     @Test func pluginRouteStaysOffAfterAFallbackUntilTheGatewayRestarts() async throws {
         let ready: JSONValue = ["replay_epoch": "e1", "performance": ["version": 1, "history_display": 1,
-                                                                     "history_path": "hermes-hq-performance.v1"]]
+                                                                     "history_path": "inkbot-bridge-performance.v1"]]
         let features = try #require(PerformanceFeatures(ready: ready))
         let client = FakeGatewayClient(ready: ready)
         let core = try ChatFixtures.data("perf-page-latest-24.json")
@@ -900,7 +900,7 @@ struct ReviewDataRegressionTests {
         #expect(client.restLog.last?.path == "/api/sessions/s1/messages")      // straight to the core route
         client.setReady(["replay_epoch": "e2"])                                 // gateway restarted: try the plugin again
         _ = try await HistoryAPI.fetch(client: client, request: request, features: features, gate: gate)
-        #expect(client.restLog.suffix(2).map(\.path) == ["/api/plugins/hermes-hq-performance/sessions/s1/messages",
+        #expect(client.restLog.suffix(2).map(\.path) == ["/api/plugins/inkbot-bridge-performance/sessions/s1/messages",
                                                           "/api/sessions/s1/messages"])
     }
 
@@ -937,7 +937,7 @@ struct ReviewDataRegressionTests {
         let file = try #require(FileManager.default.enumerator(at: cache.root, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }.first { $0.pathExtension == "hqt" })
         // Magic, savedAt, flags, then a message count of UInt64.max (10-byte varint).
-        var bytes = Array("HQT1".utf8) + [UInt8](repeating: 0, count: 8) + [0]
+        var bytes = Array("InkBotT1".utf8) + [UInt8](repeating: 0, count: 8) + [0]
         bytes += [UInt8](repeating: 0xFF, count: 9) + [0x01]
         try Data(bytes).write(to: file)
         let fresh = TranscriptCache(root: cache.root)

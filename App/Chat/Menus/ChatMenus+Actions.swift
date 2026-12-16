@@ -415,7 +415,7 @@ extension ChatMenus {
     }
 
     #if DEBUG
-    /// [Mac AAA 2026-11-17] Tours: Edit on your newest message (`-HQDebugMacShotsFloat`'s edit step).
+    /// [Mac AAA 2026-11-17] Tours: Edit on your newest message (`-InkBotDebugMacShotsFloat`'s edit step).
     func debugBeginEdit() {
         guard let id = session.messages.last(where: { $0.role == .user })?.id else { return }
         beginEdit(id)
@@ -655,7 +655,7 @@ final class ComposerEditBanner: UIView, ComposerFieldWatching {
         if let note {
             let line = UILabel()
             line.text = note
-            line.font = HQFont.preferred(.footnote)
+            line.font = InkBotFont.preferred(.footnote)
             line.adjustsFontForContentSizeCategory = true
             line.textColor = ChatPalette.label2
             line.numberOfLines = noteLines
@@ -673,14 +673,14 @@ final class ComposerEditBanner: UIView, ComposerFieldWatching {
             config.baseForegroundColor = ChatPalette.tintText
             config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
                 var out = incoming
-                out.font = HQFont.preferred(.footnote)
+                out.font = InkBotFont.preferred(.footnote)
                 return out
             }
         } else {
             config.image = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium))
             config.baseForegroundColor = ChatPalette.label2
         }
-        let cancel = UIButton(configuration: config).hqPad()
+        let cancel = UIButton(configuration: config).inkBotPad()
         cancel.accessibilityLabel = cancelLabel
         cancel.accessibilityIdentifier = "\(identifier).cancel"
         cancel.addAction(UIAction { [weak self] _ in
@@ -703,7 +703,7 @@ final class ComposerEditBanner: UIView, ComposerFieldWatching {
                 out.font = .menusFont(.footnote, weight: .semibold)
                 return out
             }
-            let save = UIButton(configuration: saveConfig).hqPad()
+            let save = UIButton(configuration: saveConfig).inkBotPad()
             save.accessibilityIdentifier = "\(identifier).save"
             save.addAction(UIAction { [weak self] _ in self?.onSave?() }, for: .primaryActionTriggered)
             save.setContentHuggingPriority(.required, for: .horizontal)

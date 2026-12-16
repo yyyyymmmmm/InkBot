@@ -6,7 +6,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite(.serialized) struct ArtifactTextModeStripTests {
     private static func theme(desktop: Bool, skin: String = SkinCatalog.defaultID) -> ThemeSet {
@@ -64,7 +64,7 @@ import UIKit
     @Test func switchingLookInNavigationBarDoesNotCrashOrDuplicateModeSwitch() async throws {
         let native = Self.theme(desktop: false)
         let desktop = Self.theme(desktop: true)
-        let desktopMidnight = Self.theme(desktop: true, skin: "midnight")
+        let desktopGitHub = Self.theme(desktop: true, skin: "github")
         let (window, _, viewer) = try await mountViewer(modesUnder: false, theme: native)
         defer { window.isHidden = true }
 
@@ -85,7 +85,7 @@ import UIKit
         #expect((viewer.navigationItem.rightBarButtonItems?.count ?? 0) == 2)
 
         // Skin change while staying in Desktop Look.
-        notifyThemeChange(desktopMidnight, window: window)
+        notifyThemeChange(desktopGitHub, window: window)
         #expect(modeItems(in: viewer.navigationItem.rightBarButtonItems).count == 1)
         #expect(viewer.children.isEmpty)
         #expect((viewer.navigationItem.rightBarButtonItems?.count ?? 0) == 2)

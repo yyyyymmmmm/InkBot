@@ -4,7 +4,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// A GatewayClient that also answers server requests, recording every frame and call.
 nonisolated final class PromptFakeClient: GatewayClient, ServerRequestAnswering, Sendable {

@@ -61,10 +61,10 @@ final class BackgroundTasksBody: UIView, ShelfMeasuredBody {
         split.spacing = dp(10)
         divider.backgroundColor = ChatPalette.separator
         divider.translatesAutoresizingMaskIntoConstraints = false
-        let dividerWidth = divider.widthAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale))
+        let dividerWidth = divider.widthAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale))
         dividerWidth.isActive = true
         registerForTraitChanges([UITraitDisplayScale.self]) { (body: BackgroundTasksBody, _) in
-            dividerWidth.constant = HQShape.pixel(body.traitCollection.displayScale)
+            dividerWidth.constant = InkBotShape.pixel(body.traitCollection.displayScale)
         }
         pageColumn.axis = .vertical
         placeholder.text = String(localized: "Choose a background task to see its output.")
@@ -206,7 +206,7 @@ final class BackgroundTaskRow: ShelfRowControl {
     var onStop: ((String) -> Void)?
     var onOpen: ((String) -> Void)?
 
-    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: HQFont.symbolSize(15, like: .subheadline, cap: 24))
+    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: InkBotFont.symbolSize(15, like: .subheadline, cap: 24))
     private let title = ShelfText.label(ShelfText.footnoteBold, lines: 2)
     private let detail = ShelfText.label(ShelfText.footnote, color: ChatPalette.label2, lines: 1)
     private let outputBox = UIView()
@@ -222,7 +222,7 @@ final class BackgroundTaskRow: ShelfRowControl {
     private let timer = UILabel()
     private let chevron = UIImageView(image: SubagentLook.image("chevron.right", size: dp(12)))
     private var chevronWidth: NSLayoutConstraint!
-    private let more = UIButton(type: .system).hqPad()
+    private let more = UIButton(type: .system).inkBotPad()
     private var command: BackgroundProcess?
     private var timing: BackgroundTaskTiming?
     private var picked = false
@@ -242,7 +242,7 @@ final class BackgroundTaskRow: ShelfRowControl {
         detail.lineBreakMode = .byTruncatingMiddle
         detail.accessibilityIdentifier = "chat.background.detail"
         detail.isUserInteractionEnabled = false
-        let mono = HQFont.monoFace(ofSize: ShelfText.caption.pointSize, weight: .regular)
+        let mono = InkBotFont.monoFace(ofSize: ShelfText.caption.pointSize, weight: .regular)
         earlierOutput.font = mono
         earlierOutput.lineBreakMode = .byTruncatingTail
         earlierOutput.isUserInteractionEnabled = false
@@ -266,7 +266,7 @@ final class BackgroundTaskRow: ShelfRowControl {
         boxInsets = [top, leading, trailing, bottom]
         NSLayoutConstraint.activate(boxInsets)
 
-        timer.font = HQFont.monoDigitFace(ofSize: ShelfText.footnote.pointSize, weight: .regular)
+        timer.font = InkBotFont.monoDigitFace(ofSize: ShelfText.footnote.pointSize, weight: .regular)
         timer.textColor = ChatPalette.label2
         timer.textAlignment = .right
         timer.isUserInteractionEnabled = false
@@ -275,7 +275,7 @@ final class BackgroundTaskRow: ShelfRowControl {
         chevron.tintColor = ChatPalette.label2
         chevron.contentMode = .center
         chevron.isUserInteractionEnabled = false
-        more.setImage(SubagentLook.image("ellipsis.circle", size: HQFont.symbolSize(17, like: .subheadline, cap: 26), weight: .regular), for: .normal)
+        more.setImage(SubagentLook.image("ellipsis.circle", size: InkBotFont.symbolSize(17, like: .subheadline, cap: 26), weight: .regular), for: .normal)
         more.tintColor = ChatPalette.label2
         more.showsMenuAsPrimaryAction = true
         more.accessibilityLabel = String(localized: "Task Actions")
@@ -326,7 +326,7 @@ final class BackgroundTaskRow: ShelfRowControl {
         self.command = command
         self.timing = timing
         self.picked = picked
-        layer.cornerRadius = HQShape.radius(12, .card)
+        layer.cornerRadius = InkBotShape.radius(12, .card)
         backgroundColor = picked ? ChatPalette.fill4 : .clear
         let name = command.headline
         if title.text != name { title.text = name }
@@ -349,7 +349,7 @@ final class BackgroundTaskRow: ShelfRowControl {
         earlierOutput.isHidden = earlier.isEmpty
         if earlierOutput.text != earlier { earlierOutput.text = earlier }
         outputBox.backgroundColor = hasOutput ? ChatPalette.fill4 : .clear
-        outputBox.layer.cornerRadius = HQShape.radius(8, .card)
+        outputBox.layer.cornerRadius = InkBotShape.radius(8, .card)
         outputTrailingMore.isActive = !hasOutput
         outputTrailingEdge.isActive = hasOutput
         outputClearMore.isActive = hasOutput
@@ -376,14 +376,14 @@ final class BackgroundTaskRow: ShelfRowControl {
             items.append(UIAction(title: String(localized: "Copy Output"), image: UIImage(systemName: "doc.on.doc")) { _ in
                 UIPasteboard.general.string = output
                 Haptics.play(.success)
-                HQAnnounce.say(String(localized: "Output copied to clipboard"))
+                InkBotAnnounce.say(String(localized: "Output copied to clipboard"))
             })
         }
         let fullCommand = command.effectiveCommand
         items.append(UIAction(title: String(localized: "Copy Command"), image: UIImage(systemName: "terminal")) { _ in
             UIPasteboard.general.string = fullCommand
             Haptics.play(.success)
-            HQAnnounce.say(String(localized: "Command copied to clipboard"))
+            InkBotAnnounce.say(String(localized: "Command copied to clipboard"))
         })
         items.append(UIAction(title: String(localized: "Stop Task"), image: UIImage(systemName: "stop.circle"), attributes: .destructive) { [weak self] _ in
             self?.onStop?(id)
@@ -424,7 +424,7 @@ final class BackgroundBackRow: ShelfRowControl {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        layer.cornerRadius = HQShape.radius(12, .card)
+        layer.cornerRadius = InkBotShape.radius(12, .card)
         layer.cornerCurve = .continuous
         icon.tintColor = ChatPalette.tint
         for v: UIView in [icon, words] {
@@ -459,9 +459,9 @@ final class BackgroundBackRow: ShelfRowControl {
 /// One job's full page: untruncated headline, status + live timer + Stop, start/freshness/PID metadata,
 /// optional bot context and watch patterns, live multi-line output with Copy & Show All, folder, and full command.
 final class BackgroundTaskDetailView: UIView {
-    let stop = UIButton(type: .custom).hqPad()
-    let outputToggle = UIButton(type: .system).hqPad()
-    let commandToggle = UIButton(type: .system).hqPad()
+    let stop = UIButton(type: .custom).inkBotPad()
+    let outputToggle = UIButton(type: .system).inkBotPad()
+    let commandToggle = UIButton(type: .system).inkBotPad()
 
     private let headline = ShelfText.label(ShelfText.subheadline)
     private let status = ShelfText.label(ShelfText.footnote, lines: ShelfText.isLarge ? 0 : 1)
@@ -471,15 +471,15 @@ final class BackgroundTaskDetailView: UIView {
     private let noteText = ShelfText.label(ShelfText.footnote)
     private let watchSection = UIStackView()
     private let watchText = ShelfText.label(ShelfText.footnote, color: ChatPalette.label2)
-    private let copyOutput = UIButton(type: .system).hqPad()
+    private let copyOutput = UIButton(type: .system).inkBotPad()
     private let outputBox = UIView()
-    private let outputLabel = ShelfText.label(HQFont.mono(12.5, like: .footnote, cap: 22))
+    private let outputLabel = ShelfText.label(InkBotFont.mono(12.5, like: .footnote, cap: 22))
     private let folderSection = UIStackView()
-    private let folderLabel = ShelfText.label(HQFont.mono(12.5, like: .footnote, cap: 22), color: ChatPalette.label)
+    private let folderLabel = ShelfText.label(InkBotFont.mono(12.5, like: .footnote, cap: 22), color: ChatPalette.label)
     private let commandSection = UIStackView()
-    private let copyCommand = UIButton(type: .system).hqPad()
+    private let copyCommand = UIButton(type: .system).inkBotPad()
     private let commandBox = UIView()
-    private let commandLabel = ShelfText.label(HQFont.mono(12.5, like: .footnote, cap: 22))
+    private let commandLabel = ShelfText.label(InkBotFont.mono(12.5, like: .footnote, cap: 22))
 
     private var command: BackgroundProcess?
     private var timing: BackgroundTaskTiming?
@@ -510,7 +510,7 @@ final class BackgroundTaskDetailView: UIView {
     }
 
     private static func copyButton(_ id: String, label: String) -> UIButton {
-        let b = UIButton(type: .system).hqPad()
+        let b = UIButton(type: .system).inkBotPad()
         var c = UIButton.Configuration.plain()
         c.title = String(localized: "Copy")
         c.baseForegroundColor = ChatPalette.tintText
@@ -556,11 +556,11 @@ final class BackgroundTaskDetailView: UIView {
             column.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -dp(4)),
         ])
 
-        headline.font = HQFont.face(ofSize: ShelfText.subheadline.pointSize, weight: .semibold)
+        headline.font = InkBotFont.face(ofSize: ShelfText.subheadline.pointSize, weight: .semibold)
         headline.accessibilityTraits = .header
         headline.accessibilityIdentifier = "chat.background.detail.title"
         status.lineBreakMode = .byTruncatingTail
-        timer.font = HQFont.monoDigitFace(ofSize: ShelfText.footnote.pointSize, weight: .regular)
+        timer.font = InkBotFont.monoDigitFace(ofSize: ShelfText.footnote.pointSize, weight: .regular)
         timer.textColor = ChatPalette.label2
         timer.setContentHuggingPriority(.required, for: .horizontal)
         timer.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -833,13 +833,13 @@ final class BackgroundTaskDetailView: UIView {
         guard let text = command?.cleanedTail, !text.isEmpty else { return }
         UIPasteboard.general.string = text
         Haptics.play(.success)
-        HQAnnounce.say(String(localized: "Output copied to clipboard"))
+        InkBotAnnounce.say(String(localized: "Output copied to clipboard"))
     }
 
     private func copyCommandTapped() {
         guard let text = command?.effectiveCommand, !text.isEmpty else { return }
         UIPasteboard.general.string = text
         Haptics.play(.success)
-        HQAnnounce.say(String(localized: "Command copied to clipboard"))
+        InkBotAnnounce.say(String(localized: "Command copied to clipboard"))
     }
 }

@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 struct BotPhotoStoreTests {
@@ -119,7 +119,7 @@ struct BotPhotoStoreTests {
     }
 
     @Test func theUploadWaitIsThirtySeconds() {
-        // The UI test of "no gateway on Save" runs with a shorter wait (`-HQDebugUploadTimeout`); this pins the real one.
+        // The UI test of "no gateway on Save" runs with a shorter wait (`-InkBotDebugUploadTimeout`); this pins the real one.
         #expect(BotPhotoTiming().uploadTimeout == .seconds(30))
         #expect(BotPhotoTiming.standard.uploadTimeout == .seconds(30))
         #expect(BotPhotoTiming().fetchTimeout == .seconds(30))

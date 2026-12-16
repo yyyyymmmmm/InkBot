@@ -17,7 +17,7 @@ import UIKit
         let navigation = MenusSheet.wrap(list, title: String(localized: "Chats with \(name)"), closeWord: .done)
         // Unlike a picker this is a list to browse: Done explicitly closes it.
         list.navigationItem.leftBarButtonItem = nil
-        let done = UIBarButtonItem.hqDone(action: UIAction { [weak list] _ in
+        let done = UIBarButtonItem.inkBotDone(action: UIAction { [weak list] _ in
             guard let list else { return }
             MenusSheet.close(list) {}
         })
@@ -50,7 +50,7 @@ private final class PhoneBotChatsController: UIViewController, UITableViewDataSo
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         table.backgroundColor = .clear
         table.dataSource = self
         table.delegate = self
@@ -106,18 +106,18 @@ private final class PhoneBotChatsController: UIViewController, UITableViewDataSo
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
-        cell.backgroundColor = HQPalette.card
+        cell.backgroundColor = InkBotPalette.card
         var content = UIListContentConfiguration.subtitleCell()
-        content.textProperties.font = HQFont.preferred(.body)
-        content.textProperties.color = HQPalette.label
-        content.secondaryTextProperties.font = HQFont.preferred(.caption1)
-        content.secondaryTextProperties.color = HQPalette.label2
+        content.textProperties.font = InkBotFont.preferred(.body)
+        content.textProperties.color = InkBotPalette.label
+        content.secondaryTextProperties.font = InkBotFont.preferred(.caption1)
+        content.secondaryTextProperties.color = InkBotPalette.label2
         content.textProperties.numberOfLines = 2
         content.secondaryTextProperties.numberOfLines = 2
         if indexPath.section == 0 {
             content.text = String(localized: "New Chat")
             content.image = UIImage(systemName: "square.and.pencil")
-            content.imageProperties.tintColor = HQPalette.tint
+            content.imageProperties.tintColor = InkBotPalette.tint
             cell.accessibilityIdentifier = "phone-bot-chats.new"
         } else {
             let chat = groups[indexPath.section - 1].chats[indexPath.row]
@@ -127,7 +127,7 @@ private final class PhoneBotChatsController: UIViewController, UITableViewDataSo
             let time = ListTime.string(chat.lastActive)
             if needsInput {
                 content.secondaryText = String(localized: "Needs Your Input")
-                content.image = SessionStrip.dot(HQPalette.orange)
+                content.image = SessionStrip.dot(InkBotPalette.orange)
             } else if working {
                 content.secondaryText = chat.step ?? String(localized: "Working…")
                 content.image = SessionStrip.dot(SessionStrip.workingColor)
@@ -137,7 +137,7 @@ private final class PhoneBotChatsController: UIViewController, UITableViewDataSo
             } else {
                 content.secondaryText = time.isEmpty ? nil : time
                 content.image = UIImage(systemName: chat.pinned ? "pin" : "bubble.left")
-                content.imageProperties.tintColor = HQPalette.label2
+                content.imageProperties.tintColor = InkBotPalette.label2
             }
             cell.accessibilityIdentifier = "phone-bot-chats.chat.\(chat.id)"
             cell.accessibilityValue = needsInput ? String(localized: "Needs Your Input") : working ? String(localized: "Working") : chat.unread ? String(localized: "Unread") : nil
@@ -198,7 +198,7 @@ final class DrawerLauncher: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        if isBeingDismissed, let origin { HQToast.moveRecovery(from: self, to: origin) }
+        if isBeingDismissed, let origin { InkBotToast.moveRecovery(from: self, to: origin) }
     }
 
     override func loadView() {

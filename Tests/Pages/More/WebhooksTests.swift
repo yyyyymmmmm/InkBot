@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private func keys(_ value: JSONValue?) -> [String] { (value?.object ?? [:]).keys.sorted() }
 

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite("Bot drawer scopes and full-text search")
 struct DrawerChatListTests {

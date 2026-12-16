@@ -145,7 +145,7 @@ import UIKit
         for document in settings { document.checkNow() }
         let hasSyncPending = sync?.hasPending == true
         guard hasSyncPending || uiPrefs != nil else { return }
-        let time = BackgroundTime.begin("Hermes HQ sync")
+        let time = BackgroundTime.begin("InkBot sync")
         let syncRef = sync
         let uiPrefsRef = uiPrefs
         Task { @MainActor in
@@ -172,7 +172,7 @@ import UIKit
                      WorkingRing.didChange] {
             center.post(name: name, object: nil)
         }
-        // Notify model pickers and UiPreferencesSync when model preferences arrive from another HQ device.
+        // Notify model pickers and UiPreferencesSync when model preferences arrive from another InkBot device.
         let modelPrefixes = [
             ModelPrefs.favoritesKey + "|",
             ModelPrefs.presetsKey + "|",

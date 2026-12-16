@@ -35,7 +35,7 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.sheetPage
+        view.backgroundColor = InkBotPalette.sheetPage
         view.accessibilityIdentifier = "mermaid.sheet"
 
         scroll.translatesAutoresizingMaskIntoConstraints = false
@@ -137,12 +137,12 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
 
     @objc private func doubleTapped(_ tap: UITapGestureRecognizer) {
         if scroll.zoomScale > 1.05 {
-            scroll.setZoomScale(1, animated: !HQMotion.reduced)
+            scroll.setZoomScale(1, animated: !InkBotMotion.reduced)
         } else {
             let pt = tap.location(in: imageView)
             let w = scroll.bounds.width / 2.2
             let h = scroll.bounds.height / 2.2
-            scroll.zoom(to: CGRect(x: pt.x - w / 2, y: pt.y - h / 2, width: w, height: h), animated: !HQMotion.reduced)
+            scroll.zoom(to: CGRect(x: pt.x - w / 2, y: pt.y - h / 2, width: w, height: h), animated: !InkBotMotion.reduced)
         }
     }
 
@@ -153,9 +153,9 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
                 let tv = UITextView()
                 tv.translatesAutoresizingMaskIntoConstraints = false
                 tv.isEditable = false
-                tv.font = HQFont.mono(ofSize: 13)
-                tv.textColor = HQPalette.label
-                tv.backgroundColor = HQPalette.sheetPage
+                tv.font = InkBotFont.mono(ofSize: 13)
+                tv.textColor = InkBotPalette.label
+                tv.backgroundColor = InkBotPalette.sheetPage
                 tv.textContainerInset = UIEdgeInsets(top: dp(16), left: dp(16), bottom: dp(16), right: dp(16))
                 tv.text = diagram.source
                 tv.accessibilityIdentifier = "mermaid.source"
@@ -187,7 +187,7 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
               UIImage(data: png) != nil else { return false }
         UIPasteboard.general.setData(png, forPasteboardType: "public.png")
         Haptics.play(.success)
-        HQAnnounce.say(String(localized: "Diagram image copied"))
+        InkBotAnnounce.say(String(localized: "Diagram image copied"))
         copyItem?.image = UIImage(systemName: "checkmark")
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
@@ -232,7 +232,7 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
             let copySrc = UIAction(title: String(localized: "Copy Mermaid Source"), image: UIImage(systemName: "chevron.left.forwardslash.chevron.right")) { _ in
                 UIPasteboard.general.string = self?.diagram.source
                 Haptics.play(.success)
-                HQAnnounce.say(String(localized: "Mermaid source copied"))
+                InkBotAnnounce.say(String(localized: "Mermaid source copied"))
             }
             let shareImg = UIAction(title: String(localized: "Share PNG…"), image: UIImage(systemName: "square.and.arrow.up")) { _ in
                 self?.sharePNG()

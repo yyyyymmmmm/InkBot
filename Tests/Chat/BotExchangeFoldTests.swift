@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [exchange] Once the bot starts talking with another bot after your message, its replies to you fold into the run's
 /// line with the bots' messages while the talk goes on (owner, 2026-10-29: "the entire exchange needs to be in the
@@ -670,7 +670,7 @@ struct BotExchangeFoldTests {
             #expect(BotSaidRules.newsForYou(rows: stored, since: t0 + 60, own: seats[0], seats: seats, whole: true))
         }
 
-        // Already-cached HQT6 transcript where the cron row was previously hydrated as a `.system` "Background update":
+        // Already-cached InkBotT6 transcript where the cron row was previously hydrated as a `.system` "Background update":
         let cachedCron = ChatMessage(id: "c-cached", role: .system, parts: [.text("Background update")],
                                      timestamp: now.addingTimeInterval(49 * 60), rowId: 3)
         let cachedThread = [

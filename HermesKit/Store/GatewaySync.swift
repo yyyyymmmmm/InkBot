@@ -3,7 +3,7 @@
 // artifacts, the Sessions and Bots orders and the settings were kept in files and UserDefaults on each device, so the
 // Mac never saw what the iPhone did.
 //
-// Each synced thing is one document on the gateway: `ui_meta["hermes-hq-sync.<name>"]` on the default bot's profile,
+// Each synced thing is one document on the gateway: `ui_meta["inkbot-sync.<name>"]` on the default bot's profile,
 // beside the group chats' mirror (GroupSync), so every gateway has it with no add-on and every device signed in to that
 // gateway reads the same one, whatever address it was signed in with. The envelope is
 //
@@ -34,7 +34,7 @@ nonisolated enum GatewaySyncMerge: Sendable {
 
 /// A store whose user choices are kept on the gateway for every device.
 @MainActor protocol GatewaySynced: AnyObject {
-    /// The `ui_meta` key's tail ("pins" → `hermes-hq-sync.pins`).
+    /// The `ui_meta` key's tail ("pins" → `inkbot-sync.pins`).
     var syncName: String { get }
     /// Its synced part now. Called often: compared with the last one sent or taken, so only a real change writes.
     func syncValue() -> JSONValue
@@ -51,7 +51,7 @@ extension GatewaySynced {
 }
 
 @MainActor final class GatewaySync {
-    static let keyPrefix = "hermes-hq-sync."
+    static let keyPrefix = "inkbot-sync."
     /// Under the gateway's 64 KB cap per write, with room for the envelope.
     static let maxBytes = 60_000
     static let maxTries = 6
@@ -72,7 +72,7 @@ extension GatewaySynced {
     private let knownURL: URL?
     private var knownDirty = false
     private var knownSaveWork: DispatchWorkItem?
-    nonisolated private static let knownDiskQueue = DispatchQueue(label: "hermeshq.gateway-sync-known", qos: .utility)
+    nonisolated private static let knownDiskQueue = DispatchQueue(label: "com.inkbot.app.gateway-sync-known", qos: .utility)
     private var stateCache: [String: State] = [:]
     private var lastRaw: [String: JSONValue?] = [:]
     private var adopting: Set<String> = []

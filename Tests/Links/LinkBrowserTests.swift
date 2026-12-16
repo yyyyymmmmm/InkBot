@@ -3,7 +3,7 @@ import SafariServices
 import SwiftUI
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [links-browser] Settings › Open Links In: web links go to the browser chosen; a file a bot made never does.
 @Suite struct LinkBrowserTests {

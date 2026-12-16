@@ -1,11 +1,11 @@
 // More Accurate Words (docs/spec/3x-live-words.md §2.2): how a take is heard again as it grows, where a long one is
 // cut, and what ends it. The model itself doesn't run in simulators (it is a 470 MB download): a stand-in "hears" one
-// word per second of sound, and the model is checked on a Mac with `-HQDebugLiveWordsFile` (spec §7).
+// word per second of sound, and the model is checked on a Mac with `-InkBotDebugLiveWordsFile` (spec §7).
 
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// "Hears" a stretch as its length: 3.2 s of sound is "w w w" (and counts the passes).
 nonisolated final class SecondsHearing: ParakeetHearing {

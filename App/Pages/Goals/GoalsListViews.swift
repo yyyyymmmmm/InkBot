@@ -75,9 +75,9 @@ struct GoalCard: View {
     var tick: (String) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var textRing: CGFloat = 32
-    private var ringSize: CGFloat { HQFont.scaled(textRing) }
+    private var ringSize: CGFloat { InkBotFont.scaled(textRing) }
     @ScaledMetric(relativeTo: .body) private var textFace: CGFloat = 22
-    private var faceSize: CGFloat { HQFont.scaled(textFace) }
+    private var faceSize: CGFloat { InkBotFont.scaled(textFace) }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: EditorialCard.Tier.card.radius, style: .continuous)
@@ -89,15 +89,15 @@ struct GoalCard: View {
                 GoalRing(fraction: model.fraction, color: model.color, size: ringSize, quiet: model.greyRing)
                 VStack(alignment: .leading, spacing: dp(2)) {
                     Text(model.title)
-                        .font(Font.hq(.body, weight: .semibold))
-                        .foregroundStyle(model.quiet ? Color.hqLabel2 : Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: .semibold))
+                        .foregroundStyle(model.quiet ? Color.inkBotLabel2 : Color.inkBotLabel)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                     line
                     if let stall = model.stall {
                         Text(stall)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqOrange)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotOrange)
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("goal.card.stall")
@@ -115,17 +115,17 @@ struct GoalCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                     Button { tick(next.id) } label: {
                         Image(systemName: model.ticking ? "checkmark.circle.fill" : "circle")
-                            .font(Font.hq(.callout, weight: .light))
-                            .foregroundStyle(model.ticking ? Color.hqTint : Color.hqLabel3)
+                            .font(Font.inkBot(.callout, weight: .light))
+                            .foregroundStyle(model.ticking ? Color.inkBotTint : Color.inkBotLabel3)
                             .contentShape(Rectangle().inset(by: -10))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Mark \(next.title) Done")   // the card speaks as one; this names the tick for UI tests and the Mac
                     .accessibilityIdentifier("goal.card.tick")
                     Text(next.title)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(model.ticking ? Color.hqLabel2 : Color.hqLabel)
-                        .strikethrough(model.ticking, color: Color.hqLabel3)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(model.ticking ? Color.inkBotLabel2 : Color.inkBotLabel)
+                        .strikethrough(model.ticking, color: Color.inkBotLabel3)
                         .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -135,12 +135,12 @@ struct GoalCard: View {
                 TaskPlainHairline()
                 HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                     Image(systemName: "list.bullet.rectangle")
-                        .font(Font.hq(.callout, weight: .light))
-                        .foregroundStyle(Color.hqLabel3)
+                        .font(Font.inkBot(.callout, weight: .light))
+                        .foregroundStyle(Color.inkBotLabel3)
                         .accessibilityHidden(true)
                     Text(GoalShelfNext.planWords)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("goal.card.plan-waits")
@@ -149,8 +149,8 @@ struct GoalCard: View {
             }
         }
         .padding(.horizontal, dp(14))
-        .hqEditorialCard(.card, softOverBackdrop: true, quiet: model.quiet)
-        .hqPointerFill(shape)
+        .inkBotEditorialCard(.card, softOverBackdrop: true, quiet: model.quiet)
+        .inkBotPointerFill(shape)
         .contentShape(shape)
         .padding(.horizontal, dp(16))
         .padding(.vertical, dp(6))
@@ -167,13 +167,13 @@ struct GoalCard: View {
 
     /// The grey line, and the pace after it in its colour.
     private var line: some View {
-        let grey = Text(model.line).foregroundStyle(Color.hqLabel2)
+        let grey = Text(model.line).foregroundStyle(Color.inkBotLabel2)
         let words: Text = {
             guard let pace = model.pace else { return grey }
-            return Text("\(grey)\(Text(" · ").foregroundStyle(Color.hqLabel2))\(Text(pace.words).foregroundStyle(pace.tone.ink))")
+            return Text("\(grey)\(Text(" · ").foregroundStyle(Color.inkBotLabel2))\(Text(pace.words).foregroundStyle(pace.tone.ink))")
         }()
         return words
-            .font(Font.hq(.footnote))
+            .font(Font.inkBot(.footnote))
             .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -197,11 +197,11 @@ private struct GoalCardTickAction: ViewModifier {
 struct GoalNewRow: View {
     var body: some View {
         HStack(spacing: dp(4)) {
-            Image(systemName: "plus").font(Font.hq(.subheadline, weight: .medium)).accessibilityHidden(true)
+            Image(systemName: "plus").font(Font.inkBot(.subheadline, weight: .medium)).accessibilityHidden(true)
             Text("New Goal")
         }
-        .font(Font.hq(.subheadline))
-        .foregroundStyle(Color.hqTintText)
+        .font(Font.inkBot(.subheadline))
+        .foregroundStyle(Color.inkBotTintText)
         .padding(.horizontal, dp(20))
         .padding(.vertical, dp(10))
         .frame(maxWidth: .infinity, minHeight: dp(44), alignment: .leading)
@@ -219,8 +219,8 @@ struct GoalsEmptyRow: View {
     var add: () -> Void
 
     var body: some View {
-        // [design-study step 2] The one empty state (`HQEmptyStateView`): Grok's title and one line, with New Goal.
-        HQEmptyStateView(symbol: "flag", title: String(localized: "No Goals Yet"), text: GoalViews.emptyText, placement: .inline) {
+        // [design-study step 2] The one empty state (`InkBotEmptyStateView`): Grok's title and one line, with New Goal.
+        InkBotEmptyStateView(symbol: "flag", title: String(localized: "No Goals Yet"), text: GoalViews.emptyText, placement: .inline) {
             Button { add() } label: { Text("New Goal").padding(.horizontal, dp(6)) }
                 .buttonStyle(TaskCardButtons.style(main: true))
                 .disabled(!enabled)

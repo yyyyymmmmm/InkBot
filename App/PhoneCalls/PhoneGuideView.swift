@@ -22,7 +22,7 @@ struct PhoneGuideView: View {
                 guideStep(
                     number: "3",
                     title: String(localized: "Create your Voice API connection & AI Assistant"),
-                    detail: String(localized: "Choose your number, a Voice API connection and an assistant, then save. If you need a connection or assistant, HQ can create them here. Linking the number can change incoming call routing.")
+                    detail: String(localized: "Choose your number, a Voice API connection and an assistant, then save. If you need a connection or assistant, InkBot can create them here. Linking the number can change incoming call routing.")
                 )
                 guideStep(
                     number: "4",
@@ -50,13 +50,13 @@ struct PhoneGuideView: View {
                 guideRow(
                     symbol: "bubble.left.and.exclamationmark.bubble.right.fill",
                     title: String(localized: "Follow & steer live"),
-                    detail: String(localized: "Keep HQ open to see questions and send instructions. The transcript arrives in batches and can lag. Closing the call screen leaves the call running. Tap the call notice in chat to return.")
+                    detail: String(localized: "Keep InkBot open to see questions and send instructions. The transcript arrives in batches and can lag. Closing the call screen leaves the call running. Tap the call notice in chat to return.")
                 )
                 guideRow(
                     symbol: "text.Append",
                     symbolFallback: "doc.text",
                     title: String(localized: "Automatic Chat Summary"),
-                    detail: String(localized: "If sharing is on, HQ sends the outcome, answers and transcript to the original chat. If that chat is closed, the result waits until you open it. Manage this in Phone Calls settings.")
+                    detail: String(localized: "If sharing is on, InkBot sends the outcome, answers and transcript to the original chat. If that chat is closed, the result waits until you open it. Manage this in Phone Calls settings.")
                 )
             } header: {
                 Text("How to use Phone Calls")
@@ -65,31 +65,31 @@ struct PhoneGuideView: View {
             Section {
                 VStack(alignment: .leading, spacing: dp(6)) {
                     Text("Use Voice API (Call Control), not TeXML")
-                        .font(Font.hq(.subheadline, weight: .semibold))
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
                     Text("Choose a Voice API application with an HTTPS webhook and an enabled outbound profile. The TeXML application samplehost creates for an assistant can’t place these outbound calls.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                     Text("If the portal needs a webhook, use the no-server address below when accepted. Only enter a live address you control. samplehost sends call details there.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 .padding(.vertical, dp(2))
 
                 Button {
                     UIPasteboard.general.string = PhoneLimits.voiceWebhookURL
                     Haptics.play(.success)
-                    HQToast.copied()   // [toast] the one "Copied"
+                    InkBotToast.copied()   // [toast] the one "Copied"
                 } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: dp(2)) {
                             Text("Copy no-server webhook URL")
                             Text(PhoneLimits.voiceWebhookURL)
-                                .font(Font.hq(.caption))
-                                .foregroundStyle(Color.hqLabel2)
+                                .font(Font.inkBot(.caption))
+                                .foregroundStyle(Color.inkBotLabel2)
                         }
                         Spacer()
                         Image(systemName: "doc.on.doc")
-                            .foregroundStyle(Color.hqTintText)
+                            .foregroundStyle(Color.inkBotTintText)
                             .accessibilityHidden(true)
                     }
                 }
@@ -97,39 +97,39 @@ struct PhoneGuideView: View {
             } header: {
                 Text("Voice Connection Troubleshooting")
             } footer: {
-                Text("HQ reads call status, events, and transcripts directly from samplehost with your API key, so no webhook server is needed.")
+                Text("InkBot reads call status, events, and transcripts directly from samplehost with your API key, so no webhook server is needed.")
             }
 
             Section {
                 VStack(alignment: .leading, spacing: dp(6)) {
                     Text("If you can only call verified numbers")
-                        .font(Font.hq(.subheadline, weight: .semibold))
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
                     Text("Check your account verification, available credit and the destination countries allowed by your outbound voice profile. Your number’s country may differ from the country you’re calling.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 .padding(.vertical, dp(2))
             } header: {
                 Text("Calling Outside Your Own Number")
             }
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .accessibilityIdentifier("phone.guide")
     }
 
     private func guideStep(number: String, title: String, detail: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
             Text(number)
-                .font(Font.hq(.subheadline, weight: .bold))
-                .foregroundStyle(Color.hqTintText)
+                .font(Font.inkBot(.subheadline, weight: .bold))
+                .foregroundStyle(Color.inkBotTintText)
                 .frame(minWidth: dp(18), alignment: .leading)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
                 Text(detail)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
         .padding(.vertical, dp(2))
@@ -140,16 +140,16 @@ struct PhoneGuideView: View {
         let resolvedSymbol = UIImage(systemName: symbol) != nil ? symbol : (symbolFallback ?? "phone")
         return HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
             Image(systemName: resolvedSymbol)
-                .font(Font.hq(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.hqTintText)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotTintText)
                 .frame(minWidth: dp(20))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(title)
-                    .font(Font.hq(.subheadline, weight: .semibold))
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
                 Text(detail)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
         }
         .padding(.vertical, dp(2))

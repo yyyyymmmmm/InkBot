@@ -44,7 +44,7 @@ enum GoalPlanWithMemory {
 
     static func remember(_ team: [String]) { UserDefaults.standard.set(GoalPlanWith.stored(team), forKey: key) }
 
-    /// `-HQPagesForgetGoalPlanWith YES` (debug): the first time again.
+    /// `-InkBotPagesForgetGoalPlanWith YES` (debug): the first time again.
     static func forget() { UserDefaults.standard.removeObject(forKey: key) }
 }
 
@@ -83,15 +83,15 @@ final class GoalTeamModel {
     func toggle(_ id: String) {
         PagesHaptics.selection()
         let had = pick.has(id)
-        HQMotion.withAnimation(.snappy) { pick.toggle(id) }
-        HQAnnounce.say(had ? "\(name(id)) is off this goal" : (pick.lead == id ? "\(name(id)) leads" : "\(name(id)) is on this goal"))
+        InkBotMotion.withAnimation(.snappy) { pick.toggle(id) }
+        InkBotAnnounce.say(had ? "\(name(id)) is off this goal" : (pick.lead == id ? "\(name(id)) leads" : "\(name(id)) is on this goal"))
         save()
     }
 
     func makeLead(_ id: String) {
         PagesHaptics.selection()
-        HQMotion.withAnimation(.snappy) { pick.makeLead(id) }
-        HQAnnounce.say("\(name(id)) leads")
+        InkBotMotion.withAnimation(.snappy) { pick.makeLead(id) }
+        InkBotAnnounce.say("\(name(id)) leads")
         save()
     }
 
@@ -119,7 +119,7 @@ final class GoalTeamModel {
                 PagesHaptics.error()
                 let now = store.goal(goalID).map(GoalTeamPick.init) ?? sent
                 saved = now
-                HQMotion.withAnimation(.snappy) { pick = now }
+                InkBotMotion.withAnimation(.snappy) { pick = now }
             }
             sending = false
             save()
@@ -164,15 +164,15 @@ enum GoalTeamSheet {
     }
 }
 
-final class GoalTeamHost: UIHostingController<HQScaledRoot<GoalTeamView>> {
+final class GoalTeamHost: UIHostingController<InkBotScaledRoot<GoalTeamView>> {
     let model: GoalTeamModel
     private var fitted: CGFloat = 320
 
     init(model: GoalTeamModel) {
         self.model = model
-        super.init(rootView: HQScaledRoot(GoalTeamView(model: model)))
+        super.init(rootView: InkBotScaledRoot(GoalTeamView(model: model)))
         model.controller = self
-        rootView = HQScaledRoot(GoalTeamView(model: model, onHeight: { [weak self] in self?.fit($0) }))
+        rootView = InkBotScaledRoot(GoalTeamView(model: model, onHeight: { [weak self] in self?.fit($0) }))
         QuickAddSheet.configure(self, identifier: "goal.team") { [weak self] in self?.fitted ?? 320 }
     }
 
@@ -207,20 +207,20 @@ struct GoalTeamView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                     Text("Bots")
-                        .font(Font.hq(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .accessibilityAddTraits(.isHeader)
                     if let title = model.goal?.title {
-                        Text(title).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel3).lineLimit(1)
+                        Text(title).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel3).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     if DeviceWord.isMac {
                         Button { model.done() } label: {
-                            Image(systemName: "xmark").font(Font.hq(.footnote, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+                            Image(systemName: "xmark").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                                 .frame(width: dp(24), height: dp(24)).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .hqIconLabel(String(localized: "Close"))
+                        .inkBotIconLabel(String(localized: "Close"))
                         .accessibilityIdentifier("sheet.close")
                     }
                 }
@@ -230,8 +230,8 @@ struct GoalTeamView: View {
                 ForEach(model.bots, id: \.id) { bot in row(bot) }
 
                 Text(GoalBots.teamNote)
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, dp(10))
                     .accessibilityIdentifier("goal.team.note")
@@ -241,11 +241,11 @@ struct GoalTeamView: View {
                     Spacer(minLength: 8)
                     Button { model.done() } label: {
                         Text("Done")
-                            .font(Font.hq(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.hqOnTintFill)
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotOnTintFill)
                             .padding(.horizontal, dp(20))
                             .frame(minHeight: dp(36))
-                            .background(Capsule().fill(Color.hqTintFill))
+                            .background(Capsule().fill(Color.inkBotTintFill))
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -270,14 +270,14 @@ struct GoalTeamView: View {
             Button { model.toggle(bot.id) } label: {
                 HStack(spacing: dp(10)) {
                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                        .font(Font.hq(.title3))
-                        .foregroundStyle(on ? Color.hqTint : Color.hqLabel3)
+                        .font(Font.inkBot(.title3))
+                        .foregroundStyle(on ? Color.inkBotTint : Color.inkBotLabel3)
                         .accessibilityHidden(true)
                     HeadImage(raw: bot.head, profile: bot.id, size: faceSize).frame(width: faceSize, height: faceSize).accessibilityHidden(true)
-                    Text(bot.name).font(Font.hq(.body)).foregroundStyle(Color.hqLabel).lineLimit(1)
+                    Text(bot.name).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
                     Spacer(minLength: 8)
                     if leads {
-                        Text("Leads").font(Font.hq(.footnote, weight: .medium)).foregroundStyle(Color.hqLabel2)
+                        Text("Leads").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
                             .accessibilityIdentifier("goal.team.leads.\(bot.id)")
                     }
                 }
@@ -295,11 +295,11 @@ struct GoalTeamView: View {
             if on && !leads {
                 Button { model.makeLead(bot.id) } label: {
                     Text("Make Lead")
-                        .font(Font.hq(.footnote, weight: .medium))
-                        .foregroundStyle(Color.hqTintText)
+                        .font(Font.inkBot(.footnote, weight: .medium))
+                        .foregroundStyle(Color.inkBotTintText)
                         .padding(.horizontal, dp(10))
                         .frame(minHeight: dp(30))
-                        .background(Capsule().fill(Color.hqFill3))
+                        .background(Capsule().fill(Color.inkBotFill3))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

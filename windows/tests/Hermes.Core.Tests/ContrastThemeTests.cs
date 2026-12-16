@@ -13,11 +13,11 @@ public class ContrastThemeTests
     private static string WindowsDir()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("no windows dir");
         return dir;
     }
 
-    private static string Source(string relative) => File.ReadAllText(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", relative));
+    private static string Source(string relative) => File.ReadAllText(Path.Combine(WindowsDir(), "src", "InkBot.Windows", relative));
 
     // The runner's Aquatic-like theme from CI run 45171524778's log (synthetic names, its six colours).
     private static readonly Dictionary<string, uint> Aquatic = new()
@@ -50,12 +50,12 @@ public class ContrastThemeTests
     public void TheAppsBubbleBrushesFollowTheUserBubblePair()
     {
         var pair = ContrastTheme.For(ContrastTheme.Surface.UserBubble);
-        Assert.Equal(pair.Fill, HighContrastWalkProof.SystemColourFor("HQMeBubbleBrush"));
-        Assert.Equal(pair.Ink, HighContrastWalkProof.SystemColourFor("HQMeTextBrush"));
-        Assert.Equal(pair.Edge, HighContrastWalkProof.SystemColourFor("HQMeBorderBrush"));
+        Assert.Equal(pair.Fill, HighContrastWalkProof.SystemColourFor("InkBotMeBubbleBrush"));
+        Assert.Equal(pair.Ink, HighContrastWalkProof.SystemColourFor("InkBotMeTextBrush"));
+        Assert.Equal(pair.Edge, HighContrastWalkProof.SystemColourFor("InkBotMeBorderBrush"));
         // The tint and the words on it are the same pair (your bubble is the Mac's tint).
-        Assert.Equal(HighContrastWalkProof.SystemColourFor("HQTintBrush"), HighContrastWalkProof.SystemColourFor("HQMeBubbleBrush"));
-        Assert.Equal(HighContrastWalkProof.SystemColourFor("HQOnTintBrush"), HighContrastWalkProof.SystemColourFor("HQMeTextBrush"));
+        Assert.Equal(HighContrastWalkProof.SystemColourFor("InkBotTintBrush"), HighContrastWalkProof.SystemColourFor("InkBotMeBubbleBrush"));
+        Assert.Equal(HighContrastWalkProof.SystemColourFor("InkBotOnTintBrush"), HighContrastWalkProof.SystemColourFor("InkBotMeTextBrush"));
     }
 
     [Fact]

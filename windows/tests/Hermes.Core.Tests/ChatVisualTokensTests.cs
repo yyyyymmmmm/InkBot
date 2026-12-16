@@ -67,7 +67,7 @@ public class ChatVisualTokensTests
         Assert.Equal(4 * .77, ChatVisualTokens.ClockInset(24, false));
         Assert.Equal(0, ChatVisualTokens.ClockInset(24, true));
         Assert.Equal(0, ChatVisualTokens.ClockInset(12, false));
-        Assert.Equal("HighlightText", HighContrastWalkProof.SystemColourFor("HQMeTimeBrush"));
+        Assert.Equal("HighlightText", HighContrastWalkProof.SystemColourFor("InkBotMeTimeBrush"));
     }
 
     [Theory]
@@ -169,16 +169,16 @@ public class ChatVisualTokensTests
     public void TheViewsUseTheResolvedGroundsAndTheSameRunDecisions()
     {
         var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "HermesHQ.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new DirectoryNotFoundException();
-        string FileAt(string path) => File.ReadAllText(Path.Combine(dir, "src", "HermesHQ.Windows", path));
+        while (!File.Exists(Path.Combine(dir, "InkBot.sln"))) dir = Path.GetDirectoryName(dir) ?? throw new DirectoryNotFoundException();
+        string FileAt(string path) => File.ReadAllText(Path.Combine(dir, "src", "InkBot.Windows", path));
         var shell = System.Xml.Linq.XDocument.Parse(FileAt("Pages/ShellPage.xaml"));
         var panel = shell.Descendants().Single(e => e.Attributes().Any(a => a.Name.LocalName == "Name" && a.Value == "SidebarPane"));
-        Assert.Equal("{ThemeResource HQSidebarPanelBrush}", (string?)panel.Attribute("Background"));
+        Assert.Equal("{ThemeResource InkBotSidebarPanelBrush}", (string?)panel.Attribute("Background"));
         var chat = System.Xml.Linq.XDocument.Parse(FileAt("Pages/ChatPage.xaml"));
-        Assert.Equal("{ThemeResource HQPageBrush}", (string?)chat.Root!.Attribute("Background"));
+        Assert.Equal("{ThemeResource InkBotPageBrush}", (string?)chat.Root!.Attribute("Background"));
         var view = FileAt("Controls/MessageView.cs");
         // ChatBubbleRows.Tests checks actual incoming fill, stroke and thickness across looks.
-        Assert.Contains("Background = Res<Brush>(\"HQMeBubbleBrush\")", view);
+        Assert.Contains("Background = Res<Brush>(\"InkBotMeBubbleBrush\")", view);
         foreach (var path in new[] { "ViewModels/ChatViewModel.cs", "Pages/GroupRoomPage.cs" })
             Assert.Contains("MessageRuns.At(messages, i, fewer, day != null)", FileAt(path));
     }

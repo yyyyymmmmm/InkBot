@@ -76,7 +76,7 @@ import UIKit
     /// Picked, the look is the iOS one, Reduce Transparency is off, and chats show a background.
     static var applies: Bool {
         // [bubble-card] Card draws your own messages (and a reply in a bot's own colour) as Tinted does.
-        (ThemeTable.bubbleStyle == .tinted || ThemeTable.bubbleStyle == .card) && !HQAccessibility.reduceTransparency && Backdrop.chats.showsPicture
+        (ThemeTable.bubbleStyle == .tinted || ThemeTable.bubbleStyle == .card) && !InkBotAccessibility.reduceTransparency && Backdrop.chats.showsPicture
     }
 
     /// The soft copy of a picture, and its pixels for the contrast check.
@@ -101,8 +101,8 @@ import UIKit
         if let hit = softs.first(where: { $0.picture == picture }) { return hit.soft }
         var part = blurPart
         #if DEBUG
-        // `-HQDebugTintBlur <part>`: another blur side by side without a build (8 was the first).
-        if UserDefaults.standard.double(forKey: "HQDebugTintBlur") > 0 { part = UserDefaults.standard.double(forKey: "HQDebugTintBlur") }
+        // `-InkBotDebugTintBlur <part>`: another blur side by side without a build (8 was the first).
+        if UserDefaults.standard.double(forKey: "InkBotDebugTintBlur") > 0 { part = UserDefaults.standard.double(forKey: "InkBotDebugTintBlur") }
         #endif
         guard let image = BackdropImages.shared.image(picture)?.cgImage, let soft = makeSoft(image, blurPart: part) else { return nil }
         // Light and Dark each have their copy; anything older is let go.
@@ -173,22 +173,22 @@ import UIKit
         var colour = increaseContrast ? contrastColour : mine ? ownColour : replyColour
         var shade = increaseContrast ? 0 : Self.shade
         #if DEBUG
-        // `-HQDebugTintColour <times>` scales every colour strength, `-HQDebugTintShade <x>` sets the shade: other
+        // `-InkBotDebugTintColour <times>` scales every colour strength, `-InkBotDebugTintShade <x>` sets the shade: other
         // strengths side by side without a build.
         let defaults = UserDefaults.standard
-        if defaults.object(forKey: "HQDebugTintColour") != nil { colour *= defaults.double(forKey: "HQDebugTintColour") }
-        if !increaseContrast, defaults.object(forKey: "HQDebugTintShade") != nil { shade = defaults.double(forKey: "HQDebugTintShade") }
+        if defaults.object(forKey: "InkBotDebugTintColour") != nil { colour *= defaults.double(forKey: "InkBotDebugTintColour") }
+        if !increaseContrast, defaults.object(forKey: "InkBotDebugTintShade") != nil { shade = defaults.double(forKey: "InkBotDebugTintShade") }
         #endif
         // [tinted-dark] A reply's card is the page's colour lifted toward its solid bubble (`replyCard`); yours (and a
         // reply in a bot's own colour) keeps its own.
-        let fill = rgba(bubble), page = rgba(HQPalette.page)
+        let fill = rgba(bubble), page = rgba(InkBotPalette.page)
         var show = increaseContrast ? contrastCardShow : mine ? ownCardShow : cardShow
         var lift = cardLift
         #if DEBUG
-        // `-HQDebugTintCard <part>`: another share of the picture through a dark bubble without a build;
-        // `-HQDebugTintLift <part>`: another lift of a reply's card.
-        if defaults.object(forKey: "HQDebugTintCard") != nil { show = defaults.double(forKey: "HQDebugTintCard") }
-        if defaults.object(forKey: "HQDebugTintLift") != nil { lift = defaults.double(forKey: "HQDebugTintLift") }
+        // `-InkBotDebugTintCard <part>`: another share of the picture through a dark bubble without a build;
+        // `-InkBotDebugTintLift <part>`: another lift of a reply's card.
+        if defaults.object(forKey: "InkBotDebugTintCard") != nil { show = defaults.double(forKey: "InkBotDebugTintCard") }
+        if defaults.object(forKey: "InkBotDebugTintLift") != nil { lift = defaults.double(forKey: "InkBotDebugTintLift") }
         #endif
         let key = PaintKey(picture: picture, bubble: fill,
                            ground: fill == rgba(ChatPalette.botBubble) ? replyCard(bubble: fill, page: page, lift: lift) : nil, page: page,
@@ -276,7 +276,7 @@ import UIKit
             colour.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
             return RGBA(unit: Double(r), Double(g), Double(b), Double(a))
         }
-        return isDark(rgba(fill).over(rgba(HQPalette.page).over(.white)))
+        return isDark(rgba(fill).over(rgba(InkBotPalette.page).over(.white)))
     }
 
     /// `l` with the bubble's colour (`a0`, `b0`) and as much of `da`, `db` on top as sRGB can show.

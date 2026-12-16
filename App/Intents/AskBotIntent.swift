@@ -12,7 +12,7 @@ import Foundation
 import os
 import UniformTypeIdentifiers
 
-/// The bots Ask Bot can reach, with their Bot Chats: a `ShareRoster` kept in the app's own defaults (the native identity
+/// The bots Ask Bot can reach, with their Bot Chats: a `ShareRoster` kept in the app's own defaults (a build without the group
 /// has no App Group), written whenever the Bots list changes. Names and routing ids only, never a message or a secret.
 nonisolated enum AskRoster {
     static let key = "hq.intents.askRoster"
@@ -51,7 +51,7 @@ nonisolated enum AskRoster {
 struct AskBotIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask Bot"
     static let description: IntentDescription? = IntentDescription(
-        "Send a message, and any files, to your selected bot’s chat without opening HQ. Turn on Wait for Reply to get the bot’s answer for the next action.",
+        "Send a message, and any files, to your selected bot’s chat without opening InkBot. Turn on Wait for Reply to get the bot’s answer for the next action.",
         categoryName: "Chat")
     /// Runs without bringing the app forward: the point of an automation.
     static let supportedModes: IntentModes = .background
@@ -92,7 +92,7 @@ struct AskBotIntent: AppIntent {
         case .stillWorking:
             throw AskBotError.message("\(target.name) got your message and is still working on it. The reply will be in the chat.")
         case .failed(let said):
-            throw AskBotError.message(said.isEmpty ? String(localized: "\(target.name) couldn’t finish replying. Open the chat in HQ to see why.") : said)
+            throw AskBotError.message(said.isEmpty ? String(localized: "\(target.name) couldn’t finish replying. Open the chat in InkBot to see why.") : said)
         }
     }
 

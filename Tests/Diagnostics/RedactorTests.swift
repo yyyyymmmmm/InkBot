@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Every vector of the web app's `src/diagnostics-redact.test.ts` that exercises the redactor itself
 /// (docs/spec/3x-diagnostics.md §5, acceptance D8).

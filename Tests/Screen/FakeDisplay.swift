@@ -4,7 +4,7 @@
 
 import Foundation
 import Synchronization
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated final class FakeDisplay: Sendable {
     struct State: Sendable {

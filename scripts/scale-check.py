@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The design scale's gate (owner 2026-12-05, Grok Bot design study step 1).
 
-The app has one scale per kind of number, written down in `App/Theme/HQScale.swift`:
+The app has one scale per kind of number, written down in `App/Theme/InkBotScale.swift`:
 
     spacing  gaps, paddings, insets, Auto Layout constants
     radius   corner radii
@@ -17,7 +17,7 @@ files start at zero. A number that has to stay off the scale says why on its lin
     python3 scripts/scale-check.py --snap FILE…        move FILE's off-scale numbers to the nearest step
     python3 scripts/scale-check.py --update-baseline   write today's counts (only after a migration lowered them)
 
-Keep the steps here and in HQScale.swift the same (`ScaleTests` reads both).
+Keep the steps here and in InkBotScale.swift the same (`ScaleTests` reads both).
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ KINDS = {"spacing": SPACING, "radius": RADIUS, "text": TEXT, "alpha": ALPHA}
 
 NUM = r"(-?\d+(?:\.\d+)?|-?\.\d+)"
 RE_DP = re.compile(r"(?<![\w.])dp\(\s*" + NUM + r"\s*\)")
-RE_SCALED = re.compile(r"HQFont\.scaled\(\s*" + NUM + r"\s*\)")
+RE_SCALED = re.compile(r"InkBotFont\.scaled\(\s*" + NUM + r"\s*\)")
 RE_RAW_SIZE = re.compile(r"(?:ofSize|pointSize|size):\s*" + NUM + r"(?=\s*[,)])")
 RE_RAW_SPACING = re.compile(r"(?<![\w.])spacing:\s*" + NUM + r"(?=\s*[,)])")
 RE_RAW_PADDING = re.compile(r"\.padding\((?:\.[a-zA-Z]+,\s*|\[[^\]]*\],\s*)?" + NUM + r"\)")
@@ -82,7 +82,7 @@ def code_part(line: str) -> str:
 def is_font(prefix: str) -> bool:
     if re.search(r"HeadImage|SymbolConfiguration|Image\(", prefix):
         return False
-    return bool(re.search(r"(?:systemFont|\.system\(|UIFont|HQFont\.system|withSize|ofSize)", prefix))
+    return bool(re.search(r"(?:systemFont|\.system\(|UIFont|InkBotFont\.system|withSize|ofSize)", prefix))
 
 
 def role_of_dp(prefix: str) -> str | None:
@@ -184,7 +184,7 @@ def scan(root: Path) -> dict[str, list[tuple[int, str, str]]]:
     for path in sorted((root / "App").rglob("*.swift")):
         rel = path.relative_to(root).as_posix()
         # Backdrop artwork (gradients, paintings, posters) is a picture, not interface.
-        if rel.startswith("App/Theme/HQScale.swift") or "/Debug/" in rel or rel.startswith("App/Theme/Backdrop"):
+        if rel.startswith("App/Theme/InkBotScale.swift") or "/Debug/" in rel or rel.startswith("App/Theme/Backdrop"):
             continue
         hits = []
         for idx, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
@@ -256,7 +256,7 @@ def main() -> int:
         if len(hits) > allowed:
             sample = "; ".join(f"{rel}:{ln} {kind} {num}" for ln, kind, num in hits[:6])
             errors.append(f"[Scale] {rel}: {len(hits)} off-scale number(s), baseline {allowed}. "
-                          f"Use a step from App/Theme/HQScale.swift (`scripts/scale-check.py --snap {rel}`), "
+                          f"Use a step from App/Theme/InkBotScale.swift (`scripts/scale-check.py --snap {rel}`), "
                           f"or mark the line `scale-ok: <why>`. {sample}")
     if errors:
         print("\n".join(errors), file=sys.stderr)

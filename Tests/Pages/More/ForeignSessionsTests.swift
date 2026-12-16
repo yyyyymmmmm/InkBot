@@ -4,7 +4,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct ForeignSessionsWireTests {
     private func keys(_ value: JSONValue) -> [String] { (value.object ?? [:]).keys.sorted() }
@@ -151,7 +151,7 @@ struct ForeignSessionsRulesTests {
         typealias F = ForeignSessions
         let signIn = "Your sign-in to Hermes has expired or was rejected. Sign in again, then try again."
         let slow = "Reading the Claude Code and Codex logs on the computer running Hermes took too long. Try again in a moment."
-        let unreachable = "HQ can’t reach the computer running Hermes. Check the connection, then try again."
+        let unreachable = "InkBot can’t reach the computer running Hermes. Check the connection, then try again."
         #expect(F.scanHelp(message: "HTTP 401") == signIn)
         #expect(F.scanHelp(message: "Authentication expired") == signIn)
         #expect(F.scanHelp(message: "404 Not Found") == "This Hermes doesn’t offer importing sessions yet. Update Hermes on \(HostWord.updateTarget) to use it.")

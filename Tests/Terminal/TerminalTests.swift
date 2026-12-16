@@ -5,7 +5,7 @@ import CoreText
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @Suite("Terminal wire")
 struct TerminalWireTests {
@@ -17,7 +17,7 @@ struct TerminalWireTests {
         let parts = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
         #expect(parts.scheme == "wss")
         #expect(parts.host == "hq.example.test" && parts.port == 8443)
-        #expect(parts.path == "/hermes/api/plugins/hermes-hq-push/terminal")
+        #expect(parts.path == "/hermes/api/plugins/inkbot-bridge/terminal")
         let bridge = TerminalWire.socketURL(base: base, query: query, ticket: "fresh", path: "/api/plugins/inkbot-bridge/terminal")
         #expect(bridge?.path == "/hermes/api/plugins/inkbot-bridge/terminal")
         #expect(TerminalWire.socketURL(base: base, query: query, ticket: "fresh", path: "/unrelated") == nil)
@@ -27,7 +27,7 @@ struct TerminalWireTests {
         #expect(!items.contains { $0.name == "token" })
         #expect(items.first { $0.name == "since" }?.value == "512")
         #expect(TerminalWire.socketURL(base: URL(string: "http://127.0.0.1:9119/")!, query: [], ticket: "t")?.absoluteString
-                == "ws://127.0.0.1:9119/api/plugins/hermes-hq-push/terminal?ticket=t")
+                == "ws://127.0.0.1:9119/api/plugins/inkbot-bridge/terminal?ticket=t")
         #expect(TerminalWire.socketURL(base: URL(string: "file:///tmp")!, query: [], ticket: "t") == nil)
     }
 
@@ -63,7 +63,7 @@ struct TerminalWireTests {
         #expect(TerminalWire.ending(code: 4429, reason: nil) == .full)
         #expect(TerminalWire.ending(code: 4500, reason: "The shell could not start (OSError)") == .refused("The shell could not start (OSError)"))
         #expect(TerminalWire.ending(code: 4400, reason: "") == .refused("The computer refused the terminal."))
-        // 2026-11-02 Alex's iPhone: the Hermes HQ edge answered every dial 404 and the page spun for good.
+        // 2026-11-02 Alex's iPhone: the InkBot edge answered every dial 404 and the page spun for good.
         #expect(TerminalWire.ending(code: nil, reason: nil, refused: 404) == .blocked)
         #expect(TerminalWire.ending(code: nil, reason: nil, refused: 503) == .retry, "an edge waiting for Hermes: dial again")
         #expect(TerminalWire.ending(code: nil, reason: nil, refused: 403) == .retry)
@@ -82,7 +82,7 @@ struct TerminalWireTests {
         #expect(Page.addOn(status: 200, body: ["terminal": true, "terminalOff": false]) == .ready)
         #expect(Page.addOn(status: 200, body: ["terminal": true, "terminalOff": true]) == .off)
         #expect(Page.addOn(status: 200, body: ["terminal": false]) == .unsupported)
-        #expect(Page.addOn(status: 200, body: ["pluginVersion": "0.9.24"]) == .needsUpdate, "0.9.24 has no terminal key")
+        #expect(Page.addOn(status: 200, body: ["pluginVersion": "0.1.24"]) == .needsUpdate, "0.1.24 has no terminal key")
         #expect(Page.addOn(status: 404, body: nil) == .needsUpdate)
         #expect(Page.addOn(status: 0, body: nil) == .unknown, "no answer: the socket says itself")
         #expect(Page.addOn(status: 502, body: nil) == .unknown)
@@ -381,7 +381,7 @@ struct TerminalViewTests {
     /// cleared the layer colour and made it opaque, so the empty cells drew black.
     @Test func drawsOnThePanelColour() throws {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
-        let view = HQTerminalView(frame: window.bounds, font: TerminalSettings.font())
+        let view = InkBotTerminalView(frame: window.bounds, font: TerminalSettings.font())
         view.style()
         window.addSubview(view)
         window.isHidden = false
@@ -402,7 +402,7 @@ struct TerminalViewTests {
         let panel = [red, green, blue].map { Int(($0 * 255).rounded()) }
         func matches(_ pixel: [UInt8]) -> Bool { zip(pixel.prefix(3), panel).allSatisfy { abs(Int($0) - $1) <= 3 } && pixel[3] == 255 }
         #expect(!view.isOpaque)
-        #expect(HQTerminalView.palette.count == 16, "SwiftTerm ignores a palette that isn't 16 colours")
+        #expect(InkBotTerminalView.palette.count == 16, "SwiftTerm ignores a palette that isn't 16 colours")
         let before = try sample()
         #expect(matches(before), "before output: \(before), panel \(panel)")
         view.feed(text: "hello\r\n")
@@ -506,7 +506,7 @@ struct TerminalViewTests {
     /// and iOS stopped repeating once it read nothing before the caret (logged 2026-11-05: `position(from: 0, offset:
     /// -1)` → 0, then one deleteBackward). It now reads a space there.
     @Test func deleteAlwaysHasSomethingToDelete() throws {
-        let view = HQTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), font: TerminalSettings.font())
+        let view = InkBotTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), font: TerminalSettings.font())
         #expect(view.hasText)
         let caret = try #require(view.selectedTextRange?.start)
         func text(_ from: UITextPosition?, _ to: UITextPosition) -> String? {
@@ -527,7 +527,7 @@ struct TerminalViewTests {
     /// Without the keyboard the screen keeps an empty input view (typing focus stays, nothing slides up); asked for,
     /// the keyboard and its key bar come back.
     @Test func keyboardOnlyWhenAskedFor() {
-        let view = HQTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), font: TerminalSettings.font())
+        let view = InkBotTerminalView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), font: TerminalSettings.font())
         let bar = UIView()
         view.keyBar = bar
         #if targetEnvironment(macCatalyst)

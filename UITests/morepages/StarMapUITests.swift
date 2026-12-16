@@ -4,8 +4,8 @@
 //
 //   HQN_MOREPAGES_GATEWAYS="main" HQN_MOREPAGES_PORTS="<port>" HQN_MOREPAGES_ONLY="StarMapUITests" scripts/e2e-morepages.sh <udid>
 //
-// `-HQStarMapDebug YES` adds the element `starmap.debug` (JSON: the zoom, the counts, where a few stars are);
-// `-HQStarMapProbe YES` runs the scripted 5 s pan and zoom and leaves its frame times in `starmap.probe`.
+// `-InkBotStarMapDebug YES` adds the element `starmap.debug` (JSON: the zoom, the counts, where a few stars are);
+// `-InkBotStarMapProbe YES` runs the scripted 5 s pan and zoom and leaves its frame times in `starmap.probe`.
 
 import XCTest
 
@@ -14,7 +14,7 @@ final class StarMapUITests: MorePagesCase {
 
     /// The Map on show whatever an earlier test left chosen (a launch argument reads over the saved choice), and the
     /// debug element.
-    static let onMap = ["-HQStarMapDebug", "YES", "-pages.more.starmap.view", "map"]
+    static let onMap = ["-InkBotStarMapDebug", "YES", "-pages.more.starmap.view", "map"]
 
     private func graph(_ knobs: [String: Any]) throws { try account.control("/__fixture/graph", knobs) }
 
@@ -259,7 +259,7 @@ final class StarMapUITests: MorePagesCase {
     }
 
     @MainActor func testU16_VoiceOverOpensOnListAndTheMapHasOneElementPerCluster() throws {
-        launchSignedIn(["-HQA11yVoiceOver", "YES", "-HQA11yReduceMotion", "YES", "-HQStarMapDebug", "YES"])
+        launchSignedIn(["-InkBotA11yVoiceOver", "YES", "-InkBotA11yReduceMotion", "YES", "-InkBotStarMapDebug", "YES"])
         openMore("star-map")
         XCTAssertTrue(app.buttons["starmap.row.retired-notes"].waitForExistence(timeout: 20), "with VoiceOver on the page opens on List")
         XCTAssertFalse(canvas.exists)
@@ -299,18 +299,18 @@ final class StarMapUITests: MorePagesCase {
 
     /// Relaunch: the Map | List choice is remembered.
     @MainActor func testStress_RelaunchKeepsMapOrList() throws {
-        launchSignedIn(["-HQStarMapDebug", "YES"])
+        launchSignedIn(["-InkBotStarMapDebug", "YES"])
         openMore("star-map")
         mode("List")
         XCTAssertTrue(app.buttons["starmap.row.retired-notes"].waitForExistence(timeout: 10))
-        relaunch(["-HQStarMapDebug", "YES"])
+        relaunch(["-InkBotStarMapDebug", "YES"])
         if !app.buttons["starmap.row.retired-notes"].waitForExistence(timeout: 6) { openMore("star-map") }
         XCTAssertTrue(app.buttons["starmap.row.retired-notes"].waitForExistence(timeout: 20), "List is remembered")
         XCTAssertTrue(app.segmentedControls["starmap.mode"].buttons["List"].isSelected)
         XCTAssertTrue(app.tabBars.buttons["More"].isHittable, "the tab bar shows")
         mode("Map")
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
-        relaunch(["-HQStarMapDebug", "YES"])
+        relaunch(["-InkBotStarMapDebug", "YES"])
         if !canvas.waitForExistence(timeout: 6) { openMore("star-map") }
         XCTAssertTrue(canvas.waitForExistence(timeout: 20), "Map is remembered")
         XCTAssertTrue(app.segmentedControls["starmap.mode"].buttons["Map"].isSelected)
@@ -378,7 +378,7 @@ final class StarMapUITests: MorePagesCase {
 
     @MainActor private func probe(nodes: Int, edges: Int) throws {
         try graph(["nodes": nodes, "edges": edges])
-        launchSignedIn(["-HQStarMapProbe", "YES", "-pages.more.starmap.view", "map"])
+        launchSignedIn(["-InkBotStarMapProbe", "YES", "-pages.more.starmap.view", "map"])
         let tapped = Date()
         openMore("star-map")
         XCTAssertTrue(canvas.waitForExistence(timeout: 30), "the map of \(nodes) is on show")

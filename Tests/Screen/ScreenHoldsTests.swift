@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor struct ScreenHoldsTests {
     private final class Clock { var date = Date(timeIntervalSince1970: 1_800_000_000) }

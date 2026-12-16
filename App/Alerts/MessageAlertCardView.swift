@@ -84,7 +84,7 @@ nonisolated enum MessageAlertCardLayout {
 
     private static func font(_ style: UIFont.TextStyle, _ category: UIContentSizeCategory,
                              weight: UIFont.Weight = .regular, cap: CGFloat? = nil) -> UIFont {
-        let stepped = HQFont.drawnSans(weight)
+        let stepped = InkBotFont.drawnSans(weight)
         return PromptFonts.font(style, category, weight: stepped, cap: cap)
     }
 
@@ -92,7 +92,7 @@ nonisolated enum MessageAlertCardLayout {
         let p = NSMutableParagraphStyle()
         p.lineBreakMode = .byWordWrapping
         var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: p]
-        if HQAccessibility.buttonShapes { attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if InkBotAccessibility.buttonShapes { attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue }
         return NSAttributedString(string: string, attributes: attrs)
     }
 
@@ -583,7 +583,7 @@ final class MessageAlertCardView: UIView {
         PointerEffects.outline(control) { [weak control] in
             guard let control, control.bounds.width > 0, control.bounds.height > 0 else { return nil }
             let rect = control.plateRect
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule), strong: false)
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule), strong: false)
         }
     }
 
@@ -625,7 +625,7 @@ final class MessageAlertCardView: UIView {
         }
         for (i, v) in pillViews.enumerated() {
             v.isHidden = i >= g.pills.count
-            if i < g.pills.count { v.frame = g.pills[i].0; v.layer.cornerRadius = HQShape.radius(g.pills[i].0.height / 2, .capsule) }
+            if i < g.pills.count { v.frame = g.pills[i].0; v.layer.cornerRadius = InkBotShape.radius(g.pills[i].0.height / 2, .capsule) }
         }
 
         var shownButtons = Set<MessageAlertButton>()
@@ -740,7 +740,7 @@ final class AlertWordControl: UIControl {
     override func layoutSubviews() {
         super.layoutSubviews()
         plate.frame = plateRect
-        plate.layer.cornerRadius = HQShape.radius(plate.frame.height / 2, .capsule)
+        plate.layer.cornerRadius = InkBotShape.radius(plate.frame.height / 2, .capsule)
     }
 
     override var isHighlighted: Bool {

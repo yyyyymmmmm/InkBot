@@ -178,13 +178,13 @@ enum QuickActionAddSheet {
     }
 }
 
-final class QuickActionAddHost: UIHostingController<HQScaledRoot<QuickActionAddView>> {
+final class QuickActionAddHost: UIHostingController<InkBotScaledRoot<QuickActionAddView>> {
     init(pages: [QuickActionChoice], onAdd: @escaping (QuickTile) -> Void) {
         var view = QuickActionAddView(pages: pages)
         weak var weakSelf: QuickActionAddHost?
         view.choose = { choice in weakSelf?.setUp(choice) }
         self.onAdd = onAdd
-        super.init(rootView: HQScaledRoot(view))
+        super.init(rootView: InkBotScaledRoot(view))
         weakSelf = self
     }
 
@@ -225,13 +225,13 @@ struct QuickActionAddView: View {
             group(String(localized: "Organize"), QuickActionChoice.organize)
             if allGroups.allSatisfy({ $0.allSatisfy { !$0.matches(words) } }) {
                 Text("No actions or pages match “\(words)”.")
-                    .font(Font.hq(.body))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.body))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .listRowBackground(Color.clear)
             }
         }
         .searchable(text: $words, placement: .navigationBarDrawer(displayMode: .always), prompt: String(localized: "Search actions and pages"))
-        .hqGroupedPage()
+        .inkBotGroupedPage()
     }
 
     @ViewBuilder private func group(_ title: String, _ choices: [QuickActionChoice]) -> some View {
@@ -241,14 +241,14 @@ struct QuickActionAddView: View {
                 ForEach(shown) { choice in
                     Button { choose(choice) } label: {
                         HStack(spacing: dp(12)) {
-                            QuickTileIcon(symbol: choice.symbol, color: choice.color, side: HQFont.scaled(29))
+                            QuickTileIcon(symbol: choice.symbol, color: choice.color, side: InkBotFont.scaled(29))
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(choice.title).font(Font.hq(.body)).foregroundStyle(Color.hqLabel)
-                                Text(choice.detail).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                                Text(choice.title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+                                Text(choice.detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                             }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.forward").font(Font.hq(.footnote, weight: .semibold))
-                                .foregroundStyle(Color.hqLabel3)
+                            Image(systemName: "chevron.forward").font(Font.inkBot(.footnote, weight: .semibold))
+                                .foregroundStyle(Color.inkBotLabel3)
                                 .accessibilityHidden(true)
                         }
                         .contentShape(Rectangle())
@@ -259,8 +259,8 @@ struct QuickActionAddView: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier(choice.identifier)
                 }
-            } header: { HQSectionLabel { Text(title) } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text(title) } }
+            .inkBotSheetRows()
         }
     }
 }
@@ -601,7 +601,7 @@ enum QuickActionSetup {
     }
 }
 
-final class QuickActionSetupHost: UIHostingController<HQScaledRoot<QuickActionSetupView>>, EditingPage {
+final class QuickActionSetupHost: UIHostingController<InkBotScaledRoot<QuickActionSetupView>>, EditingPage {
     let draft: QuickActionDraft
     private let onSave: (QuickTile) -> Void
     private var saveItem: UIBarButtonItem!
@@ -610,7 +610,7 @@ final class QuickActionSetupHost: UIHostingController<HQScaledRoot<QuickActionSe
     init(draft: QuickActionDraft, onSave: @escaping (QuickTile) -> Void) {
         self.draft = draft
         self.onSave = onSave
-        super.init(rootView: HQScaledRoot(QuickActionSetupView(draft: draft)))
+        super.init(rootView: InkBotScaledRoot(QuickActionSetupView(draft: draft)))
         title = draft.isNew ? String(localized: "Set Up") : String(localized: "Edit Action")
         navigationItem.largeTitleDisplayMode = .never
         saveItem = UIBarButtonItem(title: draft.isNew ? String(localized: "Add") : String(localized: "Save"), primaryAction: UIAction { [weak self] _ in self?.save() })
@@ -631,13 +631,13 @@ final class QuickActionSetupHost: UIHostingController<HQScaledRoot<QuickActionSe
     @objc private func saveFromKeyboard() { save() }
 
     func installCancel() {
-        let close = UIBarButtonItem.hqClose(.cancel, action: UIAction { [weak self] _ in
+        let close = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak self] _ in
             guard let self else { return }
             self.view.endEditing(true)
             self.confirmLeaving { [weak self] in self?.dismiss(animated: true) }
         })
         close.accessibilityIdentifier = "sheet.close"
-        navigationItem.hqPlaceFormClose(close)
+        navigationItem.inkBotPlaceFormClose(close)
     }
 
     override func viewDidLoad() {
@@ -685,12 +685,12 @@ struct QuickActionSetupView: View {
                 preview
                     .listRowInsets(EdgeInsets(top: dp(8), leading: 0, bottom: dp(8), trailing: 0))
                     .listRowBackground(Color.clear)
-                    .hqDesktopBareRow()
+                    .inkBotDesktopBareRow()
             }
             if let kind = draft.kind { details(kind) }
             look
         }
-        .hqGroupedPage()
+        .inkBotGroupedPage()
     }
 
     @ViewBuilder private var preview: some View {
@@ -707,13 +707,13 @@ struct QuickActionSetupView: View {
 
     private func liveCardPreview(_ kind: QuickTileKind) -> some View {
         let size = draft.tileSize
-        let width: CGFloat? = (size.isWideSpan || typeSize >= .accessibility3) ? nil : HQFont.scaled(186)
+        let width: CGFloat? = (size.isWideSpan || typeSize >= .accessibility3) ? nil : InkBotFont.scaled(186)
         let height: CGFloat = size.rowSpan > 1
-            ? HQFont.scaled(240)
-            : (QuickTileLayout.usesTightWideHeight(draft.tile) ? HQFont.scaled(108)
-               : QuickTileLayout.usesCompactWideHeight(draft.tile) ? HQFont.scaled(134)
-               : QuickTileLayout.usesListWideHeight(draft.tile) ? HQFont.scaled(224)
-               : HQFont.scaled(176))
+            ? InkBotFont.scaled(240)
+            : (QuickTileLayout.usesTightWideHeight(draft.tile) ? InkBotFont.scaled(108)
+               : QuickTileLayout.usesCompactWideHeight(draft.tile) ? InkBotFont.scaled(134)
+               : QuickTileLayout.usesListWideHeight(draft.tile) ? InkBotFont.scaled(224)
+               : InkBotFont.scaled(176))
         return HStack {
             Spacer(minLength: 0)
             Group {
@@ -737,7 +737,7 @@ struct QuickActionSetupView: View {
             }
             .frame(maxWidth: width ?? .infinity)
             .frame(height: height)
-            .hqEditorialCard(.card, inSheet: true)
+            .inkBotEditorialCard(.card, inSheet: true)
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
@@ -755,14 +755,14 @@ struct QuickActionSetupView: View {
             Group {
                 if tile.effectiveSize == .mini && typeSize < .accessibility3 {
                     QuickTileMiniFace(name: tile.name, symbol: tile.symbol, color: QuickTileLook.color(tile.tint), botAvatar: avatar)
-                        .frame(width: HQFont.scaled(86), height: HQFont.scaled(80))
+                        .frame(width: InkBotFont.scaled(86), height: InkBotFont.scaled(80))
                 } else {
                     QuickTileFace(name: tile.name, subtitle: subtitle, symbol: tile.symbol, color: QuickTileLook.color(tile.tint),
                                   stacked: typeSize >= .accessibility3, short: tile.short, botAvatar: avatar)
-                        .frame(maxWidth: tile.wide || typeSize >= .accessibility3 ? .infinity : HQFont.scaled(176))
+                        .frame(maxWidth: tile.wide || typeSize >= .accessibility3 ? .infinity : InkBotFont.scaled(176))
                 }
             }
-            .hqEditorialCard(.card, inSheet: true)
+            .inkBotEditorialCard(.card, inSheet: true)
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
@@ -778,18 +778,18 @@ struct QuickActionSetupView: View {
                     else if kind == .addTask || kind == .filesFolder { Text("None").tag("") }
                     ForEach(draft.bots, id: \.id) { bot in Text(bot.name).tag(bot.id) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
                 .accessibilityIdentifier("quick.setup.bot")
                 if kind == .newChat {
                     Picker("Project", selection: $draft.project) {
                         Text("None").tag("")
                         ForEach(draft.projects, id: \.key) { project in Text(project.name).tag(project.key) }
                     }
-                    .hqMenuPicker()
+                    .inkBotMenuPicker()
                     .accessibilityIdentifier("quick.setup.project")
                 }
-            } header: { HQSectionLabel { Text(kind == .addTask ? "Task For" : "Bot") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text(kind == .addTask ? "Task For" : "Bot") } }
+            .inkBotSheetRows()
         }
 
         if kind == .newChat || kind == .send || kind == .prompt {
@@ -801,7 +801,7 @@ struct QuickActionSetupView: View {
                         }
                     } label: {
                         LabeledContent("Saved Prompt") {
-                            Text("Choose…").foregroundStyle(Color.hqTintText)
+                            Text("Choose…").foregroundStyle(Color.inkBotTintText)
                         }
                     }
                 }
@@ -814,15 +814,15 @@ struct QuickActionSetupView: View {
                 if kind == .send || kind == .prompt {
                     Toggle("Open the Chat", isOn: $draft.flag).accessibilityIdentifier("quick.setup.open")
                 }
-            } header: { HQSectionLabel { Text(kind == .prompt ? "Prompt" : "Message") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text(kind == .prompt ? "Prompt" : "Message") } }
+            .inkBotSheetRows()
         }
 
         if kind == .quickAsk {
             Section {
                 Toggle("Open Chat by Default", isOn: $draft.flag)
-            } header: { HQSectionLabel { Text("Behavior") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Behavior") } }
+            .inkBotSheetRows()
         }
 
         if kind == .slashCommand {
@@ -839,11 +839,11 @@ struct QuickActionSetupView: View {
                                     draft.command = cmd
                                 } label: {
                                     Text(cmd)
-                                        .font(Font.hq(.footnote, weight: .medium))
-                                        .foregroundStyle(draft.command == cmd ? Color.white : Color.hqLabel)
+                                        .font(Font.inkBot(.footnote, weight: .medium))
+                                        .foregroundStyle(draft.command == cmd ? Color.white : Color.inkBotLabel)
                                         .padding(.horizontal, dp(10))
                                         .padding(.vertical, dp(6))
-                                        .background(Capsule().fill(draft.command == cmd ? Color.hqTint : Color.hqFill3))
+                                        .background(Capsule().fill(draft.command == cmd ? Color.inkBotTint : Color.inkBotFill3))
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -851,8 +851,8 @@ struct QuickActionSetupView: View {
                         .padding(.vertical, dp(4))
                     }
                 }
-            } header: { HQSectionLabel { Text("Command") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Command") } }
+            .inkBotSheetRows()
         }
 
         if kind == .runJob || kind == .jobCard {
@@ -862,15 +862,15 @@ struct QuickActionSetupView: View {
                     else if draft.job.isEmpty { Text("Choose").tag("") }
                     ForEach(draft.jobs, id: \.key) { job in Text(job.name).tag(job.key) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
                 .accessibilityIdentifier("quick.setup.job")
                 if draft.jobs.isEmpty {
                     Text("Open Jobs once, and its jobs are listed here.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
-            } header: { HQSectionLabel { Text("Job") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Job") } }
+            .inkBotSheetRows()
         }
 
         if kind == .tasks {
@@ -878,9 +878,9 @@ struct QuickActionSetupView: View {
                 Picker("View", selection: $draft.taskView) {
                     ForEach(draft.taskViews, id: \.key) { view in Text(view.name).tag(view.key) }
                 }
-                .hqMenuPicker()
-            } header: { HQSectionLabel { Text("Tasks List") } }
-            .hqSheetRows()
+                .inkBotMenuPicker()
+            } header: { InkBotSectionLabel { Text("Tasks List") } }
+            .inkBotSheetRows()
         }
 
         if kind == .goal {
@@ -889,14 +889,14 @@ struct QuickActionSetupView: View {
                     if draft.goalId.isEmpty { Text("Choose").tag("") }
                     ForEach(draft.goals, id: \.id) { goal in Text(goal.title).tag(goal.id) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
                 if draft.goals.isEmpty {
                     Text("Create a goal in Tasks › Goals to pin it here.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
-            } header: { HQSectionLabel { Text("Goal") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Goal") } }
+            .inkBotSheetRows()
         }
 
         if kind == .groupChat {
@@ -905,14 +905,14 @@ struct QuickActionSetupView: View {
                     if draft.roomKey.isEmpty { Text("Choose").tag("") }
                     ForEach(draft.rooms, id: \.id) { room in Text(room.name).tag(room.id) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
                 if draft.rooms.isEmpty {
                     Text("Group chats appear here once you have one in Bots.")
-                        .font(Font.hq(.footnote))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
-            } header: { HQSectionLabel { Text("Group Chat") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Group Chat") } }
+            .inkBotSheetRows()
         }
 
         if kind == .chatSession {
@@ -921,9 +921,9 @@ struct QuickActionSetupView: View {
                     if draft.sessionId.isEmpty { Text("Choose").tag("") }
                     ForEach(draft.sessions, id: \.id) { session in Text(session.title).tag(session.id) }
                 }
-                .hqMenuPicker()
-            } header: { HQSectionLabel { Text("Conversation") } }
-            .hqSheetRows()
+                .inkBotMenuPicker()
+            } header: { InkBotSectionLabel { Text("Conversation") } }
+            .inkBotSheetRows()
         }
 
         if kind == .kanban {
@@ -932,26 +932,26 @@ struct QuickActionSetupView: View {
                     Text("Current Board").tag("")
                     ForEach(draft.boards, id: \.slug) { b in Text(b.title).tag(b.slug) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
                 Picker("Column", selection: $draft.columnStatus) {
                     Text("All Active").tag("")
                     ForEach(KanbanModel.statusOrder, id: \.self) { status in
                         Text(KanbanModel.label(status)).tag(status)
                     }
                 }
-                .hqMenuPicker()
-            } header: { HQSectionLabel { Text("Kanban") } }
-            .hqSheetRows()
+                .inkBotMenuPicker()
+            } header: { InkBotSectionLabel { Text("Kanban") } }
+            .inkBotSheetRows()
         }
 
         if kind == .usage {
             Section {
                 LabeledContent("Period") {
-                    HQSegmentedPicker(String(localized: "Period"), options: [("7d", 7), ("30d", 30), ("90d", 90)], selection: $draft.days, wholeLabels: true)
+                    InkBotSegmentedPicker(String(localized: "Period"), options: [("7d", 7), ("30d", 30), ("90d", 90)], selection: $draft.days, wholeLabels: true)
                         .fixedSize()
                 }
-            } header: { HQSectionLabel { Text("Usage") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Usage") } }
+            .inkBotSheetRows()
         }
 
         if kind == .filesFolder {
@@ -966,12 +966,12 @@ struct QuickActionSetupView: View {
                         }
                     } label: {
                         LabeledContent("Project Folder") {
-                            Text("Choose…").foregroundStyle(Color.hqTintText)
+                            Text("Choose…").foregroundStyle(Color.inkBotTintText)
                         }
                     }
                 }
-            } header: { HQSectionLabel { Text("Folder") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Folder") } }
+            .inkBotSheetRows()
         }
 
         if kind == .link {
@@ -980,8 +980,8 @@ struct QuickActionSetupView: View {
                     .keyboardType(.URL)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-            } header: { HQSectionLabel { Text("Web Address") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Web Address") } }
+            .inkBotSheetRows()
         }
 
         if kind == .routine {
@@ -1008,31 +1008,31 @@ struct QuickActionSetupView: View {
                 }
             } label: {
                 Label("Add Step", systemImage: "plus.circle.fill")
-                    .foregroundStyle(Color.hqTintText)
+                    .foregroundStyle(Color.inkBotTintText)
             }
-        } header: { HQSectionLabel { Text("Steps") } } footer: {
+        } header: { InkBotSectionLabel { Text("Steps") } } footer: {
             Text("Background steps (Run Job, Send Message) run in order. An Open step runs last.")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
         }
-        .hqSheetRows()
+        .inkBotSheetRows()
     }
 
     @ViewBuilder private func routineStepRow(index: Int, step: QuickRoutineStep) -> some View {
         VStack(alignment: .leading, spacing: dp(6)) {
             HStack {
                 Image(systemName: step.knownKind?.symbol ?? "bolt.fill")
-                    .font(Font.hq(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.hqTint)
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotTint)
                 Text("\(index + 1). \(step.knownKind?.title ?? "Step")")
-                    .font(Font.hq(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
                 Spacer()
                 Button(role: .destructive) {
                     var steps = draft.routineSteps
                     if steps.indices.contains(index) { steps.remove(at: index); draft.routineSteps = steps }
                 } label: {
-                    Image(systemName: "minus.circle.fill").foregroundStyle(Color.hqRed)
+                    Image(systemName: "minus.circle.fill").foregroundStyle(Color.inkBotRed)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remove step \(index + 1)")
@@ -1051,7 +1051,7 @@ struct QuickActionSetupView: View {
                 )) {
                     ForEach(draft.jobs, id: \.key) { j in Text(j.name).tag(j.key) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
             case .send:
                 Picker("Bot", selection: Binding(
                     get: { step.bot ?? "" },
@@ -1065,7 +1065,7 @@ struct QuickActionSetupView: View {
                 )) {
                     ForEach(draft.bots, id: \.id) { b in Text(b.name).tag(b.id) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
                 TextField("Message", text: Binding(
                     get: { step.message ?? "" },
                     set: { val in
@@ -1088,7 +1088,7 @@ struct QuickActionSetupView: View {
                 )) {
                     ForEach(draft.bots, id: \.id) { b in Text(b.name).tag(b.id) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
                 TextField("/status", text: Binding(
                     get: { step.command ?? "" },
                     set: { val in
@@ -1113,7 +1113,7 @@ struct QuickActionSetupView: View {
                 )) {
                     ForEach(draft.pagesChoices, id: \.id) { p in Text(p.title).tag(p.id) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
             case .openChat:
                 Picker("Bot", selection: Binding(
                     get: { step.bot ?? "" },
@@ -1127,7 +1127,7 @@ struct QuickActionSetupView: View {
                 )) {
                     ForEach(draft.bots, id: \.id) { b in Text(b.name).tag(b.id) }
                 }
-                .hqMenuPicker()
+                .inkBotMenuPicker()
             case nil:
                 EmptyView()
             }
@@ -1146,7 +1146,7 @@ struct QuickActionSetupView: View {
                 if draft.kind != .section {
                     if draft.kind?.isWidget == true {
                         LabeledContent("Size") {
-                            HQSegmentedPicker(String(localized: "Size"), options: [(String(localized: "Small"), QuickTileSize.small), (String(localized: "Wide"), .wide), (String(localized: "Large"), .large)],
+                            InkBotSegmentedPicker(String(localized: "Size"), options: [(String(localized: "Small"), QuickTileSize.small), (String(localized: "Wide"), .wide), (String(localized: "Large"), .large)],
                                               selection: $draft.tileSize, wholeLabels: true)
                                 .fixedSize()
                                 .accessibilityIdentifier("quick.setup.size")
@@ -1156,17 +1156,17 @@ struct QuickActionSetupView: View {
                                 Label(opt.title, systemImage: opt.symbol).tag(opt)
                             }
                         }
-                        .hqMenuPicker()
+                        .inkBotMenuPicker()
                     } else {
                         LabeledContent("Size") {
-                            HQSegmentedPicker(String(localized: "Size"), options: [(String(localized: "Mini"), QuickTileSize.mini), (String(localized: "Small"), .small), (String(localized: "Wide"), .wide)],
+                            InkBotSegmentedPicker(String(localized: "Size"), options: [(String(localized: "Mini"), QuickTileSize.mini), (String(localized: "Small"), .small), (String(localized: "Wide"), .wide)],
                                               selection: $draft.tileSize, wholeLabels: true)
                                 .fixedSize()
                                 .accessibilityIdentifier("quick.setup.size")
                         }
                         if draft.tileSize != .mini {
                             LabeledContent("Height") {
-                                HQSegmentedPicker(String(localized: "Height"), options: [(String(localized: "Tall"), false), (String(localized: "Short"), true)], selection: $draft.tile.short,
+                                InkBotSegmentedPicker(String(localized: "Height"), options: [(String(localized: "Tall"), false), (String(localized: "Short"), true)], selection: $draft.tile.short,
                                                   wholeLabels: true)
                                     .fixedSize()
                                     .accessibilityIdentifier("quick.setup.height")
@@ -1177,8 +1177,8 @@ struct QuickActionSetupView: View {
                 if draft.kind?.supportsAvatarOption == true, !(draft.tile.bot ?? "").isEmpty {
                     Toggle("Use Bot Face", isOn: $draft.showAvatar)
                 }
-            } header: { HQSectionLabel { Text("Look") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Look") } }
+            .inkBotSheetRows()
             if draft.kind?.supportsCustomLook == true { iconAndColor }
         }
     }
@@ -1186,19 +1186,19 @@ struct QuickActionSetupView: View {
     private var iconAndColor: some View {
         Group {
             Section {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: HQFont.scaled(44)), spacing: dp(8))], spacing: dp(8)) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: InkBotFont.scaled(44)), spacing: dp(8))], spacing: dp(8)) {
                     ForEach(QuickTileLook.symbols, id: \.self) { symbol in symbolButton(symbol) }
                 }
                 .padding(.vertical, dp(6))
-            } header: { HQSectionLabel { Text("Icon") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Icon") } }
+            .inkBotSheetRows()
             Section {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: HQFont.scaled(40)), spacing: dp(8))], spacing: dp(8)) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: InkBotFont.scaled(40)), spacing: dp(8))], spacing: dp(8)) {
                     ForEach(QuickTileColor.allCases, id: \.self) { color in colorButton(color) }
                 }
                 .padding(.vertical, dp(6))
-            } header: { HQSectionLabel { Text("Color") } }
-            .hqSheetRows()
+            } header: { InkBotSectionLabel { Text("Color") } }
+            .inkBotSheetRows()
         }
     }
 
@@ -1209,11 +1209,11 @@ struct QuickActionSetupView: View {
             draft.tile.symbol = symbol
         } label: {
             Image(systemName: symbol)
-                .font(Font.hq(.title3))
-                .foregroundStyle(chosen ? Color.white : Color.hqLabel)
-                .frame(width: HQFont.scaled(44), height: HQFont.scaled(44))
+                .font(Font.inkBot(.title3))
+                .foregroundStyle(chosen ? Color.white : Color.inkBotLabel)
+                .frame(width: InkBotFont.scaled(44), height: InkBotFont.scaled(44))
                 .background(RoundedRectangle(cornerRadius: dp(10), style: .continuous)
-                    .fill(chosen ? Color(uiColor: QuickTileLook.color(draft.tile.tint)) : Color.hqFill3))
+                    .fill(chosen ? Color(uiColor: QuickTileLook.color(draft.tile.tint)) : Color.inkBotFill3))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1230,9 +1230,9 @@ struct QuickActionSetupView: View {
         } label: {
             Circle()
                 .fill(Color(uiColor: QuickTileLook.color(color)))
-                .frame(width: HQFont.scaled(32), height: HQFont.scaled(32))
+                .frame(width: InkBotFont.scaled(32), height: InkBotFont.scaled(32))
                 .padding(dp(4))
-                .overlay { if chosen { Circle().stroke(Color.hqLabel, lineWidth: dp(2)) } }
+                .overlay { if chosen { Circle().stroke(Color.inkBotLabel, lineWidth: dp(2)) } }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

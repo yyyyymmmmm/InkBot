@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [openclaw-chat] "Replying to …" shows only over a reply that answers something other than the message right above
 /// it; the source line only under a message from another channel; a reply's work line on an OpenClaw gateway names
@@ -138,7 +138,7 @@ struct ReplySourceLinesTests {
         #expect(MessageThreading.channelName("telegram") == "Telegram")
         #expect(MessageThreading.channelName(" WhatsApp ") == "WhatsApp")
         #expect(MessageThreading.channelName("imessage") == "iMessage")
-        // A word HQ doesn't know is a channel only where the field can hold nothing else.
+        // A word InkBot doesn't know is a channel only where the field can hold nothing else.
         #expect(MessageThreading.channelName("anthropic") == nil)
         #expect(MessageThreading.channelName("my_relay", open: true) == "My Relay")
     }

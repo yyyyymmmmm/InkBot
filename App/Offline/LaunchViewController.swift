@@ -25,14 +25,14 @@ final class LaunchViewController: UIViewController {
     private let scroll = UIScrollView()
     private let foot = UIStackView()
     private let caption = UILabel()
-    private let tryAgain = UIButton(configuration: .hqProminentGlass()).hqPad()
-    private let different = UIButton(configuration: .hqGlass()).hqPad()
+    private let tryAgain = UIButton(configuration: .inkBotProminentGlass()).inkBotPad()
+    private let different = UIButton(configuration: .inkBotGlass()).inkBotPad()
     private(set) var shown = LaunchGate.View()
     private var spoken = ""
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.page
+        view.backgroundColor = InkBotPalette.page
         view.accessibilityIdentifier = "launch"
 
         icon.translatesAutoresizingMaskIntoConstraints = false
@@ -48,19 +48,19 @@ final class LaunchViewController: UIViewController {
         spinner.translatesAutoresizingMaskIntoConstraints = false
         spinner.alpha = 0
         spinner.hidesWhenStopped = false
-        spinner.color = HQPalette.label2
+        spinner.color = InkBotPalette.label2
         spinner.accessibilityIdentifier = "launch.spinner"
 
-        caption.font = HQFont.preferred(.subheadline)
+        caption.font = InkBotFont.preferred(.subheadline)
         caption.adjustsFontForContentSizeCategory = true
-        caption.textColor = HQPalette.label2
+        caption.textColor = InkBotPalette.label2
         caption.textAlignment = .center
         caption.numberOfLines = 0           // the storage sentence is long: it wraps whole, the screen scrolls at large sizes
         caption.accessibilityIdentifier = "launch.caption"
         caption.accessibilityTraits = .staticText
 
         configure(tryAgain, title: OfflineCopy.tryAgain, id: "launch.try-again") { [weak self] in self?.onTryAgain?() }
-        tryAgain.tintColor = HQPalette.tint
+        tryAgain.tintColor = InkBotPalette.tint
         configure(different, title: OfflineCopy.differentGateway, id: "launch.different-gateway") { [weak self] in self?.onDifferentGateway?() }
 
         foot.axis = .vertical
@@ -144,7 +144,7 @@ final class LaunchViewController: UIViewController {
             // the longest title ("Change Address or Sign In") still wraps to three lines and out of its capsule.
             let chosen = UIApplication.shared.preferredContentSizeCategory
             let size = chosen > .accessibilityMedium ? UIContentSizeCategory.accessibilityMedium : chosen
-            next.font = HQFont.preferred(.headline, compatibleWith: UITraitCollection(preferredContentSizeCategory: size))
+            next.font = InkBotFont.preferred(.headline, compatibleWith: UITraitCollection(preferredContentSizeCategory: size))
             return next
         }
         // The capsule is always taller than its words, however they wrap.
@@ -177,7 +177,7 @@ final class LaunchViewController: UIViewController {
         let fade = {
             self.spinner.alpha = showSpinner ? 1 : 0
         }
-        if animated { UIView.animate(withDuration: HQMotion.pane, delay: 0, options: [.beginFromCurrentState], animations: fade) } else { fade() }   // motion-ok: opacity only
+        if animated { UIView.animate(withDuration: InkBotMotion.pane, delay: 0, options: [.beginFromCurrentState], animations: fade) } else { fade() }   // motion-ok: opacity only
         if !showSpinner, !animated { spinner.stopAnimating() }
 
         let words = shown.phase == .gone ? "" : shown.status
@@ -198,7 +198,7 @@ final class LaunchViewController: UIViewController {
         icon.isAccessibilityElement = words.isEmpty
         if words != spoken {
             spoken = words
-            if !words.isEmpty, view.window != nil { HQAnnounce.say(words) }
+            if !words.isEmpty, view.window != nil { InkBotAnnounce.say(words) }
         }
     }
 

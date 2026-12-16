@@ -49,25 +49,25 @@ for i in {1..100}; do
 done
 curl --fail --silent --cacert "$OUT/root.pem" "https://127.0.0.1:$TPORT/__fixture/state" > /dev/null
 xcodegen generate -q
-tests=(-only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsSimulatedAcceptance -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsAccountSwitch
-  -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsVoicemailInOneSecond -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsQuestionAskedTwice
-  -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsTellTheAssistant -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsHistorySurvivesRelaunch
-  -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsKeyReplacement
-  -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsPrivateReview
-  -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsAgentProposal
-  -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsRingingCancel
-  -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsHangUpTakesTwoTaps
-  -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsDesignLight
-  -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsDesignDark
-  -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsLargeText
-  -only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsTeXMLTrapAndSetupGuide)
-if [[ ${HQ_PHONE_TEST:-} == switch ]]; then tests=(-only-testing:HermesHQNativeUITests/SessionsTests/testPhoneCallsAccountSwitch); fi
-if [[ -n ${HQ_PHONE_ONLY:-} ]]; then tests=(); for t in ${=HQ_PHONE_ONLY}; do tests+=(-only-testing:HermesHQNativeUITests/SessionsTests/$t); done; fi
+tests=(-only-testing:InkBotUITests/SessionsTests/testPhoneCallsSimulatedAcceptance -only-testing:InkBotUITests/SessionsTests/testPhoneCallsAccountSwitch
+  -only-testing:InkBotUITests/SessionsTests/testPhoneCallsVoicemailInOneSecond -only-testing:InkBotUITests/SessionsTests/testPhoneCallsQuestionAskedTwice
+  -only-testing:InkBotUITests/SessionsTests/testPhoneCallsTellTheAssistant -only-testing:InkBotUITests/SessionsTests/testPhoneCallsHistorySurvivesRelaunch
+  -only-testing:InkBotUITests/SessionsTests/testPhoneCallsKeyReplacement
+  -only-testing:InkBotUITests/SessionsTests/testPhoneCallsPrivateReview
+  -only-testing:InkBotUITests/SessionsTests/testPhoneCallsAgentProposal
+  -only-testing:InkBotUITests/SessionsTests/testPhoneCallsRingingCancel
+  -only-testing:InkBotUITests/SessionsTests/testPhoneCallsHangUpTakesTwoTaps
+  -only-testing:InkBotUITests/SessionsTests/testPhoneCallsDesignLight
+  -only-testing:InkBotUITests/SessionsTests/testPhoneCallsDesignDark
+  -only-testing:InkBotUITests/SessionsTests/testPhoneCallsLargeText
+  -only-testing:InkBotUITests/SessionsTests/testPhoneCallsTeXMLTrapAndSetupGuide)
+if [[ ${HQ_PHONE_TEST:-} == switch ]]; then tests=(-only-testing:InkBotUITests/SessionsTests/testPhoneCallsAccountSwitch); fi
+if [[ -n ${HQ_PHONE_ONLY:-} ]]; then tests=(); for t in ${=HQ_PHONE_ONLY}; do tests+=(-only-testing:InkBotUITests/SessionsTests/$t); done; fi
 RESULT="$OUT/PhoneAcceptance-$(date +%Y%m%d-%H%M%S).xcresult"
 set +e
 TEST_RUNNER_HQN_PHONE_GATEWAY="https://127.0.0.1:$PORT" TEST_RUNNER_HQN_PHONE_A="$fixture_a" TEST_RUNNER_HQN_PHONE_B="$fixture_b" \
 TEST_RUNNER_HQN_SAMPLEHOST_URL="https://127.0.0.1:$TPORT" TEST_RUNNER_HQN_SHOTS_DIR="$OUT/shots" \
- xcodebuild -jobs "${HQ_PHONE_BUILD_JOBS:-4}" -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+ xcodebuild -jobs "${HQ_PHONE_BUILD_JOBS:-4}" -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
  -derivedDataPath "$DERIVED" -resultBundlePath "$RESULT" \
  -parallel-testing-enabled NO -collect-test-diagnostics never "${tests[@]}" test > "$OUT/xcodebuild.log" 2>&1
 STATUS=$?

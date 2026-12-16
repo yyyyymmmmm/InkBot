@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// UX study 2026-10-19 #0, #2: Bot Info shows the description once; Edit Bot says what an empty Title means.
 @Suite struct BotInfoWordsTests {

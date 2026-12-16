@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// UX study 2026-10-19 #27: an empty Sessions list with nothing on hand is loading or failed, never "No Sessions Yet".
 @Suite struct SessionsLoadWordsTests {

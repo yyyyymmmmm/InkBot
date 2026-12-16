@@ -28,7 +28,7 @@ nonisolated struct LiveWordsTidy: Sendable {
 
     /// The app's own words, always known.
     static let builtInNames = [
-        "Hermes", "HQ", "Claude Code", "Codex", "Composio", "TestFlight", "Nous Research", "Home Assistant",
+        "Hermes", "InkBot", "Claude Code", "Codex", "Composio", "TestFlight", "Nous Research", "Home Assistant",
         "GitHub", "OpenAI", "ChatGPT", "Tailscale", "Telegram", "iPhone", "iPad", "macOS", "Kanban",
     ]
 

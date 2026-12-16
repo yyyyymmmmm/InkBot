@@ -1,7 +1,7 @@
 // Only the built-in OpenClaw palettes have a matching local skin.
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct OpenClawThemeSyncTests {
     private var openClaw: ThemeSet { ThemeResolver.resolve(ThemeState(skinID: "codex", side: .openClaw)) }
@@ -101,7 +101,7 @@ import Testing
 
     @Test func explicitSaveUsesTheOpenClawIdAndHonorsTheReturnedMode() async {
         let fake = FakeOpenClawNativeClient()
-        let model = OpenClawThemeSyncViewModel(gateway: { fake }) { _, _ in Issue.record("A save changed HQ") }
+        let model = OpenClawThemeSyncViewModel(gateway: { fake }) { _, _ in Issue.record("A save changed InkBot") }
         fake.on("themes.list") { _, _ in
             ["current": ["id": "claw", "mode": "light", "scope": "profile"],
              "themes": [["id": "user/example", "name": "Example"]]]

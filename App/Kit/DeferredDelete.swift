@@ -8,12 +8,12 @@ import UIKit
 @MainActor final class DeferredDelete {
     enum State: Equatable { case pending, undone, committing, done, failed }
 
-    /// How long the toast waits (HQToast's clock holds it while touched, and longer at accessibility sizes).
+    /// How long the toast waits (InkBotToast's clock holds it while touched, and longer at accessibility sizes).
     static let seconds: TimeInterval = 8
 
     private(set) var state: State = .pending
     /// The toast on show (nil once it is gone, or when there was nowhere to show it).
-    private(set) weak var toast: HQToast?
+    private(set) weak var toast: InkBotToast?
     private let restore: () -> Void
     private let commit: () async throws -> Void
     private let failed: (Error) -> Void
@@ -28,7 +28,7 @@ import UIKit
             self.groupable = groupable
         }
 
-        func append(_ item: DeferredDelete, to toast: HQToast) {
+        func append(_ item: DeferredDelete, to toast: InkBotToast) {
             items.append(item)
             item.toast = toast
             toast.updateChatDeletes(count: items.count)
@@ -77,20 +77,20 @@ import UIKit
                     restore: @escaping () -> Void, commit: @escaping () async throws -> Void,
                     failed: @escaping (Error) -> Void) -> DeferredDelete {
         let pending = DeferredDelete(hide: hide, restore: restore, commit: commit, failed: failed)
-        guard let view = HQToast.target(in: host)?.view, view.window != nil, !view.isHidden else {
+        guard let view = InkBotToast.target(in: host)?.view, view.window != nil, !view.isHidden else {
             // No visible way back. Do not send a destructive request the person has no chance to undo.
             pending.undo()
             return pending
         }
         let groupable = label == "Chat Deleted" || label == String(localized: "Chat Deleted")
         // A sheet may cover another host in the same window. Keep its Undo on the surface the person can reach.
-        if groupable, let toast = HQToast.recovery(in: view), toast.superview === view,
+        if groupable, let toast = InkBotToast.recovery(in: view), toast.superview === view,
            let batch = toast.chatDeletes, batch.groupable {
             batch.append(pending, to: toast)
             return pending
         }
         let batch = Batch(pending, groupable: groupable)
-        pending.toast = HQToast.show(label: label, duration: seconds, in: host,
+        pending.toast = InkBotToast.show(label: label, duration: seconds, in: host,
                                      onExpire: { batch.expire() }, onUndo: { batch.undo() })
         pending.toast?.chatDeletes = batch
         return pending

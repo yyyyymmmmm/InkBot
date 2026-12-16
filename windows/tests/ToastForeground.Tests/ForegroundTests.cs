@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using Hermes.Core.Notifications;
-using HermesHQ.Services;
+using InkBot.Services;
 using static Hermes.Core.Tests.ToastQuietRunner;
 
 namespace ToastForeground.Tests;

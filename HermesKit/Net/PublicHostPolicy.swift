@@ -106,7 +106,7 @@ nonisolated enum PublicHostPolicy {
         private var waiting: [String: [(Bool) -> Void]] = [:]
         private let queue: OperationQueue = {
             let queue = OperationQueue()
-            queue.name = "hermeshq.public-hosts"
+            queue.name = "com.inkbot.app.public-hosts"
             queue.maxConcurrentOperationCount = 3
             queue.qualityOfService = .utility
             return queue

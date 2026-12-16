@@ -662,7 +662,7 @@ the row): title "Remove \(name)?", message "\(bot) stops using it. Nothing else 
 
 **Web.** `V:lib/mcp-dashboard-oauth.ts` with the native bridge `ref:ios/App/App/HermesPlatformExtras.swift:182-200,
 950-1076` (`oauthListen` / `oauthWait` / `oauthCancel` on an `NWListener`; the browser shows "Signed in / Return to
-Hermes HQ to finish connecting." and the in-app Safari sheet is closed on the redirect only). Flow: listen →
+InkBot to finish connecting." and the in-app Safari sheet is closed on the redirect only). Flow: listen →
 `mcp.servers.oauth.start {name, client_redirect_uri}` → check that the `redirect_uri` inside `auth_url` equals the
 listener's (else "Update the Hermes backend to support Desktop MCP OAuth callbacks.") → open `auth_url` → on
 callback relay `mcp.servers.oauth.callback` → poll `mcp.servers.oauth.poll` every 1 s (pending/approved/error; give
@@ -693,7 +693,7 @@ listener, and `mcp.servers.oauth.cancel` when not approved. Success notice "Auth
    sign-in sheet through the app's existing `WebAuthBrowser`, the same way Sign in with Nous does
    (`N:HermesKit/Net/NousSignIn.swift:17-52`): an `ASWebAuthenticationSession` created through the Objective-C
    runtime, with the app's own scheme as a callback that never fires; the provider redirects to
-   `http://127.0.0.1:<port>/callback`, the relay answers "Signed in" / "Return to Hermes HQ to finish connecting."
+   `http://127.0.0.1:<port>/callback`, the relay answers "Signed in" / "Return to InkBot to finish connecting."
    and its `closeBrowser` closes the sheet. Do **not** import SafariServices or AuthenticationServices (launch
    time; see the note in that file). `prefersEphemeralWebBrowserSession` stays false, so a phone already signed in
    to the provider in Safari is not asked again. `open` returning false → `.failed("Couldn’t open the sign-in
@@ -1031,7 +1031,7 @@ catalog_sha,catalog_version,update_available,pinned_sha,settings_schema`. The sw
 disabled without a `key` ("This backend predates key-addressed plugin toggles — update Hermes to manage it here.").
 Uninstall only for `source` `user` or `git`, with a confirm. Update with a consent step (`consent_required`,
 `delta_lines`, retry with `accept_capabilities`). Phone gates: the desktop half is hidden except for Kanban, where
-it is labelled "Show in Hermes HQ"; `ref:src/fe-pages-r4.ts:48-51` copy: "A task board your bots work from. It’s the
+it is labelled "Show in InkBot"; `ref:src/fe-pages-r4.ts:48-51` copy: "A task board your bots work from. It’s the
 Kanban tab." / "A task board your bots work from. Turn it on to add a Kanban tab."
 
 **Native — list (`PluginsSections`).** One section "Plugins for \(bot)".
@@ -1052,7 +1052,7 @@ Kanban tab." / "A task board your bots work from. Turn it on to add a Kanban tab
 
 **Kanban.** For the plugin whose name is `kanban` (same test the web gate uses; builder copies the predicate from
 `ref:src/fe-pages-r4.ts`), the row gets a second switch line under it:
-"Show in Hermes HQ" (`plugin-kanban-show`; accessibility label "Show Kanban in Hermes HQ") with the caption
+"Show in InkBot" (`plugin-kanban-show`; accessibility label "Show Kanban in InkBot") with the caption
 "A task board your bots work from. It’s the Kanban tab." when on, "A task board your bots work from. Turn it on to
 add a Kanban tab." when off.
 - It is the same setting as Settings › Appearance › Tabs › Kanban Tab (`KanbanTabOverride`, key
@@ -1219,7 +1219,7 @@ gateway (no switches except Kanban's, no Update, no Uninstall, no Install from G
 - A3. Update with consent → alert lists the fixture's two delta lines; Apply → second call has
   `accept_capabilities:true`.
 - A4. Uninstall the git plugin → confirm wording → gone; no Uninstall on bundled.
-- A5. Kanban "Show in Hermes HQ" on → the Kanban tab appears without a relaunch and Settings › Appearance › Tabs › Kanban Tab reads
+- A5. Kanban "Show in InkBot" on → the Kanban tab appears without a relaunch and Settings › Appearance › Tabs › Kanban Tab reads
   "On"; off → gone and "Off".
 - A6. Legacy mode (`--legacy-plugins`: rows without `key`) → no switches, the caption shown.
 - A7. `--no-plugins-rpc` → the "too old" text.
@@ -1544,8 +1544,8 @@ retry on foreground).
 1. First section, one row: tile (bots symbol on tint), "All Bots", subtitle "Includes bots you create later",
    trailing switch (`connect-apps.all-bots`; accessibility label "All bots can use your apps"), a spinner in its
    place ("Updating bots") while applying. Disabled until bot states are loaded.
-   Footer when on: "Every bot can use your apps. When you add a bot, Hermes HQ gives it your apps too; a bot made
-   on another computer gets them the next time Hermes HQ opens." Footer when off: "Or choose bots one by one. A bot
+   Footer when on: "Every bot can use your apps. When you add a bot, InkBot gives it your apps too; a bot made
+   on another computer gets them the next time InkBot opens." Footer when off: "Or choose bots one by one. A bot
    that’s on can use every app you connect."
 2. Second section, header "\(n) bots" ("1 bot"), one row per bot (default first, then by name): face, name, and
    when it failed a red caption "Couldn’t turn on: \(reason)" / "Couldn’t turn off: \(reason)" with a "Try Again"
@@ -1560,7 +1560,7 @@ retry on foreground).
    record yet write `{userId, sessionId, allBots:false}`. Each bot is independent; a failure is shown on that row
    only. The key comes from memory (`freshKey`, the one just pasted) or the Keychain.
 4. All Bots on (`setAllBots`): write the record with `allBots:true`, then every bot not yet on, 3 at a time. Bots
-   that fail: warning notice "\(k) Bots Not Updated Yet" ("1 Bot Not Updated Yet") / "Hermes HQ tries them again
+   that fail: warning notice "\(k) Bots Not Updated Yet" ("1 Bot Not Updated Yet") / "InkBot tries them again
    the next time it opens. Each one says why below." Total failure before anything changed: error notice "Couldn’t
    Change All Bots" + reason, switch returns. All Bots off: record `allBots:false`; bots keep their own state (the
    switches come back). If All Bots is turned off elsewhere mid-apply: the pending ones stop with "All Bots was
@@ -1616,7 +1616,7 @@ retry on foreground).
 2. Not connected (or needs sign-in), and the app needs auth: prominent button "Connect \(name)" / "Sign In to
    \(name) Again" (`connect-app.connect`). While running it is disabled and reads the phase: "Opening…",
    "Signing in…", "Checking…". Under it, either the outcome line or the caption with a lock: "You sign in to
-   \(name) in a secure Safari sheet. Composio keeps the sign-in; Hermes HQ never sees your password."
+   \(name) in a secure Safari sheet. Composio keeps the sign-in; InkBot never sees your password."
    `no_auth` app, not connected: "No sign-in needed. Bots that use your apps can use \(name) already."
 3. "Try It" (only when connected, fine, and at least one bot is on): the catalog's prompts for this app (fallback
    "What can you do with \(name)?"), each a row "“\(text)”" with trailing "Ask \(firstBot)" (spinner "Opening
@@ -1708,7 +1708,7 @@ every bot with the server, remove it and its env key (3 at a time); clear the re
 clear the Keychain, the session cache and the verified list; stop the reconciler; back to the setup screen.
 - All good → success haptic, setup screen.
 - Gateway part failed for any bot → warning haptic; the phone side is still cleared; setup screen shows a warning
-  notice "Removed From This iPhone Only" / "Hermes HQ couldn’t update every bot (\(reason)). If Capabilities ›
+  notice "Removed From This iPhone Only" / "InkBot couldn’t update every bot (\(reason)). If Capabilities ›
   Connectors still lists “composio” on a bot, remove it there." (That is now possible natively through §5.3.)
 - Read-only gateway: the phone side is cleared and the same warning is shown.
 
@@ -2217,7 +2217,7 @@ R8/R9) are still owed and come first.
 - M7. Outage during every kind of write (tool switch, connector switch, tool-rule Save, add connector, plugin
   switch, plugin update, Install from Git, All Bots on): the control goes back, the reason is said once, and
   nothing is sent twice when the link returns (count calls in the stand-in log).
-- M8. Low Power Mode on (`-HQDebugPowerSaving YES`): the connector status poll and the issue sweep slow down as
+- M8. Low Power Mode on (`-InkBotDebugPowerSaving YES`): the connector status poll and the issue sweep slow down as
   the other polls do, and still clear an issue within two polls of recovery.
 - M9. Reduce Motion on: Logs "Latest" jumps without an animated scroll. VoiceOver on: every notice this stream
   posts (install progress, refused switch, plugin result, Connect Apps result) is spoken exactly once.
@@ -2267,9 +2267,9 @@ and port recipes are unchanged from §13: gateway on 10010, Composio stand-in on
 
 | # | Work | Files | Check |
 |---|---|---|---|
-| a | Run `python3 scripts/desktoplook-migrate.py`, then build. It rewrites `.font(.body)` to `.font(Font.hq(.body))` and the like, and adds `.hqGroupedPage()` after every List / Form. Read the diff: a hand-written `Font.system(size:)` it cannot rewrite becomes `Font.hqSystem(size:)` by hand. | `App/Capabilities/` AddConnectorController, CapabilitiesViewController, ConnectorAdvancedController, ConnectorPageController, PluginsSections, ToolsetSetupSections, ToolsetsSections; `App/ConnectApps/ConnectAppsViews.swift` | `python3 scripts/desktoplook-migrate.py --check` prints nothing; `ThemeLintTests` pass |
-| b | Announcements go through `HQAnnounce.say(_:)`, never `UIAccessibility.post(notification: .announcement…)`. | `CapabilitiesModel.swift:287, 338`, `CapabilitiesModel+More.swift:79`, `PluginsSections.swift:274`, `ToolsetsSections.swift:292`, `ComposioModel.swift:172` | `A11yLintTests` pass |
-| c | The Logs "Latest" button scrolls without animation when `HQMotion.reduced`. | `ConnectorAdvancedController.swift:259` | `A11yLintTests` pass; stress M9 |
+| a | Run `python3 scripts/desktoplook-migrate.py`, then build. It rewrites `.font(.body)` to `.font(Font.inkBot(.body))` and the like, and adds `.inkBotGroupedPage()` after every List / Form. Read the diff: a hand-written `Font.system(size:)` it cannot rewrite becomes `Font.inkBotSystem(size:)` by hand. | `App/Capabilities/` AddConnectorController, CapabilitiesViewController, ConnectorAdvancedController, ConnectorPageController, PluginsSections, ToolsetSetupSections, ToolsetsSections; `App/ConnectApps/ConnectAppsViews.swift` | `python3 scripts/desktoplook-migrate.py --check` prints nothing; `ThemeLintTests` pass |
+| b | Announcements go through `InkBotAnnounce.say(_:)`, never `UIAccessibility.post(notification: .announcement…)`. | `CapabilitiesModel.swift:287, 338`, `CapabilitiesModel+More.swift:79`, `PluginsSections.swift:274`, `ToolsetsSections.swift:292`, `ComposioModel.swift:172` | `A11yLintTests` pass |
+| c | The Logs "Latest" button scrolls without animation when `InkBotMotion.reduced`. | `ConnectorAdvancedController.swift:259` | `A11yLintTests` pass; stress M9 |
 | d | "iPhone" in a string becomes `\(DeviceWord.name)`. The eight strings, with the wording kept otherwise: "Read-only on \(DeviceWord.name), with keys, tokens and passwords hidden. Edit this connector’s configuration on the computer running Hermes." · "This gateway’s Hermes is too old to sign in to connectors from your \(DeviceWord.name). Update Hermes on your computer, or sign in there." · "This \(DeviceWord.name) couldn’t save the key." (twice; the one in `HermesKit/Composio/ComposioClient.swift:42` takes the word as a parameter from the app side if `DeviceWord` is not visible to HermesKit: check `Shared/DeviceWord.swift`'s targets) · "Removed From This \(DeviceWord.name) Only" · "Saved on this \(DeviceWord.name)" · "Your bots lose these apps, and this \(DeviceWord.name) forgets the key. Connected accounts stay in your Composio project." · "Your key stays in this \(DeviceWord.name)’s Keychain. Nothing changes on your gateway until you turn on a bot." | as listed by `scripts/check-ipad.py` | `python3 scripts/check-ipad.py` prints `check-ipad: ok`; UI tests that match these strings read the word from the device |
 | e | Every action sheet and share sheet this stream presents has an anchor (source view or bar button). `check-ipad.py` found none missing today; keep it so when adding Share to Logs (17.5 d). | all | `check-ipad: ok` |
 

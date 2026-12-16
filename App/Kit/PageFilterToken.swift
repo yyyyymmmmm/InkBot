@@ -31,11 +31,11 @@ struct PageFilterButton: View {
     var body: some View {
         Button(action: clear) {
             HStack(spacing: dp(6)) {
-                Text(text).font(Font.hq(.subheadline, weight: .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                Image(systemName: "xmark.circle.fill").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text(text).font(Font.inkBot(.subheadline, weight: .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "xmark.circle.fill").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             }
         }
-        .hqGlassButtonStyle()
+        .inkBotGlassButtonStyle()
         .accessibilityLabel("Showing \(text). \(clearWords)")
         .accessibilityIdentifier(identifier)
     }

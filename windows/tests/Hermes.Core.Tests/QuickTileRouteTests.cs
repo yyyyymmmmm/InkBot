@@ -157,10 +157,10 @@ public class QuickTileRouteTests
     {
         string root = AppContext.BaseDirectory;
         for (var dir = new DirectoryInfo(root); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln"))) { root = dir.FullName; break; }
-        var app = Path.Combine(root, "windows", "src", "HermesHQ.Windows");
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln"))) { root = dir.FullName; break; }
+        var app = Path.Combine(root, "windows", "src", "InkBot.Windows");
         var registry = File.ReadAllText(Path.Combine(app, "Shell", "FeatureRegistry.cs"));
-        var line = "HermesHQ.Features.QuickActions.QuickActionsFeature.Register();";
+        var line = "InkBot.Features.QuickActions.QuickActionsFeature.Register();";
         Assert.True(registry.IndexOf(line, StringComparison.Ordinal) is var at && at > 0 && at < registry.IndexOf("ProofWalks.Register()", StringComparison.Ordinal));
         var page = File.ReadAllText(Path.Combine(app, "Features", "QuickActions", "QuickActionsPage.cs"));
         Assert.Contains("[Microsoft.UI.Xaml.Data.Bindable]\npublic sealed partial class QuickActionsPage : Page", page.Replace("\r\n", "\n"));

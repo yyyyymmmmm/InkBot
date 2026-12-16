@@ -3,7 +3,7 @@ using Hermes.Core.Tasks;
 namespace Hermes.Core.Tests;
 
 /// [WIN-37] Which group heading the Tasks page draws in red: Overdue alone, as TasksViewController.configureHeader at
-/// 93f984bb1 builds `TodoGroupHeaderView(…, red: kind == .overdue)` (the name in `Color.hqRed`).
+/// 93f984bb1 builds `TodoGroupHeaderView(…, red: kind == .overdue)` (the name in `Color.inkBotRed`).
 public class TasksHeadingRedTests
 {
     [Fact]

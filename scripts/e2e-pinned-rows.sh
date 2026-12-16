@@ -23,8 +23,8 @@ fi
 xcodegen generate -q
 TEST_RUNNER_HQN_PINNED_ROWS=1 TEST_RUNNER_HQN_PINNED_CRED=$PWD/$FIX/pinned.json TEST_RUNNER_HQN_SHOTS=$SHOTS \
 TEST_RUNNER_HQN_SHOTS_DARK=${HQN_SHOTS_DARK:-0} \
-xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
-  -derivedDataPath ${HQN_DD:-build/dd} test -only-testing:HermesHQNativeUITests/PinnedRowsTests -quiet \
+xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
+  -derivedDataPath ${HQN_DD:-build/dd} test -only-testing:InkBotUITests/PinnedRowsTests -quiet \
   > build/last-pinned-rows.log 2>&1 && STATUS=0 || STATUS=$?
 grep -E "error:|failed|passed|XCTAssert|Executed" build/last-pinned-rows.log | tail -30
 echo "pinned-rows exit $STATUS (pictures in $SHOTS)"; exit $STATUS

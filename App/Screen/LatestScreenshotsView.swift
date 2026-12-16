@@ -30,7 +30,7 @@ final class LatestScreenshotsView: UIView, UIScrollViewDelegate {
         self.feed = feed
         self.client = client
         super.init(frame: .zero)
-        backgroundColor = HQPalette.groupedPage
+        backgroundColor = InkBotPalette.groupedPage
         page.translatesAutoresizingMaskIntoConstraints = false
         page.alwaysBounceVertical = true
         page.accessibilityIdentifier = "screenshots.page"
@@ -48,17 +48,17 @@ final class LatestScreenshotsView: UIView, UIScrollViewDelegate {
             stack.bottomAnchor.constraint(equalTo: page.contentLayoutGuide.bottomAnchor, constant: -dp(24)),
         ])
 
-        heading.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: HQFont.system(ofSize: 20, weight: .semibold))
+        heading.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: InkBotFont.system(ofSize: 20, weight: .semibold))
         heading.accessibilityTraits = .header
         heading.accessibilityIdentifier = "screenshots.heading"
-        detail.font = HQFont.preferred(.subheadline)
-        detail.textColor = HQPalette.label2
+        detail.font = InkBotFont.preferred(.subheadline)
+        detail.textColor = InkBotPalette.label2
         detail.accessibilityIdentifier = "screenshots.detail"
-        caption.font = HQFont.preferred(.footnote)
-        caption.textColor = HQPalette.label2
+        caption.font = InkBotFont.preferred(.footnote)
+        caption.textColor = InkBotPalette.label2
         caption.accessibilityIdentifier = "screenshots.caption"
-        status.font = HQFont.preferred(.subheadline)
-        status.textColor = HQPalette.label2
+        status.font = InkBotFont.preferred(.subheadline)
+        status.textColor = InkBotPalette.label2
         status.textAlignment = .center
         status.accessibilityIdentifier = "screenshots.status"
         for label in [heading, detail, caption, status] {
@@ -66,8 +66,8 @@ final class LatestScreenshotsView: UIView, UIScrollViewDelegate {
             label.adjustsFontForContentSizeCategory = true
         }
 
-        frameView.backgroundColor = HQPalette.fill3
-        frameView.layer.cornerRadius = HQShape.radius(16, .card)
+        frameView.backgroundColor = InkBotPalette.fill3
+        frameView.layer.cornerRadius = InkBotShape.radius(16, .card)
         frameView.layer.cornerCurve = .continuous
         frameView.clipsToBounds = true
         zoom.delegate = self
@@ -126,7 +126,7 @@ final class LatestScreenshotsView: UIView, UIScrollViewDelegate {
         stack.setCustomSpacing(dp(12), after: frameView)
         stack.setCustomSpacing(dp(12), after: stack.arrangedSubviews[3])
         feed.onChange = { [weak self] in self?.render() }
-        feed.onNewShot = { HQAnnounce.say(String(localized: "New screenshot")) }
+        feed.onNewShot = { InkBotAnnounce.say(String(localized: "New screenshot")) }
         render()
     }
 
@@ -247,12 +247,12 @@ final class LatestScreenshotsView: UIView, UIScrollViewDelegate {
     @objc private func doubleTapped(_ tap: UITapGestureRecognizer) {
         guard picture.image != nil else { return }
         if zoom.zoomScale > 1.01 {
-            zoom.setZoomScale(1, animated: !HQMotion.reduced)
+            zoom.setZoomScale(1, animated: !InkBotMotion.reduced)
         } else {
             let point = tap.location(in: picture)
             let size = CGSize(width: zoom.bounds.width / 2.5, height: zoom.bounds.height / 2.5)
             zoom.zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height),
-                      animated: !HQMotion.reduced)
+                      animated: !InkBotMotion.reduced)
         }
     }
 

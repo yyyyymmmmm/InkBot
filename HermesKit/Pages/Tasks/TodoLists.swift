@@ -1,7 +1,7 @@
 // [task-lists] A list on the Tasks page (owner 2026-11-14, six boards in hermes-hq-share/2026-11-14-tasks-lists, "All
 // approved"): it has a colour, an icon and a bot that keeps it; a bot offers a list or a batch of tasks as one card
 // instead of making it; a task says where a bot found it; a bot offers to close your task instead of closing it.
-// Needs hermes-hq-push 0.9.55 (`lists: true` in `GET /tasks`); an older add-on keeps plain names and none of the rest.
+// Needs inkbot-bridge 0.1.0 (`lists: true` in `GET /tasks`); an older add-on keeps plain names and none of the rest.
 //
 // The owner's rule for the rows (2026-11-14, "that does feel busy to have two meanings of the face"): a bot's face on
 // a task means one thing, that the bot is on it. A list's bot is said in words ("Kept by Otto"), never by a face.
@@ -88,7 +88,7 @@ nonisolated struct TodoOfferTask: Codable, Hashable, Sendable {
     var due: String?
     var notes: String?
     var source: TodoFrom?
-    /// [goals step 3] On a goal's offer (0.9.66): "me" (yours) or "bot"; `bot` is the bot it goes to.
+    /// [goals step 3] On a goal's offer (0.1.0): "me" (yours) or "bot"; `bot` is the bot it goes to.
     var who: String?
     var bot: String?
     /// The goal's milestone id, or (on a goal or plan offer) one of the offer's own milestone titles.
@@ -136,7 +136,7 @@ nonisolated struct GoalOfferMeasure: Codable, Hashable, Sendable {
     }
 }
 
-/// [goals set-up] What accepting a plan offer also sets on its goal (hermes-hq-push's `setup`): only the keys the add-on
+/// [goals set-up] What accepting a plan offer also sets on its goal (inkbot-bridge's `setup`): only the keys the add-on
 /// kept (a name that differs from the goal's and no other goal has; a why, a date or a number the goal lacks). Nil on
 /// the offer when it kept none.
 nonisolated struct GoalPlanSetup: Codable, Hashable, Sendable {
@@ -197,7 +197,7 @@ nonisolated struct TodoOffer: Codable, Hashable, Sendable, Identifiable {
     var listed: Bool?
     /// The tasks accepting made.
     var added: [String]
-    // [goals step 3] A goal's offer (hermes-hq-push 0.9.66). A list offer has no `kind` (read as "list").
+    // [goals step 3] A goal's offer (inkbot-bridge 0.1.0). A list offer has no `kind` (read as "list").
     /// "list" | "goal" | "plan" | "checkin" | "tasks".
     var kind = "list"
     /// The goal it is for (nil for kind "goal", which makes one).

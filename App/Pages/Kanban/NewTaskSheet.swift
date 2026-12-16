@@ -96,14 +96,14 @@ enum NewTaskSheet {
     }
 }
 
-final class NewTaskHostController: UIHostingController<HQScaledRoot<NewTaskView>>, EditingPage {
+final class NewTaskHostController: UIHostingController<InkBotScaledRoot<NewTaskView>>, EditingPage {
     let model: NewTaskModel
     private var addItem: UIBarButtonItem!
     private var observation: Task<Void, Never>?
 
     init(model: NewTaskModel) {
         self.model = model
-        super.init(rootView: HQScaledRoot(NewTaskView(model: model)))
+        super.init(rootView: InkBotScaledRoot(NewTaskView(model: model)))
         model.controller = self
         title = String(localized: "New Task")
         addItem = UIBarButtonItem(title: String(localized: "Add"), primaryAction: UIAction { [weak self] _ in self?.model.add() })
@@ -126,13 +126,13 @@ final class NewTaskHostController: UIHostingController<HQScaledRoot<NewTaskView>
     /// ✕ (after `ChatSheet.wrap`): closes, except while the task is being saved; typed words ask first.
     func installClose() {
         // [mac] Stress test 2026-10-28 #55: a form beside Add closes with Cancel on the leading edge on the Mac.
-        let close = UIBarButtonItem.hqClose(DeviceWord.isMac ? .cancel : .close, action: UIAction { [weak self] _ in
+        let close = UIBarButtonItem.inkBotClose(DeviceWord.isMac ? .cancel : .close, action: UIAction { [weak self] _ in
             guard let self, !self.model.saving else { return }
             self.view.endEditing(true)
             self.confirmLeaving { [weak self] in self?.dismiss(animated: true) }
         })
         close.accessibilityIdentifier = "sheet.close"
-        navigationItem.hqPlaceFormClose(close)
+        navigationItem.inkBotPlaceFormClose(close)
     }
 
     override func viewDidLoad() {
@@ -176,20 +176,20 @@ struct NewTaskView: View {
             if let failure = model.failure {
                 Section {
                     Label { Text("Couldn’t Add the Task. \(failure)") } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                        .foregroundStyle(Color.hqRed)
-                        .font(Font.hq(.subheadline))
+                        .foregroundStyle(Color.inkBotRed)
+                        .font(Font.inkBot(.subheadline))
                         .accessibilityIdentifier("kanban.new.failure")
                 }
             }
             Section {
                 TextField(String(localized: "What needs doing?"), text: $model.title)
-                    .font(Font.hq(.body, weight: .medium))
+                    .font(Font.inkBot(.body, weight: .medium))
                     .focused($focus, equals: .title)
                     .submitLabel(.next)
                     .onSubmit { focus = .details }
                     .accessibilityIdentifier("kanban.new.title")
                 TextField(String(localized: "Details (optional)"), text: $model.details, axis: .vertical)
-                    .font(Font.hq(.body))
+                    .font(Font.inkBot(.body))
                     .lineLimit(3...8)
                     .focused($focus, equals: .details)
             }
@@ -197,7 +197,7 @@ struct NewTaskView: View {
                 WhoStrip {
                         ForEach(model.people, id: \.self) { name in
                             let selected = model.who == name
-                            let tileShape = RoundedRectangle(cornerRadius: HQShape.radius(14, .tile), style: .continuous)
+                            let tileShape = RoundedRectangle(cornerRadius: InkBotShape.radius(14, .tile), style: .continuous)
                             Button {
                                 if !selected { PagesHaptics.selection() }
                                 model.who = name
@@ -206,30 +206,30 @@ struct NewTaskView: View {
                                     Group {
                                         if name.isEmpty {
                                             KanbanUnassignedAvatar(
-                                                size: HQFont.scaled(44),
-                                                cornerRadius: HQShape.radius(11, .control),
+                                                size: InkBotFont.scaled(44),
+                                                cornerRadius: InkBotShape.radius(11, .control),
                                                 strokeWidth: 1.5,
                                                 dash: [4, 4]
                                             )
                                         } else {
-                                            HeadImage(raw: model.head(name), profile: name, size: HQFont.scaled(44))
+                                            HeadImage(raw: model.head(name), profile: name, size: InkBotFont.scaled(44))
                                         }
                                     }
-                                    .frame(width: HQFont.scaled(44), height: HQFont.scaled(44))
+                                    .frame(width: InkBotFont.scaled(44), height: InkBotFont.scaled(44))
                                     .padding(dp(4))
                                     Text(name.isEmpty ? String(localized: "No One Yet") : model.botName(name))
-                                        .font(Font.hq(.caption, weight: selected ? .semibold : .regular))
-                                        .foregroundStyle(selected ? Color.hqTintText : Color.hqLabel2)
+                                        .font(Font.inkBot(.caption, weight: selected ? .semibold : .regular))
+                                        .foregroundStyle(selected ? Color.inkBotTintText : Color.inkBotLabel2)
                                         .lineLimit(2)
                                         .multilineTextAlignment(.center)
                                 }
-                                .frame(width: HQFont.scaled(76))   // [ui-sizing] × UI Scale, as its caption: names broke mid-word at 150 %
+                                .frame(width: InkBotFont.scaled(76))   // [ui-sizing] × UI Scale, as its caption: names broke mid-word at 150 %
                                 .padding(.vertical, dp(6))
                                 // The chosen one sits on a soft tinted card, head and name together: a ring drawn
                                 // around the head was a rounded square that fit square heads and not round ones.
-                                .background(tileShape.fill(selected ? Color.hqTint.opacity(0.12) : .clear))
-                                .overlay(tileShape.strokeBorder(selected ? Color.hqTint.opacity(0.4) : .clear, lineWidth: HQShape.hairline))
-                                .hqPointerFill(tileShape, on: !selected)
+                                .background(tileShape.fill(selected ? Color.inkBotTint.opacity(0.12) : .clear))
+                                .overlay(tileShape.strokeBorder(selected ? Color.inkBotTint.opacity(0.4) : .clear, lineWidth: InkBotShape.hairline))
+                                .inkBotPointerFill(tileShape, on: !selected)
                                 // Mac pass 2026-11-14: the whole tile takes the click. A head is a UIKit view that takes
                                 // no touches, so a click on the face (not its name) went past the button to the form's
                                 // row and chose nobody. The job editor's tiles have the same shape for the same reason.
@@ -242,14 +242,14 @@ struct NewTaskView: View {
                         }
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: dp(8), bottom: 0, trailing: dp(8)))
-            } header: { HQSectionLabel { Text("Who Does It") } } footer: { HQSectionFooter {
+            } header: { InkBotSectionLabel { Text("Who Does It") } } footer: { InkBotSectionFooter {
                 if model.who.isEmpty { Text("The task waits until you assign it.") }
             } }
             Section {
-                HQSegmentedPicker(String(localized: "Start In"), options: [(String(localized: "Triage"), "triage"), (String(localized: "Ready"), "ready")],
+                InkBotSegmentedPicker(String(localized: "Start In"), options: [(String(localized: "Triage"), "triage"), (String(localized: "Ready"), "ready")],
                                   selection: Binding(get: { model.start }, set: { PagesHaptics.selection(); model.start = $0 }), ticks: false)   // [desktoplook3]
                 .accessibilityIdentifier("kanban.new.start")
-            } header: { HQSectionLabel { Text(String(localized: "Start In")) } } footer: { HQSectionFooter { Text(KanbanModel.statusHelp[model.start] ?? "") }}
+            } header: { InkBotSectionLabel { Text(String(localized: "Start In")) } } footer: { InkBotSectionFooter { Text(KanbanModel.statusHelp[model.start] ?? "") }}
             Section {
                 // The task sheet's priority choices (a bare "0" field gave no hint which way goes first), and a
                 // line under each option saying what it does. Other Number… keeps any priority settable.
@@ -266,19 +266,19 @@ struct NewTaskView: View {
                             HStack(spacing: dp(6)) {
                                 if model.priority > 0 {
                                     Image(systemName: "flag.fill")
-                                        .font(Font.hq(.caption))
-                                        .foregroundStyle(model.priority >= 3 ? Color.hqOrange : Color.hqLabel2)
+                                        .font(Font.inkBot(.caption))
+                                        .foregroundStyle(model.priority >= 3 ? Color.inkBotOrange : Color.inkBotLabel2)
                                 }
                                 Text(model.priority == 0 ? "None" : String(model.priority))
                                     .monospacedDigit()
-                                    .foregroundStyle(model.priority == 0 ? Color.hqLabel2 : Color.hqLabel)
-                                Image(systemName: "chevron.up.chevron.down").font(Font.hq(.caption)).foregroundStyle(Color.hqLabel3)
+                                    .foregroundStyle(model.priority == 0 ? Color.inkBotLabel2 : Color.inkBotLabel)
+                                Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel3)
                             }
                         }
-                        .foregroundStyle(Color.hqLabel)
+                        .foregroundStyle(Color.inkBotLabel)
                     }
                     .accessibilityIdentifier("kanban.new.priority")
-                    Text("Higher goes first.").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text("Higher goes first.").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .padding(.vertical, dp(2))
                 VStack(alignment: .leading, spacing: dp(4)) {
@@ -289,22 +289,22 @@ struct NewTaskView: View {
                             .multilineTextAlignment(.trailing)
                     }
                     Text("Skills the bot loads for this task, separated by commas.")
-                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .padding(.vertical, dp(2))
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Toggle("Goal Mode", isOn: Binding(get: { model.goal }, set: { PagesHaptics.selection(); model.goal = $0 }))
                     Text("The bot keeps working until a judge agrees the task is done.")
-                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .padding(.vertical, dp(2))
                 Text("The task uses this board’s workspace and the bot’s own model. Change those on the desktop board.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .padding(.top, dp(2))
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .disabled(model.saving)
         .onAppear { focus = .title }
     }

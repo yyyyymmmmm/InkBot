@@ -3,7 +3,7 @@
 # FrameMeter, against the back-to-Bots fixture (scripts/fixtures/botspop-gateway.py on 127.0.0.1:10000), and prints
 # the `frames` records the app uploads to it.
 #
-#   scripts/perf-botspop.sh <SIM_UDID> loop [n]   in-app loop (-HQDebugPopLoop, App/Debug/PopLoopDebugHook.swift): Inbox
+#   scripts/perf-botspop.sh <SIM_UDID> loop [n]   in-app loop (-InkBotDebugPopLoop, App/Debug/PopLoopDebugHook.swift): Inbox
 #                                                 starts a long turn, then n opens and Back pops (default 16) with
 #                                                 nothing querying the app from outside. The number to compare.
 #   scripts/perf-botspop.sh <SIM_UDID> ui         UITests/perf/BotsPopPerfTests.swift: Back button and edge swipe pops
@@ -36,15 +36,15 @@ done
 # Booted here so the run leaves it up for the reads after (xcodebuild shuts down a simulator it booted itself).
 xcrun simctl boot $SIM 2>/dev/null || true
 xcrun simctl bootstatus $SIM -b >/dev/null
-BUNDLE=$([[ ${HQ_IDENTITY:-native} == original ]] && echo com.charlesmcdowell.dispatch || echo com.charlesmcdowell.hermeshq.native)
-APP_PATH=${HQN_BOTSPOP_APP:-${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/HermesHQNative.app}
+BUNDLE=com.inkbot.app
+APP_PATH=${HQN_BOTSPOP_APP:-${HQN_DD:-build/dd}/Build/Products/Debug-iphonesimulator/InkBot.app}
 
 # Samples the app once `$1` shows in the uploaded lines.
 trace_from() {
   [[ -n "$HQN_BOTSPOP_TRACE" ]] || return 0
   rm -f "$HQN_BOTSPOP_TRACE"
   ( until grep -q "$1" $UPLOADS 2>/dev/null; do sleep 0.2; done
-    APP=$(pgrep -f "$SIM/.*/HermesHQNative.app/HermesHQNative" | head -1)
+    APP=$(pgrep -f "$SIM/.*/InkBot.app/InkBot" | head -1)
     if [[ $HQN_BOTSPOP_TRACE == *.trace ]]; then
       xcrun xctrace record --template 'Time Profiler' --device $SIM --attach $APP --time-limit ${HQN_BOTSPOP_SECONDS:-40}s \
         --output "$HQN_BOTSPOP_TRACE" > build/last-perf-botspop-trace.log 2>&1
@@ -64,8 +64,8 @@ if [[ $MODE == loop ]]; then
   CREDS=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["url"], d["username"], d["password"])' $FIX/botspop.json)
   read -r URL USER PASS <<< "$CREDS"
   SIMCTL_CHILD_HQN_SIGNIN_URL=$URL SIMCTL_CHILD_HQN_SIGNIN_USERNAME=$USER SIMCTL_CHILD_HQN_SIGNIN_PASSWORD=$PASS \
-    xcrun simctl launch $SIM $BUNDLE -HQDebugResetAccounts YES -HQDebugNoSwipePeek YES \
-    -HQDebugOpenBot inbox -HQDebugSend "slow: keep working" -HQDebugPopLoop $COUNT > /dev/null
+    xcrun simctl launch $SIM $BUNDLE -InkBotDebugResetAccounts YES -InkBotDebugNoSwipePeek YES \
+    -InkBotDebugOpenBot inbox -InkBotDebugSend "slow: keep working" -InkBotDebugPopLoop $COUNT > /dev/null
   for i in {1..400}; do grep -q '"m":"pop loop done"' $UPLOADS 2>/dev/null && break; sleep 0.5; done
   grep -q '"m":"pop loop done"' $UPLOADS || { echo "the loop did not finish (see $UPLOADS)"; STATUS=1; }
   sleep 1
@@ -75,9 +75,9 @@ else
   [[ -n "$HQN_BOTSPOP_NOBUILD" ]] && ACTION=test-without-building
   TEST_RUNNER_HQN_BOTSPOP_PAUSE=${HQN_BOTSPOP_TRACE:+3} TEST_RUNNER_HQN_SETTINGS_A=$PWD/$FIX/botspop.json \
   TEST_RUNNER_HQN_BOTSPOP=1 TEST_RUNNER_HQN_SHOTS=$SHOTS \
-    xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNativeUI -destination "platform=iOS Simulator,id=$SIM" \
+    xcodebuild -project InkBot.xcodeproj -scheme InkBotUI -destination "platform=iOS Simulator,id=$SIM" \
     -derivedDataPath ${HQN_DD:-build/dd} -parallel-testing-enabled NO -collect-test-diagnostics never $ACTION -quiet \
-    -only-testing:HermesHQNativeUITests/SettingsEndToEndTests/testP01_BackToBotsFrames > build/last-perf-botspop.log 2>&1 || STATUS=$?
+    -only-testing:InkBotUITests/SettingsEndToEndTests/testP01_BackToBotsFrames > build/last-perf-botspop.log 2>&1 || STATUS=$?
   grep -E "error:|failed|passed" build/last-perf-botspop.log | tail -8
   sleep 2   # the last upload lands
 fi

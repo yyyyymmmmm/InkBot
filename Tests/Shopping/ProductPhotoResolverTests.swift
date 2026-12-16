@@ -3,7 +3,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private final class StubLinkFetcher: LinkFetching, Sendable {
     let pages: [String: Result<LinkFetchResult, Error>]

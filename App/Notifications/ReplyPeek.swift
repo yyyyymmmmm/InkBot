@@ -52,21 +52,21 @@ struct PeekAlert {
         peek.fill(alert, others: others)
         layout(peek, in: window)
         if replacing {
-            UIView.transition(with: peek.contentStack, duration: HQMotion.fade, options: .transitionCrossDissolve) {}   // motion-ok: cross-fade
+            UIView.transition(with: peek.contentStack, duration: InkBotMotion.fade, options: .transitionCrossDissolve) {}   // motion-ok: cross-fade
         } else {
             appear(peek)
         }
-        HQAnnounce.say(peek.accessibilityLabel, priority: .high)
+        InkBotAnnounce.say(peek.accessibilityLabel, priority: .high)
         // [mac] A reply that takes the place of one under the pointer stays held until the pointer leaves.
         if peek.hovering { timer?.invalidate() } else { restartTimer() }
     }
 
     #if DEBUG
-    /// `-HQDebugPeekDemo short|long` (with `-HQDemoLists`): a reply peek drops in 2 s after launch and stays, so a
+    /// `-InkBotDebugPeekDemo short|long` (with `-InkBotDemoLists`): a reply peek drops in 2 s after launch and stays, so a
     /// simulator screenshot can be set beside the system's own banner.
     static func demoIfAsked(_ window: UIWindow) {
-        guard let kind = UserDefaults.standard.string(forKey: "HQDebugPeekDemo") else { return }
-        UserDefaults.standard.set(true, forKey: "HQDebugPeekHold")
+        guard let kind = UserDefaults.standard.string(forKey: "InkBotDebugPeekDemo") else { return }
+        UserDefaults.standard.set(true, forKey: "InkBotDebugPeekHold")
         let alert = kind == "long"
             ? PeekAlert(name: "Otto", body: "I’ve made this the standard for everything I send you from now on: the headline first, then the "
                         + "three numbers that moved, then what I need from you.", chat: "Landing page audit", session: "demo-peek", profile: nil, face: nil)
@@ -106,10 +106,10 @@ struct PeekAlert {
 
     private func appear(_ peek: PeekView) {
         peek.materialize(false)
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             peek.alpha = 0
             peek.materialize(true)
-            UIView.animate(withDuration: HQMotion.fade) { peek.alpha = 1 }
+            UIView.animate(withDuration: InkBotMotion.fade) { peek.alpha = 1 }
             return
         }
         peek.alpha = 0
@@ -123,10 +123,10 @@ struct PeekAlert {
 
     private func restartTimer() {
         timer?.invalidate()
-        var shown = HQAccessibility.voiceOver ? Self.shownFor * 2 : Self.shownFor
+        var shown = InkBotAccessibility.voiceOver ? Self.shownFor * 2 : Self.shownFor
         #if DEBUG
         // UI tests read the capsule before it leaves.
-        if UserDefaults.standard.bool(forKey: "HQDebugPeekHold") { shown = 60 }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugPeekHold") { shown = 60 }
         #endif
         timer = Timer.scheduledTimer(withTimeInterval: shown, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.dismiss(up: true) }
@@ -140,7 +140,7 @@ struct PeekAlert {
         view = nil
         others = 0
         current = nil
-        let motion = !HQMotion.reduced
+        let motion = !InkBotMotion.reduced
         UIView.animate(withDuration: up ? 0.3 : 0.2, delay: 0, options: [.curveEaseIn, .beginFromCurrentState]) {
             peek.alpha = 0
             if motion && up { peek.transform = CGAffineTransform(translationX: 0, y: -(peek.resting.y + peek.bounds.height)) }
@@ -189,16 +189,16 @@ struct PeekAlert {
             face.clipsToBounds = true
             face.layer.cornerRadius = Self.faceSize / 2
             face.layer.cornerCurve = .continuous
-            initial.font = HQFont.system(ofSize: ReplyPeek.mac ? 20 : 16, weight: .semibold) // a11y-font-ok: the letter inside the face
+            initial.font = InkBotFont.system(ofSize: ReplyPeek.mac ? 20 : 16, weight: .semibold) // a11y-font-ok: the letter inside the face
             initial.accessibilityIdentifier = "reply-peek.initial"
-            initial.textColor = HQPalette.onTintFill
+            initial.textColor = InkBotPalette.onTintFill
             initial.textAlignment = .center
             face.addSubview(initial)
             face.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([face.widthAnchor.constraint(equalToConstant: Self.faceSize), face.heightAnchor.constraint(equalToConstant: Self.faceSize)])
 
-            name.font = ReplyPeek.mac ? HQFont.scaled(17, weight: .semibold, like: .headline, cap: 26)
-                : HQFont.scaled(15, weight: .semibold, like: .subheadline, cap: 22)
+            name.font = ReplyPeek.mac ? InkBotFont.scaled(17, weight: .semibold, like: .headline, cap: 26)
+                : InkBotFont.scaled(15, weight: .semibold, like: .subheadline, cap: 22)
             name.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
             name.textColor = .label   // system-ink-ok: on the system's untinted glass
             // The name keeps to its words and the title takes the rest of the row, so the words fill the card and
@@ -206,7 +206,7 @@ struct PeekAlert {
             name.setContentHuggingPriority(.defaultHigh, for: .horizontal)
             name.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
             // The chat's title gives way first when the row is short of room: the name stays whole.
-            chat.font = ReplyPeek.mac ? HQFont.scaled(15, like: .subheadline, cap: 24) : HQFont.scaled(15, like: .subheadline, cap: 22)
+            chat.font = ReplyPeek.mac ? InkBotFont.scaled(15, like: .subheadline, cap: 24) : InkBotFont.scaled(15, like: .subheadline, cap: 22)
             chat.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
             chat.textColor = .secondaryLabel   // system-ink-ok: on the system's untinted glass
             chat.accessibilityIdentifier = "reply-peek.chat"
@@ -216,7 +216,7 @@ struct PeekAlert {
             heading.axis = .horizontal
             heading.spacing = dp(6)
             heading.alignment = .firstBaseline
-            line.font = ReplyPeek.mac ? HQFont.scaled(15, like: .subheadline, cap: 24) : HQFont.scaled(15, like: .subheadline, cap: 22)
+            line.font = ReplyPeek.mac ? InkBotFont.scaled(15, like: .subheadline, cap: 24) : InkBotFont.scaled(15, like: .subheadline, cap: 22)
             line.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
             line.textColor = .label.withAlphaComponent(0.8)   // system-ink-ok: on the system's untinted glass
             line.numberOfLines = ReplyPeek.mac ? 3 : 2
@@ -227,7 +227,7 @@ struct PeekAlert {
             words.spacing = ReplyPeek.mac ? 2 : 1
             [name, chat, line].forEach { $0.lineBreakMode = .byTruncatingTail }
 
-            count.font = HQFont.scaled(13, weight: .semibold, like: .footnote, cap: 20)
+            count.font = InkBotFont.scaled(13, weight: .semibold, like: .footnote, cap: 20)
             count.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
             count.textColor = .secondaryLabel   // system-ink-ok: on the system's untinted glass
             count.setContentHuggingPriority(.required, for: .horizontal)
@@ -242,7 +242,7 @@ struct PeekAlert {
                                        withConfiguration: UIImage.SymbolConfiguration(textStyle: .body, scale: .medium))
                 config.baseForegroundColor = .tertiaryLabel   // system-ink-ok: on the system's untinted glass
                 config.contentInsets = .zero
-                let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.onDismiss?() }).hqPad()
+                let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.onDismiss?() }).inkBotPad()
                 button.accessibilityIdentifier = "reply-peek.close"
                 button.toolTip = "Dismiss"
                 button.setContentHuggingPriority(.required, for: .horizontal)
@@ -320,7 +320,7 @@ struct PeekAlert {
             } else {
                 face.image = nil
                 face.layer.cornerRadius = Self.faceSize / 2
-                face.backgroundColor = HQPalette.tintFill
+                face.backgroundColor = InkBotPalette.tintFill
                 initial.text = alert.name.first.map { String($0).uppercased() }
                 initial.isHidden = false
             }
@@ -376,7 +376,7 @@ struct PeekAlert {
                 let speed = recognizer.velocity(in: superview).y
                 if moved < -18 || speed < -300 { onDismiss?(); return }
                 onHold?(false)
-                HQMotion.spring(duration: 0.35, damping: 0.8, changes: { self.transform = .identity })
+                InkBotMotion.spring(duration: 0.35, damping: 0.8, changes: { self.transform = .identity })
             default: break
             }
         }

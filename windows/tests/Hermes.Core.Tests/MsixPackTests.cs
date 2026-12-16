@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.InteropServices;
 using System.Xml.Linq;
-using HermesHQ.MsixPack;
+using InkBot.MsixPack;
 
 namespace Hermes.Core.Tests;
 
@@ -20,16 +20,16 @@ public class MsixPackTests : IDisposable
     private static string WindowsDir()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
-            if (File.Exists(Path.Combine(d.FullName, "windows", "src", "HermesHQ.Windows", "HermesHQ.Windows.csproj"))) return Path.Combine(d.FullName, "windows");
+            if (File.Exists(Path.Combine(d.FullName, "windows", "src", "InkBot.Windows", "InkBot.Windows.csproj"))) return Path.Combine(d.FullName, "windows");
         throw new InvalidOperationException("windows/ not found above the test folder");
     }
 
-    private static string AppProject => Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "HermesHQ.Windows.csproj");
-    private static string AppIcon => Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "Assets", "HermesHQ-256.png");
+    private static string AppProject => Path.Combine(WindowsDir(), "src", "InkBot.Windows", "InkBot.Windows.csproj");
+    private static string AppIcon => Path.Combine(WindowsDir(), "src", "InkBot.Windows", "Assets", "InkBot-256.png");
 
     // ---------------------------------------------------------------- synthetic inputs
 
-    private const string PreviousPackageVersion = "0.1.8.0", CurrentPackageVersion = "0.1.9.0";
+    private const string PreviousPackageVersion = "0.0.9.0", CurrentPackageVersion = "0.1.0.0";
 
     // Only the historical unit fixture needs version XML. Always test the current version against the actual project.
     private string ProjectFor(string packageVersion)
@@ -37,7 +37,7 @@ public class MsixPackTests : IDisposable
         if (packageVersion == CurrentPackageVersion) return AppProject;
         Assert.Equal(PreviousPackageVersion, packageVersion);
         var path = Path.Combine(root, "previous-version.xml");
-        File.WriteAllText(path, "<Project><PropertyGroup><Version>0.1.8</Version></PropertyGroup></Project>");
+        File.WriteAllText(path, "<Project><PropertyGroup><Version>0.0.9</Version></PropertyGroup></Project>");
         return path;
     }
 
@@ -53,8 +53,8 @@ public class MsixPackTests : IDisposable
 
     private static void ManagedDll(string path, Version version)
     {
-        var ab = new PersistedAssemblyBuilder(new AssemblyName("HermesHQ") { Version = version }, typeof(object).Assembly);
-        ab.DefineDynamicModule("HermesHQ").DefineType("HermesHQ.Stub", TypeAttributes.Public).CreateType();
+        var ab = new PersistedAssemblyBuilder(new AssemblyName("InkBot") { Version = version }, typeof(object).Assembly);
+        ab.DefineDynamicModule("InkBot").DefineType("InkBot.Stub", TypeAttributes.Public).CreateType();
         ab.Save(path);
     }
 
@@ -67,18 +67,18 @@ public class MsixPackTests : IDisposable
         return b;
     }
 
-    /// A made-up publish folder shaped like `dotnet publish -r win-x64` of HermesHQ.Windows (apphost, managed dll,
+    /// A made-up publish folder shaped like `dotnet publish -r win-x64` of InkBot.Windows (apphost, managed dll,
     /// runtimeconfig, resources.pri, the app's own icon PNG and a nested runtime folder).
     private string Publish(string arch = "x64", Version? version = null)
     {
         var p = Path.Combine(root, "publish-" + arch);
         Directory.CreateDirectory(Path.Combine(p, "Assets"));
         Directory.CreateDirectory(Path.Combine(p, "runtimes", "win-" + arch, "native"));
-        File.WriteAllBytes(Path.Combine(p, "HermesHQ.exe"), Pe(arch == "x64" ? (ushort)0x8664 : (ushort)0xAA64));
-        ManagedDll(Path.Combine(p, "HermesHQ.dll"), version ?? Version.Parse(CurrentPackageVersion));
-        File.WriteAllText(Path.Combine(p, "HermesHQ.runtimeconfig.json"), "{\"runtimeOptions\":{}}");
+        File.WriteAllBytes(Path.Combine(p, "InkBot.exe"), Pe(arch == "x64" ? (ushort)0x8664 : (ushort)0xAA64));
+        ManagedDll(Path.Combine(p, "InkBot.dll"), version ?? Version.Parse(CurrentPackageVersion));
+        File.WriteAllText(Path.Combine(p, "InkBot.runtimeconfig.json"), "{\"runtimeOptions\":{}}");
         File.WriteAllBytes(Path.Combine(p, "resources.pri"), [1, 2, 3]);
-        File.Copy(AppIcon, Path.Combine(p, "Assets", "HermesHQ-256.png"));
+        File.Copy(AppIcon, Path.Combine(p, "Assets", "InkBot-256.png"));
         File.WriteAllText(Path.Combine(p, "runtimes", "win-" + arch, "native", "Example Native.dll"), "native");
         return p;
     }
@@ -92,9 +92,9 @@ public class MsixPackTests : IDisposable
     {
         var doc = XDocument.Load(AppProject);
         Assert.Equal("None", doc.Descendants("WindowsPackageType").Single().Value);
-        Assert.Equal("0.1.9", doc.Descendants("Version").Single().Value);
+        Assert.Equal("0.1.0", doc.Descendants("Version").Single().Value);
         Assert.Equal(CurrentPackageVersion, MsixPlan.ProjectPackageVersion(AppProject));
-        Assert.False(File.Exists(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "Package.appxmanifest")));
+        Assert.False(File.Exists(Path.Combine(WindowsDir(), "src", "InkBot.Windows", "Package.appxmanifest")));
         // The logos are the app's existing icon: a square PNG at least 150 px.
         Assert.Equal((256, 256), Inputs.PngSize(AppIcon));
     }
@@ -127,7 +127,7 @@ public class MsixPackTests : IDisposable
         var p = Publish(version: Version.Parse(assemblyVersion));
         var work = Out("work");
         var e = Assert.Throws<PackException>(() => Packer.Plan(p, ProjectFor(packageVersion), "x64", work));
-        Assert.Equal($"HermesHQ.dll is version {assemblyVersion}, but the project (and so the package) is {packageVersion}: publish again from this tree", e.Message);
+        Assert.Equal($"InkBot.dll is version {assemblyVersion}, but the project (and so the package) is {packageVersion}: publish again from this tree", e.Message);
         Assert.False(Directory.Exists(work));
     }
 
@@ -147,34 +147,34 @@ public class MsixPackTests : IDisposable
         XNamespace uap = "http://schemas.microsoft.com/appx/manifest/uap/windows10";
         XNamespace rescap = "http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities";
         var id = m.Root!.Element(f + "Identity")!;
-        Assert.Equal("HermesHQ.LocalUnsigned", (string?)id.Attribute("Name"));
-        Assert.Equal("CN=Hermes HQ Unsigned Local Build", (string?)id.Attribute("Publisher"));
+        Assert.Equal("InkBot.LocalUnsigned", (string?)id.Attribute("Name"));
+        Assert.Equal("CN=InkBot Unsigned Local Build", (string?)id.Attribute("Publisher"));
         Assert.Equal(packageVersion, (string?)id.Attribute("Version"));
         Assert.Equal("x64", (string?)id.Attribute("ProcessorArchitecture"));
-        Assert.Equal("Hermes HQ", m.Root.Element(f + "Properties")!.Element(f + "DisplayName")!.Value);
-        Assert.Equal(@"Assets\HermesHQ-256.png", m.Root.Element(f + "Properties")!.Element(f + "Logo")!.Value);
+        Assert.Equal("InkBot", m.Root.Element(f + "Properties")!.Element(f + "DisplayName")!.Value);
+        Assert.Equal(@"Assets\InkBot-256.png", m.Root.Element(f + "Properties")!.Element(f + "Logo")!.Value);
         var app = m.Root.Element(f + "Applications")!.Element(f + "Application")!;
-        Assert.Equal("HermesHQ", (string?)app.Attribute("Id"));
-        Assert.Equal("HermesHQ.exe", (string?)app.Attribute("Executable"));
+        Assert.Equal("InkBot", (string?)app.Attribute("Id"));
+        Assert.Equal("InkBot.exe", (string?)app.Attribute("Executable"));
         Assert.Equal("Windows.FullTrustApplication", (string?)app.Attribute("EntryPoint"));
         var ve = app.Element(uap + "VisualElements")!;
-        Assert.Equal(@"Assets\HermesHQ-256.png", (string?)ve.Attribute("Square150x150Logo"));
-        Assert.Equal(@"Assets\HermesHQ-256.png", (string?)ve.Attribute("Square44x44Logo"));
+        Assert.Equal(@"Assets\InkBot-256.png", (string?)ve.Attribute("Square150x150Logo"));
+        Assert.Equal(@"Assets\InkBot-256.png", (string?)ve.Attribute("Square44x44Logo"));
         var tdf = m.Root.Element(f + "Dependencies")!.Element(f + "TargetDeviceFamily")!;
         Assert.Equal("Windows.Desktop", (string?)tdf.Attribute("Name"));
         Assert.Equal("10.0.17763.0", (string?)tdf.Attribute("MinVersion"));
         Assert.Equal("runFullTrust", (string?)m.Root.Element(f + "Capabilities")!.Element(rescap + "Capability")!.Attribute("Name"));
         // Every published file, in order, mapped to its own relative path with Windows separators.
-        Assert.Equal(["Assets\\HermesHQ-256.png", "HermesHQ.dll", "HermesHQ.exe", "HermesHQ.runtimeconfig.json", "resources.pri", "runtimes\\win-x64\\native\\Example Native.dll"],
+        Assert.Equal(["Assets\\InkBot-256.png", "InkBot.dll", "InkBot.exe", "InkBot.runtimeconfig.json", "resources.pri", "runtimes\\win-x64\\native\\Example Native.dll"],
                      plan.Files.Select(x => x.Target).ToArray());
         Assert.All(plan.Files, x => Assert.StartsWith(Path.GetFullPath(p), x.Source));
         Assert.Empty(Manifest.Problems(m, packageVersion, "x64", t => plan.Files.Any(x => x.Target == t)));
     }
 
     [Theory]
-    [InlineData("HermesHQ.pri", false)]
-    [InlineData("hermeshq.PRI", false)]
-    [InlineData("HermesHQ.pri", true)]
+    [InlineData("InkBot.pri", false)]
+    [InlineData("inkbot.PRI", false)]
+    [InlineData("InkBot.pri", true)]
     public void ThePublishedAppIndexKeepsItsOriginalPackagePath(string name, bool keepGeneric)
     {
         var p = Publish();
@@ -194,7 +194,7 @@ public class MsixPackTests : IDisposable
 
     [Theory]
     [InlineData("Microsoft.UI.pri")]
-    [InlineData("fr/HermesHQ.pri")]
+    [InlineData("fr/InkBot.pri")]
     [InlineData("fr/resources.pri")]
     public void FrameworkOrNestedIndicesDoNotReplaceTheRootAppIndex(string relative)
     {
@@ -237,23 +237,23 @@ public class MsixPackTests : IDisposable
     {
         var plan = MsixPlan.Create(Publish(), AppProject, "x64");
         bool Has(string t) => plan.Files.Any(x => x.Target == t);
-        var contoso = XDocument.Parse(plan.ManifestXml.Replace("CN=Hermes HQ Unsigned Local Build", "CN=Contoso Ltd"));
+        var contoso = XDocument.Parse(plan.ManifestXml.Replace("CN=InkBot Unsigned Local Build", "CN=Contoso Ltd"));
         Assert.Contains(Manifest.Problems(contoso, CurrentPackageVersion, "x64", Has), s => s.Contains("Publisher"));
-        var other = XDocument.Parse(plan.ManifestXml.Replace("Executable=\"HermesHQ.exe\"", "Executable=\"Other.exe\""));
+        var other = XDocument.Parse(plan.ManifestXml.Replace("Executable=\"InkBot.exe\"", "Executable=\"Other.exe\""));
         Assert.Contains(Manifest.Problems(other, CurrentPackageVersion, "x64", Has), s => s.Contains("Executable"));
         Assert.Contains(Manifest.Problems(XDocument.Parse(plan.ManifestXml), CurrentPackageVersion, "arm64", Has), s => s.Contains("ProcessorArchitecture"));
         Assert.Contains(Manifest.Problems(XDocument.Parse(plan.ManifestXml), "0.2.0.0", "x64", Has), s => s.Contains("Version"));
-        Assert.Contains(Manifest.Problems(XDocument.Parse(plan.ManifestXml), CurrentPackageVersion, "x64", t => t != @"Assets\HermesHQ-256.png" && Has(t)), s => s.Contains("logo"));
+        Assert.Contains(Manifest.Problems(XDocument.Parse(plan.ManifestXml), CurrentPackageVersion, "x64", t => t != @"Assets\InkBot-256.png" && Has(t)), s => s.Contains("logo"));
     }
 
     // ---------------------------------------------------------------- failing early
 
     [Theory]
-    [InlineData("HermesHQ.exe")]
-    [InlineData("HermesHQ.dll")]
-    [InlineData("HermesHQ.runtimeconfig.json")]
+    [InlineData("InkBot.exe")]
+    [InlineData("InkBot.dll")]
+    [InlineData("InkBot.runtimeconfig.json")]
     [InlineData("resources.pri")]
-    [InlineData("Assets/HermesHQ-256.png")]
+    [InlineData("Assets/InkBot-256.png")]
     public void AMissingPayloadFileStopsThePlan(string file)
     {
         var p = Publish();
@@ -276,7 +276,7 @@ public class MsixPackTests : IDisposable
         var p = Publish("x64");
         var e = Assert.Throws<PackException>(() => MsixPlan.Create(p, AppProject, "arm64"));
         Assert.Contains("x64", e.Message);
-        File.WriteAllText(Path.Combine(p, "HermesHQ.exe"), "not a PE file");
+        File.WriteAllText(Path.Combine(p, "InkBot.exe"), "not a PE file");
         Assert.Throws<PackException>(() => MsixPlan.Create(p, AppProject, "x64"));
         Assert.Throws<PackException>(() => MsixPlan.Create(Publish("arm64"), AppProject, "x86"));
     }
@@ -285,7 +285,7 @@ public class MsixPackTests : IDisposable
     public void ALogoThatIsNotASquarePngOfAtLeast150PxStopsThePlan()
     {
         var p = Publish();
-        var logo = Path.Combine(p, "Assets", "HermesHQ-256.png");
+        var logo = Path.Combine(p, "Assets", "InkBot-256.png");
         File.WriteAllBytes(logo, Png(256, 128));
         Assert.Throws<PackException>(() => MsixPlan.Create(p, AppProject, "x64"));
         File.WriteAllBytes(logo, Png(64, 64));
@@ -332,8 +332,8 @@ public class MsixPackTests : IDisposable
     public void ThePackageAndWorkFolderMayNotSitInsideThePublishFolder()
     {
         var p = Publish();
-        Assert.Throws<PackException>(() => Packer.Run(p, AppProject, "x64", Path.Combine(p, "HermesHQ.msix"), Out("w"), new ZipMakeAppx()));
-        Assert.Throws<PackException>(() => Packer.Run(p, AppProject, "x64", Out("HermesHQ.msix"), Path.Combine(p, "work"), new ZipMakeAppx()));
+        Assert.Throws<PackException>(() => Packer.Run(p, AppProject, "x64", Path.Combine(p, "InkBot.msix"), Out("w"), new ZipMakeAppx()));
+        Assert.Throws<PackException>(() => Packer.Run(p, AppProject, "x64", Out("InkBot.msix"), Path.Combine(p, "work"), new ZipMakeAppx()));
     }
 
     // ---------------------------------------------------------------- pack, unpack, check
@@ -342,7 +342,7 @@ public class MsixPackTests : IDisposable
     public void PackThenUnpackMatchesThePlanFileByFile()
     {
         var p = Publish();
-        var result = Packer.Run(p, AppProject, "x64", Out("HermesHQ-x64-unsigned.msix"), Out("work"), new ZipMakeAppx());
+        var result = Packer.Run(p, AppProject, "x64", Out("InkBot-x64-unsigned.msix"), Out("work"), new ZipMakeAppx());
         Assert.True(File.Exists(result.Package));
         Assert.Equal(6, result.Files);
         Assert.Equal(CurrentPackageVersion, result.Version);
@@ -557,7 +557,7 @@ public class MsixPackTests : IDisposable
     public void AnyFailureLeavesTheLastVerifiedPackageAndWorkFolderByteForByte(string failure)
     {
         var p = Publish();
-        var first = Packer.Run(p, AppProject, "x64", Out("HermesHQ.msix"), Out("work"), new ZipMakeAppx());
+        var first = Packer.Run(p, AppProject, "x64", Out("InkBot.msix"), Out("work"), new ZipMakeAppx());
         File.WriteAllBytes(Path.Combine(Out("work"), "marker.bin"), [0xC0, 0xFF, 0xEE]);   // the tool's folder, with marker bytes
         var package = File.ReadAllBytes(first.Package);
         var work = Snapshot(Out("work"));
@@ -571,14 +571,14 @@ public class MsixPackTests : IDisposable
             _ => new MakeAppxProcess(Tool("stall", $"echo partial-output\necho $$ > '{Path.Combine(root, "pids")}'\nsleep 30\n",
                                           "@echo partial-output\n@ping -n 30 127.0.0.1 >nul\n"), TimeSpan.FromSeconds(1)),
         };
-        var e = Assert.Throws<PackException>(() => Packer.Run(p, AppProject, "x64", Out("HermesHQ.msix"), Out("work"), tool));
+        var e = Assert.Throws<PackException>(() => Packer.Run(p, AppProject, "x64", Out("InkBot.msix"), Out("work"), tool));
         if (failure == "timeout")
         {
             Assert.Contains("timed out", e.Message);
             if (!OnWindows) Assert.True(GoneWithin(int.Parse(File.ReadAllText(Path.Combine(root, "pids")).Trim()), TimeSpan.FromSeconds(5)));
         }
 
-        Assert.Equal(package, File.ReadAllBytes(Out("HermesHQ.msix")));
+        Assert.Equal(package, File.ReadAllBytes(Out("InkBot.msix")));
         Assert.Equal(work, Snapshot(Out("work")));
         Assert.Equal([0xC0, 0xFF, 0xEE], File.ReadAllBytes(Path.Combine(Out("work"), "marker.bin")));
         if (!OnWindows || failure != "timeout") Assert.Empty(Staging());
@@ -588,14 +588,14 @@ public class MsixPackTests : IDisposable
     public void ASuccessfulRunReplacesItsOwnPreviousOutputsAndRecordsThePackage()
     {
         var p = Publish();
-        Packer.Run(p, AppProject, "x64", Out("HermesHQ.msix"), Out("work"), new ZipMakeAppx());
+        Packer.Run(p, AppProject, "x64", Out("InkBot.msix"), Out("work"), new ZipMakeAppx());
         File.WriteAllBytes(Path.Combine(Out("work"), "stale.bin"), [1]);
         File.AppendAllText(Path.Combine(p, "resources.pri"), "v2");   // a new publish
-        var r = Packer.Run(p, AppProject, "x64", Out("HermesHQ.msix"), Out("work"), new ZipMakeAppx());
+        var r = Packer.Run(p, AppProject, "x64", Out("InkBot.msix"), Out("work"), new ZipMakeAppx());
         Assert.False(File.Exists(Path.Combine(Out("work"), "stale.bin")));
         Assert.Equal(Inputs.Sha256(Path.Combine(p, "resources.pri")), Inputs.Sha256(Path.Combine(r.Unpacked, "resources.pri")));
         var owner = Outputs.ReadOwner(Out("work"))!;
-        Assert.Equal("HermesHQ.msix", owner.Package);
+        Assert.Equal("InkBot.msix", owner.Package);
         Assert.Equal(Inputs.Sha256(r.Package), owner.Sha256);
         // The committed mapping names the committed manifest, not the staging folder.
         Assert.Equal(Path.Combine(Path.GetFullPath(Out("work")), "AppxManifest.xml"), Mapping.Parse(File.ReadAllText(Path.Combine(Out("work"), "mapping.txt")))[0].Source);
@@ -641,7 +641,7 @@ public class MsixPackTests : IDisposable
         {
             if (FailUnpack) throw new PackException("MakeAppx unpack failed (exit 1): synthetic");
             ZipFile.ExtractToDirectory(package, folder);
-            if (Tamper == "changed") File.AppendAllText(Path.Combine(folder, "HermesHQ.runtimeconfig.json"), " ");
+            if (Tamper == "changed") File.AppendAllText(Path.Combine(folder, "InkBot.runtimeconfig.json"), " ");
         }
     }
 }

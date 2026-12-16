@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated private func json(_ text: String) -> JSONValue { try! JSONValue.parse(Data(text.utf8)) }
 

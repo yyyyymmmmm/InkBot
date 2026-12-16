@@ -119,7 +119,7 @@ extension CapabilitiesModel {
     func flash(_ text: String, set: @escaping (CapabilitiesModel, String?) -> Void, read: @escaping (CapabilitiesModel) -> String?) {
         let scope = marketScope
         set(self, text)
-        HQAnnounce.say(text)
+        InkBotAnnounce.say(text)
         Task {
             try? await Task.sleep(for: .seconds(4))
             if marketScope == scope, read(self) == text { set(self, nil) }
@@ -446,7 +446,7 @@ extension CapabilitiesModel {
         pluginCache[profile] = plugins
     }
 
-    // MARK: Kanban "Show in Hermes HQ" (§9): the same device setting as Settings › Appearance › Tabs › Kanban Tab
+    // MARK: Kanban "Show in InkBot" (§9): the same device setting as Settings › Appearance › Tabs › Kanban Tab
 
     var kanbanShown: Bool {
         guard let account = services.account else { return false }

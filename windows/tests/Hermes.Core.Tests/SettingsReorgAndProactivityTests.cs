@@ -191,7 +191,7 @@ public sealed class SettingsReorgAndProactivityTests
     public void ProactivityStatusParsesThe070PayloadAndTheFirstBeta()
     {
         Assert.Equal("hermes-hq-proactive", ProactivityBeta.PluginName);
-        Assert.Equal("mrcharlesiv/hermes-hq-plugins/hermes-hq-proactive", ProactivityBeta.PluginSource);
+        Assert.Equal("yyyyymmmmm/hermes-plugins/InkBot/inkbot-proactive", ProactivityBeta.PluginSource);
         Assert.Equal("/api/plugins/hermes-hq-proactive", ProactivityBeta.Route);
 
         var s = ProactivityStatus.Parse(ProactivityFullJson);
@@ -395,9 +395,9 @@ public sealed class SettingsReorgAndProactivityTests
             "Dashboard Only", "Last Looked", "Last looked", "Extra Messages", "Open Proactivity Dashboard", "Sent Today",
             "Daytime Looks", "Messages Today", "Morning check-in days"];
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "HermesHQ.Windows"))) dir = dir.Parent;
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "InkBot.Windows"))) dir = dir.Parent;
         Assert.NotNull(dir);
-        foreach (var file in new[] { "src/HermesHQ.Windows/Features/Settings/ProactivityBetaPane.cs", "src/Hermes.Core/Settings/ProactivityBeta.cs" })
+        foreach (var file in new[] { "src/InkBot.Windows/Features/Settings/ProactivityBetaPane.cs", "src/Hermes.Core/Settings/ProactivityBeta.cs" })
         {
             var text = File.ReadAllText(Path.Combine(dir!.FullName, file));
             foreach (var phrase in banned) Assert.DoesNotContain(phrase, text);
@@ -478,7 +478,7 @@ public sealed class SettingsReorgAndProactivityTests
         Assert.Equal("https://github.com/yyyyymmmmm/oneday-app/issues", CommunityInvite.FeedbackUrl);
         Assert.Equal("https://oneday.didichou.site", CommunityInvite.WebsiteUrl);
         Assert.Equal("https://github.com/yyyyymmmmm/oneday-app", CommunityInvite.GitHubUrl);
-        Assert.Equal("https://github.com/mrcharlesiv/hermes-hq-app", CommunityInvite.HQUrl);
+        Assert.Equal("https://github.com/mrcharlesiv/hermes-hq-app", CommunityInvite.InkBotUrl);
         Assert.Equal("https://github.com/NousResearch/hermes-agent", CommunityInvite.AgentUrl);
         Assert.Equal("hqn.more.discordInvite.closed", CommunityInvite.DismissedKey);
 

@@ -30,7 +30,7 @@ final class SessionsTests: XCTestCase {
         launch().terminate()                                    // signed in (a fresh run signs in first)
         clearTextOut()
         // The row rests open 20 seconds here (0.45 in the app), so a busy Mac's slow queries still catch it open.
-        let app = launch(peek: true, extra: ["-HQDebugResetSwipePeek", "YES", "-HQDebugPeekHold", "20"])
+        let app = launch(peek: true, extra: ["-InkBotDebugResetSwipePeek", "YES", "-InkBotDebugPeekHold", "20"])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         let peek = app.otherElements["sessions.peek"]
         XCTAssertTrue(peek.waitForExistence(timeout: 15), "the first row peeks its Pin action")
@@ -39,7 +39,7 @@ final class SessionsTests: XCTestCase {
         if Self.textOutFolder != nil { XCTAssertEqual(textOut("peek.txt"), "played") }
         app.terminate()
         clearTextOut()
-        let again = launch(peek: true, extra: ["-HQDebugPeekHold", "4"])
+        let again = launch(peek: true, extra: ["-InkBotDebugPeekHold", "4"])
         XCTAssertTrue(row(again, "s-garden").waitForExistence(timeout: 15))
         XCTAssertFalse(again.descendants(matching: .any)["sessions.peek"].waitForExistence(timeout: 4), "only once per install")
         if let folder = Self.textOutFolder {
@@ -50,7 +50,7 @@ final class SessionsTests: XCTestCase {
     /// Trailing swipe: Pin, Archive, Delete. Archive asks nothing, shows "Archived · Undo" naming Filter and Sort › Show › Archived;
     /// Undo brings the row back. Both writes carry the owner.
     @MainActor func test02_ArchiveSwipeWithUndo() throws {
-        let app = launch(extra: ["-HQDebugUndoSeconds", "60"])      // the pill outlasts a busy Mac's slow queries
+        let app = launch(extra: ["-InkBotDebugUndoSeconds", "60"])      // the pill outlasts a busy Mac's slow queries
         let garden = row(app, "s-garden")
         XCTAssertTrue(garden.waitForExistence(timeout: 15))
         shot(app, "list")
@@ -379,29 +379,29 @@ final class SessionsTests: XCTestCase {
 
     /// `keepView`: a relaunch that must find Filter and Sort as it was left (every other launch starts from its
     /// defaults, so one test's filter never reaches the next).
-    /// Every launch starts from the standard theme (a test's `-HQDebugDesktopLook YES` is applied after the reset), so
+    /// Every launch starts from the standard theme (a test's `-InkBotDebugDesktopLook YES` is applied after the reset), so
     /// the Desktop Look tests never leave the stored look to the tests after them. The "Know When a Bot Replies?" offer
     /// belongs to another feature's tests: answered already in these (on a fresh install it covered the first reply).
     /// [sessions-ux] `projectPages`: a project's row under Group By Project opens its page, as on an iPhone and an iPad.
-    /// Every other launch opens it in place (`-HQDebugProjectRowsUnfold`, the Mac's way), which is what the tests of a
+    /// Every other launch opens it in place (`-InkBotDebugProjectRowsUnfold`, the Mac's way), which is what the tests of a
     /// project's card under Group By Project look at.
     @MainActor func launch(peek: Bool = false, fresh: Bool = false, keepView: Bool = false, drag: Bool = false,
                           projectPages: Bool = false, extra: [String] = [], environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment.merge(environment) { _, new in new }
-        app.launchArguments = ["-HQDebugSessionsTab", "YES", "-HQDebugHUDSeconds", "5", "-HQDebugResetTheme", "YES",
+        app.launchArguments = ["-InkBotDebugSessionsTab", "YES", "-InkBotDebugHUDSeconds", "5", "-InkBotDebugResetTheme", "YES",
                                "-dispatch.notifications.asked", "YES"] + extra
-            + (projectPages ? [] : ["-HQDebugProjectRowsUnfold", "YES"])
-            + (peek ? [] : ["-HQDebugNoSwipePeek", "YES"]) + (Self.textOutFolder.map { ["-HQDebugTextOut", $0] } ?? [])
-            + (keepView ? [] : ["-HQDebugResetSessionsView", "YES"]) + (Self.dark ? ["-HQDebugAppearance", "dark"] : [])
-            + (drag ? [] : ["-HQDebugNoDrag", "YES"])
+            + (projectPages ? [] : ["-InkBotDebugProjectRowsUnfold", "YES"])
+            + (peek ? [] : ["-InkBotDebugNoSwipePeek", "YES"]) + (Self.textOutFolder.map { ["-InkBotDebugTextOut", $0] } ?? [])
+            + (keepView ? [] : ["-InkBotDebugResetSessionsView", "YES"]) + (Self.dark ? ["-InkBotDebugAppearance", "dark"] : [])
+            + (drag ? [] : ["-InkBotDebugNoDrag", "YES"])
         if !launchedThisTest {
             launchedThisTest = true
-            app.launchArguments += ["-HQDebugResetUnread", "YES"]
+            app.launchArguments += ["-InkBotDebugResetUnread", "YES"]
         }
         if fresh || !Self.freshThisRun {
             Self.freshThisRun = true
-            app.launchArguments += ["-HQDebugResetAccounts", "YES"]
+            app.launchArguments += ["-InkBotDebugResetAccounts", "YES"]
         }
         // The app's own alerts are the tests' to answer: without this, XCTest's default handler presses Cancel on one
         // whenever it judges (wrongly, under load) that the alert is in the way of its own field or button.

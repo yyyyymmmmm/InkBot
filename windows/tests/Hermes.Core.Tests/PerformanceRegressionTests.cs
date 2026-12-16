@@ -292,7 +292,7 @@ public sealed class PerformanceRegressionTests : IDisposable
     public void StartupCleanupPreservesNewFilesAndSharedDirectories()
     {
         var old = _temp.CreateSubdirectory("HQNShare-old");
-        var shared = _temp.CreateSubdirectory("HermesHQPages");
+        var shared = _temp.CreateSubdirectory("InkBotPages");
         var live = Path.Combine(shared.FullName, "live.html");
         File.WriteAllText(live, "fixture");
         var cutoff = DateTime.UtcNow.AddHours(-1);

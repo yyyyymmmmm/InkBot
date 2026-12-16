@@ -168,13 +168,13 @@ enum TextPrompt {
         view.addSubview(card)
 
         titleLabel.text = promptTitle
-        titleLabel.font = HQFont.preferred(.headline)
+        titleLabel.font = InkBotFont.preferred(.headline)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = ChatPalette.label
         titleLabel.numberOfLines = 0
         titleLabel.accessibilityTraits = .header
 
-        messageLabel.font = HQFont.preferred(.footnote)
+        messageLabel.font = InkBotFont.preferred(.footnote)
         messageLabel.adjustsFontForContentSizeCategory = true
         messageLabel.textColor = ChatPalette.label2
         messageLabel.numberOfLines = 0
@@ -187,7 +187,7 @@ enum TextPrompt {
         field.translatesAutoresizingMaskIntoConstraints = false
         field.text = initialText
         field.placeholder = placeholderText
-        field.font = HQFont.preferred(.body)
+        field.font = InkBotFont.preferred(.body)
         field.adjustsFontForContentSizeCategory = true
         field.textColor = ChatPalette.label
         field.tintColor = ChatPalette.caret
@@ -289,7 +289,7 @@ enum TextPrompt {
 
         card.backgroundColor = ChatPalette.elevated
         card.layer.cornerRadius = desktop ? DesktopRows.radius + 4 : 14
-        card.layer.borderWidth = desktop ? 1 : HQShape.hairline
+        card.layer.borderWidth = desktop ? 1 : InkBotShape.hairline
         card.layer.borderColor = (desktop ? ChatPalette.strokeSecondary : ChatPalette.separator)
             .resolvedColor(with: traitCollection).cgColor
         card.layer.shadowColor = UIColor.black.cgColor
@@ -375,7 +375,7 @@ enum TextPrompt {
 /// [mac] Audit 2026-11-02 #17: an alert answers Return with its preferred action and Escape with Cancel on its own,
 /// except while its text field has the keyboard: the field kept Escape, so Rename, New Section, Add Goal and the rest
 /// stayed up. The app's Escape (View › Stop or Close) closes such an alert as its Cancel does (`AlertCancel.close`),
-/// running a Cancel made with `UIAlertAction.hqCancel` (a page's prompt that must hear "no"). A plain Cancel has nothing
+/// running a Cancel made with `UIAlertAction.inkBotCancel` (a page's prompt that must hear "no"). A plain Cancel has nothing
 /// to run. Every other alert keeps the system's own keys.
 @MainActor enum AlertCancel {
     private static let handlerKey = malloc(1)!
@@ -402,7 +402,7 @@ enum TextPrompt {
 
 extension UIAlertAction {
     /// A Cancel whose handler also runs when Escape closes the alert from its text field (`AlertCancel`).
-    static func hqCancel(_ title: String = String(localized: "Cancel"), handler: @escaping () -> Void) -> UIAlertAction {
+    static func inkBotCancel(_ title: String = String(localized: "Cancel"), handler: @escaping () -> Void) -> UIAlertAction {
         let action = UIAlertAction(title: title, style: .cancel) { _ in handler() }
         AlertCancel.store(handler, on: action)
         return action

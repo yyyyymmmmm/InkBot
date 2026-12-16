@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Owner 2026-11-01: every tab's top is the chat's. In the iOS look the bar is clear and the list's soft edge blurs rows
 /// out under it; in the Desktop Look the bar is the look's frost. Bots had a page-coloured band over the pinned heads

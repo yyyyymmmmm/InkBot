@@ -8,7 +8,6 @@
 import Foundation
 
 actor GatewayAuth {
-    private nonisolated let pluginRoutes = InkBotPluginRoutes()
     nonisolated let base: URL
     nonisolated let key: String
     nonisolated let kind: GatewayAccount.Kind
@@ -373,7 +372,7 @@ actor GatewayAuth {
     private func schedulePendingCollection(for pair: NousTokens, after: TimeInterval) {
         guard pendingCollector == nil, !closed, rejection == nil else { return }
         pendingCollector = Task {
-            let release = await self.renewals.beginHold("Hermes HQ sign-in renewal")
+            let release = await self.renewals.beginHold("InkBot sign-in renewal")
             var wait = after
             for _ in 0..<Self.pendingMaxAttempts {
                 let safeWait = wait.isFinite ? min(max(wait, 1), 10) : 2
@@ -823,46 +822,3 @@ actor GatewayAuth {
     }
 }
 
-// Old clients and restored preferences still identify these services by their HQ
-// paths. Resolve only the plugin segment, before sending any payload or ticket.
-// Each authenticated account owns its own small, single-flight discovery cache.
-nonisolated final class InkBotPluginRoutes: Sendable {
-    static let bridge = "/api/plugins/inkbot-bridge"
-    static let proactive = "/api/plugins/inkbot-proactive"
-    private static let routes = [
-        ("/api/plugins/hermes-hq-push", bridge),
-        ("/api/plugins/hermes-hq-proactive", proactive)
-    ]
-    private let discovery = SharedConfigReads()
-
-    func resolve(_ path: String, probe: @escaping @Sendable (String) async throws -> (Int, Data)) async throws -> String {
-        guard let (legacy, current) = Self.routes.first(where: { path == $0.0 || path.hasPrefix($0.0 + "/") }) else {
-            return path
-        }
-        let result = try await discovery.data([URLQueryItem(name: "plugin", value: current)], maxAge: 60) {
-            let (status, body) = try await probe(current + "/status")
-            if status == 404 { return Data(legacy.utf8) }
-            guard status == 200 else {
-                throw HTTPError(status: status, body: String(decoding: body.prefix(64 << 10), as: UTF8.self))
-            }
-            // A login page returned with HTTP 200 must not receive a plugin write.
-            guard (try? JSONSerialization.jsonObject(with: body)) is [String: Any] else {
-                throw GatewayFailure.notHermes
-            }
-            return Data(current.utf8)
-        }
-        try Task.checkCancellation()
-        return String(decoding: result, as: UTF8.self) + path.dropFirst(legacy.count)
-    }
-}
-
-extension GatewayAuth {
-    nonisolated func pluginPath(_ path: String, timeout: TimeInterval = 10) async throws -> String {
-        try await pluginRoutes.resolve(path) { [self] statusPath in
-            let url = try GatewayAddress.endpoint(base: base, path: statusPath, query: [])
-            let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: min(timeout, 10))
-            let (data, response) = try await send(request)
-            return (response.statusCode, data)
-        }
-    }
-}

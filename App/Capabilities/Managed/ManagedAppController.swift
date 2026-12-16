@@ -210,12 +210,12 @@ final class ManagedAppPage {
 
 // MARK: - Page
 
-final class ManagedAppController: UIHostingController<HQScaledRoot<ManagedAppView>> {
+final class ManagedAppController: UIHostingController<InkBotScaledRoot<ManagedAppView>> {
     let page: ManagedAppPage
 
     init(model: CapabilitiesModel, slug: String, router: SettingsRouter) {
         page = ManagedAppPage(parent: model, slug: slug)
-        super.init(rootView: HQScaledRoot(ManagedAppView(page: page, router: router)))
+        super.init(rootView: InkBotScaledRoot(ManagedAppView(page: page, router: router)))
         title = DeviceWord.isMac ? page.name : nil
         navigationItem.largeTitleDisplayMode = .never
         page.presenter = self
@@ -314,7 +314,7 @@ final class ManagedAppController: UIHostingController<HQScaledRoot<ManagedAppVie
                            action: String(localized: "Remove"), from: self) { [weak self] in self?.writableManaged?.remove(account) }
     }
 
-    private func pop() { hqBackOut() }
+    private func pop() { inkBotBackOut() }
 
     func leave() {
         // A failed refresh hides the editor, but the person still owns the draft.
@@ -375,12 +375,12 @@ struct ManagedAppView: View {
                 Section { SkeletonLine() }
             } else {
                 Section {
-                    Text("\(page.name) isn’t available for \(page.parent.botName) right now.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(12))
+                    Text("\(page.name) isn’t available for \(page.parent.botName) right now.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12))
                 }
             }
         }
         .inkBotSettingsSpacing()
-        .hqGroupedPage()
+        .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         #if targetEnvironment(macCatalyst)
         .listSectionSpacing(dp(24))
@@ -388,7 +388,7 @@ struct ManagedAppView: View {
         .contentMargins(.top, MacInset.top(otherwise: dp(10)), for: .scrollContent)
         #endif
         .accessibilityIdentifier("managed.app")
-        .hqMacForm(settings: page.parent.settingsPage)   // [macpass-settings2] the list's column, not the pane's width
+        .inkBotMacForm(settings: page.parent.settingsPage)   // [macpass-settings2] the list's column, not the pane's width
         .onChange(of: page.managed?.policy) { _, _ in page.applyRules() }
         .onChange(of: page.name) { _, name in
             if DeviceWord.isMac { page.presenter?.title = name }
@@ -403,15 +403,15 @@ struct ManagedAppView: View {
         .safeAreaInset(edge: .bottom) {
             if page.dirty, page.editable {
                 HStack(spacing: dp(12)) {
-                    Text(page.draftSummary).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(page.draftSummary).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel).frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("managed-tools-summary")
-                    Button("Discard") { page.discard() }.hqBorderedButtonStyle().disabled(page.saving)
+                    Button("Discard") { page.discard() }.inkBotBorderedButtonStyle().disabled(page.saving)
                         .accessibilityIdentifier("managed-tools-discard")
-                    Button(page.saving ? String(localized: "Saving…") : String(localized: "Save")) { page.save() }.hqProminentButtonStyle().disabled(page.saving)
+                    Button(page.saving ? String(localized: "Saving…") : String(localized: "Save")) { page.save() }.inkBotProminentButtonStyle().disabled(page.saving)
                         .accessibilityIdentifier("managed-tools-save")
                 }
                 .padding(.horizontal, dp(16)).padding(.vertical, dp(10))
-                .hqGlassEffect(in: .rect(cornerRadius: dp(22)))
+                .inkBotGlassEffect(in: .rect(cornerRadius: dp(22)))
                 .padding(.horizontal, dp(12)).padding(.bottom, dp(6))
             } else if page.confirmedRevision != nil, let managed = page.managed, let app = page.app {
                 if showsConnectBar(app, managed) {
@@ -501,13 +501,13 @@ struct ManagedAppView: View {
             }
         } label: {
             HStack(spacing: dp(8)) {
-                if busy { ProgressView().tint(Color.hqOnTintFill) }
+                if busy { ProgressView().tint(Color.inkBotOnTintFill) }
                 Text(busy && verb == .connect ? String(localized: "Opening sign-in…") : verb.title)
-                    .font(Font.hq(.body, weight: .semibold))
+                    .font(Font.inkBot(.body, weight: .semibold))
             }
             .frame(maxWidth: .infinity, minHeight: dp(36))
         }
-        .hqGlassProminentButtonStyle()
+        .inkBotGlassProminentButtonStyle()
         .buttonBorderShape(.capsule)
         .disabled(busy)
         .accessibilityIdentifier("managed-verb")
@@ -521,7 +521,7 @@ struct ManagedAppView: View {
             Section {
                 HStack(spacing: dp(10)) {
                     ProgressView()
-                    Text("Finish the sign-in in your browser.").foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                    Text("Finish the sign-in in your browser.").foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, dp(4))
                 .accessibilityElement(children: .combine)
@@ -530,15 +530,15 @@ struct ManagedAppView: View {
                     Button("Open the Link Again") { managed.openAgain(app.slug) }.accessibilityIdentifier("managed-open-again")
                 }
                 Button("Stop Waiting") { managed.stopWaiting(app.slug) }.accessibilityIdentifier("managed-stop-waiting")
-                if let notice { Text(notice).font(Font.hq(.subheadline)).foregroundStyle(Color.hqOrange) }
+                if let notice { Text(notice).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotOrange) }
             }
         } else if let operation, operation.stillOpen, let target = operation.target(app.slug), target.state != .connected, app.state != .connected {
             Section {
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(target.state == .expired ? String(localized: "The sign-in link expired.") : String(localized: "The sign-in did not finish."))
-                        .font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                     Text(target.detail.isEmpty ? (target.state == .expired ? String(localized: "Links stay open for a short while. Start again to get a new one.") : String(localized: "Nothing was connected.")) : target.detail)
-                        .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, dp(4))
                 .accessibilityElement(children: .combine)
@@ -551,7 +551,7 @@ struct ManagedAppView: View {
         } else if let verb = app.verb, !managed.readOnly, !(verb == .turnBackOn && app.ruleable) {
             Section {
                 if let reason = app.reason {
-                    Text(reason).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
+                    Text(reason).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("managed-reason")
                 }
                 if verb == .connect {
@@ -561,7 +561,7 @@ struct ManagedAppView: View {
                         }
                         Label("Agents using the same Nous account share these connections.", systemImage: "person.2")
                     }
-                    .font(Font.hq(.subheadline))
+                    .font(Font.inkBot(.subheadline))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, dp(4))
                 }
@@ -569,14 +569,14 @@ struct ManagedAppView: View {
                     actionButton(verb, app, managed)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: dp(4), leading: 0, bottom: dp(4), trailing: 0))
-                        .hqDesktopBareRow()
+                        .inkBotDesktopBareRow()
                 }
-                if let notice { Text(notice).font(Font.hq(.subheadline)).foregroundStyle(Color.hqOrange) }
+                if let notice { Text(notice).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotOrange) }
             }
         } else if let notice {
-            Section { Text(notice).font(Font.hq(.subheadline)).foregroundStyle(Color.hqOrange) }
+            Section { Text(notice).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotOrange) }
         } else if page.parent.readOnly, app.verb == .connect {
-            Section { Label("This gateway is read-only.", systemImage: "lock").foregroundStyle(Color.hqLabel2) }
+            Section { Label("This gateway is read-only.", systemImage: "lock").foregroundStyle(Color.inkBotLabel2) }
         }
     }
 
@@ -587,11 +587,11 @@ struct ManagedAppView: View {
             Section {
                 Toggle(isOn: Binding(get: { managed.pendingEnabled[app.slug] ?? (app.state != .off) },
                                      set: { managed.setEnabled(app.slug, $0) })) {
-                    Text("Hermes can use \(app.name)").foregroundStyle(Color.hqLabel)
+                    Text("Hermes can use \(app.name)").foregroundStyle(Color.inkBotLabel)
                 }
                 .disabled(app.orgLocked || managed.busy.contains(app.slug) || !managed.rulesWritable)
                 .accessibilityIdentifier("managed-access-switch")
-            } footer: { HQSectionFooter {
+            } footer: { InkBotSectionFooter {
                 if app.orgLocked {
                     Text("Your organisation turned \(app.name) off.")
                 } else if let failure = managed.policyFailure {
@@ -632,7 +632,7 @@ struct ManagedAppView: View {
                     .disabled(managed.busy.contains(app.slug))
                     .accessibilityIdentifier("managed-disconnect")
                 }
-            } header: { HQSectionLabel { Text("Account") } }
+            } header: { InkBotSectionLabel { Text("Account") } }
         }
     }
 
@@ -657,7 +657,7 @@ struct ManagedAppView: View {
                                    remove: { controller?.confirmRemove(account) })
                     }
                 } label: {
-                    Text(AccountWords.retired(app.retired.count)).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text(AccountWords.retired(app.retired.count)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .accessibilityIdentifier("managed-accounts-retired")
             }
@@ -683,7 +683,7 @@ struct ManagedAppView: View {
                 .disabled(busy || waiting)
                 .accessibilityIdentifier("managed-account-add")
             }
-        } header: { HQSectionLabel { Text(app.accounts.count == 1 ? String(localized: "Account") : String(localized: "Accounts")) } }
+        } header: { InkBotSectionLabel { Text(app.accounts.count == 1 ? String(localized: "Account") : String(localized: "Accounts")) } }
     }
 
     static func date(_ raw: String?) -> String? {
@@ -702,9 +702,9 @@ struct ManagedAppView: View {
         if !locked.isEmpty, page.toolsState == .loaded {
             Section {
                 VStack(alignment: .leading, spacing: dp(6)) {
-                    Text("Your organisation turned \(locked.count) tool\(locked.count == 1 ? "" : "s") off.").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel)
+                    Text("Your organisation turned \(locked.count) tool\(locked.count == 1 ? "" : "s") off.").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                     Button("Open the Connectors Admin") { LinkOpener.openOutside(URL(string: "https://portal.nousresearch.com/connectors")!) }
-                        .font(Font.hq(.subheadline, weight: .semibold))
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
                         .accessibilityIdentifier("managed-org-admin")
                 }
                 .padding(.vertical, dp(4))
@@ -713,27 +713,27 @@ struct ManagedAppView: View {
         Section {
             switch page.toolsState {
             case .idle, .reading:
-                HStack(spacing: dp(10)) { ProgressView(); Text("Reading the tool list").foregroundStyle(Color.hqLabel2) }
+                HStack(spacing: dp(10)) { ProgressView(); Text("Reading the tool list").foregroundStyle(Color.inkBotLabel2) }
             case .signedOut:
-                Text("Sign in to Nous to read the tool list.").foregroundStyle(Color.hqLabel2).padding(.vertical, dp(4))
+                Text("Sign in to Nous to read the tool list.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(4))
             case .gone:
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text("\(app.name) left the catalog.").foregroundStyle(Color.hqLabel)
-                    Text("Hermes cannot call it any more.").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("\(app.name) left the catalog.").foregroundStyle(Color.inkBotLabel)
+                    Text("Hermes cannot call it any more.").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .padding(.vertical, dp(4))
             case .unavailable(let reason):
                 VStack(alignment: .leading, spacing: dp(8)) {
-                    Text(reason).foregroundStyle(Color.hqLabel2).fixedSize(horizontal: false, vertical: true)
-                    Button("Try Again") { Task { await page.readTools() } }.hqBorderedButtonStyle().accessibilityIdentifier("managed-tools-retry")
+                    Text(reason).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
+                    Button("Try Again") { Task { await page.readTools() } }.inkBotBorderedButtonStyle().accessibilityIdentifier("managed-tools-retry")
                 }
                 .padding(.vertical, dp(4))
             case .loaded:
                 toolRows(app, managed)
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             Text(app.connected ? String(localized: "Tool permissions") : String(localized: "Available tools"))
-        } } footer: { HQSectionFooter {
+        } } footer: { InkBotSectionFooter {
             if page.toolsState == .loaded {
                 if app.state == .off, app.connected { Text("Turn \(app.name) on to change its tools.") }
                 else if app.connected, let failure = managed.policyFailure { Text(failure.words(fallback: "Rules cannot be changed right now.")) }
@@ -755,7 +755,7 @@ struct ManagedAppView: View {
             HStack {
                 Toggle(isOn: Binding(get: { page.tools.allSatisfy { $0.deprecated || locked.contains($0.slug) || !page.draftOff.contains($0.slug) } },
                                      set: { page.setAll($0) })) {
-                    Text("All Tools").font(Font.hq(.body, weight: .semibold))
+                    Text("All Tools").font(Font.inkBot(.body, weight: .semibold))
                 }
                 .accessibilityHint("Turn every tool on or off")
                 .disabled(page.saving)
@@ -766,36 +766,36 @@ struct ManagedAppView: View {
                 Button("Turn Off Destructive") { page.quick(offFacets: ["destructive"]) }
                 Button("Everything On") { page.quick(offFacets: []) }
             } label: {
-                Label("Quick Choices", systemImage: "slider.horizontal.3").font(Font.hq(.body))
+                Label("Quick Choices", systemImage: "slider.horizontal.3").font(Font.inkBot(.body))
             }
             .disabled(page.saving)
             .accessibilityIdentifier("managed-tools-quick")
         }
         if page.shownTools.isEmpty {
-            Text(page.tools.isEmpty ? "\(app.name) brings no tools." : "No tool matches these filters.").foregroundStyle(Color.hqLabel2)
+            Text(page.tools.isEmpty ? "\(app.name) brings no tools." : "No tool matches these filters.").foregroundStyle(Color.inkBotLabel2)
         }
         ForEach(page.shownTools) { tool in
             let facet = tool.facet == "read" ? String(localized: "Read Only") : ManagedToolWords.facet(tool.facet)
             HStack(spacing: dp(16)) {
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(tool.name).font(Font.hq(.body)).foregroundStyle(tool.deprecated ? Color.hqLabel2 : Color.hqLabel)
+                    Text(tool.name).font(Font.inkBot(.body)).foregroundStyle(tool.deprecated ? Color.inkBotLabel2 : Color.inkBotLabel)
                     if !tool.description.isEmpty {
-                        Text(tool.description).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(2)
+                        Text(tool.description).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(2)
                     }
                     Text(locked.contains(tool.slug) ? String(localized: "\(facet) · off by your organisation")
                          : (tool.deprecated ? String(localized: "\(facet) · deprecated") : facet))
-                        .font(Font.hq(.caption)).foregroundStyle(tool.facet == "destructive" ? Color.hqRed : Color.hqLabel3)
+                        .font(Font.inkBot(.caption)).foregroundStyle(tool.facet == "destructive" ? Color.inkBotRed : Color.inkBotLabel3)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if editable, !locked.contains(tool.slug) {
                     Toggle("", isOn: Binding(get: { !page.draftOff.contains(tool.slug) }, set: { page.setTool(tool.slug, on: $0) }))
                         .labelsHidden()
-                        .hqMacRowSwitch()   // [mac] Stress test 2026-10-28 round 6
+                        .inkBotMacRowSwitch()   // [mac] Stress test 2026-10-28 round 6
                         .disabled(page.saving)
                         .accessibilityLabel(tool.name)
                         .accessibilityIdentifier("managed-tool-switch-\(tool.slug)")
                 } else if app.connected, locked.contains(tool.slug) || page.savedOff.contains(tool.slug) {
-                    Text("Off").font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    Text("Off").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
             .padding(.vertical, dp(4))
@@ -821,12 +821,12 @@ struct AccountRow: View {
     var body: some View {
         HStack(spacing: dp(12)) {
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(account.name).font(Font.hq(.body, weight: .semibold)).foregroundStyle(Color.hqLabel)
+                Text(account.name).font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 if account.alias != nil, !account.label.isEmpty {
-                    Text(account.label).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2).lineLimit(1)
+                    Text(account.label).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                 }
                 if let words = account.statusWords {
-                    HQBadge(text: words, tone: statusTone, style: .soft, showsDot: statusTone != .neutral)
+                    InkBotBadge(text: words, tone: statusTone, style: .soft, showsDot: statusTone != .neutral)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -834,11 +834,11 @@ struct AccountRow: View {
             .accessibilityIdentifier("managed-account-\(account.name)")
             if !readOnly {
                 Menu { actions } label: {
-                    Image(systemName: "ellipsis.circle").font(Font.hq(.body)).foregroundStyle(Color.hqTint)
+                    Image(systemName: "ellipsis.circle").font(Font.inkBot(.body)).foregroundStyle(Color.inkBotTint)
                         .frame(minWidth: dp(32), minHeight: dp(32)).contentShape(Rectangle())
                 }
                 .disabled(busy)
-                .hqIconLabel("Actions for \(account.name)")
+                .inkBotIconLabel("Actions for \(account.name)")
                 .accessibilityIdentifier("managed-account-menu-\(account.name)")
             }
         }
@@ -852,7 +852,7 @@ struct AccountRow: View {
         if let remove { Button("Remove…", systemImage: "trash", role: .destructive, action: remove) }
     }
 
-    private var statusTone: HQTone {
+    private var statusTone: InkBotTone {
         if account.disabled { return .neutral }
         switch account.status {
         case "revoked": return .danger

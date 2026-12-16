@@ -177,7 +177,7 @@ import UIKit
               let caches = cacheDirectory ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
         else { return false }
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "dev"
-        let dir = caches.appendingPathComponent("HQFonts/v2-\(build)", isDirectory: true)
+        let dir = caches.appendingPathComponent("InkBotFonts/v2-\(build)", isDirectory: true)
         let cached = dir.appendingPathComponent("\(name).ttf")
         // A truncated or bit-flipped font can still be megabytes long. Hash only on the worker;
         // these are the unpacked App/Resources/Fonts files. New assets still work on a cache miss.
@@ -290,10 +290,10 @@ import UIKit
         return context.biometryType == .touchID
     }()
 
-    /// The lock is on (⋯ › Require Face ID). DEBUG's `-HQTerminalNoLock YES` (UI tests, MacShots) leaves it off.
+    /// The lock is on (⋯ › Require Face ID). DEBUG's `-InkBotTerminalNoLock YES` (UI tests, MacShots) leaves it off.
     static var isRequired: Bool {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQTerminalNoLock") { return false }
+        if UserDefaults.standard.bool(forKey: "InkBotTerminalNoLock") { return false }
         #endif
         return TerminalSettings.requiresUnlock
     }
@@ -314,7 +314,7 @@ import UIKit
     private static func ask(_ reason: String) async -> Answer {
         #if DEBUG
         // Pictures of the lock without a real prompt on the machine: every ask passes, as a right finger would.
-        if UserDefaults.standard.bool(forKey: "HQTerminalFakeUnlock") { return .unlocked }
+        if UserDefaults.standard.bool(forKey: "InkBotTerminalFakeUnlock") { return .unlocked }
         #endif
         let context = LAContext()
         var error: NSError?

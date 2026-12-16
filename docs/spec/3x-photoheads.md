@@ -2,7 +2,7 @@
 
 # 3x — Photo heads
 
-Implementation spec for the "photoheads" stream of HQ Native's m9 run: a bot can wear a photo instead of its head.
+Implementation spec for the "photoheads" stream of InkBot's m9 run: a bot can wear a photo instead of its head.
 It covers the single-photo picker, the Move and Scale framer, the rule that decides whether a bot shows a photo or
 its head, the picture picker inside Edit Bot (Head tab and Upload tab), and the photo-library permission string.
 Five parity rows, listed in §1 and copied verbatim in `docs/briefs/m9/photoheads-rows.md`.
@@ -20,7 +20,7 @@ open question was decided here, none was left as a question.
 
 | Prefix | Path |
 | --- | --- |
-| `S/` | `/Users/me/Projects/hermes-hq-native-ref240/src/` (Hermes HQ phone code, build 240) |
+| `S/` | `/Users/me/Projects/hermes-hq-native-ref240/src/` (InkBot phone code, build 240) |
 | `B/` | `/Users/me/Projects/hermes-hq-native-ref240/build/` (gates: exact-string patches of the vendored renderer, i.e. what the phone actually runs) |
 | `V/` | `/Users/me/Projects/hermes-hq-native-ref240/vendor/hermes/apps/desktop/src/` |
 | `HB/` | `V/plugins/hermes-bots/` |
@@ -149,7 +149,7 @@ No row is proposed as web-shell-only. No row needs a relay, plugin or real-gatew
 
 ### 2.5 The permission string (L1027)
 
-`NSPhotoLibraryUsageDescription` = "Select photos to attach to your Hermes HQ chat." (`IOS/App/Info.plist:27`).
+`NSPhotoLibraryUsageDescription` = "Select photos to attach to your InkBot chat." (`IOS/App/Info.plist:27`).
 Native's `App/Info.plist` has the camera, microphone, local-network and photo-add strings (`NAT/App/Info.plist:36-39`)
 and no photo-library string.
 
@@ -212,7 +212,7 @@ Changed (keep each change small; other streams are in these files):
 | `HermesKit/Store/BotStore.swift`, `BotStore+Editing.swift` | owns a `BotPhotoStore`; feeds it roster rows; `saveEdit` gains `picture:`; `mirrorHead` tells the store (§4.3, §8) |
 | `App/AppModel.swift` | `BotFaces.shared.use(bots?.photos)` wherever the active `BotStore` is set or cleared |
 | `App/Notifications/AppModel+Notifications.swift`, `NotificationHub.swift`, `ReplyPeek.swift` | faces through `BotFaces.readyFace`; signature from `faceKey` (§4.6) |
-| `App/Debug/DebugHooks.swift` | `-HQDebugBotPhoto`, `-HQDebugBotPhotoDelay`, `-HQDebugUploadTimeout` (§10.4) |
+| `App/Debug/DebugHooks.swift` | `-InkBotDebugBotPhoto`, `-InkBotDebugBotPhotoDelay`, `-InkBotDebugUploadTimeout` (§10.4) |
 | `App/Info.plist` | `NSPhotoLibraryUsageDescription` (§9) |
 
 `App/Info.plist` is the one plist for both identities (`project.yml:72`; `project-original.yml` only overrides
@@ -302,7 +302,7 @@ bot with a saved head, classifies it `mirror`, stores the verdict and no bytes; 
   another client costs the phone at most a 256 px PNG.
 - Writes are atomic; a corrupt or missing index means "no verdicts" (refetch), never a crash.
 - `BotStore.removeCachedData()` also removes the folder (sign-out, gateway removal: `NAT/App/AppModel.swift:198`),
-  and `-HQDebugResetAccounts` clears it with the other caches. Wherever account caches are pruned for accounts that
+  and `-InkBotDebugResetAccounts` clears it with the other caches. Wherever account caches are pruned for accounts that
   no longer exist, prune this folder too.
 - Memory (`BotFaces`): an `NSCache` of decoded images, cost = bytes, limit 24 MB; a miss decodes off-main and then
   notifies. On a memory warning the cache empties and faces fall back to the head until redecoded.
@@ -756,8 +756,8 @@ Add to `NAT/App/Info.plist`, next to the camera string:
 <key>NSPhotoLibraryUsageDescription</key><string>Choose photos to attach to your chat or to use as a bot’s picture.</string>
 ```
 
-- **DECISION:** this wording, not the web's "Select photos to attach to your Hermes HQ chat." Why: the same plist
-  serves both identities ("HQ Native" and "Hermes HQ"), native's camera string already dropped the app name
+- **DECISION:** this wording, not the web's "Select photos to attach to your InkBot chat." Why: the same plist
+  serves both identities ("InkBot" and "InkBot"), native's camera string already dropped the app name
   ("Take a photo to attach to your chat."), and the string now also has to cover bot pictures.
 - The system never shows it today: both pickers run out of process and need no permission. It is there so that a
   later feature that does ask for the library has a string and the row is closed. Do not add
@@ -842,18 +842,18 @@ Stress tester: the same three on **9955**, **9956**, **9957**, with `--bots 200`
 The shape of `scripts/e2e-settings.sh`: refuses busy ports, starts the fixtures above on
 `HQN_PHOTOHEADS_PORTS` (default `"9950 9951 9952"`), stops only what it started, passes
 `TEST_RUNNER_HQN_PHOTOHEADS_A/_B/_OLD`, `TEST_RUNNER_HQN_PHOTOHEADS_MEDIA` and `TEST_RUNNER_HQN_SHOTS`, runs
-`-only-testing:HermesHQNativeUITests/PhotoHeadsEndToEndTests` on the given simulator with
+`-only-testing:InkBotUITests/PhotoHeadsEndToEndTests` on the given simulator with
 `-derivedDataPath ${HQN_DD:-build/dd-photoheads}`, and prints `scripts/e2e-summary.py`. `HQN_E2E_ONLY` picks tests.
 The simulator UDID is required when `HQ_SIM` is unset (no default simulator in this script).
 
 DEBUG-only launch hooks (documented in `App/Debug/DebugHooks.swift`, compiled out of Release):
 
-- `-HQDebugBotPhoto "<abs path>"`: the Upload menu's **Photo Library** item skips the system picker and feeds that
+- `-InkBotDebugBotPhoto "<abs path>"`: the Upload menu's **Photo Library** item skips the system picker and feeds that
   file through the same import code (§6.3). The simulator's photo picker drops taps ("tap with duration 0.2 and
   re-screenshot", `MEM/photo-head-chat-bar-corners.md`), so the suite uses the hook and **one** test drives the real
   picker (pictures added with `xcrun simctl addmedia <UDID> build/fixtures/photoheads-media/portrait.jpg`).
-- `-HQDebugBotPhotoDelay <seconds>`: that read waits first (the iCloud-download state).
-- `-HQDebugUploadTimeout <seconds>` (added after review, B32): the upload's wait, 30 s without it.
+- `-InkBotDebugBotPhotoDelay <seconds>`: that read waits first (the iCloud-download state).
+- `-InkBotDebugUploadTimeout <seconds>` (added after review, B32): the upload's wait, 30 s without it.
 
 ---
 
@@ -903,7 +903,7 @@ UI check leaves a screenshot in `.build/shots/photoheads/` (light and dark for t
 | P11 | L228 | Real picker (one photo added with `simctl addmedia`): one tap on a photo closes the picker and opens Move and Scale; there is no Add button and no permission prompt. |
 | P11b | L228 | Real Files browser (added after review; `scripts/e2e-photoheads.sh` copies `photoheads-pick.jpg` into the simulator's On My iPhone): Choose File → the file → Move and Scale opens with the turned portrait upright; Choose stages it; nothing of the pick is left in the app's `tmp`; cancelling the browser changes nothing. |
 | P12 | L228 | Hook with `portrait.jpg`: Move and Scale shows it upright (the quadrant colours are in the right corners). Hook with `corrupt.jpg`, `text.png`, `big.bin.jpg`: the alerts of §6.4, word for word; Edit Bot unchanged. |
-| P13 ◐ | L229 | Move and Scale: title, app-icon window with the dimmed surround, slider, Cancel, Choose. `-HQDebugBotPhotoDelay 3`: spinner, slider and Choose disabled, Cancel works. |
+| P13 ◐ | L229 | Move and Scale: title, app-icon window with the dimmed surround, slider, Cancel, Choose. `-InkBotDebugBotPhotoDelay 3`: spinner, slider and Choose disabled, Cancel works. |
 | P14 | L229 | Drag: the photo follows and stops at the frame edge (no gap can be dragged in). Pinch out (`pinch(withScale:)`): zoom grows, the slider follows, stops at the right end. Slider to the left end with `wide.png`: the whole photo is inside the frame and the gaps are blurred (not black). Double tap: back to the start. |
 | P15 | L229, L820 | Choose: back on Edit Bot, the 72 pt face is the framed photo, Save is enabled, the fixture has **no** `set_asset` yet. Cancel in the framer instead: nothing changed, Save disabled. |
 | P16 | L820, L819 | Save: fixture shows one `set_asset` (PNG 256 × 256) **then** one `profiles.configure` whose `hermes-bots` has `imageKind: "photo"`, `custom: true` and every key it had before; Bot Info, the list row and the chat title show the photo. |
@@ -1089,7 +1089,7 @@ says the behaviour is intended.
 | B8 | Pull to refresh re-checks the pictures at the pull site (`BotsViewController`), Bot Info's check runs only for a bot with `has_avatar` | the two "look again" signals of §4.3 without a call per poll |
 | B9 | At most three other accounts' photo folders are kept on the phone | a bound on disk for someone who signs in to many gateways |
 | B10 | The picker's entry point is `BotPhotoPicker.pickAndFrame(from:source:completion:)` with a `PhotoLoad`, so Move and Scale opens at once and shows the loading state (§6.5 sketched `present(...)`) | the spinner state of §7 needs the framer before the file is read |
-| B11 | `-HQDebugBotPhoto` takes a comma-separated list; each pick takes the next file | one launch can try every kind of file |
+| B11 | `-InkBotDebugBotPhoto` takes a comma-separated list; each pick takes the next file | one launch can try every kind of file |
 | B12 | `BotPictureChange.kindOnly`: when the picture landed but `profiles.configure` was refused, Try Again sends the kind alone; the alert is "Couldn’t Save Changes" | the picture must not be uploaded twice (§12.3.7) |
 | B13 | A read-only gateway with a staged picture fails under "Couldn’t Save the Picture" with the read-only reason | the same words every other write uses there |
 | B14 | After Reset Head with a photo still on the gateway the note is the photo note; staging or removing a photo clears the "Head saved" note | the note must describe the face that shows |
@@ -1110,7 +1110,7 @@ says the behaviour is intended.
 | B29 | After review. Whether the gateway stores pictures (`BotPhotoStore.supportsAssets`) is kept in the account's `index.json` (`assets`), read when the store is made, and observable (`onSupportChange` moves `BotFaces.version`; `EditBotModel.supportsPictures` reads it) | Edit Bot opened between the socket coming up and the first roster showed Edit Head alone on a gateway this phone has known for weeks, and stayed that way until the page was reopened |
 | B30 | After review. A kept photo that cannot be drawn (a damaged file) is forgotten and fetched again at most twice a run for one bot (`BotPhotoStore.discardLimit`); after that the bot wears its head until the socket reconnects, Bot Info opens or the list is pulled | a phone that cannot keep the file at all (no storage left) fetched the same picture for ever |
 | B31 | After review. Every file a pick makes for itself is in `tmp/bot-photo-picks` (the Files browser's copy is moved there) and is owned by a `PickedFile` object that removes it when it is let go, however the pick ends. The folder is also cleared at the start of every pick and once at launch (off the main thread, only files older than the launch). Move and Scale taken down from outside ends the pick as Cancel | a pick the app was closed under left up to 32 MB in `tmp` until iOS cleared it, and a framer dismissed by something else left the pick open for ever |
-| B32 | After review. `-HQDebugUploadTimeout <seconds>` (Debug builds only) shortens the upload's wait; the UI test for §12.3.4 (S2) runs with 5 and holds the alert to "not before 5 s, at most 9 s after the tap". This replaces B22's 36 s. The 30 s itself is pinned by the unit test `theUploadWaitIsThirtySeconds` | a 36 s limit on a 30 s wait proves little; a short wait can be held to a narrow window on a loaded Mac |
+| B32 | After review. `-InkBotDebugUploadTimeout <seconds>` (Debug builds only) shortens the upload's wait; the UI test for §12.3.4 (S2) runs with 5 and holds the alert to "not before 5 s, at most 9 s after the tap". This replaces B22's 36 s. The 30 s itself is pinned by the unit test `theUploadWaitIsThirtySeconds` | a 36 s limit on a 30 s wait proves little; a short wait can be held to a narrow window on a loaded Mac |
 | B33 | After review. Move and Scale goes up when the Files browser's own closing has finished (its transition coordinator; a dismissal of our own when it has not started one) | a cover presented while another is still leaving is dropped by UIKit; seen working with the real browser in `testP11b_…` |
 | B34 | After review. L819's alert half is checked with the alert the app posts itself for a reply that lands while it is away (`testP21b_…`), not with a pushed one. The sender's picture is asserted only in the original record's build (`HQ_IDENTITY=original`); in the other build the test asserts there is none | a simulator gets no push from a gateway and `simctl push` never runs the notification extension; only the original record's build has the Communication Notifications entitlement, so only there does iOS draw a sender's picture. The pushed alert reads the face file `PushFaceSaver` keeps, through the same `PushFaces.message`; that file is unit tested (`thePushedAlertFaceIsThePhotoThenTheHead`). Still not seen: a push through Apple on a real phone |
 | B35 | After review. No UI test for "the Picture tabs are right before the first roster answer": Edit Bot's Edit button is off until the gateway is connected, so the page cannot be opened in that moment from a test | B29's fact is kept in `index.json` and read when the store is made (two unit tests), and `testS6_…` reads `assets: true` from the phone's file |

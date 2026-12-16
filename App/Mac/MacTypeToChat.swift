@@ -54,7 +54,7 @@ import UIKit
         // [perf] Fast path: while any typing input already has focus (composer, search bar, prompt), neither
         // `fieldComing` nor `TypeToChat` can claim this keystroke — exit before any AppKit KVC work.
         let currentFirst = ChatFirstResponder.current()
-        if currentFirst?.hqTypingInput != nil { return false }
+        if currentFirst?.inkBotTypingInput != nil { return false }
         if now < fieldComing {
             let flags = (event.value(forKey: "modifierFlags") as? NSNumber)?.uintValue ?? 0
             let mainWin = KeyCommands.root?.view.window
@@ -82,9 +82,9 @@ import UIKit
         guard let chat = chatTakingKeys(for: event) else { return false }
         var way = "later"
         #if DEBUG
-        // The comparison the owner's call asked for (`-HQDebugTypeToChat deliver|insert|repost`, probe `set`), each
+        // The comparison the owner's call asked for (`-InkBotDebugTypeToChat deliver|insert|repost`, probe `set`), each
         // checked with ⌥E, ⌥U, ⌥I, ⌥N then O (calls-keys x3, x6, x7): only this way kept every accent.
-        way = UserDefaults.standard.string(forKey: "HQDebugTypeToChat") ?? way
+        way = UserDefaults.standard.string(forKey: "InkBotDebugTypeToChat") ?? way
         #endif
         AppLog.note("keys", "typed with nothing focused: the message box takes the keyboard (\(way))")
         switch way {
@@ -123,7 +123,7 @@ import UIKit
     private static func awaitField() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
             MainActor.assumeIsolated {
-                if ChatFirstResponder.current()?.hqTypingInput != nil || CACurrentMediaTime() >= fieldComing { fieldComing = 0; release() } else { awaitField() }
+                if ChatFirstResponder.current()?.inkBotTypingInput != nil || CACurrentMediaTime() >= fieldComing { fieldComing = 0; release() } else { awaitField() }
             }
         }
     }
@@ -148,15 +148,15 @@ import UIKit
     /// it and nothing in it holding the keyboard (a field, the question card), and its box there to type in.
     private static func chatTakingKeys(for event: NSObject) -> ChatViewController? {
         // O(1) fast path: when typing in any field (composer, search bar, prompt), exit before any AppKit KVC work.
-        if let first = ChatFirstResponder.current(), first.hqTypingInput != nil || first is QuestionDockView { return nil }
-        guard let root = KeyCommands.root, let window = root.view.window, window.hqIsAppKitKey,
+        if let first = ChatFirstResponder.current(), first.inkBotTypingInput != nil || first is QuestionDockView { return nil }
+        guard let root = KeyCommands.root, let window = root.view.window, window.inkBotIsAppKitKey,
               KeyCommands.presented(root) == nil, !MacSettingsWindow.isKey, !MacFileWindow.isKey, !MacTasksWindow.isKey,
               let chat = root.chatOnShow, chat.viewIfLoaded?.window === window else { return nil }
         // (Sending may be off, offline or while the chat loads: the box stays editable then, so a draft can be typed.)
         // The press is the main window's own (not a menu's being tracked, nor a panel's or a sheet's window).
         guard let pressed = event.value(forKey: "window") as? NSObject,
               pressed === MacGlassShell.nsWindow(for: window) else { return nil }
-        if let first = window.hqFirstResponder, first.hqTypingInput != nil || first is QuestionDockView { return nil }
+        if let first = window.inkBotFirstResponder, first.inkBotTypingInput != nil || first is QuestionDockView { return nil }
         if KeyCommands.questionCard(root) != nil { return nil }
         let box = chat.composer.textView
         guard box.window === window, !box.isHidden, box.isEditable, box.isUserInteractionEnabled,

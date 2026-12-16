@@ -1,7 +1,7 @@
 // [mac] Stress test 2026-10-28 #52, #53, #9, #55, #58: the Mac's one set of page tokens. Text of one role, the page's
 // edges, empty and error states, and icon columns were sized page by page (footers 10 to 15 pt, empty titles 15 to
 // 28, sides 16, 20 or 24, icons of every weight). Every Mac page, UIKit or SwiftUI, in both looks, reads them here.
-// Sizes are HQFont styles, so they follow the look's base and UI Scale as the rest of the Mac's text does. Nothing
+// Sizes are InkBotFont styles, so they follow the look's base and UI Scale as the rest of the Mac's text does. Nothing
 // here changes the iPhone or iPad: the helpers that apply them are no-ops off the Mac.
 
 import ObjectiveC
@@ -11,24 +11,23 @@ import UIKit
 /// [mac] #52: one font per text role.
 @MainActor enum MacType {
     /// A page's title in its bar (the bar's own appearance draws it; see `MacWindow.pageBar`).
-    /// [portal] In Portal the desktop's display face at its panel heading's size (`HQFont.barDisplayTitle`).
-    static var pageTitle: UIFont { HQFont.barDisplayTitle() ?? titleWords }
+    static var pageTitle: UIFont { titleWords }
     /// Words set at a title's size that are not a title (a sheet's Done): the look's text face in every look.
-    static var titleWords: UIFont { HQFont.preferred(.headline).pagesWeight(.medium) }
-    /// A section's header in the iOS look (the Desktop Look keeps its tracked capitals, `hqDesktopLabel`).
-    static var sectionHeader: UIFont { HQFont.preferred(.subheadline).pagesWeight(.medium) }
+    static var titleWords: UIFont { InkBotFont.preferred(.headline).pagesWeight(.medium) }
+    /// A section's header in the iOS look (the Desktop Look keeps its tracked capitals, `inkBotDesktopLabel`).
+    static var sectionHeader: UIFont { InkBotFont.preferred(.subheadline).pagesWeight(.medium) }
     /// A row's title.
-    static var row: UIFont { HQFont.preferred(.body) }
+    static var row: UIFont { InkBotFont.preferred(.body) }
     /// A row's value or subtitle.
-    static var value: UIFont { HQFont.preferred(.subheadline) }
+    static var value: UIFont { InkBotFont.preferred(.subheadline) }
     /// A section's footer and any help line under a control.
-    static var footnote: UIFont { HQFont.preferred(.footnote) }
+    static var footnote: UIFont { InkBotFont.preferred(.footnote) }
     /// An empty or error state's title and its line.
-    static var emptyTitle: UIFont { HQFont.preferred(.title3).pagesWeight(.medium) }
-    static var emptyBody: UIFont { HQFont.preferred(.subheadline) }
+    static var emptyTitle: UIFont { InkBotFont.preferred(.title3).pagesWeight(.medium) }
+    static var emptyBody: UIFont { InkBotFont.preferred(.subheadline) }
     /// An empty state's symbol: one size everywhere (was 23 to 44).
     static var emptySymbol: UIImage.SymbolConfiguration {
-        UIImage.SymbolConfiguration(pointSize: HQFont.scaled(34), weight: .regular)
+        UIImage.SymbolConfiguration(pointSize: InkBotFont.scaled(34), weight: .regular)
     }
     private static var cachedEmptySymbol: (scale: CGFloat, height: CGFloat)?
 
@@ -36,21 +35,21 @@ import UIKit
     /// (`sidebar.right` at `emptySymbol`). At one point size the symbols still drew 35 to 40 pt tall (Jobs' clock was 40
     /// beside the placeholder's 35), which pushed the Jobs title down beside the placeholder's in the iOS look.
     static var emptySymbolHeight: CGFloat {
-        let s = HQFont.scale
+        let s = InkBotFont.scale
         if let cached = cachedEmptySymbol, cached.scale == s { return cached.height }
-        let h = ceil(UIImage(systemName: "sidebar.right", withConfiguration: emptySymbol)?.size.height ?? HQFont.scaled(34))
+        let h = ceil(UIImage(systemName: "sidebar.right", withConfiguration: emptySymbol)?.size.height ?? InkBotFont.scaled(34))
         cachedEmptySymbol = (s, h)
         return h
     }
 
     // SwiftUI twins.
-    static var sectionHeaderFont: Font { Font.hq(.subheadline, weight: .medium) }
-    static var rowFont: Font { Font.hq(.body) }
-    static var valueFont: Font { Font.hq(.subheadline) }
-    static var footnoteFont: Font { Font.hq(.footnote) }
-    static var emptyTitleFont: Font { Font.hq(.title3, weight: .medium) }
-    static var emptyBodyFont: Font { Font.hq(.subheadline) }
-    static var emptySymbolFont: Font { Font.system(size: HQFont.scaled(34), weight: .regular) }
+    static var sectionHeaderFont: Font { Font.inkBot(.subheadline, weight: .medium) }
+    static var rowFont: Font { Font.inkBot(.body) }
+    static var valueFont: Font { Font.inkBot(.subheadline) }
+    static var footnoteFont: Font { Font.inkBot(.footnote) }
+    static var emptyTitleFont: Font { Font.inkBot(.title3, weight: .medium) }
+    static var emptyBodyFont: Font { Font.inkBot(.subheadline) }
+    static var emptySymbolFont: Font { Font.system(size: InkBotFont.scaled(34), weight: .regular) }
 }
 
 /// [mac] #53: one page inset. Sides and the gap under the bar, for More pages, sheets, search fields over cards and the
@@ -66,13 +65,13 @@ nonisolated enum MacInset {
     static let emptyLift: CGFloat = MacIdiom.on ? 32 : 40
     /// [mac-ten] The widest an empty state's words run before they wrap (about 430 pt on the screen at 100 %): a long
     /// line under the title is two centred lines, not one line across a wide window.
-    @MainActor static var emptyMeasure: CGFloat { HQFont.scaled(480) }
+    @MainActor static var emptyMeasure: CGFloat { InkBotFont.scaled(480) }
 }
 
 /// [mac] #58: one symbol size and weight per context, in a fixed-width column.
 @MainActor enum MacIcon {
     /// A list row's leading glyph (More, Settings hubs): the size of the row's own text, regular weight.
-    static var rowSize: CGFloat { HQFont.preferred(.body).pointSize }
+    static var rowSize: CGFloat { InkBotFont.preferred(.body).pointSize }
     static var row: UIImage.SymbolConfiguration { UIImage.SymbolConfiguration(pointSize: rowSize, weight: .regular) }
     static var rowFont: Font { Font.system(size: rowSize, weight: .regular) }
     /// The column the row glyph is centred in, so titles start at one x whatever the symbol's width.
@@ -164,14 +163,14 @@ nonisolated enum MacRadius {
         Font.system(size: closeSize, weight: weight)
     }
     static func inlineFont(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
-        Font.hq(style, weight: weight)
+        Font.inkBot(style, weight: weight)
     }
 }
 
 extension View {
     /// [mac] #9: an empty or error state that fills its space sits a little above the middle, the same on every page.
     /// Elsewhere: centred, as it was.
-    @ViewBuilder func hqMacEmptyPlacement() -> some View {
+    @ViewBuilder func inkBotMacEmptyPlacement() -> some View {
         #if targetEnvironment(macCatalyst)
         self.padding(.bottom, 2 * MacInset.emptyLift)
         #else
@@ -186,20 +185,20 @@ extension View {
     /// would; elsewhere the fixed `minHeight` it had. `above`: about how tall the rows over it are.
     /// [mac] Stress test 2026-10-28 #9 (round 2): the row draws no box in the Desktop Look either (it read as a card
     /// near the top on Messaging and Import Sessions, while the iOS look had none).
-    @ViewBuilder func hqListedEmptyState(minHeight: CGFloat, above: CGFloat = 160) -> some View {
+    @ViewBuilder func inkBotListedEmptyState(minHeight: CGFloat, above: CGFloat = 160) -> some View {
         #if targetEnvironment(macCatalyst)
         self.modifier(MacListedEmptyHeight(minHeight: minHeight, above: above))
             .listRowBackground(Color.clear)
-            .hqDesktopBareRow()
+            .inkBotDesktopBareRow()
         #else
         self.frame(minHeight: minHeight)
         #endif
     }
 
-    /// [mac] Stress test 2026-10-28 round 7: tells the rows of this List how tall it is, for `hqListedEmptyState`. Inside
+    /// [mac] Stress test 2026-10-28 round 7: tells the rows of this List how tall it is, for `inkBotListedEmptyState`. Inside
     /// a List a row's `containerRelativeFrame` doesn't get the list's height, so Import Sessions' state kept its 280 pt
     /// minimum and stood a third of the way down while the pages laid out without a List were centred. Elsewhere nothing.
-    @ViewBuilder func hqMacListHeight() -> some View {
+    @ViewBuilder func inkBotMacListHeight() -> some View {
         #if targetEnvironment(macCatalyst)
         modifier(MacListHeightReader())
         #else
@@ -207,11 +206,11 @@ extension View {
         #endif
     }
 
-    /// [mac] Stress test 2026-10-28 #9: `hqListedEmptyState` on the Mac only (a page whose iPhone layout has no
+    /// [mac] Stress test 2026-10-28 #9: `inkBotListedEmptyState` on the Mac only (a page whose iPhone layout has no
     /// fixed height for the row, as Prompts). Elsewhere nothing.
-    @ViewBuilder func hqMacListedEmptyState(above: CGFloat) -> some View {
+    @ViewBuilder func inkBotMacListedEmptyState(above: CGFloat) -> some View {
         #if targetEnvironment(macCatalyst)
-        self.hqListedEmptyState(minHeight: dp(280), above: above)
+        self.inkBotListedEmptyState(minHeight: dp(280), above: above)
         #else
         self
         #endif
@@ -224,7 +223,7 @@ extension View {
     /// keeps the insets its page gave it (`otherwise`).
     /// The Desktop Look on the iPhone and iPad takes the same bare row (owner 2026-11-19: Bot Info's tabs sat in an
     /// outlined card, a box in a box).
-    @ViewBuilder func hqSegmentRow(otherwise insets: EdgeInsets) -> some View {
+    @ViewBuilder func inkBotSegmentRow(otherwise insets: EdgeInsets) -> some View {
         if DeviceWord.isMac || Theme.isDesktop {
             // [mac] Stress test 2026-10-28 round 7: the Desktop Look outlined the segments' section as a card, so the
             // bordered strip sat in a second bordered frame (Import Sessions; Command Center while it had tabs). The row is now bare in
@@ -232,7 +231,7 @@ extension View {
             self.listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: dp(4), trailing: 0))
-                .hqDesktopBareRow()
+                .inkBotDesktopBareRow()
         } else {
             self.listRowBackground(Color.clear).listRowInsets(insets)
         }
@@ -244,11 +243,11 @@ extension UIListContentConfiguration {
     /// the Models and Commands sheets, the slash drawer) in the iOS look on the Mac: the section-header token in
     /// label-2, as typed, so the UIKit headers match the SwiftUI pages' (`DesktopLayout`). The Desktop Look keeps its
     /// tracked capitals; the iPhone and iPad keep each header as it was.
-    @MainActor func hqMacSectionHeader() -> UIListContentConfiguration {
+    @MainActor func inkBotMacSectionHeader() -> UIListContentConfiguration {
         guard DeviceWord.isMac, !Theme.isDesktop, attributedText == nil else { return self }
         var copy = self
         copy.textProperties.font = MacType.sectionHeader
-        copy.textProperties.color = HQPalette.label2
+        copy.textProperties.color = InkBotPalette.label2
         copy.textProperties.transform = .none
         return copy
     }
@@ -256,24 +255,24 @@ extension UIListContentConfiguration {
 
 /// [mac] #52: a SwiftUI section footer. On the Mac the footnote token (a hosted page's default font is the scaled
 /// body, which made footers as big as the rows above them); elsewhere its content as it was.
-struct HQSectionFooter<Content: View>: View {
+struct InkBotSectionFooter<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         #if targetEnvironment(macCatalyst)
         // [mac] Stress test 2026-10-28 #106: in the Desktop Look the look's own secondary text (kept at 4.5:1 or better
         // on its page, `ThemeResolver.desktop`), not the system's dimmer grey on near-black.
         // [mac] Stress test 2026-10-28 round 8: the iOS look too. The system's footer grey was 117 on the 236 page,
-        // 3.9:1; the look's secondary label colour reads at about 7:1 there. HQPalette is unchanged, as is the iPhone.
+        // 3.9:1; the look's secondary label colour reads at about 7:1 there. InkBotPalette is unchanged, as is the iPhone.
         let _ = Theme.touch()
-        content.font(Font.hqDetail).foregroundStyle(Color.hqDetail)   // [portal] the desktop's description in Portal
+        content.font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
         #else
-        // [ui-sizing] A footnote, not the page's scaled body (`HQListText`): iOS's own at a UI Scale, the look's in the
+        // [ui-sizing] A footnote, not the page's scaled body (`InkBotListText`): iOS's own at a UI Scale, the look's in the
         // Desktop Look; nothing set at 100 % in the iOS look.
         // [theme-audit] Always render section footers in the active skin's contrast-checked secondary ink.
         let _ = Theme.touch()
         content
-            .font(HQListText.scaledRoot ? (Theme.isDesktop ? .hqDetail : HQListText.footer) : nil)   // [portal] as the Mac's
-            .foregroundStyle(Color.hqDetail)
+            .font(InkBotListText.scaledRoot ? (Theme.isDesktop ? .inkBotDetail : InkBotListText.footer) : nil)
+            .foregroundStyle(Color.inkBotDetail)
         #endif
     }
 }
@@ -309,11 +308,11 @@ struct HQSectionFooter<Content: View>: View {
         if secondary > 0 { below += config.textToSecondaryTextPadding + secondary }
         if config.button.title != nil {
             let button = config.button
-            below += config.textToButtonPadding + ceil(UIButton(configuration: button).hqPad().intrinsicContentSize.height)
+            below += config.textToButtonPadding + ceil(UIButton(configuration: button).inkBotPad().intrinsicContentSize.height)
         }
         if config.secondaryButton.title != nil {
             let button = config.secondaryButton
-            below += config.buttonToSecondaryButtonPadding + ceil(UIButton(configuration: button).hqPad().intrinsicContentSize.height)
+            below += config.buttonToSecondaryButtonPadding + ceil(UIButton(configuration: button).inkBotPad().intrinsicContentSize.height)
         }
         return (above, title, below)
     }
@@ -363,7 +362,7 @@ struct HQSectionFooter<Content: View>: View {
         guard !installed else { return }
         installed = true
         let type: AnyClass = UIContentUnavailableView.self
-        let selector = #selector(UIView.layoutSubviews), hook = #selector(UIContentUnavailableView.hqMeasureLayoutSubviews)
+        let selector = #selector(UIView.layoutSubviews), hook = #selector(UIContentUnavailableView.inkBotMeasureLayoutSubviews)
         guard let original = class_getInstanceMethod(type, selector), let replacement = class_getInstanceMethod(type, hook) else { return }
         // Added on the class itself first, so UIView's own is never swapped for every view.
         if class_addMethod(type, selector, method_getImplementation(replacement), method_getTypeEncoding(replacement)) {
@@ -377,7 +376,7 @@ struct HQSectionFooter<Content: View>: View {
 
 #if targetEnvironment(macCatalyst)
 extension UIContentUnavailableView {
-    @objc fileprivate func hqMeasureLayoutSubviews() {
+    @objc fileprivate func inkBotMeasureLayoutSubviews() {
         if bounds.width > 0, let config = configuration as? UIContentUnavailableConfiguration {
             let now = config.directionalLayoutMargins
             // [page's leading, page's trailing, leading set here, trailing set here]: a configuration whose sides aren't
@@ -397,7 +396,7 @@ extension UIContentUnavailableView {
                 configuration = copy
             }
         }
-        hqMeasureLayoutSubviews()
+        inkBotMeasureLayoutSubviews()
     }
 }
 #endif
@@ -405,7 +404,7 @@ extension UIContentUnavailableView {
 extension UIViewController {
     /// [mac] Round 7: places the page's empty state's title as the detail placeholder's (`MacEmptyTitle.placed`). Call
     /// from `viewDidLayoutSubviews`; nothing off the Mac or without a state.
-    func hqPlaceMacEmptyTitle() {
+    func inkBotPlaceMacEmptyTitle() {
         // [backdrop-cards] A state wrapped for Soft Cards is placed inside its wrapper, and stays wrapped.
         let wrapped = contentUnavailableConfiguration is BackdropStateConfiguration
         guard DeviceWord.isMac, view.bounds.width > 0,
@@ -422,8 +421,8 @@ private struct MacListHeightKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// [mac] Round 7: the height of the List this row is in, when the page measured it (`hqMacListHeight`); 0 otherwise.
-    var hqMacListHeight: CGFloat {
+    /// [mac] Round 7: the height of the List this row is in, when the page measured it (`inkBotMacListHeight`); 0 otherwise.
+    var inkBotMacListHeight: CGFloat {
         get { self[MacListHeightKey.self] }
         set { self[MacListHeightKey.self] = newValue }
     }
@@ -434,7 +433,7 @@ private struct MacListHeightReader: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            .environment(\.hqMacListHeight, height)
+            .environment(\.inkBotMacListHeight, height)
     }
 }
 
@@ -443,7 +442,7 @@ private struct MacListHeightReader: ViewModifier {
 private struct MacListedEmptyHeight: ViewModifier {
     var minHeight: CGFloat
     var above: CGFloat
-    @Environment(\.hqMacListHeight) private var list
+    @Environment(\.inkBotMacListHeight) private var list
 
     func body(content: Content) -> some View {
         if list > 0 {
@@ -465,7 +464,7 @@ nonisolated enum MacMessageBox {
     static let fill = UIColor { @Sendable traits in
         traits.userInterfaceStyle == .dark
             ? ChatPalette.elevated.resolvedColor(with: traits)
-            : HQPalette.lifted.resolvedColor(with: traits)
+            : InkBotPalette.lifted.resolvedColor(with: traits)
     }
     static let line = UIColor { @Sendable traits in
         ChatPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.10 : 0.12)

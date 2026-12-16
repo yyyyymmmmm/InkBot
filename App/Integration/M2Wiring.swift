@@ -58,9 +58,9 @@ import UIKit
                 guard let model else { return nil }
                 return GatewayPageController(services: model, router: SettingsRouter(services: model, navigation: nil))
             }, card: { [weak model] in
-                guard let model else { return UIListContentConfiguration.cell().hqScaled() }
+                guard let model else { return UIListContentConfiguration.cell().inkBotScaled() }
                 let card = SettingsRootModel(services: model)
-                return UIHostingConfiguration { GatewayCardView(model: card) }.hqMargins(16).margins(.vertical, 0)
+                return UIHostingConfiguration { GatewayCardView(model: card) }.inkBotMargins(16).margins(.vertical, 0)
             })
             return [gateway, settings]
         })

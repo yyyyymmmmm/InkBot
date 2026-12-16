@@ -9,7 +9,7 @@
 import XCTest
 
 /// This Mac runs about ten agents, each with the same app in its own simulator. XCTest reports "Critical process
-/// HermesHQNative crashed in (null)" in the middle of a test while this simulator's app is demonstrably still running
+/// InkBot crashed in (null)" in the middle of a test while this simulator's app is demonstrably still running
 /// (the same process keeps logging and answering; no crash report is written). Such a report is dropped only when
 /// this app is still in the foreground with the process id it was launched with; a real crash leaves it not running
 /// and is recorded as always.
@@ -19,7 +19,7 @@ class IPadTestCase: XCTestCase {
     override func record(_ issue: XCTIssue) {
         // Ten agents run this same app (same process name) on other simulators of this Mac, and their crash reports
         // land in the one shared folder XCTest watches, so the name in the report cannot tell them apart (seen:
-        // "Critical process HermesHQNative crashed" while this run's app was alive). The pid can: a report is
+        // "Critical process InkBot crashed" while this run's app was alive). The pid can: a report is
         // dropped only while the very process this test launched is still running in the foreground. If this app
         // had crashed, that pid would be gone and the report counts. Every drop is printed (IPAD-NOTE).
         if issue.compactDescription.contains("Critical process"), Thread.isMainThread {
@@ -58,12 +58,12 @@ enum IPadFixture { case perf, sessions, pages }
         }
     }
 
-    /// A clean launch signed in to `account`. `arguments`: extra launch arguments (`-HQDebugPaneWidth`, `420`).
+    /// A clean launch signed in to `account`. `arguments`: extra launch arguments (`-InkBotDebugPaneWidth`, `420`).
     static func launch(_ account: FixtureAccount, reset: Bool = true, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         // [ipad-polish] On a simulator that was never asked, "Know When a Bot Replies?" came up after the first reply
         // and sat over the chat for the rest of the test (the pointer test could not reach the transcript).
-        app.launchArguments = (reset ? ["-HQDebugResetAccounts", "YES"] : []) + ["-dispatch.notifications.asked", "YES"] + arguments
+        app.launchArguments = (reset ? ["-InkBotDebugResetAccounts", "YES"] : []) + ["-dispatch.notifications.asked", "YES"] + arguments
         app.launchEnvironment["HQN_SIGNIN_URL"] = account.url
         app.launchEnvironment["HQN_SIGNIN_USERNAME"] = account.username
         app.launchEnvironment["HQN_SIGNIN_PASSWORD"] = account.password
@@ -142,7 +142,7 @@ enum IPadFixture { case perf, sessions, pages }
 
     /// Command-period, the "Stop or Close" command's second key. XCUITest cannot deliver a plain Escape key press on
     /// this runtime (KeyboardShortcutTests.test5 checks that and skips), so the ladder is driven through this key:
-    /// it runs the same action (`AppDelegate.hqEscape`). Tests say "Stop or Close", not "Escape", for what they saw.
+    /// it runs the same action (`AppDelegate.inkBotEscape`). Tests say "Stop or Close", not "Escape", for what they saw.
     @discardableResult
     static func stopOrClose(_ app: XCUIApplication, _ what: String, done: () -> Bool) -> Bool {
         app.typeKey(".", modifierFlags: .command)

@@ -221,7 +221,7 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
         headerRule.backgroundColor = ChatPalette.separator
         columnRule.backgroundColor = ChatPalette.separator
 
-        empty.font = HQFont.preferred(.subheadline)
+        empty.font = InkBotFont.preferred(.subheadline)
         empty.adjustsFontForContentSizeCategory = true
         empty.textColor = ChatPalette.label2
         empty.textAlignment = .center
@@ -234,7 +234,7 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
         failure.text = TableText.failure
         failure.textColor = ChatPalette.red
         failure.numberOfLines = 0
-        failure.font = HQFont.preferred(.footnote)
+        failure.font = InkBotFont.preferred(.footnote)
         failure.adjustsFontForContentSizeCategory = true
         failure.isHidden = true
         failure.accessibilityIdentifier = "table.sheet.failure"
@@ -280,7 +280,7 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
             // [Mac AAA 2026-11-16] The label colour, as Share's and ⋯'s glyphs beside it: the chat bar's tint drew the
             // words a dim grey that read as switched off (the file window's same words got the same fix). The Desktop
             // Look keeps its own grey bar ink.
-            if DeviceWord.isMac, !Theme.isDesktop { copyItem.tintColor = HQPalette.label }
+            if DeviceWord.isMac, !Theme.isDesktop { copyItem.tintColor = InkBotPalette.label }
             navigationItem.rightBarButtonItems = [moreItem, shareItem, copyItem] + fileItems
             toolbarItems = nil
         }
@@ -341,9 +341,9 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
     /// pane, a rounded outline round it; the header and a frozen first column still hold inside it as it scrolls.
     private func placeCard() {
         scroll.contentInsetAdjustmentBehavior = .never
-        scroll.layer.cornerRadius = HQShape.radius(12, .card)
+        scroll.layer.cornerRadius = InkBotShape.radius(12, .card)
         scroll.layer.cornerCurve = .continuous
-        scroll.layer.borderWidth = HQShape.pixel(traitCollection.displayScale)
+        scroll.layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
         scroll.layer.borderColor = ChatPalette.separator.resolvedColor(with: traitCollection).cgColor
         scroll.clipsToBounds = true
         let width = scroll.widthAnchor.constraint(equalToConstant: dp(400)), height = scroll.heightAnchor.constraint(equalToConstant: dp(300))
@@ -367,8 +367,8 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
         if abs(cardHeight.constant - size.height) > 0.5 { cardHeight.constant = size.height }
     }
 
-    private var bodyFont: UIFont { HQFont.scaled(15, like: .subheadline) }
-    private var headFont: UIFont { HQFont.scaled(13, weight: .semibold, like: .footnote) }
+    private var bodyFont: UIFont { InkBotFont.scaled(15, like: .subheadline) }
+    private var headFont: UIFont { InkBotFont.scaled(13, weight: .semibold, like: .footnote) }
 
     /// Every cell's text at the page's sizes (the reply's bold, code and links kept; digits all one width, so numbers
     /// line up), measured for its column's natural and narrowest (longest word) widths.
@@ -385,7 +385,7 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
         measuredWidths = []
         measuredHeights = []
         fonts.removeAll()
-        virtual = table.rows.count * columns > 320 && !HQAccessibility.current.voiceOver
+        virtual = table.rows.count * columns > 320 && !InkBotAccessibility.current.voiceOver
         cells = []; texts = []; naturalHeights = []; cellWidths = []
         guard columns > 0 else { return }
         let all = [table.header] + table.rows
@@ -467,9 +467,7 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
                 return
             }
             var font = old.withSize((old.pointSize * ratio).rounded())
-            if !header, let fixed = HQFont.portalTabular(font) {   // [portal] Mona Sans, its weight and slant kept
-                font = fixed
-            } else if !header, !font.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) {
+            if !header, !font.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) {
                 let d = font.fontDescriptor.addingAttributes([.featureSettings: [[
                     UIFontDescriptor.FeatureKey.type: kNumberSpacingType,
                     UIFontDescriptor.FeatureKey.selector: kMonospacedNumbersSelector,
@@ -624,8 +622,8 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
         let lane = gridSize.width > seen + 0.5 ? max(0, ScrollBarLane.height - Self.padV) : 0
         if scroll.contentInset.bottom != lane { scroll.contentInset.bottom = lane }
         fitCard(lane: lane)
-        if animated && !HQMotion.reduced {
-            UIView.animate(withDuration: HQMotion.move, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
+        if animated && !InkBotMotion.reduced {
+            UIView.animate(withDuration: InkBotMotion.move, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
                            options: [.allowUserInteraction, .beginFromCurrentState], animations: move) { _ in settle() }
         } else {
             move()
@@ -653,7 +651,7 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
         let top = max(0, offset.y + inset.top)
         let left = frozen ? max(0, offset.x + inset.left) : 0
         let firstWidth = xs.count > 1 ? xs[1] : 0
-        let hairline = HQShape.pixel(traitCollection.displayScale)
+        let hairline = InkBotShape.pixel(traitCollection.displayScale)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         headerLayer.frame = CGRect(x: 0, y: top, width: gridSize.width, height: headerHeight)
         cornerLayer.frame = CGRect(x: left, y: top, width: firstWidth, height: headerHeight)
@@ -733,7 +731,7 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
         Haptics.play(.selection)
         applyOrder(animated: true)
         let name = column < rows[0].count && !rows[0][column].isEmpty ? rows[0][column] : "column \(column + 1)"
-        HQAnnounce.say(sort.map { $0.ascending ? String(localized: "Sorted by \(name), ascending") : String(localized: "Sorted by \(name), descending") } ?? String(localized: "Original order"))
+        InkBotAnnounce.say(sort.map { $0.ascending ? String(localized: "Sorted by \(name), ascending") : String(localized: "Sorted by \(name), descending") } ?? String(localized: "Original order"))
     }
 
     private func setSort(_ next: (column: Int, ascending: Bool)?) {
@@ -868,10 +866,10 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
         fitted = on
         fitPicked = true
         scroll.contentOffset = CGPoint(x: -scroll.adjustedContentInset.left, y: scroll.contentOffset.y)
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             layoutGrid()
         } else {
-            UIView.transition(with: content, duration: HQMotion.pane, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+            UIView.transition(with: content, duration: InkBotMotion.pane, options: [.transitionCrossDissolve, .allowUserInteraction]) {
                 self.layoutGrid()
             }
         }
@@ -896,7 +894,7 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
     private func copied(_ text: String, saying words: String) {
         UIPasteboard.general.string = text
         Haptics.play(.success)
-        HQToast.copied(words, in: self)   // [toast] the one "Copied"
+        InkBotToast.copied(words, in: self)   // [toast] the one "Copied"
     }
 
     private func shareCSV() {
@@ -1002,12 +1000,12 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
         guard let text = TableText.copyable(shownRows) else {
             failure.isHidden = false
             Haptics.play(.error)
-            HQAnnounce.say(TableText.failure, priority: .high)
+            InkBotAnnounce.say(TableText.failure, priority: .high)
             return
         }
         UIPasteboard.general.string = text
         Haptics.play(.success)
-        HQToast.copied(Self.copiedTitle, in: self)   // [toast] the one "Copied"
+        InkBotToast.copied(Self.copiedTitle, in: self)   // [toast] the one "Copied"
     }
 }
 
@@ -1145,7 +1143,7 @@ final class TableSheetRowsView: UIView {
         ChatPalette.separator.resolvedColor(with: traitCollection).setFill()
         for y in lines.dropLast() {
             // [mac-polish-1209] One whole screen pixel on the Mac (was a two-row half-strength band at 1x).
-            ctx.fill(HQShape.rule(x: 0, y: y, width: bounds.width, scale: scale, in: self))
+            ctx.fill(InkBotShape.rule(x: 0, y: y, width: bounds.width, scale: scale, in: self))
         }
     }
 }

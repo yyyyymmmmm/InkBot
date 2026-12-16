@@ -138,11 +138,11 @@ public class WalkProofTests
 
     // ------------------------------------------------------------------ windows.yml ↔ the app's walks
 
-    /// The checkout holding `windows/HermesHQ.sln`: the full Mac repo here, or the Windows-only CI mirror.
+    /// The checkout holding `windows/InkBot.sln`: the full Mac repo here, or the Windows-only CI mirror.
     private static string WindowsDir()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "windows", "HermesHQ.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "windows", "InkBot.sln")))
                 return Path.Combine(dir.FullName, "windows");
         throw new InvalidOperationException("repo root not found");
     }
@@ -164,7 +164,7 @@ public class WalkProofTests
     }
 
     private static string AppSource() => string.Join("\n",
-        Directory.EnumerateFiles(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
+        Directory.EnumerateFiles(Path.Combine(WindowsDir(), "src", "InkBot.Windows"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
 
     [Fact]
     public void TheNewChatAutoArchiveAndShortcutsWalksRunOnTheirStandIns()
@@ -569,7 +569,7 @@ public class WalkProofTests
         Assert.Empty(WalkProof.LinkDrops(log, "tasks"));
         Assert.Empty(WalkProof.LinkDrops(Log("[automation] composer walk chat-keys", "[rpc] link up", "[automation] done", "[rpc] link dropped: x"), "composer"));
         // The words are AppState's own.
-        var appState = File.ReadAllText(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "Services", "AppState.cs"));
+        var appState = File.ReadAllText(Path.Combine(WindowsDir(), "src", "InkBot.Windows", "Services", "AppState.cs"));
         Assert.Contains("AppLog.Note(\"rpc\", $\"link dropped: {why}\")", appState);
         Assert.Contains("listener threw {e.GetType().Name}", appState);
     }
@@ -741,7 +741,7 @@ public class WalkProofTests
         Assert.Contains("file-windows-page", artifacts.Shots);
         Assert.Contains("file-windows-note", artifacts.Shots);
         // The walks press keys by SendInput and note where they fall back.
-        var walks = File.ReadAllText(Path.Combine(WindowsDir(), "src", "HermesHQ.Windows", "Services", "ProofWalks.Windows.cs"));
+        var walks = File.ReadAllText(Path.Combine(WindowsDir(), "src", "InkBot.Windows", "Services", "ProofWalks.Windows.cs"));
         Assert.Contains("unproven by keyboard", walks);
         Assert.Contains("Keys.Press(Keys.W, ctrl: true, target: pageWindow)", walks);
         Assert.Contains("RegisterWindowWalks();", AppSource());

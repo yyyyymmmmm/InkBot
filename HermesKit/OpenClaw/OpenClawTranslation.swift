@@ -1,4 +1,4 @@
-// Pure translation between OpenClaw Gateway Protocol v4 payloads and Hermes HQ wire shapes
+// Pure translation between OpenClaw Gateway Protocol v4 payloads and InkBot wire shapes
 // (profiles.list, /api/profiles/sessions/sidebar, /api/sessions/{id}/messages, chat/agent events, exec approvals).
 
 import Foundation
@@ -41,7 +41,7 @@ nonisolated enum OpenClawTranslation {
 
     // MARK: agents.list + sessions.list -> profiles.list
 
-    /// Translates OpenClaw's `agents.list` (and optional `sessions.list` summary rows) into HQ's `profiles.list` payload.
+    /// Translates OpenClaw's `agents.list` (and optional `sessions.list` summary rows) into InkBot's `profiles.list` payload.
     static func profilesList(agentsPayload: JSONValue, sessionsPayload: JSONValue? = nil) -> JSONValue {
         let defaultId = agentsPayload["defaultId"]?.string ?? "main"
         let mainKey = agentsPayload["mainKey"]?.string ?? "main"
@@ -168,7 +168,7 @@ nonisolated enum OpenClawTranslation {
 
     // MARK: sessions.list -> /api/profiles/sessions/sidebar & session.list
 
-    /// Translates OpenClaw's `sessions.list` payload into HQ's `/api/profiles/sessions/sidebar` JSON structure.
+    /// Translates OpenClaw's `sessions.list` payload into InkBot's `/api/profiles/sessions/sidebar` JSON structure.
     static func sidebarPayload(sessionsPayload: JSONValue, defaultAgentId: String = "main",
                                mainKey: String = "main", groupsPayload: JSONValue? = nil,
                                archivedOnly: Bool = false,
@@ -272,7 +272,7 @@ nonisolated enum OpenClawTranslation {
         return .object(payload)
     }
 
-    /// Translates OpenClaw's `sessions.list` payload into HQ's `session.list` RPC response (`{sessions: [...]}`).
+    /// Translates OpenClaw's `sessions.list` payload into InkBot's `session.list` RPC response (`{sessions: [...]}`).
     static func sessionListRPC(sessionsPayload: JSONValue, profileFilter: String?, titleFilter: String?,
                                defaultAgentId: String = "main", mainKey: String = "main") -> JSONValue {
         let rows = sessionsPayload["sessions"]?.array ?? []
@@ -450,7 +450,7 @@ nonisolated enum OpenClawTranslation {
 
     // MARK: chat.history -> /api/sessions/{id}/messages
 
-    /// Translates OpenClaw's `chat.history` result into HQ's `/api/sessions/{id}/messages` page shape.
+    /// Translates OpenClaw's `chat.history` result into InkBot's `/api/sessions/{id}/messages` page shape.
     static func historyPage(sessionKey: String, profile: String?, payload: JSONValue,
                             requestedLimit: Int?, requestedOffset: Int,
                             requestedOrder: String = "latest") -> JSONValue {
@@ -667,7 +667,7 @@ nonisolated enum OpenClawTranslation {
 
     // MARK: Unified Approvals & Questions
 
-    /// Converts an OpenClaw approval payload (`exec`, `plugin`, or `system-agent`) into HQ's `approval.pending` entry shape.
+    /// Converts an OpenClaw approval payload (`exec`, `plugin`, or `system-agent`) into InkBot's `approval.pending` entry shape.
     /// - Never offers `"session"` (`allow_session: false`) on OpenClaw (OpenClaw has no session-only grant; mapping `"session"`
     ///   to `"allow-always"` would silently create a persistent allow rule!).
     /// - Filters `"always"` strictly by the approval's `allowedDecisions` and hides it on `system-agent` approvals.
@@ -742,7 +742,7 @@ nonisolated enum OpenClawTranslation {
         return (sessionKey, id, kind, .object(row))
     }
 
-    /// Maps HQ's `approval.respond` choice (`once`, `always`, `deny`) to OpenClaw's `approval.resolve` decision.
+    /// Maps InkBot's `approval.respond` choice (`once`, `always`, `deny`) to OpenClaw's `approval.resolve` decision.
     /// Never upgrades `"session"` to persistent `"allow-always"`.
     static func openClawApprovalDecision(from choice: String) -> String {
         switch choice.lowercased() {
@@ -753,7 +753,7 @@ nonisolated enum OpenClawTranslation {
     }
 
     /// Translates an OpenClaw `QuestionRecord` into a `clarify` server-request params object when it can be
-    /// answered in HQ's native QuestionDockView (non-secret-store questions with a `sessionKey`).
+    /// answered in InkBot's native QuestionDockView (non-secret-store questions with a `sessionKey`).
     static func clarifyParams(fromQuestionRecord record: JSONValue) -> (id: String, sessionKey: String, questionIds: [String], multiSelectIds: Set<String>, optionValueByLabel: [String: [String: String]], params: JSONValue)? {
         guard let id = record["id"]?.string, !id.isEmpty else { return nil }
         let status = record["status"]?.string?.lowercased() ?? "pending"
@@ -763,7 +763,7 @@ nonisolated enum OpenClawTranslation {
         let rawQuestions = record["questions"]?.array ?? []
         guard !rawQuestions.isEmpty else { return nil }
         // Secret-store, secret-flagged, form, resource-picker, or strict closed-option questions must be answered
-        // in the full native OpenClaw Questions screen (HQ's plain Clarify dock allows arbitrary free text).
+        // in the full native OpenClaw Questions screen (InkBot's plain Clarify dock allows arbitrary free text).
         let recordPresentation = record["presentation"]?.string?.lowercased()
         if recordPresentation == "form" { return nil }
         if rawQuestions.contains(where: { q in
@@ -814,7 +814,7 @@ nonisolated enum OpenClawTranslation {
         return (id, sessionKey, questionIds, multiSelectIds, optionValueByLabel, params)
     }
 
-    /// Converts a single HQ `clarify.lock` answer string (which encodes multi-select as a JSON string array)
+    /// Converts a single InkBot `clarify.lock` answer string (which encodes multi-select as a JSON string array)
     /// into OpenClaw `question.resolve` `answers.answers[qid]: [String]`.
     static func openClawQuestionAnswerArray(
         rawAnswer: String?,
@@ -833,7 +833,7 @@ nonisolated enum OpenClawTranslation {
 
     // MARK: Tier-2 helpers (models.list, sessions.patch, cron.list, skills.status)
 
-    /// Translates OpenClaw's `models.list` payload into HQ's `ModelOptions` JSON shape (`{ model, provider, providers: [...] }`).
+    /// Translates OpenClaw's `models.list` payload into InkBot's `ModelOptions` JSON shape (`{ model, provider, providers: [...] }`).
     static func modelOptionsPayload(from modelsPayload: JSONValue, currentModel: String? = nil,
                                     currentProvider: String? = nil) -> JSONValue {
         let models = modelsPayload["models"]?.array ?? modelsPayload.array ?? []
@@ -889,7 +889,7 @@ nonisolated enum OpenClawTranslation {
         ])
     }
 
-    /// Parses HQ's `config.set` model string (`"<model> --provider <provider>"`) into OpenClaw's `"provider/model"` ref.
+    /// Parses InkBot's `config.set` model string (`"<model> --provider <provider>"`) into OpenClaw's `"provider/model"` ref.
     static func openClawModelRef(fromConfigValue value: String) -> String {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         let parts = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
@@ -905,7 +905,7 @@ nonisolated enum OpenClawTranslation {
         return first
     }
 
-    /// Maps HQ's reasoning effort strings (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) to OpenClaw `thinkingLevel`.
+    /// Maps InkBot's reasoning effort strings (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) to OpenClaw `thinkingLevel`.
     static func openClawThinkingLevel(from effort: String) -> String {
         switch effort.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "", "none", "off", "disabled": "off"
@@ -938,7 +938,7 @@ nonisolated enum OpenClawTranslation {
             "state": .string(enabled ? "active" : "paused"),
         ]
 
-        // Schedule object matching HQ's CronSchedule ({kind, expr, display, minutes, run_at}) plus OpenClaw metadata
+        // Schedule object matching InkBot's CronSchedule ({kind, expr, display, minutes, run_at}) plus OpenClaw metadata
         if let sched = j["schedule"]?.object {
             let kind = sched["kind"]?.string ?? "cron"
             out["oc_schedule_kind"] = .string(kind)
@@ -1111,7 +1111,7 @@ nonisolated enum OpenClawTranslation {
         return .object(["jobs": .array(mapped)])
     }
 
-    /// Parses a HQ schedule string (cron expression, `every 30m` / `every 2h`, or ISO timestamp) into an OpenClaw `CronSchedule`,
+    /// Parses a InkBot schedule string (cron expression, `every 30m` / `every 2h`, or ISO timestamp) into an OpenClaw `CronSchedule`,
     /// preserving optional `tz`, `staggerMs`, and `anchorMs`.
     static func openClawCronSchedule(from raw: String, tz: String? = nil, staggerMs: Int? = nil, anchorMs: Int? = nil) -> JSONValue {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1186,7 +1186,7 @@ nonisolated enum OpenClawTranslation {
         return .object(out)
     }
 
-    /// Builds OpenClaw `cron.add` params from HQ's `POST /api/cron/jobs` JSON body.
+    /// Builds OpenClaw `cron.add` params from InkBot's `POST /api/cron/jobs` JSON body.
     static func openClawCronAddParams(from body: JSONValue, profile: String?) -> JSONValue {
         let prompt = RosterText.trimmed(body["prompt"]) ?? ""
         let name = RosterText.trimmed(body["name"]) ?? (prompt.isEmpty ? String(localized: "Scheduled Job") : String(prompt.prefix(48)))
@@ -1255,7 +1255,7 @@ nonisolated enum OpenClawTranslation {
         return .object(params)
     }
 
-    /// Builds OpenClaw `cron.update` patch from HQ's `PUT /api/cron/jobs/{id}` JSON body (`{updates: {...}}`).
+    /// Builds OpenClaw `cron.update` patch from InkBot's `PUT /api/cron/jobs/{id}` JSON body (`{updates: {...}}`).
     /// Preserves `payload.kind` (`systemEvent` on `main` jobs; leaves `command`/`script` payloads untouched),
     /// supports explicit `model: .null` clear, and preserves `tz`/`staggerMs`/`anchorMs`.
     static func openClawCronUpdatePatch(from body: JSONValue) -> (patch: JSONValue, expectedConfigRevision: String?) {
@@ -1350,7 +1350,7 @@ nonisolated enum OpenClawTranslation {
         return (.object(patch), expectedRev)
     }
 
-    /// Translates OpenClaw `cron.runs` (`{entries: [...]}`) into HQ's `{runs: [...]}`.
+    /// Translates OpenClaw `cron.runs` (`{entries: [...]}`) into InkBot's `{runs: [...]}`.
     /// - Builds guaranteed-unique stable IDs (includes skipped runs, never collides across shared `sessionKey`s,
     ///   and does not shift IDs when newer runs are prepended).
     /// - Parses real 2026.10.2 timestamps (`runAtMs`, `ts` finish time, `durationMs`) and `usage.cache_write_tokens`.
@@ -1425,7 +1425,7 @@ nonisolated enum OpenClawTranslation {
         return .object(["runs": .array(runs)])
     }
 
-    /// Translates OpenClaw `channels.status` into HQ's `GET /api/cron/delivery-targets` payload.
+    /// Translates OpenClaw `channels.status` into InkBot's `GET /api/cron/delivery-targets` payload.
     static func cronDeliveryTargetsPayload(fromChannelsStatus payload: JSONValue?) -> JSONValue {
         var targets: [JSONValue] = [
             .object(["id": .string("local"), "name": .string(String(localized: "Local only")), "home_target_set": .bool(true)]),
@@ -1781,7 +1781,7 @@ nonisolated enum OpenClawTranslation {
     }
 
     /// Translates OpenClaw `sessions.catalog.read` (`{ hostId, label?, threadId, items: [...], nextCursor? }`)
-    /// into HQ's `session.foreign.preview` payload (`{ messages, total, truncated, already_imported?, cwd? }`).
+    /// into InkBot's `session.foreign.preview` payload (`{ messages, total, truncated, already_imported?, cwd? }`).
     static func foreignSessionPreviewPayload(from readPayload: JSONValue, handle: CatalogHandle) -> JSONValue {
         let items = readPayload["items"]?.array ?? []
         var messages: [JSONValue] = []

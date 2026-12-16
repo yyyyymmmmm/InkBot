@@ -3,7 +3,7 @@
 // scripts/fixtures/intents-gateway.py (two bots and the memo pipeline) and scripts/fixtures/restore-gateway.py (five
 // bots and listed chats). The simulator has no Action Button and Siri there is not dependable, so the shortcuts are
 // run through the app's DEBUG hooks, which perform the real intent types (`<scheme>://debug-intent/<word>` on a
-// running app, `-HQDebugIntent <word>` on a cold launch); the Home Screen menu is the real one. What happened is read
+// running app, `-InkBotDebugIntent <word>` on a cold launch); the Home Screen menu is the real one. What happened is read
 // from `intents-state.json`, which the app rewrites on every change. Without TEST_RUNNER_HQN_UI_INTENTS=1 every test
 // skips. All values are invented.
 
@@ -15,7 +15,7 @@ final class IntentsEndToEndTests: XCTestCase {
     private var app: XCUIApplication!
     private var folder = ""
     private static let environment = ProcessInfo.processInfo.environment
-    private static let scheme = environment["HQN_UI_SCHEME"] ?? "hermeshq-native"
+    private static let scheme = environment["HQN_UI_SCHEME"] ?? "inkbot"
     private static let appName = environment["HQN_UI_APP_NAME"] ?? "InkBot"
     private static let ivyChat = "20260929_120000_aabbcc02"
     /// The simulator's own appearance, set by scripts/e2e-intents.sh for its last pass (`xcrun simctl ui … appearance`):
@@ -267,7 +267,7 @@ final class IntentsEndToEndTests: XCTestCase {
         openBot("default")                                  // the chat a plain launch would reopen
         leave()
         let began = Date()
-        launch(["-HQDebugIntent", "voice-note:ivy"], reset: false, waitForBots: false)
+        launch(["-InkBotDebugIntent", "voice-note:ivy"], reset: false, waitForBots: false)
         XCTAssertTrue(app.buttons["memo.stop"].waitForExistence(timeout: 40), "the locked recorder shows")
         note("A15 cold launch to locked recorder: \(ms(began)) ms (includes XCUITest's launch)")
         XCTAssertTrue(chatTitle().contains("Ivy"), "Ivy's chat, not the last one: \(chatTitle())")
@@ -379,7 +379,7 @@ final class IntentsEndToEndTests: XCTestCase {
         launch()
         openBot("default")
         leave()
-        launch(["-HQDebugLateIntent", "voice-note:ivy"], reset: false, waitForBots: false)
+        launch(["-InkBotDebugLateIntent", "voice-note:ivy"], reset: false, waitForBots: false)
         XCTAssertTrue(app.buttons["memo.stop"].waitForExistence(timeout: 40), "the locked recorder shows")
         XCTAssertTrue(chatTitle().contains("Ivy"), "Ivy's chat: \(chatTitle())")
         var state = try waitState("acknowledged") { $0["request"] is NSNull && self.events($0).contains("memo started ivy") }
@@ -395,7 +395,7 @@ final class IntentsEndToEndTests: XCTestCase {
         // The late case: the last chat is back on screen when the intent runs. Ivy's chat replaces it.
         openBot("default")
         leave()
-        launch(["-HQDebugLateIntent", "voice-note:ivy", "-HQDebugLateIntentDelay", "3"], reset: false, waitForBots: false)
+        launch(["-InkBotDebugLateIntent", "voice-note:ivy", "-InkBotDebugLateIntentDelay", "3"], reset: false, waitForBots: false)
         XCTAssertTrue(app.buttons["memo.stop"].waitForExistence(timeout: 40), "the locked recorder shows")
         XCTAssertTrue(chatTitle().contains("Ivy"), "Ivy's chat: \(chatTitle())")
         state = try waitState("acknowledged") { $0["request"] is NSNull && self.events($0).contains("memo started ivy") }
@@ -509,7 +509,7 @@ final class IntentsEndToEndTests: XCTestCase {
     @MainActor func testA28_ASavedOlderNoteBecomesADraftAndIsNotSent() throws {
         launch()
         leave()
-        launch(["-HQDebugVoiceNote", "seed-pending:ivy"], reset: false, waitForBots: false)
+        launch(["-InkBotDebugVoiceNote", "seed-pending:ivy"], reset: false, waitForBots: false)
         let chip = app.staticTexts["memo.chip.title"]
         XCTAssertTrue(chip.waitForExistence(timeout: 40), "Ivy's chat opens with the note as its draft")
         XCTAssertEqual(chip.label, "Voice Memo 0:04")
@@ -582,7 +582,7 @@ final class IntentsEndToEndTests: XCTestCase {
     @MainActor func testA33_AnotherAccountsNoteIsSaidOnceAndAMissingOneIsForgotten() throws {
         launch()
         leave()
-        launch(["-HQDebugVoiceNote", "seed-pending-foreign:ivy"], reset: false, waitForBots: false)
+        launch(["-InkBotDebugVoiceNote", "seed-pending-foreign:ivy"], reset: false, waitForBots: false)
         expectNotice(title: "Saved Voice Memo", message: "A saved voice memo belongs to another account or to another computer running Hermes. Sign back in to recover it.",
                      buttons: ["OK"], timeout: 40)
         shots("A33-note-of-another-account")
@@ -596,7 +596,7 @@ final class IntentsEndToEndTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: foreign), "and its recording untouched")
 
         leave()
-        launch(["-HQDebugVoiceNote", "seed-pending-missing:ivy"], reset: false, waitForBots: false)
+        launch(["-InkBotDebugVoiceNote", "seed-pending-missing:ivy"], reset: false, waitForBots: false)
         XCTAssertTrue(app.collectionViews["bots.list"].waitForExistence(timeout: 40))
         let state = try waitState("a note with no recording is forgotten") { ($0["pendingNote"] as? Bool) == false }
         XCTAssertTrue(events(state).contains("saved note gone"))
@@ -697,7 +697,7 @@ final class IntentsEndToEndTests: XCTestCase {
         items = actions(try waitState("the report chat is the Open") { self.actions($0).count == 4 && self.actions($0)[2].title == "Open The 2.4 report" })
         leave()
         let began = Date()
-        launch(["-HQDebugQuickAction", "open:0"], as: pages, reset: false, waitForBots: false)
+        launch(["-InkBotDebugQuickAction", "open:0"], as: pages, reset: false, waitForBots: false)
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 40), "the chat opens")
         XCTAssertTrue(waitUntil(timeout: 10) { self.chatTitle().contains("2.4 report") }, "the item's chat: \(chatTitle())")
         note("A38 cold quick action to its chat: \(ms(began)) ms (includes XCUITest's launch)")
@@ -852,7 +852,7 @@ final class IntentsEndToEndTests: XCTestCase {
         launch(as: pages)
         openBot("finance")                                  // the chat a plain launch would reopen
         leave()
-        launch(["-HQDebugContinueChat", botChat("deploys")], as: pages, reset: false, waitForBots: false)
+        launch(["-InkBotDebugContinueChat", botChat("deploys")], as: pages, reset: false, waitForBots: false)
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 40), "the chat opens")
         XCTAssertTrue(waitUntil(timeout: 10) { self.chatTitle().contains("Deploys") }, "Deploys' own chat: \(chatTitle())")
         back()
@@ -959,7 +959,7 @@ final class IntentsEndToEndTests: XCTestCase {
     @MainActor func testS11_AColdLaunchWaitsForASlowRoster() throws {
         try account.control("/__fixture/intents", ["delay": ["profiles.list": 5]])
         let began = Date()
-        launch(["-HQDebugIntent", "voice-note-request:ivy"], waitForBots: false)        // a fresh sign-in: no cache at all
+        launch(["-InkBotDebugIntent", "voice-note-request:ivy"], waitForBots: false)        // a fresh sign-in: no cache at all
         XCTAssertTrue(app.buttons["memo.stop"].waitForExistence(timeout: 60), "it records once the roster has arrived")
         note("S11 cold launch, roster 5 s late, to the locked recorder: \(ms(began)) ms (includes XCUITest's launch)")
         XCTAssertTrue(chatTitle().contains("Ivy"), chatTitle())
@@ -1094,7 +1094,7 @@ final class IntentsEndToEndTests: XCTestCase {
     /// does not put the last chat back over or under it. The first opening seeds the starter set.
     @MainActor func testA49_TheQuickActionsLinkOpensThePageWarmAndCold() throws {
         let pages = try pagesAccount()
-        launch(["-HQDebugResetQuickActions", "YES"], as: pages)
+        launch(["-InkBotDebugResetQuickActions", "YES"], as: pages)
         var state = try waitState("no tiles yet") { ($0["quickTilesSeeded"] as? Bool) == false }
         openLink("quick-actions")
         let grid = app.collectionViews["quick-actions.grid"]
@@ -1133,7 +1133,7 @@ final class IntentsEndToEndTests: XCTestCase {
     /// A50: a New Chat tile opens a new chat with its bot, the page closing first.
     @MainActor func testA50_ANewChatTileOpensItsBot() throws {
         let pages = try pagesAccount()
-        launch(["-HQDebugResetQuickActions", "YES"], as: pages)
+        launch(["-InkBotDebugResetQuickActions", "YES"], as: pages)
         trigger("quick-tile-add:new-chat:finance")
         try waitState("the tile is stored") { self.tileNames($0).contains("New Chat") }
         openLink("quick-actions")
@@ -1152,7 +1152,7 @@ final class IntentsEndToEndTests: XCTestCase {
     /// A51: a Run Job tile runs the job in the background: the page stays and says ✓ Running <job>.
     @MainActor func testA51_ARunJobTileSaysItIsRunning() throws {
         let pages = try pagesAccount()
-        launch(["-HQDebugResetQuickActions", "YES"], as: pages)
+        launch(["-InkBotDebugResetQuickActions", "YES"], as: pages)
         app.tabBars.buttons["Jobs"].tap()                   // the Jobs list is read, and stored for the pickers
         RunLoop.current.run(until: Date().addingTimeInterval(3))
         trigger("quick-tile-add:run-job:inbox%7Cj-triage")
@@ -1283,9 +1283,9 @@ final class IntentsEndToEndTests: XCTestCase {
                                    microphone: String = "granted", systemRefresh: Bool = false) {
         let who = who ?? account!
         let app = XCUIApplication()
-        var arguments = ["-HQDebugMemoFixture", microphone, "-HQDebugIntentsOut", folder]
-        if !systemRefresh { arguments += ["-HQDebugQuietShortcutParameters", "YES"] }
-        if reset { arguments += ["-HQDebugResetAccounts", "YES", "-HQDebugResetVoice", "YES", "-HQDebugResetIntents", "YES"] }
+        var arguments = ["-InkBotDebugMemoFixture", microphone, "-InkBotDebugIntentsOut", folder]
+        if !systemRefresh { arguments += ["-InkBotDebugQuietShortcutParameters", "YES"] }
+        if reset { arguments += ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugResetVoice", "YES", "-InkBotDebugResetIntents", "YES"] }
         app.launchArguments = arguments + extra
         app.launchEnvironment = ["HQN_SIGNIN_URL": who.url, "HQN_SIGNIN_USERNAME": who.username, "HQN_SIGNIN_PASSWORD": who.password]
         app.launch()
@@ -1420,7 +1420,7 @@ final class IntentsEndToEndTests: XCTestCase {
     @MainActor private func launchWithSavedNoteAndShortcut() throws {
         launch()
         leave()
-        launch(["-HQDebugVoiceNote", "seed-pending:ivy", "-HQDebugIntent", "voice-note:default"], reset: false, waitForBots: false)
+        launch(["-InkBotDebugVoiceNote", "seed-pending:ivy", "-InkBotDebugIntent", "voice-note:default"], reset: false, waitForBots: false)
         expectNotice(title: "Saved Voice Memo", message: "Your memo for Ivy is waiting to be added to its chat.",
                      buttons: ["Open Chat", "Discard and Record", "Cancel"], timeout: 40)
         let state = try waitState("asked, with both waiting") { self.events($0).contains("ask saved note") }

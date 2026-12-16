@@ -16,7 +16,7 @@ nonisolated enum OfflineNotices {
     static let notNow = String(localized: "Not Now")
 
     static let tooLargeTitle = String(localized: "Message too large")
-    static let tooLargeMessage = String(localized: "Your gateway sent a message larger than 64 MB, which HQ on \(DeviceWord.name) can’t receive. It was skipped; open this chat on \(HostWord.phrase) to see it.")
+    static let tooLargeMessage = String(localized: "Your gateway sent a message larger than 64 MB, which InkBot on \(DeviceWord.name) can’t receive. It was skipped; open this chat on \(HostWord.phrase) to see it.")
     static let ok = String(localized: "OK")
 }
 

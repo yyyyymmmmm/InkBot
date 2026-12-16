@@ -293,7 +293,7 @@ struct ShareView: View {
                     Text(ShareSheetState.sent(to: name)).font(.headline).multilineTextAlignment(.center)
                         .task { await model.successAppeared() }
                     if !model.receiptSaved {
-                        Text("Open the chat manually in HQ.").font(.subheadline)
+                        Text("Open the chat manually in InkBot.").font(.subheadline)
                     }
                 case .sending(let step):
                     ProgressView().controlSize(.large)

@@ -1,9 +1,10 @@
-// [autofill] Gateway-URL AutoFill via LoginWebFields on SignInView and webcredentials:gethermeshq.com Associated Domains.
+// [autofill] Gateway-URL AutoFill via LoginWebFields on SignInView. No associated domains: the upstream
+// webcredentials domain retired with the old identity.
 
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite("Sign-in AutoFill & Associated Domains")
@@ -152,21 +153,17 @@ struct SignInAutoFillTests {
         #expect(driver.passwordAttempts.count == 1)   // incomplete fill never submits
     }
 
-    @Test func entitlementsAdvertiseWebcredentialsForGetHermesHQ() throws {
-        let names = [
-            "HermesHQ-original.entitlements",
-            "HermesHQ-native.entitlements",
-            "HermesHQ-original-mac.entitlements",
-            "HermesHQ-native-mac.entitlements",
-        ]
-        for name in names {
+    @Test func entitlementsCarryNoAssociatedDomains() throws {
+        for name in ["InkBot.entitlements", "InkBot-mac.entitlements"] {
             let url = Self.repo.appendingPathComponent("App/Identity/\(name)")
             let data = try Data(contentsOf: url)
             let plist = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
                                      "\(name) must parse as a property list")
-            let domains = try #require(plist["com.apple.developer.associated-domains"] as? [String],
-                                       "\(name) must include com.apple.developer.associated-domains")
-            #expect(domains.contains("webcredentials:gethermeshq.com"), "\(name) must include webcredentials:gethermeshq.com")
+            #expect(plist["com.apple.developer.associated-domains"] == nil,
+                    "\(name) must not advertise an associated domain")
+            let groups = try #require(plist["com.apple.security.application-groups"] as? [String],
+                                      "\(name) must include the App Group")
+            #expect(groups == ["group.com.inkbot.app"], "\(name) App Group is InkBot's own")
         }
     }
 }

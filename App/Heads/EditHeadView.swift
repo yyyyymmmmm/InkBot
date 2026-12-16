@@ -228,7 +228,7 @@ final class EditHeadModel {
     }
 }
 
-final class EditHeadController: UIHostingController<HQScaledRoot<EditHeadView>>, EditingPage {
+final class EditHeadController: UIHostingController<InkBotScaledRoot<EditHeadView>>, EditingPage {
     let model: EditHeadModel
     private var saveItem: UIBarButtonItem!
     /// After a save: `true` when it was Reset Head.
@@ -239,12 +239,12 @@ final class EditHeadController: UIHostingController<HQScaledRoot<EditHeadView>>,
         let model = EditHeadModel(bot: bot, editing: editing)
         self.model = model
         self.onSaved = onSaved
-        super.init(rootView: HQScaledRoot(EditHeadView(model: model, reset: {})))
-        rootView = HQScaledRoot(EditHeadView(model: model, reset: { [weak self] in self?.reset() }))
+        super.init(rootView: InkBotScaledRoot(EditHeadView(model: model, reset: {})))
+        rootView = InkBotScaledRoot(EditHeadView(model: model, reset: { [weak self] in self?.reset() }))
         title = "Edit Head"
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.hidesBackButton = true
-        navigationItem.leftBarButtonItem = UIBarButtonItem.hqClose(.cancel, action: UIAction { [weak self] _ in
+        navigationItem.leftBarButtonItem = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak self] _ in
             self?.confirmLeaving { self?.navigationController?.popViewController(animated: true) }
         })
         saveItem = UIBarButtonItem(title: String(localized: "Save"), style: .prominent, target: self, action: #selector(save))
@@ -338,8 +338,8 @@ struct EditHeadView: View {
                 VStack(alignment: .leading, spacing: dp(24)) {
                     if let notice = model.notice {
                         Label(notice, systemImage: "exclamationmark.circle.fill")
-                            .font(Font.hq(.callout))
-                            .foregroundStyle(Color.hqRed)
+                            .font(Font.inkBot(.callout))
+                            .foregroundStyle(Color.inkBotRed)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("edit-head.notice")
                             .id(Self.noticeID)
@@ -359,7 +359,7 @@ struct EditHeadView: View {
                     myStyle
                     if model.opened.saved {
                         Button("Reset Head", role: .destructive, action: reset)
-                            .hqBorderedButtonStyle()
+                            .inkBotBorderedButtonStyle()
                             .accessibilityIdentifier("edit-head.reset")
                     }
                 }
@@ -373,11 +373,11 @@ struct EditHeadView: View {
             // colours sees why the buzz came (audit 05-23).
             .onChange(of: model.notice) { _, notice in
                 guard let notice else { return }
-                withAnimation(HQMotion.swiftUI(.easeOut(duration: HQMotion.pane))) { scroller.scrollTo(Self.noticeID, anchor: .top) }
-                HQAnnounce.say(notice, priority: .high)
+                withAnimation(InkBotMotion.swiftUI(.easeOut(duration: InkBotMotion.pane))) { scroller.scrollTo(Self.noticeID, anchor: .top) }
+                InkBotAnnounce.say(notice, priority: .high)
             }
             .safeAreaInset(edge: .top, spacing: 0) { stage }
-            .background(Color.hqGroupedPage)
+            .background(Color.inkBotGroupedPage)
             .navigationBarBackButtonHidden(true)
         }
     }
@@ -389,15 +389,15 @@ struct EditHeadView: View {
         VStack(spacing: dp(8)) {
             // [ui-sizing 2026-11-09] 96 pt (× UI Scale, at most 128): at 120 the stage took a third of a 375 pt phone
             // before the first choice.
-            HeadImage(head: model.draft.head, size: min(HQFont.scaled(96), 128), working: model.draft.companion != nil)
+            HeadImage(head: model.draft.head, size: min(InkBotFont.scaled(96), 128), working: model.draft.companion != nil)
                 .accessibilityElement()
                 .accessibilityLabel("\(model.bot.name)’s head")
                 .accessibilityValue(Self.describe(model.draft))
                 .accessibilityIdentifier("edit-head.stage")
             if let theme = model.otherTheme {
-                Text("This bot wears a \(theme) head, which HQ no longer draws. Saving makes it a Shapes head.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                Text("This bot wears a \(theme) head, which InkBot no longer draws. Saving makes it a Shapes head.")
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -405,13 +405,13 @@ struct EditHeadView: View {
                 Button("Shuffle") { model.shuffle() }.accessibilityIdentifier("edit-head.shuffle")
                 Button("Undo") { model.undoLast() }.disabled(model.undo == nil).accessibilityIdentifier("edit-head.undo")
             }
-            .font(Font.hq(.body, weight: .medium))
+            .font(Font.inkBot(.body, weight: .medium))
             .disabled(model.saving)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, dp(8))
         .padding(.bottom, dp(10))
-        .background(Color.hqGroupedPage)
+        .background(Color.inkBotGroupedPage)
     }
 
     /// What VoiceOver reads for the draft ("Cobalt Hex": every face has the same eyes); DEBUG builds add the fields UI
@@ -448,9 +448,9 @@ struct EditHeadView: View {
 
     private func heading(_ title: String, _ value: String? = nil) -> some View {
         HStack {
-            Text(title).font(Font.hq(.subheadline, weight: .semibold)).foregroundStyle(Color.hqLabel2)
+            Text(title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
             Spacer()
-            if let value { Text(value).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2) }
+            if let value { Text(value).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2) }
         }
         .textCase(nil)
     }
@@ -468,12 +468,12 @@ struct EditHeadView: View {
                 .onSubmit { typing = false }
                 .padding(.horizontal, dp(14))
                 .padding(.vertical, dp(12))
-                .background(RoundedRectangle(cornerRadius: dp(12), style: .continuous).fill(Color(uiColor: HQPalette.card)))
+                .background(RoundedRectangle(cornerRadius: dp(12), style: .continuous).fill(Color(uiColor: InkBotPalette.card)))
                 .accessibilityIdentifier("edit-head.describe")
             if let understood = model.understood {
                 Text(understood.isEmpty ? String(localized: "Try a color, an animal, a mood, or what the bot does.") : String(localized: "Got it: \(understood.joined(separator: ", "))"))
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("edit-head.understood")
             }
@@ -493,15 +493,15 @@ struct EditHeadView: View {
                         VStack(spacing: dp(6)) {
                             StripHeadImage(head: option.head, size: dp(56))
                             Text(style.title)
-                                .font(Font.hq(.footnote, weight: .medium))
-                                .foregroundStyle(selected ? Color.hqTint : Color.hqLabel)
+                                .font(Font.inkBot(.footnote, weight: .medium))
+                                .foregroundStyle(selected ? Color.inkBotTint : Color.inkBotLabel)
                                 .lineLimit(1).minimumScaleFactor(0.75)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, dp(10))
-                        .background(RoundedRectangle(cornerRadius: dp(14), style: .continuous).fill(Color(uiColor: HQPalette.card)))
+                        .background(RoundedRectangle(cornerRadius: dp(14), style: .continuous).fill(Color(uiColor: InkBotPalette.card)))
                         .overlay(RoundedRectangle(cornerRadius: dp(14), style: .continuous)
-                            .strokeBorder(selected ? Color.hqTint : Color.clear, lineWidth: 2.5))
+                            .strokeBorder(selected ? Color.inkBotTint : Color.clear, lineWidth: 2.5))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(style.title)
@@ -520,7 +520,7 @@ struct EditHeadView: View {
                     ForEach(Array(model.ideas.enumerated()), id: \.offset) { index, idea in
                         Button { model.setWhole(idea) } label: {
                             StripHeadImage(head: idea.head, size: dp(56)).padding(dp(6))
-                                .background(RoundedRectangle(cornerRadius: dp(14), style: .continuous).fill(Color(uiColor: HQPalette.card)))
+                                .background(RoundedRectangle(cornerRadius: dp(14), style: .continuous).fill(Color(uiColor: InkBotPalette.card)))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Idea \(index + 1): \(HeadLabels.summary(idea))")
@@ -531,7 +531,7 @@ struct EditHeadView: View {
                 .padding(.horizontal, DeviceWord.isMac ? 0 : dp(20))
             }
             .scrollIndicators(.never)
-            .hqScrollEdgeFade(width: DeviceWord.isMac ? 20 : 0)
+            .inkBotScrollEdgeFade(width: DeviceWord.isMac ? 20 : 0)
             .padding(.horizontal, DeviceWord.isMac ? 0 : dp(-20))   // on Mac stay clear of the vertical scroll bar lane
         }
     }
@@ -555,11 +555,11 @@ struct EditHeadView: View {
                 GlyphField(glyph: draft.glyph) { text in model.set { $0.glyph = HeadRecord.cleanGlyph(.string(text)) } }
                     .padding(.horizontal, dp(14))
                     .padding(.vertical, dp(12))
-                    .background(RoundedRectangle(cornerRadius: dp(12), style: .continuous).fill(Color(uiColor: HQPalette.card)))
+                    .background(RoundedRectangle(cornerRadius: dp(12), style: .continuous).fill(Color(uiColor: InkBotPalette.card)))
                     .accessibilityIdentifier("edit-head.glyph")
                 Text("Leaving this empty keeps the current emoji or letters.")
-                    .font(Font.hq(.footnote))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         case "shape":
@@ -580,9 +580,9 @@ struct EditHeadView: View {
                         let selected = model.draft[keyPath: field] == option
                         Button { model.set { $0[keyPath: field] = option } } label: {
                             StripHeadImage(head: variant(field, option).head, size: dp(56)).padding(dp(6))
-                                .background(RoundedRectangle(cornerRadius: dp(14), style: .continuous).fill(Color(uiColor: HQPalette.card)))
+                                .background(RoundedRectangle(cornerRadius: dp(14), style: .continuous).fill(Color(uiColor: InkBotPalette.card)))
                                 .overlay(RoundedRectangle(cornerRadius: dp(14), style: .continuous)
-                                    .strokeBorder(selected ? Color.hqTint : Color.clear, lineWidth: 2.5))
+                                    .strokeBorder(selected ? Color.inkBotTint : Color.clear, lineWidth: 2.5))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(names[option] ?? option)
@@ -594,7 +594,7 @@ struct EditHeadView: View {
                 .padding(.horizontal, DeviceWord.isMac ? 0 : dp(20))
             }
             .scrollIndicators(.never)
-            .hqScrollEdgeFade(width: DeviceWord.isMac ? 20 : 0)
+            .inkBotScrollEdgeFade(width: DeviceWord.isMac ? 20 : 0)
             .padding(.horizontal, DeviceWord.isMac ? 0 : dp(-20))   // on Mac stay clear of the vertical scroll bar lane
         }
     }
@@ -641,9 +641,9 @@ struct EditHeadView: View {
                         Circle()
                             .fill(Self.swatch(colour, ink: ink))
                             .frame(width: dp(38), height: dp(38))
-                            .overlay(Circle().strokeBorder(Color.hqLabel3.opacity(colour == "paper" ? 0.6 : 0), lineWidth: HQShape.hairline))
+                            .overlay(Circle().strokeBorder(Color.inkBotLabel3.opacity(colour == "paper" ? 0.6 : 0), lineWidth: InkBotShape.hairline))
                             .padding(dp(4))
-                            .overlay(Circle().strokeBorder(selected ? Color.hqTint : Color.clear, lineWidth: 2.5))
+                            .overlay(Circle().strokeBorder(selected ? Color.inkBotTint : Color.clear, lineWidth: 2.5))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.plain)
@@ -669,19 +669,19 @@ struct EditHeadView: View {
     /// A labelled segmented choice: beside its label when it fits, under it when it doesn't.
     private func choice(_ title: String, _ options: [String], _ names: [String: String], id: String,
                         get: @escaping () -> String, set: @escaping (String) -> Void) -> some View {
-        let segments = HQSegmentedPicker(title, options: options.map { (names[$0] ?? $0, $0) },
+        let segments = InkBotSegmentedPicker(title, options: options.map { (names[$0] ?? $0, $0) },
                                          selection: Binding(get: get, set: set),
                                          ticks: false, keepsLabelsWhole: true)   // `model.set` ticks every change
             .fixedSize()
             .accessibilityIdentifier("edit-head.\(id)")
         return ViewThatFits(in: .horizontal) {
             HStack {
-                Text(title).foregroundStyle(Color.hqLabel)
+                Text(title).foregroundStyle(Color.inkBotLabel)
                 Spacer(minLength: 16)
                 segments
             }
             VStack(alignment: .leading, spacing: dp(8)) {
-                Text(title).foregroundStyle(Color.hqLabel)
+                Text(title).foregroundStyle(Color.inkBotLabel)
                 segments
             }
         }
@@ -694,7 +694,7 @@ struct EditHeadView: View {
 
     private func remix(_ label: String) -> some View {
         HStack {
-            Text("Remix").foregroundStyle(Color.hqLabel)
+            Text("Remix").foregroundStyle(Color.inkBotLabel)
             Spacer()
             Button(label) { model.remix() }.accessibilityIdentifier("edit-head.remix")
         }
@@ -723,19 +723,19 @@ struct EditHeadView: View {
             }
         }
         .padding(dp(16))
-        .background(RoundedRectangle(cornerRadius: dp(16), style: .continuous).fill(Color(uiColor: HQPalette.card)))
+        .background(RoundedRectangle(cornerRadius: dp(16), style: .continuous).fill(Color(uiColor: InkBotPalette.card)))
     }
 
     private var myStyle: some View {
         VStack(alignment: .leading, spacing: dp(10)) {
             heading(String(localized: "My Style"))
             Text("Keep one look for all your bots. Each bot keeps its own color.")
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: dp(12)) {
-                Button("Set as My Style") { model.setStyle() }.hqBorderedButtonStyle().accessibilityIdentifier("edit-head.set-style")
-                Button("Use My Style") { model.useStyle() }.hqBorderedButtonStyle().disabled(model.style == nil)
+                Button("Set as My Style") { model.setStyle() }.inkBotBorderedButtonStyle().accessibilityIdentifier("edit-head.set-style")
+                Button("Use My Style") { model.useStyle() }.inkBotBorderedButtonStyle().disabled(model.style == nil)
                     .accessibilityIdentifier("edit-head.use-style")
             }
         }
@@ -752,7 +752,7 @@ private struct GlyphField: View {
         TextField("Emoji or letters", text: $text)
             .textInputAutocapitalization(.characters)
             .autocorrectionDisabled()
-            .font(Font.hq(.title3))
+            .font(Font.inkBot(.title3))
             .onAppear { text = glyph }
             // Shuffle, Undo, an idea or Describe it changed the head: show what it wears now.
             .onChange(of: glyph) { _, value in
@@ -789,7 +789,7 @@ private struct StripHeadImage: View {
             if let picture {
                 Image(uiImage: picture).resizable().interpolation(.high)
             } else {
-                RoundedRectangle(cornerRadius: size * 0.22, style: .continuous).fill(Color.hqFill3)
+                RoundedRectangle(cornerRadius: size * 0.22, style: .continuous).fill(Color.inkBotFill3)
             }
         }
         .frame(width: size, height: size)

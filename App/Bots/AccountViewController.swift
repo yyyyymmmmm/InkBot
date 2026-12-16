@@ -3,10 +3,10 @@
 import SwiftUI
 import UIKit
 
-final class AccountViewController: UIHostingController<HQScaledRoot<AccountView>> {
+final class AccountViewController: UIHostingController<InkBotScaledRoot<AccountView>> {
     init(services: any AppServices) {
         let actions = AccountActions()
-        super.init(rootView: HQScaledRoot(AccountView(account: services.account, connection: services.connection, actions: actions)))
+        super.init(rootView: InkBotScaledRoot(AccountView(account: services.account, connection: services.connection, actions: actions)))
         actions.done = { [weak self] in self?.dismiss(animated: true) }
         actions.signOut = { [weak self, weak services] in
             self?.dismiss(animated: true) { services?.signOut() }
@@ -20,9 +20,9 @@ final class AccountViewController: UIHostingController<HQScaledRoot<AccountView>
         }
         if let sheet = sheetPresentationController {
             sheet.detents = [.medium(), .large()]
-            sheet.hqPreferLargeAtAccessibilitySizes()   // [a11y]
+            sheet.inkBotPreferLargeAtAccessibilitySizes()   // [a11y]
             sheet.prefersGrabberVisible = false
-            sheet.hqGlassPage()   // [glass-audit] a half-height sheet sits on Liquid Glass, its rows on solid cards
+            sheet.inkBotGlassPage()   // [glass-audit] a half-height sheet sits on Liquid Glass, its rows on solid cards
         }
     }
 
@@ -73,16 +73,16 @@ struct AccountView: View {
                     LabeledContent("Signed in as", value: Self.signedInAs(account))
                     LabeledContent("Status", value: Self.status(connection))
                 }
-                .hqSheetRows()
+                .inkBotSheetRows()
                 Section {
                     Button("Sign Out", role: .destructive) {
                         (confirmTitle, confirmMessage) = actions.signOutWords()
                         confirming = true
                     }
                 }
-                .hqSheetRows()
+                .inkBotSheetRows()
             }
-            .hqGroupedPage()   // [desktoplook] the page follows the skin
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .navigationTitle("Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { SheetCloseToolbar(word: "Done", id: "account.done", speaksWord: false) { actions.done() } }   // [mac] Mac polish #123

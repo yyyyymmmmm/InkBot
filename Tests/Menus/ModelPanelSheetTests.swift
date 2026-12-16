@@ -5,7 +5,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor @Suite struct ModelPanelSheetTests {
     private let widths: [CGFloat] = [320, 375, 402, 440]

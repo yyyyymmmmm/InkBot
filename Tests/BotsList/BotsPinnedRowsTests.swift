@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [pinned-rows] Owner 2026-11-08: Filter › Pinned Bots › Rows draws every pin as a row at the top of the list, in the pins' own order (the one a drag sets), instead of faces with names over the list.
 @Suite struct BotsPinnedRowsTests {

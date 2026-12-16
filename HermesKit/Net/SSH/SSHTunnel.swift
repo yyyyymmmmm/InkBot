@@ -255,11 +255,11 @@ nonisolated struct SSHTarget: Sendable, Hashable {
 nonisolated enum SSHKey {
     static let algorithm = "ssh-ed25519"
     /// The comment at the end of the `authorized_keys` line, so the owner can tell whose key it is and remove it.
-    static var comment: String { "hermes-hq-" + DeviceWord.name.lowercased() }
+    static var comment: String { "inkbot-" + DeviceWord.name.lowercased() }
 
     static func generate() -> Data { Curve25519.Signing.PrivateKey().rawRepresentation }
 
-    /// `ssh-ed25519 AAAA… hermes-hq-iphone`: the line for `~/.ssh/authorized_keys` on the computer running Hermes.
+    /// `ssh-ed25519 AAAA… inkbot-iphone`: the line for `~/.ssh/authorized_keys` on the computer running Hermes.
     /// nil for bytes that are not an Ed25519 private key.
     static func publicLine(privateKey: Data, comment: String = SSHKey.comment) -> String? {
         guard let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: privateKey) else { return nil }

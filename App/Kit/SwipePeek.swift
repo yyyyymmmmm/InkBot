@@ -35,9 +35,9 @@ import UIKit
         if DeviceWord.isMac { return false }
         guard !UserDefaults.standard.bool(forKey: key) else { return false }
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "HQDebugNoSwipePeek") { return false }
+        if UserDefaults.standard.bool(forKey: "InkBotDebugNoSwipePeek") { return false }
         #endif
-        return !HQMotion.reduced && !HQAccessibility.voiceOver
+        return !InkBotMotion.reduced && !InkBotAccessibility.voiceOver
     }
 
     /// Asks for the peek 0.7 s from now. `ready` is asked again then (and on each later look): the list is on screen,
@@ -95,20 +95,20 @@ import UIKit
         view.addSubview(marker)
         let content = cell.contentView
         let opaque = content.backgroundColor
-        content.backgroundColor = HQPalette.page
+        content.backgroundColor = InkBotPalette.page
         runs += 1
         let run = runs
         out = true
         playing = (reveal, marker, content, opaque, cell, cell.accessibilityIdentifier, run)
         #if DEBUG
-        // UI tests (`-HQDebugPeekHold <s>`): the row rests open that long, so a screenshot can catch it.
-        let debugHold = UserDefaults.standard.double(forKey: "HQDebugPeekHold")
+        // UI tests (`-InkBotDebugPeekHold <s>`): the row rests open that long, so a screenshot can catch it.
+        let debugHold = UserDefaults.standard.double(forKey: "InkBotDebugPeekHold")
         let hold = debugHold > 0 ? debugHold : 0.45
         DebugHooks.recordText("played", as: markerId == "sessions.peek" ? "peek.txt" : "\(markerId).txt")
         #else
         let hold = 0.45
         #endif
-        UIView.animate(withDuration: HQMotion.move, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {   // motion-ok: the peek never plays under Reduce Motion (`wanted`)
+        UIView.animate(withDuration: InkBotMotion.move, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {   // motion-ok: the peek never plays under Reduce Motion (`wanted`)
             // The content's own origin moves, not its transform: the list cell lays its content view out by frame, and a
             // frame set on a transformed view puts it straight back where it was (the peek then showed nothing).
             content.bounds.origin.x = 60
@@ -118,7 +118,7 @@ import UIKit
                 guard let self, let playing = self.playing, playing.run == run else { return }   // a touch already put it back
                 self.out = false
                 let content = playing.content                                   // the row's content now (a reload swaps it)
-                UIView.animate(withDuration: HQMotion.move, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {   // motion-ok: the way back of the same peek
+                UIView.animate(withDuration: InkBotMotion.move, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {   // motion-ok: the way back of the same peek
                     content.bounds.origin.x = 0
                     playing.reveal.frame.origin.x = playing.cell.bounds.width
                 } completion: { [weak self] _ in
@@ -142,7 +142,7 @@ import UIKit
         current.content.bounds.origin.x = 0
         current.content.backgroundColor = current.opaque
         current.opaque = content.backgroundColor
-        content.backgroundColor = HQPalette.page
+        content.backgroundColor = InkBotPalette.page
         content.bounds.origin.x = 60
         cell.insertSubview(current.reveal, aboveSubview: content)
         current.content = content

@@ -1,10 +1,10 @@
 // skin-list-cards: a grouped list's rows take the skin's card (owner 2026-11-02, Rosé Pine's More page: "This grey
-// against the purple looks awful"). `HQPalette.card` was in the skin's hue, but a list row left to iOS (no background
+// against the purple looks awful"). `InkBotPalette.card` was in the skin's hue, but a list row left to iOS (no background
 // colour of its own: the More page, Settings, every SwiftUI Form) drew iOS's raised card, #1C1C1E on Rosé Pine's
 // #191724. Rather than give each of the ~120 lists its own row background, a row's background is looked at as it is
 // updated for its state (`updateConfiguration(using:)`, exchanged on UICollectionViewListCell and UITableViewCell,
 // public API only): one that would draw iOS's grouped card is given
-// `HQPalette.card`, and `HQPalette.cellPressed` while pressed. Only with a skin that paints its own grouped page and
+// `InkBotPalette.card`, and `InkBotPalette.cellPressed` while pressed. Only with a skin that paints its own grouped page and
 // the Desktop Look off (which clears its rows itself, DesktopLists.swift); the standard look and the iOS System skin
 // keep iOS's own rows. A row with its own colour, picture or blur (a glass sheet's frosted card, a clear row) is left.
 
@@ -19,16 +19,16 @@ import UIKit
         guard !installed else { return }
         installed = true
         exchange(UICollectionViewListCell.self, #selector(UICollectionViewListCell.updateConfiguration(using:)),
-                 #selector(UICollectionViewListCell.hqSkinUpdateConfiguration(using:)))
+                 #selector(UICollectionViewListCell.inkBotSkinUpdateConfiguration(using:)))
         exchange(UITableViewCell.self, #selector(UITableViewCell.updateConfiguration(using:)),
-                 #selector(UITableViewCell.hqSkinTableUpdateConfiguration(using:)))
+                 #selector(UITableViewCell.inkBotSkinTableUpdateConfiguration(using:)))
         // A row's `configurationUpdateHandler` runs after `updateConfiguration(using:)` and may put iOS's card back
         // (the Mac's rows: `MacSelection.groupedRow`); the row's layout comes after both.
-        exchange(UICollectionViewListCell.self, #selector(UIView.layoutSubviews), #selector(UICollectionViewListCell.hqSkinLayoutSubviews))
+        exchange(UICollectionViewListCell.self, #selector(UIView.layoutSubviews), #selector(UICollectionViewListCell.inkBotSkinLayoutSubviews))
         exchange(UICollectionViewListCell.self, #selector(UICollectionReusableView.prepareForReuse),
-                 #selector(UICollectionViewListCell.hqSkinPrepareForReuse))
-        exchange(UITableViewCell.self, #selector(UIView.layoutSubviews), #selector(UITableViewCell.hqSkinTableLayoutSubviews))
-        exchange(UISegmentedControl.self, #selector(UIView.didMoveToWindow), #selector(UISegmentedControl.hqSkinDidMoveToWindow))
+                 #selector(UICollectionViewListCell.inkBotSkinPrepareForReuse))
+        exchange(UITableViewCell.self, #selector(UIView.layoutSubviews), #selector(UITableViewCell.inkBotSkinTableLayoutSubviews))
+        exchange(UISegmentedControl.self, #selector(UIView.didMoveToWindow), #selector(UISegmentedControl.inkBotSkinDidMoveToWindow))
     }
 
     /// Added on the class itself first, so a superclass's method is never swapped for every subclass.
@@ -52,11 +52,11 @@ import UIKit
     static func adjusted(_ config: UIBackgroundConfiguration?, cell: UIView, pressed: Bool) -> UIBackgroundConfiguration? {
         guard var config else { return nil }
         // Ours only on a row this took over (its own colour is kept under `ownKey`). A row that picks
-        // `HQPalette.cellPressed` itself (the Bots rows, group rows: their own `configurationUpdateHandler`) is not:
+        // `InkBotPalette.cellPressed` itself (the Bots rows, group rows: their own `configurationUpdateHandler`) is not:
         // taken for ours, the way back below gave it its own colour of nil, which a cell draws as the tint, so a held bot
         // lifted as a solid blue row before its menu's card (owner 2026-11-04, "weird glitch when you hold down on a bot").
         let taken = objc_getAssociatedObject(cell, ownKey) != nil
-        let ours = taken && (config.backgroundColor === HQPalette.card || config.backgroundColor === HQPalette.paneCard || config.backgroundColor === HQPalette.cellPressed
+        let ours = taken && (config.backgroundColor === InkBotPalette.card || config.backgroundColor === InkBotPalette.paneCard || config.backgroundColor === InkBotPalette.cellPressed
                              || config.backgroundColor === SoftCard.rowClear || config.backgroundColor === SoftCard.rowPressed)
         let traits = cell.traitCollection
         // [soft-cards] A row of a list that stands on soft cards (Theme › App Background › Soft Cards) draws no card of
@@ -80,7 +80,7 @@ import UIKit
                 objc_setAssociatedObject(cell, ownKey, NSNull(), .OBJC_ASSOCIATION_RETAIN)
             }
         }
-        let wanted = soft ? (pressed ? SoftCard.rowPressed : SoftCard.rowClear) : (pressed ? HQPalette.cellPressed : HQPalette.paneCard)
+        let wanted = soft ? (pressed ? SoftCard.rowPressed : SoftCard.rowClear) : (pressed ? InkBotPalette.cellPressed : InkBotPalette.paneCard)
         guard config.backgroundColor !== wanted else { return nil }
         config.backgroundColor = wanted
         return config
@@ -141,11 +141,11 @@ import UIKit
     }
 
     /// Whether `cell` draws no grouped card behind its content (SwiftUI `.listRowBackground(Color.clear)` or
-    /// `.hqDesktopBareRow()`). Excludes normal grouped cards, Soft Cards rows (`ownKey`), painted custom backgrounds
-    /// (glass sheets' `hqSheetRows`, tinted rows), and UIKit app cells that pair clear rows with section decorations
+    /// `.inkBotDesktopBareRow()`). Excludes normal grouped cards, Soft Cards rows (`ownKey`), painted custom backgrounds
+    /// (glass sheets' `inkBotSheetRows`, tinted rows), and UIKit app cells that pair clear rows with section decorations
     /// (`SoftCardListCell`, `Bundle == .main`).
     static func isBareRow(_ cell: UICollectionViewListCell) -> Bool {
-        if cell.hqBareRow { return true }
+        if cell.inkBotBareRow { return true }
         guard let background = cell.backgroundConfiguration else { return false }
         guard background.visualEffect == nil else { return false }
         guard objc_getAssociatedObject(cell, ownKey) == nil else { return false }
@@ -155,7 +155,7 @@ import UIKit
             if let fill = background.backgroundColor, fill.resolvedColor(with: cell.traitCollection).cgColor.alpha > 0.01 { return false }
             return !viewDraws(custom)
         }
-        guard !isMainBundleClass(type(of: cell)), !cell.hqDesktopCleared, !BackdropPlates.softRows(for: cell) else { return false }
+        guard !isMainBundleClass(type(of: cell)), !cell.inkBotDesktopCleared, !BackdropPlates.softRows(for: cell) else { return false }
         guard let fill = background.backgroundColor else { return false }
         return fill.resolvedColor(with: cell.traitCollection).cgColor.alpha <= 0.01
     }
@@ -229,8 +229,8 @@ import UIKit
         let desktop = Theme.isDesktop
         let bare: Bool
         if desktop {
-            bare = cell.hqBareRow
-        } else if cell.hqBareRow {
+            bare = cell.inkBotBareRow
+        } else if cell.inkBotBareRow {
             bare = true
         } else {
             let bg = cell.backgroundConfiguration
@@ -248,7 +248,7 @@ import UIKit
                cached.customID == customID, cached.customSize == customSize,
                cached.customBgID == customBgID, cached.customSublayers == customSublayers, cached.customSubviews == customSubviews,
                cached.fillID == fillID, cached.hasEffect == hasEffect,
-               cached.bareFlag == cell.hqBareRow, cached.desktop == desktop, cached.themeGen == gen {
+               cached.bareFlag == cell.inkBotBareRow, cached.desktop == desktop, cached.themeGen == gen {
                 bare = cached.result
             } else {
                 let computed = SkinListCards.isBareRow(cell)
@@ -256,7 +256,7 @@ import UIKit
                 if custom == nil || (customSize.width > 0.5 && customSize.height > 0.5) {
                     let entry = CacheEntry(customID: customID, customSize: customSize, customBgID: customBgID,
                                            customSublayers: customSublayers, customSubviews: customSubviews,
-                                           fillID: fillID, hasEffect: hasEffect, bareFlag: cell.hqBareRow, desktop: desktop,
+                                           fillID: fillID, hasEffect: hasEffect, bareFlag: cell.inkBotBareRow, desktop: desktop,
                                            themeGen: gen, result: computed)
                     objc_setAssociatedObject(cell, cacheKey, entry, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
                 }
@@ -269,8 +269,8 @@ import UIKit
                 cell.clipsToBounds = false
             }
             // If bareness came from an unpainted SwiftUI `customView`, re-verify after the current run-loop turn in
-            // case SwiftUI commits its background layer (e.g. `.hqSheetRows()`) right after layoutSubviews.
-            if !desktop, !forceRecheck, !cell.hqBareRow, cell.backgroundConfiguration?.customView != nil {
+            // case SwiftUI commits its background layer (e.g. `.inkBotSheetRows()`) right after layoutSubviews.
+            if !desktop, !forceRecheck, !cell.inkBotBareRow, cell.backgroundConfiguration?.customView != nil {
                 verifyLater(cell)
             }
         } else if isUnclipped(cell) {
@@ -280,7 +280,7 @@ import UIKit
     }
 
     static func resetOnReuse(_ cell: UICollectionViewListCell) {
-        cell.hqBareRow = false
+        cell.inkBotBareRow = false
         objc_setAssociatedObject(cell, verifyPendingKey, nil, .OBJC_ASSOCIATION_RETAIN)
         objc_setAssociatedObject(cell, cacheKey, nil, .OBJC_ASSOCIATION_RETAIN)
         if isUnclipped(cell) {
@@ -307,49 +307,49 @@ import UIKit
 }
 
 extension UISegmentedControl {
-    @objc dynamic func hqSkinDidMoveToWindow() {
-        hqSkinDidMoveToWindow()
-        if window != nil { HQSegmentStyle.skin(self) }
+    @objc dynamic func inkBotSkinDidMoveToWindow() {
+        inkBotSkinDidMoveToWindow()
+        if window != nil { InkBotSegmentStyle.skin(self) }
     }
 }
 
 private extension UICellConfigurationState {
-    var hqPressed: Bool { isHighlighted || isSelected }
+    var inkBotPressed: Bool { isHighlighted || isSelected }
 }
 
 extension UICollectionViewListCell {
-    @objc dynamic func hqSkinUpdateConfiguration(using state: UICellConfigurationState) {
-        hqSkinUpdateConfiguration(using: state)
-        if let bg = backgroundConfiguration, let fixed = SkinListCards.adjusted(bg, cell: self, pressed: state.hqPressed) {
+    @objc dynamic func inkBotSkinUpdateConfiguration(using state: UICellConfigurationState) {
+        inkBotSkinUpdateConfiguration(using: state)
+        if let bg = backgroundConfiguration, let fixed = SkinListCards.adjusted(bg, cell: self, pressed: state.inkBotPressed) {
             backgroundConfiguration = fixed
         }
         BareRowCorners.apply(self)
     }
 
-    @objc dynamic func hqSkinLayoutSubviews() {
-        hqSkinLayoutSubviews()
-        if let bg = backgroundConfiguration, let fixed = SkinListCards.adjusted(bg, cell: self, pressed: configurationState.hqPressed) {
+    @objc dynamic func inkBotSkinLayoutSubviews() {
+        inkBotSkinLayoutSubviews()
+        if let bg = backgroundConfiguration, let fixed = SkinListCards.adjusted(bg, cell: self, pressed: configurationState.inkBotPressed) {
             backgroundConfiguration = fixed
         }
         BareRowCorners.apply(self)
     }
 
-    @objc dynamic func hqSkinPrepareForReuse() {
+    @objc dynamic func inkBotSkinPrepareForReuse() {
         BareRowCorners.resetOnReuse(self)
-        hqSkinPrepareForReuse()
+        inkBotSkinPrepareForReuse()
     }
 }
 
 extension UITableViewCell {
-    @objc dynamic func hqSkinTableUpdateConfiguration(using state: UICellConfigurationState) {
-        hqSkinTableUpdateConfiguration(using: state)
+    @objc dynamic func inkBotSkinTableUpdateConfiguration(using state: UICellConfigurationState) {
+        inkBotSkinTableUpdateConfiguration(using: state)
         guard !(self is ChatBaseCell), let bg = backgroundConfiguration else { return }
-        if let fixed = SkinListCards.adjusted(bg, cell: self, pressed: state.hqPressed) { backgroundConfiguration = fixed }
+        if let fixed = SkinListCards.adjusted(bg, cell: self, pressed: state.inkBotPressed) { backgroundConfiguration = fixed }
     }
 
-    @objc dynamic func hqSkinTableLayoutSubviews() {
-        hqSkinTableLayoutSubviews()
+    @objc dynamic func inkBotSkinTableLayoutSubviews() {
+        inkBotSkinTableLayoutSubviews()
         guard !(self is ChatBaseCell), let bg = backgroundConfiguration else { return }
-        if let fixed = SkinListCards.adjusted(bg, cell: self, pressed: configurationState.hqPressed) { backgroundConfiguration = fixed }
+        if let fixed = SkinListCards.adjusted(bg, cell: self, pressed: configurationState.inkBotPressed) { backgroundConfiguration = fixed }
     }
 }

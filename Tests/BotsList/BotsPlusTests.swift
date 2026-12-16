@@ -3,7 +3,7 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor
 @Suite(.serialized)
@@ -59,7 +59,7 @@ struct BotsPlusTests {
     }
 
     private func look(_ on: Bool) -> ThemeSet {
-        ThemeResolver.resolve(ThemeState(skinID: "midnight", desktopLook: on, highContrast: false, uiScalePercent: 100))
+        ThemeResolver.resolve(ThemeState(skinID: "github", desktopLook: on, highContrast: false, uiScalePercent: 100))
     }
 
     private func barItems(_ list: BotsViewController) throws -> (plus: UIBarButtonItem, search: UIBarButtonItem, all: [UIBarButtonItem]) {
@@ -98,7 +98,7 @@ struct BotsPlusTests {
             let small = UIImage.SymbolConfiguration(pointSize: DesktopBars.glyphSize, weight: .regular)
             #expect(draws(plus.image, "plus", small), "\(String(describing: plus.image))")
             #expect(draws(search.image, "magnifyingglass", small), "\(String(describing: search.image))")
-            #expect(plus.tintColor === HQPalette.label2 && search.tintColor === HQPalette.label2, "the same grey")
+            #expect(plus.tintColor === InkBotPalette.label2 && search.tintColor === InkBotPalette.label2, "the same grey")
             #expect(plus.hidesSharedBackground && search.hidesSharedBackground, "no glass")
         }
         ThemeTable.$testSet.withValue(look(false)) {

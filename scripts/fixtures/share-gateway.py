@@ -39,7 +39,7 @@ Controls (no auth, never under /api/):
                                          lists below are refused, and nothing else is ever run.
   GET  /__fixture/state                 adds shareLedger, prompts (with `session`), uploads, deletes, held,
                                         serverRequestReplies, redirected, staged (the files on this gateway's disk under
-                                        uploads/.dispatch-attachments right now, as "<folder>/<name>")
+                                        uploads/.inkbot-attachments right now, as "<folder>/<name>")
   GET  /__fixture/page                  a page with one sentence in a text field (the opt-in Safari text test)
 
   python3 scripts/fixtures/share-gateway.py --port 9910 --credentials build/fixtures/share.json \
@@ -488,8 +488,8 @@ def reset_all():
 
 
 def staged_on_disk():
-    """What is on this gateway's disk under uploads/.dispatch-attachments right now: "<folder>/<name>", sorted."""
-    root = att.FILES / 'uploads' / '.dispatch-attachments'
+    """What is on this gateway's disk under uploads/.inkbot-attachments right now: "<folder>/<name>", sorted."""
+    root = att.FILES / 'uploads' / '.inkbot-attachments'
     if not root.is_dir():
         return []
     return sorted(str(item.relative_to(root)) for item in root.rglob('*') if item.is_file())

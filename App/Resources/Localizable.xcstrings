@@ -1,6 +1,56 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Install all (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一键装全（%lld）"
+          }
+        }
+      }
+    },
+    "All features ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "功能全了"
+          }
+        }
+      }
+    },
+    "%lld more to install": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还差 %lld 项，功能就全了"
+          }
+        }
+      }
+    },
+    "Features": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "功能"
+          }
+        }
+      }
+    },
+    "No skills yet. Check for updates first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有技能，先检查更新。"
+          }
+        }
+      }
+    },
     "Feather Blue": {
       "localizations": {
         "zh-Hans": {
@@ -9953,7 +10003,7 @@
         }
       }
     },
-    "%@ **Open in Hermes HQ**.": {
+    "%@ **Open in InkBot**.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -10089,7 +10139,7 @@
         }
       }
     },
-    "%@: Hermes HQ can reach Hermes only while it is.": {
+    "%@: InkBot can reach Hermes only while it is.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -10545,7 +10595,7 @@
         }
       }
     },
-    "Add a task to your Tasks list without opening Hermes HQ. Pick a bot to have it help, or leave Bot empty for a task of your own.": {
+    "Add a task to your Tasks list without opening InkBot. Pick a bot to have it help, or leave Bot empty for a task of your own.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -13331,7 +13381,7 @@
         }
       }
     },
-    "Get your open tasks from Hermes HQ, optionally filtered by view or search text.": {
+    "Get your open tasks from InkBot, optionally filtered by view or search text.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -13447,7 +13497,7 @@
         }
       }
     },
-    "Hermes HQ checks automatically when you return to the app.": {
+    "InkBot checks automatically when you return to the app.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -13463,7 +13513,7 @@
         }
       }
     },
-    "Hermes HQ connects to the Hermes you already use. Pick where yours runs.": {
+    "InkBot connects to the Hermes you already use. Pick where yours runs.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -13479,7 +13529,7 @@
         }
       }
     },
-    "Hermes HQ connects your %@ to it.": {
+    "InkBot connects your %@ to it.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -13495,7 +13545,7 @@
         }
       }
     },
-    "Hermes HQ couldn’t confirm the share arrived. Check the chat before sending again.": {
+    "InkBot couldn’t confirm the share arrived. Check the chat before sending again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -13511,7 +13561,7 @@
         }
       }
     },
-    "Hermes HQ couldn’t read your sign-in. Open Hermes HQ, then share again.": {
+    "InkBot couldn’t read your sign-in. Open InkBot, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -13527,7 +13577,7 @@
         }
       }
     },
-    "Hermes HQ couldn’t read “%@”.": {
+    "InkBot couldn’t read “%@”.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -13543,7 +13593,7 @@
         }
       }
     },
-    "Hermes HQ keeps your session in %@ Keychain to reconnect. Your password is never stored.": {
+    "InkBot keeps your session in %@ Keychain to reconnect. Your password is never stored.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -13559,7 +13609,7 @@
         }
       }
     },
-    "Hermes HQ never stores your password.": {
+    "InkBot never stores your password.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -13575,7 +13625,7 @@
         }
       }
     },
-    "Hermes HQ switched gateways. Open Hermes HQ so your bots appear here, then share again.": {
+    "InkBot switched gateways. Open InkBot so your bots appear here, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -13651,7 +13701,7 @@
         }
       }
     },
-    "Hermes is the AI agent that Hermes HQ talks to. There are two ways to get one.": {
+    "Hermes is the AI agent that InkBot talks to. There are two ways to get one.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -14147,7 +14197,7 @@
         }
       }
     },
-    "Its page loaded but never showed itself. It may need a newer version of Hermes HQ, or of the plugin.": {
+    "Its page loaded but never showed itself. It may need a newer version of InkBot, or of the plugin.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -14653,7 +14703,7 @@
         }
       }
     },
-    "Mark an open task done in Hermes HQ by its title or ID.": {
+    "Mark an open task done in InkBot by its title or ID.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -15629,7 +15679,7 @@
         }
       }
     },
-    "Nous handles the sign-in in a secure sheet; Hermes HQ never sees your Nous password. Your session stays in %@ Keychain to reconnect.": {
+    "Nous handles the sign-in in a secure sheet; InkBot never sees your Nous password. Your session stays in %@ Keychain to reconnect.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -15925,7 +15975,7 @@
         }
       }
     },
-    "Open Hermes HQ": {
+    "Open InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -15941,7 +15991,7 @@
         }
       }
     },
-    "Open Hermes HQ and sign in to your gateway, then share again.": {
+    "Open InkBot and sign in to your gateway, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -15957,7 +16007,7 @@
         }
       }
     },
-    "Open Hermes HQ once so your bots appear here, then share again.": {
+    "Open InkBot once so your bots appear here, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -15973,7 +16023,7 @@
         }
       }
     },
-    "Open Hermes HQ once so your bots appear here.": {
+    "Open InkBot once so your bots appear here.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -15989,7 +16039,7 @@
         }
       }
     },
-    "Open Hermes HQ once to finish updating, then share again.": {
+    "Open InkBot once to finish updating, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -16005,7 +16055,7 @@
         }
       }
     },
-    "Open Hermes HQ to see your list": {
+    "Open InkBot to see your list": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -16131,7 +16181,7 @@
         }
       }
     },
-    "Open this bot in Hermes HQ first": {
+    "Open this bot in InkBot first": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -16147,7 +16197,7 @@
         }
       }
     },
-    "Open this bot in Hermes HQ once, then share to it.": {
+    "Open this bot in InkBot once, then share to it.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -16233,7 +16283,7 @@
         }
       }
     },
-    "Opens the chat and starts a voice memo. You review or send it in Hermes HQ.": {
+    "Opens the chat and starts a voice memo. You review or send it in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -17139,7 +17189,7 @@
         }
       }
     },
-    "Run one of your jobs now, without opening Hermes HQ. Its schedule doesn’t change. Turn on Wait for Result to get what the run wrote for the next action.": {
+    "Run one of your jobs now, without opening InkBot. Its schedule doesn’t change. Turn on Wait for Result to get what the run wrote for the next action.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -17485,7 +17535,7 @@
         }
       }
     },
-    "Send a message, and any files, to your selected bot’s chat without opening Hermes HQ. Turn on Wait for Reply to get the bot’s answer for the next action.": {
+    "Send a message, and any files, to your selected bot’s chat without opening InkBot. Turn on Wait for Reply to get the bot’s answer for the next action.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -17731,7 +17781,7 @@
         }
       }
     },
-    "Show Kanban in Hermes HQ": {
+    "Show Kanban in InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -17757,7 +17807,7 @@
         }
       }
     },
-    "Show in Hermes HQ": {
+    "Show in InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -18963,7 +19013,7 @@
         }
       }
     },
-    "Turn it on in Hermes HQ's Settings": {
+    "Turn it on in InkBot's Settings": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -19699,7 +19749,7 @@
         }
       }
     },
-    "Your Tasks from Hermes HQ: what's due, and what your bots have ready for you.": {
+    "Your Tasks from InkBot: what's due, and what your bots have ready for you.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -19735,7 +19785,7 @@
         }
       }
     },
-    "Your gateway couldn’t find this bot’s chat. Open it in Hermes HQ, then share again.": {
+    "Your gateway couldn’t find this bot’s chat. Open it in InkBot, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -19761,7 +19811,7 @@
         }
       }
     },
-    "Your gateway ended this %@’s session. Open Hermes HQ to sign in again.": {
+    "Your gateway ended this %@’s session. Open InkBot to sign in again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -24127,7 +24177,7 @@
         }
       }
     },
-    "The address is where Hermes HQ finds your OpenClaw gateway. You stay signed in through the %@ Keychain.": {
+    "The address is where InkBot finds your OpenClaw gateway. You stay signed in through the %@ Keychain.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -24143,7 +24193,7 @@
         }
       }
     },
-    "The address is where Hermes HQ finds %@. You stay signed in through the %@ Keychain.": {
+    "The address is where InkBot finds %@. You stay signed in through the %@ Keychain.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -27139,12 +27189,12 @@
         }
       }
     },
-    "Off, these chats still show in Sessions without alerting. Approve or deny them in their own app. Needs the latest Hermes HQ add-on on your gateway.": {
+    "Off, these chats still show in Sessions without alerting. Approve or deny them in their own app. Needs the latest InkBot add-on on your gateway.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭后，这些聊天仍会出现在「会话」中，但不会提醒。请在对应应用中批准或拒绝请求。需要网关安装最新版 Hermes HQ 扩展。"
+            "value": "关闭后，这些聊天仍会出现在「会话」中，但不会提醒。请在对应应用中批准或拒绝请求。需要网关安装最新版 InkBot 扩展。"
           }
         }
       }
@@ -28149,7 +28199,7 @@
         }
       }
     },
-    "Kept in Hermes’s settings on %@. Hermes HQ shows them hidden.": {
+    "Kept in Hermes’s settings on %@. InkBot shows them hidden.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -28835,7 +28885,7 @@
         }
       }
     },
-    "What you turn on here goes to your Hermes gateway, and from there to the AI model provider it uses, only when a bot asks; the makers of Hermes HQ never receive it, and you can turn it off anytime.": {
+    "What you turn on here goes to your Hermes gateway, and from there to the AI model provider it uses, only when a bot asks; the makers of InkBot never receive it, and you can turn it off anytime.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -34181,7 +34231,7 @@
         }
       }
     },
-    "%@ **Open in HQ**.": {
+    "%@ **Open in InkBot**.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -34207,7 +34257,7 @@
         }
       }
     },
-    "%@: HQ can reach Hermes only while it is.": {
+    "%@: InkBot can reach Hermes only while it is.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -34453,7 +34503,7 @@
         }
       }
     },
-    "HQ connects to the Hermes you already use. Pick where yours runs.": {
+    "InkBot connects to the Hermes you already use. Pick where yours runs.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -34469,7 +34519,7 @@
         }
       }
     },
-    "HQ connects your %@ to it.": {
+    "InkBot connects your %@ to it.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -34485,7 +34535,7 @@
         }
       }
     },
-    "HQ keeps your session in %@ Keychain to reconnect. Your password is never stored.": {
+    "InkBot keeps your session in %@ Keychain to reconnect. Your password is never stored.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -34501,7 +34551,7 @@
         }
       }
     },
-    "HQ never stores your password.": {
+    "InkBot never stores your password.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -34527,7 +34577,7 @@
         }
       }
     },
-    "Hermes is the AI agent that HQ talks to. There are two ways to get one.": {
+    "Hermes is the AI agent that InkBot talks to. There are two ways to get one.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -34583,7 +34633,7 @@
         }
       }
     },
-    "Its page loaded but never showed itself. It may need a newer version of HQ, or of the plugin.": {
+    "Its page loaded but never showed itself. It may need a newer version of InkBot, or of the plugin.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -34629,7 +34679,7 @@
         }
       }
     },
-    "Kept in Hermes’s settings on %@. HQ shows them hidden.": {
+    "Kept in Hermes’s settings on %@. InkBot shows them hidden.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -34745,7 +34795,7 @@
         }
       }
     },
-    "Nous handles the sign-in in a secure sheet; HQ never sees your Nous password. Your session stays in %@ Keychain to reconnect.": {
+    "Nous handles the sign-in in a secure sheet; InkBot never sees your Nous password. Your session stays in %@ Keychain to reconnect.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -34961,7 +35011,7 @@
         }
       }
     },
-    "Show Kanban in HQ": {
+    "Show Kanban in InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -35007,7 +35057,7 @@
         }
       }
     },
-    "Syncing model lists and favorites with %@ (and to your other HQ devices).": {
+    "Syncing model lists and favorites with %@ (and to your other InkBot devices).": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -35033,7 +35083,7 @@
         }
       }
     },
-    "The address is where HQ finds %@. You stay signed in through the %@ Keychain.": {
+    "The address is where InkBot finds %@. You stay signed in through the %@ Keychain.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -35049,7 +35099,7 @@
         }
       }
     },
-    "The address is where HQ finds your OpenClaw gateway. You stay signed in through the %@ Keychain.": {
+    "The address is where InkBot finds your OpenClaw gateway. You stay signed in through the %@ Keychain.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -35095,7 +35145,7 @@
         }
       }
     },
-    "To send files, links and text to a bot from other apps' Share menus, switch on HQ in System Settings › General › Login Items & Extensions › Sharing.": {
+    "To send files, links and text to a bot from other apps' Share menus, switch on InkBot in System Settings › General › Login Items & Extensions › Sharing.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -36299,7 +36349,7 @@
         }
       }
     },
-    "Apply the gateway’s built-in theme and appearance in HQ.": {
+    "Apply the gateway’s built-in theme and appearance in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -36755,12 +36805,12 @@
         }
       }
     },
-    "Check that this request is for HQ on your %@, then approve it in OpenClaw chat or Terminal.": {
+    "Check that this request is for InkBot on your %@, then approve it in OpenClaw chat or Terminal.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请确认此请求来自你%@上的 HQ，然后在 OpenClaw 聊天或终端中批准。"
+            "value": "请确认此请求来自你%@上的 InkBot，然后在 OpenClaw 聊天或终端中批准。"
           }
         }
       }
@@ -36925,7 +36975,7 @@
         }
       }
     },
-    "Choose your number, a Voice API connection and an assistant, then save. If you need a connection or assistant, HQ can create them here. Linking the number can change incoming call routing.": {
+    "Choose your number, a Voice API connection and an assistant, then save. If you need a connection or assistant, InkBot can create them here. Linking the number can change incoming call routing.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -38511,7 +38561,7 @@
         }
       }
     },
-    "HQ checks for approval every few seconds while this screen is open and when you return.": {
+    "InkBot checks for approval every few seconds while this screen is open and when you return.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -38527,7 +38577,7 @@
         }
       }
     },
-    "HQ couldn’t confirm the share arrived. Check the chat before sending again.": {
+    "InkBot couldn’t confirm the share arrived. Check the chat before sending again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -38543,7 +38593,7 @@
         }
       }
     },
-    "HQ couldn’t read your sign-in. Open HQ, then share again.": {
+    "InkBot couldn’t read your sign-in. Open InkBot, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -38559,7 +38609,7 @@
         }
       }
     },
-    "HQ couldn’t read “%@”.": {
+    "InkBot couldn’t read “%@”.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -38575,7 +38625,7 @@
         }
       }
     },
-    "HQ keeps your device key and sign-in details in the %@ Keychain.": {
+    "InkBot keeps your device key and sign-in details in the %@ Keychain.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -38591,7 +38641,7 @@
         }
       }
     },
-    "HQ reads call status, events, and transcripts directly from samplehost with your API key, so no webhook server is needed.": {
+    "InkBot reads call status, events, and transcripts directly from samplehost with your API key, so no webhook server is needed.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -38607,7 +38657,7 @@
         }
       }
     },
-    "HQ switched gateways. Open HQ so your bots appear here, then share again.": {
+    "InkBot switched gateways. Open InkBot so your bots appear here, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -38753,7 +38803,7 @@
         }
       }
     },
-    "If sharing is on, HQ sends the outcome, answers and transcript to the original chat. If that chat is closed, the result waits until you open it. Manage this in Phone Calls settings.": {
+    "If sharing is on, InkBot sends the outcome, answers and transcript to the original chat. If that chat is closed, the result waits until you open it. Manage this in Phone Calls settings.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -38809,12 +38859,12 @@
         }
       }
     },
-    "In Terminal, find HQ in the pending devices. Run openclaw devices approve followed by its request ID.": {
+    "In Terminal, find InkBot in the pending devices. Run openclaw devices approve followed by its request ID.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在终端的待批准设备中找到 HQ，运行 openclaw devices approve，后面加上它的请求 ID。"
+            "value": "在终端的待批准设备中找到 InkBot，运行 openclaw devices approve，后面加上它的请求 ID。"
           }
         }
       }
@@ -39089,7 +39139,7 @@
         }
       }
     },
-    "Keep HQ open to see questions and send instructions. The transcript arrives in batches and can lag. Closing the call screen leaves the call running. Tap the call notice in chat to return.": {
+    "Keep InkBot open to see questions and send instructions. The transcript arrives in batches and can lag. Closing the call screen leaves the call running. Tap the call notice in chat to return.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -40335,7 +40385,7 @@
         }
       }
     },
-    "Open HQ": {
+    "Open InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -40351,7 +40401,7 @@
         }
       }
     },
-    "Open HQ and sign in to your gateway, then share again.": {
+    "Open InkBot and sign in to your gateway, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -40367,7 +40417,7 @@
         }
       }
     },
-    "Open HQ once so your bots appear here, then share again.": {
+    "Open InkBot once so your bots appear here, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -40383,7 +40433,7 @@
         }
       }
     },
-    "Open HQ once so your bots appear here.": {
+    "Open InkBot once so your bots appear here.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -40399,7 +40449,7 @@
         }
       }
     },
-    "Open HQ once to finish updating, then share again.": {
+    "Open InkBot once to finish updating, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -40415,7 +40465,7 @@
         }
       }
     },
-    "Open HQ to see your list": {
+    "Open InkBot to see your list": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -40511,7 +40561,7 @@
         }
       }
     },
-    "Open in HQ Browser": {
+    "Open in InkBot Browser": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -40577,7 +40627,7 @@
         }
       }
     },
-    "Open the chat manually in HQ.": {
+    "Open the chat manually in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -40603,7 +40653,7 @@
         }
       }
     },
-    "Open this bot in HQ first": {
+    "Open this bot in InkBot first": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -40619,7 +40669,7 @@
         }
       }
     },
-    "Open this bot in HQ once, then share to it.": {
+    "Open this bot in InkBot once, then share to it.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -40815,7 +40865,7 @@
         }
       }
     },
-    "Pair this %@ with your gateway to use your OpenClaw agents in HQ.": {
+    "Pair this %@ with your gateway to use your OpenClaw agents in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -41151,7 +41201,7 @@
         }
       }
     },
-    "Recent changes, including deletions, may be lost when you close HQ. Check available storage and try again.": {
+    "Recent changes, including deletions, may be lost when you close InkBot. Check available storage and try again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -43007,7 +43057,7 @@
         }
       }
     },
-    "This Hermes is reached over SSH, which only HQ itself can open. Open HQ and send it from there.": {
+    "This Hermes is reached over SSH, which only InkBot itself can open. Open InkBot and send it from there.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -43673,7 +43723,7 @@
         }
       }
     },
-    "Use the current HQ theme and appearance in the OpenClaw Control UI.": {
+    "Use the current InkBot theme and appearance in the OpenClaw Control UI.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -43909,7 +43959,7 @@
         }
       }
     },
-    "You sign in on your own sign-in page, in a secure sheet; HQ never sees that password. Your session stays in %@ Keychain to reconnect.": {
+    "You sign in on your own sign-in page, in a secure sheet; InkBot never sees that password. Your session stays in %@ Keychain to reconnect.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -43965,7 +44015,7 @@
         }
       }
     },
-    "Your gateway couldn’t find this bot’s chat. Open it in HQ, then share again.": {
+    "Your gateway couldn’t find this bot’s chat. Open it in InkBot, then share again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -43981,7 +44031,7 @@
         }
       }
     },
-    "Your gateway ended this %@’s session. Open HQ to sign in again.": {
+    "Your gateway ended this %@’s session. Open InkBot to sign in again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -44307,7 +44357,7 @@
         }
       }
     },
-    "Turn it on in HQ's Settings": {
+    "Turn it on in InkBot's Settings": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -44733,7 +44783,7 @@
         }
       }
     },
-    "What you turn on here goes to your Hermes gateway, and from there to the AI model provider it uses, only when a bot asks; the makers of HQ never receive it, and you can turn it off anytime.": {
+    "What you turn on here goes to your Hermes gateway, and from there to the AI model provider it uses, only when a bot asks; the makers of InkBot never receive it, and you can turn it off anytime.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -44749,12 +44799,12 @@
         }
       }
     },
-    "Device Access needs the HQ add-on (version 0.9.21 or later) on your server, and it isn’t installed there. Until it is, bots can’t ask %@ for anything.": {
+    "Device Access needs the InkBot add-on (version 0.9.21 or later) on your server, and it isn’t installed there. Until it is, bots can’t ask %@ for anything.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设备访问需要你服务器上的 HQ 插件（0.9.21 或更高版本），但那里尚未安装。安装之前，智能体无法向%@请求任何内容。"
+            "value": "设备访问需要你服务器上的 InkBot 插件（0.9.21 或更高版本），但那里尚未安装。安装之前，智能体无法向%@请求任何内容。"
           }
         }
       }
@@ -46139,7 +46189,7 @@
         }
       }
     },
-    "“%@” ran. Its result is in the job’s Run History in HQ.": {
+    "“%@” ran. Its result is in the job’s Run History in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -46465,7 +46515,7 @@
         }
       }
     },
-    "Applied %@ in HQ.": {
+    "Applied %@ in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -46691,7 +46741,7 @@
         }
       }
     },
-    "Choose from %@. Set Light or Dark in Appearance for themes that support both. HQ remembers a separate theme for each service.": {
+    "Choose from %@. Set Light or Dark in Appearance for themes that support both. InkBot remembers a separate theme for each service.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -47137,7 +47187,7 @@
         }
       }
     },
-    "HQ Themes for Desktop": {
+    "InkBot Themes for Desktop": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -47203,7 +47253,7 @@
         }
       }
     },
-    "Hermes desktop and HQ themes": {
+    "Hermes desktop and InkBot themes": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -48219,7 +48269,7 @@
         }
       }
     },
-    "This theme is available only in the Control UI. HQ kept its current theme.": {
+    "This theme is available only in the Control UI. InkBot kept its current theme.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -49515,7 +49565,7 @@
         }
       }
     },
-    "The Dock shows your icon while HQ is open; Finder and Launchpad keep the default icon.": {
+    "The Dock shows your icon while InkBot is open; Finder and Launchpad keep the default icon.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -50541,7 +50591,7 @@
         }
       }
     },
-    "HQ can’t reach your gateway right now. It tries again when the connection is back.": {
+    "InkBot can’t reach your gateway right now. It tries again when the connection is back.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -50557,7 +50607,7 @@
         }
       }
     },
-    "HQ can’t reach your gateway right now. Try again when it’s back.": {
+    "InkBot can’t reach your gateway right now. Try again when it’s back.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -51303,7 +51353,7 @@
         }
       }
     },
-    "Saved on %@ as %@. HQ never keeps it.": {
+    "Saved on %@ as %@. InkBot never keeps it.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -51759,12 +51809,12 @@
         }
       }
     },
-    "Update the Hermes HQ Push plugin on your Hermes computer to connect Stripe Link here.": {
+    "Update the InkBot Push plugin on your Hermes computer to connect Stripe Link here.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请更新 Hermes 电脑上的 Hermes HQ Push 插件，即可在此连接 Stripe Link。"
+            "value": "请更新 Hermes 电脑上的 InkBot Push 插件，即可在此连接 Stripe Link。"
           }
         }
       }
@@ -53329,7 +53379,7 @@
         }
       }
     },
-    "Opens HQ’s Terminal and runs the sign-in flow automatically. When you finish and close Terminal, the new account appears here right away.": {
+    "Opens InkBot’s Terminal and runs the sign-in flow automatically. When you finish and close Terminal, the new account appears here right away.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -53605,7 +53655,7 @@
         }
       }
     },
-    "Saved directly in %@’s rotation on %@, never stored in HQ.": {
+    "Saved directly in %@’s rotation on %@, never stored in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -53621,7 +53671,7 @@
         }
       }
     },
-    "Saved on %@, never in HQ.": {
+    "Saved on %@, never in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -53637,7 +53687,7 @@
         }
       }
     },
-    "Saved on %@, never in HQ. Leave it empty if the service needs none.": {
+    "Saved on %@, never in InkBot. Leave it empty if the service needs none.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -53733,7 +53783,7 @@
         }
       }
     },
-    "Shown in HQ on all your devices. Hermes itself keeps calling it %@.": {
+    "Shown in InkBot on all your devices. Hermes itself keeps calling it %@.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -54019,7 +54069,7 @@
         }
       }
     },
-    "The model’s ID stays %@. Only HQ shows the new name.": {
+    "The model’s ID stays %@. Only InkBot shows the new name.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -54145,7 +54195,7 @@
         }
       }
     },
-    "Type the model’s ID as %@ spells it. HQ offers it in the model menus.": {
+    "Type the model’s ID as %@ spells it. InkBot offers it in the model menus.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -54361,7 +54411,7 @@
         }
       }
     },
-    "Your bots stop filling logins from 1Password. To cancel the key itself, remove the “Hermes HQ” service account at 1Password.com › Developer.": {
+    "Your bots stop filling logins from 1Password. To cancel the key itself, remove the “InkBot” service account at 1Password.com › Developer.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -54557,7 +54607,7 @@
         }
       }
     },
-    "%@ leaves this list and HQ switches to %@.": {
+    "%@ leaves this list and InkBot switches to %@.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -54843,7 +54893,7 @@
         }
       }
     },
-    "HQ couldn’t switch to %@. Nothing changed. Try again.": {
+    "InkBot couldn’t switch to %@. Nothing changed. Try again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -56239,7 +56289,7 @@
         }
       }
     },
-    "When on, HQ reopens your most recent chat when it starts. Turn it off to always start on the Bots list.": {
+    "When on, InkBot reopens your most recent chat when it starts. Turn it off to always start on the Bots list.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -57985,7 +58035,7 @@
         }
       }
     },
-    "Allow notifications for HQ in %@ to be reminded when an allowance resets.": {
+    "Allow notifications for InkBot in %@ to be reminded when an allowance resets.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -67781,7 +67831,7 @@
         }
       }
     },
-    "Allowlist and approval policy for exec host=gateway/node. HQ edits these on its Approvals page.": {
+    "Allowlist and approval policy for exec host=gateway/node. InkBot edits these on its Approvals page.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -68507,7 +68557,7 @@
         }
       }
     },
-    "Attaching to a session someone else has open detaches their view. HQ asks first.": {
+    "Attaching to a session someone else has open detaches their view. InkBot asks first.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -75053,7 +75103,7 @@
         }
       }
     },
-    "HQ couldn’t update every bot (%@). If Capabilities › Connectors still lists “composio” on a bot, remove it there.": {
+    "InkBot couldn’t update every bot (%@). If Capabilities › Connectors still lists “composio” on a bot, remove it there.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -75069,7 +75119,7 @@
         }
       }
     },
-    "HQ tries them again the next time it opens. Each one says why below.": {
+    "InkBot tries them again the next time it opens. Each one says why below.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -76725,7 +76775,7 @@
         }
       }
     },
-    "Leaving Desktop or putting HQ in the background disconnects the session.": {
+    "Leaving Desktop or putting InkBot in the background disconnects the session.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -86771,7 +86821,7 @@
         }
       }
     },
-    "Show in HQ": {
+    "Show in InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -89417,7 +89467,7 @@
         }
       }
     },
-    "This part of the report isn’t available in HQ.": {
+    "This part of the report isn’t available in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -89559,6 +89609,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "此会话的工作区不是 git 仓库。"
+          }
+        }
+      }
+    },
+    "This setting isn’t available on this gateway.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此网关没有这项设置。"
           }
         }
       }
@@ -90013,7 +90073,7 @@
         }
       }
     },
-    "Turn on desktop access to open this Mac's screen from HQ.": {
+    "Turn on desktop access to open this Mac's screen from InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -91349,7 +91409,7 @@
         }
       }
     },
-    "What HQ found on this gateway. Activate a ready model, or sign in to finish one.": {
+    "What InkBot found on this gateway. Activate a ready model, or sign in to finish one.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -92045,7 +92105,7 @@
         }
       }
     },
-    "You sign in to %@ in a secure %@. Composio keeps the sign-in; HQ never sees your password.": {
+    "You sign in to %@ in a secure %@. Composio keeps the sign-in; InkBot never sees your password.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -93331,7 +93391,7 @@
         }
       }
     },
-    "%@ browses through Camofox, so HQ leaves it alone.": {
+    "%@ browses through Camofox, so InkBot leaves it alone.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -93547,7 +93607,7 @@
         }
       }
     },
-    "%@ is connected to a Chrome you started yourself, so HQ doesn’t run its browser.": {
+    "%@ is connected to a Chrome you started yourself, so InkBot doesn’t run its browser.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -93593,7 +93653,7 @@
         }
       }
     },
-    "%@ is set to use your real Chrome profile through Hermes’s own setting, so HQ doesn’t run its browser.": {
+    "%@ is set to use your real Chrome profile through Hermes’s own setting, so InkBot doesn’t run its browser.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -93869,7 +93929,7 @@
         }
       }
     },
-    "%@ uses a browser on another computer, so HQ leaves it alone.": {
+    "%@ uses a browser on another computer, so InkBot leaves it alone.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -95865,12 +95925,12 @@
         }
       }
     },
-    "Checks and file diffs require the HQ add-on.": {
+    "Checks and file diffs require the InkBot add-on.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查和文件差异需要 HQ 插件。"
+            "value": "检查和文件差异需要 InkBot 插件。"
           }
         }
       }
@@ -98035,7 +98095,7 @@
         }
       }
     },
-    "HQ can create a Voice API connection and outbound profile, then link your number.": {
+    "InkBot can create a Voice API connection and outbound profile, then link your number.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98051,7 +98111,7 @@
         }
       }
     },
-    "HQ can repair the webhook and outbound profile on this samplehost connection.": {
+    "InkBot can repair the webhook and outbound profile on this samplehost connection.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98067,7 +98127,7 @@
         }
       }
     },
-    "HQ checks the new key before replacing the old one. Local history stays here. If the account is different, review the number and assistant again.": {
+    "InkBot checks the new key before replacing the old one. Local history stays here. If the account is different, review the number and assistant again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98083,7 +98143,7 @@
         }
       }
     },
-    "HQ couldn’t read the saved key. Unlock this device and try again.": {
+    "InkBot couldn’t read the saved key. Unlock this device and try again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98099,7 +98159,7 @@
         }
       }
     },
-    "HQ couldn’t read the saved phone settings. Try again, or disconnect to start over.": {
+    "InkBot couldn’t read the saved phone settings. Try again, or disconnect to start over.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98115,7 +98175,7 @@
         }
       }
     },
-    "HQ doesn’t run %@’s browser, so its profile and window can’t be changed here.": {
+    "InkBot doesn’t run %@’s browser, so its profile and window can’t be changed here.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98131,7 +98191,7 @@
         }
       }
     },
-    "HQ is still starting %@’s browser. This takes a moment.": {
+    "InkBot is still starting %@’s browser. This takes a moment.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98147,7 +98207,7 @@
         }
       }
     },
-    "HQ may update or create a Voice API application and outbound profile. Linking the number can change incoming call routing.": {
+    "InkBot may update or create a Voice API application and outbound profile. Linking the number can change incoming call routing.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98163,7 +98223,7 @@
         }
       }
     },
-    "HQ reads these from samplehost with your key. Checking changes nothing.": {
+    "InkBot reads these from samplehost with your key. Checking changes nothing.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98179,7 +98239,7 @@
         }
       }
     },
-    "HQ stores the key in this device’s Keychain for this account and sends it only to samplehost. Connecting checks your setup without making changes. samplehost bills your calls.": {
+    "InkBot stores the key in this device’s Keychain for this account and sends it only to samplehost. Connecting checks your setup without making changes. samplehost bills your calls.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98195,7 +98255,7 @@
         }
       }
     },
-    "HQ will create a Voice API connection and link your number. ": {
+    "InkBot will create a Voice API connection and link your number. ": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98211,7 +98271,7 @@
         }
       }
     },
-    "HQ will run a Chrome just for %@ on %@, and %@. Then you can give it a copy of ": {
+    "InkBot will run a Chrome just for %@ on %@, and %@. Then you can give it a copy of ": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98227,7 +98287,7 @@
         }
       }
     },
-    "HQ won’t send this call’s results to chat. You can find them in Call History.": {
+    "InkBot won’t send this call’s results to chat. You can find them in Call History.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98243,7 +98303,7 @@
         }
       }
     },
-    "HQ’s browser add‑on is switched off for %@, so its browser can’t be changed here.": {
+    "InkBot’s browser add‑on is switched off for %@, so its browser can’t be changed here.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98469,7 +98529,7 @@
         }
       }
     },
-    "It may be busy or restarting. HQ keeps trying.": {
+    "It may be busy or restarting. InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98675,7 +98735,7 @@
         }
       }
     },
-    "Let HQ Run %@’s Browser": {
+    "Let InkBot Run %@’s Browser": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98691,7 +98751,7 @@
         }
       }
     },
-    "Let HQ Run %@’s Browser?": {
+    "Let InkBot Run %@’s Browser?": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -98707,7 +98767,7 @@
         }
       }
     },
-    "Let HQ Run It": {
+    "Let InkBot Run It": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -100403,12 +100463,12 @@
         }
       }
     },
-    "Pull request tracking needs the HQ add-on.": {
+    "Pull request tracking needs the InkBot add-on.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拉取请求跟踪需要 HQ 插件。"
+            "value": "拉取请求跟踪需要 InkBot 插件。"
           }
         }
       }
@@ -103523,7 +103583,7 @@
         }
       }
     },
-    "Your call is still going. Open HQ to follow it and answer questions.": {
+    "Your call is still going. Open InkBot to follow it and answer questions.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -104519,7 +104579,7 @@
         }
       }
     },
-    "%@ couldn’t finish replying. Open the chat in HQ to see why.": {
+    "%@ couldn’t finish replying. Open the chat in InkBot to see why.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -104595,7 +104655,7 @@
         }
       }
     },
-    "%@ installs the next time you quit HQ.": {
+    "%@ installs the next time you quit InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -104741,7 +104801,7 @@
         }
       }
     },
-    "%@ runs a version of Hermes that’s too old for HQ. Update Hermes on it, then try again.": {
+    "%@ runs a version of Hermes that’s too old for InkBot. Update Hermes on it, then try again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -105497,7 +105557,7 @@
         }
       }
     },
-    "Add a task to your Tasks list without opening HQ. Pick a bot to have it help, or leave Bot empty for a task of your own.": {
+    "Add a task to your Tasks list without opening InkBot. Pick a bot to have it help, or leave Bot empty for a task of your own.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -107503,7 +107563,7 @@
         }
       }
     },
-    "Closing HQ": {
+    "Closing InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -109735,7 +109795,7 @@
         }
       }
     },
-    "Get your open tasks from HQ, optionally filtered by view or search text.": {
+    "Get your open tasks from InkBot, optionally filtered by view or search text.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -109971,7 +110031,7 @@
         }
       }
     },
-    "HQ Add-on": {
+    "InkBot Add-on": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -109987,7 +110047,7 @@
         }
       }
     },
-    "HQ Is Up to Date": {
+    "InkBot Is Up to Date": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -110003,7 +110063,7 @@
         }
       }
     },
-    "HQ Support": {
+    "InkBot Support": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -110019,7 +110079,7 @@
         }
       }
     },
-    "HQ closes and reopens by itself. Chats and drafts stay as they are.": {
+    "InkBot closes and reopens by itself. Chats and drafts stay as they are.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -110035,7 +110095,7 @@
         }
       }
     },
-    "HQ closes for a moment": {
+    "InkBot closes for a moment": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -110051,7 +110111,7 @@
         }
       }
     },
-    "HQ didn’t close": {
+    "InkBot didn’t close": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -110068,7 +110128,7 @@
       }
     },
 
-    "HQ opens an SSH connection to the computer running Hermes and reaches Hermes through it. There’s nothing to install or set up there: Hermes only has to be running.": {
+    "InkBot opens an SSH connection to the computer running Hermes and reaches Hermes through it. There’s nothing to install or set up there: Hermes only has to be running.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -110084,7 +110144,7 @@
         }
       }
     },
-    "HQ signs in with it once and adds this %@’s own key on that computer, so it never needs the password again. The password isn’t saved.": {
+    "InkBot signs in with it once and adds this %@’s own key on that computer, so it never needs the password again. The password isn’t saved.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -110350,7 +110410,7 @@
         }
       }
     },
-    "Hermes has to be running on that computer: start it there with `hermes serve`. Keep that computer on, as HQ reaches Hermes only while it is.": {
+    "Hermes has to be running on that computer: start it there with `hermes serve`. Keep that computer on, as InkBot reaches Hermes only while it is.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -110896,7 +110956,7 @@
         }
       }
     },
-    "Install the HQ browser add-on on this Hermes.": {
+    "Install the InkBot browser add-on on this Hermes.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -111142,7 +111202,7 @@
         }
       }
     },
-    "Keep working meanwhile. You’ll get a few seconds’ warning before HQ restarts.": {
+    "Keep working meanwhile. You’ll get a few seconds’ warning before InkBot restarts.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -111719,7 +111779,7 @@
         }
       }
     },
-    "Mark an open task done in HQ by its title or ID.": {
+    "Mark an open task done in InkBot by its title or ID.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -112725,12 +112785,12 @@
         }
       }
     },
-    "Off, these chats still show in Sessions without alerting. Approve or deny them in their own app. Needs the latest HQ add-on on your gateway.": {
+    "Off, these chats still show in Sessions without alerting. Approve or deny them in their own app. Needs the latest InkBot add-on on your gateway.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭后，这些聊天仍会显示在“会话”中，但不会发出提醒。在它们自己的应用中批准或拒绝它们。需要网关上有最新版 HQ 附加组件。"
+            "value": "关闭后，这些聊天仍会显示在“会话”中，但不会发出提醒。在它们自己的应用中批准或拒绝它们。需要网关上有最新版 InkBot 附加组件。"
           }
         }
       }
@@ -112775,12 +112835,12 @@
         }
       }
     },
-    "Once the HQ add-on on %@ is updated and Hermes has restarted, try again.": {
+    "Once the InkBot add-on on %@ is updated and Hermes has restarted, try again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 上的 HQ 附加组件更新且 Hermes 重启后，请重试。"
+            "value": "%@ 上的 InkBot 附加组件更新且 Hermes 重启后，请重试。"
           }
         }
       }
@@ -113055,7 +113115,7 @@
         }
       }
     },
-    "Open this call suggestion in your HQ chat.": {
+    "Open this call suggestion in your InkBot chat.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -113171,7 +113231,7 @@
         }
       }
     },
-    "Opens the chat and starts a voice memo. You review or send it in HQ.": {
+    "Opens the chat and starts a voice memo. You review or send it in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -113937,7 +113997,7 @@
         }
       }
     },
-    "Reminders Is Off for HQ": {
+    "Reminders Is Off for InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -114153,7 +114213,7 @@
         }
       }
     },
-    "Reopen HQ": {
+    "Reopen InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -114629,7 +114689,7 @@
         }
       }
     },
-    "Run one of your jobs now, without opening HQ. Its schedule doesn’t change. Turn on Wait for Result to get what the run wrote for the next action.": {
+    "Run one of your jobs now, without opening InkBot. Its schedule doesn’t change. Turn on Wait for Result to get what the run wrote for the next action.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -114995,7 +115055,7 @@
         }
       }
     },
-    "Send a message, and any files, to your selected bot’s chat without opening HQ. Turn on Wait for Reply to get the bot’s answer for the next action.": {
+    "Send a message, and any files, to your selected bot’s chat without opening InkBot. Turn on Wait for Reply to get the bot’s answer for the next action.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -115921,12 +115981,12 @@
         }
       }
     },
-    "Something between this %@ and %@ turned the Terminal away. If you set up the connection with the HQ connect command, run that command again on %@ to update it, then try again.": {
+    "Something between this %@ and %@ turned the Terminal away. If you set up the connection with the InkBot connect command, run that command again on %@ to update it, then try again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此 %@ 与 %@ 之间的某样东西拒绝了终端。如果你使用 HQ 连接命令设置了连接，请在 %@ 上再次运行该命令以更新它，然后重试。"
+            "value": "此 %@ 与 %@ 之间的某样东西拒绝了终端。如果你使用 InkBot 连接命令设置了连接，请在 %@ 上再次运行该命令以更新它，然后重试。"
           }
         }
       }
@@ -116811,7 +116871,7 @@
         }
       }
     },
-    "That project isn’t in HQ any more. Open Sessions so the list updates, then pick the project again.": {
+    "That project isn’t in InkBot any more. Open Sessions so the list updates, then pick the project again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -116857,22 +116917,22 @@
         }
       }
     },
-    "The HQ add-on on your server is out of date: Device Access needs version 0.9.21 or later. Until it’s updated, bots can’t ask %@ for anything.": {
+    "The InkBot add-on on your server is out of date: Device Access needs version 0.9.21 or later. Until it’s updated, bots can’t ask %@ for anything.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的服务器上的 HQ 附加组件已过时：设备访问需要 0.9.21 或更高版本。在更新之前，智能体无法向 %@ 请求任何内容。"
+            "value": "你的服务器上的 InkBot 附加组件已过时：设备访问需要 0.9.21 或更高版本。在更新之前，智能体无法向 %@ 请求任何内容。"
           }
         }
       }
     },
-    "The HQ add-on on your server takes only Contacts. Everything else needs version 0.9.21 or later; until it’s updated, bots can’t ask %@ for it.": {
+    "The InkBot add-on on your server takes only Contacts. Everything else needs version 0.9.21 or later; until it’s updated, bots can’t ask %@ for it.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的服务器上的 HQ 附加组件仅接受联系人。其他所有内容都需要 0.9.21 或更高版本；在更新之前，智能体无法向 %@ 请求它。"
+            "value": "你的服务器上的 InkBot 附加组件仅接受联系人。其他所有内容都需要 0.9.21 或更高版本；在更新之前，智能体无法向 %@ 请求它。"
           }
         }
       }
@@ -116897,22 +116957,22 @@
         }
       }
     },
-    "The Terminal needs version 0.9.25 or later of the HQ add-on on %@.": {
+    "The Terminal needs version 0.9.25 or later of the InkBot add-on on %@.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终端需要在 %@ 上有 0.9.25 或更高版本的 HQ 附加组件。"
+            "value": "终端需要在 %@ 上有 0.9.25 或更高版本的 InkBot 附加组件。"
           }
         }
       }
     },
-    "The Terminal was turned off on that computer. To turn it back on, delete terminal.off from the HQ add-on’s data folder there.": {
+    "The Terminal was turned off on that computer. To turn it back on, delete terminal.off from the InkBot add-on’s data folder there.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终端已在那台电脑上关闭。要重新开启它，请从那里的 HQ 附加组件数据文件夹中删除 terminal.off。"
+            "value": "终端已在那台电脑上关闭。要重新开启它，请从那里的 InkBot 附加组件数据文件夹中删除 terminal.off。"
           }
         }
       }
@@ -117137,7 +117197,7 @@
         }
       }
     },
-    "The makers of HQ never receive it. You can turn this off anytime.": {
+    "The makers of InkBot never receive it. You can turn this off anytime.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -117423,7 +117483,7 @@
         }
       }
     },
-    "This bot wears a %@ head, which HQ no longer draws. Saving makes it a Shapes head.": {
+    "This bot wears a %@ head, which InkBot no longer draws. Saving makes it a Shapes head.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -118459,7 +118519,7 @@
         }
       }
     },
-    "Update the HQ browser add-on on this Hermes.": {
+    "Update the InkBot browser add-on on this Hermes.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -118545,7 +118605,7 @@
         }
       }
     },
-    "Updating HQ": {
+    "Updating InkBot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -119611,12 +119671,12 @@
         }
       }
     },
-    "Your gateway doesn’t have %@. Update the HQ add-on, or open HQ to check.": {
+    "Your gateway doesn’t have %@. Update the InkBot add-on, or open InkBot to check.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的网关没有 %@。更新 HQ 附加组件，或打开 HQ 查看。"
+            "value": "你的网关没有 %@。更新 InkBot 附加组件，或打开 InkBot 查看。"
           }
         }
       }
@@ -119811,7 +119871,7 @@
         }
       }
     },
-    "from your Hermes gateway and %@, and nothing is sent until you %@ Send. The makers of HQ never ": {
+    "from your Hermes gateway and %@, and nothing is sent until you %@ Send. The makers of InkBot never ": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -120777,7 +120837,7 @@
         }
       }
     },
-    "%@ sent an answer HQ couldn’t read.": {
+    "%@ sent an answer InkBot couldn’t read.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -129323,7 +129383,7 @@
         }
       }
     },
-    "%@ doesn’t allow HQ to read %@.": {
+    "%@ doesn’t allow InkBot to read %@.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -130759,7 +130819,7 @@
         }
       }
     },
-    "Added. In the desktop app, open Settings › Appearance › Theme and pick Hermes HQ or Nous High Contrast.": {
+    "Added. In the desktop app, open Settings › Appearance › Theme and pick InkBot or Nous High Contrast.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -130775,7 +130835,7 @@
         }
       }
     },
-    "Adds two themes to the Hermes desktop app%@: Hermes HQ, this app’s look, and Nous High Contrast.": {
+    "Adds two themes to the Hermes desktop app%@: InkBot, this app’s look, and Nous High Contrast.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -132101,12 +132161,12 @@
         }
       }
     },
-    "Files and links on a task need the newest HQ add-on on your computer (0.9.53 or later).": {
+    "Files and links on a task need the newest InkBot add-on on your computer (0.9.53 or later).": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "任务上的文件和链接需要你电脑上最新版 HQ 插件（0.9.53 或更高版本）。"
+            "value": "任务上的文件和链接需要你电脑上最新版 InkBot 插件（0.9.53 或更高版本）。"
           }
         }
       }
@@ -132201,12 +132261,12 @@
         }
       }
     },
-    "GPT-Live needs an OpenAI key on the bot’s gateway; Grok Live needs the HQ add-on and your Grok login on the computer. If either can’t start, or the connection drops, Talk carries on with Standard. %@": {
+    "GPT-Live needs an OpenAI key on the bot’s gateway; Grok Live needs the InkBot add-on and your Grok login on the computer. If either can’t start, or the connection drops, Talk carries on with Standard. %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "GPT-Live 需要智能体网关上的 OpenAI 密钥；Grok Live 需要电脑上的 HQ 插件和你的 Grok 登录。如果任一无法启动，或连接中断，通话会以标准模式继续。%@"
+            "value": "GPT-Live 需要智能体网关上的 OpenAI 密钥；Grok Live 需要电脑上的 InkBot 插件和你的 Grok 登录。如果任一无法启动，或连接中断，通话会以标准模式继续。%@"
           }
         }
       }
@@ -132291,12 +132351,12 @@
         }
       }
     },
-    "Goals need the newest HQ add-on on your computer (0.9.74 or later).": {
+    "Goals need the newest InkBot add-on on your computer (0.9.74 or later).": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "目标需要你电脑上最新版 HQ 插件（0.9.74 或更高版本）。"
+            "value": "目标需要你电脑上最新版 InkBot 插件（0.9.74 或更高版本）。"
           }
         }
       }
@@ -132361,7 +132421,7 @@
         }
       }
     },
-    "HQ Didn’t Reopen": {
+    "InkBot Didn’t Reopen": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -132377,7 +132437,7 @@
         }
       }
     },
-    "HQ can’t reach %@. Check the connection, then try again.": {
+    "InkBot can’t reach %@. Check the connection, then try again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -132394,7 +132454,7 @@
       }
     },
 
-    "HQ is running from the disk image. Drag it to Applications, open it from there, then update.": {
+    "InkBot is running from the disk image. Drag it to Applications, open it from there, then update.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -132410,7 +132470,7 @@
         }
       }
     },
-    "HQ’s managed browser is still overriding this setting, so Hermes isn’t using your default browser’s logins yet.": {
+    "InkBot’s managed browser is still overriding this setting, so Hermes isn’t using your default browser’s logins yet.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -132746,7 +132806,7 @@
         }
       }
     },
-    "It installs the next time you quit HQ and enter your password.": {
+    "It installs the next time you quit InkBot and enter your password.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -133462,7 +133522,7 @@
         }
       }
     },
-    "Move HQ to Applications First": {
+    "Move InkBot to Applications First": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -133718,7 +133778,7 @@
         }
       }
     },
-    "Nothing changed. HQ stays on this version.": {
+    "Nothing changed. InkBot stays on this version.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -134314,12 +134374,12 @@
         }
       }
     },
-    "Sections need the newest HQ add-on on your computer (0.9.36 or later).": {
+    "Sections need the newest InkBot add-on on your computer (0.9.36 or later).": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "分区需要你电脑上最新版 HQ 插件（0.9.36 或更高版本）。"
+            "value": "分区需要你电脑上最新版 InkBot 插件（0.9.36 或更高版本）。"
           }
         }
       }
@@ -135054,7 +135114,7 @@
         }
       }
     },
-    "The newest HQ needs a Mac with Apple silicon.": {
+    "The newest InkBot needs a Mac with Apple silicon.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -135120,7 +135180,7 @@
         }
       }
     },
-    "The update installed, but HQ didn’t open again by itself. Open it from Applications.": {
+    "The update installed, but InkBot didn’t open again by itself. Open it from Applications.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -136359,7 +136419,7 @@
       }
     },
 
-    "macOS is running this copy from a temporary place. Move HQ to Applications, open it again, then update.": {
+    "macOS is running this copy from a temporary place. Move InkBot to Applications, open it again, then update.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -136715,7 +136775,7 @@
         }
       }
     },
-    "%@ has a version of Hermes that’s too old for HQ. Update Hermes there, then try again.": {
+    "%@ has a version of Hermes that’s too old for InkBot. Update Hermes there, then try again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -137929,7 +137989,7 @@
         }
       }
     },
-    "Force-destroying cloud worker environments with attached sessions is disabled from HQ.": {
+    "Force-destroying cloud worker environments with attached sessions is disabled from InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -138055,7 +138115,7 @@
         }
       }
     },
-    "HQ is waiting for your gateway to reconnect.": {
+    "InkBot is waiting for your gateway to reconnect.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -138071,7 +138131,7 @@
         }
       }
     },
-    "HQ needs a newer version of Hermes than %@ has, and parts of the app won’t work until it’s updated. On %@, run “hermes update”, then check again.": {
+    "InkBot needs a newer version of Hermes than %@ has, and parts of the app won’t work until it’s updated. On %@, run “hermes update”, then check again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -138087,7 +138147,7 @@
         }
       }
     },
-    "HQ needs a newer version of Hermes than %@ has, and parts of the app won’t work until it’s updated. Update Hermes on %@ the way it was installed, then check again.": {
+    "InkBot needs a newer version of Hermes than %@ has, and parts of the app won’t work until it’s updated. Update Hermes on %@ the way it was installed, then check again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -138153,7 +138213,7 @@
         }
       }
     },
-    "Hermes says this chat belongs to another sign-in. If you made it in HQ, update Hermes’s notification add-on in Settings › Notifications, then try again.": {
+    "Hermes says this chat belongs to another sign-in. If you made it in InkBot, update Hermes’s notification add-on in Settings › Notifications, then try again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -138799,7 +138859,7 @@
         }
       }
     },
-    "Paused while HQ is in the background.": {
+    "Paused while InkBot is in the background.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -138935,7 +138995,7 @@
         }
       }
     },
-    "Return to HQ to finish connecting.": {
+    "Return to InkBot to finish connecting.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -139359,7 +139419,7 @@
         }
       }
     },
-    "Something in front of Hermes turned this %@ away, such as a proxy or a firewall. You’re still signed in, and HQ keeps trying.": {
+    "Something in front of Hermes turned this %@ away, such as a proxy or a firewall. You’re still signed in, and InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -139465,7 +139525,7 @@
         }
       }
     },
-    "Stopping the OpenClaw gateway host process is disabled from HQ.": {
+    "Stopping the OpenClaw gateway host process is disabled from InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -139511,7 +139571,7 @@
         }
       }
     },
-    "Suspending the OpenClaw gateway host process is disabled from HQ.": {
+    "Suspending the OpenClaw gateway host process is disabled from InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -139587,7 +139647,7 @@
         }
       }
     },
-    "That computer doesn’t know this %@ yet. Type its password once and HQ adds this %@’s key for you, or add the key there yourself.": {
+    "That computer doesn’t know this %@ yet. Type its password once and InkBot adds this %@’s key for you, or add the key there yourself.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -139603,7 +139663,7 @@
         }
       }
     },
-    "That computer’s identity isn’t the one HQ trusted when you added it, so it didn’t connect. If you reinstalled that computer, remove this Hermes and add it again.": {
+    "That computer’s identity isn’t the one InkBot trusted when you added it, so it didn’t connect. If you reinstalled that computer, remove this Hermes and add it again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -140589,7 +140649,7 @@
         }
       }
     },
-    "You’re offline. HQ reconnects when the network is back.": {
+    "You’re offline. InkBot reconnects when the network is back.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -140785,7 +140845,7 @@
         }
       }
     },
-    "%@ HQ keeps trying.": {
+    "%@ InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -140871,7 +140931,7 @@
         }
       }
     },
-    "%@ couldn’t open it just now. HQ keeps trying. Your local drafts are being kept.": {
+    "%@ couldn’t open it just now. InkBot keeps trying. Your local drafts are being kept.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -140887,7 +140947,7 @@
         }
       }
     },
-    "%@ couldn’t open it just now. Hermes HQ keeps trying. Your local drafts are being kept.": {
+    "%@ couldn’t open it just now. InkBot keeps trying. Your local drafts are being kept.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -140943,7 +141003,7 @@
         }
       }
     },
-    "%@ doesn’t trust the HTTPS certificate of %@. HQ keeps trying; if this continues, sign in with a trusted address.": {
+    "%@ doesn’t trust the HTTPS certificate of %@. InkBot keeps trying; if this continues, sign in with a trusted address.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -140959,7 +141019,7 @@
         }
       }
     },
-    "%@ doesn’t trust the HTTPS certificate of your OpenClaw gateway. Hermes HQ keeps trying; if this continues, sign in with a trusted address.": {
+    "%@ doesn’t trust the HTTPS certificate of your OpenClaw gateway. InkBot keeps trying; if this continues, sign in with a trusted address.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -140995,7 +141055,7 @@
         }
       }
     },
-    "%@ has a version of Hermes that’s too old for HQ. Update Hermes there; HQ keeps trying.": {
+    "%@ has a version of Hermes that’s too old for InkBot. Update Hermes there; InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -141071,7 +141131,7 @@
         }
       }
     },
-    "%@ is connected to a browser HQ can’t reach.": {
+    "%@ is connected to a browser InkBot can’t reach.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -141197,7 +141257,7 @@
         }
       }
     },
-    "%@ isn’t connected to the internet. HQ reconnects as soon as it is.": {
+    "%@ isn’t connected to the internet. InkBot reconnects as soon as it is.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -141213,7 +141273,7 @@
         }
       }
     },
-    "%@ isn’t connected to the internet. Hermes HQ reconnects as soon as it is.": {
+    "%@ isn’t connected to the internet. InkBot reconnects as soon as it is.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -141309,7 +141369,7 @@
         }
       }
     },
-    "%@ uses Camofox, a browser HQ can’t show.": {
+    "%@ uses Camofox, a browser InkBot can’t show.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -141515,7 +141575,7 @@
         }
       }
     },
-    "%@’s browser was set up by hand, so HQ leaves it alone. When it opens a page HQ can show, you’ll see it here.": {
+    "%@’s browser was set up by hand, so InkBot leaves it alone. When it opens a page InkBot can show, you’ll see it here.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -144853,7 +144913,7 @@
         }
       }
     },
-    "HQ couldn’t read your saved sign-in. Drafts on this %@ are kept aside and won’t move to the account you sign in with.": {
+    "InkBot couldn’t read your saved sign-in. Drafts on this %@ are kept aside and won’t move to the account you sign in with.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -144869,7 +144929,7 @@
         }
       }
     },
-    "HQ couldn’t start. %@ Try Again.": {
+    "InkBot couldn’t start. %@ Try Again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -144885,7 +144945,7 @@
         }
       }
     },
-    "HQ couldn’t switch this %@’s saved app data to this account. Your drafts are kept. If %@ storage is almost full, free up some space, then try again.": {
+    "InkBot couldn’t switch this %@’s saved app data to this account. Your drafts are kept. If %@ storage is almost full, free up some space, then try again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -145211,7 +145271,7 @@
         }
       }
     },
-    "Hermes no longer accepts connections at the saved address. On the computer running Hermes, check HERMES_DASHBOARD_PUBLIC_URL in ~/.hermes/.env; HQ keeps trying.": {
+    "Hermes no longer accepts connections at the saved address. On the computer running Hermes, check HERMES_DASHBOARD_PUBLIC_URL in ~/.hermes/.env; InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -145417,7 +145477,7 @@
         }
       }
     },
-    "Installs the HQ Add-on for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates.": {
+    "Installs the InkBot Add-on for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -145543,7 +145603,7 @@
         }
       }
     },
-    "It is limiting connections right now. Hermes HQ will try again shortly.": {
+    "It is limiting connections right now. InkBot will try again shortly.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -145559,7 +145619,7 @@
         }
       }
     },
-    "It is limiting sign-ins right now. HQ will try again shortly.": {
+    "It is limiting sign-ins right now. InkBot will try again shortly.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -146745,7 +146805,7 @@
         }
       }
     },
-    "Open HQ to see what’s new": {
+    "Open InkBot to see what’s new": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -146931,7 +146991,7 @@
         }
       }
     },
-    "Panes and views for the Hermes desktop app. They show only in Hermes on a computer, not in HQ.": {
+    "Panes and views for the Hermes desktop app. They show only in Hermes on a computer, not in InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -147267,12 +147327,12 @@
         }
       }
     },
-    "Pull request tracking requires the HQ add-on on this gateway.": {
+    "Pull request tracking requires the InkBot add-on on this gateway.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拉取请求跟踪需要这个网关上的 HQ 插件。"
+            "value": "拉取请求跟踪需要这个网关上的 InkBot 插件。"
           }
         }
       }
@@ -149213,7 +149273,7 @@
         }
       }
     },
-    "The computer running Hermes may be asleep or on another network. HQ keeps trying.": {
+    "The computer running Hermes may be asleep or on another network. InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -149469,7 +149529,7 @@
         }
       }
     },
-    "The saved address answered, but not as Hermes. HQ keeps trying; check %@, or sign in with its current address.": {
+    "The saved address answered, but not as Hermes. InkBot keeps trying; check %@, or sign in with its current address.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -149485,7 +149545,7 @@
         }
       }
     },
-    "The saved address answered, but not as an OpenClaw gateway. Hermes HQ keeps trying; check your gateway or sign in with its current address.": {
+    "The saved address answered, but not as an OpenClaw gateway. InkBot keeps trying; check your gateway or sign in with its current address.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -149501,7 +149561,7 @@
         }
       }
     },
-    "The saved address answered, but something in front of Hermes turned %@ away: a proxy, a firewall or the network you’re on. You’re still signed in, and HQ keeps trying.": {
+    "The saved address answered, but something in front of Hermes turned %@ away: a proxy, a firewall or the network you’re on. You’re still signed in, and InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -149517,7 +149577,7 @@
         }
       }
     },
-    "The saved address answered, but something in front of your OpenClaw gateway turned %@ away: a proxy, a firewall, or the network you’re on. You’re still signed in, and Hermes HQ keeps trying.": {
+    "The saved address answered, but something in front of your OpenClaw gateway turned %@ away: a proxy, a firewall, or the network you’re on. You’re still signed in, and InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -149713,7 +149773,7 @@
         }
       }
     },
-    "This action needs a newer version of HQ.": {
+    "This action needs a newer version of InkBot.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -150189,7 +150249,7 @@
         }
       }
     },
-    "Turn on Tailscale to reach %@. HQ reconnects as soon as it’s on.": {
+    "Turn on Tailscale to reach %@. InkBot reconnects as soon as it’s on.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -150215,7 +150275,7 @@
         }
       }
     },
-    "Turn on Tailscale to reach your OpenClaw gateway. Hermes HQ reconnects as soon as it’s on.": {
+    "Turn on Tailscale to reach your OpenClaw gateway. InkBot reconnects as soon as it’s on.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -150421,7 +150481,7 @@
         }
       }
     },
-    "Upgrades the HQ Add-on with the latest fixes and features for notifications, interactive cards, tasks, and goals.": {
+    "Upgrades the InkBot Add-on with the latest fixes and features for notifications, interactive cards, tasks, and goals.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -151267,7 +151327,7 @@
         }
       }
     },
-    "Your Nous agent may be stopped or still starting. If it’s stopped, start it on Nous Portal. HQ keeps trying.": {
+    "Your Nous agent may be stopped or still starting. If it’s stopped, start it on Nous Portal. InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -151293,7 +151353,7 @@
         }
       }
     },
-    "Your OpenClaw gateway is running a version that isn’t compatible with Hermes HQ. Update OpenClaw there; Hermes HQ keeps trying.": {
+    "Your OpenClaw gateway is running a version that isn’t compatible with InkBot. Update OpenClaw there; InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -151309,7 +151369,7 @@
         }
       }
     },
-    "Your OpenClaw gateway may be offline, asleep, or on another network. Hermes HQ keeps trying.": {
+    "Your OpenClaw gateway may be offline, asleep, or on another network. InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -151325,7 +151385,7 @@
         }
       }
     },
-    "Your OpenClaw gateway no longer accepts connections at the saved address. Check your gateway address or sign in again; Hermes HQ keeps trying.": {
+    "Your OpenClaw gateway no longer accepts connections at the saved address. Check your gateway address or sign in again; InkBot keeps trying.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -151521,7 +151581,7 @@
         }
       }
     },
-    "Your gateway sent a message larger than 64 MB, which HQ on %@ can’t receive. It was skipped; open this chat on %@ to see it.": {
+    "Your gateway sent a message larger than 64 MB, which InkBot on %@ can’t receive. It was skipped; open this chat on %@ to see it.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -151567,7 +151627,7 @@
         }
       }
     },
-    "Your saved sign-in is protected until %@ is unlocked. HQ reconnects as soon as it is.": {
+    "Your saved sign-in is protected until %@ is unlocked. InkBot reconnects as soon as it is.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -151583,7 +151643,7 @@
         }
       }
     },
-    "Your saved sign-in is protected until %@ is unlocked. Hermes HQ reconnects as soon as it is.": {
+    "Your saved sign-in is protected until %@ is unlocked. InkBot reconnects as soon as it is.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -152279,7 +152339,7 @@
         }
       }
     },
-    "Your gateway answered in a way HQ doesn’t understand.": {
+    "Your gateway answered in a way InkBot doesn’t understand.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -154220,7 +154280,2507 @@
           }
         }
       }
-    }
+    },
+      "Deploy %lld items, including %lld overwrites": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "部署 %lld 项，含覆盖 %lld 项"
+            }
+          }
+        }
+      },
+      "Deploy %lld items": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "部署 %lld 项"
+            }
+          }
+        }
+      },
+      "Review deployment": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "核对部署"
+            }
+          }
+        }
+      },
+      "Install & Update": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "安装与更新"
+            }
+          }
+        }
+      },
+      "Overwriting replaces the whole skill folder, including files you added. Go back and tap a skill name to see differences.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "覆盖会替换整个技能目录，包括自行添加的文件。返回列表点技能名称可查看差异。"
+            }
+          }
+        }
+      },
+      "Personal changes detected": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "检测到个人改动"
+            }
+          }
+        }
+      },
+      "Back up & overwrite": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "备份并覆盖"
+            }
+          }
+        }
+      },
+      "Keep mine": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "保留我的"
+            }
+          }
+        }
+      },
+      "Original files are backed up before deployment. Skills do not automatically get third-party authorization or device permissions.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "部署前会备份原文件。技能不会自动获得第三方授权，也不会自动开启设备权限。"
+            }
+          }
+        }
+      },
+      "Will deploy": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "将部署"
+            }
+          }
+        }
+      },
+      "Install to": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "安装到"
+            }
+          }
+        }
+      },
+      "Review install risk": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "核对安装风险"
+            }
+          }
+        }
+      },
+      "Only the version checked this time is accepted. It stops if the source, profile or install state changes.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "只接受本次检查的版本。来源、档案或安装状态变化时会停止。"
+            }
+          }
+        }
+      },
+      "Accept this risk and install": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "接受本次风险并安装"
+            }
+          }
+        }
+      },
+      "Hermes scan report": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Hermes 扫描报告"
+            }
+          }
+        }
+      },
+      "Install source & permissions": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "安装来源与权限"
+            }
+          }
+        }
+      },
+      "The plugin is not installed yet. Check the source and scan report first. Continuing lets this plugin run on the server.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "插件尚未安装。请先核对来源和扫描报告。继续安装会允许此插件在服务器运行。"
+            }
+          }
+        }
+      },
+      "Hermes asks for extra confirmation": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Hermes 要求额外确认"
+            }
+          }
+        }
+      },
+      "Skill changes to verify": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "技能变更待核实"
+            }
+          }
+        }
+      },
+      "Skills deployed": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "技能已部署"
+            }
+          }
+        }
+      },
+      "Skills restored": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "技能已恢复"
+            }
+          }
+        }
+      },
+      "To verify": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "待核实"
+            }
+          }
+        }
+      },
+      "Read back": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "已回读"
+            }
+          }
+        }
+      },
+      " readiness was not confirmed; see details": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": " 未确认就绪，请查看详情"
+            }
+          }
+        }
+      },
+      " needs a restart or re-check": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": " 需要重启或复查"
+            }
+          }
+        }
+      },
+      "Needs re-check": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "待复查"
+            }
+          }
+        }
+      },
+      " is installed and needs enabling": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": " 已安装，待启用"
+            }
+          }
+        }
+      },
+      "Needs enabling": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "待启用"
+            }
+          }
+        }
+      },
+      " is installed and needs setup": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": " 已安装，还需设置"
+            }
+          }
+        }
+      },
+      " is not installed; see why": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": " 未安装，请查看原因"
+            }
+          }
+        }
+      },
+      " is ready": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": " 已就绪"
+            }
+          }
+        }
+      },
+      "The connection changed; the result is to be verified.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "连接已变化，操作结果待核实。"
+            }
+          }
+        }
+      },
+      "Reading back the result": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在回读结果"
+            }
+          }
+        }
+      },
+      "The result was not confirmed. %@ Check the latest state before deciding whether to retry.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "未确认操作结果。%@ 请核对最新状态后再决定是否重试。"
+            }
+          }
+        }
+      },
+      "Hermes asks you to confirm the scan result. Nothing is installed yet.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Hermes 要求确认扫描结果。尚未安装。"
+            }
+          }
+        }
+      },
+      "Receipt received; the state below was read back.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "已收到回执，以下为重新读取的状态。"
+            }
+          }
+        }
+      },
+      "Backing up originals and deploying skills": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在备份原文件并部署技能"
+            }
+          }
+        }
+      },
+      "Verifying the backup and restoring skills": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在核验备份并恢复技能"
+            }
+          }
+        }
+      },
+      "The catalog changed; please select again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "清单已变化，请重新选择。"
+            }
+          }
+        }
+      },
+      "Submitting": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在提交"
+            }
+          }
+        }
+      },
+      "A plugin is already installing; please wait.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "已有插件正在安装，请稍候。"
+            }
+          }
+        }
+      },
+      "The target or update state changed; check again first.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "目标或更新状态已变化，请先重新检查。"
+            }
+          }
+        }
+      },
+      "Could not verify the plugin source; see details": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "未能核实插件来源，请查看详情"
+            }
+          }
+        }
+      },
+      "Checking source and permissions": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在核对来源和权限"
+            }
+          }
+        }
+      },
+      "Preview failed. %@": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "预览失败。%@"
+            }
+          }
+        }
+      },
+      "Reading %@": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在读取%@"
+            }
+          }
+        }
+      },
+      "Mobile Link is registered, but the dashboard is not serving skills and prompts yet. Check the main profile's Mobile Link version and enabled state, restart the Hermes gateway and dashboard, then check again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "手机互联已登记，但控制面板尚未提供技能和提示词。请检查主档案的手机互联版本与启用状态，重启 Hermes 网关和控制面板后再检查。"
+            }
+          }
+        }
+      },
+      "Could not verify Mobile Link. Check the connection and plugin admin permissions.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "无法核对手机互联。请检查连接和插件管理权限。"
+            }
+          }
+        }
+      },
+      "Check whether an old plugin is still running.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "请核对旧插件是否仍在运行。"
+            }
+          }
+        }
+      },
+      "Mobile Link needs an update. Update to 0.1.0 or later, then restart the Hermes service and dashboard.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "手机互联需要更新。请更新到 0.1.0 或更高版本，再重启 Hermes 服务和控制面板。"
+            }
+          }
+        }
+      },
+      "Mobile Link is installed. Tap Enable above, then check again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "手机互联已安装。请点上方的「启用」，然后重新检查。"
+            }
+          }
+        }
+      },
+      "Install and enable Mobile Link above to see skills and prompts.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "安装并启用上方的手机互联后，即可查看技能和提示词。"
+            }
+          }
+        }
+      },
+      "The connection changed; please check again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "连接已变化，请重新检查。"
+            }
+          }
+        }
+      },
+      "Could not read the catalog. %@": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "清单读取失败。%@"
+            }
+          }
+        }
+      },
+      "Reading skills and prompts": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在读取技能和提示词"
+            }
+          }
+        }
+      },
+      "Plugin check did not finish. %@": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "插件检查未完成。%@"
+            }
+          }
+        }
+      },
+      "Checking plugins and updates": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在检查插件与更新"
+            }
+          }
+        }
+      },
+      "Checking install state": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在核对安装状态"
+            }
+          }
+        }
+      },
+      "Make sure the gateway is connected; after switching accounts, reopen this page.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "请确认网关已连接，切换账号后请重新打开此页。"
+            }
+          }
+        }
+      },
+      "Restore previous version": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "恢复上个版本"
+            }
+          }
+        }
+      },
+      "Select to deploy": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "选择部署"
+            }
+          }
+        }
+      },
+      "Review overwrite": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "核对覆盖"
+            }
+          }
+        }
+      },
+      "The connection changed; check again before opening.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "连接已变化，请重新检查后再打开。"
+            }
+          }
+        }
+      },
+      "%lld manageable · Update Mobile Link to manage the other %lld": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%lld 项可管理 · 更新 Bridge 以管理其余 %lld 项"
+            }
+          }
+        }
+      },
+      "%lld manageable": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%lld 项可管理"
+            }
+          }
+        }
+      },
+      "Installed %lld/%lld": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "已安装 %lld/%lld"
+            }
+          }
+        }
+      },
+      "View & manage": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "查看与管理"
+            }
+          }
+        }
+      },
+      "Customized": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "已自定义"
+            }
+          }
+        }
+      },
+      "Not enabled": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "未启用"
+            }
+          }
+        }
+      },
+      "Skills and prompts only need Mobile Link. Install the other plugins as needed.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "使用技能和提示词只需手机互联。其他插件按需安装。"
+            }
+          }
+        }
+      },
+      "Installed %lld · Verified %lld": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "已安装 %lld · 已验证 %lld"
+            }
+          }
+        }
+      },
+      "InkBot Plugins": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "InkBot 插件"
+            }
+          }
+        }
+      },
+      "Manage all plugins": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "管理全部插件"
+            }
+          }
+        }
+      },
+      "Browse the plugin marketplace": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "浏览插件市场"
+            }
+          }
+        }
+      },
+      "Check again": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "重新检查"
+            }
+          }
+        }
+      },
+      "Install & Update History": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "安装与更新记录"
+            }
+          }
+        }
+      },
+      "Clear local records": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "清空本机记录"
+            }
+          }
+        }
+      },
+      "Only the last 20 plugin and skill operations on this device are recorded. A receipt does not mean the service is live.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "仅记录本机最近 20 次插件和技能操作。回执不代表服务已经生效。"
+            }
+          }
+        }
+      },
+      "Receipt received": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "已收回执"
+            }
+          }
+        }
+      },
+      " · %lld items": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": " · %lld 项"
+            }
+          }
+        }
+      },
+      "Last check finished %@": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "上次检查结束 %@"
+            }
+          }
+        }
+      },
+      "Another plugin is updating; deployment can continue when it finishes.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在更新其他插件，完成后可以继续部署。"
+            }
+          }
+        }
+      },
+      "The current connection or profile is not writable; check the gateway and admin permissions.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "当前连接或档案不可写，请检查网关和管理权限。"
+            }
+          }
+        }
+      },
+      "No updates found": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "未发现可用更新"
+            }
+          }
+        }
+      },
+      "Partly to verify": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "部分待核实"
+            }
+          }
+        }
+      },
+      "%lld updates available": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%lld 项可更新"
+            }
+          }
+        }
+      },
+      "Check result": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "检查结果"
+            }
+          }
+        }
+      },
+      "Review %lld selected": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "核对已选的 %lld 项"
+            }
+          }
+        }
+      },
+      "Another extension operation is in progress": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "另一项扩展操作正在进行"
+            }
+          }
+        }
+      },
+      "New version in full": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "新版全文"
+            }
+          }
+        }
+      },
+      "Differences from the new version": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "本地与新版差异"
+            }
+          }
+        }
+      },
+      "Hermes Native Memory": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Hermes 原生记忆"
+            }
+          }
+        }
+      },
+      "Confirm %@": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "确认%@"
+            }
+          }
+        }
+      },
+      "Update Mobile Link to 0.1.0 to manage Hermes Native Memory.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "更新手机互联到 0.1.0 后可管理 Hermes 原生记忆。"
+            }
+          }
+        }
+      },
+      "Add or change a memory; it takes effect in new sessions.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "新增或修改一条记忆，新会话生效。"
+            }
+          }
+        }
+      },
+      "Prompts & Identity": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "提示词与身份"
+            }
+          }
+        }
+      },
+      "Tap a name to see the full text and differences. Skills with personal changes need overwrite confirmation one by one. Templates can be merged, overwritten or restored individually.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "点名称查看全文和差异。有个人改动的技能需逐项确认覆盖。模板可逐项合并、覆盖或恢复。"
+            }
+          }
+        }
+      },
+      "Skills & Templates": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "技能与模板"
+            }
+          }
+        }
+      },
+      "Select all unchanged skills (including dependency warnings)": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "选择所有未改动技能（含依赖提醒）"
+            }
+          }
+        }
+      },
+      "Deselect unchanged": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "取消选择未改动项"
+            }
+          }
+        }
+      },
+      "Select recommended skills (%lld)": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "选择推荐技能（%lld）"
+            }
+          }
+        }
+      },
+      "Deselect recommended": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "取消选择推荐项"
+            }
+          }
+        }
+      },
+      "Search skills, templates or memory": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "查找技能、模板或记忆"
+            }
+          }
+        }
+      },
+      "Skills & Prompts": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "技能与提示词"
+            }
+          }
+        }
+      },
+      "Deploy skills": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "部署技能"
+            }
+          }
+        }
+      },
+      "Restore skills": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "恢复技能"
+            }
+          }
+        }
+      },
+      "Only the listed skills are handled. Original files are backed up before overwriting.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "只处理所列技能。覆盖前备份原文件。"
+            }
+          }
+        }
+      },
+      "Restores the state before the last deployment. Skills installed for the first time will be removed.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "恢复到上一次部署前的状态。首次安装的技能将被移除。"
+            }
+          }
+        }
+      },
+      "InkBot · Extensions & Updates": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "InkBot · 扩展与更新"
+            }
+          }
+        }
+      },
+      "Plugin installed": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "插件已安装"
+            }
+          }
+        }
+      },
+      "Plugin installed; more configuration is needed": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "插件已安装，还需补充配置"
+            }
+          }
+        }
+      },
+      "Plugin installed; it takes effect after the service restarts": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "插件已安装，重启服务后生效"
+            }
+          }
+        }
+      },
+      "Install receipt received; please re-check the plugin list": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "已收到安装回执，请重新核对插件列表"
+            }
+          }
+        }
+      },
+      "The gateway recorded the change; trust the service state after re-checking.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "网关已登记变更，请以复查后的服务状态为准。"
+            }
+          }
+        }
+      },
+      "Restart the gateway and dashboard, then check the running version.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "需要重启网关与面板，再检查运行版本。"
+            }
+          }
+        }
+      },
+      "Installed %@; enable it as needed.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "已安装 %@，请按需启用。"
+            }
+          }
+        }
+      },
+      "The target version was not detected; check the install source and gateway update permissions.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "未检测到目标版本，请检查安装来源和网关更新权限。"
+            }
+          }
+        }
+      },
+      "The plugin is still not enabled; check permissions on the gateway.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "插件仍未启用，请在网关检查权限。"
+            }
+          }
+        }
+      },
+      "The gateway did not list this plugin; check the install state again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "网关未列出该插件，请重新检查安装状态。"
+            }
+          }
+        }
+      },
+      "Checking the installed version and enabled state": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "核对已安装版本和启用状态"
+            }
+          }
+        }
+      },
+      "A plugin with the same name already exists; refresh, then manage it.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "同名插件已存在，请刷新后管理。"
+            }
+          }
+        }
+      },
+      "The release version changed; check the source again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "发布版本已变化，请重新核对来源。"
+            }
+          }
+        }
+      },
+      "Submitting the plugin change": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在提交插件变更"
+            }
+          }
+        }
+      },
+      "Hermes is downloading, scanning and installing": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Hermes 正在下载、扫描并安装"
+            }
+          }
+        }
+      },
+      "The connection or permissions changed; please check again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "连接或权限已变化，请重新检查。"
+            }
+          }
+        }
+      },
+      "Checking the target profile and install state": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "核对目标档案和安装状态"
+            }
+          }
+        }
+      },
+      "The connection or profile changed; please confirm again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "连接或档案已变化，请重新确认。"
+            }
+          }
+        }
+      },
+      "\nConfirming uses Hermes's risk-confirmation option. It also allows replacing a same-name plugin; do not install from another device at the same time.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "\n确认后将使用 Hermes 的风险确认选项。该选项也允许替换同名插件，请勿同时从其他设备安装。"
+            }
+          }
+        }
+      },
+      "The gateway did not approve this install; check the scan report.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "网关未批准本次安装，请检查扫描报告。"
+            }
+          }
+        }
+      },
+      "The gateway did not confirm the action; check admin permissions.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "网关未确认操作，请检查管理权限。"
+            }
+          }
+        }
+      },
+      "The gateway security scan did not pass; see the scan details on the server.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "网关安全检查未通过，请在服务器查看扫描详情。"
+            }
+          }
+        }
+      },
+      "Extra permission is needed; review and authorize it on the gateway.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "需要额外权限，请在网关核对并授权。"
+            }
+          }
+        }
+      },
+      "Please check the plugin again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "请重新检查插件。"
+            }
+          }
+        }
+      },
+      "\nBack up first and make sure the install source the gateway recorded is trusted. A manually copied plugin may need a manual update.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "\n请先备份并确认网关保存的安装来源可信。手动复制的插件可能需要手动更新。"
+            }
+          }
+        }
+      },
+      "The release version changed or could not be reached; please check again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "发布版本已变化或无法连接，请重新检查。"
+            }
+          }
+        }
+      },
+      "\nThis plugin's code will run on the server; a restart may be needed.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "\n将在服务器运行该插件代码，可能需要重启。"
+            }
+          }
+        }
+      },
+      "Could not confirm the plugin identity.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "无法确认插件标识。"
+            }
+          }
+        }
+      },
+      "\n%@\nCommit %@\nIt will be installed and enabled on the server and run in the target profile.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "\n%@\n提交 %@\n将在服务器安装并启用，插件会在目标档案中运行。"
+            }
+          }
+        }
+      },
+      "Could not verify the plugin identity or Git commit; check the gateway version and source.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "无法核实插件标识或 Git 提交，请检查网关版本和来源。"
+            }
+          }
+        }
+      },
+      "The plugin state changed; please check again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "插件状态已变化，请重新检查。"
+            }
+          }
+        }
+      },
+      "This plugin has no action to run.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "当前插件无可执行的操作。"
+            }
+          }
+        }
+      },
+      "Plugin service verified": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "插件服务已验证"
+            }
+          }
+        }
+      },
+      "Plugin service verified; proactive reminders are off": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "插件服务已验证，主动提醒未开启"
+            }
+          }
+        }
+      },
+      "The running version does not match; restart the gateway and dashboard, then re-check.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "运行版本未匹配，请重启网关与面板后复查。"
+            }
+          }
+        }
+      },
+      "The screen service responded; permissions are still verified when connecting": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "屏幕服务已响应，连接时仍需验证权限"
+            }
+          }
+        }
+      },
+      "The plugin responded; check the helper, sharing switch and authorization on the Mac.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "插件已响应，需在 Mac 检查助手、共享开关和授权。"
+            }
+          }
+        }
+      },
+      "Invalid service response": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "服务响应无效"
+            }
+          }
+        }
+      },
+      "Service components are incomplete; check the server environment.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "服务组件不完整，请检查服务器环境。"
+            }
+          }
+        }
+      },
+      "Enabled, but the service was not verified. Check permissions or restart the gateway and dashboard, then check again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "已启用，服务未验证。请检查权限或重启网关和面板后重新检查。"
+            }
+          }
+        }
+      },
+      "Not enabled yet": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "尚未启用"
+            }
+          }
+        }
+      },
+      "Could not verify the release version · ": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "未能核对发布版本 · "
+            }
+          }
+        }
+      },
+      "Local version is newer · ": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "本地版本较新 · "
+            }
+          }
+        }
+      },
+      "%@ is a retired version line · Deploy %@": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%@ 是旧版本线 · 请部署 %@"
+            }
+          }
+        }
+      },
+      "%@ → %@ · Update from the source the gateway recorded": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%@ → %@ · 使用网关记录的来源更新"
+            }
+          }
+        }
+      },
+      "Install & enable": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "安装并启用"
+            }
+          }
+        }
+      },
+      "Back up and disable the old plugin %@ first to avoid duplicate registration.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "请先备份并停用旧插件 %@，避免重复注册。"
+            }
+          }
+        }
+      },
+      "A plugin with the same name was detected; check its install source on the gateway first.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "检测到同名插件，请先在网关核对安装来源。"
+            }
+          }
+        }
+      },
+      "Unknown plugin": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "未知插件"
+            }
+          }
+        }
+      },
+      "The plugin list is incomplete; check the gateway version.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "插件清单不完整，请检查网关版本。"
+            }
+          }
+        }
+      },
+      "The gateway did not return a plugin list; check permissions and the connection.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "网关未返回插件列表，请检查权限和连接。"
+            }
+          }
+        }
+      },
+      "The gateway does not support plugin management; check the Hermes version and this profile's admin permissions.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "网关不支持插件管理，请检查 Hermes 版本和当前档案的管理权限。"
+            }
+          }
+        }
+      },
+      "Reconnect and choose an agent.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "请重新连接并选择智能体。"
+            }
+          }
+        }
+      },
+      "The gateway does not support this plugin management action; check the Hermes version and admin permissions on the server.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "网关不支持这项插件管理操作，请在服务器上检查 Hermes 版本和管理权限。"
+            }
+          }
+        }
+      },
+      "The write result was not confirmed. %@ Read again before deciding whether to retry.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "未确认写入结果。%@ 请重新读取后再决定是否重试。"
+            }
+          }
+        }
+      },
+      "Template write to verify; please read again": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "模板写入待核实，请重新读取"
+            }
+          }
+        }
+      },
+      "Memory write to verify; please read again": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "记忆写入待核实，请重新读取"
+            }
+          }
+        }
+      },
+      "Template written and verified": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "模板已写入并核对"
+            }
+          }
+        }
+      },
+      "Template restored": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "模板已恢复"
+            }
+          }
+        }
+      },
+      "Memory saved and verified": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "记忆已保存并核对"
+            }
+          }
+        }
+      },
+      "Backup checked; the read-back content matches the preview.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "已核对备份，回读内容与预览一致。"
+            }
+          }
+        }
+      },
+      "Backup restored and read back.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "备份已恢复，内容已回读。"
+            }
+          }
+        }
+      },
+      "Reading back the target file": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在回读目标文件"
+            }
+          }
+        }
+      },
+      "Verifying and saving": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在校验并保存"
+            }
+          }
+        }
+      },
+      "Merge template": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "合并模板"
+            }
+          }
+        }
+      },
+      "Overwrite template": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "覆盖模板"
+            }
+          }
+        }
+      },
+      "Restore template": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "恢复模板"
+            }
+          }
+        }
+      },
+      "Cannot write right now; check the profile and permissions again.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "当前无法写入，请重新检查档案和权限。"
+            }
+          }
+        }
+      },
+      "Checking the current profile and template": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "核对当前档案与模板"
+            }
+          }
+        }
+      },
+      "The connection or profile changed; please reopen.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "连接或档案已变化，请重新打开。"
+            }
+          }
+        }
+      },
+      "Full content": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "完整内容"
+            }
+          }
+        }
+      },
+      "− original line  /  + target line": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "− 原行号  /  + 目标行号"
+            }
+          }
+        }
+      },
+      "There is no content here": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "此位置没有内容"
+            }
+          }
+        }
+      },
+      "Target in full": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "目标全文"
+            }
+          }
+        }
+      },
+      "Backup in full": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "备份全文"
+            }
+          }
+        }
+      },
+      "Current in full": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "当前全文"
+            }
+          }
+        }
+      },
+      "Restores this item to before the last write. Content that did not exist before will be removed.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "将此项还原到上次写入前的状态。原先不存在的内容会被移除。"
+            }
+          }
+        }
+      },
+      "The new version will replace everything here, including your custom changes.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "新版将替换此处的全部内容，包括你的自定义修改。"
+            }
+          }
+        }
+      },
+      "Keeps your content and merges the template rules. Check for duplicates or conflicts.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "保留个人内容，合并模板规则。请核对是否有重复或冲突。"
+            }
+          }
+        }
+      },
+      "The current content will not change. Compare with the new version below.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "不会修改当前内容。下方可对照新版。"
+            }
+          }
+        }
+      },
+      "Restore backup": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "恢复备份"
+            }
+          }
+        }
+      },
+      "Overwrite with the new version": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "使用新版覆盖"
+            }
+          }
+        }
+      },
+      "Merge the new version": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "合并新版"
+            }
+          }
+        }
+      },
+      "How to handle": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "处理方式"
+            }
+          }
+        }
+      },
+      "Update Mobile Link first; this version does not support native memory editing.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "请先更新手机互联，当前版本不支持原生记忆编辑。"
+            }
+          }
+        }
+      },
+      "Read failed; tap to retry": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "读取失败，点此重试"
+            }
+          }
+        }
+      },
+      "Work scenes": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "工作场景"
+            }
+          }
+        }
+      },
+      "Person record": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "人物记录"
+            }
+          }
+        }
+      },
+      "People index": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "人物索引"
+            }
+          }
+        }
+      },
+      "Inbox notes": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "待整理记录"
+            }
+          }
+        }
+      },
+      "Memory index": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "记忆索引"
+            }
+          }
+        }
+      },
+      "Reference templates · never written automatically": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "参考模板 · 不会自动写入"
+            }
+          }
+        }
+      },
+      "Existing memories (%lld)": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "现有记忆（%lld）"
+            }
+          }
+        }
+      },
+      "%lld / %lld characters": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%lld / %lld 字"
+            }
+          }
+        }
+      },
+      "Enter real information for the agent to remember": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "输入希望智能体记住的真实信息"
+            }
+          }
+        }
+      },
+      "Please choose": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "请选择"
+            }
+          }
+        }
+      },
+      "Choose a memory": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "选择记忆"
+            }
+          }
+        }
+      },
+      "Restores the current memory to before the last save; check the changes below first.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "将当前记忆恢复至上次保存之前，请先核对以下变更。"
+            }
+          }
+        }
+      },
+      "Action": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "操作"
+            }
+          }
+        }
+      },
+      "Edit one": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "修改一条"
+            }
+          }
+        }
+      },
+      "%lld · %@\n%@\nOnly the content previewed this time is handled. If the profile or file changed, it stops.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%lld · %@\n%@\n只处理本次预览的内容。若档案或文件已变化，操作会停止。"
+            }
+          }
+        }
+      },
+      "Confirm %@?": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "确认%@？"
+            }
+          }
+        }
+      },
+      "Keep editing": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "继续编辑"
+            }
+          }
+        }
+      },
+      "Discard draft": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "放弃草稿"
+            }
+          }
+        }
+      },
+      "Discard the unsaved memory draft?": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "放弃未保存的记忆草稿？"
+            }
+          }
+        }
+      },
+      "After writing, the target file is read back. Verify the effect in a new session; existing chats may keep using the old rules.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "写入后会重新读取目标文件。请在新会话中核实实际效果，已有对话可能继续使用原规则。"
+            }
+          }
+        }
+      },
+      "Read again": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "重新读取"
+            }
+          }
+        }
+      },
+      "Current file verified": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "当前文件已核对"
+            }
+          }
+        }
+      },
+      "Restore last backup": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "恢复上次备份"
+            }
+          }
+        }
+      },
+      "Back up & merge": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "备份并合并"
+            }
+          }
+        }
+      },
+      "Add memory": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "新增记忆"
+            }
+          }
+        }
+      },
+      "Restore memory backup": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "恢复记忆备份"
+            }
+          }
+        }
+      },
+      "Edit this memory": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "修改这条记忆"
+            }
+          }
+        }
+      },
+      "The content is long; switch to the current and target full text to compare item by item.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "内容较长，请切换到当前和目标全文逐项核对。"
+            }
+          }
+        }
+      },
+      "Content is identical": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "内容一致"
+            }
+          }
+        }
+      },
+      "Mobile Link": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "手机互联"
+            }
+          }
+        }
+      },
+      "Proactive": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "主动提醒"
+            }
+          }
+        }
+      },
+      "Screen Sharing": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "屏幕共享"
+            }
+          }
+        }
+      },
+      "Tasks, device collaboration and extension management": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "任务、设备协作和扩展管理"
+            }
+          }
+        }
+      },
+      "Watch and take over the browser": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "浏览器查看与接管"
+            }
+          }
+        }
+      },
+      "Proactive reminders and briefs": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "主动提醒与简报"
+            }
+          }
+        }
+      },
+      "Screen sharing; the Mac helper needs separate authorization": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "屏幕共享，需单独授权 Mac 助手"
+            }
+          }
+        }
+      },
+      "Mobile Link for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "手机互联：锁屏提醒、问题与草稿卡片、共享任务、目标和实时活动更新"
+            }
+          }
+        }
+      },
+      "Browser watching and takeover, with alerts when a bot asks for your browser": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "浏览器查看与接管，智能体请求使用你的浏览器时会提醒"
+            }
+          }
+        }
+      },
+      "Proactive reminders with open-loop tracking, quiet background checks, and daily briefs": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "主动提醒：未闭环事项跟踪、安静的后台检查和每日简报"
+            }
+          }
+        }
+      },
+      "Screen sharing from your Mac, with separate helper authorization": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "从 Mac 共享屏幕，需单独授权助手"
+            }
+          }
+        }
+      },
+      "Installs Mobile Link for lock-screen alerts, question and draft cards, shared tasks, goals, and live activity updates.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "安装手机互联，用于锁屏提醒、问题与草稿卡片、共享任务、目标和实时活动更新。"
+            }
+          }
+        }
+      },
+      "Upgrades Mobile Link with the latest fixes and features for notifications, interactive cards, tasks, and goals.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "升级手机互联，带来通知、互动卡片、任务和目标的最新修复与功能。"
+            }
+          }
+        }
+      },
+      "Installs Browser so you can watch a bot’s browser live and take over when it needs you.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "安装浏览器，让你实时查看智能体的浏览器并在需要时接管。"
+            }
+          }
+        }
+      },
+      "Upgrades Browser with the latest live browser watching, takeover, and Hermes compatibility fixes.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "升级浏览器，带来最新的实时查看、接管和 Hermes 兼容修复。"
+            }
+          }
+        }
+      },
+      "Installs Proactive for open-loop tracking, quiet background checks, and daily briefs (starts off until enabled).": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "安装主动提醒，用于未闭环事项跟踪、安静的后台检查和每日简报（启用前保持关闭）。"
+            }
+          }
+        }
+      },
+      "Upgrades Proactive with the latest improvements to open-loop tracking, suggestions, and chat hand-offs.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "升级主动提醒，带来未闭环跟踪、建议和对话交接的最新改进。"
+            }
+          }
+        }
+      },
+      "Installs Screen Sharing so you can see and control your Mac from here (the Mac helper needs separate authorization).": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "安装屏幕共享，让你在这里查看和控制 Mac（Mac 助手需单独授权）。"
+            }
+          }
+        }
+      },
+      "Browser Is Still Off": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "浏览器仍未开启"
+            }
+          }
+        }
+      },
+      "Browser %@ Isn’t Out Yet": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "浏览器 %@ 尚未发布"
+            }
+          }
+        }
+      },
+      "Update Browser?": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "更新浏览器？"
+            }
+          }
+        }
+      },
+      "Updating Browser…": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "正在更新浏览器…"
+            }
+          }
+        }
+      },
+      "Files and links on a task need the newest InkBot add-on on your computer (0.1.0 or later).": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "任务上的文件和链接需要电脑上的最新 InkBot 插件（0.1.0 或更高版本）。"
+            }
+          }
+        }
+      },
+      "Goals need the newest InkBot add-on on your computer (0.1.0 or later).": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "目标需要电脑上的最新 InkBot 插件（0.1.0 或更高版本）。"
+            }
+          }
+        }
+      },
+      "Sections need the newest InkBot add-on on your computer (0.1.0 or later).": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "分区需要电脑上的最新 InkBot 插件（0.1.0 或更高版本）。"
+            }
+          }
+        }
+      },
+      "The add-on on your gateway is older than 0.1.0, so your bots can read only steps, sleep, workouts and heart rate until it’s updated.": {
+        "localizations": {
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "网关上的插件低于 0.1.0，更新前智能体只能读取步数、睡眠、锻炼和心率。"
+            }
+          }
+        }
+      }
   },
   "version": "1.0"
 }

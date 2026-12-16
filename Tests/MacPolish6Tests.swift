@@ -2,20 +2,20 @@
 
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 private func theme(look: Bool, scale: Int) -> ThemeSet {
     ThemeResolver.resolve(ThemeState(skinID: "ios", desktopLook: look, highContrast: false, uiScalePercent: scale))
 }
 
 @MainActor @Suite struct MacPolish6Tests {
-    // #71: a size read back from a font HQFont already made carries UI Scale; it is not scaled a second time.
+    // #71: a size read back from a font InkBotFont already made carries UI Scale; it is not scaled a second time.
     @Test(arguments: [false, true]) func scaledSizesAreNotScaledTwice(look: Bool) {
         ThemeTable.$testSet.withValue(theme(look: look, scale: 150)) {
             let style = ChatStyle.make(category: .large)
             #expect(TextLayout.senderNameFont(style).pointSize == style.notice.pointSize,
                     "a group chat's name line is the notice's size, not bigger than the message under it")
-            let body = HQFont.preferred(.body, compatibleWith: UITraitCollection.current).pointSize
+            let body = InkBotFont.preferred(.body, compatibleWith: UITraitCollection.current).pointSize
             #expect(ModelPanelView.font(.body, .semibold).pointSize == body, "the model panel's text is the app's size")
         }
     }

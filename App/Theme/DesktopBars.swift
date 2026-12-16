@@ -19,7 +19,7 @@ enum DesktopBars {
         DesktopBack.install()                          // [desktoplook3]
         DesktopEdges.install()                         // [desktop-glass-sweep]
         hookBars()
-        exchange(UIBarButtonItem.self, #selector(setter: UIBarButtonItem.image), #selector(UIBarButtonItem.hqDesktopSetImage(_:)))
+        exchange(UIBarButtonItem.self, #selector(setter: UIBarButtonItem.image), #selector(UIBarButtonItem.inkBotDesktopSetImage(_:)))
     }
 
     private static var barsHooked = false
@@ -28,13 +28,13 @@ enum DesktopBars {
     static func hookBars() {
         guard !barsHooked else { return }
         barsHooked = true
-        exchange(UINavigationBar.self, #selector(UIView.layoutSubviews), #selector(UINavigationBar.hqDesktopLayoutSubviews))
+        exchange(UINavigationBar.self, #selector(UIView.layoutSubviews), #selector(UINavigationBar.inkBotDesktopLayoutSubviews))
         #if targetEnvironment(macCatalyst)
-        exchange(UINavigationBar.self, #selector(UIView.didMoveToWindow), #selector(UINavigationBar.hqDesktopDidMoveToWindow))
+        exchange(UINavigationBar.self, #selector(UIView.didMoveToWindow), #selector(UINavigationBar.inkBotDesktopDidMoveToWindow))
         // [mac] Mac polish #67: a sheet's bottom toolbar too (the Table page's Share was a round glass bubble).
-        exchange(UIToolbar.self, #selector(UIView.layoutSubviews), #selector(UIToolbar.hqDesktopLayoutSubviews))
-        exchange(UIToolbar.self, #selector(setter: UIToolbar.items), #selector(UIToolbar.hqDesktopSetItems(_:)))
-        exchange(UIToolbar.self, #selector(UIToolbar.setItems(_:animated:)), #selector(UIToolbar.hqDesktopSetItems(_:animated:)))
+        exchange(UIToolbar.self, #selector(UIView.layoutSubviews), #selector(UIToolbar.inkBotDesktopLayoutSubviews))
+        exchange(UIToolbar.self, #selector(setter: UIToolbar.items), #selector(UIToolbar.inkBotDesktopSetItems(_:)))
+        exchange(UIToolbar.self, #selector(UIToolbar.setItems(_:animated:)), #selector(UIToolbar.inkBotDesktopSetItems(_:animated:)))
         #endif
     }
 
@@ -52,13 +52,13 @@ enum DesktopBars {
     /// 2026-10-24); a new image does not lay the bar out again.
     fileprivate static func imageSet(on button: UIBarButtonItem) {
         guard objc_getAssociatedObject(button, glyphKey) != nil else { return }
-        quietGlyph(button, desktop: true, size: lastPointSize, ink: button.tintColor ?? HQPalette.label2)
+        quietGlyph(button, desktop: true, size: lastPointSize, ink: button.tintColor ?? InkBotPalette.label2)
     }
 
     /// A window, or a page not in one (another tab: `ThemeChrome.restyle`).
     static func flatten(_ root: UIView, desktop: Bool) {
         if desktop { install() }
-        HQSegmentStyle.setAppearance(desktop)
+        InkBotSegmentStyle.setAppearance(desktop)
         visit(root, desktop: desktop)
         DesktopEdges.apply(in: root, desktop: desktop)     // [desktop-glass-sweep] no scroll edge blur
         if !desktop, !DeviceWord.isMac, !Theme.solidChrome, let window = root as? UIWindow { DesktopBack.releaseSwipes(in: window.rootViewController) }   // [desktoplook3] ([mac] #104: the Mac's Back stands in in both looks)
@@ -66,7 +66,7 @@ enum DesktopBars {
 
     private static func visit(_ view: UIView, desktop: Bool) {
         if let bar = view as? UINavigationBar { apply(bar, desktop: desktop) }
-        if let control = view as? UISegmentedControl { HQSegmentStyle.apply(control, desktop: desktop) }
+        if let control = view as? UISegmentedControl { InkBotSegmentStyle.apply(control, desktop: desktop) }
         for child in view.subviews { visit(child, desktop: desktop) }
     }
 
@@ -116,7 +116,7 @@ enum DesktopBars {
         }
         let accented = objc_getAssociatedObject(button, accentKey) != nil
         if desktop, prominent, !accented, button.tintColor == nil {
-            button.tintColor = HQPalette.tintFill   // [portal] the brand fill under iOS's white title
+            button.tintColor = InkBotPalette.tintFill
             objc_setAssociatedObject(button, accentKey, true, .OBJC_ASSOCIATION_RETAIN)
         } else if accented, !(desktop && prominent) {
             button.tintColor = nil
@@ -336,13 +336,10 @@ extension DesktopBars {
         let saved = objc_getAssociatedObject(bar, doneKey) as? NSNumber
         if desktop {
             if saved == nil { objc_setAssociatedObject(bar, doneKey, NSNumber(value: field.borderStyle.rawValue), .OBJC_ASSOCIATION_RETAIN) }
-            // [portal] The desktop's input: the field fill inside its field line on a 3 pt corner
-            // (portal-controls.css:262-266; `HQPalette.fieldStroke`, `DesktopRows.controlRadius`).
-            let portal = PortalChrome.drawsControls(ThemeTable.current.state)
-            field.backgroundColor = portal ? HQPalette.searchFill : ChatPalette.editor
+            field.backgroundColor = ChatPalette.editor
             field.layer.cornerRadius = DesktopRows.controlRadius
-            field.layer.borderWidth = HQShape.hairline
-            field.layer.borderColor = (portal ? HQPalette.fieldStroke : ChatPalette.strokeSecondary).resolvedColor(with: bar.traitCollection).cgColor
+            field.layer.borderWidth = InkBotShape.hairline
+            field.layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: bar.traitCollection).cgColor
             field.layer.cornerCurve = .continuous
             field.borderStyle = .none
             field.clipsToBounds = true
@@ -364,7 +361,7 @@ extension DesktopBars {
     static func fitPlaceholder(_ bar: UISearchBar) {
         guard DeviceWord.isMac, let words = bar.placeholder, !words.isEmpty else { return }
         let field = bar.searchTextField
-        let ink = HQPalette.label2.resolvedColor(with: bar.traitCollection)
+        let ink = InkBotPalette.label2.resolvedColor(with: bar.traitCollection)
         if let shown = field.attributedPlaceholder, shown.string == words,
            (shown.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor) == ink { return }
         field.attributedPlaceholder = NSAttributedString(string: words, attributes: [.foregroundColor: ink])
@@ -372,9 +369,9 @@ extension DesktopBars {
 }
 
 extension UINavigationBar {
-    @objc dynamic func hqDesktopLayoutSubviews() {
+    @objc dynamic func inkBotDesktopLayoutSubviews() {
         #if targetEnvironment(macCatalyst)
-        hqPinOwnStyle()
+        inkBotPinOwnStyle()
         #endif
         if DesktopBars.macPlain, let top = topItem { DesktopBars.searchToEdge(top) }   // [mac] stress test #66
         if DeviceWord.isMac, let bar = topItem?.searchController?.searchBar { DesktopSearch.fitPlaceholder(bar) }   // [mac-audit]
@@ -396,7 +393,7 @@ extension UINavigationBar {
             DesktopBack.applyBacks(self)
         }
         OCLookBar.sync(self)                                // [openclaw-look] an OpenClaw page's page-coloured bar
-        hqDesktopLayoutSubviews()          // the original (the implementations were exchanged)
+        inkBotDesktopLayoutSubviews()          // the original (the implementations were exchanged)
         OCLookBar.placeDiscs(in: self)                      // [openclaw-look] …and its round buttons
     }
 }
@@ -412,9 +409,9 @@ extension UINavigationBar {
     private static let pinKey = malloc(1)!
     private static let watchKey = malloc(1)!
 
-    @objc dynamic func hqDesktopDidMoveToWindow() {
-        hqDesktopDidMoveToWindow()   // the original (the implementations were exchanged)
-        if window != nil { hqPinOwnStyle() }
+    @objc dynamic func inkBotDesktopDidMoveToWindow() {
+        inkBotDesktopDidMoveToWindow()   // the original (the implementations were exchanged)
+        if window != nil { inkBotPinOwnStyle() }
     }
 
     /// [Mac AAA 2026-11-17] The owner caught it twice on the chat: with a dark or saturated message under a bar, the
@@ -424,13 +421,13 @@ extension UINavigationBar {
     /// view it sits in, which carries its window's and its controller's styles (a viewer with an always-dark bar keeps
     /// it). Its soft edge and backing are untouched. A bar whose style someone else set on purpose is left alone: the
     /// pin only ever replaces itself.
-    func hqPinOwnStyle() {
+    func inkBotPinOwnStyle() {
         guard let holder = superview, holder.window != nil else { return }
         // The pinned bar no longer hears a change of light or dark itself: its holder's change pins it again.
         if (objc_getAssociatedObject(self, Self.watchKey) as? PinHolder)?.view !== holder {
             objc_setAssociatedObject(self, Self.watchKey, PinHolder(holder), .OBJC_ASSOCIATION_RETAIN)
             holder.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: UIView, _: UITraitCollection) in
-                self?.hqPinOwnStyle()
+                self?.inkBotPinOwnStyle()
             }
         }
         let own = holder.traitCollection.userInterfaceStyle
@@ -446,35 +443,35 @@ extension UINavigationBar {
     }
 
     /// Re-syncs every pinned navigation bar inside `root` after a window or system appearance change.
-    static func hqSyncPinnedStyles(in root: UIView) {
-        if let bar = root as? UINavigationBar { bar.hqPinOwnStyle() }
-        for child in root.subviews { hqSyncPinnedStyles(in: child) }
+    static func inkBotSyncPinnedStyles(in root: UIView) {
+        if let bar = root as? UINavigationBar { bar.inkBotPinOwnStyle() }
+        for child in root.subviews { inkBotSyncPinnedStyles(in: child) }
     }
 }
 
 extension UIToolbar {
     // Each runs the original (the implementations were exchanged): the items are flattened before they are placed, and
     // again as the toolbar lays out (an item that changed its style since).
-    @objc dynamic func hqDesktopLayoutSubviews() {
+    @objc dynamic func inkBotDesktopLayoutSubviews() {
         DesktopBars.prepare(items)
-        hqDesktopLayoutSubviews()
+        inkBotDesktopLayoutSubviews()
     }
 
-    @objc dynamic func hqDesktopSetItems(_ items: [UIBarButtonItem]?) {
+    @objc dynamic func inkBotDesktopSetItems(_ items: [UIBarButtonItem]?) {
         DesktopBars.prepare(items)
-        hqDesktopSetItems(items)
+        inkBotDesktopSetItems(items)
     }
 
-    @objc dynamic func hqDesktopSetItems(_ items: [UIBarButtonItem]?, animated: Bool) {
+    @objc dynamic func inkBotDesktopSetItems(_ items: [UIBarButtonItem]?, animated: Bool) {
         DesktopBars.prepare(items)
-        hqDesktopSetItems(items, animated: animated)
+        inkBotDesktopSetItems(items, animated: animated)
     }
 }
 #endif
 
 extension UIBarButtonItem {
-    @objc dynamic func hqDesktopSetImage(_ image: UIImage?) {
-        hqDesktopSetImage(image)           // the original (the implementations were exchanged)
+    @objc dynamic func inkBotDesktopSetImage(_ image: UIImage?) {
+        inkBotDesktopSetImage(image)           // the original (the implementations were exchanged)
         if Theme.isDesktop { DesktopBars.imageSet(on: self) }
     }
 }

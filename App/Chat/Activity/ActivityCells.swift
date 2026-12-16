@@ -114,7 +114,7 @@ final class ToolBubbleCell: ChatBaseCell {
                 guard let self else { return nil }
                 let box = self.bounds
                 guard box.width > 0, box.height > 0 else { return nil }
-                return PointerEffects.Outline(rect: box, radius: HQShape.radius(8, .control), strong: false)
+                return PointerEffects.Outline(rect: box, radius: InkBotShape.radius(8, .control), strong: false)
             }
             #endif
         }
@@ -235,7 +235,7 @@ final class ToolBubbleCell: ChatBaseCell {
 final class TickerView: UIView {
     private var current = UILabel()
     private(set) var text: String?
-    var font: UIFont = HQFont.scaled(14, like: .subheadline, cap: 24) { didSet { current.font = font; if font != oldValue { drawGeneration += 1 } } }
+    var font: UIFont = InkBotFont.scaled(14, like: .subheadline, cap: 24) { didSet { current.font = font; if font != oldValue { drawGeneration += 1 } } }
     var color: UIColor = ChatPalette.label2 { didSet { current.textColor = color; if color != oldValue { drawGeneration += 1 } } }
     /// Goes up whenever the drawing changes (the shimmer's glow re-snapshots the line only then).
     private(set) var drawGeneration = 0
@@ -254,7 +254,7 @@ final class TickerView: UIView {
         let old = self.text
         self.text = text
         drawGeneration += 1
-        guard animated, old != nil, text != nil, window != nil, !HQMotion.reduced else {
+        guard animated, old != nil, text != nil, window != nil, !InkBotMotion.reduced else {
             current.layer.removeAllAnimations()
             current.text = text
             current.frame = bounds
@@ -291,7 +291,7 @@ final class DelegateCardCell: ChatBaseCell {
 
     private final class RowView: UIView {
         let border = CAShapeLayer()
-        let breathe = GlyphSpinner(style: .breathe, color: ChatPalette.label3, size: HQFont.symbolSize(13, like: .footnote, cap: 22))
+        let breathe = GlyphSpinner(style: .breathe, color: ChatPalette.label3, size: InkBotFont.symbolSize(13, like: .footnote, cap: 22))
         let status = UIImageView()
         let dot = UIView()
         let goal = UILabel()
@@ -303,7 +303,7 @@ final class DelegateCardCell: ChatBaseCell {
 
         override init(frame: CGRect) {
             super.init(frame: frame)
-            border.lineWidth = max(HQShape.pixel(traitCollection.displayScale), 1)
+            border.lineWidth = max(InkBotShape.pixel(traitCollection.displayScale), 1)
             layer.addSublayer(border)
             status.contentMode = .scaleAspectFit
             dot.layer.cornerRadius = dp(4)
@@ -323,7 +323,7 @@ final class DelegateCardCell: ChatBaseCell {
         }
 
         func paintCard() {
-            let width = max(HQShape.pixel(traitCollection.displayScale), 1)
+            let width = max(InkBotShape.pixel(traitCollection.displayScale), 1)
             border.lineWidth = width
             border.fillColor = ChatPalette.promptCard.resolvedColor(with: traitCollection).cgColor
             border.strokeColor = ChatPalette.promptEdge.resolvedColor(with: traitCollection).cgColor
@@ -356,15 +356,15 @@ final class DelegateCardCell: ChatBaseCell {
             rowViews.append(v)
         }
         var anyLive = false
-        let tabular = HQFont.monoDigitFace(ofSize: d.font.pointSize, weight: .regular)
+        let tabular = InkBotFont.monoDigitFace(ofSize: d.font.pointSize, weight: .regular)
         for (i, v) in rowViews.enumerated() {
             guard i < d.rows.count else { v.isHidden = true; continue }
             let r = d.rows[i]
             v.isHidden = false
             v.frame = r.frame
             CATransaction.begin(); CATransaction.setDisableActions(true)
-            let inset = max(HQShape.pixel(traitCollection.displayScale), 1) / 2
-            v.border.path = UIBezierPath(roundedRect: v.bounds.insetBy(dx: inset, dy: inset), cornerRadius: HQShape.radius(18, .toolCard)).cgPath
+            let inset = max(InkBotShape.pixel(traitCollection.displayScale), 1) / 2
+            v.border.path = UIBezierPath(roundedRect: v.bounds.insetBy(dx: inset, dy: inset), cornerRadius: InkBotShape.radius(18, .toolCard)).cgPath
             v.paintCard()
             CATransaction.commit()
             let live = r.status.isLive
@@ -441,13 +441,13 @@ final class ImageCardCell: ChatBaseCell {
     private let frameView = UIView()
     private let picture = UIImageView()
     private let placeholder = UIView()
-    private let link = UIButton(type: .system).hqPad()
+    private let link = UIButton(type: .system).inkBotPad()
     private var path: String?
     private var loadTask: Task<Void, Never>?
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        frameView.layer.cornerRadius = HQShape.radius(18, .toolCard)
+        frameView.layer.cornerRadius = InkBotShape.radius(18, .toolCard)
         frameView.layer.cornerCurve = .continuous
         frameView.clipsToBounds = true
         frameView.backgroundColor = ChatPalette.fill4
@@ -526,7 +526,7 @@ final class ImageCardCell: ChatBaseCell {
                 self.loadTask = nil
                 self.picture.image = image
                 Shimmer.set(false, on: self.placeholder)
-                UIView.animate(withDuration: HQMotion.reduced ? 0 : 0.2) { self.picture.alpha = 1 }
+                UIView.animate(withDuration: InkBotMotion.reduced ? 0 : 0.2) { self.picture.alpha = 1 }
             } catch {
                 guard let self, !Task.isCancelled, self.path == path else { return }
                 self.loadTask = nil
@@ -665,11 +665,11 @@ final class ChangedFilesCell: ChatBaseCell {
             guard box.width > 0, box.height > 0 else { return nil }
             if let pill = self.backingFrame {
                 let rect = self.contentView.convert(pill, to: self.lineButton)
-                return PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule))
+                return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule))
             }
             let h = min(box.height, max(26, ceil(self.lineLabel.bounds.height) + dp(8)))
             let rect = CGRect(x: 0, y: ((box.height - h) / 2).rounded(), width: box.width, height: h)
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule))
         }
         #endif
         contentView.addSubview(lineButton)
@@ -713,7 +713,7 @@ final class ChangedFilesCell: ChatBaseCell {
         }
         card.frame = c.cardFrame
         styleChatCard(card)
-        let hairline = HQShape.pixel(traitCollection.displayScale)
+        let hairline = InkBotShape.pixel(traitCollection.displayScale)
         header.frame = c.headerFrame
         PointerEffects.fit(header, card: c.cardFrame, radius: ChatMetrics.insetCardRadius)
         header.title.font = c.font
@@ -721,7 +721,7 @@ final class ChangedFilesCell: ChatBaseCell {
         header.title.text = c.lineFrame == nil ? c.headerTitle : nil
         // The title's own size (already scaled), held at 20 pt × UI Scale: `scaled` put the scale and the text size on
         // a second time, and "Review" came out a size bigger than the title beside it (Mac polish #71).
-        let reviewFont = HQFont.face(ofSize: min(c.font.pointSize, HQFont.scaled(20)), weight: .semibold)
+        let reviewFont = InkBotFont.face(ofSize: min(c.font.pointSize, InkBotFont.scaled(20)), weight: .semibold)
         header.review.font = reviewFont
         header.review.text = String(localized: "Review")
         header.chevron.image = UIImage(systemName: "chevron.forward",
@@ -909,7 +909,7 @@ extension ChangedFilesCell: UIContextMenuInteractionDelegate {
         let copy = UIAction(title: String(localized: "Copy Path"), image: UIImage(systemName: "doc.on.doc")) { [weak v] _ in
             UIPasteboard.general.string = path
             Haptics.play(.success)
-            HQToast.copied(over: v?.window)
+            InkBotToast.copied(over: v?.window)
         }
         let menu = UIMenu(children: [review, copy])
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu }
@@ -1161,10 +1161,10 @@ final class ActivityImageViewer: UIViewController, UIScrollViewDelegate {
         imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         scroll.addSubview(imageView)
         view.addSubview(scroll)
-        let close = UIBarButtonItem.hqClose(action: UIAction { [weak self] _ in self?.dismiss(animated: true) })
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         close.accessibilityLabel = String(localized: "Close")
         close.accessibilityIdentifier = "viewer.close"
-        navigationItem.hqPlaceClose(close)
+        navigationItem.inkBotPlaceClose(close)
         // The share sheet offers Save Image too; it is named for what it opens.
         shareItem = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in self?.share() })
         shareItem.accessibilityLabel = String(localized: "Share")
@@ -1221,13 +1221,13 @@ final class ActivityImageViewer: UIViewController, UIScrollViewDelegate {
         failedCaption?.removeFromSuperview()
         failedCaption = nil
         guard failed else { return }
-        var config = UIButton.Configuration.hqGlass()
+        var config = UIButton.Configuration.inkBotGlass()
         config.title = String(localized: "Showing a Preview")
         config.subtitle = MediaLoadError.unreachable.fileMessage
         config.image = UIImage(systemName: "arrow.clockwise")
         config.imagePadding = 8
         config.titleAlignment = .leading
-        let caption = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.loadWhole() }).hqPad()
+        let caption = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.loadWhole() }).inkBotPad()
         caption.accessibilityHint = String(localized: "Tries to load the full-size picture again")
         caption.titleLabel?.numberOfLines = 0
         caption.translatesAutoresizingMaskIntoConstraints = false
@@ -1301,10 +1301,10 @@ final class TasksAddedCell: ChatBaseCell {
     private let badge = UIImageView()
     private let header = UILabel()
     private let footerRule = UIView()
-    private let openButton = UIButton(type: .system).hqPad()
-    private let undoButton = UIButton(type: .system).hqPad()
+    private let openButton = UIButton(type: .system).inkBotPad()
+    private let undoButton = UIButton(type: .system).inkBotPad()
     private let helpRule = UIView()
-    private let helpButton = UIButton(type: .system).hqPad()
+    private let helpButton = UIButton(type: .system).inkBotPad()
     private var lineViews: [LineView] = []
     private var ids: [String] = []
     private var titles: [String] = []
@@ -1343,12 +1343,12 @@ final class TasksAddedCell: ChatBaseCell {
             guard box.width > 0, box.height > 0 else { return nil }
             if let pill = self.backingFrame {
                 let rect = self.contentView.convert(pill, to: self.foldButton)
-                return PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule))
+                return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule))
             }
             let contentH = max(self.foldLabel.bounds.height, self.foldIcon.bounds.height)
             let h = min(box.height, max(26, ceil(contentH) + 8))
             let rect = CGRect(x: 0, y: ((box.height - h) / 2).rounded(), width: box.width, height: h)
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule))
         }
         #endif
         card.layer.cornerRadius = ChatMetrics.insetCardRadius
@@ -1405,13 +1405,13 @@ final class TasksAddedCell: ChatBaseCell {
         }
         card.frame = t.cardFrame
         styleChatCard(card)
-        let hairline = HQShape.pixel(traitCollection.displayScale)
+        let hairline = InkBotShape.pixel(traitCollection.displayScale)
         undone = t.undone
         helping = t.helping
         botName = t.botName
         ids = t.lines.map(\.id)
         titles = t.lines.map(\.title)
-        let headFont = HQFont.face(ofSize: t.font.pointSize, weight: .semibold)
+        let headFont = InkBotFont.face(ofSize: t.font.pointSize, weight: .semibold)
         header.font = headFont
         let badgeSize = ceil(headFont.pointSize * 1.15)
         badge.frame = CGRect(x: t.headerFrame.minX, y: t.headerFrame.midY - badgeSize / 2, width: badgeSize, height: badgeSize)
@@ -1494,7 +1494,7 @@ final class TasksAddedCell: ChatBaseCell {
                 ? [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: ChatPalette.label2]
                 : [.foregroundColor: ChatPalette.label])
             sv.words.frame = step.textFrame
-            sv.status.font = HQFont.face(ofSize: font.pointSize, weight: .semibold)
+            sv.status.font = InkBotFont.face(ofSize: font.pointSize, weight: .semibold)
             sv.status.textColor = ChatPalette.tintText
             sv.status.text = step.step.status
             sv.status.frame = step.statusFrame
@@ -1664,12 +1664,12 @@ final class TasksOfferCell: ChatBaseCell {
     private let header = UILabel()
     private let why = UILabel()
     private let more = UILabel()
-    private let mainButton = UIButton(type: .system).hqPad()
+    private let mainButton = UIButton(type: .system).inkBotPad()
     private let status = UILabel()
     private let statusMark = UIImageView()
     private let footRule = UIView()
-    private let leftButton = UIButton(type: .system).hqPad()
-    private let rightButton = UIButton(type: .system).hqPad()
+    private let leftButton = UIButton(type: .system).inkBotPad()
+    private let rightButton = UIButton(type: .system).inkBotPad()
     private var lineViews: [LineView] = []
     private var layout: TasksOfferLayout?
     private var foot = TodoOfferFoot()
@@ -1708,12 +1708,12 @@ final class TasksOfferCell: ChatBaseCell {
             guard box.width > 0, box.height > 0 else { return nil }
             if let pill = self.backingFrame {
                 let rect = self.contentView.convert(pill, to: self.foldButton)
-                return PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule))
+                return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule))
             }
             let contentH = max(self.foldLabel.bounds.height, self.foldIcon.bounds.height)
             let h = min(box.height, max(26, ceil(contentH) + 8))
             let rect = CGRect(x: 0, y: ((box.height - h) / 2).rounded(), width: box.width, height: h)
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule))
         }
         #endif
         card.layer.cornerRadius = ChatMetrics.insetCardRadius
@@ -1768,7 +1768,7 @@ final class TasksOfferCell: ChatBaseCell {
         card.frame = t.cardFrame
         styleChatCard(card)
         badge.frame = t.badgeFrame
-        header.font = HQFont.face(ofSize: t.font.pointSize, weight: .semibold)
+        header.font = InkBotFont.face(ofSize: t.font.pointSize, weight: .semibold)
         header.textColor = ChatPalette.label
         header.text = t.title
         header.frame = t.titleFrame
@@ -1801,7 +1801,7 @@ final class TasksOfferCell: ChatBaseCell {
         } else {
             more.isHidden = true
         }
-        let hairline = HQShape.pixel(traitCollection.displayScale)
+        let hairline = InkBotShape.pixel(traitCollection.displayScale)
         mainButton.frame = t.mainFrame
         let mark = ceil(t.font.pointSize * 1.1)
         statusMark.frame = CGRect(x: t.mainFrame.minX, y: t.mainFrame.midY - mark / 2, width: mark, height: mark)
@@ -1844,7 +1844,7 @@ final class TasksOfferCell: ChatBaseCell {
             config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(12), bottom: 0, trailing: dp(12))
             config.titleLineBreakMode = .byTruncatingTail
             config.attributedTitle = AttributedString(main.title, attributes: AttributeContainer([
-                .font: HQFont.face(ofSize: t.font.pointSize, weight: .semibold)]))
+                .font: InkBotFont.face(ofSize: t.font.pointSize, weight: .semibold)]))
             config.showsActivityIndicator = busy
             mainButton.configuration = config
             mainButton.isHidden = false
@@ -1858,7 +1858,7 @@ final class TasksOfferCell: ChatBaseCell {
             statusMark.isHidden = !foot.good
             statusMark.image = UIImage(systemName: "checkmark.circle.fill")
             statusMark.tintColor = Self.green
-            status.font = HQFont.face(ofSize: t.font.pointSize, weight: foot.good ? .semibold : .regular)
+            status.font = InkBotFont.face(ofSize: t.font.pointSize, weight: foot.good ? .semibold : .regular)
             status.textColor = foot.good ? Self.green : ChatPalette.label2
             status.text = foot.line
             let x = foot.good ? statusMark.frame.maxX + dp(7) : t.mainFrame.minX
@@ -2024,9 +2024,9 @@ final class TaskCloseCell: ChatBaseCell {
     private let foldChevron = UIImageView()
     private let card = UIView()
     private let body = BodyView()
-    private let doneButton = UIButton(type: .system).hqPad()
-    private let keepButton = UIButton(type: .system).hqPad()
-    private let undoButton = UIButton(type: .system).hqPad()
+    private let doneButton = UIButton(type: .system).inkBotPad()
+    private let keepButton = UIButton(type: .system).inkBotPad()
+    private let undoButton = UIButton(type: .system).inkBotPad()
     private let statusMark = UIImageView()
     private let status = UILabel()
     private var layout: TaskCloseLayout?
@@ -2064,12 +2064,12 @@ final class TaskCloseCell: ChatBaseCell {
             guard box.width > 0, box.height > 0 else { return nil }
             if let pill = self.backingFrame {
                 let rect = self.contentView.convert(pill, to: self.foldButton)
-                return PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule))
+                return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule))
             }
             let contentH = max(self.foldLabel.bounds.height, self.foldIcon.bounds.height)
             let h = min(box.height, max(26, ceil(contentH) + 8))
             let rect = CGRect(x: 0, y: ((box.height - h) / 2).rounded(), width: box.width, height: h)
-            return PointerEffects.Outline(rect: rect, radius: HQShape.radius(rect.height / 2, .capsule))
+            return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(rect.height / 2, .capsule))
         }
         #endif
         card.layer.cornerRadius = ChatMetrics.insetCardRadius
@@ -2121,7 +2121,7 @@ final class TaskCloseCell: ChatBaseCell {
             body.line.isHidden = false
             body.mark.frame = markFrame.offsetBy(dx: -origin.x, dy: -origin.y)
             body.mark.image = UIImage(systemName: "checkmark.circle",
-                                      withConfiguration: UIImage.SymbolConfiguration(font: HQFont.face(ofSize: t.detailFont.pointSize, weight: .semibold)))
+                                      withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.face(ofSize: t.detailFont.pointSize, weight: .semibold)))
             body.line.font = t.detailFont
             body.line.text = line
             body.line.frame = lineFrame.offsetBy(dx: -origin.x, dy: -origin.y)
@@ -2179,7 +2179,7 @@ final class TaskCloseCell: ChatBaseCell {
         if let words {
             let x = done ? statusMark.frame.maxX + dp(7) : t.statusFrame.minX
             status.frame = CGRect(x: x, y: t.statusFrame.minY, width: t.statusFrame.maxX - x, height: t.statusFrame.height)
-            status.font = HQFont.face(ofSize: t.font.pointSize, weight: done ? .semibold : .regular)
+            status.font = InkBotFont.face(ofSize: t.font.pointSize, weight: done ? .semibold : .regular)
             status.textColor = done ? TodoInk.ready : ChatPalette.label2
             status.text = words
             status.accessibilityLabel = words
@@ -2221,7 +2221,7 @@ final class TaskCloseCell: ChatBaseCell {
         config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(12), bottom: 0, trailing: dp(12))
         config.titleLineBreakMode = .byTruncatingTail
         config.attributedTitle = AttributedString(title, attributes: AttributeContainer([
-            .font: HQFont.face(ofSize: font.pointSize, weight: .semibold)]))
+            .font: InkBotFont.face(ofSize: font.pointSize, weight: .semibold)]))
         config.showsActivityIndicator = spinning
         button.configuration = config
         button.accessibilityLabel = title

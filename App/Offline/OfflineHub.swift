@@ -84,7 +84,7 @@ import UIKit
         banner.stayOverride = OfflineDebug.noticeStay
         banner.onShown = { [weak self] sentence, frame in OfflineDebug.noticeShown(sentence, frame: frame, in: self?.window) }
         banner.onGone = { OfflineDebug.noticeGone() }
-        // `-HQDebugProcessClaim <stored id>:<process id>`: a running background-process claim to check (§6.6); the
+        // `-InkBotDebugProcessClaim <stored id>:<process id>`: a running background-process claim to check (§6.6); the
         // real claims come from the composer stream's capsule (L461).
         if let claim = OfflineDebug.processClaim {
             model?.activityStore?.setProcessClaims(runtimeId: claim.stored, profile: "default", storedId: claim.stored,

@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
-namespace HermesHQ.MsixPack;
+namespace InkBot.MsixPack;
 
 // [WIN-INSTALL-PACK] An opt-in, unsigned, local MSIX of an existing publish folder. It checks the inputs, writes the
 // manifest and a MakeAppx mapping file, packs, unpacks and compares the unpacked package with the plan file by file.
@@ -18,21 +18,21 @@ public sealed class PackException(string message) : Exception(message);
 /// release will need its own certificate subject here (an open gate).
 public static class Identity
 {
-    public const string Name = "HermesHQ.LocalUnsigned";
-    public const string Publisher = "CN=Hermes HQ Unsigned Local Build";
-    public const string PublisherDisplayName = "Hermes HQ (unsigned local build)";
-    public const string DisplayName = "Hermes HQ";   // the Mac's HQ_DISPLAY_NAME (project.yml)
-    public const string Description = "Hermes HQ";
-    public const string ApplicationId = "HermesHQ";
-    public const string Executable = "HermesHQ.exe";
-    public const string ManagedApp = "HermesHQ.dll";
-    public const string Logo = @"Assets\HermesHQ-256.png";   // the app's own icon, already in the publish folder
-    public const string MinVersion = "10.0.17763.0";          // HermesHQ.Windows.csproj TargetPlatformMinVersion
+    public const string Name = "InkBot.LocalUnsigned";
+    public const string Publisher = "CN=InkBot Unsigned Local Build";
+    public const string PublisherDisplayName = "InkBot (unsigned local build)";
+    public const string DisplayName = "InkBot";   // the Mac's HQ_DISPLAY_NAME (project.yml)
+    public const string Description = "InkBot";
+    public const string ApplicationId = "InkBot";
+    public const string Executable = "InkBot.exe";
+    public const string ManagedApp = "InkBot.dll";
+    public const string Logo = @"Assets\InkBot-256.png";   // the app's own icon, already in the publish folder
+    public const string MinVersion = "10.0.17763.0";          // InkBot.Windows.csproj TargetPlatformMinVersion
     public const string MaxVersionTested = "10.0.26100.0";    // the Windows SDK build tools the app references
 
     /// Required in addition to the root app resource index (published under either name below).
-    public static readonly string[] Required = [Executable, ManagedApp, "HermesHQ.runtimeconfig.json", Logo];
-    public const string PublishedIndex = "HermesHQ.pri";
+    public static readonly string[] Required = [Executable, ManagedApp, "InkBot.runtimeconfig.json", Logo];
+    public const string PublishedIndex = "InkBot.pri";
     public const string DefaultIndex = "resources.pri";
 
     /// MakeAppx writes these itself; a payload file by any of these names would collide or pose as a signature.
@@ -209,7 +209,7 @@ public static class Manifest
 
 public sealed record MsixPlan(string PublishDir, string Version, string Arch, IReadOnlyList<(string Source, string Target)> Files, string ManifestXml)
 {
-    /// The package version from HermesHQ.Windows.csproj's one <Version>.
+    /// The package version from InkBot.Windows.csproj's one <Version>.
     public static string ProjectPackageVersion(string csproj)
     {
         if (!File.Exists(csproj)) throw new PackException($"project {csproj} not found");
@@ -250,7 +250,7 @@ public sealed record MsixPlan(string PublishDir, string Version, string Arch, IR
         files.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Target, b.Target) is var c && c != 0 ? c : string.CompareOrdinal(a.Target, b.Target));
 
         var missing = Identity.Required.Where(r => !seen.ContainsKey(r)).ToList();
-        // WinUI publishes HermesHQ.pri beside the app. Do not substitute a dependency or rename the index.
+        // WinUI publishes InkBot.pri beside the app. Do not substitute a dependency or rename the index.
         if (!seen.ContainsKey(Identity.PublishedIndex) && !seen.ContainsKey(Identity.DefaultIndex))
             missing.Add($"{Identity.PublishedIndex} or {Identity.DefaultIndex}");
         if (missing.Count > 0) throw new PackException($"the publish folder is missing {string.Join(", ", missing)}");

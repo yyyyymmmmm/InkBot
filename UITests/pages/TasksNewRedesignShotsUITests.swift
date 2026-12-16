@@ -9,7 +9,7 @@ extension PagesTests {
         defer { _ = try? account.control("/__fixture/tasks-mode", ["lists": false, "goals": false]) }
 
         // Light mode: top of sheet (Title + Notes + Who's involved + Schedule)
-        app = launchSignedIn(["-hqn.appearance", "light", "-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(["-hqn.appearance", "light", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         let plus = app.buttons["tasks.new"].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 20))
         plus.tap()
@@ -32,7 +32,7 @@ extension PagesTests {
 
         // Dark mode: filled + scrolled to show Schedule & Organize
         app.terminate()
-        app = launchSignedIn(["-hqn.appearance", "dark", "-HQPagesTab", "4", "-HQPagesMore", "tasks"])
+        app = launchSignedIn(["-hqn.appearance", "dark", "-InkBotPagesTab", "4", "-InkBotPagesMore", "tasks"])
         XCTAssertTrue(app.buttons["tasks.new"].firstMatch.waitForExistence(timeout: 20))
         app.buttons["tasks.new"].firstMatch.tap()
         let darkTitle = app.textViews["tasks.new.title"].firstMatch.exists ? app.textViews["tasks.new.title"].firstMatch : app.textFields["tasks.new.title"].firstMatch

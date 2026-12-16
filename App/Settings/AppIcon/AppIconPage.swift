@@ -16,7 +16,7 @@ struct AppIconPage: View {
     private var index: Int { IconFan.index(progress) }
     private var choice: AppIconChoice { AppIconChoice.all[index] }
     private var current: Bool { choice.alternateName == selection.installed }
-    private var reduced: Bool { reduceMotion || HQMotion.reduced }
+    private var reduced: Bool { reduceMotion || InkBotMotion.reduced }
     private var snap: Animation {
         reduced ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.82)
     }
@@ -30,8 +30,8 @@ struct AppIconPage: View {
                     counter
                     carousel(fan)
                     Text(choice.displayName)
-                        .font(Font.hq(.title3).weight(.semibold))
-                        .foregroundStyle(Color.hqLabel)
+                        .font(Font.inkBot(.title3).weight(.semibold))
+                        .foregroundStyle(Color.inkBotLabel)
                         .id(index)
                         .transition(.opacity)
                         .multilineTextAlignment(.center)
@@ -42,8 +42,8 @@ struct AppIconPage: View {
                         .padding(.horizontal, InkBotSpacing.inset(proxy.size.width))
                     if let errorText {
                         Text(errorText)
-                            .font(Font.hq(.footnote))
-                            .foregroundStyle(Color.hqRed)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotRed)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, InkBotSpacing.inset(proxy.size.width))
                     }
@@ -57,7 +57,7 @@ struct AppIconPage: View {
             .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
             #endif
         }
-        .background(Color.hqPage)
+        .background(Color.inkBotPage)
         .navigationTitle(String(localized: "App Icon"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -76,8 +76,8 @@ struct AppIconPage: View {
             RollingIconDigit(digit: (index + 1) / 10, reduced: reduced)
             RollingIconDigit(digit: (index + 1) % 10, reduced: reduced)
             Text(verbatim: String(format: "/ %02d", AppIconChoice.all.count))
-                .font(Font.hq(.footnote).weight(.medium))
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote).weight(.medium))
+                .foregroundStyle(Color.inkBotLabel2)
                 .padding(.leading, 4)
                 .padding(.bottom, 4)
         }
@@ -147,7 +147,7 @@ struct AppIconPage: View {
                         .overlay {
                             if highlighted {
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .strokeBorder(Color.hqTint, lineWidth: 2)
+                                    .strokeBorder(Color.inkBotTint, lineWidth: 2)
                             }
                         }
                         .contentShape(Rectangle())
@@ -179,15 +179,15 @@ struct AppIconPage: View {
             HStack(spacing: 8) {
                 if selection.applying { ProgressView().controlSize(.small) }
                 Text(current ? String(localized: "Current Icon") : String(localized: "Use This Icon"))
-                    .font(Font.hq(.body).weight(.semibold))
+                    .font(Font.inkBot(.body).weight(.semibold))
             }
             .frame(maxWidth: .infinity)
             .frame(minHeight: 24)
         }
-        .hqButton(.primary, glass: true)
+        .inkBotButton(.primary, glass: true)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
-        .tint(Color.hqTintFill)
+        .tint(Color.inkBotTintFill)
         .disabled(current || selection.applying || !AppIcons.canChange)
         .accessibilityIdentifier("appearance.applyIcon")
         .accessibilityValue(choice.displayName)
@@ -235,9 +235,9 @@ private struct RollingIconDigit: View {
         VStack(spacing: 0) {
             ForEach(0...9, id: \.self) { value in
                 Text(verbatim: String(value))
-                    .font(Font.hq(.title, weight: .medium))
+                    .font(Font.inkBot(.title, weight: .medium))
                     .monospacedDigit()
-                    .foregroundStyle(Color.hqLabel)
+                    .foregroundStyle(Color.inkBotLabel)
                     .frame(height: digitHeight)
             }
         }

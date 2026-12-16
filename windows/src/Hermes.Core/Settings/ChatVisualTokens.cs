@@ -57,7 +57,7 @@ public static class ChatVisualTokens
         ? new(28 * Dip, (38 + 2) * Dip, 18 * Dip, (32 + 2) * Dip, 32 * Dip, 15.5 * Dip)
         : new(34 * Dip, (43.5 + 2) * Dip, 19.5 * Dip, (37 + 2) * Dip, 36 * Dip, 17 * Dip);
     // SidebarType.swift:60–66; MacSidebar.font (MacSidebar.swift:54–60) floors 14.5 pt at
-    // HQFont.macSmallest (App/Theme/ThemeFonts.swift:49–68). MacBotsRail.swift:452–453,822,948–951,1132,1152.
+    // InkBotFont.macSmallest (App/Theme/ThemeFonts.swift:49–68). MacBotsRail.swift:452–453,822,948–951,1132,1152.
     public const double SidebarSmall = 15 * Dip, SidebarMore = 15.5 * Dip, SidebarCount = 16 * Dip, SidebarSearch = 17 * Dip;
     // MacSidebar.swift:174,1364–1365,2446,2533–2537; MacBotsRail.swift:539–544. Weight numbers are
     // the Windows equivalents of UIKit regular, medium and semibold (ThemeFonts.swift:13–26).
@@ -65,7 +65,7 @@ public static class ChatVisualTokens
     public const ushort Regular = 400, Medium = 500, Semibold = 600;
 
     // Default content size (.large), before Windows text scaling. UIKit's preferred sizes / weights →
-    // HQFont.preferred: App/Theme/ThemeFonts.swift:13–26,49–68,96–109; per-look multipliers:
+    // InkBotFont.preferred: App/Theme/ThemeFonts.swift:13–26,49–68,96–109; per-look multipliers:
     // HermesKit/Theme/ThemeState.swift:69–75,81–105. Round in *app points*, before converting to DIPs.
     public readonly record struct Face(double Size, ushort Weight);
     public sealed record TypeRamp(Face LargeTitle, Face Title1, Face Title2, Face Title3, Face Headline, Face Body,

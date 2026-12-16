@@ -8,7 +8,7 @@ namespace Hermes.Core.Shell;
 public sealed record NewChatHereStart(string Profile, string? Folder);
 
 /// File › New Chat Here (Ctrl+Alt+N, the Mac's ⌥⌘N) from the open chat to the one `session.create`
-/// (App/Root/KeyCommands.swift `hqNewChatHere` → App/Sessions/SessionsOrganizer.swift `newChat(like:)` at 93f984bb1):
+/// (App/Root/KeyCommands.swift `inkBotNewChatHere` → App/Sessions/SessionsOrganizer.swift `newChat(like:)` at 93f984bb1):
 /// the open chat's bot (`chat.profile.isEmpty ? "default"`), in the project that holds the chat's working directory —
 /// that project's root as the chat's explicit folder (`newChat(inProject:profile:)`, the bot holds it) — else Home
 /// (`newChat(profile:)`, no folder). Off with nothing, a place's page or a group chat on show.

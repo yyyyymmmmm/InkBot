@@ -4,8 +4,8 @@ namespace Hermes.Core.Settings;
 ///
 /// The Mac keeps every shape, word and order under Increase Contrast and only strengthens the colours: your bubble is
 /// still the tint with white words (App/Theme/ThemeTrait.swift `ThemedColor.make`, the bubble's 7:1 in
-/// App/Chat/Cells/ChatCells.swift), the picked pill is still `hqTint` under `Theme.pickedPillInk` and the others
-/// `hqFill3` under `hqLabel` (App/Sessions/SessionsHeaderView.swift `SessionPill`, App/Pages/Tasks/TaskViewsHeader.swift).
+/// App/Chat/Cells/ChatCells.swift), the picked pill is still `inkBotTint` under `Theme.pickedPillInk` and the others
+/// `inkBotFill3` under `inkBotLabel` (App/Sessions/SessionsHeaderView.swift `SessionPill`, App/Pages/Tasks/TaskViewsHeader.swift).
 /// Windows' equivalent is a contrast theme, which is the person's own choice of colours: there a fill that carries words
 /// is a pair of the theme's system colours (Windows.UI.ViewManagement.UIElementType names), so WinUI's text backplate
 /// isn't needed: the tint becomes Highlight with HighlightText on it (your bubble, the picked pill, as WinUI's own
@@ -19,9 +19,9 @@ public static class ContrastTheme
         Window,
         /// Your message's bubble (and your reaction chips, the Chat Bubbles preview): the Mac's tint under white words.
         UserBubble,
-        /// The picked view pill on Tasks (the Mac's `hqTint` fill).
+        /// The picked view pill on Tasks (the Mac's `inkBotTint` fill).
         PickedPill,
-        /// A pill not picked, and + New List (the Mac's `hqFill3` under `hqLabel`).
+        /// A pill not picked, and + New List (the Mac's `inkBotFill3` under `inkBotLabel`).
         Pill,
     }
 

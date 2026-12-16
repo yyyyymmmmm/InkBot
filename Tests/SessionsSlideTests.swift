@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [sessions-motion] Owner 2026-11-22: opening a project "feels jerky". The list faded out before the page faded in,
 /// so neither was on screen for a few frames. These pin the replacement: both views fully drawn the whole way and

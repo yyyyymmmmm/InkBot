@@ -11,7 +11,7 @@ nonisolated enum PinnedSection {
     typealias Meta = [String: JSONValue]
     typealias Patch = [String: JSONValue]
 
-    static let id = RosterRules.pinnedSectionId          // "hermes-hq-pinned"
+    static let id = RosterRules.pinnedSectionId          // "inkbot-pinned"
     static let name = RosterRules.pinnedSectionName      // "Pinned"
     static let homeKey = "pinnedFrom"
 

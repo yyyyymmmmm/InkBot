@@ -7,7 +7,7 @@ import Security
 import Testing
 import UniformTypeIdentifiers
 import UserNotifications
-@testable import HermesHQNative
+@testable import InkBot
 
 /// Simulates cross-process Share Extension IPC where a host app cannot stage a file inside the extension's own
 /// private container via `loadFileRepresentation`/`loadDataRepresentation` and instead hands a raw `file://` NSURL
@@ -112,10 +112,8 @@ private nonisolated final class RawFileURLImageProvider: NSItemProvider, @unchec
         let widgetsGroup = "$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID).widgets"
         let shareGroup = "$(AppIdentifierPrefix)$(HQ_APP_BUNDLE_ID).share"
 
-        for appEnt in ["App/Identity/HermesHQ-native.entitlements",
-                       "App/Identity/HermesHQ-original.entitlements",
-                       "App/Identity/HermesHQ-native-mac.entitlements",
-                       "App/Identity/HermesHQ-original-mac.entitlements"] {
+        for appEnt in ["App/Identity/InkBot.entitlements",
+                       "App/Identity/InkBot-mac.entitlements"] {
             let plist = try Self.readPlist(appEnt)
             let groups = try #require(plist["keychain-access-groups"] as? [String], "\(appEnt)")
             #expect(groups.first == appGroup, "\(appEnt) must keep primary app group first")
@@ -142,7 +140,7 @@ private nonisolated final class RawFileURLImageProvider: NSItemProvider, @unchec
             #expect(!groups.contains(pushGroup))
         }
 
-        let widgetPlist = try Self.readPlist("TalkActivityWidget/HermesHQTalkActivity.entitlements")
+        let widgetPlist = try Self.readPlist("TalkActivityWidget/InkBotTalkActivity.entitlements")
         let widgetGroups = try #require(widgetPlist["keychain-access-groups"] as? [String])
         #expect(Set(widgetGroups) == Set([widgetsGroup, pushGroup]))
         #expect(!widgetGroups.contains(appGroup))
@@ -159,7 +157,7 @@ private nonisolated final class RawFileURLImageProvider: NSItemProvider, @unchec
 
     @Test func accountVaultMigratesLegacyDefaultGroupItemToShareGroup() throws {
         let suffix = UUID().uuidString.prefix(8)
-        let service = "ai.hermes.hqnative.gateway.tests.migrate.\(suffix)"
+        let service = "com.inkbot.app.gateway.tests.migrate.\(suffix)"
         let vault = AccountVault(service: service, signedOutKey: "hqn.tests.migrate.\(suffix)")
         defer { vault.removeAll() }
 
@@ -216,7 +214,7 @@ private nonisolated final class RawFileURLImageProvider: NSItemProvider, @unchec
         }
 
         let savedPrefix = WidgetVault.testPrefix
-        WidgetVault.testPrefix = "ai.hermes.hq.widget-sec-test-\(UUID().uuidString.prefix(8))."
+        WidgetVault.testPrefix = "com.inkbot.app.widget-sec-test-\(UUID().uuidString.prefix(8))."
         defer {
             WidgetVault.deleteAll(service: WidgetVault.service(WidgetVault.previewsService))
             WidgetVault.testPrefix = savedPrefix
@@ -421,7 +419,7 @@ private nonisolated final class RawFileURLImageProvider: NSItemProvider, @unchec
         let plain = try JSONSerialization.data(withJSONObject: inner)
         let box = try AES.GCM.seal(plain, using: SymmetricKey(data: key), authenticating: PushSeal.aad)
         let sealed = UNMutableNotificationContent()
-        sealed.title = "HQ"
+        sealed.title = "InkBot"
         sealed.body = "New notification"
         sealed.userInfo = ["seal": ["v": 1, "kid": PushSeal.kid(key), "box": box.combined!.base64EncodedString()]]
 

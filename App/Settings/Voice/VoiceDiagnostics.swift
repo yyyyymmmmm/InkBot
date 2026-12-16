@@ -477,7 +477,7 @@ nonisolated struct VoiceRouteRead: Sendable, Equatable {
     func copy() {
         copyText(report)
         Haptics.play(.success)
-        HQToast.copied()   // [toast] the one "Copied"
+        InkBotToast.copied()   // [toast] the one "Copied"
     }
 
     /// [mac] Mac polish #11: the microphone's Privacy pane on the Mac.
@@ -513,27 +513,27 @@ struct VoiceDiagnosticsView: View {
             Section {
                 VStack(alignment: .leading, spacing: dp(14)) {
                     Text(Self.intro)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize(horizontal: false, vertical: true)
                     buttons
                     statusLine
                 }
-                .hqRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
+                .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                 // The list's own row inset, so the block lines up with the section labels and rows below.
                 .listRowInsets(EdgeInsets(top: 0, leading: dp(20), bottom: 0, trailing: dp(20)))
                 .listRowBackground(Color.clear)
-                .hqDesktopBareRow()
+                .inkBotDesktopBareRow()
             }
             Section {
                 ForEach(Array(model.facts.rows.enumerated()), id: \.offset) { index, row in
                     factRow(VoiceAudioFacts.display(row)).accessibilityIdentifier("voice.diag.row.\(index)")
                 }
-            } header: { HQSectionLabel { Text("Right Now") } }
+            } header: { InkBotSectionLabel { Text("Right Now") } }
             Section {
                 if model.events.isEmpty {
                     Text("None yet.")
-                        .foregroundStyle(Color.hqLabel2)
+                        .foregroundStyle(Color.inkBotLabel2)
                         .accessibilityIdentifier("voice.diag.events.none")
                 } else {
                     VStack(alignment: .leading, spacing: dp(8)) {
@@ -542,9 +542,9 @@ struct VoiceDiagnosticsView: View {
                     .padding(.vertical, dp(6))
                     .accessibilityIdentifier("voice.diag.events")
                 }
-            } header: { HQSectionLabel {
+            } header: { InkBotSectionLabel {
                 Text("Recent Audio Events")
-            } } footer: { HQSectionFooter {
+            } } footer: { InkBotSectionFooter {
                 Text("What was said is never kept here, and neither is your gateway’s address.")
             } }
             Section {
@@ -555,7 +555,7 @@ struct VoiceDiagnosticsView: View {
                 }
                 .accessibilityIdentifier("voice.diag.copy")
             }
-        }.hqMacSettingsRowInsets() }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsList()
         .onAppear { model.pageShown() }
         .onDisappear { model.pageLeft() }
@@ -580,13 +580,13 @@ struct VoiceDiagnosticsView: View {
     private func testButton(_ title: String, id: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(Font.hq(.subheadline, weight: .semibold))
+                .font(Font.inkBot(.subheadline, weight: .semibold))
                 .lineLimit(nil)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: dp(30))
         }
-        .hqGlassButtonStyle()
+        .inkBotGlassButtonStyle()
         .disabled(!enabled)
         .accessibilityIdentifier(id)
     }
@@ -596,13 +596,13 @@ struct VoiceDiagnosticsView: View {
     @ViewBuilder private var statusLine: some View {
         let status = model.shownStatus
         let text = Text(status.text)
-            .font(Font.hq(.subheadline))
-            .foregroundStyle(Color.hqLabel)
+            .font(Font.inkBot(.subheadline))
+            .foregroundStyle(Color.inkBotLabel)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("voice.diag.status")
         if status == .microphoneOff {
             let open = Button(PrivacySettingsLink.openTitle, action: model.openSystemSettings)
-                .font(Font.hq(.subheadline, weight: .semibold))
+                .font(Font.inkBot(.subheadline, weight: .semibold))
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("voice.diag.open-settings")
             if typeSize.isAccessibilitySize {
@@ -625,14 +625,14 @@ struct VoiceDiagnosticsView: View {
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(row.name).foregroundStyle(Color.hqLabel)
-                    Text(row.value).foregroundStyle(Color.hqLabel2)
+                    Text(row.name).foregroundStyle(Color.inkBotLabel)
+                    Text(row.value).foregroundStyle(Color.inkBotLabel2)
                 }
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
-                    Text(row.name).foregroundStyle(Color.hqLabel).fixedSize(horizontal: false, vertical: true)
+                    Text(row.name).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Text(row.value).foregroundStyle(Color.hqLabel2).multilineTextAlignment(.trailing)
+                    Text(row.value).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.trailing)
                 }
             }
         }
@@ -645,11 +645,11 @@ struct VoiceDiagnosticsView: View {
     private func eventLine(_ event: VoiceEvent) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
             Text(VoiceReport.time(event.at))
-                .font(Font.hq(.footnote).monospacedDigit())
-                .foregroundStyle(Color.hqLabel2)
+                .font(Font.inkBot(.footnote).monospacedDigit())
+                .foregroundStyle(Color.inkBotLabel2)
             Text(event.text)
-                .font(Font.hq(.footnote))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.footnote))
+                .foregroundStyle(Color.inkBotLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)

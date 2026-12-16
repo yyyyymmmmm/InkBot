@@ -88,8 +88,8 @@ nonisolated enum BotExtrasRules {
         guard !installed else { return }
         installed = true
         #if DEBUG
-        // UI tests: no mutes and the first-mute tip not yet shown (`-HQDebugResetBotMutes YES`).
-        if UserDefaults.standard.bool(forKey: "HQDebugResetBotMutes") { BotMuteCenter.shared.resetForTests() }
+        // UI tests: no mutes and the first-mute tip not yet shown (`-InkBotDebugResetBotMutes YES`).
+        if UserDefaults.standard.bool(forKey: "InkBotDebugResetBotMutes") { BotMuteCenter.shared.resetForTests() }
         #endif
         BotMenuHooks.providers[.newChat] = { bot, host in
             .action(String(localized: "New Chat"), "square.and.pencil") { [weak host] in
@@ -307,12 +307,12 @@ struct MuteTipView: View {
     var body: some View {
         HStack(alignment: .top, spacing: dp(12)) {
             Image(systemName: "bell.slash.fill")
-                .font(Font.hq(.title3))
-                .foregroundStyle(Color.hqTint)
+                .font(Font.inkBot(.title3))
+                .foregroundStyle(Color.inkBotTint)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text("Muted on This \(DeviceWord.name)").font(Font.hq(.headline)).foregroundStyle(Color.hqLabel)
-                Text(BotMutes.scope).font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                Text("Muted on This \(DeviceWord.name)").font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
+                Text(BotMutes.scope).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)

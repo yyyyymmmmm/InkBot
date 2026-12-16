@@ -10,7 +10,7 @@ nonisolated enum AttachmentBubbleLayout {
     static let captionGap: CGFloat = MacIdiom.pt(6)
 
     private static func timeAttr(_ time: Date?, mine: Bool, capsule: Bool, style: ChatStyle) -> (String?, CGSize) {
-        guard let time, HQShape.showsTime(mine: mine) else { return (nil, .zero) }
+        guard let time, InkBotShape.showsTime(mine: mine) else { return (nil, .zero) }
         let text = ChatRowBuilder.clock(time)
         let w = ceil((text as NSString).size(withAttributes: [.font: style.time]).width)
         return (text, CGSize(width: w, height: style.timeLineHeight))
@@ -169,7 +169,7 @@ nonisolated enum AttachmentBubbleLayout {
 
     /// A grid tile's corner: alone, a card's; inside a bubble's fill, a smaller one that sits within the bubble's.
     static func gridRadius(inFill: Bool) -> CGFloat {
-        inFill ? max(HQShape.radius(4, .card), min(12, ChatMetrics.bubbleRadius - 6)) : HQShape.radius(12, .card)
+        inFill ? max(InkBotShape.radius(4, .card), min(12, ChatMetrics.bubbleRadius - 6)) : InkBotShape.radius(12, .card)
     }
 
     /// What a sent bubble with attachments lifts from the composer (row coordinates): its photos, file rows and

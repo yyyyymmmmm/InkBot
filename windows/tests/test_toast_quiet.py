@@ -32,12 +32,12 @@ class QuietReadbackTests(unittest.TestCase):
             root = Path(tmp)
             def save(name, rows):
                 (root / name).write_bytes(('\r\n'.join(rows) + '\r\n').encode())
-            save('hermes-hq.log.1', lines[:3]); save('hermes-hq.log', lines[3:])
-            save('hermes-hq.log.2', ['not part of this walk']); save('automation.log', [FINISH])
+            save('inkbot.log.1', lines[:3]); save('inkbot.log', lines[3:])
+            save('inkbot.log.2', ['not part of this walk']); save('automation.log', [FINISH])
             self.assertIsNone(quiet.check(quiet.current_lines(root), STAMP, SHA))
-            save('hermes-hq.log.1', lines[3:]); save('hermes-hq.log', lines[:3])
+            save('inkbot.log.1', lines[3:]); save('inkbot.log', lines[:3])
             with self.assertRaises(quiet.Gap): quiet.check(quiet.current_lines(root), STAMP, SHA)
-            (root / 'hermes-hq.log').unlink(); save('hermes-hq.log.1', lines)
+            (root / 'inkbot.log').unlink(); save('inkbot.log.1', lines)
             with self.assertRaises(FileNotFoundError): quiet.check(quiet.current_lines(root), STAMP, SHA)
 
     def test_all_known_suppressions_can_continue_but_do_not_require_a_cold_reply(self):

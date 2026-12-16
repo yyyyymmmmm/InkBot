@@ -50,7 +50,7 @@ nonisolated struct GoalShelfCard: Hashable, Sendable, Identifiable {
     var next: GoalShelfNext
     /// What VoiceOver hears: the Goals view's card's words (`GoalViews.spoken`).
     var spoken: String
-    /// [goals step 3] The bots on the goal, the lead first (`GoalBots.team`); empty with no bot or before 0.9.66.
+    /// [goals step 3] The bots on the goal, the lead first (`GoalBots.team`); empty with no bot or before 0.1.0.
     var team: [String] = []
     /// The first of `team` leads the goal.
     var led = false

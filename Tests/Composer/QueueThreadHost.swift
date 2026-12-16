@@ -1,5 +1,5 @@
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
 @MainActor final class QueueThreadHost: ChatThreadsHost {
     var onChange: (() -> Void)?

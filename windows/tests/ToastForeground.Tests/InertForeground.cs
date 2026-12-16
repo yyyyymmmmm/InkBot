@@ -1,12 +1,12 @@
 using Hermes.Core.Notifications;
 using Hermes.Core.Shell;
-using HermesHQ.Services;
+using InkBot.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 // These are the only edges visible to the linked foreground method. The trace records getter names,
 // not their values. No WinUI runtime, native import, input, session transport or desktop is linked.
-namespace HermesHQ.Services
+namespace InkBot.Services
 {
     internal sealed class Scene
     {
@@ -65,7 +65,7 @@ namespace Microsoft.UI.Xaml
         internal XamlRoot? XamlRoot => Scene.Now.Read(rootRead, Scene.Now.Root, rootRead == "root" ? null : new XamlRoot());
     }
 }
-namespace HermesHQ.Pages
+namespace InkBot.Pages
 {
     internal sealed class ShellPage : FrameworkElement
     {
@@ -89,7 +89,7 @@ namespace HermesHQ.Pages
         internal object? FindName(string name) => Scene.Now.Read("composer", name == "Composer" ? Scene.Now.Composer : null, new object());
     }
 }
-namespace HermesHQ.Features.Notifications
+namespace InkBot.Features.Notifications
 {
     internal static class NotificationsFeature
     {

@@ -2,7 +2,7 @@ import UIKit
 
 /// A minimized question sits above the message field. Only an explicit answer or skip resolves the request.
 final class QuestionResumeView: UIView {
-    private let button = UIButton(type: .system).hqPad()
+    private let button = UIButton(type: .system).inkBotPad()
     private var count = 1
     var onTap: (() -> Void)?
 
@@ -37,7 +37,7 @@ final class QuestionResumeView: UIView {
     func announce() { UIAccessibility.post(notification: .layoutChanged, argument: button) }
 
     private func applyLook() {
-        var c = Theme.isDesktop ? UIButton.Configuration.filled() : UIButton.Configuration.hqGlass()
+        var c = Theme.isDesktop ? UIButton.Configuration.filled() : UIButton.Configuration.inkBotGlass()
         c.title = count > 1 ? String(localized: "Answer questions") : String(localized: "Answer question")
         c.image = UIImage(systemName: "chevron.up", withConfiguration: UIImage.SymbolConfiguration(textStyle: .body, scale: .small))
         c.imagePlacement = .trailing
@@ -47,7 +47,7 @@ final class QuestionResumeView: UIView {
         c.cornerStyle = .capsule
         c.contentInsets = NSDirectionalEdgeInsets(top: dp(12), leading: dp(16), bottom: dp(12), trailing: dp(16))
         c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
-            var a = a; a.font = HQFont.preferred(.body); return a
+            var a = a; a.font = InkBotFont.preferred(.body); return a
         }
         button.configuration = c
     }

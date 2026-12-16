@@ -2,7 +2,7 @@
 // a `data_url` over the socket.
 //   (e) GET  /api/config?profile=P                 stt.enabled (a failed read counts as on), in parallel with (a)
 //   (a) GET  /api/files?profile=P                  the files root (cached per account and profile)
-//   (b) POST /api/files/upload-stream?profile=P    multipart into <root>/.dispatch-attachments/<UUID>/voice-memo.m4a
+//   (b) POST /api/files/upload-stream?profile=P    multipart into <root>/.inkbot-attachments/<UUID>/voice-memo.m4a
 //   (c) file.attach {session_id, profile, name, path}   (the caller's closure: resume once on 4001)
 //   (d) DELETE /api/files?profile=P                the staging folder, when the gateway kept its own copy elsewhere
 //   (f) POST /api/audio/transcribe?profile=P       once per recording, kept by memo file
@@ -28,7 +28,7 @@ nonisolated struct StagedMemo: Sendable, Equatable {
 }
 
 nonisolated final class MemoUploader: Sendable {
-    static let stagingFolder = ".dispatch-attachments"
+    static let stagingFolder = ".inkbot-attachments"
     static let attachKeys: Set<String> = ["session_id", "profile", "path", "data_url", "name"]
 
     let client: any GatewayClient

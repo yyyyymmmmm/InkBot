@@ -11,26 +11,26 @@ enum MenusSheet {
     /// `.cancel` drew the same ✕ but VoiceOver called it Cancel, and a pick-or-close list throws nothing away.
     static func wrap(_ root: UIViewController, title: String, closeWord: UIBarButtonItem.SystemItem = .cancel) -> UINavigationController {
         root.title = title
-        let cancel = UIBarButtonItem.hqClose(DeviceWord.isMac ? closeWord : .close, action: UIAction { [weak root] _ in
+        let cancel = UIBarButtonItem.inkBotClose(DeviceWord.isMac ? closeWord : .close, action: UIAction { [weak root] _ in
             guard let root else { return }
             MenusSheet.close(root) {}
         })
         cancel.accessibilityIdentifier = "sheet.cancel"
         // [mac] Stress test 2026-10-28 #55: a lone Done (Commands) sits trailing on the Mac; a picker's Cancel leads.
-        if DeviceWord.isMac && closeWord != .cancel { root.navigationItem.hqPlaceClose(cancel) } else { root.navigationItem.leftBarButtonItem = cancel }
+        if DeviceWord.isMac && closeWord != .cancel { root.navigationItem.inkBotPlaceClose(cancel) } else { root.navigationItem.leftBarButtonItem = cancel }
         root.navigationItem.largeTitleDisplayMode = .never
         let navigation = UINavigationController(rootViewController: root)
         SheetStyle.apply(navigation, from: nil)   // UX study #161: a form sheet in two panes
         if let sheet = navigation.sheetPresentationController {
             sheet.detents = [.medium(), .large()]
-            sheet.hqPreferLargeAtAccessibilitySizes()   // [a11y]
+            sheet.inkBotPreferLargeAtAccessibilitySizes()   // [a11y]
             sheet.selectedDetentIdentifier = .medium
             // No grabber, as every other sheet (ChatSheet.wrap; verify round 1 found the two kinds side by side).
             sheet.prefersGrabberVisible = false
             sheet.prefersScrollingExpandsWhenScrolledToEdge = true
             // [glass] On Liquid Glass at half height, rows on solid cards (the bubbles never tint a value); opaque at
             // full height and in the Desktop Look.
-            sheet.hqGlassPage()
+            sheet.inkBotGlassPage()
         }
         return navigation
     }
@@ -51,7 +51,7 @@ enum MenusSheet {
         search.searchBar.autocapitalizationType = .none
         if !autocorrect { search.searchBar.autocorrectionType = .no; search.searchBar.spellCheckingType = .no }
         search.searchBar.searchTextField.accessibilityIdentifier = "sheet.search"
-        search.searchBar.hqSolidOnGlass()   // [glass-design] solid like the cards while the sheet sits on glass
+        search.searchBar.inkBotSolidOnGlass()   // [glass-design] solid like the cards while the sheet sits on glass
         return search
     }
 
@@ -83,7 +83,7 @@ enum MenusSheet {
     /// Opens the sheet to its large detent (Reduce Motion: without animation).
     static func expand(_ controller: UIViewController) {
         guard let sheet = controller.navigationController?.sheetPresentationController, sheet.selectedDetentIdentifier != .large else { return }
-        if HQMotion.reduced {
+        if InkBotMotion.reduced {
             sheet.selectedDetentIdentifier = .large
         } else {
             sheet.animateChanges { sheet.selectedDetentIdentifier = .large }
@@ -110,7 +110,7 @@ extension UITableView {
     /// After the rows above it changed (a star added or took away Favorites), scrolls so the row at `path` is back at
     /// `before` (its top on screen, window coordinates). Estimated heights settle as rows lay out: measure the row as
     /// drawn, move, and measure again (≤ 3 passes).
-    func hqHoldRow(at path: IndexPath, onScreenAt before: CGFloat) {
+    func inkBotHoldRow(at path: IndexPath, onScreenAt before: CGFloat) {
         for _ in 0..<3 {
             layoutIfNeeded()
             let drawn = cellForRow(at: path).map { $0.convert($0.bounds, to: nil).minY }
@@ -126,11 +126,11 @@ extension UITableView {
     }
 }
 
-/// A loading row: one bar of a given width in the one placeholder (`HQSkeleton`), VoiceOver silent (the table
+/// A loading row: one bar of a given width in the one placeholder (`InkBotSkeleton`), VoiceOver silent (the table
 /// announces "Loading …").
 final class MenusSkeletonCell: UITableViewCell {
     static let reuse = "menus.skeleton"
-    private let skeleton = HQSkeletonView()
+    private let skeleton = InkBotSkeletonView()
     private lazy var bar = skeleton.addBar()
     private var fraction: CGFloat = 0.5
 
@@ -159,13 +159,13 @@ final class MenusSkeletonCell: UITableViewCell {
     }
 }
 
-/// [design-study step 2] The menus' section headers: the one section header (`HQSectionHeaderView`), as typed in the
+/// [design-study step 2] The menus' section headers: the one section header (`InkBotSectionHeaderView`), as typed in the
 /// Native look (it was Footnote here alone), the desktop's capitals in the Desktop Look.
-final class MenusSectionHeader: HQSectionHeaderView {
+final class MenusSectionHeader: InkBotSectionHeaderView {
     static let reuse = "menus.header"
 }
 
-/// The HUD (S:ui-kit/hud.ts), now the app's one toast (`HQToast`): confirming something you can't see ("Moved to
+/// The HUD (S:ui-kit/hud.ts), now the app's one toast (`InkBotToast`): confirming something you can't see ("Moved to
 /// Work"), over the screen `view` belongs to, announced. A thin forwarder kept for its many callers.
 enum MenusHUD {
     /// `seconds` nil: it stays until `hide(_:)` (a "Preparing to Share…" toast that the answer takes down); the default
@@ -173,19 +173,19 @@ enum MenusHUD {
     @discardableResult
     static func show(_ text: String, symbol: String? = "checkmark", in view: UIView? = nil, seconds: Double? = 1.5,
                      atFoot: Bool = false) -> UIView? {
-        let duration: HQToast.Duration = seconds.map { $0 == 1.5 ? .auto : .seconds($0) } ?? .untilDismissed
-        return HQToast.show(text, symbol: symbol, duration: duration, over: view, identifier: "menus.hud")
+        let duration: InkBotToast.Duration = seconds.map { $0 == 1.5 ? .auto : .seconds($0) } ?? .untilDismissed
+        return InkBotToast.show(text, symbol: symbol, duration: duration, over: view, identifier: "menus.hud")
     }
 
     static func hide(_ hud: UIView?) {
-        (hud as? HQToast)?.dismiss(animated: true)
+        (hud as? InkBotToast)?.dismiss(animated: true)
     }
 }
 
 extension UIFont {
     /// A text style's font at another weight, scaling with Dynamic Type.
     static func menusFont(_ style: UIFont.TextStyle, weight: UIFont.Weight) -> UIFont {
-        let base = HQFont.preferred(style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
-        return UIFontMetrics(forTextStyle: style).scaledFont(for: HQFont.face(ofSize: base.pointSize, weight: weight))
+        let base = InkBotFont.preferred(style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: InkBotFont.face(ofSize: base.pointSize, weight: weight))
     }
 }

@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 struct MediaStoreTrimTests {
     private func file(_ url: URL, size: Int64, date: Date) throws {

@@ -4,75 +4,75 @@
 import Foundation
 import Testing
 import UIKit
-@testable import HermesHQNative
+@testable import InkBot
 
-@MainActor @Suite(.serialized) struct HQAccessibilitySettingsTests {
+@MainActor @Suite(.serialized) struct InkBotAccessibilitySettingsTests {
     @Test func overridesParseFromLaunchArguments() {
         let name = "a11y-tests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
-        #expect((HQAccessibility.Overrides.parse(defaults)) == (.init()), "nothing set: nothing forced")
-        defaults.set("YES", forKey: "HQA11yReduceMotion")
-        defaults.set("YES", forKey: "HQA11yBoldText")
-        defaults.set("YES", forKey: "HQA11yVoiceOver")
-        let parsed = HQAccessibility.Overrides.parse(defaults)
+        #expect((InkBotAccessibility.Overrides.parse(defaults)) == (.init()), "nothing set: nothing forced")
+        defaults.set("YES", forKey: "InkBotA11yReduceMotion")
+        defaults.set("YES", forKey: "InkBotA11yBoldText")
+        defaults.set("YES", forKey: "InkBotA11yVoiceOver")
+        let parsed = InkBotAccessibility.Overrides.parse(defaults)
         #expect(parsed.reduceMotion && parsed.boldText && parsed.voiceOver)
         #expect(!(parsed.reduceTransparency || parsed.buttonShapes || parsed.contrast))
-        let settings = HQAccessibility.settings(size: .large, overrides: parsed)
+        let settings = InkBotAccessibility.settings(size: .large, overrides: parsed)
         #expect(settings.reduceMotion && settings.boldText && settings.voiceOver)
     }
 
     @Test func accessibilitySizeTiers() {
-        #expect(!(HQAccessibility.settings(size: .extraExtraExtraLarge).isAccessibilitySize))
-        let ax1 = HQAccessibility.settings(size: .accessibilityMedium)
+        #expect(!(InkBotAccessibility.settings(size: .extraExtraExtraLarge).isAccessibilitySize))
+        let ax1 = InkBotAccessibility.settings(size: .accessibilityMedium)
         #expect(ax1.isAccessibilitySize)
         #expect(!(ax1.isLargeAccessibilitySize), "AX1 keeps the chat title's face")
-        #expect(HQAccessibility.settings(size: .accessibilityLarge).isLargeAccessibilitySize, "AX2 drops it")
-        #expect(HQAccessibility.settings(size: .accessibilityExtraExtraExtraLarge).isLargeAccessibilitySize)
+        #expect(InkBotAccessibility.settings(size: .accessibilityLarge).isLargeAccessibilitySize, "AX2 drops it")
+        #expect(InkBotAccessibility.settings(size: .accessibilityExtraExtraExtraLarge).isLargeAccessibilitySize)
     }
 
     @Test func didChangePostsOncePerRealChange() {
-        let before = HQAccessibility.changeCount
-        defer { HQAccessibility.refresh(forgetNotified: true) }
-        var settings = HQAccessibility.settings(size: .large)
-        HQAccessibility.consider(settings)                       // a known starting point
-        let start = HQAccessibility.changeCount
+        let before = InkBotAccessibility.changeCount
+        defer { InkBotAccessibility.refresh(forgetNotified: true) }
+        var settings = InkBotAccessibility.settings(size: .large)
+        InkBotAccessibility.consider(settings)                       // a known starting point
+        let start = InkBotAccessibility.changeCount
         _ = before
-        #expect(!(HQAccessibility.consider(settings)), "the same settings again: nothing posted")
+        #expect(!(InkBotAccessibility.consider(settings)), "the same settings again: nothing posted")
         settings.contentSize = .accessibilityLarge
-        #expect(HQAccessibility.consider(settings))
-        #expect(!(HQAccessibility.consider(settings)))
+        #expect(InkBotAccessibility.consider(settings))
+        #expect(!(InkBotAccessibility.consider(settings)))
         settings.boldText.toggle()
-        #expect(HQAccessibility.consider(settings))
-        #expect((HQAccessibility.changeCount - start) == (2), "two real changes, two posts")
+        #expect(InkBotAccessibility.consider(settings))
+        #expect((InkBotAccessibility.changeCount - start) == (2), "two real changes, two posts")
     }
 
     @Test func theNotifiedSizeWinsOverTheApplications() {
-        defer { HQAccessibility.refresh(forgetNotified: true) }
-        HQAccessibility.refresh(notifiedSize: .accessibilityExtraLarge)
-        #expect((HQAccessibility.current.contentSize) == (.accessibilityExtraLarge), "the size in the notification is used even while UIApplication still reads the old one")
-        HQAccessibility.refresh(forgetNotified: true)
-        #expect((HQAccessibility.current.contentSize) == (UIApplication.shared.preferredContentSizeCategory))
+        defer { InkBotAccessibility.refresh(forgetNotified: true) }
+        InkBotAccessibility.refresh(notifiedSize: .accessibilityExtraLarge)
+        #expect((InkBotAccessibility.current.contentSize) == (.accessibilityExtraLarge), "the size in the notification is used even while UIApplication still reads the old one")
+        InkBotAccessibility.refresh(forgetNotified: true)
+        #expect((InkBotAccessibility.current.contentSize) == (UIApplication.shared.preferredContentSizeCategory))
     }
 
     @Test func sheetsOpenLargeOnlyAtAccessibilitySizes() {
-        defer { HQAccessibility.refresh(forgetNotified: true) }
+        defer { InkBotAccessibility.refresh(forgetNotified: true) }
         let host = UIViewController()
         host.modalPresentationStyle = .pageSheet
         let sheet = host.sheetPresentationController!
         sheet.detents = [.medium()]
-        HQAccessibility.refresh(notifiedSize: .large)
-        sheet.hqPreferLargeAtAccessibilitySizes()
+        InkBotAccessibility.refresh(notifiedSize: .large)
+        sheet.inkBotPreferLargeAtAccessibilitySizes()
         #expect((sheet.detents.count) == (1), "standard sizes: untouched")
         #expect((sheet.selectedDetentIdentifier) == nil)
-        HQAccessibility.refresh(notifiedSize: .accessibilityLarge)
-        sheet.hqPreferLargeAtAccessibilitySizes()
+        InkBotAccessibility.refresh(notifiedSize: .accessibilityLarge)
+        sheet.inkBotPreferLargeAtAccessibilitySizes()
         #expect((sheet.detents.count) == (2), "a medium-only sheet gains the large detent")
         #expect((sheet.selectedDetentIdentifier) == (.large))
     }
 }
 
-@MainActor @Suite(.serialized) struct HQFontTests {
+@MainActor @Suite(.serialized) struct InkBotFontTests {
     private let sizes: [UIContentSizeCategory] = [.extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge,
                                                   .accessibilityMedium, .accessibilityLarge, .accessibilityExtraLarge,
                                                   .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge]
@@ -80,37 +80,37 @@ import UIKit
     @Test func scaledFollowsEveryTextSizeAndNeverShrinksGoingUp() {
         var last: CGFloat = 0
         for size in sizes {
-            let font = HQFont.scaled(14, like: .subheadline, category: size)
+            let font = InkBotFont.scaled(14, like: .subheadline, category: size)
             #expect((font.pointSize) >= (last), "\(size.rawValue)")
             last = font.pointSize
         }
-        #expect(abs((HQFont.scaled(14, like: .subheadline, category: .large).pointSize) - (14)) <= 0.01)
-        #expect((HQFont.scaled(14, like: .subheadline, category: .accessibilityExtraExtraExtraLarge).pointSize) > (25))
-        #expect((HQFont.scaled(14, like: .subheadline, category: .extraSmall).pointSize) < (14))
-        #expect((HQFont.scaled(12, like: .caption1, category: .extraSmall).pointSize) >= (11), "nothing under 11 pt at XS")
+        #expect(abs((InkBotFont.scaled(14, like: .subheadline, category: .large).pointSize) - (14)) <= 0.01)
+        #expect((InkBotFont.scaled(14, like: .subheadline, category: .accessibilityExtraExtraExtraLarge).pointSize) > (25))
+        #expect((InkBotFont.scaled(14, like: .subheadline, category: .extraSmall).pointSize) < (14))
+        #expect((InkBotFont.scaled(12, like: .caption1, category: .extraSmall).pointSize) >= (11), "nothing under 11 pt at XS")
     }
 
     @Test func capsHold() {
         for size in sizes {
-            #expect((HQFont.scaled(15, weight: .semibold, like: .subheadline, cap: 22, category: size).pointSize) <= (22.01))
-            #expect((HQFont.mono(12.5, like: .footnote, cap: 22, category: size).pointSize) <= (22.01))
-            #expect((HQFont.digits(12, weight: .semibold, like: .caption1, cap: 18, category: size).pointSize) <= (18.01))
-            #expect((HQFont.style(.headline, weight: .semibold, cap: 22, category: size).pointSize) <= (22.01))
-            #expect((HQFont.symbolSize(20, cap: 28, category: size)) <= (28))
+            #expect((InkBotFont.scaled(15, weight: .semibold, like: .subheadline, cap: 22, category: size).pointSize) <= (22.01))
+            #expect((InkBotFont.mono(12.5, like: .footnote, cap: 22, category: size).pointSize) <= (22.01))
+            #expect((InkBotFont.digits(12, weight: .semibold, like: .caption1, cap: 18, category: size).pointSize) <= (18.01))
+            #expect((InkBotFont.style(.headline, weight: .semibold, cap: 22, category: size).pointSize) <= (22.01))
+            #expect((InkBotFont.symbolSize(20, cap: 28, category: size)) <= (28))
         }
-        #expect(abs((HQFont.scaled(15, like: .subheadline, cap: 22, category: .accessibilityExtraExtraExtraLarge).pointSize) - (22)) <= 0.01)
+        #expect(abs((InkBotFont.scaled(15, like: .subheadline, cap: 22, category: .accessibilityExtraExtraExtraLarge).pointSize) - (22)) <= 0.01)
     }
 
     @Test func monoIsMonospaced() {
-        #expect(HQFont.mono(13, like: .footnote, category: .large).fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
+        #expect(InkBotFont.mono(13, like: .footnote, category: .large).fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
     }
 
     @Test func boldTextStepsEachWeightOnce() {
-        #expect((HQFont.drawn(.regular, bold: false)) == (.regular))
-        #expect((HQFont.drawn(.regular, bold: true)) == (.semibold))
-        #expect((HQFont.drawn(.medium, bold: true)) == (.semibold))
-        #expect((HQFont.drawn(.semibold, bold: true)) == (.bold))
-        #expect((HQFont.drawn(.bold, bold: true)) == (.heavy))
+        #expect((InkBotFont.drawn(.regular, bold: false)) == (.regular))
+        #expect((InkBotFont.drawn(.regular, bold: true)) == (.semibold))
+        #expect((InkBotFont.drawn(.medium, bold: true)) == (.semibold))
+        #expect((InkBotFont.drawn(.semibold, bold: true)) == (.bold))
+        #expect((InkBotFont.drawn(.bold, bold: true)) == (.heavy))
     }
 }
 
@@ -137,12 +137,12 @@ import UIKit
     /// The real Bold Text setting already hands the app heavier fonts; the app steps its drawn weights only when it
     /// has not (the DEBUG switch, where the system does nothing).
     @Test func drawnWeightsStepOnlyWhenTheSystemHasNotBoldedAlready() {
-        #expect(HQAccessibility.stepsDrawnWeights(boldText: true, systemBoldsFonts: false))
-        #expect(!HQAccessibility.stepsDrawnWeights(boldText: true, systemBoldsFonts: true), "no double bold on a real phone")
-        #expect(!HQAccessibility.stepsDrawnWeights(boldText: false, systemBoldsFonts: false))
-        #expect(!HQAccessibility.fontIsAlreadyBold(UIFont.systemFont(ofSize: 17, weight: .regular)))
-        #expect(HQAccessibility.fontIsAlreadyBold(UIFont.systemFont(ofSize: 17, weight: .medium)), "what Bold Text returns for a plain system font")
-        #expect(HQAccessibility.fontIsAlreadyBold(UIFont.systemFont(ofSize: 17, weight: .semibold)))
+        #expect(InkBotAccessibility.stepsDrawnWeights(boldText: true, systemBoldsFonts: false))
+        #expect(!InkBotAccessibility.stepsDrawnWeights(boldText: true, systemBoldsFonts: true), "no double bold on a real phone")
+        #expect(!InkBotAccessibility.stepsDrawnWeights(boldText: false, systemBoldsFonts: false))
+        #expect(!InkBotAccessibility.fontIsAlreadyBold(UIFont.systemFont(ofSize: 17, weight: .regular)))
+        #expect(InkBotAccessibility.fontIsAlreadyBold(UIFont.systemFont(ofSize: 17, weight: .medium)), "what Bold Text returns for a plain system font")
+        #expect(InkBotAccessibility.fontIsAlreadyBold(UIFont.systemFont(ofSize: 17, weight: .semibold)))
     }
 
     @Test func codeLabelFollowsTheTextSizeUpToItsCap() {
@@ -151,102 +151,102 @@ import UIKit
     }
 }
 
-@MainActor @Suite(.serialized) struct HQAnnounceTests {
-    init() { HQAnnounce.resetForTests(); HQAnnounce.alwaysLog = true }
-    private func done() { HQAnnounce.resetForTests(); HQAnnounce.alwaysLog = false }
+@MainActor @Suite(.serialized) struct InkBotAnnounceTests {
+    init() { InkBotAnnounce.resetForTests(); InkBotAnnounce.alwaysLog = true }
+    private func done() { InkBotAnnounce.resetForTests(); InkBotAnnounce.alwaysLog = false }
 
     @Test func coalescedWordsInsideTwoSecondsAreSaidOnce() {
         defer { done() }
         var clock = Date(timeIntervalSince1970: 1_000)
-        HQAnnounce.now = { clock }
-        #expect(HQAnnounce.say("Trying again automatically", coalesce: true))
+        InkBotAnnounce.now = { clock }
+        #expect(InkBotAnnounce.say("Trying again automatically", coalesce: true))
         clock.addTimeInterval(1)
-        #expect(!(HQAnnounce.say("Trying again automatically", coalesce: true)), "a repeat 1 s later is dropped")
-        #expect(HQAnnounce.say("Connected", coalesce: true), "other words are not")
+        #expect(!(InkBotAnnounce.say("Trying again automatically", coalesce: true)), "a repeat 1 s later is dropped")
+        #expect(InkBotAnnounce.say("Connected", coalesce: true), "other words are not")
         clock.addTimeInterval(1.5)
-        #expect(HQAnnounce.say("Trying again automatically", coalesce: true), "2.5 s after the first, it is said again")
-        #expect((HQAnnounce.log) == (["Trying again automatically", "Connected", "Trying again automatically"]))
+        #expect(InkBotAnnounce.say("Trying again automatically", coalesce: true), "2.5 s after the first, it is said again")
+        #expect((InkBotAnnounce.log) == (["Trying again automatically", "Connected", "Trying again automatically"]))
     }
 
     /// "Copied" on two messages in a row, "No results" for two searches: each is its own event and is spoken.
     @Test func ordinaryRepeatsAreSpokenEveryTime() {
         defer { done() }
         var clock = Date(timeIntervalSince1970: 1_000)
-        HQAnnounce.now = { clock }
-        #expect(HQAnnounce.say("Copied"))
+        InkBotAnnounce.now = { clock }
+        #expect(InkBotAnnounce.say("Copied"))
         clock.addTimeInterval(0.5)
-        #expect(HQAnnounce.say("Copied"), "a second copy half a second later is spoken too")
-        #expect(HQAnnounce.say("Copied", coalesce: true) == false, "only a caller that asks is coalesced")
-        #expect(HQAnnounce.log == ["Copied", "Copied"])
+        #expect(InkBotAnnounce.say("Copied"), "a second copy half a second later is spoken too")
+        #expect(InkBotAnnounce.say("Copied", coalesce: true) == false, "only a caller that asks is coalesced")
+        #expect(InkBotAnnounce.log == ["Copied", "Copied"])
     }
 
     @Test func aFocusMoveIsLoggedNotAnnounced() {
         defer { done() }
-        HQAnnounce.noteFocusSpoke("Wrong password")
-        #expect(HQAnnounce.log == ["focus: Wrong password"])
+        InkBotAnnounce.noteFocusSpoke("Wrong password")
+        #expect(InkBotAnnounce.log == ["focus: Wrong password"])
     }
 
     @Test func emptyAndMissingWordsAreNotSaid() {
         defer { done() }
-        #expect(!(HQAnnounce.say(nil)))
-        #expect(!(HQAnnounce.say("")))
-        #expect(HQAnnounce.log.isEmpty)
+        #expect(!(InkBotAnnounce.say(nil)))
+        #expect(!(InkBotAnnounce.say("")))
+        #expect(InkBotAnnounce.log.isEmpty)
     }
 
     @Test func aFloodKeepsTheLastTwenty() {
         defer { done() }
-        for index in 0..<50 { HQAnnounce.say("Reply \(index)", priority: .low) }
-        #expect((HQAnnounce.log.count) == (20))
-        #expect((HQAnnounce.log.last) == ("Reply 49"))
-        #expect((HQAnnounce.log.first) == ("Reply 30"))
+        for index in 0..<50 { InkBotAnnounce.say("Reply \(index)", priority: .low) }
+        #expect((InkBotAnnounce.log.count) == (20))
+        #expect((InkBotAnnounce.log.last) == ("Reply 49"))
+        #expect((InkBotAnnounce.log.first) == ("Reply 30"))
     }
 
     @Test func nothingIsSaidWithoutVoiceOver() {
         defer { done() }
-        guard !HQAccessibility.voiceOver else { return }   // VoiceOver (or its override) is on in this run
-        HQAnnounce.alwaysLog = false
-        #expect(!(HQAnnounce.say("Copied")))
-        #expect(HQAnnounce.log.isEmpty)
+        guard !InkBotAccessibility.voiceOver else { return }   // VoiceOver (or its override) is on in this run
+        InkBotAnnounce.alwaysLog = false
+        #expect(!(InkBotAnnounce.say("Copied")))
+        #expect(InkBotAnnounce.log.isEmpty)
     }
 }
 
 @MainActor @Suite(.serialized) struct SignInValidityTests {
     @Test func theHintNamesTheFault() {
-        #expect((HQFieldValidity.hint(invalid: false, message: "anything")) == nil)
-        #expect((HQFieldValidity.hint(invalid: true, message: "Enter the address, then tap Sign in with Nous.")) == ("Invalid. Enter the address, then tap Sign in with Nous."))
-        #expect((HQFieldValidity.hint(invalid: true, message: nil)) == ("Invalid"))
+        #expect((InkBotFieldValidity.hint(invalid: false, message: "anything")) == nil)
+        #expect((InkBotFieldValidity.hint(invalid: true, message: "Enter the address, then tap Sign in with Nous.")) == ("Invalid. Enter the address, then tap Sign in with Nous."))
+        #expect((InkBotFieldValidity.hint(invalid: true, message: nil)) == ("Invalid"))
     }
 
     @Test func anEmptyAddressMarksTheAddressSpeaksTheMessageAndClearsOnTyping() {
-        HQAnnounce.resetForTests(); HQAnnounce.alwaysLog = true
-        defer { HQAnnounce.resetForTests(); HQAnnounce.alwaysLog = false }
+        InkBotAnnounce.resetForTests(); InkBotAnnounce.alwaysLog = true
+        defer { InkBotAnnounce.resetForTests(); InkBotAnnounce.alwaysLog = false }
         let model = SignInModel(driver: FakeSignInDriver(), address: "") {}
         model.signInWithNous()
         #expect(model.addressInvalid)
         #expect(!(model.passwordInvalid))
         #expect((model.error) == ("Enter the address, then tap Sign in with Nous."))
-        #expect((HQAnnounce.log) == (["Enter the address, then tap Sign in with Nous."]), "spoken once, when it appears")
+        #expect((InkBotAnnounce.log) == (["Enter the address, then tap Sign in with Nous."]), "spoken once, when it appears")
         model.address = "m"
         #expect(!(model.addressInvalid), "typing clears the mark")
     }
 
     @Test func aRefusedPasswordMarksThePasswordNotTheAddress() async {
-        HQAnnounce.resetForTests(); HQAnnounce.alwaysLog = true
-        defer { HQAnnounce.resetForTests(); HQAnnounce.alwaysLog = false }
+        InkBotAnnounce.resetForTests(); InkBotAnnounce.alwaysLog = true
+        defer { InkBotAnnounce.resetForTests(); InkBotAnnounce.alwaysLog = false }
         let model = SignInModel(driver: FakeSignInDriver(), address: "fleet.example") {}
         model.username = "fleet"; model.password = "wrong"
         model.signInWithPassword()
         await model.attemptTask?.value
         #expect(model.passwordInvalid)
         #expect(!(model.addressInvalid))
-        #expect(HQAnnounce.log.contains(model.error ?? "-"), "the refusal is spoken")
+        #expect(InkBotAnnounce.log.contains(model.error ?? "-"), "the refusal is spoken")
         model.password = "wrong2"
         #expect(!(model.passwordInvalid))
     }
 }
 
 /// C1: every text / background pair of the Nous skin meets its ratio in light, dark and both under Increase Contrast.
-@MainActor @Suite(.serialized) struct HQPaletteContrastTests {
+@MainActor @Suite(.serialized) struct InkBotPaletteContrastTests {
     private func traits(dark: Bool, high: Bool) -> UITraitCollection {
         UITraitCollection { mutable in
             mutable.userInterfaceStyle = dark ? .dark : .light
@@ -279,16 +279,16 @@ import UIKit
 
     @Test func highContrastPairsMeetTheirRatios() {
         let pairs: [(String, UIColor, CGFloat)] = [
-            ("label", HQPalette.label, 7), ("label2", HQPalette.label2, 4.5), ("label3", HQPalette.label3, 3),
-            ("separator", HQPalette.separator, 3), ("tint", HQPalette.tint, 4.5), ("tintText", HQPalette.tintText, 4.5),
-            ("red", HQPalette.red, 4.5), ("orange", HQPalette.orange, 4.5),
+            ("label", InkBotPalette.label, 7), ("label2", InkBotPalette.label2, 4.5), ("label3", InkBotPalette.label3, 3),
+            ("separator", InkBotPalette.separator, 3), ("tint", InkBotPalette.tint, 4.5), ("tintText", InkBotPalette.tintText, 4.5),
+            ("red", InkBotPalette.red, 4.5), ("orange", InkBotPalette.orange, 4.5),
             ("chat label", ChatPalette.label, 7), ("chat label2", ChatPalette.label2, 4.5), ("chat label3", ChatPalette.label3, 3),
             ("chat separator", ChatPalette.separator, 3), ("chat tintText", ChatPalette.tintText, 4.5),
         ]
         for dark in [false, true] {
             let t = traits(dark: dark, high: true)
             for (name, color, need) in pairs {
-                for (place, background) in [("page", HQPalette.page), ("card", HQPalette.groupedCard)] {
+                for (place, background) in [("page", InkBotPalette.page), ("card", InkBotPalette.groupedCard)] {
                     let measured = ratio(color, on: background, t)
                     #expect((measured) >= (need), "\(name) on the \(place), \(dark ? "dark" : "light"), high contrast: \(measured)")
                 }
@@ -298,11 +298,11 @@ import UIKit
 
     @Test func highContrastIsNeverWeakerThanStandard() {
         for dark in [false, true] {
-            for (name, color) in [("label", HQPalette.label), ("label2", HQPalette.label2), ("label3", HQPalette.label3),
-                                  ("separator", HQPalette.separator), ("tint", HQPalette.tint), ("red", HQPalette.red),
-                                  ("orange", HQPalette.orange), ("tintText", HQPalette.tintText)] {
-                let standard = ratio(color, on: HQPalette.page, traits(dark: dark, high: false))
-                let high = ratio(color, on: HQPalette.page, traits(dark: dark, high: true))
+            for (name, color) in [("label", InkBotPalette.label), ("label2", InkBotPalette.label2), ("label3", InkBotPalette.label3),
+                                  ("separator", InkBotPalette.separator), ("tint", InkBotPalette.tint), ("red", InkBotPalette.red),
+                                  ("orange", InkBotPalette.orange), ("tintText", InkBotPalette.tintText)] {
+                let standard = ratio(color, on: InkBotPalette.page, traits(dark: dark, high: false))
+                let high = ratio(color, on: InkBotPalette.page, traits(dark: dark, high: true))
                 #expect((high) >= (standard), "\(name), \(dark ? "dark" : "light")")
             }
         }
@@ -310,8 +310,8 @@ import UIKit
 
     @Test func standardBodyTextStaysReadable() {
         for dark in [false, true] {
-            #expect((ratio(HQPalette.label, on: HQPalette.page, traits(dark: dark, high: false))) >= (7))
-            #expect((ratio(HQPalette.label2, on: HQPalette.page, traits(dark: dark, high: false))) >= (4.5))
+            #expect((ratio(InkBotPalette.label, on: InkBotPalette.page, traits(dark: dark, high: false))) >= (7))
+            #expect((ratio(InkBotPalette.label2, on: InkBotPalette.page, traits(dark: dark, high: false))) >= (4.5))
         }
     }
 

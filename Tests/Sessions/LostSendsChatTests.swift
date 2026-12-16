@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 /// [sessions-m9] The chat's side of a send that may never have arrived (docs/spec/3x-sessions.md §9.4): kept for its
 /// Sessions row, cleared when the mark clears, and put back as the marked bubble when the chat opens again.

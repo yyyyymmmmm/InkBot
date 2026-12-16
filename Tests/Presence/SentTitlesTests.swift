@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 private let titledFixtureRequest = "Summarize the three documents.\n\nUse one paragraph per document."
 private let titledFixtureLabel = "Summarize the documents."

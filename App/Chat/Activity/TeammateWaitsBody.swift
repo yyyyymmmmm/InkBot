@@ -96,14 +96,14 @@ private final class TeammateWaitRow: ShelfRowControl {
     var onOpen: ((String) -> Void)?
     var onDismiss: ((String, BotDeliveryState) -> Void)?
 
-    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: HQFont.symbolSize(15, like: .subheadline, cap: 24))
+    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: InkBotFont.symbolSize(15, like: .subheadline, cap: 24))
     private let mark = UIImageView()
     private let title = ShelfText.label(ShelfText.footnoteBold, color: ChatPalette.label)
     private let age = UILabel()
     private let status = ShelfText.label(ShelfText.footnote, color: ChatPalette.label2, lines: 2)
     private let preview = ShelfText.label(ShelfText.footnote, color: ChatPalette.label2, lines: 2)
-    private let openButton = UIButton(type: .system).hqPad()
-    private let dismissButton = UIButton(type: .system).hqPad()
+    private let openButton = UIButton(type: .system).inkBotPad()
+    private let dismissButton = UIButton(type: .system).inkBotPad()
     private let col = PassThroughStackView()
     private let divider = UIView()
     private var dividerHeight: NSLayoutConstraint?
@@ -114,7 +114,7 @@ private final class TeammateWaitRow: ShelfRowControl {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
-        layer.cornerRadius = HQShape.radius(12, .card)
+        layer.cornerRadius = InkBotShape.radius(12, .card)
         layer.cornerCurve = .continuous
 
         spinner.isUserInteractionEnabled = false
@@ -126,7 +126,7 @@ private final class TeammateWaitRow: ShelfRowControl {
         preview.lineBreakMode = .byTruncatingTail
         preview.isUserInteractionEnabled = false
 
-        age.font = HQFont.monoDigitFace(ofSize: ShelfText.footnote.pointSize, weight: .regular)
+        age.font = InkBotFont.monoDigitFace(ofSize: ShelfText.footnote.pointSize, weight: .regular)
         age.textColor = ChatPalette.label2
         age.textAlignment = .right
         age.isUserInteractionEnabled = false
@@ -135,7 +135,7 @@ private final class TeammateWaitRow: ShelfRowControl {
 
         let buttonFont = UIConfigurationTextAttributesTransformer { incoming in
             var out = incoming
-            out.font = HQFont.preferred(.footnote).withWeight(.medium)
+            out.font = InkBotFont.preferred(.footnote).withWeight(.medium)
             return out
         }
 
@@ -194,10 +194,10 @@ private final class TeammateWaitRow: ShelfRowControl {
             v.translatesAutoresizingMaskIntoConstraints = false
             addSubview(v)
         }
-        let dHeight = divider.heightAnchor.constraint(equalToConstant: HQShape.pixel(traitCollection.displayScale))
+        let dHeight = divider.heightAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale))
         dividerHeight = dHeight
         registerForTraitChanges([UITraitDisplayScale.self]) { (row: TeammateWaitRow, _) in
-            row.dividerHeight?.constant = HQShape.pixel(row.traitCollection.displayScale)
+            row.dividerHeight?.constant = InkBotShape.pixel(row.traitCollection.displayScale)
         }
 
         NSLayoutConstraint.activate([
@@ -229,12 +229,12 @@ private final class TeammateWaitRow: ShelfRowControl {
         target = row.target
         deliveryId = row.deliveryId
         currentState = row.state
-        layer.cornerRadius = HQShape.radius(12, .card)
+        layer.cornerRadius = InkBotShape.radius(12, .card)
         title.text = displayName.isEmpty ? "@\(row.targetHandle)" : displayName
         updateAge(since: row.since, now: now)
         status.text = row.statusLine
 
-        let iconSize = HQFont.symbolSize(14, like: .footnote, cap: 22)
+        let iconSize = InkBotFont.symbolSize(14, like: .footnote, cap: 22)
         switch row.state {
         case .working:
             spinner.isHidden = false
@@ -293,7 +293,6 @@ private final class TeammateWaitRow: ShelfRowControl {
 
 private extension UIFont {
     func withWeight(_ weight: UIFont.Weight) -> UIFont {
-        if let made = HQFont.portalWeighted(self, weight) { return made }   // [portal] Mona Sans, by its axis
         let descriptor = fontDescriptor.addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: weight]])
         return UIFont(descriptor: descriptor, size: pointSize)
     }

@@ -3,7 +3,7 @@
 
 import Foundation
 import Testing
-@testable import HermesHQNative
+@testable import InkBot
 
 nonisolated final class MemoryToolRuleVault: ToolRuleVault, @unchecked Sendable {
     private let lock = NSLock()

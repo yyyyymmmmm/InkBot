@@ -11,7 +11,7 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
 
 @MainActor enum MacWindow {
     static let supportPage = InkBotLinks.support
-    static let support = #selector(AppDelegate.hqOpenSupport(_:))
+    static let support = #selector(AppDelegate.inkBotOpenSupport(_:))
 
     /// No title text over the app's own bars (each pane already says where you are) and no toolbar row. The window
     /// never gets narrower than the sidebar beside a phone-wide list, nor shorter than a sheet's form.
@@ -20,15 +20,15 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
         scene.titlebar?.toolbar = nil
         scene.sizeRestrictions?.minimumSize = minimumSize
         restoreFrame(scene)
-        HQSegmentStyle.macTitles(UISegmentedControl.appearance())   // the iOS look has no theme walk at launch
+        InkBotSegmentStyle.macTitles(UISegmentedControl.appearance())   // the iOS look has no theme walk at launch
         noWindowTabs()
         MacDockMenu.install()   // quick actions and Talk's controls on the Dock icon
         MacDockIcon.apply()     // [app-icons] the icon picked in Settings › App Icon
         DesktopBars.hookBars()  // stress test 2026-10-28 #50: plain toolbar items in the iOS look too
         DesktopBack.install()   // stress test 2026-10-28 #104: the plain named Back in the iOS look too
-        // [Mac AAA 2026-11-16] What the lines are sized against (`HQShape.pixel`), for the tours' log.
-        AppLog.note("mac", "scale: screen \(HQShape.macBacking) px/pt, UIKit \(scene.traitCollection.displayScale), "
-            + "pixel line \(HQShape.pixel(1)) pt")
+        // [Mac AAA 2026-11-16] What the lines are sized against (`InkBotShape.pixel`), for the tours' log.
+        AppLog.note("mac", "scale: screen \(InkBotShape.macBacking) px/pt, UIKit \(scene.traitCollection.displayScale), "
+            + "pixel line \(InkBotShape.pixel(1)) pt")
     }
 
     // MARK: The main window's place and size, kept between launches
@@ -36,7 +36,7 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
     /// The main window's frame as it was left (`WindowFit.encode`, the screen's own points). A tester 2026-11-18: the
     /// window came back at the system's first size after every quit. An iPad app's window on the Mac is not restored by
     /// the system unless "Close windows when quitting an application" is off, which it is not by default.
-    static let frameKey = "HQMacMainWindowFrame"
+    static let frameKey = "InkBotMacMainWindowFrame"
     /// The frame asked for while the window opens, and whether its frame is being kept yet.
     private static var opening: CGRect?
     private static var asks = 0
@@ -46,7 +46,7 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
     private static var pendingFrame: CGRect?
     #if DEBUG
     /// A tour sizes the window itself, and its sizes are nobody's choice.
-    private static var touring: Bool { ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-HQDebugMacShots") } }
+    private static var touring: Bool { ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-InkBotDebugMacShots") } }
     #else
     private static var touring: Bool { false }
     #endif
@@ -123,7 +123,7 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
     // MARK: Text size (View › Make Text Bigger / Smaller / Actual Size, as in Mail and Safari)
 
     /// An iPad app on the Mac has no text size of its own: every text size reads the same 17 pt body there, whatever
-    /// the window's or the app's size category says (measured 2026-10-25 with `-HQDebugMacShots`, a trait override
+    /// the window's or the app's size category says (measured 2026-10-25 with `-InkBotDebugMacShots`, a trait override
     /// and a swapped `preferredContentSizeCategory` alike). What does move the whole layout is UI Scale (text, faces,
     /// rows and icons), which applies in both looks (`ThemeState.scale`) and starts at 100 %,
     /// 15 pt body text (`ThemeState.macBase`). The View menu steps through its presets, the same ones Settings › Theme
@@ -156,9 +156,9 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
         _ = cursor.perform(NSSelectorFromString("set"))
     }
 
-    /// The tab bar's 10 pt labels came out at 7.7 pt on the Mac's screen; 13 pt is 10 pt there (HQFont.macSmallest).
+    /// The tab bar's 10 pt labels came out at 7.7 pt on the Mac's screen; 13 pt is 10 pt there (InkBotFont.macSmallest).
     static func tabLabels(_ bar: UITabBar) {
-        let label = HQFont.macTabLabel
+        let label = InkBotFont.macTabLabel
         let appearance = bar.standardAppearance.copy()
         for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
             layout.normal.titleTextAttributes[.font] = label
@@ -184,7 +184,7 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
         for menu: UIMenu.Identifier in [.file, .edit] {
             builder.replaceChildren(ofMenu: menu) { children in children.filter { ($0 as? UIMenu)?.children.isEmpty != true } }
         }
-        builder.replaceChildren(ofMenu: .help) { _ in [UICommand(title: String(localized: "HQ Support"), action: support)] }
+        builder.replaceChildren(ofMenu: .help) { _ in [UICommand(title: String(localized: "InkBot Support"), action: support)] }
     }
 
     /// A page that leaves its bar to the system (Settings and its pages, Bot Profiles, Status & Maintenance…): on the iPad
@@ -220,7 +220,7 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
         // smaller, lighter title on Bot Profiles, Messaging, Webhooks and Star Map). A titled page always takes the bar
         // on the second look, in the grouped page colour most pages are when nothing else says.
         let titled = !(page.navigationItem.title ?? page.title ?? "").isEmpty
-        let fallback: UIColor? = again || !titled ? nil : (solidColour(page.view) ?? HQPalette.groupedPage)
+        let fallback: UIColor? = again || !titled ? nil : (solidColour(page.view) ?? InkBotPalette.groupedPage)
         guard let colour = pageColour(page.view) ?? fallback else {
             if again { DispatchQueue.main.async { [weak page] in if let page { pageBar(page, again: false) } } }
             return
@@ -235,7 +235,7 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
         standard.shadowColor = .clear
         // The page's title follows UI Scale with its rows (the system's 17 pt carries none).
         standard.titleTextAttributes[.font] = MacType.pageTitle   // [mac] Stress test 2026-10-28 #52
-        standard.titleTextAttributes[.kern] = ThemeChrome.titleAttributes(MacType.pageTitle)[.kern]   // [portal]
+        standard.titleTextAttributes[.kern] = ThemeChrome.titleAttributes(MacType.pageTitle)[.kern]
         standard.subtitleTextAttributes[.font] = pageSubtitle     // Mac polish #77
 
         let rest = standard.copy()
@@ -271,7 +271,7 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
                 || (appearance.subtitleTextAttributes[.font] as? UIFont) != subtitle else { return nil }
         let copy = appearance.copy()
         copy.titleTextAttributes[.font] = title
-        copy.titleTextAttributes[.kern] = ThemeChrome.titleAttributes(title)[.kern]   // [portal]
+        copy.titleTextAttributes[.kern] = ThemeChrome.titleAttributes(title)[.kern]
         copy.subtitleTextAttributes[.font] = subtitle
         return copy
     }
@@ -279,14 +279,14 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
     /// Mac polish #77: the grey line under a bar's title ("7 rows · 4 columns" on the Table page, Steps, Usage & Limits)
     /// follows UI Scale like the rest of the page's text; the system's own stayed at its fixed size, a quarter smaller
     /// than every other grey line.
-    static var pageSubtitle: UIFont { HQFont.preferred(.footnote) }
+    static var pageSubtitle: UIFont { InkBotFont.preferred(.footnote) }
 
     /// The colour behind the page's rows: its biggest list's own, else the grouped page most pages are. Nil for a page
     /// with nothing that scrolls (the empty right pane), which has nothing to pass under its bar.
     private static func pageColour(_ view: UIView) -> UIColor? {
         guard let biggest = biggestList(view) else { return nil }
         if let colour = biggest.backgroundColor, colour.cgColor.alpha > 0.5 { return colour }
-        return HQPalette.groupedPage
+        return InkBotPalette.groupedPage
     }
 
     /// The page's biggest list (its rows), or nil for a page with nothing that scrolls.
@@ -352,11 +352,11 @@ final class MacToolTips: NSObject, UIToolTipInteractionDelegate {
 }
 
 extension AppDelegate {
-    @objc func hqOpenSupport(_ sender: Any?) { LinkOpener.openOutside(MacWindow.supportPage) }
-    @objc func hqTextBigger(_ sender: Any?) { MacWindow.changeTextSize(by: 1) }
-    @objc func hqTextSmaller(_ sender: Any?) { MacWindow.changeTextSize(by: -1) }
-    @objc func hqTextNormal(_ sender: Any?) { MacWindow.changeTextSize(by: 0) }
-    @objc func hqToggleSidebar(_ sender: Any?) { KeyCommands.root?.split?.toggleInkBotNavigation() }
+    @objc func inkBotOpenSupport(_ sender: Any?) { LinkOpener.openOutside(MacWindow.supportPage) }
+    @objc func inkBotTextBigger(_ sender: Any?) { MacWindow.changeTextSize(by: 1) }
+    @objc func inkBotTextSmaller(_ sender: Any?) { MacWindow.changeTextSize(by: -1) }
+    @objc func inkBotTextNormal(_ sender: Any?) { MacWindow.changeTextSize(by: 0) }
+    @objc func inkBotToggleSidebar(_ sender: Any?) { KeyCommands.root?.split?.toggleInkBotNavigation() }
 }
 
 /// [rest-hands 2026-11-17] A divider's drag (the sidebar's edge, the list's, the right-hand panel's), measured from where
@@ -386,7 +386,7 @@ final class MacGripPan: UIPanGestureRecognizer {
 }
 
 /// Shared resizable pane divider across Mac panes (main sidebar, list column, Tasks sidebar, inspector, Kanban panel):
-/// draws a 1-pixel `HQPalette.paneLine` centered in a 10 pt grab strip, switches to `resizeLeftRightCursor` on hover,
+/// draws a 1-pixel `InkBotPalette.paneLine` centered in a 10 pt grab strip, switches to `resizeLeftRightCursor` on hover,
 /// reports RTL-aware width deltas during drag, supports double-click to reset to default width, and signals collapse
 /// when dragged past `collapseOvershoot` below the minimum width.
 @MainActor
@@ -399,7 +399,7 @@ final class MacPaneDivider: UIView {
 
     let side: Side
     var showsLine = true { didSet { line.isHidden = !showsLine } }
-    var lineColor: UIColor = HQPalette.paneLine { didSet { line.backgroundColor = lineColor } }
+    var lineColor: UIColor = InkBotPalette.paneLine { didSet { line.backgroundColor = lineColor } }
     var onDragBegan: (() -> Void)?
     /// Signed width delta in points (+ widens the pane, - narrows it), already adjusted for `side` and RTL.
     var onDragDelta: ((CGFloat) -> Void)?
@@ -443,7 +443,7 @@ final class MacPaneDivider: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let pixel = HQShape.pixel(traitCollection.displayScale)
+        let pixel = InkBotShape.pixel(traitCollection.displayScale)
         line.frame = CGRect(x: ((bounds.width - pixel) / 2).rounded(.down), y: 0, width: pixel, height: bounds.height)
     }
 

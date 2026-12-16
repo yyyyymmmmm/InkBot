@@ -87,7 +87,7 @@ final class JobDetailModel {
     func showResult(_ run: CronRun) {
         guard UIDevice.current.userInterfaceIdiom == .phone, !isOpenClaw, run.opens == .chat, !run.isActive,
               let job, let navigation = controller?.navigationController else { open(run); return }
-        let page = UIHostingController(rootView: HQScaledRoot(JobRunResult(model: self, job: job, run: run)))
+        let page = UIHostingController(rootView: InkBotScaledRoot(JobRunResult(model: self, job: job, run: run)))
         page.navigationItem.title = String(localized: "Task Result")
         page.navigationItem.largeTitleDisplayMode = .never
         navigation.pushViewController(page, animated: true)
@@ -163,7 +163,7 @@ final class JobDetailModel {
     }
 }
 
-final class JobDetailViewController: UIHostingController<HQScaledRoot<JobDetailView>> {
+final class JobDetailViewController: UIHostingController<InkBotScaledRoot<JobDetailView>> {
     let jobKey: String
     private let model: JobDetailModel
     private var refreshTask: Task<Void, Never>?
@@ -185,9 +185,9 @@ final class JobDetailViewController: UIHostingController<HQScaledRoot<JobDetailV
          makeChat: @escaping (any ChatSessionModel) -> UIViewController) {
         self.jobKey = jobKey
         model = JobDetailModel(jobKey: jobKey, store: store, actions: actions, services: services, makeChat: makeChat)
-        super.init(rootView: HQScaledRoot(JobDetailView(model: model, titleUnderBar: { _ in })))
+        super.init(rootView: InkBotScaledRoot(JobDetailView(model: model, titleUnderBar: { _ in })))
         model.controller = self
-        rootView = HQScaledRoot(JobDetailView(model: model) { [weak self] under in
+        rootView = InkBotScaledRoot(JobDetailView(model: model) { [weak self] under in
             guard let self else { return }
             let title = under ? (self.model.job.map(self.model.store.title) ?? "") :
                 (UIDevice.current.userInterfaceIdiom == .phone ? String(localized: "Task Details") : "")
@@ -279,7 +279,7 @@ final class JobDetailViewController: UIHostingController<HQScaledRoot<JobDetailV
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = HQPalette.groupedPage
+        view.backgroundColor = InkBotPalette.groupedPage
         view.accessibilityIdentifier = "job.detail"
     }
 
@@ -446,7 +446,7 @@ struct JobDetailView: View {
                     content(job)
                 }
             } else {
-                HQEmptyStateView(symbol: "trash", title: String(localized: "Job Removed"), text: String(localized: "This job is no longer on your gateway."), placement: .page)
+                InkBotEmptyStateView(symbol: "trash", title: String(localized: "Job Removed"), text: String(localized: "This job is no longer on your gateway."), placement: .page)
             }
         }
     }
@@ -458,15 +458,15 @@ struct JobDetailView: View {
         return VStack(spacing: dp(8)) {
             ScheduleMark(icon: icon, size: 60)
             Text(icon.title(title))
-                .font(Font.hq(.title2, weight: .bold))
-                .foregroundStyle(Color.hqLabel)
+                .font(Font.inkBot(.title2, weight: .bold))
+                .foregroundStyle(Color.inkBotLabel)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("job.title")
                 .onScrollVisibilityChange(threshold: 0.2) { visible in titleUnderBar(!visible) }
             TimelineView(.everyMinute) { tick in
                 let status = scheduleStatus(job, now: tick.date)
                 Text([model.agentName(job), status].joined(separator: " · "))
-                    .font(Font.hq(.subheadline)).foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     .accessibilityIdentifier("job.status")
             }
         }
@@ -497,7 +497,7 @@ struct JobDetailView: View {
                     Text(running ? "Running" : "Run Now")
                 }.frame(maxWidth: .infinity, minHeight: dp(32))
             }
-            .hqProminentButtonStyle()
+            .inkBotProminentButtonStyle()
             .disabled(busy || running)
             .accessibilityIdentifier("job.run")
             if JobWords.jobState(job) != "completed" {
@@ -508,19 +508,19 @@ struct JobDetailView: View {
                         Text(paused ? "Resume" : "Pause")
                     }.frame(maxWidth: .infinity, minHeight: dp(32))
                 }
-                .hqBorderedButtonStyle()
+                .inkBotBorderedButtonStyle()
                 .disabled(busy)
                 .accessibilityIdentifier("job.pause")
             }
         }
-        .font(Font.hq(.subheadline, weight: .semibold))
+        .font(Font.inkBot(.subheadline, weight: .semibold))
         .buttonBorderShape(.capsule)
     }
 
     private func fact(_ symbol: String, label: String, value: String) -> some View {
         HStack(spacing: dp(12)) {
-            Image(systemName: symbol).frame(width: dp(22)).foregroundStyle(Color.hqLabel2)
-            Text(value).foregroundStyle(Color.hqLabel)
+            Image(systemName: symbol).frame(width: dp(22)).foregroundStyle(Color.inkBotLabel2)
+            Text(value).foregroundStyle(Color.inkBotLabel)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
@@ -545,7 +545,7 @@ struct JobDetailView: View {
                 let script = JobWords.jobIsScriptOnly(job) && (job.prompt ?? "").isEmpty
                 HStack(alignment: .top, spacing: dp(12)) {
                     Image(systemName: script ? "terminal" : "text.alignleft")
-                        .frame(width: dp(22)).padding(.top, dp(5)).foregroundStyle(Color.hqLabel2)
+                        .frame(width: dp(22)).padding(.top, dp(5)).foregroundStyle(Color.inkBotLabel2)
                         .accessibilityLabel(script ? "Script" : "Task Instructions")
                     PromptBlock(text: script ? text : PagesMarkdown.promptMarkdown(text), markdown: !script, open: $model.promptOpen)
                 }
@@ -567,7 +567,7 @@ struct JobDetailView: View {
                     if phone { phoneHeading(job, title: title) }
                     else { header(job, title: title, busy: busy, paused: paused) }
                 }
-                    .hqDesktopBareRow()
+                    .inkBotDesktopBareRow()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     // [Mac AAA 2026-11-16] On the Mac the name starts on the page's one edge, where "Schedule", "Repeats"
@@ -581,14 +581,14 @@ struct JobDetailView: View {
                         if phone { phoneActions(job, busy: busy, paused: paused) }
                         else { tiles(job, busy: busy, paused: paused) }
                     }
-                        .hqDesktopBareRow()
+                        .inkBotDesktopBareRow()
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: dp(6), leading: 0, bottom: dp(6), trailing: 0))
                 }
                 if let error = job.lastError, !error.isEmpty {
                     errorCard(error, busy: busy)
-                        .hqDesktopBareRow()
+                        .inkBotDesktopBareRow()
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: dp(6), leading: 0, bottom: dp(6), trailing: 0))
@@ -599,13 +599,13 @@ struct JobDetailView: View {
                         model.actions.setFailuresDismissed(!attention.dismissed, for: [failure])
                     } label: {
                         Label(attention.failureActionTitle, systemImage: attention.failureActionSymbol)
-                            .font(Font.hq(.subheadline, weight: .semibold))
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
                             .frame(maxWidth: .infinity, minHeight: dp(44))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("job.failure.dismiss")
-                    .hqDesktopBareRow()
+                    .inkBotDesktopBareRow()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets())
@@ -631,9 +631,9 @@ struct JobDetailView: View {
                 .padding(.top, dp(8))
             }
         }
-        .hqGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
-        .hqMacReadableColumn()   // [mac-ten] the readable column, not the iPhone's page stretched across the pane
+        .inkBotMacReadableColumn()   // [mac-ten] the readable column, not the iPhone's page stretched across the pane
         // The title starts just under the bar (owner 2026-10-10: headers sat too low), not under a first-section gap.
         .contentMargins(.top, 8, for: .scrollContent)
         .listSectionSpacing(16)
@@ -665,19 +665,19 @@ struct JobDetailView: View {
                 let failed = JobWords.hasFailedResult(job)
                 LabeledContent("Last Run", value: String(localized: "\(JobWords.relativeDateTime(last)) · \(failed ? String(localized: "Failed") : String(localized: "Succeeded"))"))
             }
-        } header: { HQSectionLabel { Text("Schedule") } }
+        } header: { InkBotSectionLabel { Text("Schedule") } }
 
         // UX study #90: no "Delivery" header over its one "Delivers To" row; the model, not a schedule fact, sits
         // with it.
         Section {
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text("Delivers To").foregroundStyle(Color.hqLabel)
+                Text("Delivers To").foregroundStyle(Color.inkBotLabel)
                 // [jobs] D-J8: the same words as the editor's row ("Run History Only").
                 Text(JobWords.humanDeliver(job.deliver ?? "", origin: job.origin, labels: JobDelivery.labels,
                                            names: JobWords.knownChatNames(store.jobs)))
                     .accessibilityIdentifier("job.delivers")
-                    .font(Font.hq(.subheadline))
-                    .foregroundStyle(Color.hqLabel2)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             .padding(.vertical, dp(4))
             if let model = job.model, !model.isEmpty { LabeledContent("Model", value: ModelNames.displayModelName(model, provider: job.provider ?? "")) }
@@ -690,8 +690,8 @@ struct JobDetailView: View {
         VStack(alignment: .leading, spacing: dp(6)) {
             HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
                 Text(title)
-                    .font(DeviceWord.isMac ? Font.hq(.title3, weight: .semibold) : Font.hqSystem(.title, design: .default, weight: .bold))
-                    .foregroundStyle(Color.hqLabel)
+                    .font(DeviceWord.isMac ? Font.inkBot(.title3, weight: .semibold) : Font.inkBotSystem(.title, design: .default, weight: .bold))
+                    .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
@@ -702,7 +702,7 @@ struct JobDetailView: View {
             let raw = JobWords.jobTitle(job)
             if raw != title {
                 // Mac polish #68: a line of words in the second grey (`cardNote`), not the faintest (2.2:1 in the iOS look).
-                Text(raw).font(Font.hq(.footnote)).foregroundStyle(Color(uiColor: HQPalette.cardNote)).textSelection(.enabled)
+                Text(raw).font(Font.inkBot(.footnote)).foregroundStyle(Color(uiColor: InkBotPalette.cardNote)).textSelection(.enabled)
             }
             HStack(spacing: dp(8)) {
                 let status = model.store.showsRunning(job) ? String(localized: "Running") : JobWords.statusWord(job)
@@ -711,16 +711,16 @@ struct JobDetailView: View {
                 let cardSaysIt = status == String(localized: "Last run failed") && !(job.lastError ?? "").isEmpty
                 if !cardSaysIt {
                     Text(status)
-                        .font(Font.hq(.subheadline))
-                        .foregroundStyle(status == String(localized: "Last run failed") ? Color.hqRed : status == String(localized: "Overdue") ? Color.hqOrange : Color.hqLabel2)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(status == String(localized: "Last run failed") ? Color.inkBotRed : status == String(localized: "Overdue") ? Color.inkBotOrange : Color.inkBotLabel2)
                         .accessibilityIdentifier("job.status")
                 }
                 if JobWords.jobIsScriptOnly(job) {
                     Text("Script")
-                        .font(Font.hq(.caption, weight: .semibold))
-                        .foregroundStyle(Color.hqLabel2)
+                        .font(Font.inkBot(.caption, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .padding(.horizontal, dp(8)).padding(.vertical, dp(2))
-                        .background(Capsule().fill(Color.hqFill3))
+                        .background(Capsule().fill(Color.inkBotFill3))
                 }
             }
         }
@@ -735,7 +735,7 @@ struct JobDetailView: View {
             Button { model.run() } label: {
                 tileLabel(title: String(localized: "Run Now"), symbol: "bolt", spinning: running)
             }
-            .hqGlassButtonStyle()
+            .inkBotGlassButtonStyle()
             .buttonBorderShape(.roundedRectangle(radius: 18))
             // Audit 863 (08c-7): a run already out can't be run again (it ended in "already running"); a bot still on
             // the last run's output can.
@@ -744,7 +744,7 @@ struct JobDetailView: View {
             Button { model.togglePause() } label: {
                 tileLabel(title: paused ? String(localized: "Resume") : String(localized: "Pause"), symbol: paused ? "play" : "pause", spinning: busy && !runOut)
             }
-            .hqGlassButtonStyle()
+            .inkBotGlassButtonStyle()
             .buttonBorderShape(.roundedRectangle(radius: 18))
             .disabled(busy)
             .accessibilityIdentifier("job.pause")
@@ -758,14 +758,14 @@ struct JobDetailView: View {
         let running = runOut || JobWords.isRunning(job)
         return HStack(spacing: dp(8)) {
             Button { model.run() } label: { macLabel(String(localized: "Run Now"), spinning: running) }
-                .hqMacBordered()
+                .inkBotMacBordered()
                 .fixedSize()
                 .disabled(busy || runOut || JobWords.runIsOut(job))   // Audit 863 (08c-7), as the tile
                 .help("Run Now")
                 .accessibilityLabel(String(localized: "Run Now"))
                 .accessibilityIdentifier("job.run")
             Button { model.togglePause() } label: { macLabel(paused ? String(localized: "Resume") : String(localized: "Pause"), spinning: busy && !runOut) }
-                .hqMacBordered()
+                .inkBotMacBordered()
                 .fixedSize()
                 .disabled(busy)
                 .help(paused ? "Resume" : "Pause")
@@ -785,13 +785,13 @@ struct JobDetailView: View {
         VStack(spacing: dp(4)) {
             // One slot the height of the tallest glyph (the bolt) for every icon and the spinner, so Run Now's and
             // Pause's words sit on one line (2026-10-30: the bolt pushed "Run Now" 2 pt below "Pause").
-            Image(systemName: "bolt").hqSymbolFont(18, weight: .semibold, cap: 28).hidden()
+            Image(systemName: "bolt").inkBotSymbolFont(18, weight: .semibold, cap: 28).hidden()
                 .overlay {
                     if spinning { ProgressView().controlSize(.small) }
-                    else { Image(systemName: symbol).hqSymbolFont(18, weight: .semibold, cap: 28) }
+                    else { Image(systemName: symbol).inkBotSymbolFont(18, weight: .semibold, cap: 28) }
                 }
                 .frame(minHeight: dp(20))
-            Text(title).font(Font.hq(.footnote, weight: .semibold))
+            Text(title).font(Font.inkBot(.footnote, weight: .semibold))
         }
         .frame(maxWidth: .infinity, minHeight: dp(48))
     }
@@ -800,7 +800,7 @@ struct JobDetailView: View {
         VStack(alignment: .leading, spacing: dp(10)) {
             Button {
                 Haptics.play(.selection)   // a fold, as Jobs' Completed fold
-                HQMotion.withAnimation(.snappy) { model.errorOpen.toggle() }
+                InkBotMotion.withAnimation(.snappy) { model.errorOpen.toggle() }
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -808,18 +808,18 @@ struct JobDetailView: View {
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.down")
-                        .font(Font.hq(.footnote, weight: .semibold))
+                        .font(Font.inkBot(.footnote, weight: .semibold))
                         .rotationEffect(.degrees(model.errorOpen ? 180 : 0))
                 }
-                .font(Font.hq(.subheadline))
-                .foregroundStyle(Color.hqRed)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotRed)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("job.error")
             if model.errorOpen {
                 Text(error)
-                    .font(Font.hqSystem(.caption, design: .monospaced))
-                    .foregroundStyle(Color.hqRed)
+                    .font(Font.inkBotSystem(.caption, design: .monospaced))
+                    .foregroundStyle(Color.inkBotRed)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -828,23 +828,23 @@ struct JobDetailView: View {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: dp(10))) : AnyLayout(HStackLayout(spacing: dp(10)))
                 layout {
                     Button { model.edit() } label: {
-                        Text("Edit Job").font(Font.hq(.subheadline, weight: .semibold)).frame(maxWidth: .infinity, minHeight: dp(28))
+                        Text("Edit Job").font(Font.inkBot(.subheadline, weight: .semibold)).frame(maxWidth: .infinity, minHeight: dp(28))
                     }
-                    .hqBorderedButtonStyle()
+                    .inkBotBorderedButtonStyle()
                     .accessibilityIdentifier("job.error.edit")
                     Button { model.run() } label: {
-                        Text("Run Again").font(Font.hq(.subheadline, weight: .semibold)).frame(maxWidth: .infinity, minHeight: dp(28))
+                        Text("Run Again").font(Font.inkBot(.subheadline, weight: .semibold)).frame(maxWidth: .infinity, minHeight: dp(28))
                     }
-                    .hqProminentButtonStyle()
+                    .inkBotProminentButtonStyle()
                     .accessibilityIdentifier("job.error.run")
                 }
-                .tint(Color.hqRed)
+                .tint(Color.inkBotRed)
                 .disabled(busy)
             }
         }
         .padding(dp(14))
         .background(RoundedRectangle(cornerRadius: Theme.isDesktop ? DesktopRows.radius : 14, style: .continuous)
-            .fill(Color.hqRed.opacity(0.1)))
+            .fill(Color.inkBotRed.opacity(0.1)))
     }
 
     @ViewBuilder
@@ -854,7 +854,7 @@ struct JobDetailView: View {
             let scriptOnly = JobWords.jobIsScriptOnly(job) && (job.prompt ?? "").isEmpty
             Section {
                 PromptBlock(text: scriptOnly ? text : PagesMarkdown.promptMarkdown(text), markdown: !scriptOnly, open: $model.promptOpen)
-            } header: { HQSectionLabel { Text(scriptOnly ? "Script" : "Prompt") } }
+            } header: { InkBotSectionLabel { Text(scriptOnly ? "Script" : "Prompt") } }
         }
     }
 }
@@ -996,7 +996,7 @@ private struct JobEditorHistory: View {
                         if JobWords.hasFailedResult(job) {
                             Section {
                                 Label("Last run failed", systemImage: "exclamationmark.triangle")
-                                    .foregroundStyle(Color.hqRed)
+                                    .foregroundStyle(Color.inkBotRed)
                                 if let error = job.lastError, !error.pgTrim.isEmpty {
                                     Text(error).textSelection(.enabled)
                                 }
@@ -1010,7 +1010,7 @@ private struct JobEditorHistory: View {
                         }
                         JobRunHistory(model: detail, job: job)
                     }
-                    .hqGroupedPage()
+                    .inkBotGroupedPage()
                     .refreshable {
                         _ = await detail.store.reload(job)
                         await detail.loadRuns()
@@ -1034,15 +1034,15 @@ private struct JobRunResult: View {
         ScrollView {
             VStack(alignment: .leading, spacing: dp(14)) {
                 Text([model.agentName(job), JobWords.runTime(run)].joined(separator: " · "))
-                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqTintText)
+                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotTintText)
                 Text(model.store.title(job))
-                    .font(Font.hq(.title2, weight: .bold)).accessibilityAddTraits(.isHeader)
+                    .font(Font.inkBot(.title2, weight: .bold)).accessibilityAddTraits(.isHeader)
                 if failed {
-                    Text("Couldn’t load the run result.").foregroundStyle(Color.hqLabel2)
+                    Text("Couldn’t load the run result.").foregroundStyle(Color.inkBotLabel2)
                     Button("Try Again") { attempt += 1 }
                 } else if let output {
                     if output.isEmpty {
-                        Text("No text result saved.").foregroundStyle(Color.hqLabel2)
+                        Text("No text result saved.").foregroundStyle(Color.inkBotLabel2)
                     } else {
                         FoldedMarkdown(text: output, lines: 48)
                     }
@@ -1052,17 +1052,17 @@ private struct JobRunResult: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(dp(18))
-            .background(Color.hqGroupedCard, in: RoundedRectangle(cornerRadius: dp(20), style: .continuous))
+            .background(Color.inkBotGroupedCard, in: RoundedRectangle(cornerRadius: dp(20), style: .continuous))
             .padding(.horizontal, dp(16))
             .padding(.top, dp(8))
         }
-        .background(Color.hqGroupedPage.ignoresSafeArea())
+        .background(Color.inkBotGroupedPage.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             Button { model.open(run) } label: {
                 Label("Back to Chat", systemImage: "bubble.left.and.bubble.right")
                     .frame(maxWidth: .infinity, minHeight: dp(32))
             }
-            .hqProminentButtonStyle().buttonBorderShape(.capsule)
+            .inkBotProminentButtonStyle().buttonBorderShape(.capsule)
             .accessibilityIdentifier("job.result.chat")
             .padding(dp(16))
         }
@@ -1132,17 +1132,17 @@ private struct JobRunHistory: View {
                 // [mac] Stress test 2026-10-31: under "Last ran yesterday at 6:00 AM · Failed", "No saved runs yet" read as
                 // the job never having run. It ran; Hermes kept nothing from it.
                 Text(model.runsFailed ? "Couldn’t load the run history." : note == nil ? "No saved runs yet" : "No output saved from its runs")
-                    .foregroundStyle(Color.hqLabel2)
+                    .foregroundStyle(Color.inkBotLabel2)
             } else {
                 ForEach(model.runs) { run in
                     let label = JobWords.cronRunLabel(run)
                     let opens = run.opens != .nothing && (run.opens == .chat || !(job.hermesHome ?? "").isEmpty)
                     let row = HStack(spacing: dp(8)) {
                         VStack(alignment: .leading, spacing: dp(2)) {
-                            Text(phone ? JobWords.runTime(run) : label.title).foregroundStyle(Color.hqLabel)
+                            Text(phone ? JobWords.runTime(run) : label.title).foregroundStyle(Color.inkBotLabel)
                             if (!phone || run.source == "cron_output") && !label.detail.isEmpty {
-                                Text(label.detail).font(Font.hq(.footnote))
-                                    .foregroundStyle(label.detail.hasPrefix(String(localized: "Failed")) ? Color.hqRed : Color.hqLabel2)
+                                Text(label.detail).font(Font.inkBot(.footnote))
+                                    .foregroundStyle(label.detail.hasPrefix(String(localized: "Failed")) ? Color.inkBotRed : Color.inkBotLabel2)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1151,9 +1151,9 @@ private struct JobRunHistory: View {
                         } else if phone, run.source != "cron_output", let start = run.startedAt,
                                   let last = PagesDate.parse(job.lastRunAt), abs(last.timeIntervalSince1970 - start) < 1 {
                             if JobWords.hasFailedResult(job) {
-                                Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.hqRed).accessibilityLabel("Failed")
+                                Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.inkBotRed).accessibilityLabel("Failed")
                             } else if ["ok", "success", "completed", "succeeded"].contains(job.lastStatus?.lowercased() ?? "") {
-                                Image(systemName: "checkmark").foregroundStyle(Color.hqTintText).accessibilityLabel("Succeeded")
+                                Image(systemName: "checkmark").foregroundStyle(Color.inkBotTintText).accessibilityLabel("Succeeded")
                             }
                         }
                         if opens { SettingsChevron() }
@@ -1172,12 +1172,12 @@ private struct JobRunHistory: View {
                     .accessibilityIdentifier("job.run-row.\(run.id)")
                 }
             }
-        } header: { HQSectionLabel {
+        } header: { InkBotSectionLabel {
             VStack(alignment: .leading, spacing: dp(2)) {
                 Text(phone || model.runs.isEmpty ? "Run History" : "Run History · \(model.runs.count)")
-                if !phone, let note { Text(note).textCase(nil).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2) }
+                if !phone, let note { Text(note).textCase(nil).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2) }
                 if phone, model.runs.isEmpty, let date = PagesDate.parse(job.lastRunAt) {
-                    Text(JobWords.relativeDateTime(date)).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
+                    Text(JobWords.relativeDateTime(date)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
         } }
@@ -1198,10 +1198,10 @@ private struct PromptBlock: View {
             AttributedTextView(text: attributed, maxLines: open ? 0 : 6, identifier: "job.prompt")
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             if !open && AttributedTextView.exceeds(attributed, lines: 6, width: width) {
-                Button("Show All") { Haptics.play(.selection); HQMotion.withAnimation(.snappy) { open = true } }
-                    .font(Font.hq(.subheadline, weight: .semibold))
+                Button("Show All") { Haptics.play(.selection); InkBotMotion.withAnimation(.snappy) { open = true } }
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
                     .buttonStyle(.plain)
-                    .foregroundStyle(Color.hqTint)
+                    .foregroundStyle(Color.inkBotTint)
             }
         }
         .padding(.vertical, dp(4))
@@ -1210,8 +1210,8 @@ private struct PromptBlock: View {
     private func render() -> NSAttributedString {
         let category = UIContentSizeCategory(typeSize)
         if markdown { return PagesMarkdown.attributed(text, category: category) }
-        let font = HQFont.mono(13, like: .footnote, category: category)
-        return NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: HQPalette.label])
+        let font = InkBotFont.mono(13, like: .footnote, category: category)
+        return NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: InkBotPalette.label])
     }
 }
 
