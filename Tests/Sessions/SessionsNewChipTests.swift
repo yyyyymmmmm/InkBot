@@ -89,16 +89,23 @@ struct SessionsNewChipTests {
         #expect(display.sortBy == .updated)
         #expect(display.groupBy == .date)
         #expect(display.openClawGrouping == .recent)
-        #expect(display.shownDetail == SessionsViewPrefs().shownDetail.subtracting([.preview]))
-        #expect(!display.shownDetail.contains(.preview))
-        saved.recentPreview = true
-        #expect(SessionsViewController.phoneListPreferences(saved).shownDetail.contains(.preview))
-        saved.recentPreview = false
+        #expect(display.shownDetail.contains(.preview))
+        #expect(!saved.recentPreview && saved.rowDetail.isEmpty)
+        #expect(!SessionsViewController.phoneListPreferences(saved, isProjectPage: true).shownDetail.contains(.preview))
         #expect(display.botFaces && !display.showArchived)
         #expect(display.projectFilter == saved.projectFilter)
         #expect(saved.sortBy == .cost)
         saved.pills = .projects
-        #expect(SessionsViewController.phoneListPreferences(saved) == saved)
+        #expect(SessionsViewController.phoneListPreferences(saved).shownDetail.contains(.preview))
+        #expect(SessionsViewController.phoneListPreferences(saved, isProjectPage: true) == saved)
+    }
+
+    @Test func phoneListAlwaysShowsLatestForNewAndLegacyAccounts() throws {
+        for json in ["{}", #"{"view":{"recentPreview":false}}"#,
+                     #"{"view":{"recentPreview":false,"rowDetail":[]},"phonePreview":false}"#] {
+            let state = try JSONDecoder().decode(SessionsDeviceState.self, from: Data(json.utf8))
+            #expect(SessionsViewController.phoneListPreferences(state.view).shownDetail.contains(.preview))
+        }
     }
 
     @Test func phoneStatusChoicesAreInlineAndCanBeCleared() throws {

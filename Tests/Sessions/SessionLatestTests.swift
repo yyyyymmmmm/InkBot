@@ -96,6 +96,49 @@ import Testing
         RosterDiskWriter.shared.flush()
     }
 
+    @Test func phonePreviewSurvivesSyncAndEmptyHistoryUntilTheReplyArrives() async throws {
+        let client = BotsFakeGatewayClient()
+        let active = LockedBox(1_791_000_000.0)
+        let answered = LockedBox(false)
+        client.onREST { _, path, _, _ in
+            if path.hasSuffix("/messages") {
+                let page: JSONValue = answered.value
+                    ? ["messages": [["id": 8, "role": "assistant", "content": "updated answer"]]]
+                    : ["messages": []]
+                return try page.encoded()
+            }
+            return Self.sidebar(active.value)
+        }
+        let dir = BotsTest.tempDirectory()
+        var timing = SessionStoreTiming.fast
+        timing.readsLatest = true
+        let store = SessionStore(client: client, account: .botsTestAccount, cacheDirectory: dir, timing: timing)
+        #expect(await BotsTest.waitUntil { store.sessions.first?.id == "s1" })
+        store.noteLatest(profile: "ivy", sessionId: "s1", text: "Chat", role: "user")
+        for turn in 0..<3 {
+            active.value += 30
+            store.adoptSynced(["recentPreview": false], merge: turn == 0 ? .firstContact : .replace, base: nil)
+            await store.refresh()
+            #expect(SessionsViewController.phoneListPreferences(store.view).shownDetail.contains(.preview))
+            #expect(!store.view.recentPreview)
+            #expect(store.sessions.first?.preview == "Chat")
+            #expect(store.sessions.first?.previewFromUser == true)
+        }
+        answered.value = true
+        active.value += 30
+        await store.refresh()
+        #expect(await BotsTest.waitUntil { store.sessions.first?.preview == "updated answer" })
+        #expect(store.sessions.first?.previewFromUser == false)
+        store.stop()
+        RosterDiskWriter.shared.flush()
+        let again = SessionStore(client: client, account: .botsTestAccount, cacheDirectory: dir, timing: timing, autoStart: false)
+        #expect(!again.view.recentPreview)
+        #expect(SessionsViewController.phoneListPreferences(again.view).shownDetail.contains(.preview))
+        #expect(again.sessions.first?.preview == "updated answer")
+        again.stop()
+        RosterDiskWriter.shared.flush()
+    }
+
     @Test func rowShowsNewestMessageAndRereadsWhenActivityMoves() async throws {
         let client = BotsFakeGatewayClient()
         let active = LockedBox(1_791_000_000.0)

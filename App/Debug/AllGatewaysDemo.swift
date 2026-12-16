@@ -189,6 +189,18 @@ import UIKit
         activeModel = model
         if UserDefaults.standard.bool(forKey: "InkBotDemoSessions") { M2Wiring.install(model: model) }
         model.activate(studioAccount)
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "InkBotPreviewSyncTest") {
+            Task { @MainActor [weak model] in
+                for turn in 0..<3 {
+                    try? await Task.sleep(for: .seconds(2))
+                    guard let store = model?.sessionStore else { return }
+                    store.adoptSynced(["recentPreview": false], merge: turn == 0 ? .firstContact : .replace, base: nil)
+                    await store.refresh()
+                }
+            }
+        }
+        #endif
         if UserDefaults.standard.bool(forKey: "InkBotListPreview") {
             model.sessionStore?.setNeedsInput(["demo-chat-0", "demo-chat-4"], details: [
                 SessionStore.writeKey(id: "demo-chat-0", profile: "default"): "等待你确认发送范围",
@@ -671,6 +683,20 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
     private func demoTranscript(_ sessionId: String) -> [(role: String, text: String)] {
         if UserDefaults.standard.bool(forKey: "InkBotConversationPreview") {
             if sessionId == "demo-thread-0" {
+                if UserDefaults.standard.bool(forKey: "InkBotWidthTest") {
+                    return [("user", "这周的产品数据怎么样？"),
+                            ("assistant", "本周新增 1,280 位用户，比上周增长了 12%。主要增长来自朋友推荐。"),
+                            ("user", "按来源拆开看看。"),
+                            ("assistant", """
+                            朋友推荐带来了近一半的新用户，搜索的增速最快。
+
+                            | 用户来源 | 新增人数 | 环比增长 | 占比 |
+                            |---|---:|---:|---:|
+                            | 朋友推荐 | 612 | 14% | 48% |
+                            | 搜索 | 408 | 18% | 32% |
+                            | 其他 | 260 | 1% | 20% |
+                            """)]
+                }
                 return [("user", "这周的产品数据怎么样？"),
                         ("assistant", "本周新增 1,280 位用户，比上周多了 12%。其中，近一半来自朋友推荐。"),
                         ("user", "整理成一份简短的周报，加上周五的测试。"),

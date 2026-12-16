@@ -144,8 +144,8 @@ nonisolated enum ChatMetrics {
     private static let standardReplyMaxWidth: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 560 : 728) : .greatestFiniteMagnitude
     static let userMaxFraction: CGFloat = 0.8
     /// Bubbled replies in the iOS look stop at 88% of the column (~60 pt trailing margin / ~81% of screen width on
-    /// iPhone), leaving conversational breathing room on the opposite edge while Hermes Look, plain replies, and wide
-    /// tables keep the full column.
+    /// iPhone), leaving conversational breathing room on the opposite edge while Hermes Look, plain replies and
+    /// accessibility text keep the full column.
     static let replyMaxFraction: CGFloat = 0.88
     /// [type] Room between replies (owner 2026-12-07): two bubbles in a row from one side stay a group but no longer
     /// nearly touch (was 3 pt; the Mac's wider column reads them as one block at that).

@@ -218,13 +218,13 @@ struct SessionRowView: View {
             return (preview ? "\(label) \(pending.text)" : label, .inkBotLabel2)
         }
         let message = phoneMessage
-        if session.previewFromUser, let message, message != displayTitle {
+        if session.previewFromUser, let message {
             return (String(localized: "Me: \(message)"), .inkBotLabel2)
         }
         if let status = cardStatus {
             return preview ? status : (String(localized: "Working…"), workingInk)
         }
-        guard preview, let result = message ?? outcomeLine, result != displayTitle else { return nil }
+        guard preview, let result = message ?? outcomeLine else { return nil }
         return (result, .inkBotLabel2)
     }
 

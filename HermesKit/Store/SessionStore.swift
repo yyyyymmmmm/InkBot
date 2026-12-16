@@ -2499,6 +2499,8 @@ final class SessionStore {
                                                                     onScreen: row.id == seenSessionId),
                                      isRunning: busy)
         // [sessions-m9] Sort By, Row Detail, the status and the pending line (docs/spec/3x-sessions.md §3.1, §3.3, §9).
+        // Keep the sender with the displayed cached words until the next history read replaces both.
+        summary.previewFromUser = latest != nil && device.latest[key]?.role == "user"
         summary.startedAt = (row.startedAt ?? 0) > 0 ? Date(timeIntervalSince1970: row.startedAt ?? 0) : nil
         summary.tokens = row.totalTokens
         summary.cost = row.costUsd
@@ -2511,7 +2513,6 @@ final class SessionStore {
             || (confirmedReplyRecency[key] == message.at && row.recency >= message.at && row.recency - message.at <= 15)),
            (message.count == nil || row.messageCount == nil || message.count == row.messageCount || confirmedReplyRecency[key] == message.at),
            !TimelineNotes.isTaskSnapshot(message.text) {
-            summary.previewFromUser = latest != nil && message.role == "user"
             summary.lastResult = message.codingResult
         } else if row.messageCount == 0 { summary.lastResult = String(localized: "No activity yet") }
         summary.pullRequest = isCodingSession(profile: row.profile, cwd: row.cwd)

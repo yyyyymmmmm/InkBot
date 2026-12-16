@@ -22,9 +22,8 @@ nonisolated enum AttachmentBubbleLayout {
         let generated = b.media.count == 1 ? b.media[0].generated : nil
         let hasText = !b.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let mediaOnly = !b.media.isEmpty && b.files.isEmpty && !hasText
-        let maxBubble = generated != nil
-            ? width - 2 * ChatMetrics.sideInset
-            : (!mine && mediaOnly ? TextLayout.replyWidth(width) : TextLayout.maxBubbleWidth(mine: mine, width: width, style: style))
+        let limit = TextLayout.maxBubbleWidth(mine: mine, width: width, style: style)
+        let maxBubble = DeviceWord.isMac && generated != nil ? width - 2 * ChatMetrics.sideInset : limit
         let (timeText, timeSize) = timeAttr(b.time, mine: mine, capsule: mediaOnly, style: style)
         // A caption's time clear of a round corner (Theme › Bubble Corners). A file row's sits 14 pt or more up, clear
         // of any corner the slider makes.
@@ -92,7 +91,7 @@ nonisolated enum AttachmentBubbleLayout {
         } else {
             bubbleW = min(maxBubble, max(filesNatural, textNatural, 200))
         }
-        bubbleW = ceil(bubbleW)
+        bubbleW = min(maxBubble, ceil(bubbleW))
 
         var y: CGFloat = 0
         var groups: [MediaGroupLayout] = []

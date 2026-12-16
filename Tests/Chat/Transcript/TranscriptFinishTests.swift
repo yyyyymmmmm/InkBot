@@ -461,9 +461,8 @@ struct TranscriptViewFinishTests {
         #expect(grid.size.width == placed.frame.width)
     }
 
-    /// [wide-tables] Tester 2026-11-06: a table wider than the reply's words reaches the column's edges (the Mac's
-    /// 1280 where the words stop at 728); the words beside it keep their own width.
-    @Test func aWideTableTakesTheColumnAndTheWordsKeepTheirWidth() throws {
+    /// The Mac can use its wider column for tables. On iOS the reply and the table share a limit.
+    @Test func aWideTableFitsItsPlatformAndTheWordsKeepTheirWidth() throws {
         let cells = (1...6).map { "column \($0) with quite a long heading" }
         let markdown = "Some words before the table, long enough to wrap the line across the reply's width and more.\n\n"
             + "| " + cells.joined(separator: " | ") + " |\n|" + String(repeating: "---|", count: 6) + "\n| "
@@ -477,16 +476,18 @@ struct TranscriptViewFinishTests {
         let padH = TextLayout.sidePad(mine: false)
         let table = try #require(b.blocks.first { if case .table = $0.block { return true } else { return false } })
         let words = try #require(b.blocks.first { $0.block.isProse })
-        #expect(table.frame.width == TextLayout.tableReplyWidth(width) - 2 * padH, "the table reaches the column's edges")
-        #expect(b.frame.width == TextLayout.tableReplyWidth(width))
+        let limit = DeviceWord.isMac ? TextLayout.tableReplyWidth(width) : TextLayout.maxBubbleWidth(mine: false, width: width, style: style)
+        #expect(table.frame.width == limit - 2 * padH)
+        #expect(b.frame.width == limit)
         #expect(words.frame.width <= TextLayout.replyWidth(width) - 2 * padH, "the words wrap where a reply's words always do")
         // [tables] 2026-12-07: wider still, its columns wrap to the column's width instead of scrolling sideways.
         #expect(table.contentWidth == table.frame.width, "the grid wraps to fit; nothing a swipe away")
     }
 
-    @Test func aWideTableOnPhoneLetsProseFillTheExpandedBubble() throws {
+    @Test func aWideTableOnPhoneKeepsProseWithinTheBubbleLimit() throws {
+        guard !DeviceWord.isMac else { return }
         let cells = (1...6).map { "column \($0) with quite a long heading" }
-        let markdown = "Some words before the table, long enough to fill the expanded phone bubble cleanly to its padding edge.\n\n"
+        let markdown = "Some words before the table, long enough to fill the phone bubble cleanly to its padding edge.\n\n"
             + "| " + cells.joined(separator: " | ") + " |\n|" + String(repeating: "---|", count: 6) + "\n| "
             + cells.joined(separator: " | ") + " |"
         var bubble = BubbleRow(mine: false, text: markdown, markdown: true, partIndex: 0, joinsAbove: false, joinsBelow: false, tail: false,
@@ -497,9 +498,36 @@ struct TranscriptViewFinishTests {
         guard case .bubble(let b) = TextLayout.make(row, width: width, style: style).content else { Issue.record("not a bubble"); return }
         let padH = TextLayout.sidePad(mine: false)
         let words = try #require(b.blocks.first { $0.block.isProse })
-        #expect(b.frame.width == TextLayout.tableReplyWidth(width))
-        #expect(words.layoutWidth == TextLayout.replyWidth(width) - 2 * padH)
-        #expect(words.frame.width > TextLayout.maxBubbleWidth(mine: false, width: width, style: style) - 2 * padH)
+        let limit = TextLayout.maxBubbleWidth(mine: false, width: width, style: style)
+        #expect(b.frame.width == limit)
+        #expect(words.layoutWidth == limit - 2 * padH)
+        #expect(b.blocks.allSatisfy { $0.frame.maxX <= limit - padH + 0.5 })
+    }
+
+    @Test(arguments: [true, false]) func textAndRichMessagesStayWithinTheirLimit(mine: Bool) {
+        guard !DeviceWord.isMac else { return }
+        let long = String(repeating: "abcdef", count: 45)
+        let samples = [long, "https://example.com/" + long, "```swift\n" + long + "\n```",
+                       "Details\n\n| Name | Value | Notes |\n|---|---|---|\n| A | " + long + " | B |"]
+        for (index, sample) in samples.enumerated() {
+            for streaming in (mine ? [false] : [true, false]) {
+                let bubble = BubbleRow(mine: mine, text: sample, markdown: !mine, partIndex: 0, joinsAbove: false,
+                                       joinsBelow: false, tail: false, time: nil, pending: false, streaming: streaming)
+                let row = ChatRow(id: "width\(index)|b0", messageId: "width\(index)", scope: "wrap",
+                                  fingerprint: index, kind: .bubble(bubble), gapAbove: 0, variant: 0)
+                for width: CGFloat in [320, 402, 430, 393, 375] {
+                    guard case .bubble(let box) = TextLayout.make(row, width: width, style: style).content else {
+                        Issue.record("Expected a message bubble")
+                        return
+                    }
+                    let cap = TextLayout.maxBubbleWidth(mine: mine, width: width, style: style)
+                    #expect(box.frame.width <= cap)
+                    #expect(box.frame.minX >= ChatMetrics.sideInset - 0.5)
+                    #expect(box.frame.maxX <= width - ChatMetrics.sideInset + 0.5)
+                    #expect(box.blocks.allSatisfy { $0.frame.maxX <= box.frame.width + 0.5 })
+                }
+            }
+        }
     }
 
     @Test func theTableFooterSaysItsSizeAndOpensThePage() throws {

@@ -3076,19 +3076,26 @@ extension SessionsViewController {
     }
 
     // A display-only override. Filter edits still start from the account's saved preferences.
-    static func phoneListPreferences(_ saved: SessionsViewPrefs) -> SessionsViewPrefs {
-        guard saved.pills == .bots else { return saved }
-        var prefs = SessionsViewPrefs()
-        prefs.openClawGrouping = .recent
-        prefs.recentPreview = saved.recentPreview
-        prefs.statusFilter = saved.statusFilter
-        prefs.projectFilter = saved.projectFilter
+    static func phoneListPreferences(_ saved: SessionsViewPrefs, isProjectPage: Bool = false) -> SessionsViewPrefs {
+        var prefs = saved
+        if saved.pills == .bots {
+            prefs = SessionsViewPrefs()
+            prefs.openClawGrouping = .recent
+            prefs.recentPreview = saved.recentPreview
+            prefs.statusFilter = saved.statusFilter
+            prefs.projectFilter = saved.projectFilter
+        }
+        // The phone conversation list always includes the latest message, even for older or synced preferences.
+        if !isProjectPage {
+            prefs.recentPreview = true
+            prefs.rowDetail.insert(.preview)
+        }
         return prefs
     }
 
     private var listPrefs: SessionsViewPrefs? {
         guard let saved = store?.view else { return nil }
-        return UIDevice.current.userInterfaceIdiom == .phone ? Self.phoneListPreferences(saved) : saved
+        return UIDevice.current.userInterfaceIdiom == .phone ? Self.phoneListPreferences(saved, isProjectPage: isProjectPage) : saved
     }
 
     var rowDetail: Set<SessionRowDetail> { listPrefs?.shownDetail ?? [.preview, .time] }
