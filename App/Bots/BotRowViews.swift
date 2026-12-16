@@ -383,7 +383,8 @@ struct BotRowView: View {
     private var glyph: CGFloat { DeviceWord.isMac ? MacGlyph.accessorySize : rawGlyph }
 
     private var large: Bool { typeSize.isAccessibilitySize }
-    private var phoneRow: Bool { UIDevice.current.userInterfaceIdiom == .phone && !large }
+    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    private var phoneRow: Bool { isPhone && !large }
     /// [mac-polish-1209] The name's weight. On the Mac a resting row is regular and an unread or working one medium
     /// (every row was semibold, so nothing stood out); the iPhone keeps semibold.
     private var nameWeight: Font.Weight { DeviceWord.isMac ? (bot.unread || bot.isWorking ? .medium : .regular) : .semibold }
@@ -498,9 +499,12 @@ struct BotRowView: View {
                     // preview keeps the row's whole width (stress round 1: it was squeezed into a narrow column).
                     if large {
                         HStack(alignment: .center, spacing: dp(8)) {
-                            timeText
+                            if !isPhone { timeText }
                             Spacer(minLength: 0)
                             marks(topPadded: false)
+                            if isPhone {
+                                if bot.unread { phoneUnreadColumn } else { timeText }
+                            }
                         }
                     }
                 }
@@ -515,6 +519,7 @@ struct BotRowView: View {
                             }
                             .buttonStyle(.plain)
                         } else { phoneActivity }
+                        if bot.unread { phoneUnreadColumn }
                     }
                     .font(Font.inkBot(.footnote))
                     .lineLimit(1)
@@ -541,10 +546,10 @@ struct BotRowView: View {
     }
 
     private var rowLabel: String {
-        let base = BotList.accessibilityLabel(bot, time: phoneRow ? "" : time, muted: muted,
-                                              mute: muteForVoiceOver, gatewayTag: gatewayTag)
-        guard phoneRow else { return base }
-        let extra = [phoneRole, activity?.label]
+        let base = BotList.accessibilityLabel(bot, time: phoneRow && !bot.unread ? "" : time, muted: muted,
+                                              mute: muteForVoiceOver, gatewayTag: gatewayTag, speaksUnread: !isPhone)
+        guard isPhone else { return base }
+        let extra = [phoneRole, activity?.label, PhoneBotUnreadBadge.spoken(bot)]
         return ([base] + extra.compactMap { $0 }.filter { !base.contains($0) }).joined(separator: ", ")
     }
 
@@ -617,6 +622,13 @@ struct BotRowView: View {
         }
     }
 
+    private var phoneUnreadColumn: some View {
+        VStack(alignment: .trailing, spacing: dp(3)) {
+            if !time.isEmpty { timeText.foregroundStyle(Color.inkBotLabel2) }
+            PhoneBotUnreadBadge(bot: bot)
+        }
+    }
+
     private var timeText: some View {
         Text(time)
             .font(Font.inkBot(phoneRow ? .footnote : .caption))
@@ -671,13 +683,43 @@ struct BotRowView: View {
                 .foregroundStyle(Color.inkBotLabel2)
                 .padding(.top, topPadded ? max(0, (previewLine - min(glyph, 26)) / 2) : 0)
         }
-        if BotList.showsUnread(bot) {
-            let dot: CGFloat = phoneRow ? 6 : Density.ios(16, 10)   // [density] the one-line preview's size in Compact
+        if !isPhone && BotList.showsUnread(bot) {
+            let dot: CGFloat = Density.ios(16, 10)   // [density] the one-line preview's size in Compact
             Circle()
                 .fill(muted ? Color.inkBotLabel3 : Color.inkBotTint)
                 .frame(width: dot, height: dot)
                 .padding(.top, topPadded ? max(0, (previewLine - dot) / 2) : 0)
         }
+    }
+}
+
+/// The phone roster, including pinned cards, uses the canonical chat's count, not unread conversations.
+private struct PhoneBotUnreadBadge: View {
+    let bot: Bot
+
+    var body: some View {
+        Group {
+            if let count = ConversationUnreadBadge.label(unread: bot.unread, count: bot.unreadMessageCount) {
+                Text(count)
+                    .font(Font.inkBot(.caption2, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, dp(5))
+                    .padding(.vertical, dp(2))
+                    .frame(minWidth: dp(17), minHeight: dp(17))
+                    .background(Color.inkBotRed, in: Capsule())
+            } else if bot.unread {
+                Circle().fill(Color.inkBotRed).frame(width: dp(7), height: dp(7))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    static func spoken(_ bot: Bot) -> String? {
+        guard bot.unread else { return nil }
+        if let count = ConversationUnreadBadge.label(unread: true, count: bot.unreadMessageCount) {
+            return String(localized: "Unread messages: \(count)")
+        }
+        return String(localized: "Unread")
     }
 }
 
@@ -720,7 +762,9 @@ struct PinnedTileView: View {
                             .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityHidden(true)
                     }
-                    if BotList.showsUnread(bot) {
+                    if UIDevice.current.userInterfaceIdiom == .phone {
+                        PhoneBotUnreadBadge(bot: bot)
+                    } else if BotList.showsUnread(bot) {
                         Circle().fill(muted ? Color.inkBotLabel3 : Color.inkBotTint).frame(width: DeviceWord.isMac ? dp(6) : dp(10), height: DeviceWord.isMac ? dp(6) : dp(10))
                     }
                 }
@@ -740,9 +784,17 @@ struct PinnedTileView: View {
         .frame(maxWidth: .infinity, alignment: .top)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(BotList.accessibilityLabel(bot, time: "", muted: muted, mute: muted ? BotMuteCenter.shared.mute(of: bot.id) : nil, gatewayTag: gatewayTag))
+        .accessibilityLabel(tileLabel)
         .accessibilityAddTraits(.isButton)
         .botAccessibilityActions(moves)
+    }
+
+    private var tileLabel: String {
+        let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+        let base = BotList.accessibilityLabel(bot, time: "", muted: muted, mute: muted ? BotMuteCenter.shared.mute(of: bot.id) : nil,
+                                              gatewayTag: gatewayTag, speaksUnread: !isPhone)
+        guard isPhone, let unread = PhoneBotUnreadBadge.spoken(bot) else { return base }
+        return [base, unread].joined(separator: ", ")
     }
 }
 

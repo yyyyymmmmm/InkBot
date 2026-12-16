@@ -7,14 +7,45 @@ extension ThemeTokens {
     }
 }
 
-/// Only a conversation waiting for an answer gets the warning colour. Ordinary counts use the theme's filled control.
+/// Conversation tabs carry unread state independently of UIKit's transparent fallback badge.
+final class ConversationTabBarItem: UITabBarItem {
+    var showsUnreadBadge = false
+}
+
 enum TabBadgeStyle {
     static let pendingInk = ThemedColor.make(\.pendingBadgeInk)
 
     static func apply(to label: UILabel, item: UITabBarItem) {
+        if (item as? ConversationTabBarItem)?.showsUnreadBadge == true {
+            label.backgroundColor = InkBotPalette.red
+            label.textColor = .white
+            return
+        }
         let pending = item.badgeColor != nil
         label.backgroundColor = pending ? InkBotPalette.orange : InkBotPalette.tintFill
         label.textColor = pending ? pendingInk : InkBotPalette.onTintFill
+    }
+}
+
+/// Sum only complete, positive counts; never present a partial sum as the total.
+nonisolated enum UnreadTabTally {
+    static let dot = "•"
+
+    struct Entry {
+        let key: String
+        let count: Int?
+    }
+
+    static func badge(_ entries: [Entry]) -> String? {
+        guard !entries.isEmpty else { return nil }
+        var counts: [String: Int] = [:]
+        for entry in entries {
+            guard let count = entry.count, count > 0 else { return dot }
+            if let prior = counts[entry.key], prior != count { return dot }
+            counts[entry.key] = count
+        }
+        let displayTotal = counts.values.reduce(0) { min(100, $0 + min(100, $1)) }
+        return BadgeMath.badge(displayTotal)
     }
 }
 
@@ -408,10 +439,12 @@ final class TabBadgeOverlay: UIView {
                 continue
             }
             badge.isHidden = false
-            badge.text = value
+            let dot = value == UnreadTabTally.dot && (items[index] as? ConversationTabBarItem)?.showsUnreadBadge == true
+            badge.text = dot ? nil : value
             TabBadgeStyle.apply(to: badge, item: items[index])
-            let height = TabBadgeLayout.badgeHeight
-            let width = max(height, ceil(badge.intrinsicContentSize.width) + dp(8))
+            let height = dot ? dp(7) : TabBadgeLayout.badgeHeight
+            let width = dot ? height : max(height, ceil(badge.intrinsicContentSize.width) + dp(8))
+            badge.layer.cornerRadius = height / 2
             badge.frame = TabBadgeLayout.frame(for: slots[index], badgeSize: CGSize(width: width, height: height))
         }
     }

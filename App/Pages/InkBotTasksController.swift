@@ -11,6 +11,8 @@ extension KanbanViewController: ListPaneContent {}
 /// Shared spacing and type for the task and library lists.
 @MainActor enum InkBotListMetrics {
     static func inset(_ width: CGFloat) -> CGFloat { InkBotSpacing.inset(width) }
+    static var headingFont: UIFont { InkBotFont.scaled(26, weight: .bold, like: .title1) }
+    static var headingHeight: CGFloat { ceil(headingFont.lineHeight) }
     static var height: CGFloat { max(44, ceil(font(.regular).lineHeight) + 26) }
     static func font(_ weight: UIFont.Weight) -> UIFont {
         InkBotFont.scaled(15, weight: weight, like: .subheadline)
@@ -490,7 +492,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = phone ? InkBotPalette.paneGroupedPage : InkBotPalette.panePage
+        view.backgroundColor = InkBotPalette.panePage
         list.backgroundColor = view.backgroundColor
         if phone { list.separatorStyle = .none }
         list.frame = view.bounds
@@ -552,7 +554,11 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         // Match the Library hierarchy. The outer scroll view owns the header
         // while the full-height table scrolls underneath the system tab bar.
         if !DeviceWord.isMac {
-            ListBarAppearance.pinTitle(in: self, softEdgeAround: list)
+            ListBarAppearance.pinTitle(in: self, grouped: false, softEdgeAround: list)
+        }
+        if phone {
+            // Install after the title band so it shares the Library's wallpaper and safe-area alignment.
+            PageBackdrop.install(in: self, clearing: [list])
         }
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.refresh() }, for: .valueChanged)
@@ -660,9 +666,9 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         var top: CGFloat = 0
         if phone {
             heading.isHidden = searchCapsule?.searchController?.isActive == true
-            heading.font = InkBotFont.scaled(26, weight: .bold, like: .title1)
+            heading.font = InkBotListMetrics.headingFont
             heading.frame = CGRect(x: inset, y: InkBotSpacing.titleGap, width: max(0, width - 2 * inset),
-                                   height: ceil(heading.font.lineHeight))
+                                   height: InkBotListMetrics.headingHeight)
             top = heading.isHidden ? 0 : heading.frame.maxY
             statusStrip.frame = CGRect(x: 0, y: top + InkBotSpacing.controlGap, width: width, height: height)
             top = statusStrip.frame.maxY + InkBotSpacing.cardInset

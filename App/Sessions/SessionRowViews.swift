@@ -251,7 +251,7 @@ struct SessionRowView: View {
                         Circle().fill(Color(uiColor: SessionsOrganizer.uiColor(color))).frame(width: 8, height: 8)
                     }
                     Spacer(minLength: 0)
-                    if !busy && session.unread && session.status != .needsInput {
+                    if desk && !busy && session.unread && session.status != .needsInput {
                         Circle().fill(Color.inkBotTint).frame(width: 6, height: 6)
                     }
                     trailingText.layoutPriority(1)
@@ -303,7 +303,7 @@ struct SessionRowView: View {
                     .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(large ? nil : 3)
                 if hasPrompt {
-                    Text([ownerName, displayTitle, detail.contains(.time) ? time : ""]
+                    Text([ownerName, displayTitle, desk && detail.contains(.time) ? time : ""]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color.inkBotLabel2)
@@ -311,6 +311,7 @@ struct SessionRowView: View {
                 }
             }
             Spacer(minLength: 0)
+            if !desk { trailingText }
         }
         .padding(.vertical, dp(8))
         .padding(.horizontal, ProjectCard.gutter)
@@ -337,7 +338,7 @@ struct SessionRowView: View {
                 if faces {
                     HeadImage(raw: ownerHead, profile: session.profile, size: face, working: session.isRunning, moods: session.isRunning)
                         .overlay(alignment: .topTrailing) {
-                            if session.unread || session.status == .needsInput {
+                            if (desk && session.unread) || session.status == .needsInput {
                                 Circle().fill(session.status == .needsInput ? Color.inkBotOrange : Color.inkBotTint)
                                     .frame(width: dp(10), height: dp(10))
                                     .background(Circle().fill(Color(uiColor: ProjectCard.fill)).padding(-dp(2)))
@@ -346,7 +347,7 @@ struct SessionRowView: View {
                         }
                 } else {
                     Circle()
-                        .fill(session.status == .needsInput ? Color.inkBotOrange : session.unread ? Color.inkBotTint : Color(uiColor: ProjectCard.line))
+                        .fill(session.status == .needsInput ? Color.inkBotOrange : (desk && session.unread) ? Color.inkBotTint : Color(uiColor: ProjectCard.line))
                         .frame(width: node, height: node)
                 }
             }
@@ -402,7 +403,7 @@ struct SessionRowView: View {
     private func freshBody(_ fresh: Fresh) -> some View {
         let line: CGFloat = desk ? InkBotFont.scaled(DesktopRows.roomy ? 24 : 22) : Density.ios(24, 20)
         let isNeedsInput = session.status == .needsInput
-        let isWorkingNow = !isNeedsInput && !(onProjectPage && session.unread) && (session.isRunning || session.status == .working)
+        let isWorkingNow = !isNeedsInput && !(desk && onProjectPage && session.unread) && (session.isRunning || session.status == .working)
         let isUnread = !isNeedsInput && session.unread
         // Keep Pinned .working single-line for baseline stability; always show amber prompt on Needs You.
         let status = (fresh == .recent || isNeedsInput) ? cardStatus : nil
@@ -431,7 +432,7 @@ struct SessionRowView: View {
                     StatusDiamond(size: dp(6.5), color: Color.inkBotOrange)
                 } else if isWorkingNow {
                     StatusWorkingRing(size: dp(10.5), lineWidth: dp(1.5), neutral: true)
-                } else if isUnread {
+                } else if desk && isUnread {
                     Circle().fill(Color.inkBotTint).frame(width: dp(7), height: dp(7))
                 } else {
                     Color.clear.frame(width: dp(7), height: dp(7))
@@ -739,7 +740,7 @@ struct SessionRowView: View {
             HeadImage(raw: ownerHead, profile: session.profile, size: desk ? InkBotFont.scaled(DesktopRows.roomy ? 26 : 22) : ProjectCard.face, working: session.isRunning,
                       moods: session.isRunning)
                 .overlay(alignment: .topTrailing) {
-                    if session.unread || session.status == .needsInput {
+                    if (desk && session.unread) || session.status == .needsInput {
                         Circle().fill(session.status == .needsInput ? Color.inkBotOrange : Color.inkBotTint)
                             .frame(width: dp(10), height: dp(10))
                             .background(Circle().fill(Color.inkBotPage).padding(-dp(2)))
@@ -965,7 +966,28 @@ struct SessionRowView: View {
                         .accessibilityHidden(true)
                 }
                 // [sessions-m9] Row Detail's figures, then the time when Time is on; nothing when all are off.
-                if let words = SessionRowWords.trailing(session, detail: detail, time: time) { trailingWords(words) }
+                if !desk && session.unread {
+                    VStack(alignment: .trailing, spacing: dp(3)) {
+                        if let words = SessionRowWords.trailing(session, detail: detail, time: time) { trailingWords(words) }
+                        if let count = ConversationUnreadBadge.label(unread: session.unread, count: session.unreadMessageCount) {
+                            Text(count)
+                                .font(Font.inkBot(.caption2, weight: .semibold))
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, dp(5))
+                                .padding(.vertical, dp(2))
+                                .frame(minWidth: dp(17), minHeight: dp(17))
+                                .background(Color.inkBotRed, in: Capsule())
+                                .accessibilityLabel(String(localized: "Unread messages: \(count)"))
+                        } else {
+                            Circle().fill(Color.inkBotRed)
+                                .frame(width: dp(7), height: dp(7))
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                } else if let words = SessionRowWords.trailing(session, detail: detail, time: time) {
+                    trailingWords(words)
+                }
                 if let onMore {
                     SessionRowMoreButton(action: onMore)
                         .placeOnly(!showsHover)
@@ -979,7 +1001,7 @@ struct SessionRowView: View {
         HeadImage(raw: ownerHead, profile: session.profile, size: desk ? DesktopRows.face : Density.ios(40, 32), working: session.isRunning,
                   moods: session.isRunning)
             .overlay(alignment: .topTrailing) {
-                if session.unread || session.status == .needsInput {
+                if (desk && session.unread) || session.status == .needsInput {
                     // 10 + 0.17 × 40 ≈ 17 pt, 3 pt outside the corner, ringed 2 pt in the page colour.
                     // [sessions-m9] Orange while the chat waits for the user (the web's needs-you badge).
                     Circle().fill(session.status == .needsInput ? Color.inkBotOrange : Color.inkBotTint)

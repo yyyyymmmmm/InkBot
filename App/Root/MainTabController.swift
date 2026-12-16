@@ -150,8 +150,12 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     /// them there and the Desktop Look bar copies them.
     private func showBarBadges(_ shown: Bool) {
         barBadgesShown = shown
-        for item in tabBar.items ?? [] where item.badgeColor != nil {
-            setPendingBadge(true, on: item)
+        for item in tabBar.items ?? [] {
+            if let conversation = item as? ConversationTabBarItem, conversation.showsUnreadBadge {
+                setConversationBadge(unread: true, pending: false, on: item)
+            } else if item.badgeColor != nil {
+                setPendingBadge(true, on: item)
+            }
         }
         applyTabBarAppearance()
     }
@@ -252,11 +256,11 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         }
         #endif
         let bots = Self.navigation(botsViewController)
-        bots.tabBarItem = UITabBarItem(title: String(localized: "Bots"), image: TabIcons.bot, tag: 0)
+        bots.tabBarItem = ConversationTabBarItem(title: String(localized: "Bots"), image: TabIcons.bot, tag: 0)
         TabIcons.stylePrimary(bots.tabBarItem, .bots)
         bots.tabBarItem.accessibilityIdentifier = "tab-bots"
         let sessions = Self.navigation(sessionsViewController)
-        sessions.tabBarItem = UITabBarItem(title: String(localized: "Sessions"), image: TabIcons.barSymbol("bubble.left.and.bubble.right"), tag: 1)
+        sessions.tabBarItem = ConversationTabBarItem(title: String(localized: "Sessions"), image: TabIcons.barSymbol("bubble.left.and.bubble.right"), tag: 1)
         TabIcons.stylePrimary(sessions.tabBarItem, .sessions)
         sessions.tabBarItem.accessibilityIdentifier = "tab-sessions"
         // [m2/pages] Jobs, Kanban/Artifacts and More follow Bots and Sessions; cold launch reopens the last tab. A gateway
@@ -758,39 +762,66 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         }
     }
 
-    /// Count conversations, never messages. On mobile Hermes, when Sessions is hidden, Bots carries
-    /// both lists' unread and waiting conversations. Orange indicates an answer is needed.
+    private func setConversationBadge(unread: Bool, pending: Bool, on item: UITabBarItem) {
+        (item as? ConversationTabBarItem)?.showsUnreadBadge = unread
+        guard unread else {
+            setPendingBadge(pending, on: item)
+            return
+        }
+        item.badgeColor = barBadgesShown ? InkBotPalette.red : .clear
+        for state in [UIControl.State.normal, .selected] {
+            item.setBadgeTextAttributes([.foregroundColor: barBadgesShown ? UIColor.white : UIColor.clear], for: state)
+        }
+    }
+
+    /// Phone tab numbers are unread messages, while Back and the existing desktop behavior count conversations.
+    /// Unknown counts stay non-numeric; an approval alone never makes an unread badge.
     func updateBadges() {
         let sessionsItem = controller(for: .sessions)?.tabBarItem
         let combined = sessionsItem == nil ? BotsViewController.drawerApp(services) : nil
-        var bots: Int
-        var sessions: Int
-        var needsYou: Int
-        if let app = combined {
-            (bots, sessions, needsYou) = BotList.drawerBadge(bots: app.bots, chats: BotsViewController.drawerChats(app))
-        } else {
-            bots = BotList.unreadCount(services.bots)
-            sessions = SessionList.unreadCount(services.sessions)
-            needsYou = SessionList.needsYouCount(services.sessions)
+        let listedBots = (combined?.bots ?? services.bots).filter { !$0.hidden && $0.unread }
+        let listedSessions = (combined.map { BotsViewController.drawerChats($0) } ?? services.sessions)
+            .filter { SessionList.isVisible($0) && !$0.archived }
+        let unreadSessions = listedSessions.filter(\.unread)
+        var bots = listedBots.count
+        var sessions = unreadSessions.count
+        var needsYou = combined.map { BotList.drawerBadge(bots: $0.bots, chats: listedSessions).waiting }
+            ?? SessionList.needsYouCount(listedSessions)
+        let botEntries = listedBots.map {
+            UnreadTabTally.Entry(key: SessionStore.writeKey(id: $0.canonicalSessionId ?? "bot:" + $0.id, profile: $0.id),
+                                 count: $0.unreadMessageCount)
         }
+        let sessionEntries = unreadSessions.map {
+            UnreadTabTally.Entry(key: SessionStore.writeKey(id: $0.id, profile: $0.profile), count: $0.unreadMessageCount)
+        }
+        var botBadge = DeviceWord.isMac ? BadgeMath.backTitle(combined == nil ? bots : bots + sessions)
+            : UnreadTabTally.badge(combined == nil ? botEntries : botEntries + sessionEntries)
+        var sessionBadge = DeviceWord.isMac ? BadgeMath.backTitle(sessions) : UnreadTabTally.badge(sessionEntries)
         #if DEBUG
         // `-InkBotDebugTabBadges "<bots>,<sessions>"`: fixed counts for screenshots of the badges in the bars.
         if let forced = UserDefaults.standard.string(forKey: "InkBotDebugTabBadges")?.split(separator: ",").compactMap({ Int($0) }), forced.count == 2 {
             (bots, sessions, needsYou) = (forced[0], forced[1], 0)
+            botBadge = BadgeMath.backTitle(combined == nil ? bots : bots + sessions)
+            sessionBadge = BadgeMath.backTitle(sessions)
         }
         #endif
         if let botsItem = controller(for: .bots)?.tabBarItem {
-            let badge = BadgeMath.backTitle(combined == nil ? bots : bots + sessions)
-            if botsItem.badgeValue != badge { botsItem.badgeValue = badge }
-            setPendingBadge(combined != nil && needsYou > 0, on: botsItem)
+            let pending = combined != nil && botBadge == nil && needsYou > 0
+            updateConversationBadge(botBadge, waiting: pending ? needsYou : 0, on: botsItem)
         }
-        let nextSessionsBadge = needsYou > 0 ? BadgeMath.backTitle(needsYou) : BadgeMath.backTitle(sessions)
-        if let sessionsItem {
-            if sessionsItem.badgeValue != nextSessionsBadge { sessionsItem.badgeValue = nextSessionsBadge }
-            setPendingBadge(needsYou > 0, on: sessionsItem)
-        }
+        if let sessionsItem { updateConversationBadge(sessionBadge, waiting: needsYou, on: sessionsItem) }
         setBackCount(bots + sessions)
         updateIssueBadge()
+    }
+
+    private func updateConversationBadge(_ unread: String?, waiting: Int, on item: UITabBarItem) {
+        let badge = unread ?? BadgeMath.backTitle(waiting)
+        if item.badgeValue != badge { item.badgeValue = badge }
+        setConversationBadge(unread: unread != nil, pending: unread == nil && waiting > 0, on: item)
+        if !DeviceWord.isMac, let unread {
+            item.accessibilityValue = unread == UnreadTabTally.dot
+                ? String(localized: "Unread") : String(localized: "\(unread) unread messages")
+        } else { item.accessibilityValue = nil }
     }
 
     /// [capabilities] The More tab's badge is the number of connectors that need the owner (3x §8.4); its accessibility

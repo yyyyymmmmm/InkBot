@@ -1445,10 +1445,15 @@ extension SessionListPipelineTests {
         #expect(siteGroup?.working == false, "a project with only a waiting chat must not show as working")
         #expect(siteGroup?.needs == 1 && siteGroup?.digestState == .needsYou && siteGroup?.digestKey == SessionListPipeline.key(waiting))
 
-        // Tab/sidebar badge counts: needsYouCount drives the amber badge whenever > 0; unreadCount covers active unread + waiting.
+        // The red tab badge excludes read conversations waiting for input; the legacy sidebar count includes both.
         var waitingRead = waiting
         waitingRead.unread = false
         #expect(SessionList.unreadCount([waitingRead, unread, busy, quiet]) == 2)
+        #expect(SessionList.unreadOnlyCount([waitingRead, unread, busy, quiet]) == 1)
+        #expect(SessionList.unreadOnlyCount([waitingRead, busy, quiet]) == 0)
+        var waitingUnread = waiting
+        waitingUnread.unread = true
+        #expect(SessionList.unreadOnlyCount([waitingUnread, unread]) == 2)
         #expect(SessionList.needsYouCount([waitingRead, unread, busy, quiet]) == 1)
         #expect(SessionList.needsYouCount([unread, busy, quiet]) == 0)
     }

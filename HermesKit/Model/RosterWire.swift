@@ -106,6 +106,7 @@ nonisolated struct RosterSessionRef: Sendable, Hashable, Codable {
     var lastActive: Double?          // only a JSON number counts (unread tracker rule)
     var messageCount: Int?           // only a JSON number counts; includes tool rows
     var liveMessageCount: Int?
+    var unreadMessageCount: Int? = nil
 
     init(id: String, resolvedId: String? = nil, title: String? = nil, rootTitle: String? = nil, preview: String? = nil,
          source: String? = nil, startedAt: Double? = nil, lastActive: Double? = nil, messageCount: Int? = nil,
@@ -127,6 +128,7 @@ nonisolated struct RosterSessionRef: Sendable, Hashable, Codable {
         lastActive = RosterText.number(o["last_active"])
         messageCount = RosterText.count(o["message_count"])
         liveMessageCount = RosterText.count(o["live_message_count"])
+        unreadMessageCount = ConversationUnreadBadge.positiveCount(o["unread_message_count"])
     }
 
     /// The id that opens: the lineage tip, else the registry id (`HB/row-helpers.ts:68-70`, `S/list-helpers.ts:62-69`).

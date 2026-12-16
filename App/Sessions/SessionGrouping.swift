@@ -153,6 +153,11 @@ nonisolated enum SessionList {
         sessions.reduce(0) { $0 + (isVisible($1) && !$1.archived && ($1.unread || $1.status == .needsInput) ? 1 : 0) }
     }
 
+    /// The red tab badge represents unread conversations, not approvals or individual messages.
+    static func unreadOnlyCount(_ sessions: [SessionSummary]) -> Int {
+        sessions.filter { isVisible($0) && !$0.archived && $0.unread }.count
+    }
+
     /// Listed active rows waiting on the user's input/approval (drives the amber Sessions badge whenever > 0).
     static func needsYouCount(_ sessions: [SessionSummary]) -> Int {
         sessions.reduce(0) { $0 + (isVisible($1) && !$1.archived && $1.status == .needsInput ? 1 : 0) }

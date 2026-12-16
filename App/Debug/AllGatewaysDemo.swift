@@ -189,6 +189,20 @@ import UIKit
         activeModel = model
         if UserDefaults.standard.bool(forKey: "InkBotDemoSessions") { M2Wiring.install(model: model) }
         model.activate(studioAccount)
+        if UserDefaults.standard.bool(forKey: "InkBotUnreadBadgeQA") {
+            // Only the mock account/transport: show an unread canonical chat after its first roster loads.
+            Task { @MainActor [weak model] in
+                for _ in 0..<25 {
+                    guard let model else { return }
+                    if let otto = model.bots.first(where: { $0.id == "otto" && $0.unreadMessageCount == 3 }),
+                       let store = model.botStore {
+                        store.markUnread(otto)
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
+        }
         #if targetEnvironment(simulator)
         if UserDefaults.standard.bool(forKey: "InkBotPreviewSyncTest") {
             Task { @MainActor [weak model] in
@@ -272,6 +286,8 @@ import UIKit
                 "preview": .string(preview),
                 "last_active": .number(lastActive),
                 "message_count": .number(Double(messageCount)),
+                "unread_message_count": UserDefaults.standard.bool(forKey: "InkBotUnreadBadgeQA")
+                    && sessionId == "studio-otto-s1" ? .number(3) : .null,
             ]),
             "ui_meta": .object([
                 "hermes-bots": .object([
@@ -620,7 +636,9 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
                     "id": .string(transcript ? "demo-thread-\(index)" : "demo-chat-\(index)"), "profile": .string(profile), "title": .string(title),
                     "message_count": 4, "last_active": .number(now - Double(delta)),
                     "preview": index < summaries.count ? .string(summaries[index]) : .null,
-                    "source": "cli", "unread": .bool(index == 1)
+                    "source": "cli", "unread": .bool(index == 1),
+                    "unread_message_count": UserDefaults.standard.bool(forKey: "InkBotUnreadBadgeQA")
+                        && index == 1 ? .number(12) : .null
                 ])
             }
             let sidebar: JSONValue = ["recents": ["sessions": .array(rows)], "cron": ["sessions": []],

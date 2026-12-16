@@ -26,6 +26,7 @@ nonisolated struct SidebarSessionRow: Codable, Sendable, Hashable, Identifiable 
     var pinned: Bool?
     /// Server read watermark (`last_active > last_read_at`; never-touched reads as read).
     var unread: Bool?
+    var unreadMessageCount: Int? = nil
     /// [read-sync] The gateway's read watermark itself (`sessions.last_read_at`, server seconds): when some device last
     /// read the chat. 0 = marked unread; nil = never read or marked anywhere (or a gateway that doesn't say).
     var lastReadAt: Double?
@@ -87,6 +88,7 @@ nonisolated struct SidebarSessionRow: Codable, Sendable, Hashable, Identifiable 
         archived = o["archived"]?.bool
         pinned = o["pinned"]?.bool
         unread = o["unread"]?.bool
+        unreadMessageCount = ConversationUnreadBadge.positiveCount(o["unread_message_count"])
         lastReadAt = RosterText.number(o["last_read_at"]).flatMap { $0 >= 0 ? $0 : nil }
         hidden = o["hidden"]?.bool
         lineageRootId = RosterText.trimmed(o["_lineage_root_id"])
