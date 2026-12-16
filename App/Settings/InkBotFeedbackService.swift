@@ -131,16 +131,13 @@ final class InkBotFeedbackService: ObservableObject {
               let url = Self.endpointURL(raw: raw, path: path, query: query),
               let key = replyKey(create: path == "feedback") else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 18)
-        // The shared feedback Worker still reads the legacy header names; send both spellings so
-        // the reply key (status/replies ownership) and the optional shared client value keep
-        // working until the Worker accepts the InkBot names, then drop the legacy pair.
+        // OneDay is retired; the Worker reads only the InkBot header names.
         // `InkBotFeedbackClientHeader` is unset today (the Worker has no shared value enabled);
         // if one is ever set it ships inside the app, so it is a public value, never admin auth.
         let clientHeader = Self.setting("InkBotFeedbackClientHeader")
-        for (field, value) in [("X-InkBot-Client", "InkBot-iOS"), ("X-OneDay-Client", "InkBot-iOS"),
-                               ("X-InkBot-Reply-Key", key), ("X-OneDay-Reply-Key", key),
-                               ("X-InkBot-Feedback-Token", clientHeader),
-                               ("X-OneDay-Feedback-Token", clientHeader)] {
+        for (field, value) in [("X-InkBot-Client", "InkBot-iOS"),
+                               ("X-InkBot-Reply-Key", key),
+                               ("X-InkBot-Feedback-Token", clientHeader)] {
             request.setValue(value, forHTTPHeaderField: field)
         }
         return request
