@@ -4,7 +4,7 @@ using InkBot.Services;
 
 namespace InkBot.Features.Transcript;
 
-/// The device's display preferences (the Mac's UserDefaults): one JSON file under LocalAppData\HermesHQ. An
+/// The device's display preferences (the Mac's UserDefaults): one JSON file under LocalAppData\InkBot. An
 /// unpackaged app has no ApplicationData, so this stands in for it. Values are strings; a null removes the key.
 public sealed class FilePreferences : IPreferences
 {

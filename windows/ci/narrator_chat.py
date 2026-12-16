@@ -200,7 +200,7 @@ def _fresh_output(env):
     require_runner(env, sys.platform)  # before even opening the event file, much less a desktop or clipboard
     require_push(env, sys.platform, json.loads(Path(env['GITHUB_EVENT_PATH']).read_text(encoding='utf-8')))
     if (Path(env['GITHUB_WORKSPACE']).resolve() / 'windows/ci' != CI
-            or Path(env['LOCALAPPDATA'], 'HermesHQ').exists()):
+            or Path(env['LOCALAPPDATA'], 'InkBot').exists()):
         raise ValueError('requires a fresh mirror checkout and empty app profile')
     out = CI.parent / 'build/narrator-chat'
     out.mkdir(parents=True, exist_ok=False)  # never certify another run's trace

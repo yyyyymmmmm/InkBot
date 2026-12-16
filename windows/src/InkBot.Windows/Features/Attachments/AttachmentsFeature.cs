@@ -35,7 +35,7 @@ public static class AttachmentsFeature
         InlineMediaStore.Purge();
     }
 
-    /// Largest Attachment, kept in %LOCALAPPDATA%\HermesHQ\settings-attachments.json (null: the default).
+    /// Largest Attachment, kept in %LOCALAPPDATA%\InkBot\settings-attachments.json (null: the default).
     private sealed class SettingsFileStore : AttachmentLimit.IStore
     {
         private static string FilePath => Path.Combine(AppPaths.Root, "settings-attachments.json");

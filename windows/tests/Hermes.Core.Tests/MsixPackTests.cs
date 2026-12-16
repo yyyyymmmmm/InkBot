@@ -147,14 +147,14 @@ public class MsixPackTests : IDisposable
         XNamespace uap = "http://schemas.microsoft.com/appx/manifest/uap/windows10";
         XNamespace rescap = "http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities";
         var id = m.Root!.Element(f + "Identity")!;
-        Assert.Equal("HermesHQ.LocalUnsigned", (string?)id.Attribute("Name"));
-        Assert.Equal("CN=Hermes HQ Unsigned Local Build", (string?)id.Attribute("Publisher"));
+        Assert.Equal("InkBot.LocalUnsigned", (string?)id.Attribute("Name"));
+        Assert.Equal("CN=InkBot Unsigned Local Build", (string?)id.Attribute("Publisher"));
         Assert.Equal(packageVersion, (string?)id.Attribute("Version"));
         Assert.Equal("x64", (string?)id.Attribute("ProcessorArchitecture"));
-        Assert.Equal("Hermes HQ", m.Root.Element(f + "Properties")!.Element(f + "DisplayName")!.Value);
+        Assert.Equal("InkBot", m.Root.Element(f + "Properties")!.Element(f + "DisplayName")!.Value);
         Assert.Equal(@"Assets\InkBot-256.png", m.Root.Element(f + "Properties")!.Element(f + "Logo")!.Value);
         var app = m.Root.Element(f + "Applications")!.Element(f + "Application")!;
-        Assert.Equal("HermesHQ", (string?)app.Attribute("Id"));
+        Assert.Equal("InkBot", (string?)app.Attribute("Id"));
         Assert.Equal("InkBot.exe", (string?)app.Attribute("Executable"));
         Assert.Equal("Windows.FullTrustApplication", (string?)app.Attribute("EntryPoint"));
         var ve = app.Element(uap + "VisualElements")!;
@@ -173,7 +173,7 @@ public class MsixPackTests : IDisposable
 
     [Theory]
     [InlineData("InkBot.pri", false)]
-    [InlineData("hermeshq.PRI", false)]
+    [InlineData("inkbot.PRI", false)]
     [InlineData("InkBot.pri", true)]
     public void ThePublishedAppIndexKeepsItsOriginalPackagePath(string name, bool keepGeneric)
     {
@@ -237,7 +237,7 @@ public class MsixPackTests : IDisposable
     {
         var plan = MsixPlan.Create(Publish(), AppProject, "x64");
         bool Has(string t) => plan.Files.Any(x => x.Target == t);
-        var contoso = XDocument.Parse(plan.ManifestXml.Replace("CN=Hermes HQ Unsigned Local Build", "CN=Contoso Ltd"));
+        var contoso = XDocument.Parse(plan.ManifestXml.Replace("CN=InkBot Unsigned Local Build", "CN=Contoso Ltd"));
         Assert.Contains(Manifest.Problems(contoso, CurrentPackageVersion, "x64", Has), s => s.Contains("Publisher"));
         var other = XDocument.Parse(plan.ManifestXml.Replace("Executable=\"InkBot.exe\"", "Executable=\"Other.exe\""));
         Assert.Contains(Manifest.Problems(other, CurrentPackageVersion, "x64", Has), s => s.Contains("Executable"));

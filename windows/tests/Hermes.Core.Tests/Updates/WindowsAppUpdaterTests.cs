@@ -192,15 +192,15 @@ public class WindowsAppUpdaterTests
         Assert.DoesNotContain("Copy-Item -Path", script);
 
         var args = WindowsAppUpdater.BuildApplyArguments(
-            scriptPath: @"C:\Users\O'Brien\AppData\Local\HermesHQ\updates\0.2.0\apply-update.ps1",
+            scriptPath: @"C:\Users\O'Brien\AppData\Local\InkBot\updates\0.2.0\apply-update.ps1",
             waitPid: 4242,
-            stagedDir: @"C:\Users\O'Brien\AppData\Local\HermesHQ\updates\0.2.0\extracted",
-            installDir: @"C:\Users\O’Brien[1]\Apps\HermesHQ",
-            stagingRoot: @"C:\Users\O'Brien\AppData\Local\HermesHQ\updates\0.2.0");
+            stagedDir: @"C:\Users\O'Brien\AppData\Local\InkBot\updates\0.2.0\extracted",
+            installDir: @"C:\Users\O’Brien[1]\Apps\InkBot",
+            stagingRoot: @"C:\Users\O'Brien\AppData\Local\InkBot\updates\0.2.0");
 
         Assert.Contains("-WaitPid", args);
         Assert.Contains("4242", args);
-        Assert.Contains(@"C:\Users\O’Brien[1]\Apps\HermesHQ", args);
+        Assert.Contains(@"C:\Users\O’Brien[1]\Apps\InkBot", args);
         Assert.Contains("-ExeName", args);
         Assert.Contains("InkBot.exe", args);
     }

@@ -1613,7 +1613,7 @@ internal static class SettingsPanes
                     LinkRow("User Agreement", CommunityInvite.TermsUrl)),
                 Kit.Section("Open-Source Acknowledgements", SettingsWords.AboutFooter,
                     LinkRow("Hermes Agent", CommunityInvite.AgentUrl),
-                    LinkRow("Hermes HQ", CommunityInvite.InkBotUrl),
+                    LinkRow("InkBot", CommunityInvite.InkBotUrl),
                     Kit.Nav(null, LicenseNotices.PageTitle, null, () => Go(page, "licenses"), "about.licenses")),
                 Kit.Section("Troubleshooting", null,
                     Kit.Nav(null, "Diagnostics", null, () => Go(page, "diagnostics"), "about.diagnostics"),

@@ -9,10 +9,10 @@ namespace InkBot.Services;
 /// Native Windows OS shell integrations: Taskbar Jump Lists, Explorer file drag-out, and jump/protocol URI dispatch.
 public static class WindowsShellIntegration
 {
-    private const string ArgNewChat = "hermeshq://new-chat";
-    private const string ArgOpenQuickly = "hermeshq://open-quickly";
-    private const string ArgSettings = "hermeshq://settings";
-    private const string ArgBotPrefix = "hermeshq://bot/";
+    private const string ArgNewChat = "inkbot://new-chat";
+    private const string ArgOpenQuickly = "inkbot://open-quickly";
+    private const string ArgSettings = "inkbot://settings";
+    private const string ArgBotPrefix = "inkbot://bot/";
 
     /// Populates the Windows Taskbar Jump List with New Chat, Open Quickly, Settings, and recent bots.
     /// Gracefully skips when running under CI automation or when JumpList is unsupported on the host.
@@ -60,7 +60,7 @@ public static class WindowsShellIntegration
         }
     }
 
-    /// Dispatches a launch argument or protocol URI (`hermeshq://...`) through the shell Navigator.
+    /// Dispatches a launch argument or protocol URI (`inkbot://...`) through the shell Navigator.
     public static bool TryHandleCommandArgument(string? arg)
     {
         if (string.IsNullOrWhiteSpace(arg)) return false;

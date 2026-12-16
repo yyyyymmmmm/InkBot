@@ -760,7 +760,7 @@ public static partial class WindowsAppUpdater
                 throw new InvalidDataException("Refused redirect to non-GitHub or insecure update URL.");
 
             using var req = new HttpRequestMessage(HttpMethod.Get, currentUrl);
-            req.Headers.UserAgent.Add(new ProductInfoHeaderValue("HermesHQ-Windows", versionTag));
+            req.Headers.UserAgent.Add(new ProductInfoHeaderValue("InkBot-Windows", versionTag));
             if (!string.IsNullOrEmpty(accept))
                 req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
 

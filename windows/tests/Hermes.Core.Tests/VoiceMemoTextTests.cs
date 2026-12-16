@@ -32,7 +32,7 @@ public class VoiceMemoTextTests
     [Fact]
     public void OptimisticFailedOffEmptyAndTyped()
     {
-        const string local = @"C:\Users\me\AppData\Local\HermesHQ\memos\abc\1\voice-memo.m4a";
+        const string local = @"C:\Users\me\AppData\Local\InkBot\memos\abc\1\voice-memo.m4a";
         Assert.Equal($"MEDIA:\"{local}\"", MemoText.Optimistic(local, ""));
         var optimistic = P(MemoText.Optimistic(local, ""));
         Assert.Equal(local, optimistic.Path);

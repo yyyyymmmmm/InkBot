@@ -7,13 +7,13 @@ Downloads the matching architecture zip (win-x64 or win-arm64) from
 mrcharlesiv/hermes-hq-app GitHub Releases, enforces mandatory SHA-256 checksum
 verification against SHA256SUMS.txt, safely extracts the archive with Zip Slip /
 size / symlink checks, verifies the Windows Authenticode signature on InkBot.exe,
-installs into %LOCALAPPDATA%\Programs\HermesHQ (so future in-app updates work
+installs into %LOCALAPPDATA%\Programs\InkBot (so future in-app updates work
 without admin rights), and creates a Start Menu shortcut.
 
 This compatibility installer uses upstream releases. Build InkBot locally with windows/scripts/build.ps1.
 #>
 param(
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\HermesHQ'),
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\InkBot'),
     [string]$Tag = '',
     [switch]$NoLaunch
 )

@@ -566,7 +566,7 @@ public static class PluginPageBridge
 /// Prompt sent to the main bot when a plugin page's API routes aren't mounted yet (`PluginWebPage.swift`).
 public static class PluginPageRestart
 {
-    public const string AppName = "Hermes HQ";
+    public const string AppName = "InkBot";
 
     public static string Title(string page) => $"Restart Hermes so {page} opens in {AppName}.";
 

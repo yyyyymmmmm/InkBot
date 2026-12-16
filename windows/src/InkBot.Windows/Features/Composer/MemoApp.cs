@@ -15,8 +15,8 @@ namespace InkBot.Features.Composer;
 //   AppState.SignOutAsync                                     → SignedOut(account): this account's memo files go
 //   AppState.EndedAsync (the gateway ended the session)        → Ended(): the files stay for the next sign-in
 //   AppState.Purge (Sign Out, Remove Gateway)                  → Forget(account)
-// Folders: %LOCALAPPDATA%\HermesHQ\memos\<key>\ (recordings, drafts.json, shapes.json; the Mac's Application Support)
-// and %LOCALAPPDATA%\HermesHQ\cache\memos\<key>\ (played memos; the Mac's Caches), beside the other per-account caches.
+// Folders: %LOCALAPPDATA%\InkBot\memos\<key>\ (recordings, drafts.json, shapes.json; the Mac's Application Support)
+// and %LOCALAPPDATA%\InkBot\cache\memos\<key>\ (played memos; the Mac's Caches), beside the other per-account caches.
 // One controller serves every chat page, as the Mac's `MemoController.shared`: each composer hands it its own target.
 // The microphone and the speaker are Core's Unavailable* stand-ins: a memo touch says "Couldn’t Record · Couldn’t start
 // the voice memo: the microphone didn’t start." and a memo's play shows its failed state. The Windows capture

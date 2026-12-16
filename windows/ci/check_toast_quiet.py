@@ -86,7 +86,7 @@ def current_lines(log_dir):
 
 def main():
     try:
-        logs = Path(os.environ['LOCALAPPDATA']) / 'HermesHQ' / 'logs'
+        logs = Path(os.environ['LOCALAPPDATA']) / 'InkBot' / 'logs'
         check(current_lines(logs), os.environ['GITHUB_RUN_ID'] + '.' + os.environ['GITHUB_RUN_ATTEMPT'], os.environ['GITHUB_SHA'])
     except Gap as gap:
         print(f'quiet readback: {gap}; remaining proof not attempted')

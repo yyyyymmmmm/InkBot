@@ -693,8 +693,8 @@ public sealed class samplehostReliabilityTests
         var annotated = PhoneChatNote.Attach("Call me");
         Assert.Equal("Call me", PhoneChatNote.Strip(annotated));
         Assert.False(PhoneChatNote.ShouldAttach(annotated, true));
-        Assert.Equal("Call me", PhoneChatNote.Strip(annotated.Replace("\n", "\r\n").Replace("hermes://", "hermeshq-native://")));
-        Assert.Equal(proposal, PhoneProposal.TryParse(proposal.ToUri().Replace("hermes://", "hermeshq-native://")));
+        Assert.Equal("Call me", PhoneChatNote.Strip(annotated.Replace("\n", "\r\n").Replace("hermes://", "inkbot://")));
+        Assert.Equal(proposal, PhoneProposal.TryParse(proposal.ToUri().Replace("hermes://", "inkbot://")));
         Assert.Equal(annotated + " visible", PhoneChatNote.Strip(annotated + " visible"));
         Assert.Contains("AI assistant", PhoneAskOwner.Greeting("Alex", false));
         Assert.Contains("being recorded", PhoneAskOwner.Greeting("Alex", true, custom: "Hello."));

@@ -9,12 +9,12 @@ namespace InkBot.Services;
 public sealed class DpapiLastPageProtector : IBrowserLastPageProtector
 {
     // Ties the sealed bytes to this use, so another DPAPI blob of the same user can't be swapped in as a last page.
-    private static readonly byte[] Entropy = "ai.hermes.hqwindows.browser.lastpage.v1"u8.ToArray();
+    private static readonly byte[] Entropy = "com.inkbot.windows.browser.lastpage.v1"u8.ToArray();
     private const int UiForbidden = 0x1;
 
-    /// The cache folder the app gives BrowserLastPages: %LOCALAPPDATA%\HermesHQ\Cache\browser-last-page.
+    /// The cache folder the app gives BrowserLastPages: %LOCALAPPDATA%\InkBot\Cache\browser-last-page.
     public static string Folder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HermesHQ", "Cache",
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InkBot", "Cache",
                      "browser-last-page");
 
     public byte[] Protect(byte[] plain) =>

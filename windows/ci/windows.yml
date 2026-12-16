@@ -148,7 +148,7 @@ jobs:
         shell: pwsh
         run: |
           & ./windows/build/reply-probe/ReplyProbe.exe guard toasts; if ($LASTEXITCODE -ne 0) { throw 'Desktop proof refused.' }
-          if ((Test-Path "$env:LOCALAPPDATA/HermesHQ") -or (Get-Process InkBot -ErrorAction SilentlyContinue)) { throw 'Refusing an existing app profile or process.' }
+          if ((Test-Path "$env:LOCALAPPDATA/InkBot") -or (Get-Process InkBot -ErrorAction SilentlyContinue)) { throw 'Refusing an existing app profile or process.' }
           if (Test-Path "windows/build/shots") { throw 'Refusing a pre-existing screenshot directory.' }
           $fix = "windows/build/fixtures"; $shots = (New-Item -ItemType Directory "windows/build/shots").FullName
           Remove-Item "$fix/shots-perf.json" -ErrorAction SilentlyContinue
@@ -377,7 +377,7 @@ jobs:
           # Only the exact cold reply read back by THIS app/run; no synthetic activation, relaunch, or fallback.
           $coldLog = "$shots/toast-cold.log"
           $stamp = "$($env:GITHUB_RUN_ID).$($env:GITHUB_RUN_ATTEMPT)"
-          $appLog = "$env:LOCALAPPDATA/HermesHQ/logs/inkbot.log"
+          $appLog = "$env:LOCALAPPDATA/InkBot/logs/inkbot.log"
           $walkLogs = @("$appLog.1", $appLog) | Where-Object { Test-Path $_ }
           $quietVerdict = python windows/ci/check_toast_quiet.py
           $quietOk = $LASTEXITCODE -eq 0 -and $quietVerdict -is [string] -and $quietVerdict -ceq 'quiet readback: complete; banner unverified'
@@ -387,7 +387,7 @@ jobs:
           $noCold = @(if ($walkLogs) { Select-String -CaseSensitive -LiteralPath $walkLogs -Pattern ($prefix + 'cold: (open gap: .+)$') })
           $warm = @(if ($walkLogs) { Select-String -CaseSensitive -LiteralPath $walkLogs -Pattern ($prefix + 'warm: (.+)$') })
           $banner = @(if ($walkLogs) { Select-String -CaseSensitive -LiteralPath $walkLogs -Pattern ($prefix + '(open gap: banner pixels not verified; .+)$') })
-          $receipt = "$env:LOCALAPPDATA/HermesHQ/fixture-reply-run.txt"
+          $receipt = "$env:LOCALAPPDATA/InkBot/fixture-reply-run.txt"
           if (!$quietOk) {
             "cold launch not attempted: $quietVerdict" | Tee-Object -FilePath $coldLog
           } elseif ($app.ExitCode -ne 0) {
@@ -431,7 +431,7 @@ jobs:
               $relaunched | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
             }
           }
-          Copy-Item "$env:LOCALAPPDATA/HermesHQ/logs/*" $shots -ErrorAction SilentlyContinue
+          Copy-Item "$env:LOCALAPPDATA/InkBot/logs/*" $shots -ErrorAction SilentlyContinue
           # [link-drop guard] AppState's '[rpc] link dropped' and 'listener threw' notes between the first composer walk
           # and the next extra's sign-in (WalkProof.LinkDrops): printed first, and the step fails on any.
           $linkDrops = @(); $inComposer = $false
@@ -515,7 +515,7 @@ jobs:
             } finally {
               Remove-Item Env:HQW_AUTOMATION -ErrorAction SilentlyContinue
               Stop-Process -Id $gw.Id -Force -ErrorAction SilentlyContinue
-              Copy-Item "$env:LOCALAPPDATA/HermesHQ/logs/inkbot.log" "$dir/inkbot.log" -ErrorAction SilentlyContinue
+              Copy-Item "$env:LOCALAPPDATA/InkBot/logs/inkbot.log" "$dir/inkbot.log" -ErrorAction SilentlyContinue
             }
             Get-ChildItem $dir | Format-Table Name, Length
             if (-not (Test-Path "$dir/automation.log")) { throw "The $tag run left no automation.log." }

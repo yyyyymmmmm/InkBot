@@ -506,7 +506,7 @@ public sealed class WindowsCoreSecurityFixesTests
     }
 
     [Theory]
-    [InlineData("HermesHQ\u2019;calc;")]
+    [InlineData("InkBot\u2019;calc;")]
     [InlineData("dir with spaces")]
     [InlineData("bad[wildcard]")]
     [InlineData("semi;colon")]

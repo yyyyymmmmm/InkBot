@@ -18,12 +18,12 @@ public sealed class PackException(string message) : Exception(message);
 /// release will need its own certificate subject here (an open gate).
 public static class Identity
 {
-    public const string Name = "HermesHQ.LocalUnsigned";
-    public const string Publisher = "CN=Hermes HQ Unsigned Local Build";
-    public const string PublisherDisplayName = "Hermes HQ (unsigned local build)";
-    public const string DisplayName = "Hermes HQ";   // the Mac's HQ_DISPLAY_NAME (project.yml)
-    public const string Description = "Hermes HQ";
-    public const string ApplicationId = "HermesHQ";
+    public const string Name = "InkBot.LocalUnsigned";
+    public const string Publisher = "CN=InkBot Unsigned Local Build";
+    public const string PublisherDisplayName = "InkBot (unsigned local build)";
+    public const string DisplayName = "InkBot";   // the Mac's HQ_DISPLAY_NAME (project.yml)
+    public const string Description = "InkBot";
+    public const string ApplicationId = "InkBot";
     public const string Executable = "InkBot.exe";
     public const string ManagedApp = "InkBot.dll";
     public const string Logo = @"Assets\InkBot-256.png";   // the app's own icon, already in the publish folder

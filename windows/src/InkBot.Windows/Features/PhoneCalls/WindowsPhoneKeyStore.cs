@@ -8,7 +8,7 @@ namespace InkBot.Features.PhoneCalls;
 /// Windows Credential Locker secret store for per-account samplehost API keys (mirroring `PhoneKeychain` on macOS).
 internal sealed class WindowsPhoneKeyStore : IPhoneKeyStore
 {
-    private const string Resource = "ai.hermes.hqwindows.phone.samplehost";
+    private const string Resource = "com.inkbot.windows.phone.samplehost";
     private const int ElementNotFound = unchecked((int)0x80070490);
     private PasswordVault? _vault;
 

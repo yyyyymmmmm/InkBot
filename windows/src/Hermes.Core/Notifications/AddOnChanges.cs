@@ -340,7 +340,7 @@ public static class AddOnChanges
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
             req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-            req.Headers.UserAgent.ParseAdd("HermesHQ");
+            req.Headers.UserAgent.ParseAdd("InkBot");
             using var res = await (http ?? SharedHttp).SendAsync(req, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
             if (!res.IsSuccessStatusCode) return [];
             var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);

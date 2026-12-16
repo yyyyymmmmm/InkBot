@@ -149,7 +149,7 @@ public static partial class SignInAddress
     /// A pasted setup link (hermes://connect?url=…, what the setup's QR code holds) → the address in it.
     public static string? FromConnectLink(string text)
     {
-        if (!Uri.TryCreate(text.Trim(), UriKind.Absolute, out var u) || u.Scheme is not ("hermes" or "hermeshq")) return null;
+        if (!Uri.TryCreate(text.Trim(), UriKind.Absolute, out var u) || u.Scheme is not ("hermes" or "inkbot")) return null;
         if (u.Host != "connect") return null;
         foreach (var part in u.Query.TrimStart('?').Split('&'))
         {

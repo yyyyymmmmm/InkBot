@@ -608,7 +608,7 @@ internal sealed class PluginReadmeScreen(string pluginTitle, Uri readmeUrl) : Sc
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, readmeUrl);
-            req.Headers.UserAgent.ParseAdd("HermesHQ");
+            req.Headers.UserAgent.ParseAdd("InkBot");
             using var res = await ReadmeHttp.SendAsync(req, HttpCompletionOption.ResponseContentRead);
             if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"HTTP {(int)res.StatusCode}");
             var bytes = await res.Content.ReadAsByteArrayAsync();

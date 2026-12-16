@@ -12,7 +12,7 @@ namespace InkBot.Features.ConnectApps;
 /// Never logs keys or stores plaintext on disk.
 internal sealed class ComposioKeyStore : IComposioKeyStore
 {
-    private static readonly byte[] Entropy = "ai.hermes.hqwindows.composio.apikey.v1"u8.ToArray();
+    private static readonly byte[] Entropy = "com.inkbot.windows.composio.apikey.v1"u8.ToArray();
     private const int UiForbidden = 0x1;
     private readonly object _gate = new();
     private readonly string _folder;

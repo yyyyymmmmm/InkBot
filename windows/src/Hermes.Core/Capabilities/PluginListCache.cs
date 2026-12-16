@@ -31,7 +31,7 @@ public sealed class PluginListCache
     public PluginListCache(string? root = null, Func<DateTimeOffset>? now = null)
     {
         _root = string.IsNullOrWhiteSpace(root)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HermesHQ", "pages")
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InkBot", "pages")
             : root;
         _now = now ?? (() => DateTimeOffset.UtcNow);
     }

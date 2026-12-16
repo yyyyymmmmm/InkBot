@@ -84,7 +84,7 @@ public static class SlashResults
     public const string CompressTimedOut = "Couldn’t compress: your gateway didn’t answer in time.";
     public static readonly TimeSpan CompressTimeout = TimeSpan.FromSeconds(660);
     public const string Running = "Running…";
-    public const string AppName = "Hermes HQ";
+    public const string AppName = "InkBot";
 
     public static string Compressing(string topic) =>
         topic.Trim().Length == 0 ? "Compressing context…" : $"Compressing context for: {topic.Trim()}…";

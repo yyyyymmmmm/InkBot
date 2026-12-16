@@ -600,7 +600,7 @@ public static class HeadLabels
     public static readonly string[] OfferedThemes = ["shape", "matrix", "robot", "dots", "orb", "pixel", "glyph"];
     public static readonly Dictionary<string, string> Shapes = new()
     {
-        ["dome"] = "Hermes HQ", ["blob"] = "Round", ["puff"] = "Block", ["pebble"] = "Wide", ["shield"] = "Bucket", ["diamond"] = "Hex",
+        ["dome"] = "InkBot", ["blob"] = "Round", ["puff"] = "Block", ["pebble"] = "Wide", ["shield"] = "Bucket", ["diamond"] = "Hex",
         ["cat"] = "Cat", ["ghost"] = "Ghost", ["cloud"] = "Cloud", ["heart"] = "Heart", ["star"] = "Star", ["drop"] = "Drop",
     };
     public static readonly Dictionary<string, string> Visors = new() { ["band"] = "Visor", ["goggles"] = "Goggles", ["screen"] = "Screen", ["none"] = "None" };

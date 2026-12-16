@@ -129,7 +129,7 @@ public sealed class SavedAccounts
 }
 
 /// Secure storage for the SavedAccounts JSON. On Windows: the Credential Locker (PasswordVault), resource
-/// "ai.hermes.hqwindows.gateway", user "primary". Tests use the in-memory store.
+/// "com.inkbot.windows.gateway", user "primary". Tests use the in-memory store.
 public interface ITokenStore
 {
     string? Read();

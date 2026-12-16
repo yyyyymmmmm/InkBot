@@ -163,8 +163,8 @@ def main():
     require_runner(os.environ, sys.platform)
     win = CI.parent
     exe = win / 'build/app/InkBot.exe'
-    app_root = Path(os.environ['LOCALAPPDATA']) / 'HermesHQ'
-    if app_root.exists(): raise ValueError('existing HermesHQ app data; refusing to use this desktop')
+    app_root = Path(os.environ['LOCALAPPDATA']) / 'InkBot'
+    if app_root.exists(): raise ValueError('existing InkBot app data; refusing to use this desktop')
     if not exe.is_file(): raise ValueError('the scoped native app was not built')
     shots = win / 'build/shots'
     shots.mkdir(exist_ok=False, parents=True)

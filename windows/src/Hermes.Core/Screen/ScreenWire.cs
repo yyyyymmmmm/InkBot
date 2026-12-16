@@ -269,7 +269,7 @@ public static class ScreenWire
     {
         var out_ = OldHelper.Replace(text, "Hermes HQ Screen");
         out_ = OldPlugin.Replace(out_, "hermes-hq-screen");
-        out_ = OldName.Replace(out_, "Hermes HQ");
+        out_ = OldName.Replace(out_, "InkBot");
         return out_.Trim();
     }
 

@@ -48,7 +48,7 @@ public static class HeadDescribe
         W(@"\b(wide|flat)\b", new() { ["shape"] = "pebble", ["outline"] = "wide" }, "wide"),
         W(@"\b(bucket)\b", new() { ["shape"] = "shield" }, "bucket"),
         W(@"\b(hex\w*|gem)\b", new() { ["shape"] = "diamond", ["form"] = "hex" }, "hex"),
-        W(@"\b(dispatch|hermes|classic|original|logo)\b", new() { ["shape"] = "dome", ["face"] = "visor", ["visor"] = "band" }, "Hermes HQ"),
+        W(@"\b(dispatch|hermes|classic|original|logo)\b", new() { ["shape"] = "dome", ["face"] = "visor", ["visor"] = "band" }, "InkBot"),
         W(@"\b(lanky|tall head|long face)\b", new() { ["outline"] = "tall" }, "tall"),
         W(@"\b(pebble|stone|egg)\b", new() { ["outline"] = "pebble" }, "pebble"),
         W(@"\b(arch|arched|tombstone)\b", new() { ["outline"] = "arch" }, "arch"),

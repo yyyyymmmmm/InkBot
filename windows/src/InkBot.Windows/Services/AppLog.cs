@@ -1,6 +1,6 @@
 namespace InkBot.Services;
 
-/// %LOCALAPPDATA%\HermesHQ\logs\inkbot.log. Never logs tokens, cookies, passwords or message text.
+/// %LOCALAPPDATA%\InkBot\logs\inkbot.log. Never logs tokens, cookies, passwords or message text.
 public static class AppLog
 {
     private static readonly object Gate = new();
@@ -63,7 +63,7 @@ public static class AppPaths
 {
     public static string Root { get; } = Automation.AppOnly
         ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Environment.GetEnvironmentVariable("HQW_AUTOMATION")!))!, "app-data")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HermesHQ");
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InkBot");
     public static string Transcripts => Path.Combine(Root, "transcripts");
     /// What the sidebar of each gateway last showed (the gateway news check reads it).
     public static string Lists => Path.Combine(Root, "lists");

@@ -6,7 +6,7 @@ namespace InkBot.Services;
 /// Seals persisted phone call history for the signed-in Windows user with DPAPI (CryptProtectData, no UI, purpose-bound entropy).
 public sealed class DpapiPhoneHistoryProtector : IPhoneHistoryProtector
 {
-    private static readonly byte[] Entropy = "ai.hermes.hqwindows.phone.history.v1"u8.ToArray();
+    private static readonly byte[] Entropy = "com.inkbot.windows.phone.history.v1"u8.ToArray();
     private const int UiForbidden = 0x1;
 
     public byte[] Protect(byte[] plain)

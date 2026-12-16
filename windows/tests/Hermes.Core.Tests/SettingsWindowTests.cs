@@ -153,7 +153,7 @@ public class SettingsWindowTests
         Assert.Null(SettingsWindowWalkProof.OneWindow(1, "Settings"));
         Assert.Equal("2 Settings windows are open, not one", SettingsWindowWalkProof.OneWindow(2, "Settings"));
         Assert.Equal("no Settings window is open", SettingsWindowWalkProof.OneWindow(0, "Settings"));
-        Assert.Equal("the Settings window is titled Hermes HQ", SettingsWindowWalkProof.OneWindow(1, "Hermes HQ"));
+        Assert.Equal("the Settings window is titled InkBot", SettingsWindowWalkProof.OneWindow(1, "InkBot"));
 
         var before = new WalkFacts(OpenPane.Place, null, null, "sessions", false, [], []);
         Assert.Null(SettingsWindowWalkProof.MainUnchanged(before, before with { Bots = ["otto"] }, mainShowsSettings: false));

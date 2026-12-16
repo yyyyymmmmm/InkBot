@@ -4,13 +4,13 @@ using Windows.Security.Credentials;
 namespace InkBot.Services;
 
 /// The SavedAccounts JSON in the Windows Credential Locker: per user, encrypted by Windows, roams nowhere.
-/// The twin of HermesKit's Keychain item (service ai.hermes.hqnative.gateway, account primary).
+/// The twin of HermesKit's Keychain item (service com.inkbot.app.gateway, account primary).
 ///
 /// A Locker entry holds at most 2,560 bytes, and several gateways' sessions (a Nous pair is over a kilobyte) outgrow
 /// that: a long list is kept in parts, "primary" then saying "parts:N" and "primary.1"…"primary.N" holding the text.
 public sealed class CredentialLockerStore : ITokenStore
 {
-    private const string Resource = "ai.hermes.hqwindows.gateway";
+    private const string Resource = "com.inkbot.windows.gateway";
     private const string User = "primary";
     private const string PartsPrefix = "parts:";
     private const int PartSize = 1000; // characters: UTF-16 in the Locker, so 2,000 bytes
