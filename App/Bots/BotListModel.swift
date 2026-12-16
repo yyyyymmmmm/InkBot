@@ -248,7 +248,7 @@ nonisolated enum BotList {
     /// VoiceOver: "<name>. <line>. <time>. Unread. Pinned. Muted. Hidden" (present parts only, `row-status.ts:51-53`).
     /// `mute`: the live mute, so a timed one is read with its end ("Muted until 6:30 PM", as Bot Info shows it).
     static func accessibilityLabel(_ bot: Bot, time: String, muted: Bool = false, mute: BotMute? = nil,
-                                   gatewayTag: String? = nil) -> String {
+                                   gatewayTag: String? = nil, speaksUnread: Bool = true) -> String {
         var second = secondLine(bot).text
         // [botslist] The preview's lead is spoken too: "Not Delivered: …", "Draft: …", "From Ivy: …" (it is on the row).
         if rowStatus(bot) == .idle, let prefix = bot.previewPrefix, !prefix.isEmpty,
@@ -259,7 +259,7 @@ nonisolated enum BotList {
         let identity = GatewayDisambiguation.label(name: bot.name, gateway: gatewayTag, multipleGateways: gatewayTag != nil)
         var parts = [identity, second]
         if !time.isEmpty { parts.append(time) }
-        if showsUnread(bot) { parts.append("Unread") }
+        if speaksUnread && showsUnread(bot) { parts.append("Unread") }
         if bot.pinned { parts.append("Pinned") }
         if muted { parts.append(mutedWords(mute)) }
         if bot.hidden { parts.append("Hidden") }
