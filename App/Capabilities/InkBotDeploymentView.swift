@@ -233,14 +233,14 @@ private enum KitChange: Identifiable {
             pluginSection
             if !kitNotice.isEmpty && verifiedProfile == nil {
                 Section("技能与提示词") {
-                    Text(kitNotice).font(.subheadline).textSelection(.enabled)
+                    Text(kitNotice).font(Font.hq(.subheadline)).textSelection(.enabled)
                     if plugins.first(where: { $0.id == "inkbot-bridge" })?.action == nil { retry }
                 }
             }
             if !entries.isEmpty {
                 Section {
                     HStack {
-                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        Image(systemName: "magnifyingglass").foregroundStyle(Color.hqLabel2)
                         TextField("查找技能、模板或记忆", text: $filter)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                         if !filter.isEmpty {
@@ -291,7 +291,7 @@ private enum KitChange: Identifiable {
                         Text("新增或修改一条记忆，新会话生效。")
                     }
                 } else if availablePromptIDs.contains("MEMORY.md") == false && filter.isEmpty {
-                    Section { Text("更新 Bridge 到 0.9.106 后可管理 Hermes 原生记忆。").font(.footnote) }
+                    Section { Text("更新 Bridge 到 0.9.106 后可管理 Hermes 原生记忆。").font(Font.hq(.footnote)) }
                 }
             }
             if !history.isEmpty { historySection }
@@ -349,12 +349,12 @@ private enum KitChange: Identifiable {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         if let diff = page.diff, !diff.isEmpty {
-                            Text("本地与新版差异").font(.headline)
-                            Text(verbatim: diff).font(.footnote.monospaced()).privacySensitive()
+                            Text("本地与新版差异").font(Font.hq(.headline))
+                            Text(verbatim: diff).font(Font.hqMono(.footnote)).privacySensitive()
                             Divider()
-                            Text("新版全文").font(.headline)
+                            Text("新版全文").font(Font.hq(.headline))
                         }
-                        Text(verbatim: page.content).font(.body)
+                        Text(verbatim: page.content).font(Font.hq(.body))
                     }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding()
                 }
                 .navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
@@ -370,10 +370,10 @@ private enum KitChange: Identifiable {
                     ProgressView()
                     VStack(alignment: .leading, spacing: 3) {
                         if transfer.scope == historyKey {
-                            Text(transfer.operation).font(.subheadline.weight(.semibold))
+                            Text(transfer.operation).font(Font.hq(.subheadline, weight: .semibold))
                         }
                         Text(verbatim: !stage.isEmpty ? stage : (transfer.scope == historyKey ? transfer.step : "另一项扩展操作正在进行"))
-                            .font(.footnote).foregroundStyle(.secondary).accessibilityAddTraits(.updatesFrequently)
+                            .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).accessibilityAddTraits(.updatesFrequently)
                     }
                     Spacer(minLength: 0)
                 } else {
@@ -404,14 +404,14 @@ private enum KitChange: Identifiable {
             if checked != nil && !busy {
                 LabeledContent("检查结果") {
                     Text(pendingUpdates > 0 ? "\(pendingUpdates) 项可更新" : (incomplete ? "部分待核实" : "未发现可用更新"))
-                        .font(.subheadline.weight(.medium))
+                        .font(Font.hq(.subheadline, weight: .medium))
                 }
             }
             if checked != nil && !busy && !writable && !AddOnUpdate.shared.busy {
                 Label("当前连接或档案不可写，请检查网关和管理权限。", systemImage: "lock")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
             }
-            if !result.isEmpty { Text(result).font(.subheadline).textSelection(.enabled) }
+            if !result.isEmpty { Text(result).font(Font.hq(.subheadline)).textSelection(.enabled) }
             Button { Task { await refresh() } } label: {
                 Label(checked == nil && !result.isEmpty ? "重新检查" : "检查更新", systemImage: "arrow.clockwise")
             }.disabled(busy)
@@ -427,11 +427,11 @@ private enum KitChange: Identifiable {
                 ForEach(history, id: \.date) { row in
                     VStack(alignment: .leading, spacing: 4) {
                         LabeledContent(row.operation + (row.count > 1 ? " · \(row.count) 项" : ""), value: row.outcome ?? (row.acknowledged ? "已收回执" : "待核实"))
-                        Text(row.date.formatted(date: .abbreviated, time: .standard)).font(.caption).foregroundStyle(.secondary)
+                        Text(row.date.formatted(date: .abbreviated, time: .standard)).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
                     }
                 }
                 Text("仅记录本机最近 20 次插件和技能操作。回执不代表服务已经生效。")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
                 Button("清空本机记录", role: .destructive) {
                     UserDefaults.standard.removeObject(forKey: historyKey)
                     history = []
@@ -465,16 +465,16 @@ private enum KitChange: Identifiable {
     private var firstParty: some View {
         Section {
             if !pluginNotice.isEmpty {
-                Text(pluginNotice).foregroundStyle(.secondary)
+                Text(pluginNotice).foregroundStyle(Color.hqLabel2)
                 retry
             }
             ForEach(plugins) { item in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 10) {
-                        Image(systemName: Self.symbol(item.id)).font(.title3).frame(width: 26).accessibilityHidden(true)
+                        Image(systemName: Self.symbol(item.id)).font(Font.hq(.title3)).frame(width: 26).accessibilityHidden(true)
                         heading(item.title, item.state, category: "plugin")
                     }
-                    Text(item.detail).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(item.detail).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).textSelection(.enabled)
                     if let action = item.action {
                         Button(action) { Task { await prepare(item) } }
                             .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
@@ -511,10 +511,10 @@ private enum KitChange: Identifiable {
                       "disabled": "未启用", "restart": "待复查", "modified": "已自定义", "blocked": "受限",
                       "readonly": "只读", "preview": "查看与管理"]
         return HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.body).foregroundStyle(.primary).multilineTextAlignment(.leading)
+            Text(title).font(Font.hq(.body)).foregroundStyle(Color.hqLabel).multilineTextAlignment(.leading)
             Spacer()
-            Text(labels[state] ?? "待核实").font(.caption.weight(.medium))
-                .foregroundStyle(state == "current" ? Color.green : state == "update" ? Color.accentColor : Color.secondary)
+            Text(labels[state] ?? "待核实").font(Font.hq(.caption, weight: .medium))
+                .foregroundStyle(state == "current" ? Color.hqGreen : state == "update" ? Color.hqTintText : Color.hqLabel2)
         }.contentShape(Rectangle())
     }
 
@@ -543,7 +543,7 @@ private enum KitChange: Identifiable {
                     Label {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(title)
-                            Text(categorySummary(items)).font(.caption).foregroundStyle(.secondary)
+                            Text(categorySummary(items)).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
                         }
                     } icon: { Image(systemName: icon) }
                 }
@@ -565,12 +565,12 @@ private enum KitChange: Identifiable {
                 .buttonStyle(.plain).disabled(busy)
             if let version = item.version {
                 let label = item.installedVersion.map { $0 == version ? "版本 \($0)" : "\($0) → \(version)" } ?? "版本 \(version)"
-                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(label).font(Font.hq(.caption)).foregroundStyle(Color.hqLabel2)
             }
             if let warning = item.warning {
-                Label(warning, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.secondary)
+                Label(warning, systemImage: "exclamationmark.triangle").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
             }
-            if !supportsPrompt(item) { Text(item.detail).font(.footnote).foregroundStyle(.secondary) }
+            if !supportsPrompt(item) { Text(item.detail).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2) }
             HStack {
                 if item.installable {
                     Button {
@@ -786,16 +786,16 @@ private enum KitChange: Identifiable {
             List {
                 Section {
                     Label("Hermes 要求额外确认", systemImage: "exclamationmark.shield")
-                        .font(.headline)
+                        .font(Font.hq(.headline))
                     Text("插件尚未安装。请先核对来源和扫描报告。继续安装会允许此插件在服务器运行。")
                     LabeledContent("插件", value: title)
                     LabeledContent("安装到", value: destination).privacySensitive()
                 }
                 Section("安装来源与权限") {
-                    Text(verbatim: summary).font(.subheadline).textSelection(.enabled)
+                    Text(verbatim: summary).font(Font.hq(.subheadline)).textSelection(.enabled)
                 }
                 Section("Hermes 扫描报告") {
-                    Text(verbatim: report).font(.footnote.monospaced()).textSelection(.enabled)
+                    Text(verbatim: report).font(Font.hqMono(.footnote)).textSelection(.enabled)
                 }
                 Section {
                     Button("接受本次风险并安装", role: .destructive, action: accept)
@@ -804,6 +804,7 @@ private enum KitChange: Identifiable {
                     Text("只接受本次检查的版本。来源、档案或安装状态变化时会停止。")
                 }
             }
+            .hqGroupedPage()
             .navigationTitle("核对安装风险").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
@@ -835,14 +836,12 @@ private enum KitChange: Identifiable {
                     Section {
                         ForEach(custom) { file in
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(file.title).font(.headline)
-                                if let warning = file.warning { Text(warning).font(.footnote).foregroundStyle(.secondary) }
-                                Picker(file.title, selection: Binding(get: { replacements.contains(file.id) }, set: { replace in
-                                    if replace { replacements.insert(file.id) } else { replacements.remove(file.id) }
-                                })) {
-                                    Text("保留我的").tag(false)
-                                    Text("备份并覆盖").tag(true)
-                                }.pickerStyle(.segmented)
+                                Text(file.title).font(Font.hq(.headline))
+                                if let warning = file.warning { Text(warning).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2) }
+                                HQSegmentedPicker(file.title, options: [("保留我的", false), ("备份并覆盖", true)],
+                                                  selection: Binding(get: { replacements.contains(file.id) }, set: { replace in
+                                                      if replace { replacements.insert(file.id) } else { replacements.remove(file.id) }
+                                                  }))
                             }
                         }
                     } header: { Text("检测到个人改动") } footer: {
@@ -856,13 +855,14 @@ private enum KitChange: Identifiable {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(file.title)
                                 if let warning = file.warning {
-                                    Label(warning, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.secondary)
+                                    Label(warning, systemImage: "exclamationmark.triangle").font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
                                 }
                             }
                         }
                     }
                 }
             }
+            .hqGroupedPage()
             .navigationTitle("核对部署").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {

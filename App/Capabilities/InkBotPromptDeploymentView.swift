@@ -166,12 +166,12 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                     LabeledContent("智能体", value: agent)
                     LabeledContent("位置", value: snapshot?.location ?? templateID)
                     if working { HStack { ProgressView(); Text(progress) } }
-                    if !notice.isEmpty { Text(notice).font(.subheadline).textSelection(.enabled) }
+                    if !notice.isEmpty { Text(notice).font(Font.hq(.subheadline)).textSelection(.enabled) }
                     if let item = snapshot {
                         if item.managed == true {
                             Label("当前文件已核对", systemImage: "checkmark.circle")
                         }
-                        Text(item.detail).font(.footnote).foregroundStyle(.secondary)
+                        Text(item.detail).font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2)
                     }
                     Button { Task { await read() } } label: {
                         Label("重新读取", systemImage: "arrow.clockwise")
@@ -187,6 +187,7 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                     }
                 }
             }
+            .hqGroupedPage()
             .listStyle(.insetGrouped)
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -229,15 +230,14 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
 
     @ViewBuilder private func memoryOptions(_ item: InkBotPromptSnapshot) -> some View {
         if let entries = item.memoryEntries {
+            let options: [(title: String, value: InkBotTemplateChoice)] = [("新增", .apply)]
+                + (!entries.isEmpty && item.canReplace == true ? [("修改一条", .replace)] : [])
+                + (item.canRestore ? [("恢复", .restore)] : [])
             Section {
-                Picker("操作", selection: $choice) {
-                    Text("新增").tag(InkBotTemplateChoice.apply)
-                    if !entries.isEmpty && item.canReplace == true { Text("修改一条").tag(InkBotTemplateChoice.replace) }
-                    if item.canRestore { Text("恢复").tag(InkBotTemplateChoice.restore) }
-                }.pickerStyle(.segmented)
+                HQSegmentedPicker("操作", options: options, selection: $choice)
                 if choice == .restore {
                     Text("将当前记忆恢复至上次保存之前，请先核对以下变更。")
-                    Text(verbatim: item.changes(to: item.restoreContent ?? "")).font(.footnote.monospaced())
+                    Text(verbatim: item.changes(to: item.restoreContent ?? "")).font(Font.hqMono(.footnote))
                 } else {
                     if choice == .replace {
                         Picker("选择记忆", selection: $entryIndex) {
@@ -253,7 +253,7 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                         if let limit = item.memoryLimit {
                             let used = item.current.unicodeScalars.count + memoryText.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count
                             let total = used + (choice == .replace ? -entries[entryIndex].unicodeScalars.count : entries.isEmpty ? 0 : 3)
-                            Text("\(total) / \(limit) 字").font(.caption).foregroundStyle(total > limit ? Color.red : .secondary)
+                            Text("\(total) / \(limit) 字").font(Font.hq(.caption)).foregroundStyle(total > limit ? Color.hqRed : Color.hqLabel2)
                         }
                     }
                 }
@@ -271,7 +271,7 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                         Text("工作场景").tag("memory/scenes/work.md")
                     }
                     if let template = references[referenceID] {
-                        Text(verbatim: template).font(.footnote).textSelection(.enabled)
+                        Text(verbatim: template).font(Font.hq(.footnote)).textSelection(.enabled)
                     } else if !referenceError.isEmpty {
                         Button("读取失败，点此重试") { Task { await loadReference(referenceID) } }
                     } else { ProgressView() }
@@ -315,21 +315,19 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
             case .apply:
                 Text("保留个人内容，合并模板规则。请核对是否有重复或冲突。")
             case .replace:
-                Text("新版将替换此处的全部内容，包括你的自定义修改。").foregroundStyle(.red)
+                Text("新版将替换此处的全部内容，包括你的自定义修改。").foregroundStyle(Color.hqRed)
             case .restore:
                 Text("将此项还原到上次写入前的状态。原先不存在的内容会被移除。")
             }
         }
         Section {
-            Picker("查看", selection: $page) {
-                Text("变更").tag(0)
-                Text("当前全文").tag(1)
-                Text(choice == .restore ? "备份全文" : choice == .keep ? "新版全文" : "目标全文").tag(2)
-            }.pickerStyle(.segmented)
+            HQSegmentedPicker("查看", options: [("变更", 0), ("当前全文", 1),
+                                                 (choice == .restore ? "备份全文" : choice == .keep ? "新版全文" : "目标全文", 2)],
+                              selection: $page)
             let target = item.target(choice) ?? item.replacement ?? item.proposed
             let content = page == 0 ? item.changes(to: target) : page == 1 ? item.current : target
             Text(verbatim: content.isEmpty ? "此位置没有内容" : content)
-                .font(page == 0 ? .system(.footnote, design: .monospaced) : .body)
+                .font(page == 0 ? Font.hqMono(.footnote) : Font.hq(.body))
                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 .privacySensitive()
         } header: { Text(page == 0 ? "− 原行号  /  + 目标行号" : "完整内容") }

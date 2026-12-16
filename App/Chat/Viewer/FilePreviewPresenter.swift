@@ -650,7 +650,7 @@ extension MediaLoader {
 // OneDay FileOpenView transferLanding, with InkBot's file handlers and accessibility IDs.
 private enum FileColors {
     static func pair(_ day: Int, _ night: Int) -> Color {
-        Color(uiColor: UIColor { traits in
+        Color(uiColor: UIColor { @Sendable traits in
             let rgb = traits.userInterfaceStyle == .dark ? night : day
             return UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
                            blue: CGFloat(rgb & 255) / 255, alpha: 1)

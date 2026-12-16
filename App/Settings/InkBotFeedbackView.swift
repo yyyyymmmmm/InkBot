@@ -179,7 +179,7 @@ struct InkBotFeedbackView: View {
             }
             if let diagnostics {
                 DisclosureGroup("Preview diagnostics", isExpanded: $preview) {
-                    Text(verbatim: diagnostics).font(.footnote.monospaced()).textSelection(.enabled)
+                    Text(verbatim: diagnostics).font(Font.hqMono(.footnote)).textSelection(.enabled)
                 }
             }
         } header: {
@@ -212,7 +212,7 @@ struct InkBotFeedbackView: View {
                     }
                     Text(verbatim: [record.date.formatted(date: .abbreviated, time: .shortened), record.ticket]
                         .compactMap { $0 }.joined(separator: " · "))
-                        .font(.footnote).foregroundStyle(Color.hqLabel2).textSelection(.enabled)
+                        .font(Font.hq(.footnote)).foregroundStyle(Color.hqLabel2).textSelection(.enabled)
                     if !record.replies.isEmpty {
                         DisclosureGroup("Developer reply") {
                             ForEach(Array(record.replies.enumerated()), id: \.offset) { _, reply in
