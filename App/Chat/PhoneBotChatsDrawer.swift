@@ -974,6 +974,7 @@ private struct DrawerRowLook {
     var time: String?
     var pinned = false
     var mark: Mark = .none
+    var unread = false
     var emphasized = false
     var current = false
     var accessibilityValue: String?
@@ -1819,12 +1820,11 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
                 look.accessibilityValue = "Working"
             } else if unread {
                 look.detail = String(localized: "New reply")
-                look.mark = .dot(SessionStrip.unreadColor)
-                look.emphasized = true
-                look.accessibilityValue = "Unread"
             } else {
                 look.detail = primary?.preview ?? String(localized: "Main chat with \(botName)")
             }
+            look.unread = unread
+            if unread { look.emphasized = true }
             if isCurrent { look.accessibilityValue = [look.accessibilityValue, String(localized: "Current")].compactMap { $0 }.joined(separator: ", ") }
             cell.configureBot(look)
             cell.accessibilityIdentifier = primary.map { "bot-chats-drawer.primary." + $0.id } ?? "bot-chats-drawer.bot"
@@ -1851,11 +1851,9 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
                 look.detailColor = SessionStrip.workingColor
                 look.mark = .dot(SessionStrip.workingColor)
                 look.accessibilityValue = "Working"
-            } else if unread {
-                look.mark = .dot(SessionStrip.unreadColor)
-                look.emphasized = true
-                look.accessibilityValue = "Unread"
             }
+            look.unread = unread
+            if unread { look.emphasized = true }
             if isCurrent { look.accessibilityValue = [look.accessibilityValue, "Current"].compactMap { $0 }.joined(separator: ", ") }
             if let pending = chat.pending, !needsInput {
                 look.detail = pending.prefix + " " + pending.text
@@ -2275,6 +2273,8 @@ private final class DrawerRowCell: UITableViewCell {
     private let dotView = UIImageView()
     private let titleLabel = UILabel()
     private let timeLabel = UILabel()
+    private let trailingColumn = UIStackView()
+    private let unreadDot = UIView()
     /// Title and time on one baseline; a hidden time takes no room, and at accessibility sizes the time drops below.
     private let titleRow = UIStackView()
     private let detailLabel = UILabel()
@@ -2338,7 +2338,21 @@ private final class DrawerRowCell: UITableViewCell {
         timeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         titleRow.addArrangedSubview(titleLabel)
-        titleRow.addArrangedSubview(timeLabel)
+        trailingColumn.axis = .vertical
+        trailingColumn.alignment = .trailing
+        trailingColumn.spacing = 3
+        trailingColumn.setContentHuggingPriority(.required, for: .horizontal)
+        trailingColumn.setContentCompressionResistancePriority(.required, for: .horizontal)
+        unreadDot.backgroundColor = HQPalette.red
+        unreadDot.layer.cornerRadius = 3.5
+        unreadDot.translatesAutoresizingMaskIntoConstraints = false
+        unreadDot.widthAnchor.constraint(equalToConstant: 7).isActive = true
+        let unreadDotHeight = unreadDot.heightAnchor.constraint(equalToConstant: 7)
+        unreadDotHeight.priority = .defaultHigh
+        unreadDotHeight.isActive = true
+        trailingColumn.addArrangedSubview(timeLabel)
+        trailingColumn.addArrangedSubview(unreadDot)
+        titleRow.addArrangedSubview(trailingColumn)
         titleRow.spacing = 8
         titleRow.translatesAutoresizingMaskIntoConstraints = false
 
@@ -2442,6 +2456,8 @@ private final class DrawerRowCell: UITableViewCell {
         timeLabel.attributedText = Self.timeText(look.time, pinned: look.pinned, color: timeColor,
                                                  font: InkBotFont.preferred(.footnote, compatibleWith: traitCollection))
         timeLabel.isHidden = timeLabel.attributedText == nil
+        unreadDot.isHidden = !look.unread
+        trailingColumn.isHidden = timeLabel.isHidden && unreadDot.isHidden
         dotCenter.constant = -titleLabel.font.capHeight / 2
         fitTitleRow()
 
@@ -2454,7 +2470,8 @@ private final class DrawerRowCell: UITableViewCell {
         tileGlyph.tintColor = InkBotPalette.tint
         tileBadge.layer.borderColor = InkBotPalette.plainPage.resolvedColor(with: traitCollection).cgColor
 
-        accessibilityValue = look.accessibilityValue
+        let values = [look.accessibilityValue, look.unread ? String(localized: "Unread") : nil].compactMap { $0 }
+        accessibilityValue = values.isEmpty ? nil : values.joined(separator: ", ")
         accessibilityTraits = look.current ? [.button, .selected] : .button
         paintPill(pressed: isHighlighted)
     }
@@ -2478,7 +2495,7 @@ private final class DrawerRowCell: UITableViewCell {
     fileprivate func fitTitleRow() {
         let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         titleRow.axis = large ? .vertical : .horizontal
-        titleRow.alignment = large ? .leading : .firstBaseline
+        titleRow.alignment = large ? .leading : .top
         titleRow.spacing = large ? 2 : 8
         titleLabel.numberOfLines = large ? 2 : 1
         if let font = titleLabel.font { dotCenter.constant = -font.capHeight / 2 }

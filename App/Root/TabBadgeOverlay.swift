@@ -7,11 +7,20 @@ extension ThemeTokens {
     }
 }
 
-/// Only a conversation waiting for an answer gets the warning colour. Ordinary counts use the theme's filled control.
+/// Conversation tabs carry unread state independently of UIKit's transparent fallback badge.
+final class ConversationTabBarItem: UITabBarItem {
+    var showsUnreadBadge = false
+}
+
 enum TabBadgeStyle {
     static let pendingInk = ThemedColor.make(\.pendingBadgeInk)
 
     static func apply(to label: UILabel, item: UITabBarItem) {
+        if (item as? ConversationTabBarItem)?.showsUnreadBadge == true {
+            label.backgroundColor = HQPalette.red
+            label.textColor = .white
+            return
+        }
         let pending = item.badgeColor != nil
         label.backgroundColor = pending ? InkBotPalette.orange : InkBotPalette.tintFill
         label.textColor = pending ? pendingInk : InkBotPalette.onTintFill
