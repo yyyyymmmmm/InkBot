@@ -1725,6 +1725,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         libraryPageHeader.addSubview(librarySegments)
         view.addSubview(libraryPageHeader)
         pageBackdrop?.clear(libraryPageHeader)
+        ListBarAppearance.clipListBelowFixedHeader(collectionView)
         collectionView.contentInset.top = BackdropCards.topGap
         syncLibraryPageHeader()
     }

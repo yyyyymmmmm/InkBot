@@ -74,6 +74,54 @@ import UIKit
         #expect(BackdropCards.isCarded(list) == BackdropCards.live)
     }
 
+    #if !targetEnvironment(macCatalyst)
+    @Test func fixedHeaderClipIsOptInAndTracksTheLiveSafeArea() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        defer { window.isHidden = true; window.rootViewController = nil }
+        let controller = UIViewController()
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        let list = UIScrollView(frame: controller.view.bounds)
+        let wallpaper = UIView(frame: controller.view.bounds)
+        controller.view.addSubview(wallpaper)
+        controller.view.addSubview(list)
+        ListBarAppearance.pinTitle(in: controller, softEdgeAround: list)
+        let host = try #require(list.superview)
+
+        // All other tabs keep their existing scroll edge unless they opt into clipping.
+        #expect(host.mask == nil)
+        let originalFrame = list.frame
+        let originalInset = list.contentInset
+        let bottomHidden = list.bottomEdgeEffect.isHidden
+        ListBarAppearance.clipListBelowFixedHeader(list)
+        let clip = try #require(host.mask)
+        #expect(host.topEdgeEffect.isHidden)
+        #expect(list.frame == originalFrame && list.contentInset == originalInset)
+        #expect(list.bottomEdgeEffect.isHidden == bottomHidden)
+        #expect(host !== wallpaper.superview, "the stationary wallpaper remains outside the clipping host")
+
+        func setHeaderHeight(_ height: CGFloat) -> CGFloat {
+            controller.additionalSafeAreaInsets.top = height
+            controller.view.layoutIfNeeded()
+            host.setNeedsLayout()
+            host.layoutIfNeeded()
+            #expect(clip.frame.minY == host.bounds.minY + host.safeAreaInsets.top)
+            #expect(clip.frame.maxY == host.bounds.maxY)
+            return clip.frame.minY
+        }
+        let expanded = setHeaderHeight(170)
+        let collapsed = setHeaderHeight(138)
+        #expect(abs(expanded - collapsed - 32) < 0.5)
+        #expect(!host.point(inside: CGPoint(x: 30, y: collapsed - 1), with: nil))
+        #expect(host.point(inside: CGPoint(x: 30, y: collapsed + 1), with: nil))
+        list.contentOffset.y = 160
+        #expect(host.mask === clip && clip.frame.minY == collapsed)
+        ListBarAppearance.clipListBelowFixedHeader(list)
+        #expect(host.mask === clip, "reinstalling does not add another mask")
+    }
+    #endif
+
     @Test func groupedCardsRespectPresentation() {
         for picture in [false, true] {
             for settings in [false, true] {

@@ -612,6 +612,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         if phone {
             // The title and its segments stay fixed under the custom header; the list scrolls beneath them.
             view.addSubview(filters)
+            ListBarAppearance.clipListBelowFixedHeader(list)
             // Install after the title band so it shares the Library's wallpaper and safe-area alignment.
             PageBackdrop.install(in: self, clearing: [list]).onCardsChange = { [weak self] in
                 self?.list.reloadData()

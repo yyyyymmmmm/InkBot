@@ -260,6 +260,16 @@ enum ListBarAppearance {
         return true
     }
 
+    /// For the iPhone tabs with fixed page headings: keep the wallpaper and glass
+    /// controls, but clip scrolling rows at the foot of the fixed controls.
+    @MainActor static func clipListBelowFixedHeader(_ list: UIScrollView) {
+        #if !targetEnvironment(macCatalyst)
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              let host = list.superview as? EdgeHostScrollView else { return }
+        host.clipBelowFixedHeader()
+        #endif
+    }
+
     static func apply(to item: UINavigationItem) {
         let grouped = objc_getAssociatedObject(item, &groupedBarKey) != nil
         // [desktoplook] The look's frost, no hairline (App/Theme/ThemeChrome.swift). Over the page at rest it reads as
@@ -486,6 +496,8 @@ private final class EdgeHostScrollView: UIScrollView {
         didSet { if oldValue != usesInkBotHeader { setNeedsLayout() } }
     }
     private let reach = UIView()
+    /// Masks only this stationary list host, not the wallpaper or its sibling controls.
+    private var fixedHeaderMask: UIView?
     /// How far past the header the soft edge reaches once rows are under it (none at rest: the first row stays sharp).
     private static let reachBelow: CGFloat = MacIdiom.pt(16)
     #endif
@@ -591,9 +603,47 @@ private final class EdgeHostScrollView: UIScrollView {
         }
     }
 
+    #if !targetEnvironment(macCatalyst)
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        // A clipped cell must not respond to a tap in a blank part of the fixed header.
+        if let fixedHeaderMask, point.y < fixedHeaderMask.frame.minY { return false }
+        return super.point(inside: point, with: event)
+    }
+
+    func clipBelowFixedHeader() {
+        guard fixedHeaderMask == nil else { return }
+        let visible = UIView()
+        visible.backgroundColor = .black  // the mask uses alpha, not the colour rendered
+        fixedHeaderMask = visible
+        updateFixedHeaderMask()
+        mask = visible
+        reach.isHidden = true
+        desktopBand.isHidden = true
+        cardBand.isHidden = true
+        topEdgeEffect.isHidden = true
+        if let page = sequence(first: self as UIResponder, next: \.next).first(where: {
+            $0 is UIViewController
+        }) as? UIViewController {
+            BackdropBarInk.setCovered(false, on: page)
+        }
+    }
+
+    private func updateFixedHeaderMask() {
+        guard let fixedHeaderMask else { return }
+        // The page's actual safe area includes the nav, expanded/collapsed identity,
+        // title and current filter rows. Keep the bottom and scroll geometry unchanged.
+        let top = min(max(0, safeAreaInsets.top), bounds.height)
+        let visible = CGRect(x: bounds.minX, y: bounds.minY + top, width: bounds.width, height: bounds.height - top)
+        if fixedHeaderMask.frame != visible { fixedHeaderMask.frame = visible }
+    }
+    #endif
+
     override func layoutSubviews() {
         super.layoutSubviews()
         if contentSize != bounds.size { contentSize = bounds.size }
+        #if !targetEnvironment(macCatalyst)
+        updateFixedHeaderMask()
+        #endif
         #if targetEnvironment(macCatalyst)
         if backing.superview != nil { bringSubviewToFront(backing) }
         if backingPicture.alignedTo !== superview { backingPicture.alignedTo = superview }
@@ -603,11 +653,17 @@ private final class EdgeHostScrollView: UIScrollView {
 
     override func safeAreaInsetsDidChange() {
         super.safeAreaInsetsDidChange()
+        #if !targetEnvironment(macCatalyst)
+        updateFixedHeaderMask()
+        #endif
         updateEdge()
     }
 
     private func updateEdge() {
         guard let list else { return }
+        #if !targetEnvironment(macCatalyst)
+        if fixedHeaderMask != nil { return }
+        #endif
         let headerBottom = safeAreaInsets.top
         // [soft-cards] Owner 2026-11-13 (a recording of Tasks on build 975): "Check the glitch on the top bar." At
         // rest the bar wore the soft edge's band with a hard line under the pills, and both went the moment the list

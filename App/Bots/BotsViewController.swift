@@ -380,6 +380,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         pageHeader.addSubview(kindSegments)
         view.addSubview(pageHeader)
         pageBackdrop?.clear(pageHeader)
+        ListBarAppearance.clipListBelowFixedHeader(collectionView)
         kindSegments.display(BotKindFilter.allCases.map(\.title), selected: BotKindFilter.allCases.firstIndex(of: kind) ?? 0)
     }
 
