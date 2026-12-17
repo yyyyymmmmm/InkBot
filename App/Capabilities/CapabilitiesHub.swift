@@ -1,7 +1,6 @@
-// [cap-pages] More › Capabilities (owner 2026-11-03: one home per page; tabs only to flip between lists of one kind).
-// The extension center owns plugin discovery and installation on writable Hermes gateways. Read-only gateways retain the directory.
-// with its own Bot row, search and ⋯. Settings › Tools & Workspace › Capabilities opens this same page. A connector issue is
-// on its row ("1 Issue", red), and the row then opens Connectors for the bot of the newest one, scrolled to it (3x §8.5).
+// More › Capabilities and Settings › Tools & Extensions share these directory rows.
+// All Hermes gateways keep their plugin directory; only writable gateways have the separate InkBot extension center.
+// A connector issue opens Connectors for the bot of the newest issue, scrolled to it.
 
 import SwiftUI
 import UIKit
@@ -62,7 +61,9 @@ final class CapabilitiesHubController: UIHostingController<InkBotScaledRoot<Capa
             return CapabilitiesViewController(services: services, profile: newest.profile, tab: .connectors, focus: newest.name,
                                               settingsPage: settingsPage)
         }
-        return CapabilitiesViewController(services: services, profile: nil, tab: tab, settingsPage: settingsPage)
+        let page = CapabilitiesViewController(services: services, profile: nil, tab: tab, settingsPage: settingsPage)
+        if tab == .plugins { page.model.showInstalledPlugins = true }
+        return page
     }
 
     /// A link to one list (Settings' search): its page over Capabilities, so Back goes to the four rows.
@@ -120,7 +121,7 @@ struct CapabilitiesHubView: View {
                     deploymentSection
                 }
                 Section {
-                    ForEach(CapabilitiesTab.allCases.filter { !unified || $0 != .plugins }) { tab in
+                    ForEach(CapabilitiesTab.allCases) { tab in
                         let issue = tab == .connectors ? status : nil
                         // [plugin-updates] Plugins says how many have an update ("2 Updates").
                         let updates = tab == .plugins ? PluginUpdateReminder.shared.hubValue : nil
@@ -198,13 +199,12 @@ struct CapabilitiesHubView: View {
     private var deploymentSection: some View {
         let updating = AddOnUpdate.shared.busy
         return Section {
-            NavRow(title: "扩展与更新", systemImage: "shippingbox", value: PluginUpdateReminder.shared.hubValue) {
+            NavRow(title: "扩展与更新", systemImage: "shippingbox") {
                 guard !AddOnUpdate.shared.busy, Self.canUpdatePlugins(services as? AppModel),
                       !(router.navigation?.topViewController is SettingsPageController<InkBotDeploymentView>) else { return }
                 router.push(CapabilitiesPages.deployment(router: router, settingsPage: settingsPage))
             }
             .disabled(updating)
-            .accessibilityValue(PluginUpdateReminder.shared.hubValue ?? "")
             .accessibilityIdentifier("settings.inkbot-deployment")
             .revealRow("row:inkbot-deployment", revealed)
         } footer: { InkBotSectionFooter {

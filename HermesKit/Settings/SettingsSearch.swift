@@ -209,7 +209,7 @@ nonisolated enum SettingsSearch {
         .init(id: "app:licenses", label: String(localized: "Open-Source Licenses"), context: String(localized: "Help Center"), keywords: ["licence", "license", "open source"], target: .root("licenses")),
         .init(id: "app:default-folder", label: String(localized: "Default Project Folder"), context: sessionsPageTitle, keywords: ["folder", "directory", "project", "workspace", "cwd", "new chat"], target: .root("sessions")),
         .init(id: "app:auto-archive", label: String(localized: "Auto-Archive Stale Chats"), context: sessionsPageTitle, keywords: ["archive", "old chats", "retention", "inactive", "自动归档长期闲置的聊天"], target: .root("sessions")),
-        .init(id: "app:inkbot-deployment", label: "扩展与更新", context: String(localized: "Tools & Extensions"), keywords: ["InkBot", "部署", "技能", "插件", "检查更新", "提示词", "记忆模板", "deployment"], target: .root("row:inkbot-deployment")),
+        .init(id: "app:inkbot-deployment", label: "扩展与更新", context: String(localized: "Tools & Extensions"), keywords: ["InkBot", "扩展包", "部署", "技能模板", "检查更新", "提示词", "记忆模板", "deployment"], target: .root("row:inkbot-deployment")),
         .init(id: "app:plugin-update-checks", label: autoPluginUpdateChecksLabel, context: String(localized: "Tools & Extensions"), keywords: ["plugin", "plugins", "updates", "automatic", "background", "manual", "slow", "check"], target: .root("row:plugin-update-checks")),
         .init(id: "app:check-plugin-updates", label: checkPluginUpdatesLabel, context: String(localized: "Tools & Extensions"), keywords: ["plugin", "plugins", "updates", "check", "manual"], target: .root("row:check-plugin-updates")),
     ] + shareMenuRow + VoiceSettingsCatalog.searchRows

@@ -25,7 +25,7 @@ final class CapabilitiesEndToEndTests: XCTestCase {
         openMoreRow(app, "capabilities")
         XCTAssertTrue(app.navigationBars["Capabilities"].waitForExistence(timeout: 10), "More › Capabilities")
         for name in ["Skills", "Tools", "Connectors", "Plugins"] {
-            let id = name == "Plugins" ? "settings.inkbot-deployment" : "capabilities.row.\(name.lowercased())"
+            let id = "capabilities.row.\(name.lowercased())"
             XCTAssertTrue(app.descendants(matching: .any)[id].exists, "Capabilities lists \(name)")
         }
         XCTAssertFalse(app.buttons["capabilities.tab"].exists, "no tab control")
@@ -33,14 +33,66 @@ final class CapabilitiesEndToEndTests: XCTestCase {
         for name in ["Skills", "Tools", "Connectors", "Plugins"] {
             openList(app, name)
             XCTAssertFalse(app.buttons["capabilities.tab"].exists, "\(name) has no tab control")
-            if name == "Plugins" {
-                shot(app, "capabilities-plugins-page")
-                app.navigationBars.buttons.firstMatch.tap()
-                XCTAssertTrue(app.buttons["inkbot.deployment.market"].waitForExistence(timeout: 8))
-            }
+            if name == "Plugins" { shot(app, "capabilities-plugins-page") }
             app.navigationBars.buttons["Capabilities"].firstMatch.tap()
             XCTAssertTrue(app.descendants(matching: .any)["capabilities.row.skills"].waitForExistence(timeout: 5), "Back goes to the four rows")
         }
+    }
+
+    @MainActor func testC0b_SettingsPluginsReturnsOneLevelAndSearchOpensSamePage() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        let app = launch()
+        func item(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        let settings = drawerRow(app, "settings")
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        settings.tap()
+
+        let close = app.buttons["settings.close"]
+        let tools = item("settings.capabilities")
+        XCTAssertTrue(close.waitForExistence(timeout: 8))
+        reach(app, tools)
+        XCTAssertTrue(tools.isHittable)
+        tools.tap()
+
+        let connectors = item("capabilities.row.connectors")
+        let plugins = item("capabilities.row.plugins")
+        XCTAssertTrue(connectors.waitForExistence(timeout: 8))
+        XCTAssertTrue(plugins.waitForExistence(timeout: 8))
+        XCTAssertGreaterThan(plugins.frame.minY, connectors.frame.minY)
+        plugins.tap()
+
+        let scope = app.navigationBars.buttons["capabilities.bot"]
+        let list = item("capabilities.plugins.tabs")
+        XCTAssertTrue(scope.waitForExistence(timeout: 8), "Plugins keeps the Settings navigation bar")
+        XCTAssertTrue(list.waitForExistence(timeout: 8))
+        XCTAssertFalse(close.isHittable, "The Settings close button belongs only to its root")
+        let plugin = item("plugin-row-web-clipper")
+        XCTAssertTrue(plugin.waitForExistence(timeout: 10))
+        reach(app, plugin)
+        plugin.tap()
+        XCTAssertTrue(item("plugin-page").waitForExistence(timeout: 8))
+        XCTAssertFalse(close.isHittable)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(scope.waitForExistence(timeout: 8), "Detail returns to the plugin list")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(plugins.waitForExistence(timeout: 8), "Plugins returns to Tools & Extensions")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 8), "Back returns to Settings, not out of the sheet")
+
+        let search = app.searchFields["settings.search"]
+        for _ in 0..<3 where !search.isHittable { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(search.isHittable)
+        search.tap()
+        search.typeText("Plugins")
+        let result = item("settings.result.page:plugins")
+        XCTAssertTrue(result.waitForExistence(timeout: 8))
+        result.tap()
+        XCTAssertTrue(scope.waitForExistence(timeout: 8))
+        XCTAssertTrue(list.exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(plugins.waitForExistence(timeout: 8), "Search preserves the same parent page")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 8), "Search returns to Settings")
     }
 
     // MARK: - Tools (L715, L716)
@@ -596,9 +648,7 @@ final class CapabilitiesEndToEndTests: XCTestCase {
         openCapabilities(app, tab: "Plugins")   // the list, read: Hermes says web-clipper has an update
         XCTAssertTrue(app.descendants(matching: .any)["plugin-row-web-clipper"].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.buttons["inkbot.deployment.installed"].waitForExistence(timeout: 8))
-        app.navigationBars.buttons.firstMatch.tap()
-        let plugins = app.descendants(matching: .any)["settings.inkbot-deployment"]
+        let plugins = app.descendants(matching: .any)["capabilities.row.plugins"]
         XCTAssertTrue(plugins.waitForExistence(timeout: 8))
         XCTAssertEqual(plugins.value as? String, "1 Update", "Capabilities says so on its Plugins row")
         shot(app, "plugin-update-capabilities")
@@ -1285,16 +1335,9 @@ final class CapabilitiesEndToEndTests: XCTestCase {
 
     /// On Capabilities' four rows: that list's page.
     @MainActor func openList(_ app: XCUIApplication, _ name: String) {
-        let id = name == "Plugins" ? "settings.inkbot-deployment" : "capabilities.row.\(name.lowercased())"
-        let row = app.descendants(matching: .any)[id]
+        let row = app.descendants(matching: .any)["capabilities.row.\(name.lowercased())"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Capabilities lists \(name)")
         row.tap()
-        if name == "Plugins" {
-            let installed = app.buttons["inkbot.deployment.installed"].firstMatch
-            XCTAssertTrue(installed.waitForExistence(timeout: 8))
-            XCTAssertTrue(waitUntil(timeout: 40) { installed.isEnabled })
-            installed.tap()
-        }
         let page = app.descendants(matching: .any)["capabilities.\(name.lowercased())"].firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 10), "\(name) opens as its own page")
         XCTAssertTrue(app.navigationBars.buttons["capabilities.bot"].waitForExistence(timeout: 5))

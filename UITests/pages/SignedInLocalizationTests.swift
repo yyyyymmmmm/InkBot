@@ -144,12 +144,8 @@ final class SignedInLocalizationTests: XCTestCase {
     }
 
     @MainActor private func openInstalledPlugins(in app: XCUIApplication) {
-        tap("settings.inkbot-deployment", in: app)
-        let installed = app.buttons["inkbot.deployment.installed"].firstMatch
-        XCTAssertTrue(installed.waitForExistence(timeout: 8))
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: installed)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 40), .completed)
-        installed.tap()
+        tap("capabilities.row.plugins", in: app)
+        XCTAssertTrue(app.navigationBars.buttons["capabilities.bot"].waitForExistence(timeout: 8))
     }
 
     @MainActor private func tap(_ id: String, in app: XCUIApplication) {

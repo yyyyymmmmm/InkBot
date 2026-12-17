@@ -89,6 +89,7 @@ struct ConnectedAppLabel<Logo: View>: View {
     let title: String
     let subtitle: String
     let tone: ConnectorTone
+    var statuses: [ConnectedAppRowStatus] = []
     @ViewBuilder var logo: () -> Logo
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -100,10 +101,21 @@ struct ConnectedAppLabel<Logo: View>: View {
                     .font(Font.inkBot(.callout, weight: SkillRowMetrics.titleWeight))
                     .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                Text(subtitle)
-                    .font(Font.inkBot(.footnote))
-                    .foregroundStyle(tone.words)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : typeSize > .large || tone.isTrouble ? 2 : 1)
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(tone.words)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : typeSize > .large || tone.isTrouble ? 2 : 1)
+                }
+                ForEach(statuses) { status in
+                    if let symbol = status.symbol {
+                        Label(status.text, systemImage: symbol)
+                            .labelStyle(.titleAndIcon)
+                            .font(Font.inkBot(.caption, weight: .medium)).foregroundStyle(status.color)
+                    } else {
+                        Text(status.text).font(Font.inkBot(.caption)).foregroundStyle(status.color)
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             SettingsChevron()
@@ -112,6 +124,14 @@ struct ConnectedAppLabel<Logo: View>: View {
         .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
         .contentShape(Rectangle())
     }
+}
+
+struct ConnectedAppRowStatus: Identifiable {
+    let text: String
+    let color: Color
+    var symbol: String? = nil
+
+    var id: String { text }
 }
 
 extension View {

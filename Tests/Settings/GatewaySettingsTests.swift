@@ -552,6 +552,13 @@ nonisolated private let defaults: JSONValue = [
         #expect(SettingsSearch.results("reopen", in: index).first?.label == "Reopen Last Chat on Launch")
     }
 
+    @Test func pluginsAndInkBotDeploymentAreSeparateSearchResults() {
+        let index = SettingsSearch.index()
+        #expect(SettingsSearch.results("plugins", in: index).first?.target == .root("plugins"))
+        #expect(SettingsSearch.results("部署", in: index).contains { $0.target == .root("row:inkbot-deployment") })
+        #expect(!SettingsSearch.results("插件", in: index).contains { $0.target == .root("row:inkbot-deployment") })
+    }
+
     @Test func resultsAreUniquePerLabelAndPlace() {
         let entries = [SettingsSearchEntry(id: "a", label: "X", context: "Y", target: .root("a")),
                        SettingsSearchEntry(id: "b", label: "x", context: "y", target: .root("b"))]

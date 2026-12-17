@@ -74,7 +74,7 @@ struct PluginIcon: View {
         default:
             let fallback = ConnectorSymbol.of(name)
             let glyph = symbol ?? (fallback == "powerplug" ? category?.symbol ?? "puzzlepiece.extension.fill" : fallback)
-            return (glyph, category?.storeColor ?? .indigo)
+            return (glyph, category?.storeColor ?? .gray)
         }
     }
 
@@ -116,6 +116,14 @@ struct PluginIcon: View {
 // Keep the author's full description in detail. Only known catalog or bundled extensions
 // get short local-language summaries. An arbitrary Git install keeps its own description.
 extension PluginInfo {
+    func iconCategory(in catalog: [String: PluginCatalogCategory]) -> PluginCatalogCategory? {
+        if let category = catalog[catalogName ?? name] ?? catalog[name] { return category }
+        guard source == "bundled" else { return nil }
+        if name.hasPrefix("browser-") { return .web }
+        if name.hasSuffix("-platform") { return .platform }
+        return nil
+    }
+
     var cardSummary: String {
         switch (source, name) {
         case ("bundled", "kanban"): return String(localized: "Plan tasks and track progress on a board")
@@ -180,6 +188,9 @@ struct PluginsSections: View {
     @ViewBuilder private var installed: some View {
         if let plugins = model.plugins {
             let shown = model.shownPlugins
+            let categories = (PluginCatalogStore.shared.entries ?? []).reduce(into: [String: PluginCatalogCategory]()) {
+                $0[$1.name] = $1.category
+            }
             updateAllSection
             if !searching && plugins.isEmpty {
                 Section {
@@ -197,7 +208,7 @@ struct PluginsSections: View {
                 Section {
                     ForEach(shown) { plugin in
                         PluginRow(plugin: plugin, busy: model.pluginBusy.contains(plugin.name), readOnly: model.readOnly,
-                                  online: model.isConnected,
+                                  category: plugin.iconCategory(in: categories), online: model.isConnected,
                                   updateAvailable: PluginUpdateReminder.shared.showsUpdate(profile: model.profile, plugin: plugin),
                                   warnings: model.pluginWarnings[plugin.name] ?? [],
                                   toggle: { model.setPlugin(plugin, enabled: $0) },
@@ -218,36 +229,21 @@ struct PluginsSections: View {
                     }
                 }
             }
-            if !searching {
+            if !searching, !model.readOnly {
                 Section {
-                    if !plugins.isEmpty, !DeviceWord.isMac {
-                        Button { model.showInstalledPlugins = false } label: {
-                            HStack(spacing: dp(12)) {
-                                Label("Discover Plugins", systemImage: "square.grid.2x2")
-                                    .foregroundStyle(Color.inkBotTint)
-                                Spacer()
-                                SettingsChevron()
-                            }
-                            .frame(minHeight: dp(34)).contentShape(Rectangle())
+                    Button { router.push(PluginInstallController(model: model, router: router)) } label: {
+                        HStack(spacing: dp(12)) {
+                            Label("Install from Git…", systemImage: "arrow.triangle.branch")
+                            Spacer()
+                            SettingsChevron()
                         }
-                        .buttonStyle(InkBotPressStyle.dims(0.7))
-                        .accessibilityIdentifier("plugins.discover")
+                        .frame(minHeight: dp(34)).contentShape(Rectangle())
                     }
-                    if !model.readOnly {
-                        Button { router.push(PluginInstallController(model: model, router: router)) } label: {
-                            HStack(spacing: dp(12)) {
-                                Label("Install from Git…", systemImage: "arrow.triangle.branch")
-                                Spacer()
-                                SettingsChevron()
-                            }
-                            .frame(minHeight: dp(34)).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityIdentifier("plugins.install")
-                        .disabled(!model.isConnected)
-                        .inkBotMacPushButton(leading: true)
-                        .inkBotMacSettingsControl()
-                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("plugins.install")
+                    .disabled(!model.isConnected)
+                    .inkBotMacPushButton(leading: true)
+                    .inkBotMacSettingsControl()
                 }
             }
         } else if model.pluginsUnavailable {
@@ -377,6 +373,7 @@ struct PluginRow: View {
     let plugin: PluginInfo
     let busy: Bool
     let readOnly: Bool
+    var category: PluginCatalogCategory? = nil
     var online: Bool = true
     var updateAvailable: Bool? = nil
     let warnings: [String]
@@ -386,42 +383,33 @@ struct PluginRow: View {
     var page: PluginDashboardPage? = nil
     var openPage: (PluginDashboardPage) -> Void = { _ in }
 
+    private var statuses: [ConnectedAppRowStatus] {
+        var rows: [ConnectedAppRowStatus] = []
+        if !plugin.servers.compactMap(\.words).isEmpty || !warnings.isEmpty {
+            rows.append(.init(text: String(localized: "Needs Attention"), color: .inkBotOrange,
+                              symbol: "exclamationmark.triangle.fill"))
+        } else if updateAvailable ?? plugin.updateAvailable {
+            rows.append(.init(text: String(localized: "Update Available"), color: .inkBotTint))
+        }
+        if readOnly || plugin.key == nil {
+            let state = plugin.enabled ? String(localized: "Enabled") : String(localized: "Disabled")
+            rows.append(.init(text: state, color: .inkBotLabel2))
+        }
+        return rows
+    }
+
     var body: some View {
         let stacked = typeSize.isAccessibilitySize || (page != nil && !DeviceWord.isMac)
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4))) : AnyLayout(HStackLayout(spacing: dp(10)))
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4))) : AnyLayout(HStackLayout(spacing: dp(12)))
         layout {
             Button(action: open) {
-                HStack(spacing: dp(12)) {
-                    PluginIcon(name: plugin.catalogName ?? plugin.name, symbol: page?.symbol, size: DeviceWord.isMac ? 34 : 42)
-                    VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(plugin.title)
-                            .font(Font.inkBot(.callout, weight: SkillRowMetrics.titleWeight))
-                            .foregroundStyle(Color.inkBotLabel)
-                        if !plugin.cardSummary.isEmpty {
-                            Text(plugin.cardSummary).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                                .lineLimit(typeSize.isAccessibilitySize ? nil : Density.compact ? 1 : 2)
-                        }
-                        let issues = plugin.servers.compactMap(\.words) + warnings
-                        if !issues.isEmpty {
-                            Label("Needs Attention", systemImage: "exclamationmark.triangle.fill")
-                                .labelStyle(.titleAndIcon).font(Font.inkBot(.caption, weight: .medium)).foregroundStyle(Color.inkBotOrange)
-                        } else if updateAvailable ?? plugin.updateAvailable {
-                            Text("Update Available").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotTint)
-                        }
-                        if readOnly || plugin.key == nil {
-                            Text(plugin.enabled ? String(localized: "Enabled") : String(localized: "Disabled"))
-                                .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    SettingsChevron()
+                ConnectedAppLabel(title: plugin.title, subtitle: plugin.cardSummary, tone: .quiet, statuses: statuses) {
+                    PluginIcon(name: plugin.catalogName ?? plugin.name, category: category,
+                               symbol: page?.symbol, size: Theme.isDesktop ? 34 : 42)
                 }
-                .multilineTextAlignment(.leading)
-                .padding(.vertical, dp(8))
-                .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
-                .contentShape(Rectangle())
             }
-            .buttonStyle(InkBotPressStyle.dims(0.72))
+            .buttonStyle(InkBotPressStyle.card)
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("plugin-row-\(plugin.name)")
             .contextMenu {
                 if let page {
@@ -443,6 +431,7 @@ struct PluginRow: View {
                         Toggle("", isOn: Binding(get: { plugin.enabled }, set: { toggle($0) }))
                             .labelsHidden()
                             .inkBotMacRowSwitch()
+                            .tint(Color.inkBotTintFill)
                             .disabled(busy || !online)
                             .accessibilityLabel(plugin.title)
                             .accessibilityIdentifier("plugin-switch-\(key)")
@@ -683,7 +672,11 @@ struct PluginPageView: View {
                 Section {
                     VStack(alignment: .leading, spacing: dp(6)) {
                         HStack(spacing: dp(14)) {
-                            PluginIcon(name: plugin.catalogName ?? plugin.name, symbol: page.parent.dashboardPage(for: plugin)?.symbol, size: 60)
+                            let categories = (PluginCatalogStore.shared.entries ?? []).reduce(into: [String: PluginCatalogCategory]()) {
+                                $0[$1.name] = $1.category
+                            }
+                            PluginIcon(name: plugin.catalogName ?? plugin.name, category: plugin.iconCategory(in: categories),
+                                       symbol: page.parent.dashboardPage(for: plugin)?.symbol, size: 60)
                             VStack(alignment: .leading, spacing: dp(4)) {
                                 Text(plugin.title).font(Font.inkBot(.title3, weight: .inkBotBold)).foregroundStyle(Color.inkBotLabel)
                                 let meta = [plugin.sourceWords, plugin.version].compactMap { $0 }.filter { !$0.isEmpty }
@@ -701,6 +694,7 @@ struct PluginPageView: View {
                     .padding(.vertical, dp(4))
                     if let key = plugin.key, !page.readOnly {
                         Toggle("On for \(page.bot)", isOn: Binding(get: { plugin.enabled }, set: { page.parent.setPlugin(plugin, enabled: $0) }))
+                            .tint(Color.inkBotTintFill)
                             .disabled(page.parent.pluginBusy.contains(plugin.name))
                             .accessibilityIdentifier("plugin-page-switch-\(key)")
                     }

@@ -629,11 +629,7 @@ final class MacSettingsController {
 
     func reveal(_ rowID: String) {
         model.query = ""
-        if rowID == "row:inkbot-deployment", CapabilitiesHubView.canUpdatePlugins(model.services as? AppModel) {
-            select(.capabilities)
-            router.push(CapabilitiesPages.deployment(router: router, settingsPage: true))
-            return
-        }
+        if rowID == "row:inkbot-deployment", handleOpenRoot(rowID) { return }
         if rowID == "row:tasks" {
             select(.config("workspace"), reveal: rowID)
             return
@@ -669,7 +665,7 @@ final class MacSettingsController {
             select(.capabilities)
             router.push(ConnectAppsScreens.makeRoot(services: services))
             return true
-        case "plugins" where CapabilitiesHubView.canUpdatePlugins(services as? AppModel):
+        case "row:inkbot-deployment" where CapabilitiesHubView.canUpdatePlugins(services as? AppModel):
             select(.capabilities)
             router.push(CapabilitiesPages.deployment(router: router, settingsPage: true))
             return true

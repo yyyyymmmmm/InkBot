@@ -158,6 +158,10 @@ final class CapabilitiesViewController: UIHostingController<InkBotScaledRoot<Cap
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        // The legacy Extensions page can open Plugins after hiding its own SwiftUI bar.
+        if model.tab == .plugins, navigationController?.isNavigationBarHidden == true {
+            navigationController?.setNavigationBarHidden(false, animated: animated)
+        }
         searchCapsule?.restoreIfTyped()   // [morepages]
         rootView.router.navigation = navigationController
         model.presenter = self
