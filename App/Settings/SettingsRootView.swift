@@ -964,11 +964,17 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        guard case .returnToResults = phoneSearchNavigation, let phoneSearch else { return }
-        phoneSearchNavigation = nil
-        phoneSearch.searchBar.text = model.query
-        phoneSearch.isActive = true
-        // Restore results without stealing focus or popping the keyboard back over them.
+        if let id = pendingReveal {
+            pendingReveal = nil
+            // An explicit destination takes precedence over the old search results that would hide the row.
+            if case .returnToResults = phoneSearchNavigation { resetPhoneSearch() }
+            model.reveal(id)
+        } else if case .returnToResults = phoneSearchNavigation, let phoneSearch {
+            phoneSearchNavigation = nil
+            phoneSearch.searchBar.text = model.query
+            // Restore results without stealing focus or popping the keyboard back over them.
+            phoneSearch.isActive = true
+        }
     }
 
     /// Also used by More when it has just installed this root and its SwiftUI list is not on screen yet.
@@ -1055,14 +1061,6 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
     }
 
     private var pendingReveal: String?
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        if let id = pendingReveal {
-            pendingReveal = nil
-            model.reveal(id)
-        }
-    }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
