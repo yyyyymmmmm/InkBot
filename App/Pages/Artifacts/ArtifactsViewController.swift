@@ -405,7 +405,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         if isInkBotLibrary, let app = services as? any AppServices {
             libraryHeader = InkBotHeader(host: self, services: app, scrollView: collectionView, title: String(localized: "Work Library"),
                                          search: { [weak self] in self?.searchCapsule?.openSearch() }, add: nil, secondary: libraryFilterItem,
-                                         prependsSearchToMore: !isPhoneLibrary)
+                                         showsSearchAlongsideMore: isPhoneLibrary)
         }
         if isInkBotLibrary { updateLibraryBar() }
         installLibraryPageHeader()
@@ -1133,15 +1133,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             action.accessibilityIdentifier = "library.group." + mode.rawValue
             return action
         }
-        if isPhoneLibrary {
-            guard libraryHeader != nil else { return [select, layout] }
-            // The phone Library owns this order; the shared header does not add a second Search.
-            let search = UIAction(title: String(localized: "Search"), image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in
-                self?.searchCapsule?.openSearch()
-            }
-            search.accessibilityIdentifier = "inkbot.search.inkbot.library.filter"
-            return [select, search, layout]
-        }
+        if isPhoneLibrary { return [select, layout] }
         return [layout, select, UIMenu(title: String(localized: "Group By"), options: .singleSelection, children: groupingActions)]
     }
 

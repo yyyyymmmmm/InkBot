@@ -1432,18 +1432,35 @@ final class InkBotNavigationTests: XCTestCase {
             }
         }
         checkLayout(grid: startedInGrid)
-        more.tap()
-        let searches = app.buttons.matching(identifier: "inkbot.search.inkbot.library.filter")
+        let searches = app.buttons.matching(identifier: "artifacts.search")
         let search = searches.firstMatch
-        let select = app.buttons["library.select"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 4))
-        XCTAssertTrue(select.exists && layout.exists)
+        XCTAssertTrue(search.isHittable && more.isHittable)
         XCTAssertEqual(searches.count, 1)
-        XCTAssertEqual(select.label, "选择")
         XCTAssertEqual(search.label, "搜索")
+        XCTAssertEqual(search.frame.maxX, more.frame.minX, accuracy: 1)
+        XCTAssertEqual(search.frame.midY, more.frame.midY, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(search.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(more.frame.width, 44)
+        search.tap()
+        let field = app.searchFields["artifacts.search.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(".md")
+        XCTAssertTrue(row.waitForExistence(timeout: 4))
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 4))
+        app.buttons["取消"].firstMatch.tap()
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+
+        more.tap()
+        let select = app.buttons["library.select"].firstMatch
+        XCTAssertTrue(select.waitForExistence(timeout: 4))
+        XCTAssertTrue(layout.exists)
+        XCTAssertEqual(select.label, "选择")
         XCTAssertEqual(layout.label, startedInGrid ? "列表" : "网格")
-        XCTAssertLessThan(select.frame.midY, search.frame.midY)
-        XCTAssertLessThan(search.frame.midY, layout.frame.midY)
+        XCTAssertLessThan(select.frame.midY, layout.frame.midY)
+        XCTAssertFalse(app.buttons["inkbot.search.inkbot.library.filter"].exists)
         XCTAssertFalse(app.buttons["library.filterFiles"].exists)
         taskScreenshot(app, "34-library-more")
         layout.tap()

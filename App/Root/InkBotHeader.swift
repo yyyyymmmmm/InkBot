@@ -156,7 +156,7 @@ enum InkBotHeaderMetrics {
     private weak var scroll: UIScrollView?
     private let services: any AppServices
     private let reservesInset: Bool
-    private let prependsSearchToMore: Bool
+    private let showsSearchAlongsideMore: Bool
     private var showing = false
     private var collapsed = false
     private var returningToTop = false
@@ -281,7 +281,7 @@ enum InkBotHeaderMetrics {
     private let titleText: String
     init(host: UIViewController, services: any AppServices, scrollView: UIScrollView?,
          title: String, search: @escaping () -> Void, add: UIBarButtonItem?, secondary: UIBarButtonItem?,
-         reservesInset: Bool = true, prependsSearchToMore: Bool = true) {
+         reservesInset: Bool = true, showsSearchAlongsideMore: Bool = false) {
         self.host = host
         self.services = services
         self.scroll = scrollView
@@ -290,7 +290,7 @@ enum InkBotHeaderMetrics {
             search()
         }
         self.reservesInset = reservesInset
-        self.prependsSearchToMore = prependsSearchToMore
+        self.showsSearchAlongsideMore = showsSearchAlongsideMore
         self.titleText = title
         super.init(frame: .zero)
         isHidden = true
@@ -478,7 +478,7 @@ enum InkBotHeaderMetrics {
             secondaryButton.accessibilityValue = custom?.accessibilityValue
             if let menu = item.menu ?? custom?.menu, sourceMenu !== menu {
                 sourceMenu = menu
-                if phone && prependsSearchToMore {
+                if phone && !showsSearchAlongsideMore {
                     let search = UIAction(title: String(localized: "Search"), image: UIImage(systemName: "magnifyingglass"),
                                           identifier: UIAction.Identifier("inkbot.search")) { [weak self] _ in
                         self?.openSearch()
@@ -491,14 +491,16 @@ enum InkBotHeaderMetrics {
                 secondaryButton.showsMenuAsPrimaryAction = true
             }
         }
+        // Keep the two existing buttons in the same toolsGlass when the phone page opts in.
         // A page without an available menu (e.g. an unsupported library) keeps direct search.
-        searchButton.isHidden = phone && !secondaryButton.isHidden && secondaryButton.isEnabled && secondaryButton.menu != nil
+        let phoneHasMore = phone && !secondaryButton.isHidden && secondaryButton.isEnabled && secondaryButton.menu != nil
+        searchButton.isHidden = phoneHasMore && !showsSearchAlongsideMore
         if searchButton.isHidden {
             if searchButton.superview != nil { searchButton.removeFromSuperview() }
         } else if searchButton.superview == nil {
             toolsGlass.contentView.addSubview(searchButton)
         }
-        if phone && !searchButton.isHidden { secondaryButton.isHidden = true }
+        if phone && !phoneHasMore { secondaryButton.isHidden = true }
     }
 
     private func refreshIdentity() {
