@@ -1352,9 +1352,9 @@ struct SettingsRootView: View {
     }
     #endif
 
-    @ViewBuilder private func searchSuggestions(includeRecent: Bool = true) -> some View {
+    @ViewBuilder private func recentSearchSection() -> some View {
         let entries = SettingsRootModel.searchEntries(services: model.services)
-        let (recent, common) = SettingsRootModel.suggestions(in: entries, recentIDs: includeRecent ? model.recentSearchIDs : [])
+        let recent = SettingsRootModel.recentDestinations(in: entries, ids: model.recentSearchIDs)
         if !recent.isEmpty {
             Section {
                 ForEach(recent) { entry in
