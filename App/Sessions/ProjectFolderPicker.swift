@@ -31,8 +31,8 @@ import UIKit
         guard path == nil else { return }
         let client = workspace.client
         let profile = workspace.profile.map { [URLQueryItem(name: "profile", value: $0)] } ?? []
-        async let profiles = try? client.rest("GET", "/api/profiles", query: [], body: nil)
-        async let cwd = try? client.rest("GET", "/api/fs/default-cwd", query: profile, body: nil)
+        async let profiles = try? client.rest("GET", AppPagesPath.profiles, query: [], body: nil)
+        async let cwd = try? client.rest("GET", AppPagesPath.fsDefaultCwd, query: profile, body: nil)
         let (profilesData, cwdData) = await (profiles, cwd)
         home = profilesData.flatMap { try? JSONValue.parse($0) }.flatMap(MoreWorkspaceRoot.gatewayHome(profiles:))
         let defaultFolder = cwdData.flatMap { try? JSONValue.parse($0) }?["cwd"]?.nonEmptyString

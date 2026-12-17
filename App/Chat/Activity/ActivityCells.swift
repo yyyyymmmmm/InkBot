@@ -1036,7 +1036,7 @@ enum ActivityMedia {
         var query = [URLQueryItem(name: "path", value: path)]
         if !profile.isEmpty { query.append(URLQueryItem(name: "profile", value: profile)) }
         if let sessionId, !path.hasPrefix("/") { query.append(URLQueryItem(name: "session_id", value: sessionId)) }
-        return try await client.rest("GET", "/api/fs/download", query: query, body: nil)
+        return try await client.rest("GET", AppPagesPath.fsDownload, query: query, body: nil)
     }
 
     /// Opens a card's picture full screen (spec §11.3). A gateway file with an absolute path opens in the chat's photo

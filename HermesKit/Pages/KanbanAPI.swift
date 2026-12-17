@@ -6,7 +6,7 @@
 import Foundation
 
 nonisolated struct KanbanAPI: Sendable {
-    static let base = "/api/plugins/kanban"
+    static let base = AppPagesPath.kanban
     let client: any GatewayClient
     let nudger: KanbanNudger
 

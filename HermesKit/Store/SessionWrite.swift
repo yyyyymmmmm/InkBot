@@ -84,7 +84,7 @@ nonisolated enum SessionWrite {
             return try await fencedDelete(client, id: id, profile: profile)
         } catch let error as HTTPError where isMaintenanceRefusal(error) {
             do {
-                return try await socket(client, "session.delete", id: id, profile: profile, [:], refused: error).encoded()
+                return try await socket(client, ChatCoreMethod.sessionDelete, id: id, profile: profile, [:], refused: error).encoded()
             } catch let error as RPCError where error.code == 4007 {
                 return try JSONValue.object(["ok": true, "already_absent": true]).encoded()
             }
@@ -124,7 +124,7 @@ nonisolated enum SessionWrite {
     static func stopWork(_ client: any GatewayClient, id: String, profile: String?) async {
         var resume: [String: JSONValue] = ["session_id": .string(id), "omit_messages": true]
         if let profile { resume["profile"] = .string(profile) }
-        guard let snapshot = try? await client.call("session.resume", .object(resume), timeout: .seconds(20)),
+        guard let snapshot = try? await client.resumeSession(.object(resume), timeout: .seconds(20)),
               let runtime = snapshot["session_id"]?.string, !runtime.isEmpty else { return }
         var scope: [String: JSONValue] = ["session_id": .string(runtime)]
         if let profile { scope["profile"] = .string(profile) }
@@ -132,10 +132,10 @@ nonisolated enum SessionWrite {
         for admission in queued {
             var params = scope
             params["admission_id"] = .string(admission)
-            _ = try? await client.call("prompt.cancel", .object(params), timeout: .seconds(15))
+            _ = try? await client.chatCancelPrompt(.object(params), timeout: .seconds(15))
         }
         if snapshot["running"]?.bool != false {
-            _ = try? await client.call("session.interrupt", .object(scope), timeout: .seconds(15))
+            _ = try? await client.chatInterruptSession(.object(scope), timeout: .seconds(15))
         }
         AppLog.trace("sessions", "stopped \(AppLog.tag(id)) to delete it: \(queued.count) queued cancelled, running=\(snapshot["running"]?.bool.map(String.init) ?? "?")")
     }
@@ -151,8 +151,8 @@ nonisolated enum SessionWrite {
     private static func socketVerb(_ fields: [String: JSONValue]) -> (String, (key: String, value: JSONValue))? {
         guard fields.count == 1, let flag = fields.first, case .bool = flag.value else { return nil }
         switch flag.key {
-        case "archived": return ("session.archive", flag)
-        case "hidden": return ("session.set_hidden", flag)
+        case "archived": return (ChatCoreMethod.sessionArchive, flag)
+        case "hidden": return (ChatCoreMethod.sessionSetHidden, flag)
         default: return nil
         }
     }
@@ -174,12 +174,12 @@ nonisolated enum SessionWrite {
     /// already open answers with its own runtime). An empty title (clear) has no socket form.
     private static func socketTitle(_ client: any GatewayClient, id: String, profile: String?, _ title: String,
                                     refused: HTTPError) async throws -> JSONValue {
-        let resumed = try await socket(client, "session.resume", id: id, profile: profile, ["omit_messages": true], refused: refused)
+        let resumed = try await socket(client, ChatCoreMethod.sessionResume, id: id, profile: profile, ["omit_messages": true], refused: refused)
         guard let runtime = resumed["session_id"]?.string, !runtime.isEmpty else { throw refused }
         var params: [String: JSONValue] = ["session_id": .string(runtime), "title": .string(title)]
         if let profile { params["profile"] = .string(profile) }
         do {
-            return try await client.call("session.title", .object(params), timeout: .seconds(20))
+            return try await client.chatTitleSession(.object(params), timeout: .seconds(20))
         } catch let error as RPCError where error.code == -32601 {
             throw refused
         }

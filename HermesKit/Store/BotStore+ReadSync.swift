@@ -241,7 +241,7 @@ extension BotStore {
             guard !stopped, let profile = profile(named: name), let canonical = sharesReads(profile) else { continue }
             readLearnsOut.insert(name)
             let client = self.client
-            let path = "/api/sessions/\(HistoryRequest.encodePathSegment(canonical.openId))"
+            let path = ChatCorePath.session(canonical.openId)
             Task { [weak self] in
                 // The chat's own row. `last_read_at`: a number, null (never read anywhere), or missing altogether on
                 // a Hermes older than read state.

@@ -92,8 +92,7 @@ extension CapabilitiesStore {
                 guard let present = try? await mcpEntry(marker.name, profile: profile) != nil else { continue }   // unread: try later
                 if present { vault.remove(profile: profile, name: marker.name); continue }
                 do {
-                    _ = try await client.call("mcp.servers.add", ["profile": .string(profile), "name": .string(marker.name), "config": marker.entry],
-                                              timeout: .seconds(30))
+                    try await client.mcpServersAdd(.object(["profile": .string(profile), "name": .string(marker.name), "config": marker.entry]))
                     back.append(marker.name)
                     vault.remove(profile: profile, name: marker.name)
                 } catch let error as RPCError where error.code == 4090 {

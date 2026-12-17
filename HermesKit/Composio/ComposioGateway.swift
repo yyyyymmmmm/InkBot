@@ -38,7 +38,7 @@ nonisolated struct ComposioRecord: Codable, Equatable, Sendable {
     /// The shared record, read straight from the gateway (always before a write).
     func record() async throws -> ComposioRecord? {
         // [offline] §6.2 via 3x §17.4: a read gets one quick retry, none while the gateway cannot be reached.
-        let value = try await QueryRetry.read { try await self.client.call("profiles.list", ["include_sessions": false], timeout: .seconds(30)) }
+        let value = try await QueryRetry.read { try await self.client.botsProfilesList(includeSessions: false, timeout: .seconds(30)) }
         let rows = value["profiles"]?.array ?? value.array ?? []
         let row = rows.first { RosterText.trimmed($0["name"]) == "default" }
         return ComposioRecord.read(row?["ui_meta"]?[ComposioRecord.key])
@@ -46,8 +46,8 @@ nonisolated struct ComposioRecord: Codable, Equatable, Sendable {
 
     func write(_ record: ComposioRecord?) async throws {
         guard !readOnly else { throw BotWriteError(title: "", reason: BotWriteError.readOnlyReason) }
-        let value = try await client.call("profiles.configure", ["name": "default", "ui_meta": [ComposioRecord.key: record?.json ?? .null]],
-                                          timeout: .seconds(30))
+        let value = try await client.botsProfilesConfigure(["name": "default", "ui_meta": [ComposioRecord.key: record?.json ?? .null]],
+                                                           timeout: .seconds(30))
         guard value["applied"]?["ui_meta"]?.bool == true else {
             throw BotWriteError(title: "", reason: String(localized: "This gateway couldn’t save the Composio setting."))
         }

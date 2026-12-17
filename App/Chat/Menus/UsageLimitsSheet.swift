@@ -180,7 +180,7 @@ final class UsageLimitsPageModel {
             var params: [String: JSONValue] = [:]
             if let profile = chat.profileParam { params["profile"] = .string(profile) }
             // Not sessionCall: billing.state takes `profile` only (ProfileParams), a session id is refused.
-            let state = try await chat.client.call("billing.state", .object(params), timeout: .seconds(20))
+            let state = try await chat.client.billingState(.object(params), timeout: .seconds(20))
             if asked > billingHeard { billing = .done(state); billingHeard = asked }
         } catch {
             if asked == billingAsked, billingHeard == 0 { billing = .failed(MenusError.text(error)) }

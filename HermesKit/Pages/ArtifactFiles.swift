@@ -102,7 +102,7 @@ nonisolated enum ArtifactFiles {
     private static func readImage(_ client: any GatewayClient, _ record: ArtifactRecord) async throws -> Data {
         if record.value.hasPrefix("data:") { return try decodeDataURL(record.value) }
         if isHosted(record) { return try await RemoteImageFetch.fetch(record.value) }
-        let json = try await PagesREST.json(client, "GET", "/api/fs/read-data-url", query: query(record), timeout: 60)
+        let json = try await PagesREST.json(client, "GET", AppPagesPath.fsReadDataUrl, query: query(record), timeout: 60)
         try Task.checkCancellation()
         guard let dataURL = json["dataUrl"]?.string ?? json["data_url"]?.string else {
             throw PagesMessageError(String(localized: "This image could not be read."))
@@ -145,11 +145,11 @@ nonisolated enum ArtifactFiles {
         if let transfers = client as? GatewayFileTransfers {
             let file = FileManager.default.temporaryDirectory.appending(path: "inkbot-dl-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: file) }
-            _ = try await transfers.download("/api/fs/download", query: query, to: file,
+            _ = try await transfers.download(AppPagesPath.fsDownload, query: query, to: file,
                                              ceiling: MediaLoader.fileCeiling, priority: URLSessionTask.highPriority, progress: nil)
             return try Data(contentsOf: file)
         }
-        return try await PagesREST.send(client, "GET", "/api/fs/download", query: query, timeout: 120)
+        return try await PagesREST.send(client, "GET", AppPagesPath.fsDownload, query: query, timeout: 120)
     }
 
     /// Where a downloaded preview is kept for Quick Look: Caches/pages/preview/<account>/<hash>/<file name>.

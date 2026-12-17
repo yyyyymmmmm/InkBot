@@ -42,7 +42,7 @@ nonisolated enum BranchMutation {
                      timeout: Duration = .seconds(60)) async throws -> ChatBranchResult {
         var resumeParams: [String: JSONValue] = ["session_id": .string(sessionId), "omit_messages": true]
         if let profile { resumeParams["profile"] = .string(profile) }
-        let resumed = try await client.call("session.resume", .object(resumeParams), timeout: .seconds(20))
+        let resumed = try await client.resumeSession(.object(resumeParams), timeout: .seconds(20))
         let ownerId = resumed["session_id"]?.nonEmptyString ?? sessionId
 
         var payload: [String: JSONValue] = [:]
@@ -76,7 +76,7 @@ nonisolated enum BranchMutation {
             }
             if let profile { params["profile"] = .string(profile) }
             do {
-                let answer = try await client.call("session.mutate", .object(params), timeout: timeout)
+                let answer = try await client.mutateSession(.object(params), timeout: timeout)
                 pending.mutate { $0[key] = nil }
                 // `session_id` in a `session.mutate` receipt is the PARENT; the new chat is `branched_session_id`.
                 guard let childId = answer["branched_session_id"]?.nonEmptyString else {

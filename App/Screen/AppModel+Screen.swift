@@ -68,13 +68,13 @@ private struct ScreenInfoRow: View {
             if let known = service.status(for: bot.id) {
                 status = known
             } else {
-                let value = try? await service.client.call("display.status", ScreenWire.profileParams(bot.id), timeout: .seconds(6))
+                let value = try? await service.client.screenStatus(ScreenWire.profileParams(bot.id), timeout: .seconds(6))
                 status = ScreenStatus.parse(value)
             }
             guard let status, status.supported, !Task.isCancelled else { return }
             var name: String?
             if status.isMac {
-                let stats = try? await PagesREST.json(service.client, "GET", "/api/system/stats", timeout: 6)
+                let stats = try? await PagesREST.json(service.client, "GET", AppPagesPath.systemStats, timeout: 6)
                 name = InkBotComputerTarget.host(stats)
             }
             guard !Task.isCancelled, ScreenHooks.currentService() === service, !service.client.isShutDown else { return }

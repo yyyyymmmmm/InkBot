@@ -61,7 +61,7 @@ final class UsagePageModel {
             return shown.gauges.isEmpty ? nil : shown
         }
         guard catalog.providers.contains(where: { $0.slug == UsageLimitsModel.nous && $0.authenticated != false }),
-              let response = try? await api.client.call("billing.state", .object([:]), timeout: .seconds(12)),
+              let response = try? await api.client.billingState(.object([:]), timeout: .seconds(12)),
               !Task.isCancelled, case .amount(let value) = UsageLimitsModel.nousBalance(response) else { return }
         balance = value
     }

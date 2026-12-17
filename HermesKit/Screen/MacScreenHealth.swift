@@ -28,7 +28,7 @@ nonisolated struct MacScreen: Equatable, Sendable {
 
 /// Reads the health route. One per account.
 actor MacScreenHealthReader {
-    static let route = "/api/plugins/inkbot-screen/health"
+    static let route = VoiceScreenNetWire.macScreenHealth
 
     private let rest: any GatewayClient
     private var inFlight: Task<JSONValue?, Error>?

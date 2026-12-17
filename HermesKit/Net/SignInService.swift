@@ -197,7 +197,7 @@ import UIKit
         do {
             try await tunnels.open(tunnel, password: password)
             let base = try GatewayAddress.validated(tunnel.address)
-            let (code, body) = try await SignInFlows.control(base, "/api/status", transport: transport)
+            let (code, body) = try await SignInFlows.control(base, ChatScreenWire.status, transport: transport)
             guard code == 200, let status = try? JSONValue.parseFast(body), let gated = status["auth_required"] else {
                 if code == 400, String(decoding: body.prefix(512), as: UTF8.self).contains("Invalid Host header") { throw GatewayFailure.hostRejected }
                 throw GatewayFailure.notHermes

@@ -326,7 +326,7 @@ extension LiveChatSession: ChatSlashRunning {
         do {
             let line = String(command.drop(while: { $0 == "/" }))
             let askOwner = "slash:\(UUID().uuidString.lowercased())"
-            let result = try await sessionCall("slash.exec", timeout: .seconds(60), runtime: .resumeFirst) { _ in
+            let result = try await sessionCall(ChatCoreMethod.slashExec, timeout: .seconds(60), runtime: .resumeFirst) { _ in
                 ["command": .string(line), "ask_owner": .string(askOwner)]
             }
             if let directive = SlashResults.directive(result) {
@@ -346,7 +346,7 @@ extension LiveChatSession: ChatSlashRunning {
             execError = error
         }
         do {
-            let raw = try await sessionCall("command.dispatch", timeout: .seconds(60), runtime: .resumeFirst) { _ in
+            let raw = try await sessionCall(ChatCoreMethod.commandDispatch, timeout: .seconds(60), runtime: .resumeFirst) { _ in
                 ["name": .string(name), "arg": .string(arg)]
             }
             guard let directive = SlashResults.directive(raw) else {
@@ -433,7 +433,7 @@ extension LiveChatSession: ChatSlashRunning {
         }
         let result: JSONValue
         do {
-            result = try await sessionCall("session.export", timeout: .seconds(60), runtime: .resumeFirst) { _ in request.params }
+            result = try await sessionCall(ChatCoreMethod.sessionExport, timeout: .seconds(60), runtime: .resumeFirst) { _ in request.params }
         } catch {
             guard SlashResults.isMissingMethod(error) else {
                 out.finish(String(localized: "Couldn’t export: \(MenusError.text(error))"))
@@ -445,7 +445,7 @@ extension LiveChatSession: ChatSlashRunning {
                 return
             }
             do {
-                let saved = try await sessionCall("session.save", timeout: .seconds(30), runtime: .resumeFirst) { _ in [:] }
+                let saved = try await sessionCall(ChatCoreMethod.sessionSave, timeout: .seconds(30), runtime: .resumeFirst) { _ in [:] }
                 let message = SlashResults.render(saved)
                 out.finish(message.isEmpty ? String(localized: "The gateway returned no saved file.") : message)
             } catch {
@@ -480,14 +480,14 @@ extension LiveChatSession: ChatSlashRunning {
             lines.append(String(localized: "Stopped the active turn."))
         } else {
             do {
-                _ = try await sessionCall("session.interrupt", timeout: interruptTimeout, runtime: .resumeFirst) { _ in [:] }
+                _ = try await sessionCall(ChatCoreMethod.sessionInterrupt, timeout: interruptTimeout, runtime: .resumeFirst) { _ in [:] }
                 lines.append(String(localized: "Stopped the active turn."))
             } catch {
                 lines.append(String(localized: "Couldn’t stop the active turn: \(MenusError.text(error))"))
             }
         }
         do {
-            let result = try await sessionCall("process.stop", timeout: .seconds(30), runtime: .resumeFirst) { _ in [:] }
+            let result = try await sessionCall(ChatCoreMethod.processStop, timeout: .seconds(30), runtime: .resumeFirst) { _ in [:] }
             let text = SlashResults.render(result)
             if !text.isEmpty { lines.append(text) }
         } catch {
@@ -506,7 +506,7 @@ extension LiveChatSession: ChatSlashRunning {
                     let result = try await TitleMutation.send(client, session: session, profile: profileParam, title: arg)
                     return result["title"]?.string ?? arg
                 }
-                let result = try await sessionCall("session.title", timeout: .seconds(30), runtime: .resumeFirst) { _ in
+                let result = try await sessionCall(ChatCoreMethod.sessionTitle, timeout: .seconds(30), runtime: .resumeFirst) { _ in
                     ["title": .string(arg)]
                 }
                 queued = result["pending"]?.bool == true
@@ -524,13 +524,13 @@ extension LiveChatSession: ChatSlashRunning {
         let params = SlashResults.reasoningParams(arg)
         do {
             guard let params else {
-                let current = try await sessionCall("config.get", timeout: .seconds(15), runtime: .resumeFirst) { _ in ["key": "reasoning"] }
+                let current = try await sessionCall(ChatCoreMethod.configGet, timeout: .seconds(15), runtime: .resumeFirst) { _ in ["key": "reasoning"] }
                 let value = current["value"]?.string.flatMap { $0.isEmpty ? nil : $0 } ?? "medium"
                 let display = current["display"]?.string.flatMap { $0.isEmpty ? nil : $0 } ?? "hide"
                 out.finish(String(localized: "reasoning: \(value) · display \(display)"))
                 return
             }
-            let result = try await sessionCall("config.set", timeout: .seconds(15), runtime: .resumeFirst) { _ in
+            let result = try await sessionCall(ChatCoreMethod.configSet, timeout: .seconds(15), runtime: .resumeFirst) { _ in
                 var p: [String: JSONValue] = ["key": "reasoning", "value": .string(params.value)]
                 if let scope = params.scope { p["scope"] = .string(scope) }
                 return p
@@ -586,7 +586,7 @@ extension LiveChatSession: ChatSlashRunning {
                 result = try await authorityCompress(topic)
             } else {
                 do {
-                    result = try await sessionCall("session.compress", timeout: SlashResults.compressTimeout, runtime: .resumeFirst) { _ in
+                    result = try await sessionCall(ChatCoreMethod.sessionCompress, timeout: SlashResults.compressTimeout, runtime: .resumeFirst) { _ in
                         topic.isEmpty ? [:] : ["focus_topic": .string(topic)]
                     }
                 } catch where SlashResults.isMissingMethod(error) && ModelMutation.isAuthority(client) {
@@ -627,7 +627,7 @@ extension LiveChatSession: ChatSlashRunning {
         if let profileParam { scope["profile"] = .string(profileParam) }
         var result = receipt.object ?? [:]
         do {
-            let snapshot = try await client.call("session.resume", .object(scope), timeout: .seconds(20))
+            let snapshot = try await client.resumeSession(.object(scope), timeout: .seconds(20))
             bindRuntime(snapshot)
             if let info = snapshot["info"], info.object != nil { result["info"] = info }
             if let usage = snapshot["usage"] { result["usage"] = usage }
@@ -644,7 +644,7 @@ extension LiveChatSession: ChatSlashRunning {
     private func slashYolo(_ out: SlashOutput) async {
         let next = !modelState.yolo
         do {
-            let result = try await sessionCall("config.set", timeout: .seconds(15), runtime: .resumeFirst) { _ in
+            let result = try await sessionCall(ChatCoreMethod.configSet, timeout: .seconds(15), runtime: .resumeFirst) { _ in
                 ["key": "yolo", "value": .string(next ? "1" : "0")]
             }
             let active = result["value"]?.string == "1"

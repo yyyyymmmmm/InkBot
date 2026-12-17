@@ -9,7 +9,7 @@ import Observation
 
 @MainActor @Observable
 final class ArtifactsStore {
-    nonisolated static let sessionsPath = "/api/profiles/sessions"
+    nonisolated static let sessionsPath = AppPagesPath.profilesSessions
     static let windowSize = 50   // [pins] was 30: a bot that runs jobs makes many chats a day
     static let retain = 300
     static let staleAfter: TimeInterval = 60
@@ -208,7 +208,7 @@ final class ArtifactsStore {
                 load: { session in
                     try Task.checkCancellation()
                     let records = try await ArtifactCollector.loadSession(session) { session, limit, offset in
-                        try await PagesREST.send(client, "GET", "/api/sessions/\(PagesREST.segment(session.id))/messages",
+                        try await PagesREST.send(client, "GET", AppPagesPath.sessionMessages(session.id),
                                                  query: [URLQueryItem(name: "profile", value: session.profile ?? "default"),
                                                          URLQueryItem(name: "limit", value: String(limit)),
                                                          URLQueryItem(name: "offset", value: String(offset)),
@@ -366,7 +366,7 @@ final class ArtifactsStore {
     /// `true` the file is there, `false` the gateway said it is not, `nil` when the check itself failed.
     nonisolated private static func fileExists(_ client: any GatewayClient, _ record: ArtifactRecord) async -> Bool? {
         do {
-            _ = try await PagesREST.json(client, "GET", "/api/fs/stat", query: ArtifactFiles.query(record), timeout: 20)
+            _ = try await PagesREST.json(client, "GET", AppPagesPath.fsStat, query: ArtifactFiles.query(record), timeout: 20)
             return true
         } catch let http as HTTPError where http.status == 404 {
             return false

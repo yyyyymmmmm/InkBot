@@ -97,7 +97,7 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     }
 
     func configData(_ query: [URLQueryItem], maxAge: TimeInterval) async throws -> Data {
-        try await configReads.data(query, maxAge: maxAge) { [self] in try await rest("GET", "/api/config", query: query, body: nil) }
+        try await configReads.data(query, maxAge: maxAge) { [self] in try await rest("GET", HermesPath.config, query: query, body: nil) }
     }
 
     /// `rest` with an explicit timeout (seconds, clamped to 1…120).
@@ -367,7 +367,7 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
 
     /// Post-sign-in compatibility (spec 01 §4.3): authenticated `GET /api/status`, at most 4 s. Typed sign-ins only.
     func compatibility() async -> GatewayCompatibility {
-        guard let data = try? await rest("GET", "/api/status", body: nil, timeout: 4),
+        guard let data = try? await rest("GET", ChatScreenWire.status, body: nil, timeout: 4),
               let status = try? JSONValue.parseFast(data) else { return .unknown }
         return GatewayCompatibility(status: status)
     }

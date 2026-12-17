@@ -296,7 +296,7 @@ nonisolated enum TeammateWaitsAPI {
         let trimmed = profile?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let params: JSONValue = trimmed.isEmpty ? .object([:]) : .object(["profile": .string(trimmed)])
         do {
-            let result = try await client.call("bot_delivery.list", params, timeout: .seconds(10))
+            let result = try await client.chatBotDeliveries(params, timeout: .seconds(10))
             let rows = (result["deliveries"]?.array ?? []).compactMap(BotDeliveryRow.init(json:))
             return .rows(rows)
         } catch let error as RPCError where error.code == -32601 {

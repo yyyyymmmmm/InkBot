@@ -187,7 +187,7 @@ actor ScreenshotExpiry {
         list = { directory in
             var query = [URLQueryItem(name: "path", value: directory)]
             if let profile, !profile.isEmpty { query.append(URLQueryItem(name: "profile", value: profile)) }
-            guard let data = try? await client.rest("GET", "/api/fs/list", query: query, body: nil) else { return nil }
+            guard let data = try? await client.chatWorkspaceFiles(query: query) else { return nil }
             return ToolScreenshots.names(inListing: data)
         }
     }

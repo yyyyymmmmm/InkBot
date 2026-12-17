@@ -6,7 +6,7 @@ import Foundation
 import CoreGraphics
 
 nonisolated enum BrowserWire {
-    static let plugin = "/api/plugins/inkbot-browser"
+    static let plugin = AppPagesPath.inkbotBrowser
     static let pluginName = "inkbot-browser"
     static let protocolVersion = 3
     static let maxFrameImage = 4 * 1024 * 1024

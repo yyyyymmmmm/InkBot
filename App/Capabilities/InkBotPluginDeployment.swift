@@ -60,7 +60,7 @@ struct InkBotPluginDeployment {
         try Task.checkCancellation()
         guard !client.isShutDown, !profile.isEmpty else { throw Failure(String(localized: "Reconnect and choose an agent.")) }
         do {
-            return try await client.call("plugins.manage", action.params(profile: profile), timeout: action.timeout)
+            return try await client.managePlugins(action.params(profile: profile), timeout: action.timeout)
         } catch let error as RPCError {
             if Self.isUnsupportedAction(error) {
                 throw Failure(String(localized: "This version of Hermes doesn’t support pre-install checks. Update Hermes and try again."))
@@ -86,7 +86,7 @@ struct InkBotPluginDeployment {
         guard !profile.isEmpty, !client.isShutDown else { throw Failure(String(localized: "Reconnect and choose an agent.")) }
         let value: JSONValue
         do {
-            value = try await client.call("plugins.manage", ["action": "list", "profile": .string(profile)], timeout: .seconds(30))
+            value = try await client.managePlugins(["action": "list", "profile": .string(profile)], timeout: .seconds(30))
         } catch let error as RPCError where error.code == -32601 || error.code == 4000 {
             throw Failure(String(localized: "The gateway does not support plugin management; check the Hermes version and this profile's admin permissions."))
         }
@@ -202,7 +202,7 @@ struct InkBotPluginDeployment {
 
     private func verify(_ id: String, _ version: String) async throws -> (String, String) {
         let endpoint = ["inkbot-bridge", "inkbot-proactive"].contains(id) ? "status" : "health"
-        let value = try await PagesREST.json(client, "GET", "/api/plugins/\(id)/\(endpoint)",
+        let value = try await PagesREST.json(client, "GET", AppPagesPath.pluginEndpoint(id, endpoint),
             query: [URLQueryItem(name: "profile", value: profile)], timeout: 8)
         guard value["ok"]?.bool != false,
               id == "inkbot-browser" ? value["ok"]?.bool == true : value["plugin"]?.string == id

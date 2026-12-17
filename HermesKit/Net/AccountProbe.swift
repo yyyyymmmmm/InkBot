@@ -35,7 +35,7 @@ nonisolated final class AccountProbe: Sendable {
         guard GatewayNews.sessionIdPattern.test(id) else { return .missing }
         var query: [URLQueryItem] = []
         if let profile, profile != "default" { query.append(URLQueryItem(name: "profile", value: profile)) }
-        let url = try GatewayAddress.endpoint(base: account.baseURL, path: "/api/sessions/" + id, query: query)
+        let url = try GatewayAddress.endpoint(base: account.baseURL, path: VoiceScreenNetWire.sessionProbe(id), query: query)
         var request = URLRequest(url: url, timeoutInterval: 8)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let began = ContinuousClock.now

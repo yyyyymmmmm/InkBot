@@ -155,8 +155,8 @@ nonisolated enum LiveVoiceWire {
     static let sessionTimeout: TimeInterval = 45
     /// The gateway keeps this much of `voice_context` (`HA:tui_gateway/server.py`, `_VOICE_CONTEXT_MAX`).
     static let voiceContextLimit = 6_000
-    static let statusPath = "/api/audio/voice-live/status"
-    static let sessionPath = "/api/audio/voice-live/session"
+    static let statusPath = VoiceScreenNetWire.liveStatus
+    static let sessionPath = VoiceScreenNetWire.liveSession
 
     /// The session POST's body: the offer byte for byte, and the chat's seed when there is one.
     static func sessionBody(sdp: String, history: JSONValue) -> Data {

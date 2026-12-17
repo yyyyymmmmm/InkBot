@@ -113,7 +113,7 @@ nonisolated enum GatewayAddress {
     /// `ws(s)://…/api/ws?profile=<p>&ticket=<t>` (spec 01 §10.1): wss iff the base is https; ticket last.
     /// [ssh] A Hermes without a sign-in gate takes its token there instead (`LoopbackSession.socketItem`).
     static func socketURL(base: URL, profile: String, ticket: String) throws(GatewayFailure) -> URL {
-        let http = try endpoint(base: base, path: "/api/ws")
+        let http = try endpoint(base: base, path: VoiceScreenNetWire.socket)
         guard var parts = URLComponents(url: http, resolvingAgainstBaseURL: false) else { throw .invalidDestination }
         parts.scheme = base.scheme?.lowercased() == "https" ? "wss" : "ws"
         parts.queryItems = [URLQueryItem(name: "profile", value: profile), LoopbackSession.socketItem(ticket)]
@@ -219,12 +219,12 @@ nonisolated enum GatewayAddress {
     /// Sign-in, session checks, renewals, the socket ticket and sign-out ride their own pool (spec 01 §8.2).
     static func isControlPath(_ path: String) -> Bool {
         let route = path.split(separator: "?", maxSplits: 1).first.map(String.init) ?? path
-        return route.hasPrefix("/api/auth/") || route.hasPrefix("/auth/")
+        return route.hasPrefix(VoiceScreenNetWire.authAPIPrefix) || route.hasPrefix("/auth/")
     }
 
     /// Body ceiling: 1 MiB for auth routes and the ticket, 32 MiB otherwise (spec 01 §8.2).
     static func responseLimit(path: String) -> Int {
-        if path.hasPrefix("/api/auth/") || path.hasPrefix("/auth/") || path.contains("ws-ticket") { return 1 << 20 }
+        if path.hasPrefix(VoiceScreenNetWire.authAPIPrefix) || path.hasPrefix("/auth/") || path.contains("ws-ticket") { return 1 << 20 }
         return 32 << 20
     }
 }

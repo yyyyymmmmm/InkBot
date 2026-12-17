@@ -23,7 +23,7 @@ nonisolated enum UnheardTurns {
         var params: [String: JSONValue] = ["session_id": .string(runtime), "omit_messages": true]
         if !profile.isEmpty { params["profile"] = .string(profile) }
         do {
-            let snapshot = try await client.call("session.activate", .object(params), timeout: .seconds(30))
+            let snapshot = try await client.activateSession(.object(params), timeout: .seconds(30))
             guard snapshot["running"]?.bool ?? true else { return .ended }
             let moved = snapshot["session_id"]?.nonEmptyString
             return .running(movedTo: moved == runtime ? nil : moved)

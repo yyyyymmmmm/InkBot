@@ -35,7 +35,7 @@ extension BotStore {
         }
         if picture.sendsAsset {
             do {
-                let result = try await client.call("profiles.set_asset", .object(params), timeout: photos.timing.uploadTimeout)
+                let result = try await client.chatSetProfileAsset(params, timeout: photos.timing.uploadTimeout)
                 if result["ok"] == .bool(true) {
                     stored = true
                 } else {

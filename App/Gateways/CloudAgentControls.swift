@@ -131,7 +131,7 @@ extension CloudGatewayModel {
             endpoint.finish()
             if let version { return version }
         }
-        guard let base = agent.dashboardURL, let url = try? GatewayAddress.endpoint(base: base, path: "/api/status") else { return nil }
+        guard let base = agent.dashboardURL, let url = try? GatewayAddress.endpoint(base: base, path: AppPagesPath.status) else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 8)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
@@ -146,7 +146,7 @@ extension CloudGatewayModel {
               let saved = savedGateway(agent),
               let endpoint = HermesUpdateCenter.endpoint(for: saved.account) else { return nil }
         defer { endpoint.finish() }
-        guard let json = try? await endpoint.json("GET", "/api/status", query: [], body: nil, timeout: 8) else { return nil }
+        guard let json = try? await endpoint.json("GET", AppPagesPath.status, query: [], body: nil, timeout: 8) else { return nil }
         return CloudWebappStatus(status: json, agentHost: base.host)
     }
 

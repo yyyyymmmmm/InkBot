@@ -51,7 +51,7 @@ nonisolated enum ModelMutation {
             if let generation = fences.generation { params["expected_generation"] = .number(Double(generation)) }
             if let profile { params["profile"] = .string(profile) }
             do {
-                let answer = try await client.call("session.mutate", .object(params), timeout: timeout)
+                let answer = try await client.mutateSession(.object(params), timeout: timeout)
                 if payload["confirm"] != nil { tokens.mutate { $0[key] = nil } }
                 return reshaped(answer, key: key)
             } catch let error as RPCError where attempt == 0 && isFenceRefusal(error) {

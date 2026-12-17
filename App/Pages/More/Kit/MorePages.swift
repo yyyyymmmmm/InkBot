@@ -251,13 +251,13 @@ enum MorePages {
 
     /// Cheap first reads, one per row that has one. Star Map's graph is large, so it is asked only while its row is hidden.
     private static let probes: [String: @Sendable (any GatewayClient) async throws -> Void] = [
-        "messaging": { try await present($0, "/api/messaging/platforms") },
-        "webhooks": { try await present($0, "/api/webhooks") },
-        "files": { try await present($0, "/api/fs/default-cwd") },
-        "review": { try await present($0, "/api/fs/default-cwd") },
-        "spawn-tree": { _ = try await $0.call("delegation.status", .object([:]), timeout: .seconds(15)) },
-        "import-sessions": { _ = try await $0.call("session.foreign.list", .object(["limit": 1]), timeout: .seconds(60)) },
-        "star-map": { try await present($0, "/api/learning/graph") },
+        "messaging": { try await present($0, AppPagesPath.messagingPlatforms) },
+        "webhooks": { try await present($0, AppPagesPath.webhooks) },
+        "files": { try await present($0, AppPagesPath.fsDefaultCwd) },
+        "review": { try await present($0, AppPagesPath.fsDefaultCwd) },
+        "spawn-tree": { _ = try await $0.delegationStatus(.object([:]), timeout: .seconds(15)) },
+        "import-sessions": { _ = try await $0.foreignSessionsList(.object(["limit": 1]), timeout: .seconds(60)) },
+        "star-map": { try await present($0, AppPagesPath.learningGraph) },
     ]
 
     /// A probe's GET: an empty answer (`{}`, as a Hermes without the route may give) is the page not being there, as the

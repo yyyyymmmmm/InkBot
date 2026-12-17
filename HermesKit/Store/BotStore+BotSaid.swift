@@ -186,7 +186,7 @@ extension BotStore {
     private static func fetchBotSaid(client: any GatewayClient, profile: String, session: String,
                                      own: DeliveryMessages.Seat, seats: [DeliveryMessages.Seat],
                                      since: Double?) async -> (rows: [JSONValue]?, text: String?, news: BotNews?) {
-        let path = "/api/sessions/\(HistoryRequest.encodePathSegment(session))/messages"
+        let path = ChatCorePath.sessionMessages(session)
         func tail(_ limit: Int) async -> [JSONValue]? {
             let query = [URLQueryItem(name: "profile", value: profile),
                          URLQueryItem(name: "limit", value: String(limit)),

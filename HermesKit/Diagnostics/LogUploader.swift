@@ -44,7 +44,7 @@ import UIKit
 
 nonisolated final class LogUploader: @unchecked Sendable {
     static let shared = LogUploader()
-    static let route = "/api/plugins/inkbot-bridge/logs"
+    static let route = AppPagesPath.inkbotBridgeLogs
     static let maxOutboxBytes = 16 << 20
     static let batchLines = 800
     /// A request also ends at this many bytes of lines, well under any gateway or tunnel body limit.

@@ -616,7 +616,7 @@ final class BotPhotoStore {
         defer { if fetching == name { fetching = nil } }
         let client = self.client, timeout = timing.fetchTimeout
         do {
-            let result = try await client.call("profiles.get_asset", ["name": .string(name), "asset": "avatar"], timeout: timeout)
+            let result = try await client.botsProfilesGetAsset(name: name, asset: "avatar", timeout: timeout)
             guard started, tokens[name, default: 0] == token else { return }
             let found = result["found"]?.bool == true
             let classified = await Self.classify(found: found, dataURL: result["data"]?.string)

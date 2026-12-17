@@ -89,7 +89,7 @@ actor AttachmentStager {
         if let known = roots[profile] { return known }
         let data: Data
         do {
-            data = try await client.rest("GET", "/api/files", query: Self.profileQuery(profile), body: nil)
+            data = try await client.chatFilesRoot(query: Self.profileQuery(profile))
         } catch {
             throw Self.map(error, name: "", reading: true)
         }
@@ -133,7 +133,7 @@ actor AttachmentStager {
             defer { try? FileManager.default.removeItem(at: built.url) }
             let answer: Data
             do {
-                answer = try await transfers.upload("/api/files/upload-stream", query: Self.profileQuery(profile),
+                answer = try await transfers.upload(ChatCorePath.filesUploadStream, query: Self.profileQuery(profile),
                                                     contentType: built.contentType, bodyFile: built.url, timeout: 60,
                                                     priority: priority, progress: progress)
             } catch let error as HTTPError where (error.status == 403 || error.status == 404) && !rootRetried {
@@ -161,7 +161,7 @@ actor AttachmentStager {
     func release(folder: String, profile: String) async {
         guard folder.contains("/" + Self.stagingFolder + "/") else { return }
         let body = try? JSONValue.object(["path": .string(folder), "recursive": true]).encoded()
-        _ = try? await client.rest("DELETE", "/api/files", query: Self.profileQuery(profile), body: body)
+        _ = try? await client.chatDeleteFiles(query: Self.profileQuery(profile), body: body)
     }
 
     // MARK: Errors

@@ -276,18 +276,18 @@ actor ComposioClient {
 
         var path: String {
             switch self {
-            case .createSession: "/api/v3.1/tool_router/session"
-            case .readSession(let id): "/api/v3.1/tool_router/session/\(Self.segment(id))"
-            case .toolkits(let session, _): "/api/v3.1/tool_router/session/\(Self.segment(session))/toolkits"
-            case .link(let session, _, _): "/api/v3/tool_router/session/\(Self.segment(session))/link"
-            case .namedLink(let session, _, _, _): "/api/v3.1/tool_router/session/\(Self.segment(session))/link"
-            case .accounts: "/api/v3.1/connected_accounts"
-            case .rename(let id, _): "/api/v3.1/connected_accounts/\(Self.segment(id))"
-            case .account(let id), .disconnect(let id): "/api/v3/connected_accounts/\(Self.segment(id))"
-            case .tools: "/api/v3/tools"
-            case .whoAmI(let tool, _, _, _): "/api/v3/tools/execute/\(Self.segment(tool))"
-            case .catalog: "/api/v3/toolkits"
-            case .authConfigs: "/api/v3/auth_configs"
+            case .createSession: ComposioWire.sessionCreate
+            case .readSession(let id): ComposioWire.session(Self.segment(id))
+            case .toolkits(let session, _): ComposioWire.sessionToolkits(Self.segment(session))
+            case .link(let session, _, _): ComposioWire.linkV3(Self.segment(session))
+            case .namedLink(let session, _, _, _): ComposioWire.linkV31(Self.segment(session))
+            case .accounts: ComposioWire.connectedAccounts
+            case .rename(let id, _): ComposioWire.connectedAccount(Self.segment(id))
+            case .account(let id), .disconnect(let id): ComposioWire.connectedAccountV3(Self.segment(id))
+            case .tools: ComposioWire.tools
+            case .whoAmI(let tool, _, _, _): ComposioWire.toolExecute(Self.segment(tool))
+            case .catalog: ComposioWire.toolkits
+            case .authConfigs: ComposioWire.authConfigs
             }
         }
 

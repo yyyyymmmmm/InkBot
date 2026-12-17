@@ -119,7 +119,7 @@ nonisolated struct ForeignSessionsAPI: Sendable {
 
     @concurrent
     func list(profile: String?, source: String?, offset: Int, limit: Int = pageSize) async throws -> ForeignPage {
-        let json = try await client.call("session.foreign.list", Self.listParams(profile: profile, source: source, offset: offset, limit: limit),
+        let json = try await client.foreignSessionsList(Self.listParams(profile: profile, source: source, offset: offset, limit: limit),
                                          timeout: Self.timeout)
         guard json.object != nil else { throw PagesMessageError(String(localized: "The gateway’s answer could not be read.")) }
         return ForeignPage(json)
@@ -127,12 +127,12 @@ nonisolated struct ForeignSessionsAPI: Sendable {
 
     @concurrent
     func preview(profile: String?, id: String) async throws -> ForeignPreview {
-        try ForeignPreview(try await client.call("session.foreign.preview", Self.idParams(profile: profile, id: id), timeout: Self.timeout))
+        try ForeignPreview(try await client.foreignSessionsPreview(Self.idParams(profile: profile, id: id), timeout: Self.timeout))
     }
 
     @concurrent
     func importSession(profile: String?, id: String) async throws -> ForeignImportResult {
-        try ForeignImportResult(try await client.call("session.foreign.import", Self.idParams(profile: profile, id: id), timeout: Self.timeout))
+        try ForeignImportResult(try await client.foreignSessionsImport(Self.idParams(profile: profile, id: id), timeout: Self.timeout))
     }
 }
 

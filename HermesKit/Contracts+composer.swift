@@ -249,7 +249,7 @@ extension LiveChatSession {
             if authority, let generation = steer.generation { params["execution_generation"] = .number(Double(generation)) }
             var fallback = false
             do {
-                let result = try await client.call("session.redirect", .object(params), timeout: .seconds(20))
+                let result = try await client.sessionRedirect(.object(params), timeout: .seconds(20))
                 let status = result["status"]?.string
                 AppLog.trace("send", "steer \(AppLog.tag(steer.localId)) on \(logIds): \(status ?? "no status")")
                 if status == "redirected" || result["voice_stopped"]?.bool == true { return .redirected }
@@ -268,7 +268,7 @@ extension LiveChatSession {
                 guard status == "rejected", turn.busy, canDeliverSteer(steer), !steerUnsupported,
                       runtimeSessionId == rid, ModelMutation.isAuthority(client) == authority else { return .failed }
                 fallback = true
-                let response = try await client.call("session.steer", .object(params), timeout: .seconds(20))
+                let response = try await client.sessionSteer(.object(params), timeout: .seconds(20))
                 if response["status"]?.string == "queued" || response["status"]?.string == "redirected" {
                     if !authority, canDeliverSteer(steer) { onNotice?(SteerRule.summarizingNotice) }
                     return .redirected

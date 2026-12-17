@@ -261,7 +261,7 @@ extension LiveChatSession: ChatActivityProviding {
             if let profile = self.profileParam { params["profile"] = .string(profile) }
             if queued { params["queued"] = true }
             do {
-                let result = try await self.client.call("prompt.submit", .object(params), timeout: self.submitTimeout)
+                let result = try await self.client.chatSubmitPrompt(.object(params), timeout: self.submitTimeout)
                 if self.stopEpoch != epoch, result["status"]?.string != "queued" {
                     AppLog.trace("send", "hidden goal continuation on \(self.logIds) accepted after Stop: interrupting it again")
                     self.interruptAgain()

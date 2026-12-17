@@ -136,7 +136,7 @@ extension JobsStore {
         let start = ContinuousClock.now
         do {
             let body: JSONValue = ["blueprint": .string(key), "values": .object(values.mapValues { .string($0) })]
-            let json = try await PagesREST.json(client, "POST", "/api/cron/blueprints/instantiate", query: profileQuery(profile),
+            let json = try await PagesREST.json(client, "POST", AppPagesPath.cronBlueprintsInstantiate, query: profileQuery(profile),
                                                 json: body, timeout: Self.writeTimeout)
             var made = CronJob(json: json)
             if made != nil, made?.profile == nil { made?.profile = profile }
@@ -158,12 +158,12 @@ extension JobsStore {
 
     /// `GET /api/cron/delivery-targets?profile=`.
     func deliveryTargets(profile: String) async throws -> [DeliveryTarget] {
-        DeliveryTarget.list(try await PagesREST.json(client, "GET", "/api/cron/delivery-targets", query: profileQuery(profile)))
+        DeliveryTarget.list(try await PagesREST.json(client, "GET", AppPagesPath.cronDeliveryTargets, query: profileQuery(profile)))
     }
 
     /// `GET /api/model/options?explicit_only=1&profile=`.
     func modelProviders(profile: String) async throws -> [JobModelProvider] {
-        JobModelProvider.list(try await PagesREST.json(client, "GET", "/api/model/options",
+        JobModelProvider.list(try await PagesREST.json(client, "GET", AppPagesPath.modelOptions,
                                                        query: [URLQueryItem(name: "explicit_only", value: "1")] + profileQuery(profile)))
     }
 
@@ -196,7 +196,7 @@ extension JobsStore {
             if Task.isCancelled, blueprintsReadAt[profile] == started { blueprintsReadAt[profile] = nil }
         }
         do {
-            let list = Blueprint.list(try await PagesREST.json(client, "GET", "/api/cron/blueprints", query: profileQuery(profile)))
+            let list = Blueprint.list(try await PagesREST.json(client, "GET", AppPagesPath.cronBlueprints, query: profileQuery(profile)))
             // A forced reload can overtake the automatic read for this profile.
             guard ownsAccount, !Task.isCancelled, blueprintsReadAt[profile] == started else { return false }
             if let url = blueprintsURL(profile) { PagesCache.write(PagesCached(at: Date().timeIntervalSince1970 * 1000, value: list), to: url) }

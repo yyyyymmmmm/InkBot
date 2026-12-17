@@ -124,7 +124,7 @@ nonisolated enum GrokServerEvent: Sendable, Equatable {
 }
 
 nonisolated enum GrokLiveWire {
-    static let route = "/api/plugins/inkbot-bridge/voice/grok-live"
+    static let route = VoiceScreenNetWire.grokLive
     static let statusPath = route + "/status"
     static let sessionPath = route + "/session"
     /// The session POST asks the add-on, which asks xAI for a client secret.

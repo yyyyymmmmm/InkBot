@@ -257,7 +257,7 @@ extension SessionStore {
                      URLQueryItem(name: "limit", value: String(SessionLatestRules.tail)),
                      URLQueryItem(name: "order", value: "latest"),
                      URLQueryItem(name: "inline_images", value: "false")]
-        let path = "/api/sessions/\(HistoryRequest.encodePathSegment(row.id))/messages"
+        let path = ChatCorePath.sessionMessages(row.id)
         let data = try await client.get(path, query)
         guard let messages = try JSONValue.parseFast(data)["messages"]?.array else { throw SidebarPayload.DecodeError.notASidebar }
         guard let found = SessionLatestRules.latestMessage(messages) else { return nil }

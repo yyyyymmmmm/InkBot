@@ -301,8 +301,8 @@ struct PreviewVaultMenuState {
     }
 
     func load(origin: String, profile: String?) async -> PreviewVaultMenuState {
-        async let listCall: JSONValue? = try? client.call("vault.list", scoped([:], profile: profile), timeout: .seconds(30))
-        async let sourcesCall: JSONValue? = try? client.call("vault.sources", scoped([:], profile: profile), timeout: .seconds(15))
+        async let listCall: JSONValue? = try? client.vaultList(scoped([:], profile: profile), timeout: .seconds(30))
+        async let sourcesCall: JSONValue? = try? client.vaultSources(scoped([:], profile: profile), timeout: .seconds(15))
         async let opStatus = OnePasswordAllowModel.status()
 
         let (listValue, sourcesValue, onePassword) = await (listCall, sourcesCall, opStatus)
@@ -342,7 +342,7 @@ struct PreviewVaultMenuState {
         defer { bindings.forget(target: target) }
         do {
             let params = scoped(["handle": .string(login.id), "target": .string(target)], profile: profile)
-            let answer = try await client.call("vault.preview.fill", params, timeout: .seconds(35))
+            let answer = try await client.vaultPreviewFill(params, timeout: .seconds(35))
             return PreviewVaultFillResult(answer)
         } catch {
             return PreviewVaultFillResult(success: false, error: (error as? LocalizedError)?.errorDescription ?? String(localized: "Couldn’t fill this login."))
@@ -352,7 +352,7 @@ struct PreviewVaultMenuState {
     func unlock(source: VaultSource, password: String, profile: String?) async -> (ok: Bool, error: String?) {
         do {
             let params = scoped(["source": .string(source.id), "password": .string(password)], profile: profile)
-            let answer = try await client.call("vault.unlock", params, timeout: .seconds(20))
+            let answer = try await client.vaultUnlock(params, timeout: .seconds(20))
             if answer["ok"]?.bool == false || answer["success"]?.bool == false {
                 return (false, answer["error"]?.string ?? String(localized: "Couldn’t unlock \(source.name)."))
             }

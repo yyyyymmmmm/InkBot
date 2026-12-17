@@ -12,7 +12,7 @@ nonisolated enum CompressMutation {
         var scope: [String: JSONValue] = ["session_id": .string(sessionId), "omit_messages": true]
         if let profile { scope["profile"] = .string(profile) }
         // As with branch, resume first: a continuation id resolves to the logical owner and cold history gets a policy.
-        let resumed = try await client.call("session.resume", .object(scope), timeout: .seconds(20))
+        let resumed = try await client.resumeSession(.object(scope), timeout: .seconds(20))
         let owner = resumed["session_id"]?.nonEmptyString ?? sessionId
         let key = [client.account.id, profile ?? "", owner, argument].joined(separator: "\u{1F}")
         let identity: SessionWrite.Identity
@@ -40,7 +40,7 @@ nonisolated enum CompressMutation {
         if let generation = identity.generation { params["expected_generation"] = .number(Double(generation)) }
         if let profile { params["profile"] = .string(profile) }
         do {
-            let answer = try await client.call("session.mutate", .object(params), timeout: SlashResults.compressTimeout)
+            let answer = try await client.mutateSession(.object(params), timeout: SlashResults.compressTimeout)
             pending.mutate { $0[key] = nil }
             return answer
         } catch let error as RPCError where error.isTimeout || error.isConnectionLost {

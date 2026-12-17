@@ -97,7 +97,7 @@ nonisolated enum LinkPreviewAPI {
         ]
         if let profile, !profile.isEmpty { q.append(URLQueryItem(name: "profile", value: profile)) }
         do {
-            let data = try await client.rest("GET", "/api/git/github-pr", query: q, body: nil)
+            let data = try await client.chatGitHubPR(query: q)
             return GitHubPRPreview.read(try ChatJSON.parse(data), fallbackOwner: owner, fallbackRepo: repo, fallbackNumber: number)
         } catch let http as HTTPError where http.status == 404 {
             return nil
@@ -112,7 +112,7 @@ nonisolated enum LinkPreviewAPI {
         ]
         if let profile, !profile.isEmpty { q.append(URLQueryItem(name: "profile", value: profile)) }
         do {
-            let data = try await client.rest("GET", "/api/linear/issue", query: q, body: nil)
+            let data = try await client.chatLinearIssue(query: q)
             return LinearIssuePreview.read(try ChatJSON.parse(data), fallbackWorkspace: workspace, fallbackIdentifier: identifier)
         } catch let http as HTTPError where http.status == 404 {
             return nil
@@ -146,7 +146,7 @@ nonisolated enum SessionPruneAPI {
         if let empty { params["empty"] = .bool(empty) }
         if let neverActiveDays { params["never_active_days"] = .number(neverActiveDays) }
         if let filters { params["filters"] = filters }
-        let answer = try await client.call("session.prune", .object(params), timeout: .seconds(60))
+        let answer = try await client.chatPruneSessions(.object(params), timeout: .seconds(60))
         return SessionPruneResult.read(answer)
     }
 }

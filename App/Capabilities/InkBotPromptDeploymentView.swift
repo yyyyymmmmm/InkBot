@@ -91,7 +91,7 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
     private let onResult: (String, Bool) -> Void
     private let account: String?
     private let clientID: ObjectIdentifier?
-    private let path = "/api/plugins/inkbot-bridge/deployment/prompt"
+    private let path = AppPagesPath.deploymentPrompt
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @State private var snapshot: InkBotPromptSnapshot?
@@ -319,7 +319,7 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
         guard references[key] == nil, let store = active else { return }
         struct Reference: Decodable { let content: String }
         do {
-            let data = try await PagesREST.send(store.client, "GET", "/api/plugins/inkbot-bridge/deployment",
+            let data = try await PagesREST.send(store.client, "GET", AppPagesPath.deployment,
                 query: query + [.init(name: "preview", value: key)], timeout: 30)
             guard !Task.isCancelled, active === store else { return }
             references[key] = try JSONDecoder().decode(Reference.self, from: data).content

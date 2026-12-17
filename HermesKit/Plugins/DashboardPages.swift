@@ -127,7 +127,7 @@ nonisolated enum PluginPageBridge {
         let path = parts.percentEncodedPath
         let decoded = parts.path
         if decoded.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }) { return nil }
-        let own = "/api/plugins/\(plugin)"
+        let own = AppPagesPath.plugin(plugin)
         guard decoded == own || decoded.hasPrefix(own + "/") else { return nil }
         var encodedItems = (parts.percentEncodedQueryItems ?? []).filter { item in
             let decodedName = item.name.removingPercentEncoding ?? item.name
@@ -167,13 +167,13 @@ nonisolated enum DashboardPagesAPI {
     }
 
     static func list(_ client: any GatewayClient, profile: String) async throws -> [PluginDashboardPage] {
-        PluginDashboardPage.read(try await client.rest("GET", "/api/dashboard/plugins", query: profileQuery(profile), body: nil))
+        PluginDashboardPage.read(try await client.rest("GET", AppPagesPath.dashboardPlugins, query: profileQuery(profile), body: nil))
     }
 
     /// Re-reads the plugin folders (a plugin installed since the server started is missing until then). Older servers
     /// have no rescan; that's not an error worth showing.
     static func rescan(_ client: any GatewayClient, profile: String) async {
-        _ = try? await client.rest("GET", "/api/dashboard/plugins/rescan", query: profileQuery(profile), body: nil)
+        _ = try? await client.rest("GET", AppPagesPath.dashboardPluginsRescan, query: profileQuery(profile), body: nil)
     }
 
     /// A list read after a rescan when an enabled plugin of the bot's isn't on it (installed after the server read its

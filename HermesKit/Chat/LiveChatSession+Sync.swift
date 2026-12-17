@@ -1248,7 +1248,7 @@ extension LiveChatSession {
             if let profileParam { params["profile"] = .string(profileParam) }
             if resumeFlight == nil { activating = true; resumeHeld = [] }
             do {
-                snapshot = try await client.call("session.activate", .object(params), timeout: .seconds(30))
+                snapshot = try await client.chatActivateSession(.object(params), timeout: .seconds(30))
                 guard current() else { releaseActivateHeld(); return }
                 noteCatchUp("activate running \(snapshot?["running"]?.bool == true) inflight \(snapshot?["inflight"]?["assistant"]?.string?.count ?? -1)")
                 AppLog.trace("chat", "reconnect activate \(logIds): running=\(snapshot?["running"]?.bool == true), \(snapshot?["session_id"]?.nonEmptyString.map { $0 != rid ? "new runtime \(AppLog.tag($0))" : "same runtime" } ?? "same runtime")")
@@ -1322,7 +1322,7 @@ extension LiveChatSession {
             var params: [String: JSONValue] = ["session_id": .string(rid), "last_seen": .number(Double(cursor))]
             if let profileParam { params["profile"] = .string(profileParam) }
             do {
-                let result = try await client.call("session.events.since", .object(params), timeout: .seconds(10))
+                let result = try await client.probeSessionEvents(.object(params), timeout: .seconds(10))
                 guard current() else { return }
                 if let epoch = result["epoch"]?.string, let held = heldEpoch, epoch != held {
                     AppLog.trace("chat", "reconnect events.since \(logIds): epoch changed, cursor dropped, REST read")
@@ -1437,7 +1437,7 @@ extension LiveChatSession {
     func adoptLatestSeq(_ rid: String) async {
         var params: [String: JSONValue] = ["session_id": .string(rid), "last_seen": .number(Double(Int32.max))]
         if let profileParam { params["profile"] = .string(profileParam) }
-        guard let result = try? await client.call("session.events.since", .object(params), timeout: .seconds(5)),
+        guard let result = try? await client.probeSessionEvents(.object(params), timeout: .seconds(5)),
               let latest = result["latest_seq"]?.int, lastSeq == nil, runtimeSessionId == rid else {
             AppLog.trace("chat", "adopt cursor \(logIds): no latest seq taken (read failed or state moved)")
             return
@@ -1506,7 +1506,7 @@ extension LiveChatSession {
             }
             guard let rid = runtimeSessionId else { turn.lastEventAt = Date(); continue }
             AppLog.trace("turn", "watchdog \(logIds): \(Int(limitSeconds)) s silent, asking active_list")
-            guard let result = try? await client.call("session.active_list", .object([:]), timeout: activeListTimeout) else {
+            guard let result = try? await client.chatActiveSessions(.object([:]), timeout: activeListTimeout) else {
                 AppLog.trace("turn", "watchdog \(logIds): active_list didn't answer, keep waiting")
                 turn.lastEventAt = Date()        // no answer: keep waiting
                 continue

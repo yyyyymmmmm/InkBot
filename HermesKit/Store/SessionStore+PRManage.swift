@@ -42,8 +42,8 @@ nonisolated enum SessionPRReposState: Equatable, Sendable {
 }
 
 extension SessionStore {
-    nonisolated static let prReposPath = "/api/plugins/inkbot-bridge/sessions/pr-repos"
-    nonisolated static let prMarkPath = "/api/plugins/inkbot-bridge/sessions/pr-mark"
+    nonisolated static let prReposPath = ChatCorePath.prRepos
+    nonisolated static let prMarkPath = ChatCorePath.prMark
 
     /// The gateway takes links and marks (its list of repositories was read).
     var prManage: Bool { prRepos != nil }

@@ -271,12 +271,11 @@ nonisolated enum ScreenshotRules {
             sessions: {
                 let query = [("limit", "3"), ("offset", "0"), ("min_messages", "1"), ("archived", "exclude"),
                              ("order", "recent"), ("profile", profile)].map { URLQueryItem(name: $0.0, value: $0.1) }
-                return try ScreenshotRules.sessions(try await client.rest("GET", "/api/profiles/sessions", query: query, body: nil))
+                return try ScreenshotRules.sessions(try await client.screenProfileSessions(query: query))
             },
             messages: { id, limit in
                 let query = [("limit", String(limit)), ("order", "latest"), ("profile", profile)].map { URLQueryItem(name: $0.0, value: $0.1) }
-                let path = "/api/sessions/\(HistoryRequest.encodePathSegment(id))/messages"
-                return try ScreenshotRules.rows(try await client.rest("GET", path, query: query, body: nil))
+                return try ScreenshotRules.rows(try await client.screenSessionMessages(id, query: query))
             })
         poller.shot = { [weak self] in self?.offer($0) }
         poller.empty = { [weak self] next in

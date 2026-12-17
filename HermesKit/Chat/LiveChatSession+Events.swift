@@ -984,7 +984,7 @@ extension LiveChatSession {
         let request = HistoryRequest(storedSessionId: stored, profile: profileParam, limit: 24)
         idleProbe = Task { [weak self] in
             defer { if self?.handoffGeneration == generation { self?.idleProbe = nil } }
-            let result = try? await client.call("session.active_list", .object([:]), timeout: timeout)
+            let result = try? await client.chatActiveSessions(.object([:]), timeout: timeout)
             guard !Task.isCancelled, let entry = result?["sessions"]?.array?.first(where: {
                 ($0["id"]?.string ?? $0["session_id"]?.string) == rid
             }), entry["running"]?.bool != true else { return }

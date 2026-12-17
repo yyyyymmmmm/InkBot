@@ -69,7 +69,7 @@ nonisolated enum AttachmentSender {
     /// `image.attach` (60 s: the handler opens the image inline). Success = `attached == true`.
     static func attachImage(client: any GatewayClient, session: String, path: String, name: String, profile: String?) async -> Result<Attached, AttachFailure> {
         do {
-            let result = try await client.call("image.attach", imageAttachParams(session: session, path: path, profile: profile),
+            let result = try await client.chatAttachImage(imageAttachParams(session: session, path: path, profile: profile),
                                                timeout: .seconds(60))
             guard result["attached"]?.bool == true else {
                 return .failure(.refused(result["message"]?.nonEmptyString ?? String(localized: "Your gateway didn’t accept “\(name)”.")))
@@ -119,7 +119,7 @@ nonisolated enum AttachmentSender {
                                       "filename": .string(name)]
         if let profile { p["profile"] = .string(profile) }
         do {
-            let result = try await client.call("image.attach_bytes", .object(p), timeout: .seconds(60))
+            let result = try await client.chatAttachImageBytes(.object(p), timeout: .seconds(60))
             guard result["attached"]?.bool == true, let path = result["path"]?.nonEmptyString else {
                 return .failure(.refused(result["message"]?.nonEmptyString ?? String(localized: "Your gateway didn’t accept “\(name)”.")))
             }
@@ -142,7 +142,7 @@ nonisolated enum AttachmentSender {
     /// `file.attach` (60 s: the handler copies the file inline). Success = `attached != false` and a non-empty `ref_text`.
     static func attachFile(client: any GatewayClient, session: String, path: String, name: String, profile: String?) async -> Result<Attached, AttachFailure> {
         do {
-            let result = try await client.call("file.attach", fileAttachParams(session: session, path: path, name: name, profile: profile),
+            let result = try await client.chatAttachFile(fileAttachParams(session: session, path: path, name: name, profile: profile),
                                                timeout: .seconds(60))
             guard result["attached"]?.bool != false, let ref = result["ref_text"]?.nonEmptyString else {
                 return .failure(.refused(result["message"]?.nonEmptyString ?? String(localized: "Your gateway didn’t accept “\(name)”.")))
@@ -163,7 +163,7 @@ nonisolated enum AttachmentSender {
 
     /// `image.detach`, errors ignored (spec §3.8).
     static func detachImage(client: any GatewayClient, session: String, path: String, profile: String?) async {
-        _ = try? await client.call("image.detach", imageDetachParams(session: session, path: path, profile: profile), timeout: .seconds(15))
+        _ = try? await client.chatDetachImage(imageDetachParams(session: session, path: path, profile: profile), timeout: .seconds(15))
     }
 
     /// The path a file's `ref_text` names (`@file:<path>`, quotes stripped): what the stored row will say.

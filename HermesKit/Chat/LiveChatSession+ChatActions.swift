@@ -84,12 +84,12 @@ extension LiveChatSession: ChatSessionMoreActions {
             if let profileParam { params["profile"] = .string(profileParam) }
             if turn.busy {
                 do {
-                    _ = try await client.call("session.interrupt", .object(params), timeout: .seconds(15))
+                    _ = try await client.chatInterruptSession(.object(params), timeout: .seconds(15))
                 } catch let error as RPCError where error.code == 4001 || error.code == 4007 {
                     // The runtime is already gone: nothing left to stop.
                 }
             }
-            _ = try? await client.call("session.close", .object(params), timeout: .seconds(15))
+            _ = try? await client.chatCloseSession(.object(params), timeout: .seconds(15))
         }
         do { try await SessionWrite.delete(client, id: stored, profile: profileParam) } catch {
             AppLog.note("chat", "delete chat \(AppLog.tag(stored)) failed: \(LiveChatSession.logError(error))")
@@ -141,7 +141,7 @@ extension LiveChatSession: ChatSessionMoreActions {
             }
             let result: JSONValue
             do {
-                result = try await sessionCall("session.branch", timeout: .seconds(60), runtime: .resumeFirst) { _ in
+                result = try await sessionCall(ChatCoreMethod.sessionBranch, timeout: .seconds(60), runtime: .resumeFirst) { _ in
                     ["count": .number(Double(count))]
                 }
             } catch let error as RPCError where BranchMutation.isMissingMethod(error) && BranchMutation.isAuthority(client) {
@@ -169,7 +169,7 @@ extension LiveChatSession: ChatSessionMoreActions {
             if let profileParam { params["profile"] = .string(profileParam) }
             let result: JSONValue
             do {
-                result = try await client.call("session.branch_stored", .object(params), timeout: .seconds(60))
+                result = try await client.chatBranchStoredSession(.object(params), timeout: .seconds(60))
             } catch let error as RPCError where BranchMutation.isMissingMethod(error) {
                 if BranchMutation.isAuthority(client) {
                     let made = try await BranchMutation.send(client, sessionId: runtimeSessionId ?? stored,
@@ -184,7 +184,7 @@ extension LiveChatSession: ChatSessionMoreActions {
                 }
                 guard !plain.isEmpty else { throw MenusError(String(localized: "Nothing to branch — send a message first.")) }
                 params["messages"] = .array(plain)
-                result = try await client.call("session.create", .object(params), timeout: .seconds(60))
+                result = try await client.chatCreateSession(.object(params), timeout: .seconds(60))
             }
             return try finishBranch(result, fromMessage: nil)
         }

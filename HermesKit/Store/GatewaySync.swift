@@ -400,7 +400,7 @@ extension GatewaySynced {
     private func publish() async throws -> Bool {
         let names = documents.keys.filter { state($0).pending }.sorted()
         guard !names.isEmpty else { return true }
-        let read = try await client.call("profiles.list", ["include_sessions": false], timeout: readTimeout)
+        let read = try await client.botsProfilesList(includeSessions: false, timeout: readTimeout)
         guard !closed, let row = (read["profiles"]?.array ?? []).first(where: { $0["name"]?.string == "default" })
                 ?? (read["profiles"]?.array ?? []).first(where: { $0["is_default"]?.bool == true }) else { return false }
         let profileName = row["name"]?.string ?? "default"
@@ -449,7 +449,7 @@ extension GatewaySynced {
         guard !meta.isEmpty else { return true }
         var params: [String: JSONValue] = ["name": .string(profileName), "ui_meta": .object(meta)]
         if supportsSwap { params["ui_meta_expected_revisions"] = .object(expected) }
-        let answer = try await client.call("profiles.configure", .object(params), timeout: readTimeout)
+        let answer = try await client.botsProfilesConfigure(params, timeout: readTimeout)
         writes += 1
         guard !closed else { return true }
         // Hermes says whether it took `ui_meta`; an answer that doesn't say never keeps it.

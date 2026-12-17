@@ -31,7 +31,7 @@ nonisolated enum LiveWordsSource: String, CaseIterable, Sendable {
 }
 
 nonisolated enum GatewayWordsWire {
-    static let path = "/api/audio/transcribe-stream"
+    static let path = VoiceScreenNetWire.transcribeStream
     /// The longest the socket may take to open; past it the take has no live words.
     static let openLimit: Double = 5
     /// The longest Stop waits for Hermes to settle the text; past it the recording is transcribed the old way.

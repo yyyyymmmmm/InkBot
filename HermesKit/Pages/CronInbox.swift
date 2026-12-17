@@ -76,7 +76,7 @@ nonisolated enum CronInboxAPI {
         let effectiveProfile = (trimmed.isEmpty || trimmed == "all") ? nil : trimmed
         if let effectiveProfile { params["profile"] = .string(effectiveProfile) }
         do {
-            let result = try await client.call("inbox.list", .object(params), timeout: .seconds(10))
+            let result = try await client.inboxList(.object(params), timeout: .seconds(10))
             let owner = effectiveProfile ?? "default"
             let items = (result["items"]?.array ?? []).compactMap { CronInboxItem(json: $0, profile: owner) }
             let reportedUnread = result["unread_count"]?.int
@@ -94,7 +94,7 @@ nonisolated enum CronInboxAPI {
         ]
         let trimmed = profile?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !trimmed.isEmpty && trimmed != "all" { params["profile"] = .string(trimmed) }
-        let result = try await client.call("inbox.read", .object(params), timeout: .seconds(10))
+        let result = try await client.inboxRead(.object(params), timeout: .seconds(10))
         return CronInboxReadResult(
             sessionId: result["session_id"]?.string ?? sessionId,
             unread: result["unread"]?.bool ?? !read

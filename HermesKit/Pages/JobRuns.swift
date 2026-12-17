@@ -10,7 +10,7 @@ nonisolated struct CronRestorePauseError: Error, LocalizedError, Sendable {
 }
 
 nonisolated enum CronRunOnce {
-    static func jobPath(_ id: String) -> String { "/api/cron/jobs/" + PagesREST.segment(id) }
+    static func jobPath(_ id: String) -> String { AppPagesPath.cronJob(id) }
 
     /// Runs a job once on its owner profile. Throws the read error when the state can't be read first (nothing runs),
     /// `CronRestorePauseError` when a paused job could not be paused again, else the trigger's own error.

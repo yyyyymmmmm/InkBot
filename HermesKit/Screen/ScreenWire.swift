@@ -97,7 +97,7 @@ nonisolated enum ScreenKind: String, Equatable, Sendable {
 }
 
 nonisolated enum ScreenWire {
-    static let displayPath = "/api/display/ws"
+    static let displayPath = VoiceScreenNetWire.displaySocket
     static let maxMessage = 4 * 1024 * 1024
     static let statusTimeout: Duration = .seconds(20)
     static let startTimeout: Duration = .seconds(30)

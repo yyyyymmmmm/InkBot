@@ -31,7 +31,7 @@ nonisolated enum ExternalTurn {
         case failed
     }
 
-    static let ledgerPath = "/api/plugins/inkbot-bridge/sessions/working"
+    static let ledgerPath = ChatCorePath.sessionsWorking
     /// A tool step with nothing after it counts as running this long after the newest stored row (a terminal command or
     /// a slow search writes nothing until it returns: 61 s for one search_files on 2026-10-27).
     static let toolWindow: TimeInterval = 600

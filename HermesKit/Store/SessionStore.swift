@@ -301,9 +301,9 @@ final class ChangeThrottle {
 
 @MainActor @Observable
 final class SessionStore {
-    static let sidebarPath = "/api/profiles/sessions/sidebar"
+    static let sidebarPath = ChatCorePath.profileSessionsSidebar
     /// The per-slice route older gateways have instead of the batched sidebar (spec 02 §9.1).
-    static let legacyPath = "/api/profiles/sessions"
+    static let legacyPath = ChatCorePath.profileSessions
     static let recentsExclude = "acp,cron,kanban,oneshot,subagent,telegram,discord,slack,mattermost,matrix,signal,whatsapp,bluebubbles,photon,homeassistant,email,sms,webhook,api_server,weixin,wecom,qqbot,yuanbao,dingtalk,feishu"
     static let messagingExclude = "cron,acp,cli,codex,desktop,gateway,kanban,local,tui"
     /// The sources the recents leave out: an archived chat from one of them is an outside chat.
@@ -2262,7 +2262,7 @@ final class SessionStore {
         let client = self.client
         let read: Result<[JSONValue], any Error> = await Task.detached(priority: .utility) {
             await Result.of {
-                let data = try await client.rest("POST", "/api/plugins/inkbot-bridge/sessions/pr-status", query: [], body: body.encoded())
+                let data = try await client.chatPostPRStatus(body: body.encoded())
                 guard let results = try JSONValue.parseFast(data)["sessions"]?.array else { throw PRPayloadError.invalid }
                 return results
             }

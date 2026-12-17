@@ -191,7 +191,7 @@ final class AddConnectorState {
                 return
             }
             draft.token = ""
-            let reloaded = (try? await store.client.call("reload.mcp", ["confirm": true], timeout: .seconds(30))) != nil
+            let reloaded = (try? await store.client.reloadMcp()) != nil
             await model.reloadServers()
             if !reloaded { model.serversNotice = "Saved. Its tools load in new chats." }
             AppLog.trace("connect", "connector add \(kind.rawValue) ok in \(AppLog.ms(since: start)) ms, reloaded \(reloaded)")

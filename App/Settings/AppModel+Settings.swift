@@ -113,7 +113,7 @@ import UIKit
         versionReadAt = Date()
         let account = model?.account?.id
         Task { [weak self] in
-            guard let data = try? await client.get("/api/status"), let value = try? JSONValue.parse(data),
+            guard let data = try? await client.get(AppPagesPath.status), let value = try? JSONValue.parse(data),
                   let raw = RosterText.trimmed(value["version"]), let self, self.model?.account?.id == account else { return }
             let shown = Self.cleanVersion(raw)
             if shown != self.version { self.version = shown; self.notify() }

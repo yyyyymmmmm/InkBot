@@ -19,6 +19,9 @@
 | `HermesKit/Gateway/ChatScreenAPI.swift` | 工作区文件（`workspace.*`）、MCP 目录、聊天提交/中断与活跃会话、屏幕状态/租约（`display.*`） | 原始字符串 |
 | `HermesKit/Gateway/MessagingShareAPI.swift` | `messaging.*`、配对、`webhooks.*`、命令中心、维护动作与分享通道的接口形状（ShareKit 不能依赖 HermesKit，`ShareSender.swift` 内保留同值的模块内常量为唯一例外） | 原始字符串 |
 | `HermesKit/Gateway/SettingsAuthAPI.swift` | 设置域（配置/模型/委托/OAuth/凭据池/自定义供应商，`settings*`）与登录域（`/api/auth/*`、`/api/status`、`/auth/*`、`vault.update`） | 原始字符串 |
+| `HermesKit/Gateway/ChatCoreAPI.swift` | Chat/Activity/Store/Attachments：会话控制、prompt 与队列、附件/文件、profile 资产、GitHub/Linear、UI 偏好等 | 原始字符串 |
+| `HermesKit/Gateway/AppPagesAPI.swift` | App 页面与 Pages/Plugins/Proactivity：vault/billing、进程、外来会话、inbox、压缩/重置、cron、更新与插件路由 | 原始字符串 |
+| `HermesKit/Gateway/VoiceScreenNetAPI.swift` | Voice/Screen/Net/Cloud/Composio：语音与 memo、屏幕插件/截图、会话创建/跳转、网关地址与登录探测、Composio 与 Cloud 路由 | 原始字符串 |
 
 **接口字符串只在 `HermesKit/Gateway/` 出现。** 由 `scripts/gateway-lint.py` 强制执行（接入 `lint-check.py`）。
 
@@ -54,12 +57,11 @@
   `GroupsAPI.swift`、`BotsAPI.swift`、`ActivityAPI.swift`、`ChatScreenAPI.swift`、`MessagingShareAPI.swift`、
   `SettingsAuthAPI.swift`。ShareKit 是独立模块（不链接 HermesKit），`ShareSender.swift` 内保留一份同值的模块内常量
   作为唯一例外。
-- 未迁移：其余域仍以原始调用留在各功能文件，基线为 **102 个文件、242 处**（`scripts/gateway-lint-baseline.json`；
-  规则统计 `.call("domain.method")` 字面量与所有 `"/api/…"` 字面量，只减不增）。
-  下一批最多：`App/Debug/AllGatewaysDemo.swift`（20）、`HermesKit/Composio/ComposioClient.swift`（12）、
-  `HermesKit/Pages/More/HermesUpdateFlow.swift`（8）、`App/Pages/More/Kit/MorePages.swift`（7）、
-  `App/Pages/More/Workspace/MoreWorkspacePages.swift`（6）、`HermesKit/Gateways/GatewayCloudAPI.swift`（6）、
-  `HermesKit/Voice/VoiceGateway.swift`（6）。
+- 已迁移（第 4 批，收尾）：Chat/Activity/Store/Attachments（`ChatCoreAPI.swift`）、App 页面与 Pages/Plugins/Proactivity
+  （`AppPagesAPI.swift`）、Voice/Screen/Net/Cloud/Composio（`VoiceScreenNetAPI.swift`）。
+- 迁移完成：`scripts/gateway-lint-baseline.json` 现为 **0 个文件、0 处**；`HermesKit/Gateway/` 之外不再有任何
+  `.call("domain.method")` 或 `"/api/…"` 字面量（OpenClaw 自有协议除外，ShareKit 的模块内同值常量是唯一例外）。
+- 未迁移的例外：`App/OpenClaw`、`HermesKit/OpenClaw` 属于另一套网关协议，不在本层范围。
 ## 新增或修改一个接口
 
 1. 在 `HermesMethods.swift` 加方法名/路径常量（字段名放 `HermesField`）。
@@ -81,6 +83,7 @@
   中的 `explicitProjectMembershipWinsOverFolderAndDetachGoesHome` 与 `authorityMovesByProjectMembershipAndDetachesToHome`。
 - 尚未在真实 Hermes 网关上点过移入/移出，也未在 1.0.0–1.0.5 或 0.x 实机上验证；自动发现项目（`isAuto`）的移动仍走
   旧 RPC，在 1.0.6 上会被拒绝，属已知缺口。
-- 单测结果（模拟器 InkCleanQA，iOS 27.3，系统语言中文）：`InkBotTests/SessionActionsTests` **36/36 通过**（含新增
-  `explicitProjectMembershipWinsOverFolderAndDetachGoesHome` 与 `authorityMovesByProjectMembershipAndDetachesToHome`）。
+- 单测结果（模拟器 InkCleanQA，iOS 27.3，系统语言中文）：三批迁移完成后 `InkBotTests/SessionActionsTests` **36/36 通过**
+  （含新增 `explicitProjectMembershipWinsOverFolderAndDetachGoesHome` 与
+  `authorityMovesByProjectMembershipAndDetachesToHome`）。
   同时把 3 条依赖英文系统语言的既有断言改为与代码一致的 `String(localized:)` 比较，未放宽语义。

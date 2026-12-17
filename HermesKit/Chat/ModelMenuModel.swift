@@ -344,7 +344,7 @@ final class ModelMenuContext {
         while true {
             attempt += 1
             do {
-                let result = try await chat.sessionCall("model.options", timeout: Self.optionsTimeout, runtime: .optional) { _ in
+                let result = try await chat.sessionCall(ChatCoreMethod.modelOptions, timeout: Self.optionsTimeout, runtime: .optional) { _ in
                     var p: [String: JSONValue] = ["explicit_only": true]
                     if refresh { p["refresh"] = true }
                     return p
@@ -398,7 +398,7 @@ final class ModelMenuContext {
         if let profile = chat.profileParam { params["profile"] = .string(profile) }
         let cache = self.cache
         let task = Task<String?, Never> {
-            guard let answer = try? await client.call("config.get", .object(params), timeout: Self.profileDefaultTimeout),
+            guard let answer = try? await client.chatConfigGet(.object(params), timeout: Self.profileDefaultTimeout),
                   let value = ModelNames.normalizeConfigEffort(answer["value"]) else { return cache.profileEffort(key) }
             cache.storeProfileEffort(value, for: key)
             return value

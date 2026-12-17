@@ -410,7 +410,7 @@ nonisolated final class MemoPlaybackCache: Sendable {
                 defer { _ = self.flights.withLock { $0.removeValue(forKey: path) } }
                 var query = [URLQueryItem(name: "path", value: path)]
                 if let profile, !profile.isEmpty { query.append(URLQueryItem(name: "profile", value: profile)) }
-                let data = try await client.rest("GET", "/api/fs/download", query: query, body: nil)
+                let data = try await client.voiceFsDownload(query: query)
                 guard !data.isEmpty else { throw HTTPError(status: 204, body: "empty") }
                 MemoPaths.ensure(self.folder)
                 let target = self.cacheURL(for: path)

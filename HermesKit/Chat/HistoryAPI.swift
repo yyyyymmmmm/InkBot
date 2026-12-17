@@ -82,14 +82,14 @@ nonisolated struct HistoryRequest: Sendable, Hashable {
         q.append(URLQueryItem(name: "order", value: beforeCursor == nil ? order : "latest"))
         q.append(URLQueryItem(name: "include_compacted", value: "true"))
         if let inlineImages { q.append(URLQueryItem(name: "inline_images", value: inlineImages ? "true" : "false")) }
-        return ("/api/sessions/\(HistoryRequest.encodePathSegment(storedSessionId))/messages", q)
+        return (ChatCorePath.sessionMessages(storedSessionId), q)
     }
 
     /// The performance plugin rewrite (§2.3), without cursors (M1 pages by offset).
     func plugin(_ features: PerformanceFeatures) -> (path: String, query: [URLQueryItem]) {
         var (path, query) = core()
         if features.historyPath {
-            path = "/api/plugins/\(features.routeName)/sessions/\(HistoryRequest.encodePathSegment(storedSessionId))/messages"
+            path = ChatCorePath.pluginSessionMessages(routeName: features.routeName, session: storedSessionId)
         }
         if features.historyDisplay {
             query.append(URLQueryItem(name: "projection", value: "display.v1"))
@@ -297,7 +297,7 @@ nonisolated enum HistoryAPI {
         var q: [URLQueryItem] = []
         if let profile, !profile.isEmpty { q.append(URLQueryItem(name: "profile", value: profile)) }
         if !inlineImages { q.append(URLQueryItem(name: "inline_images", value: "false")) }
-        let path = "/api/sessions/\(HistoryRequest.encodePathSegment(storedSessionId))/messages/\(messageId)"
+        let path = ChatCorePath.sessionMessage(storedSessionId, messageId)
         do {
             let data = try await client.rest("GET", path, query: q, body: nil)
             let json = try ChatJSON.parse(data)

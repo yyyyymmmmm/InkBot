@@ -63,7 +63,7 @@ extension LiveChatSession {
         lastSteerLookAt = Date()
         var params: [String: JSONValue] = ["session_id": .string(rid), "cols": 96, "omit_messages": true]
         if let profileParam { params["profile"] = .string(profileParam) }
-        guard let snapshot = try? await client.call("session.activate", .object(params), timeout: .seconds(15)) else { return }
+        guard let snapshot = try? await client.chatActivateSession(.object(params), timeout: .seconds(15)) else { return }
         // The same turn, still running here and there: anything else is the stream's or a reconnect's to settle.
         guard observing, turn.busy, turn.turnLive, !activating, runtimeSessionId == rid, turn.turnStartedAt == started,
               snapshot["running"]?.bool == true, (snapshot["session_id"]?.nonEmptyString ?? rid) == rid else { return }

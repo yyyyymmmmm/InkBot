@@ -151,7 +151,7 @@ import Foundation
     /// Read, merge, write with compare-and-swap, read back. false = conflict or a refused write (try again).
     private func publish(changed: Set<String>, deleted: Set<String>) async throws -> Bool {
         guard let store else { return true }
-        let read = try await client.call("profiles.list", ["include_sessions": false], timeout: readTimeout)
+        let read = try await client.botsProfilesList(includeSessions: false, timeout: readTimeout)
         let rows = read["profiles"]?.array ?? []
         guard !closed,
               let row = rows.first(where: { $0["name"]?.string == "default" })
@@ -180,7 +180,7 @@ import Foundation
         if made.kept.rooms == remote.rooms && made.kept.deleted == remote.deleted && remote.version >= 3 { return true }
         var params: [String: JSONValue] = ["name": .string(profileName), "ui_meta": .object([GroupSnapshot.metaKey: made.json])]
         if supportsSwap { params["ui_meta_expected_revisions"] = .object([GroupSnapshot.metaKey: .number(Double(revision))]) }
-        let answer = try await client.call("profiles.configure", .object(params), timeout: readTimeout)
+        let answer = try await client.botsProfilesConfigure(params, timeout: readTimeout)
         publishes += 1
         guard !closed else { return true }
         guard answer["applied"]?["ui_meta"]?.bool == true else { return false }

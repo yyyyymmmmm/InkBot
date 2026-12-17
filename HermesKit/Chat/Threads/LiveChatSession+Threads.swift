@@ -111,10 +111,10 @@ extension LiveChatSession {
             "omit_messages": true,
         ]
         if let profile = profileParam { params["profile"] = .string(profile) }
-        guard let resumed = try? await client.call("session.resume", .object(params), timeout: .seconds(10)) else { return false }
+        guard let resumed = try? await client.resumeSession(.object(params), timeout: .seconds(10)) else { return false }
         if resumed["running"]?.bool == true { return false }
         if let inflight = resumed["inflight"], !inflight.isNull, inflight["status"]?.string != "error" { return false }
-        if let active = try? await client.call("session.active_list", .object([:]), timeout: .seconds(10)) {
+        if let active = try? await client.chatActiveSessions(.object([:]), timeout: .seconds(10)) {
             let ids = Set([sid, runtimeSessionId, storedSessionId, resolvedStoredId].compactMap { $0 })
             let busy = (active["sessions"]?.array ?? []).contains { row in
                 let matches = [row["id"]?.string, row["session_id"]?.string, row["session_key"]?.string]

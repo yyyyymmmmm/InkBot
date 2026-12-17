@@ -332,7 +332,7 @@ extension SessionStore {
     /// [project-new-chat-model] The models a bot can start a chat with (`GET /api/model/options?explicit_only=1&profile=`,
     /// the list the Jobs editor offers): signed-in providers that list models.
     func projectModelProviders(profile: String) async throws -> [JobModelProvider] {
-        JobModelProvider.list(try await PagesREST.json(client, "GET", "/api/model/options",
+        JobModelProvider.list(try await PagesREST.json(client, "GET", ChatCorePath.modelOptions,
                                                        query: [URLQueryItem(name: "explicit_only", value: "1"),
                                                                URLQueryItem(name: "profile", value: profile)]))
     }

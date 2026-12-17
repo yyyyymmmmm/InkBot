@@ -295,7 +295,7 @@ extension LiveChatSession: ChatVoiceMemos {
             var params = base
             params["session_id"] = .string(rid)
             do {
-                return try await client.call("file.attach", .object(params), timeout: .seconds(30))
+                return try await client.chatAttachFile(.object(params), timeout: .seconds(30))
             } catch let error as RPCError where error.code == 4001 && !resumed {
                 resumed = true
                 runtimeSessionId = nil

@@ -527,7 +527,7 @@ nonisolated struct HermesUpdateAPI: Sendable {
     func check(force: Bool, profile: String? = nil) async throws -> HermesUpdateCheck {
         var query: [URLQueryItem] = force ? [URLQueryItem(name: "force", value: "true")] : []
         if let profile, !profile.isEmpty { query.append(URLQueryItem(name: "profile", value: profile)) }
-        let check = HermesUpdateCheck(json: try await endpoint.json("GET", "/api/hermes/update/check",
+        let check = HermesUpdateCheck(json: try await endpoint.json("GET", AppPagesPath.hermesUpdateCheck,
                                                                   query: query, body: nil, timeout: 45))
         AppLog.trace("config", "update flow: check \(check.words), method \(check.installMethod ?? "?"), channel \(check.channel ?? "?"), \(check.commits.count) commits")
         return check
@@ -541,7 +541,7 @@ nonisolated struct HermesUpdateAPI: Sendable {
         do {
             let answer = try await endpoint.json(
                 "POST",
-                "/api/hermes/update/channel",
+                AppPagesPath.hermesUpdateChannel,
                 query: query,
                 body: .object(["channel": .string(channel.rawValue)]),
                 timeout: 45
@@ -558,7 +558,7 @@ nonisolated struct HermesUpdateAPI: Sendable {
     /// Returns `.empty` on older gateways (404).
     func activeWork() async throws -> HermesUpdateActiveWork {
         do {
-            return HermesUpdateActiveWork(json: try await endpoint.json("GET", "/api/hermes/update/active-work", query: [], body: nil, timeout: 15))
+            return HermesUpdateActiveWork(json: try await endpoint.json("GET", AppPagesPath.hermesUpdateActiveWork, query: [], body: nil, timeout: 15))
         } catch let error as HTTPError where error.status == 404 {
             return .empty
         }
@@ -576,7 +576,7 @@ nonisolated struct HermesUpdateAPI: Sendable {
         if escalate { payload["escalate"] = .bool(true) }
         if let actionId, !actionId.isEmpty { payload["action_id"] = .string(actionId) }
         let body: JSONValue? = payload.isEmpty ? nil : .object(payload)
-        let answer = try await endpoint.json("POST", "/api/hermes/update", query: [], body: body, timeout: 30)
+        let answer = try await endpoint.json("POST", AppPagesPath.hermesUpdate, query: [], body: body, timeout: 30)
         if let refusal = HermesUpdateRefusal(json: answer) {
             AppLog.note("config", "update flow: refused (\(refusal.code)): \(refusal.message)")
             throw refusal
@@ -592,7 +592,7 @@ nonisolated struct HermesUpdateAPI: Sendable {
     /// [v1.0.0] Cancels an in-flight update through the pre-commit cancel gate (`POST /api/hermes/update/cancel`).
     func cancel(actionId: String? = nil) async throws -> HermesUpdateCancelResult {
         let body: JSONValue? = actionId.flatMap { $0.isEmpty ? nil : .object(["action_id": .string($0)]) }
-        let answer = try await endpoint.json("POST", "/api/hermes/update/cancel", query: [], body: body, timeout: 25)
+        let answer = try await endpoint.json("POST", AppPagesPath.hermesUpdateCancel, query: [], body: body, timeout: 25)
         return HermesUpdateCancelResult(
             cancelled: answer["cancelled"]?.bool ?? (answer["ok"]?.bool ?? false),
             pendingExit: answer["pending_exit"]?.bool ?? false
@@ -602,20 +602,20 @@ nonisolated struct HermesUpdateAPI: Sendable {
     func status(_ name: String = "hermes-update", lines: Int = 200, actionId: String? = nil) async throws -> GatewayActionStatus {
         var query = [URLQueryItem(name: "lines", value: String(lines))]
         if let actionId, !actionId.isEmpty { query.append(URLQueryItem(name: "action_id", value: actionId)) }
-        let answer = try await endpoint.json("GET", "/api/actions/\(PagesREST.segment(name))/status",
+        let answer = try await endpoint.json("GET", AppPagesPath.actionStatus(name),
                                              query: query, body: nil, timeout: 10)
         return GatewayActionStatus(json: answer, fallbackName: name)
     }
 
     /// `GET /api/hermes/update/receipt` → its summary (nil: none yet, or an older Hermes).
     func receipt() async -> HermesUpdateReceipt? {
-        guard let answer = try? await endpoint.json("GET", "/api/hermes/update/receipt", query: [], body: nil, timeout: 10) else { return nil }
+        guard let answer = try? await endpoint.json("GET", AppPagesPath.hermesUpdateReceipt, query: [], body: nil, timeout: 10) else { return nil }
         return HermesUpdateReceipt(json: answer["summary"]) ?? HermesUpdateReceipt(json: answer["receipt"])
     }
 
     /// `GET /api/status`'s version (nil: no answer).
     func version() async -> String? {
-        guard let answer = try? await endpoint.json("GET", "/api/status", query: [], body: nil, timeout: 10) else { return nil }
+        guard let answer = try? await endpoint.json("GET", AppPagesPath.status, query: [], body: nil, timeout: 10) else { return nil }
         return answer["version"]?.pgString.flatMap { $0.isEmpty ? nil : $0 }
     }
 }

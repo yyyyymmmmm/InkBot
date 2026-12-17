@@ -377,7 +377,7 @@ final class ScreenViewerController: UIViewController {
         if live && session.isMac && targetRead == nil {
             let client = service.client
             targetRead = Task { [weak self] in
-                let stats = try? await PagesREST.json(client, "GET", "/api/system/stats", timeout: 6)
+                let stats = try? await PagesREST.json(client, "GET", AppPagesPath.systemStats, timeout: 6)
                 guard let self, !Task.isCancelled, !gone, !client.isShutDown else { return }
                 targetHost = InkBotComputerTarget.host(stats)
                 render()

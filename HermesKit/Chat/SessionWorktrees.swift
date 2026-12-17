@@ -32,7 +32,7 @@ nonisolated enum SessionWorktreesAPI {
         var params: [String: JSONValue] = ["session_id": .string(sessionId)]
         if let profile, !profile.isEmpty { params["profile"] = .string(profile) }
         do {
-            let answer = try await client.call("session.worktrees", .object(params), timeout: .seconds(15))
+            let answer = try await client.chatWorktrees(.object(params), timeout: .seconds(15))
             return (answer["worktrees"]?.array ?? []).compactMap(SessionWorktree.read)
         } catch let error as RPCError where error.code == -32601 {
             return []
@@ -86,8 +86,7 @@ nonisolated enum ProfileExportAPI {
         var payload: [String: JSONValue] = [:]
         if !extraFiles.isEmpty { payload["extra_files"] = .array(extraFiles.map(JSONValue.string)) }
         let body = try JSONValue.object(payload).encoded()
-        let encoded = HistoryRequest.encodePathSegment(profileName)
-        let data = try await client.rest("POST", "/api/profiles/\(encoded)/export/download", query: [], body: body)
+        let data = try await client.chatExportProfileDownload(profileName: profileName, body: body)
         let safeName = profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "profile" : profileName
         return ProfileExportArchive(filename: "\(safeName)-export.tar.gz", data: data)
     }

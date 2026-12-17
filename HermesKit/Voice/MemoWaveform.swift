@@ -49,7 +49,7 @@ nonisolated enum MemoWaveform {
         var query = [URLQueryItem(name: "path", value: path)]
         if let profile, !profile.isEmpty { query.append(URLQueryItem(name: "profile", value: profile)) }
         do {
-            let data = try await client.rest("GET", "/api/plugins/\(route)/media/waveform", query: query, body: nil)
+            let data = try await client.memoPluginWaveform(route: route, query: query)
             let answer = try JSONValue.parse(data)
             guard answer["schema"]?.string == "media.waveform.v1", let raw = answer["peaks"]?.array, raw.count == 48,
                   let seconds = answer["seconds"]?.double, seconds.isFinite, seconds > 0 else {

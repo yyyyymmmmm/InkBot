@@ -185,7 +185,7 @@ private enum KitChange: Identifiable {
             && store?.readOnlyGateway == false && (services as? AppModel)?.isReadOnlyGateway != true
             && store.map(ObjectIdentifier.init) == storeID && bots.contains { $0.id == profile }
     }
-    private let path = "/api/plugins/inkbot-bridge/deployment"
+    private let path = AppPagesPath.deployment
     private var query: [URLQueryItem] {
         [URLQueryItem(name: "profile", value: profile),
          URLQueryItem(name: "locale", value: InkBotPluginNames.localeParameter)]

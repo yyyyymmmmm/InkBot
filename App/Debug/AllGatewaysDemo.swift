@@ -445,21 +445,21 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
             throw HTTPError(status: 404, body: #"{"detail":"Plugin not found"}"#)
         }
         #endif
-        if UserDefaults.standard.bool(forKey: "InkBotDemoSessions"), path.hasPrefix("/api/cron/blueprints") {
+        if UserDefaults.standard.bool(forKey: "InkBotDemoSessions"), path.hasPrefix(AppPagesPath.cronBlueprints) {
             let catalog = [
                 ("morning-brief", "Morning briefing", "08:00"),
                 ("workday-start", "Workday start reminder", "09:00"),
                 ("evening-winddown", "Evening wind-down", "20:00"),
                 ("weekly-review", "Weekly review", "17:00")
             ]
-            if method == "GET", path == "/api/cron/blueprints" {
+            if method == "GET", path == AppPagesPath.cronBlueprints {
                 if UserDefaults.standard.bool(forKey: "InkBotEmptyWorkReview") { return Data("[]".utf8) }
                 return try JSONValue.array(catalog.map { key, name, clock in
                     ["key": .string(key), "title": .string(name),
                      "fields": [["name": "time", "type": "time", "default": .string(clock)]]]
                 }).encoded()
             }
-            if method == "POST", path == "/api/cron/blueprints/instantiate", let body,
+            if method == "POST", path == AppPagesPath.cronBlueprintsInstantiate, let body,
                let data = try? JSONDecoder().decode(JSONValue.self, from: body),
                let item = catalog.first(where: { $0.0 == data["blueprint"]?.string }),
                let time = data["values"]?["time"]?.string?.split(separator: ":"), time.count == 2 {
@@ -474,7 +474,7 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
             }
         }
         if method == "GET" || method == "PUT", UserDefaults.standard.bool(forKey: "InkBotDemoSessions"),
-           path == "/api/cron/jobs" || path.hasPrefix("/api/cron/jobs/demo-") {
+           path == AppPagesPath.cronJobs || path.hasPrefix(AppPagesPath.cronJobs + "/demo-") {
             let profile = query.first { $0.name == "profile" }?.value ?? "all"
             guard profile == "all" || profile == "default" else { return Data("[]".utf8) }
             let now = Date()
@@ -525,13 +525,13 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
             jobs += state.withLock { $0.createdJobs }
             let edited = state.withLock { $0.editedJobs }
             jobs = jobs.map { edited[$0["id"]?.string ?? ""] ?? $0 }
-            if path == "/api/cron/jobs/demo-brief/runs" {
+            if path == AppPagesPath.cronJob("demo-brief") + "/runs" {
                 let run: JSONValue = ["id": "demo-brief-run", "profile": "default", "source": "cron",
                                       "title": "项目晨报", "message_count": 4, "started_at": .number(previous.timeIntervalSince1970),
                                       "last_active": .number(previous.timeIntervalSince1970)]
                 return try JSONValue.array([run]).encoded()
             }
-            if path == "/api/cron/jobs" { return try JSONValue.object(["jobs": .array(jobs)]).encoded() }
+            if path == AppPagesPath.cronJobs { return try JSONValue.object(["jobs": .array(jobs)]).encoded() }
             if path.hasSuffix("/runs") { return Data("[]".utf8) }
             let id = String(path.split(separator: "/").last ?? "")
             let job = jobs.first { $0.object?["id"] == .string(id) }
@@ -551,16 +551,16 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
         // Exercise the Library's normal session index and MEDIA parser in the opt-in demo.
         if UserDefaults.standard.bool(forKey: "InkBotFileReview"),
            let file = query.first(where: { $0.name == "path" })?.value {
-            if path == "/api/fs/list", file.hasSuffix("reports") {
+            if path == AppPagesPath.fsList, file.hasSuffix("reports") {
                 let value: JSONValue = ["entries": [["path": "/home/hermes/reports/产品周报.md", "name": "产品周报.md", "isDirectory": false]]]
                 return try value.encoded()
             }
-            if path == "/api/fs/stat" {
+            if path == AppPagesPath.fsStat {
                 let size = file.hasSuffix(".xlsx") ? 20_000_000 : 128
                 let value: JSONValue = ["path": .string(file), "size": .number(Double(size)), "stamp": "demo"]
                 return try value.encoded()
             }
-            if path == "/api/fs/download" {
+            if path == AppPagesPath.fsDownload {
                 if file.hasSuffix(".xlsx") { try await Task.sleep(for: .seconds(12)) }
                 if file.hasSuffix(".pdf") {
                     let retry = state.withLock { state in
@@ -581,20 +581,20 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
                 if file.hasSuffix(".zip") { return Data([80,75,5,6] + Array(repeating: 0, count: 18)) }
             }
         }
-        if path == "/api/fs/download", UserDefaults.standard.bool(forKey: "InkBotWorkReview"),
+        if path == AppPagesPath.fsDownload, UserDefaults.standard.bool(forKey: "InkBotWorkReview"),
            query.contains(where: { $0.value?.hasSuffix("产品周报.md") == true }) {
             return Data("产品周报\n本周已整理六项用户建议，完成两轮设计评审。\n下周计划验证移动端资料检索流程。".utf8)
         }
         if method == "GET", UserDefaults.standard.bool(forKey: "InkBotDemoSessions"),
-           path == "/api/profiles/sessions" || path == "/api/sessions/demo-library/messages" {
+           path == AppPagesPath.profilesSessions || path == AppPagesPath.sessionMessages("demo-library") {
             if UserDefaults.standard.bool(forKey: "InkBotEmptyWorkReview") {
-                return Data((path == "/api/profiles/sessions" ? "{\"sessions\":[]}" : "{\"messages\":[]}").utf8)
+                return Data((path == AppPagesPath.profilesSessions ? "{\"sessions\":[]}" : "{\"messages\":[]}").utf8)
             }
             var files = ["产品周报.md", "智能硬件行业发展趋势与用户调研分析报告.pdf",
                          "十二月工作计划.xlsx", "设计评审纪要.docx", "会议提纲.txt", "测试进度.csv"]
             if UserDefaults.standard.bool(forKey: "InkBotFileReview") { files.insert("工作归档.zip", at: 3) }
             let now = Date().timeIntervalSince1970
-            if path == "/api/profiles/sessions" {
+            if path == AppPagesPath.profilesSessions {
                 let profile = query.first { $0.name == "profile" }?.value ?? "all"
                 guard profile == "default" || profile == "all",
                       query.contains(where: { $0.name == "min_messages" && $0.value == "1" }),
@@ -615,7 +615,7 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
             return try transcript.encoded()
         }
         // Opt-in screenshot fixture only. Use the normal sidebar decoder and the demo account's own roster.
-        if path == "/api/profiles/sessions/sidebar", UserDefaults.standard.bool(forKey: "InkBotDemoSessions") {
+        if path == AppPagesPath.profilesSessionsSidebar, UserDefaults.standard.bool(forKey: "InkBotDemoSessions") {
             let profiles = fixture.profiles.compactMap { $0["name"]?.string }
             let titles = [
                 "产品周报", "智能硬件行业简报", "冬日山景", "今天的会议安排", "检查构建日志", "新版发布计划",
@@ -646,8 +646,8 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
             return try sidebar.encoded()
         }
         let conversation = UserDefaults.standard.bool(forKey: "InkBotConversationPreview")
-            && ["/api/sessions/demo-thread-0/messages", "/api/sessions/demo-thread-1/messages"].contains(path)
-        if conversation || path == "/api/sessions/demo-brief-run/messages" || (path.contains("/api/sessions/") && path.hasSuffix("/history")) {
+            && [AppPagesPath.sessionMessages("demo-thread-0"), AppPagesPath.sessionMessages("demo-thread-1")].contains(path)
+        if conversation || path == AppPagesPath.sessionMessages("demo-brief-run") || (path.contains(AppPagesPath.sessionsPrefix) && path.hasSuffix("/history")) {
             let comps = path.split(separator: "/")
             if let idx = comps.firstIndex(of: "sessions"), idx + 1 < comps.count {
                 let sid = String(comps[idx + 1])

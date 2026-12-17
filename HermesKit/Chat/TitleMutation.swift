@@ -17,7 +17,7 @@ nonisolated enum TitleMutation {
     static func send(_ client: any GatewayClient, session: String, profile: String?, title: String) async throws -> JSONValue {
         var scope: [String: JSONValue] = ["session_id": .string(session), "omit_messages": true]
         if let profile { scope["profile"] = .string(profile) }
-        let resumed = try await client.call("session.resume", .object(scope), timeout: .seconds(20))
+        let resumed = try await client.resumeSession(.object(scope), timeout: .seconds(20))
         let owner = resumed["session_id"]?.nonEmptyString ?? session
         let key = Scope(account: client.account.id, profile: profile, owner: owner)
         let identity: SessionWrite.Identity
@@ -43,7 +43,7 @@ nonisolated enum TitleMutation {
         ]
         if let profile { params["profile"] = .string(profile) }
         do {
-            let receipt = try await client.call("session.mutate", .object(params), timeout: .seconds(30))
+            let receipt = try await client.mutateSession(.object(params), timeout: .seconds(30))
             clearPending()
             return receipt
         } catch let error as RPCError where error.isTimeout || error.isConnectionLost {

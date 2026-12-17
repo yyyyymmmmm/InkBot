@@ -202,7 +202,7 @@ nonisolated enum PushPolicy {
         return true
     }
 
-    static let route = "/api/plugins/inkbot-bridge"
+    static let route = AppPagesPath.inkbotBridge
 
     enum PluginState: String, Sendable { case ready, outdated, missing, unknown }
     /// "missing" (404), "outdated" (too old to seal, watch every bot or own chats), "ready", or "unknown" (no answer).

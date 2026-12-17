@@ -482,7 +482,7 @@ actor AsyncLimiter {
                 while true {
                     do {
                         try Task.checkCancellation()
-                        _ = try await client.download("/api/fs/download", query: query, to: partial, ceiling: MediaLoader.imageCeiling,
+                        _ = try await client.download(AppPagesPath.fsDownload, query: query, to: partial, ceiling: MediaLoader.imageCeiling,
                                                       priority: priority, progress: nil)
                         break
                     } catch {
@@ -576,7 +576,7 @@ actor AsyncLimiter {
             let partial = store.partialURL(key)
             do {
                 try Task.checkCancellation()
-                _ = try await client.download("/api/fs/download", query: query, to: partial,
+                _ = try await client.download(AppPagesPath.fsDownload, query: query, to: partial,
                                               ceiling: speculative ? Self.videoPrefetchCeiling : Self.fileCeiling,
                                               priority: speculative ? URLSessionTask.lowPriority : URLSessionTask.highPriority,
                                               progress: { got, expected in TransferProgressCenter.report(progressKey, sent: got, total: expected) })

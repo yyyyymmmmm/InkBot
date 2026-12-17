@@ -49,8 +49,8 @@ extension BotStore {
         let head = headState(name: base)
         do {
             // Copies the original's config, skills, SOUL and memory on the gateway (a long handler, as New Bot's).
-            _ = try await client.call("profiles.create", ["name": .string(name), "clone_from": .string(base),
-                                                          "description": .string(description)], timeout: editing.createTimeout)
+            _ = try await client.chatCreateProfileCopy(["name": .string(name), "clone_from": .string(base),
+                                                        "description": .string(description)], timeout: editing.createTimeout)
         } catch {
             let lost = (error as? RPCError).map { $0.isTimeout || $0.isConnectionLost } ?? false
             guard lost, await profileExists(name) else {
@@ -83,9 +83,8 @@ extension BotStore {
         let failTitle = String(localized: "Couldn’t Delete \(display)")
         if readOnlyGateway { throw BotWriteError(title: failTitle, reason: BotWriteError.readOnlyReason) }
         guard !isDefaultBot(name) else { throw BotWriteError(title: failTitle, reason: String(localized: "The default profile cannot be deleted.")) }
-        let path = "/api/profiles/" + (name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"])) ?? name)
         do {
-            _ = try await client.rest("DELETE", path, query: [], body: nil)
+            try await client.chatDeleteProfile(name)
         } catch let error as HTTPError where error.status == 404 {
             // Already gone (deleted elsewhere): this phone forgets it too.
         } catch let error as HTTPError {
@@ -133,7 +132,7 @@ extension BotStore {
                      URLQueryItem(name: "min_messages", value: "1"), URLQueryItem(name: "archived", value: "exclude"),
                      URLQueryItem(name: "order", value: "recent"), URLQueryItem(name: "profile", value: name)]
         var rows: [SidebarSessionRow] = []
-        if let data = try? await client.get("/api/profiles/sessions", query), let value = try? JSONValue.parse(data) {
+        if let data = try? await client.chatProfileSessions(query: query), let value = try? JSONValue.parse(data) {
             rows = (value["sessions"]?.array ?? value.array ?? []).compactMap(SidebarSessionRow.init(json:))
         }
         let profile = profile(named: name)

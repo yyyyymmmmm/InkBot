@@ -481,7 +481,7 @@ extension AppModel: SessionsServices {}
             guard self.store === store else { return }
             do {
                 guard let client = (self.services as? PagesServices)?.gateway else { throw MenusError.offline }
-                _ = try await client.call("session.compress", .object(["session_id": .string(session.id)]), timeout: .seconds(30))
+                _ = try await client.compressSession(.object(["session_id": .string(session.id)]), timeout: .seconds(30))
                 guard self.store === store else { return }
                 Haptics.play(.success)
                 self.services.refreshSessions()
@@ -508,7 +508,7 @@ extension AppModel: SessionsServices {}
                 guard self.store === store else { return }
                 do {
                     guard let client = (self.services as? PagesServices)?.gateway else { throw MenusError.offline }
-                    _ = try await client.call("session.reset", .object(["session_id": .string(session.id)]), timeout: .seconds(15))
+                    _ = try await client.resetSession(.object(["session_id": .string(session.id)]), timeout: .seconds(15))
                     guard self.store === store else { return }
                     Haptics.play(.success)
                     self.services.refreshSessions()

@@ -107,7 +107,7 @@ final class MoreWorkspace {
         chatTitle = chatFolder == nil ? nil : chat?.title
         var gateway: String?
         if MoreWorkspaceRoot.needsGatewayDefault(chosen: chosen, chatFolder: chatFolder) {
-            let json = try await PagesREST.json(context.client, "GET", "/api/fs/default-cwd", query: MoreWire.profileQuery(profile))
+            let json = try await PagesREST.json(context.client, "GET", AppPagesPath.fsDefaultCwd, query: MoreWire.profileQuery(profile))
             gateway = json["cwd"]?.string
         }
         root = MoreWorkspaceRoot.resolve(chosen: chosen, chatFolder: chatFolder, gatewayDefault: gateway)
@@ -119,7 +119,7 @@ final class MoreWorkspace {
         homeAsked = true
         let client = context.client
         Task { [weak self] in
-            guard let json = try? await PagesREST.json(client, "GET", "/api/profiles"),
+            guard let json = try? await PagesREST.json(client, "GET", AppPagesPath.profiles),
                   let home = MoreWorkspaceRoot.gatewayHome(profiles: json) else { return }
             self?.home = home
             self?.onHome?()
@@ -130,20 +130,20 @@ final class MoreWorkspace {
 
     /// Whether `path` is inside a repository: nil when the gateway cannot say.
     func isRepository(_ path: String) async -> Bool? {
-        guard let json = try? await PagesREST.json(context.client, "GET", "/api/fs/git-root",
+        guard let json = try? await PagesREST.json(context.client, "GET", AppPagesPath.fsGitRoot,
                                                    query: [URLQueryItem(name: "path", value: path)] + MoreWire.profileQuery(profile)),
               json.object != nil, let root = json["root"] else { return nil }
         return root.string?.isEmpty == false
     }
 
     func download(_ path: String) async throws -> Data {
-        try await PagesREST.send(context.client, "GET", "/api/fs/download",
+        try await PagesREST.send(context.client, "GET", AppPagesPath.fsDownload,
                                  query: [URLQueryItem(name: "path", value: path)] + MoreWire.profileQuery(profile), timeout: 120)
     }
 
     /// [mac-audit] The repository `path` is in (Changes names its files from there); nil when the gateway cannot say.
     func gitRoot(_ path: String) async -> String? {
-        let json = try? await PagesREST.json(context.client, "GET", "/api/fs/git-root",
+        let json = try? await PagesREST.json(context.client, "GET", AppPagesPath.fsGitRoot,
                                              query: [URLQueryItem(name: "path", value: path)] + MoreWire.profileQuery(profile))
         return json?["root"]?.nonEmptyString
     }
@@ -159,7 +159,7 @@ final class MoreWorkspace {
             try await ArtifactFiles.save(data, to: url)
             return url
         }
-        _ = try await client.download("/api/fs/download", query: [URLQueryItem(name: "path", value: path)] + MoreWire.profileQuery(profile),
+        _ = try await client.download(AppPagesPath.fsDownload, query: [URLQueryItem(name: "path", value: path)] + MoreWire.profileQuery(profile),
                                       to: url, ceiling: MediaLoader.fileCeiling, priority: URLSessionTask.highPriority, progress: nil)
         return url
     }

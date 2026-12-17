@@ -134,7 +134,7 @@ extension LiveChatSession {
                   queuedMessages.first?.id == item.id, ModelMutation.isAuthority(client) else { return }
             do {
                 let guidance = item.isAuto ? applyAutoGuidance(to: &params, text: item.text) : nil
-                let result = try await client.call("prompt.submit", .object(params), timeout: .seconds(20))
+                let result = try await client.chatSubmitPrompt(.object(params), timeout: .seconds(20))
                 guidanceAdmissions.submitted(guidance, result)
                 advance = true
                 // A newer snapshot may already have shown this admission starting or completing.
@@ -272,7 +272,7 @@ extension LiveChatSession {
         }
         let revision = serverQueueRevision
         do {
-            let result = try await client.call(steer ? "prompt.steer_queued" : "prompt.cancel", .object(params), timeout: .seconds(15))
+            let result = try await client.chatPromptQueueAction(steer: steer, params: .object(params), timeout: .seconds(15))
             guard result["admission_id"]?.string == id else {
                 onNotice?(String(localized: "Couldn’t confirm this change. Check the queue."))
                 return false
@@ -301,7 +301,7 @@ extension LiveChatSession {
         Task {
             defer { resumingServerQueue = false; changes.markState(); scheduleFlush() }
             do {
-                _ = try await client.call("prompt.resume_queue", .object(params), timeout: .seconds(15))
+                _ = try await client.chatResumeQueue(.object(params), timeout: .seconds(15))
                 guard runtimeSessionId == rid, epoch == stopEpoch else { return }
                 applyQueueHeld(from: ["queue_held": false])
                 unparkQueue()

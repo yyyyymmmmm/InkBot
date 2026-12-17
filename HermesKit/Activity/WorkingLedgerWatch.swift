@@ -11,7 +11,7 @@ import Foundation
 
 @MainActor final class WorkingLedgerWatch {
     nonisolated static let ledgerPath = ExternalTurn.ledgerPath
-    nonisolated static let servePath = "/api/plugins/inkbot-bridge/serve/working"
+    nonisolated static let servePath = ChatCorePath.serveWorking
 
     private let client: any GatewayClient
     /// How often the routes are read while active work is running (tests shorten it).
@@ -197,7 +197,7 @@ import Foundation
                 group.addTask {
                     let params: JSONValue = name == "default" ? .object([:]) : .object(["profile": .string(name)])
                     do {
-                        let answer = try await client.call("subagent.roster", params, timeout: .seconds(10))
+                        let answer = try await client.subagentRoster(params, timeout: .seconds(10))
                         return (name, Self.rosterCounts(answer), false)
                     } catch { return (name, nil, (error as? RPCError)?.code == -32601) }
                 }

@@ -30,7 +30,7 @@ extension LiveChatSession {
         if let profileParam { params["profile"] = .string(profileParam) }
         let outcome: ReplySteerOutcome
         do {
-            let result = try await client.call("session.steer", .object(params), timeout: .seconds(20))
+            let result = try await client.chatSteerSession(.object(params), timeout: .seconds(20))
             switch result["status"]?.string {
             case "queued", "redirected": outcome = .redirected
             default: outcome = result["delivered"]?.bool == false ? .failed : .unconfirmed

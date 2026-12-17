@@ -16,7 +16,7 @@ nonisolated struct StepOutputSource: Sendable {
         guard let sid = ref["session_id"]?.string, let row = ref["row_id"]?.int else { return nil }
         let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
         let s = sid.addingPercentEncoding(withAllowedCharacters: allowed) ?? sid
-        return "/api/plugins/\(routeName)/sessions/\(s)/messages/\(row)/content"
+        return AppPagesPath.pluginMessageContent(route: routeName, encodedSession: s, row: row)
     }
 
     private var profileQuery: [URLQueryItem] {

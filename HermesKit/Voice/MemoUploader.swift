@@ -238,7 +238,7 @@ nonisolated final class MemoUploader: Sendable {
     func filesRoot(profile: String?) async throws -> String {
         let key = "\(accountId)|\(profile ?? "")"
         if let known = Self.roots.withLock({ $0[key] }) { return known }
-        let data = try await client.rest("GET", "/api/files", query: Self.profileQuery(profile), body: nil)
+        let data = try await client.voiceFilesRoot(query: Self.profileQuery(profile))
         guard let root = (try? JSONValue.parse(data))?["path"]?.string, !root.isEmpty else {
             throw MemoSendError(reason: String(localized: "Your gateway didn’t say where to put uploads."))
         }
@@ -256,8 +256,8 @@ nonisolated final class MemoUploader: Sendable {
         let destination = "\(folder)/\(filename)"
         let boundary = "hermes-" + UUID().uuidString
         let body = try await Self.multipartBody(file: file, destination: destination, filename: filename, boundary: boundary)
-        let data = try await transfers.transfer("POST", "/api/files/upload-stream", query: Self.profileQuery(profile), body: body,
-                                                contentType: "multipart/form-data; boundary=\(boundary)", timeout: 120)
+        let data = try await transfers.filesUploadStream(query: Self.profileQuery(profile), body: body,
+                                                         contentType: "multipart/form-data; boundary=\(boundary)", timeout: 120)
         let answer = try? JSONValue.parse(data)
         guard let path = answer?["path"]?.string, !path.isEmpty else { throw MemoSendError(reason: String(localized: "The upload didn’t finish on your gateway.")) }
         return (path, folder)
@@ -285,8 +285,7 @@ nonisolated final class MemoUploader: Sendable {
         guard let transfers = client as? any GatewayTransfers else { return }
         let body = try? JSONSerialization.data(withJSONObject: ["path": folder, "recursive": true])
         do {
-            _ = try await transfers.transfer("DELETE", "/api/files", query: Self.profileQuery(profile), body: body,
-                                             contentType: "application/json", timeout: 30)
+            _ = try await transfers.filesDelete(query: Self.profileQuery(profile), body: body, timeout: 30)
         } catch {
             AppLog.swallowed("transfer", "clean up a voice memo's staging folder", error)
         }
@@ -302,8 +301,7 @@ nonisolated final class MemoUploader: Sendable {
             // Stop while the body was encoded: the paid call never goes out.
             if Task.isCancelled { return (.failed, nil) }
             let timeout = min(600, max(180, Double(length) * 0.0001))
-            let data = try await transfers.transfer("POST", "/api/audio/transcribe", query: Self.profileQuery(profile), body: body,
-                                                    contentType: "application/json", timeout: timeout)
+            let data = try await transfers.audioTranscribe(query: Self.profileQuery(profile), body: body, timeout: timeout)
             let answer = try JSONValue.parse(data)
             if answer["ok"]?.bool == false {
                 return (.failed, answer["detail"]?.string ?? answer["error"]?.string ?? String(localized: "The gateway could not transcribe the memo."))

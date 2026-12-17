@@ -85,11 +85,11 @@ nonisolated enum SessionCreate {
         // different project folder or silently lose its worktree if creation fails.
         if client.account.isOpenClaw, base["category"] != nil {
             if let folder { base["cwd"] = .string(folder) }
-            return try await client.call("session.create", .object(base), timeout: timeout)
+            return try await client.createSession(.object(base), timeout: timeout)
         }
         let withFolder = params(base, profile: profile, folder: folder)
         func create(_ params: JSONValue) async throws -> JSONValue {
-            do { return try await client.call("session.create", params, timeout: timeout) }
+            do { return try await client.createSession(params, timeout: timeout) }
             catch {
                 let wire = AuthorityWire.adapt("session.create", params, authority: ModelMutation.isAuthority(client)).params
                 AppLog.note("chat", failureMetadata(params: wire, seed: threadSeed, error: error))

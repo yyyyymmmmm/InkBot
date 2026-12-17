@@ -310,7 +310,7 @@ extension GatewayClient {
 
     /// [load-cache] Fakes: a plain read.
     nonisolated func configData(_ query: [URLQueryItem], maxAge: TimeInterval) async throws -> Data {
-        try await rest("GET", "/api/config", query: query, body: nil)
+        try await rest("GET", HermesPath.config, query: query, body: nil)
     }
 
     nonisolated func configData(_ query: [URLQueryItem]) async throws -> Data {

@@ -27,7 +27,7 @@ nonisolated struct SpeechClip: Sendable, Equatable {
 }
 
 nonisolated enum VoiceWire {
-    static let speakStream = "/api/audio/speak-stream"
+    static let speakStream = VoiceScreenNetWire.speakStream
     /// One PCM frame is small; a message this large is not speech.
     static let maxMessage = 4 * 1024 * 1024
     static let transcribeTimeout: TimeInterval = 45
@@ -51,7 +51,7 @@ nonisolated enum VoiceWire {
 
     /// `ws(s)://<host>/<prefix>/api/audio/…?profile=<p>&ticket=<t>`: the gateway's own scheme, its path prefix kept.
     static func socketURL(base: URL, path: String, query: [URLQueryItem], ticket: String) -> URL? {
-        guard path.hasPrefix("/api/audio/"), !path.contains("?"), !path.contains("#"), !path.contains(".."),
+        guard path.hasPrefix(VoiceScreenNetWire.audioPrefix), !path.contains("?"), !path.contains("#"), !path.contains(".."),
               var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
         switch parts.scheme?.lowercased() {
         case "https": parts.scheme = "wss"
@@ -222,8 +222,8 @@ nonisolated enum VoiceGateway {
         do {
             let (body, _) = try await MemoUploader.transcribeBody(file: file, mime: mime)
             if Task.isCancelled { return .failure(VoiceFailure(reason: String(localized: "Cancelled."), detail: nil)) }
-            let data = try await transfers.transfer("POST", "/api/audio/transcribe", query: VoiceWire.profileQuery(profile), body: body,
-                                                    contentType: "application/json", timeout: VoiceWire.transcribeTimeout)
+            let data = try await transfers.audioTranscribe(query: VoiceWire.profileQuery(profile), body: body,
+                                                           timeout: VoiceWire.transcribeTimeout)
             guard let answer = try? JSONValue.parse(data), answer.object != nil else {
                 return .failure(VoiceFailure(reason: String(localized: "Your gateway’s answer wasn’t understood."), detail: VoiceReport.scrub(String(decoding: data.prefix(300), as: UTF8.self))))
             }
@@ -244,8 +244,8 @@ nonisolated enum VoiceGateway {
         guard let transfers = client as? any GatewayTransfers else { throw VoiceFailure(reason: String(localized: "This gateway can’t speak."), detail: nil) }
         do {
             let body = try JSONSerialization.data(withJSONObject: ["text": text])
-            let data = try await transfers.transfer("POST", "/api/audio/speak", query: VoiceWire.profileQuery(profile), body: body,
-                                                    contentType: "application/json", timeout: VoiceWire.speakTimeout)
+            let data = try await transfers.audioSpeak(query: VoiceWire.profileQuery(profile), body: body,
+                                                      timeout: VoiceWire.speakTimeout)
             guard let answer = try? JSONValue.parse(data), answer.object != nil else {
                 throw VoiceFailure(reason: String(localized: "Your gateway’s answer wasn’t understood."), detail: nil)
             }
@@ -282,8 +282,7 @@ nonisolated enum VoiceGateway {
             lines[line] = Task.detached(priority: .utility) {
                 await before?.value
                 do {
-                    _ = try await transfers.transfer("POST", "/api/audio/\(kind.rawValue)-lease", query: query, body: body,
-                                                     contentType: "application/json", timeout: VoiceWire.leaseTimeout)
+                    _ = try await transfers.audioLease(kind: kind, query: query, body: body, timeout: VoiceWire.leaseTimeout)
                     AppLog.trace("voice", "\(kind.rawValue) lease \(active ? "hold" : "release"): \(lease.rawValue)")
                 } catch {
                     VoiceEvents.noteLater("\(kind.rawValue) lease \(active ? "hold" : "release") failed: \(VoiceWire.failure(error, doing: "warm up voice").reason)")
@@ -298,7 +297,7 @@ nonisolated enum VoiceGateway {
     /// The ElevenLabs voices the gateway can list (§3.7). nil when it cannot (no key, no network).
     /// `profile`: whose ElevenLabs key lists them. Settings › Voice edits the gateway's own settings, so it asks with none.
     static func elevenLabsVoices(client: any GatewayClient, profile: String? = nil) async -> [Voice]? {
-        guard let data = try? await client.rest("GET", "/api/audio/elevenlabs/voices", query: VoiceWire.profileQuery(profile), body: nil),
+        guard let data = try? await client.voiceElevenLabsVoices(query: VoiceWire.profileQuery(profile)),
               let value = try? JSONValue.parse(data), value["available"]?.bool != false,
               let list = value["voices"]?.array else { return nil }
         return list.compactMap { item in

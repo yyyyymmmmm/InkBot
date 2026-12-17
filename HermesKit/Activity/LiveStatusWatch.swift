@@ -143,7 +143,7 @@ import Foundation
         defer { reading = false }
         let result: JSONValue
         do {
-            result = try await client.call("session.active_list", .object([:]), timeout: .seconds(15))
+            result = try await client.chatActiveSessions(.object([:]), timeout: .seconds(15))
         } catch let error as RPCError where error.code == -32601 {
             AppLog.trace("sessions", "live status: this gateway has no session.active_list, asked again later")
             missingSince = .now

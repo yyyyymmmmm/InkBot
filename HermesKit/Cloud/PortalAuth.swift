@@ -126,7 +126,7 @@ nonisolated struct PortalAuth: Sendable {
         let body: JSONValue = ["client_name": "InkBot", "redirect_uris": [.string(redirect)],
                                "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
                                "token_endpoint_auth_method": "none", "scope": .string(Portal.scope)]
-        let value = try await post("/api/oauth/register", json: body)
+        let value = try await post(VoiceScreenNetWire.oauthRegister, json: body)
         guard let id = RosterText.trimmed(value["client_id"]) else { throw PortalError.problem }
         return id
     }
@@ -141,7 +141,7 @@ nonisolated struct PortalAuth: Sendable {
     }
 
     func redeem(code: String, verifier: String, redirect: String, clientId: String) async throws(PortalError) -> PortalCredentials {
-        let value = try await post("/api/oauth/token", form: [
+        let value = try await post(VoiceScreenNetWire.oauthToken, form: [
             "grant_type": "authorization_code", "code": code, "redirect_uri": redirect, "client_id": clientId,
             "code_verifier": verifier, "resource": Portal.resource])
         guard let credentials = PortalCredentials.read(value, clientId: clientId) else { throw PortalError.problem }
@@ -153,7 +153,7 @@ nonisolated struct PortalAuth: Sendable {
         guard let refresh = credentials.refreshToken else { throw PortalError.signedOut }
         let value: JSONValue
         do {
-            value = try await post("/api/oauth/token", form: [
+            value = try await post(VoiceScreenNetWire.oauthToken, form: [
                 "grant_type": "refresh_token", "refresh_token": refresh, "client_id": credentials.clientId,
                 "resource": Portal.resource])
         } catch let error where error.kind == .refused {

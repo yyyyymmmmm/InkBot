@@ -122,32 +122,32 @@ nonisolated struct GatewayCloudAPI: Sendable {
     }
 
     func machines() async throws -> CloudMachinesSnapshot {
-        CloudMachinesSnapshot.read(try await call("GET", "/api/cloud/machines"))
+        CloudMachinesSnapshot.read(try await call("GET", CloudAPIWire.machines))
     }
 
     func refreshMachines(accountId: String? = nil) async throws -> CloudMachinesSnapshot {
         let body: JSONValue? = accountId.flatMap { $0.isEmpty ? nil : .object(["accountId": .string($0)]) }
-        return CloudMachinesSnapshot.read(try await call("POST", "/api/cloud/machines/refresh", body: body))
+        return CloudMachinesSnapshot.read(try await call("POST", CloudAPIWire.machinesRefresh, body: body))
     }
 
     func discoverAgents(org: String? = nil, account: String? = nil) async throws -> [CloudMachineAgent] {
         var q: [URLQueryItem] = []
         if let org, !org.isEmpty { q.append(URLQueryItem(name: "org", value: org)) }
         if let account, !account.isEmpty { q.append(URLQueryItem(name: "account", value: account)) }
-        let json = try await call("GET", "/api/cloud/agents", query: q)
+        let json = try await call("GET", CloudAPIWire.agents, query: q)
         return (json["agents"]?.array ?? json["machines"]?.array ?? json.array ?? []).compactMap(CloudMachineAgent.read)
     }
 
     func startAgent(_ agentId: String, account: String? = nil) async throws -> CloudAgentConnectResult {
         let q = account.flatMap { $0.isEmpty ? nil : [URLQueryItem(name: "account", value: $0)] } ?? []
         let encoded = HistoryRequest.encodePathSegment(agentId)
-        return CloudAgentConnectResult.read(try await call("POST", "/api/cloud/agents/\(encoded)/start", query: q))
+        return CloudAgentConnectResult.read(try await call("POST", CloudAPIWire.agentStart(encoded), query: q))
     }
 
     func connectAgent(_ agentId: String, account: String? = nil) async throws -> CloudAgentConnectResult {
         let q = account.flatMap { $0.isEmpty ? nil : [URLQueryItem(name: "account", value: $0)] } ?? []
         let encoded = HistoryRequest.encodePathSegment(agentId)
-        return CloudAgentConnectResult.read(try await call("POST", "/api/cloud/agents/\(encoded)/connect", query: q))
+        return CloudAgentConnectResult.read(try await call("POST", CloudAPIWire.agentConnect(encoded), query: q))
     }
 
     /// Mints or retrieves a cached agent-audience machine token (`POST /api/cloud/agents/{agent_id}/token`).
@@ -156,6 +156,6 @@ nonisolated struct GatewayCloudAPI: Sendable {
         let q = account.flatMap { $0.isEmpty ? nil : [URLQueryItem(name: "account", value: $0)] } ?? []
         let body: JSONValue? = rejectedToken.flatMap { $0.isEmpty ? nil : .object(["rejectedToken": .string($0)]) }
         let encoded = HistoryRequest.encodePathSegment(agentId)
-        return CloudAgentMachineToken.read(try await call("POST", "/api/cloud/agents/\(encoded)/token", query: q, body: body))
+        return CloudAgentMachineToken.read(try await call("POST", CloudAPIWire.agentToken(encoded), query: q, body: body))
     }
 }

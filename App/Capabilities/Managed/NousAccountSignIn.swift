@@ -43,7 +43,7 @@ final class NousAccountModel {
         self.profile = profile
         if case .waiting = state { return }
         if state == .starting { return }
-        guard let data = try? await client.rest("GET", "/api/providers/oauth", query: query(profile), body: nil),
+        guard let data = try? await client.rest("GET", AppPagesPath.providersOAuth, query: query(profile), body: nil),
               let value = try? JSONValue.parse(data),
               let row = (value["providers"]?.array ?? []).compactMap(OAuthProviderRow.init).first(where: { $0.id == "nous" }) else {
             if state != .signedIn { state = .unknown }
@@ -67,7 +67,7 @@ final class NousAccountModel {
                 if self.pollGeneration == generation { self.polling = nil }
             }
             do {
-                let raw = try await client.rest("POST", "/api/providers/oauth/nous/start", query: query(profile), body: Data("{}".utf8))
+                let raw = try await client.rest("POST", AppPagesPath.oauthNousStart, query: query(profile), body: Data("{}".utf8))
                 guard !Task.isCancelled, self.pollGeneration == generation else { return }
                 let started = try JSONValue.parse(raw)
                 guard let session = RosterText.trimmed(started["session_id"]),
@@ -85,7 +85,7 @@ final class NousAccountModel {
                     guard !Task.isCancelled, self.pollGeneration == generation else { return }
                     let poll: JSONValue
                     do {
-                        poll = try JSONValue.parse(try await client.rest("GET", "/api/providers/oauth/nous/poll/\(encodedSession)",
+                        poll = try JSONValue.parse(try await client.rest("GET", AppPagesPath.oauthNousPoll(encodedSession),
                                                                          query: query(profile), body: nil))
                     } catch is CancellationError {
                         throw CancellationError()
@@ -134,7 +134,7 @@ final class NousAccountModel {
         polling?.cancel(); polling = nil
         if let session {
             let profile = self.profile
-            Task { _ = try? await client.rest("DELETE", "/api/providers/oauth/sessions/\(session)", query: query(profile), body: nil) }
+            Task { _ = try? await client.rest("DELETE", AppPagesPath.oauthSession(session), query: query(profile), body: nil) }
         }
         finish()
         state = .signedOut

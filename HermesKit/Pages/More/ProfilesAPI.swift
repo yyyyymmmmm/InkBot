@@ -115,7 +115,7 @@ nonisolated struct ProfileRenamed: Equatable, Sendable {
 nonisolated struct ProfilesAPI: Sendable {
     let client: any GatewayClient
 
-    static func path(_ name: String) -> String { "/api/profiles/" + PagesREST.segment(name) }
+    static func path(_ name: String) -> String { AppPagesPath.profile(name) }
 
     func list() async throws -> [ProfileRow] {
         try await listDetailed().profiles
@@ -123,7 +123,7 @@ nonisolated struct ProfilesAPI: Sendable {
 
     /// [v1.0.2] Reads both `profiles` and `unfinished_deletes` from `GET /api/profiles`.
     func listDetailed() async throws -> ProfilesListResult {
-        let result = try await Self.decodeList(PagesREST.json(client, "GET", "/api/profiles"))
+        let result = try await Self.decodeList(PagesREST.json(client, "GET", AppPagesPath.profiles))
         AppLog.trace("pages", "profiles list: \(result.profiles.count), unfinished_deletes: \(result.unfinishedDeletes.count)")
         return result
     }

@@ -185,7 +185,7 @@ import Foundation
         let (plugin, status) = await withChildTasks(of: Read.self) { children -> (Result<JSONValue?, Error>?, Result<JSONValue, Error>?) in
             children.addTask { .health(await Result { try await health.read() }) }
             children.addTask {
-                .status(await Result { try await client.call("display.status", ScreenWire.profileParams(profile), timeout: ScreenWire.statusTimeout) })
+                .status(await Result { try await client.screenStatus(ScreenWire.profileParams(profile), timeout: ScreenWire.statusTimeout) })
             }
             var plugin: Result<JSONValue?, Error>?, status: Result<JSONValue, Error>?
             while let read = await children.next() {

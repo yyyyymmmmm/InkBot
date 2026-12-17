@@ -193,7 +193,7 @@ extension SessionStore {
         if readOnlyGateway { throw BotWriteError(title: "", reason: BotWriteError.readOnlyReason) }
     }
 
-    static func path(_ id: String) -> String { "/api/sessions/" + HistoryRequest.encodePathSegment(id) }
+    static func path(_ id: String) -> String { ChatCorePath.session(id) }
 
     /// `PATCH /api/sessions/{id}` with the owner in the body and the query (`sessionWriteProfile`), behind the
     /// revision fence (`SessionWrite`).
@@ -752,7 +752,7 @@ extension SessionStore {
     private func makeFolder(_ path: String) async throws -> String {
         let body = try JSONSerialization.data(withJSONObject: ["path": path])
         do {
-            let data = try await client.rest("POST", "/api/files/mkdir", query: [], body: body)
+            let data = try await client.chatCreateFolder(body: body)
             return RosterText.trimmed((try? JSONValue.parse(data))?["path"]) ?? path
         } catch let http as HTTPError {
             AppLog.note("sessions", "new project: couldn’t make its folder, HTTP \(http.status)")
@@ -811,7 +811,7 @@ extension SessionStore {
         if let cwd = storedRow(session)?.cwd { params["cwd"] = .string(cwd) }
         let answer: JSONValue
         do {
-            answer = try await client.call("session.branch_stored", .object(params), timeout: .seconds(60))
+            answer = try await client.chatBranchStoredSession(.object(params), timeout: .seconds(60))
         } catch let error as RPCError where BranchMutation.isMissingMethod(error) {
             if BranchMutation.isAuthority(client) {
                 let made: ChatBranchResult

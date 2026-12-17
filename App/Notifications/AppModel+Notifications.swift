@@ -571,7 +571,7 @@ extension AppModel {
         guard let profile = chat?.profile ?? tracked?.profile ?? presenceOwner(ofRuntime: runtime) else { return }
         let storedId = chat?.storedSessionId ?? tracked?.storedId
         Task { @MainActor [weak self] in
-            guard let answer = try? await client.call("process.list", ["session_id": .string(runtime), "profile": .string(profile)], timeout: .seconds(15)),
+            guard let answer = try? await client.processList(["session_id": .string(runtime), "profile": .string(profile)], timeout: .seconds(15)),
                   let self else { return }
             let entries = answer["processes"]?.array ?? []
             guard let entry = entries.first(where: { $0["session_id"]?.string == process }) else { return }

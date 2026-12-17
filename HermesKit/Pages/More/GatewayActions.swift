@@ -56,17 +56,17 @@ nonisolated struct GatewayActionsAPI: Sendable {
 
     /// `POST /api/gateway/restart[?profile=]` → the action's name ("gateway-restart").
     func restart(profile: String? = nil) async throws -> String {
-        try await start("/api/gateway/restart", query: MoreWire.profileQuery(profile), fallback: "gateway-restart")
+        try await start(AppPagesPath.gatewayRestart, query: MoreWire.profileQuery(profile), fallback: "gateway-restart")
     }
 
     /// `POST /api/hermes/update` → "hermes-update". The gateway answers `ok:false` with a `message` when it cannot start.
     func update() async throws -> String {
-        try await start("/api/hermes/update", query: [], fallback: "hermes-update")
+        try await start(AppPagesPath.hermesUpdate, query: [], fallback: "hermes-update")
     }
 
     /// `POST /api/ops/doctor` with `{}` → "doctor".
     func doctor(profile: String? = nil) async throws -> String {
-        try await start("/api/ops/doctor", query: MoreWire.profileQuery(profile), fallback: "doctor", body: .object([:]))
+        try await start(AppPagesPath.opsDoctor, query: MoreWire.profileQuery(profile), fallback: "doctor", body: .object([:]))
     }
 
     func start(_ path: String, query: [URLQueryItem], fallback: String, body: JSONValue? = nil) async throws -> String {
@@ -83,7 +83,7 @@ nonisolated struct GatewayActionsAPI: Sendable {
 
     /// `GET /api/actions/<name>/status?lines=N`.
     func status(_ name: String, lines: Int = 200) async throws -> GatewayActionStatus {
-        let answer = try await PagesREST.json(client, "GET", "/api/actions/\(PagesREST.segment(name))/status",
+        let answer = try await PagesREST.json(client, "GET", AppPagesPath.actionStatus(name),
                                               query: [URLQueryItem(name: "lines", value: String(lines))], timeout: 10)
         return GatewayActionStatus(json: answer, fallbackName: name)
     }

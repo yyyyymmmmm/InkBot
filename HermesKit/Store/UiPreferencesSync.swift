@@ -707,7 +707,7 @@ nonisolated final class GatewayUiPreferencesChannel: UiPreferencesChannel, @unch
 
     @concurrent func read() async throws -> UiPreferencesSnapshot {
         do {
-            let data = try await client.rest("GET", "/api/ui-preferences", query: [], body: nil)
+            let data = try await client.chatReadUiPreferences()
             let parsed = try JSONValue.parseFast(data)
             guard let snap = UiPreferencesSnapshot(json: parsed) else {
                 throw UiPreferencesChannelError.failed("invalid snapshot")
@@ -726,7 +726,7 @@ nonisolated final class GatewayUiPreferencesChannel: UiPreferencesChannel, @unch
         let payload = JSONValue.object(["values": .object(encodedValues), "seed": .bool(seed)])
         let body = try payload.encoded()
         do {
-            let data = try await client.rest("PATCH", "/api/ui-preferences", query: [], body: body)
+            let data = try await client.chatPatchUiPreferences(body: body)
             let parsed = try JSONValue.parseFast(data)
             guard let snap = UiPreferencesSnapshot(json: parsed) else {
                 throw UiPreferencesChannelError.failed("invalid snapshot")

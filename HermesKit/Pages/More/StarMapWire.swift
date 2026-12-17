@@ -130,8 +130,8 @@ nonisolated struct StarMapNodeDetail: Sendable, Equatable {
 }
 
 nonisolated enum StarMapAPI {
-    static let graphPath = "/api/learning/graph"
-    static let nodePath = "/api/learning/node"
+    static let graphPath = AppPagesPath.learningGraph
+    static let nodePath = AppPagesPath.learningNode
 
     /// `GET /api/learning/graph[?profile=]`, read and decoded off the main thread.
     @concurrent

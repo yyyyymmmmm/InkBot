@@ -30,9 +30,9 @@ nonisolated enum ProactiveDeckCards {
     static let maxTasks = 4
     static var defaultIntro: String { String(localized: "Tasks I could help with:") }
 
-    static let pluginRoute = "/api/plugins/inkbot-proactive"
-    static let cardsPath = "/api/plugins/inkbot-proactive/cards"
-    static let statesPath = "/api/plugins/inkbot-proactive/tasks/states"
+    static let pluginRoute = AppPagesPath.inkbotProactive
+    static let cardsPath = AppPagesPath.inkbotProactiveCards
+    static let statesPath = AppPagesPath.inkbotProactiveTaskStates
     /// As many states as the plugin's `GET /tasks/states` returns (`limit=500`), and as many as the app keeps.
     static let statesLimit = 500
 

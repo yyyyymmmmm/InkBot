@@ -39,8 +39,8 @@ nonisolated struct JobsStoreTiming: Sendable {
 
 @MainActor @Observable
 final class JobsStore {
-    nonisolated static let listPath = "/api/cron/jobs"
-    nonisolated static let botWorkingPath = "/api/plugins/inkbot-bridge/cron/working"
+    nonisolated static let listPath = AppPagesPath.cronJobs
+    nonisolated static let botWorkingPath = AppPagesPath.inkbotBridgeCronWorking
     static let readOnlyNotice = String(localized: "Changes are off for this gateway.")
 
     let client: any GatewayClient

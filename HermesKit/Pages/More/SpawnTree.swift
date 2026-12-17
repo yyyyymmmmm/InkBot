@@ -79,7 +79,7 @@ nonisolated struct SpawnTreeAPI: Sendable {
     /// `delegation.status` with `{"profile": id}` for a named bot and `{}` for the default one: no other key.
     @concurrent
     func status(profile: String?) async throws -> DelegationStatus {
-        let status = DelegationStatus(json: try await client.call("delegation.status", MoreWire.profileParams(profile), timeout: .seconds(15)))
+        let status = DelegationStatus(json: try await client.delegationStatus(MoreWire.profileParams(profile), timeout: .seconds(15)))
         AppLog.trace("pages", "spawn tree status \(AppLog.tag(profile)): \(status.active.count) active, paused \(status.paused)")
         return status
     }
