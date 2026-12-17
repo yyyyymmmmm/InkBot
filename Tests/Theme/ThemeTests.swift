@@ -1092,7 +1092,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(ThemeStore(defaults: suite).load().desktopCorners == 16 && store.load().bubbleCorners == 22)
         store.setBubbleCorners(4, desktop: true)
         #expect(suite.object(forKey: "hqn.theme.desktopCorners") == nil)
-        for bad: Any in [-1, 25, "8", Double.nan] {
+        for bad: Any in [-1, 29, "8", Double.nan] {
             suite.set(bad, forKey: "hqn.theme.desktopCorners")
             #expect(store.load().desktopCorners == 4, "\(bad)")
         }
@@ -1189,7 +1189,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
             #expect(ThemeTable.layoutTag != "", "cached layouts made at 12 aren't reused")
         }
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(.default)) {
-            #expect(ChatMetrics.bubbleRadius == 18 && ThemeTable.layoutTag == "")
+            #expect(ChatMetrics.bubbleRadius == 22 && ThemeTable.layoutTag == "")
         }
     }
 
@@ -1262,7 +1262,9 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         state.bubbleCorners = 24
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
             #expect(ChatMetrics.timeShift(mine: true, joinsBelow: false, tail: true) > 0, "all four corners are round, including yours")
-            #expect(ChatMetrics.timeShift(mine: true, joinsBelow: true, tail: false) > 0)
+            // A bubble joined to one below tightens its bottom-trailing corner to innerCorner 6 pt, squarer than the 12 pt
+            // the time's gap is measured at, so the time needs no shift.
+            #expect(ChatMetrics.timeShift(mine: true, joinsBelow: true, tail: false) == 0)
             #expect(ChatMetrics.timeShift(mine: false, joinsBelow: true, tail: true) > 0, "a reply's trailing corner is always round")
         }
     }
