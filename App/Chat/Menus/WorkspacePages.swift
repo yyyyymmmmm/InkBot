@@ -513,13 +513,15 @@ final class WorkspacePage: UITableViewController {
     /// Media and formatted documents use the original file, not a text read of their bytes.
     static func opensElsewhere(_ name: String) -> Bool {
         if HTMLPageSheet.opens(name: name) { return true }   // a page opens live (its scripts run), not as its source
+        let ext = MediaKinds.ext(name)
         switch MediaKinds.kind(ofName: name) {
-        case .image, .video, .audio, .pdf, .table, .archive: return true
-        case .text, .folder: return false
-        case .other:
-            let ext = MediaKinds.ext(name)
+        case .image, .video, .audio, .pdf, .word, .table, .archive, .app, .document: return true
+        case .slides:
             // A .key in a workspace may be a text key rather than a Keynote presentation. Keep the text-first fallback.
-            guard !ext.isEmpty, ext != "key", let type = UTType(filenameExtension: ext) else { return false }
+            return ext != "key"
+        case .text, .code, .web, .folder: return false
+        case .other:
+            guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return false }
             return type.conforms(to: .compositeContent) || type == .rtf   // Word, PowerPoint, Pages, rich text…
         }
     }

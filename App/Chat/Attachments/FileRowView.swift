@@ -143,11 +143,19 @@ final class FileRowView: UIControl {
             name.textColor = ChatPalette.meText
             detail.textColor = hovering ? ChatPalette.meText : ChatPalette.meTime
         } else {
-            circle.backgroundColor = ChatPalette.tint.withAlphaComponent(0.18)
-            glyph.tintColor = ChatPalette.tintText
+            let tint = item.map { Self.familyColor($0.attachment) } ?? ChatPalette.tintText
+            circle.backgroundColor = tint.withAlphaComponent(0.16)
+            glyph.tintColor = tint
             name.textColor = ChatPalette.label
             detail.textColor = hovering ? ChatPalette.label : ChatPalette.label2
         }
+    }
+
+    /// [file-kinds] A file row's glyph takes its family color (links keep the app tint, folders their blue).
+    private static func familyColor(_ attachment: MessageAttachment) -> UIColor {
+        if attachment.kind == .link { return ChatPalette.tintText }
+        if attachment.kind == .folder { return MediaKinds.color(.folder) }
+        return MediaKinds.color(MediaKinds.kind(ofName: attachment.name))
     }
 
     private var baseDetail: String { item?.detail ?? "" }
@@ -279,29 +287,9 @@ private final class PaperAttachmentThumb: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func configure(fileName: String, kind: MediaKinds.Kind) {
-        let ext = (fileName as NSString).pathExtension.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        let tag: String
-        if !ext.isEmpty && ext.count <= 4 {
-            tag = ext
-        } else {
-            switch kind {
-            case .pdf: tag = "PDF"
-            case .text: tag = "TXT"
-            case .table: tag = "CSV"
-            case .audio: tag = "AUD"
-            case .video: tag = "VID"
-            case .archive: tag = "ZIP"
-            case .image: tag = "IMG"
-            default: tag = "DOC"
-            }
-        }
-        badge.text = tag
-        badge.textColor = switch kind {
-        case .pdf: UIColor(red: 0.85, green: 0.17, blue: 0.22, alpha: 1)
-        case .archive: UIColor(red: 0.78, green: 0.43, blue: 0.05, alpha: 1)
-        case .audio, .video: UIColor(red: 0.49, green: 0.30, blue: 0.87, alpha: 1)
-        default: UIColor(red: 0.07, green: 0.44, blue: 0.83, alpha: 1)
-        }
+        // [file-kinds] Tag and color come from the shared taxonomy (MediaKinds / MediaKindStyle), never a local switch.
+        badge.text = MediaKinds.badgeWord(fileName: fileName, kind: kind)
+        badge.textColor = MediaKinds.color(kind)
         setNeedsLayout()
     }
 

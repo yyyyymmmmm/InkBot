@@ -203,32 +203,62 @@ nonisolated struct GeneratedImageInfo: Hashable, Sendable {
 // MARK: - Kinds by extension (spec §7.5, §7.6)
 
 nonisolated enum MediaKinds {
-    enum Kind: Hashable, Sendable { case image, video, audio, pdf, text, table, archive, folder, other }
+    /// The one file-family taxonomy: every file row (attachments, library, Files lists) asks these cases.
+    enum Kind: Hashable, Sendable, CaseIterable {
+        case image, video, audio, pdf, word, slides, table, text, code, web, archive, app, document, folder, other
+    }
 
+    /// Extension tables are the single source of truth: a new type is one entry here and nowhere else.
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "heif", "tif", "tiff"]
     /// What Hermes' `image.attach` accepts (`H:hermes_cli/cli_terminal_input.py:33-36`).
     static let hermesImageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "tiff", "tif", "svg", "ico"]
-    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "webm", "mkv", "avi"]
-    static let audioExtensions: Set<String> = ["mp3", "m4a", "wav", "ogg", "opus", "flac", "aac", "aiff", "caf"]
-    static let textExtensions: Set<String> = ["txt", "md", "markdown", "json", "yaml", "yml", "toml", "xml", "html", "css", "js",
-                                              "ts", "tsx", "jsx", "py", "swift", "go", "rs", "rb", "java", "kt", "c", "h", "cpp",
-                                              "sh", "log", "ini", "env", "sql"]
-    static let tableExtensions: Set<String> = ["csv", "tsv", "xls", "xlsx", "numbers"]
+    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "webm", "mkv", "avi", "3gp"]
+    static let audioExtensions: Set<String> = ["mp3", "m4a", "wav", "ogg", "opus", "flac", "aac", "aiff", "caf", "m2a"]
+    /// Word-processing documents (Microsoft Word, Apple Pages, OpenDocument text, rich text).
+    static let wordExtensions: Set<String> = ["doc", "docx", "docm", "rtf", "odt", "pages"]
+    /// Presentations (PowerPoint, Keynote, OpenDocument presentation).
+    static let slidesExtensions: Set<String> = ["ppt", "pptx", "pptm", "odp", "key"]
+    static let tableExtensions: Set<String> = ["csv", "tsv", "xls", "xlsx", "xlsm", "xlsb", "numbers", "ods"]
+    static let codeExtensions: Set<String> = ["swift", "py", "js", "ts", "jsx", "tsx", "json", "jsonl", "yaml", "yml",
+                                              "toml", "xml", "css", "scss", "c", "h", "m", "mm", "cpp", "cxx", "hpp",
+                                              "java", "kt", "kts", "go", "rs", "rb", "php", "sh", "bash", "zsh", "sql",
+                                              "pl", "lua", "vue"]
+    static let webExtensions: Set<String> = ["html", "htm"]
+    static let textExtensions: Set<String> = ["txt", "md", "markdown", "mdx", "text", "log", "ini", "env", "conf", "cfg"]
     static let archiveExtensions: Set<String> = ["zip", "tar", "gz", "tgz", "7z", "rar", "bz2", "xz"]
+    /// Installable app bundles and packages.
+    static let appExtensions: Set<String> = ["ipa", "apk", "app", "dmg", "pkg", "exe", "msi"]
+    /// Documents with no closer family icon (EPUB books).
+    static let documentExtensions: Set<String> = ["epub"]
+
+    /// Every extension the taxonomy claims (tests check the families never overlap and cover this union).
+    static var allExtensions: Set<String> {
+        imageExtensions.union(videoExtensions).union(audioExtensions).union(["pdf"]).union(wordExtensions)
+            .union(slidesExtensions).union(tableExtensions).union(codeExtensions).union(webExtensions)
+            .union(textExtensions).union(archiveExtensions).union(appExtensions).union(documentExtensions)
+    }
 
     static func ext(_ name: String) -> String { (name as NSString).pathExtension.lowercased() }
 
-    static func kind(ofName name: String) -> Kind {
-        let e = ext(name)
+    static func kind(forExtension raw: String) -> Kind {
+        let e = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if imageExtensions.contains(e) { return .image }
         if videoExtensions.contains(e) { return .video }
         if audioExtensions.contains(e) { return .audio }
         if e == "pdf" { return .pdf }
+        if wordExtensions.contains(e) { return .word }
+        if slidesExtensions.contains(e) { return .slides }
         if tableExtensions.contains(e) { return .table }
+        if codeExtensions.contains(e) { return .code }
+        if webExtensions.contains(e) { return .web }
         if textExtensions.contains(e) { return .text }
         if archiveExtensions.contains(e) { return .archive }
+        if appExtensions.contains(e) { return .app }
+        if documentExtensions.contains(e) { return .document }
         return .other
     }
+
+    static func kind(ofName name: String) -> Kind { kind(forExtension: ext(name)) }
 
     /// The markdown media kind (`MEDIA:` wording and reply blocks); `.svg` and everything unknown are files.
     static func refKind(ofName name: String) -> MediaRef.Kind {
@@ -240,16 +270,22 @@ nonisolated enum MediaKinds {
         }
     }
 
-    /// The row glyph (SF Symbol, spec §7.6).
+    /// The row glyph (SF Symbol, spec §7.6): the same family symbol in chat attachments, the library and Files.
     static func glyph(_ kind: Kind) -> String {
         switch kind {
         case .image: return "photo"
         case .video: return "film"
-        case .audio: return "waveform"
+        case .audio: return "music.note"
         case .pdf: return "doc.richtext"
-        case .text: return "doc.text"
+        case .word: return "doc.text.fill"
+        case .slides: return "play.rectangle"
         case .table: return "tablecells"
-        case .archive: return "archivebox"
+        case .text: return "doc.text"
+        case .code: return "chevron.left.forwardslash.chevron.right"
+        case .web: return "safari"
+        case .archive: return "doc.zipper"
+        case .app: return "shippingbox"
+        case .document: return "book"
         case .folder: return "folder"
         case .other: return "doc"
         }

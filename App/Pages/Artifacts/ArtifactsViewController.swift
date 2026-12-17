@@ -2311,20 +2311,18 @@ struct ArtifactRowView: View {
 
     private var edged: Bool { edge != nil && !card && !DeviceWord.isMac && !typeSize.isAccessibilitySize }
 
+    /// [file-kinds] The glyph comes from the shared taxonomy: the same family symbol as chat attachments and Files.
     static func glyph(_ record: ArtifactRecord) -> String {
         if record.kind == .link { return "link" }
         if record.kind == .image { return "photo" }   // [pins] a pinned picture listed as a row
-        switch ArtifactFiles.fileExtension(record.value) {
-        case "html", "htm": return "safari"   // [pins] a page opens live, as its card in the chat says
-        case "md", "markdown", "mdx", "txt", "text", "log", "json", "jsonl", "yaml", "yml", "toml", "xml", "py", "js", "ts", "swift",
-             "sh", "rb", "go", "rs", "java", "kt", "c", "h", "cpp", "css", "sql": return "doc.text"
-        case "pdf": return "doc.richtext"
-        case "csv", "tsv", "xlsx", "xls", "ods": return "tablecells"
-        case "mp3", "wav", "ogg", "opus", "m4a", "flac", "m2a": return "music.note"
-        case "mp4", "mov", "avi", "mkv", "webm", "3gp": return "film"
-        case "zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar": return "doc.zipper"
-        default: return "doc"
-        }
+        return MediaKinds.glyph(MediaKinds.kind(forExtension: ArtifactFiles.fileExtension(record.value)))
+    }
+
+    /// [file-kinds] The glyph's family color; links keep the app's tint, a picture row the image family color.
+    static func glyphTint(_ record: ArtifactRecord) -> Color {
+        if record.kind == .link { return Color.inkBotTint }
+        if record.kind == .image { return Color(uiColor: MediaKinds.color(.image)) }
+        return Color(uiColor: MediaKinds.color(MediaKinds.kind(forExtension: ArtifactFiles.fileExtension(record.value))))
     }
 
     var body: some View {
@@ -2334,7 +2332,7 @@ struct ArtifactRowView: View {
                 RoundedRectangle(cornerRadius: InkBotShape.radius(10, .card), style: .continuous).fill(Color.inkBotFill3)   // Mac polish #118
                 if busy { ProgressView() }
                 else { Image(systemName: missing && record.kind == .image ? "photo.badge.exclamationmark" : Self.glyph(record))
-                    .inkBotSymbolFont(Density.compact ? 16 : 17, cap: 28).foregroundStyle(missing ? Color.inkBotLabel3 : Color.inkBotTint) }
+                    .inkBotSymbolFont(Density.compact ? 16 : 17, cap: 28).foregroundStyle(missing ? Color.inkBotLabel3 : Self.glyphTint(record)) }
             }
             // [ui-sizing 2026-11-09] A 36 pt icon (30 in Compact) × UI Scale, as Tasks' and Jobs' rows: the 44 pt icon and
             // ⋯ made a one-line name's row 64 pt.
