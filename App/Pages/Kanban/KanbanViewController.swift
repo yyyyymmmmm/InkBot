@@ -314,7 +314,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
                 let s = NSCollectionLayoutSection(group: group)
                 // [mac] Stress test 2026-10-28 #53: the board button 16 pt under the bar on the Mac (it touched the bar).
                 // [soft-cards] On Soft Cards the first card stands one gap under the bar, as on every page.
-                let first = BackdropCards.on(self) ? max(BackdropCards.gap, MacInset.top(otherwise: 0)) : MacInset.top(otherwise: 0)
+                let first = BackdropCards.on(self) ? max(BackdropCards.topGap, MacInset.top(otherwise: 0)) : MacInset.top(otherwise: 0)
                 s.contentInsets = NSDirectionalEdgeInsets(top: section == .top ? first : 8, leading: 0, bottom: 0, trailing: 0)
                 // [backdrop-cards] The board's button and its status chips are one card on Soft Cards.
                 if section == .top { BackdropCards.card(s, on: BackdropCards.on(self), join: self.dataSource?.sectionIdentifier(for: index + 1) == .chips ? .below : []) }
@@ -357,15 +357,16 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
                 // [soft-cards] On a card the group's line stands as far under the card's top as the last task over its foot.
                 if BackdropCards.on(self) { config.headerTopPadding = 4 }
                 let s = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
+                s.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true }
                 s.contentInsets.leading = ListGutter.side   // the chips and the rows' card share one edge
                 s.contentInsets.trailing = ListGutter.side
                 // [backdrop-cards] On Soft Cards the group's line and its rows are one soft card, in place of the
                 // board's own card, as far in as every page's (`BackdropCards.side`).
                 if BackdropCards.on(self) {
                     // 4 pt more than the card's side: the line and the faces start 30 pt in, as every card's rows.
-                    s.contentInsets.leading = BackdropCards.side + dp(4)
-                    s.contentInsets.trailing = BackdropCards.side + dp(4)
-                    BackdropCards.card(s, on: true, header: true, keepWidth: true)
+                    s.contentInsets.leading = BackdropCards.side(for: environment.container.effectiveContentSize.width) + dp(4)
+                    s.contentInsets.trailing = BackdropCards.side(for: environment.container.effectiveContentSize.width) + dp(4)
+                    BackdropCards.card(s, on: true, header: true, keepWidth: true, width: environment.container.effectiveContentSize.width)
                     return ScrollBarLane.keep(s)
                 }
                 // UX study #175: in light the card is the page's white with a hairline edge, not a grey fill; the

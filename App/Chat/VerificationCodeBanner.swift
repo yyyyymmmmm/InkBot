@@ -17,10 +17,12 @@ import UIKit
     private let sendButton: UIButton
     private let dismissButton: UIButton
     private let glass: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        let view = UIVisualEffectView(effect: nil)
         view.cornerConfiguration = .capsule()
         return view
     }()
+    /// [content-layer] Standard content material behind the banner (HIG: no Liquid Glass in the content layer).
+    private let surface = SoftCardSurface()
     private let veil = UIView()
 
     init(messageId: String) {
@@ -60,6 +62,10 @@ import UIKit
             ])
         }
 
+        surface.isUserInteractionEnabled = false
+        surface.shape = .capsule
+        surface.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(surface)
         addSubview(glass)
         glass.translatesAutoresizingMaskIntoConstraints = false
 
@@ -119,6 +125,10 @@ import UIKit
         glass.contentView.addSubview(row)
 
         NSLayoutConstraint.activate([
+            surface.topAnchor.constraint(equalTo: topAnchor),
+            surface.bottomAnchor.constraint(equalTo: bottomAnchor),
+            surface.leadingAnchor.constraint(equalTo: leadingAnchor),
+            surface.trailingAnchor.constraint(equalTo: trailingAnchor),
             glass.topAnchor.constraint(equalTo: topAnchor),
             glass.bottomAnchor.constraint(equalTo: bottomAnchor),
             glass.leadingAnchor.constraint(equalTo: leadingAnchor),

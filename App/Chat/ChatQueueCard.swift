@@ -31,10 +31,12 @@ final class ChatQueueCard: UIView {
     private var controls: [String: Controls] = [:]
 
     private let glass: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        let view = UIVisualEffectView(effect: nil)
         view.cornerConfiguration = .corners(radius: .fixed(dp(20)))
         return view
     }()
+    /// [content-layer] Standard content material behind the queue card (HIG: no Liquid Glass in the content layer).
+    private let surface = SoftCardSurface()
     private let header = UILabel()
     private lazy var resume: UIButton = {
         var config = UIButton.Configuration.inkBotGlass()   // [desktoplook3] outlined in the look
@@ -78,6 +80,10 @@ final class ChatQueueCard: UIView {
             backing.layer.cornerCurve = .continuous
             addSubview(backing)
         }
+        surface.isUserInteractionEnabled = false
+        surface.radius = dp(20)
+        surface.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(surface)
         addSubview(glass)
         glass.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .vertical
@@ -101,6 +107,10 @@ final class ChatQueueCard: UIView {
         stack.addArrangedSubview(headerRow)
         stack.setCustomSpacing(dp(4), after: headerRow)
         NSLayoutConstraint.activate([
+            surface.topAnchor.constraint(equalTo: topAnchor),
+            surface.leadingAnchor.constraint(equalTo: leadingAnchor),
+            surface.trailingAnchor.constraint(equalTo: trailingAnchor),
+            surface.bottomAnchor.constraint(equalTo: bottomAnchor),
             glass.topAnchor.constraint(equalTo: topAnchor),
             glass.leadingAnchor.constraint(equalTo: leadingAnchor),
             glass.trailingAnchor.constraint(equalTo: trailingAnchor),

@@ -73,8 +73,9 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
     private lazy var bubble = skeleton.addBar()
     private var lines: [UIView] = []
     private let stack = UIStackView()
-    /// [backdrop] Under the intro on a chat background: a glass card, so the role and the grey words stay readable.
-    private let card = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+    /// [backdrop] Under the intro on a chat background: a standard content card (SoftCardSurface), so the role and
+    /// the grey words stay readable.
+    private let card = SoftCardSurface()
     private let head = HeadView(side: 80)
     private let titleLabel = UILabel()
     #if targetEnvironment(macCatalyst)
@@ -97,7 +98,8 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
 
         card.isUserInteractionEnabled = false
         card.isHidden = true
-        card.cornerConfiguration = .corners(radius: .fixed(dp(24)))
+        card.radius = dp(24)
+        card.backdrop = .chats
         addSubview(card)
         stack.axis = .vertical
         stack.alignment = .center

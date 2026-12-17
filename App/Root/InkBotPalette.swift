@@ -849,6 +849,10 @@ private struct GroupedPageModifier: ViewModifier {
                 }
                 .inkBotMacCardCorners()   // [mac-ui-issues] a Mac group box's corners, not iOS's card ends
                 // [backdrop-cards] On Soft Cards a little more room between sections, so each plate keeps its own.
+                // [soft-card-type] docs/InkBot-视觉设计规范.md §01/§02: every grouped page keeps the 20 pt page margin
+                // and the 12 pt room under its bar, unless it sets its own.
+                .contentMargins(.horizontal, dp(InkBotSpacing.sectionGap), for: .scrollContent)
+                .contentMargins(.top, dp(BackdropCards.topGap), for: .scrollContent)
                 .listSectionSpacing(cards ? .custom(BackdropPlates.sectionSpacing) : .compact)
                 .tint(Self.inkTint)
                 .inkBotInkSwitches()   // [paper-ink]

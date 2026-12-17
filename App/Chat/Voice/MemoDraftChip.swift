@@ -1,4 +1,4 @@
-// The memo draft chip (spec 1x-voice §3.6): a glass capsule above the composer's field holding a memo that waits in
+// The memo draft chip (spec 1x-voice §3.6): a standard content capsule above the composer's field holding a memo that waits in
 // this chat — play/pause, "Voice Memo 0:20" (and a status line while it loads or when it can't), and Remove. With a
 // chip the mic hides and the primary shows Send: the memo goes with the field's words as the next bubble.
 
@@ -9,10 +9,12 @@ final class MemoDraftChip: UIView {
     private(set) var memo: MemoFile?
 
     private let glass: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        let view = UIVisualEffectView(effect: nil)
         view.cornerConfiguration = .capsule()
         return view
     }()
+    /// [content-layer] Standard content material behind the draft chip (HIG: no Liquid Glass in the content layer).
+    private let surface = SoftCardSurface()
     private let playButton = UIButton(type: .system).inkBotPad()
     private let title = UILabel()
     private let status = UILabel()
@@ -24,6 +26,9 @@ final class MemoDraftChip: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         accessibilityIdentifier = "memo.chip"
+        surface.isUserInteractionEnabled = false
+        surface.shape = .capsule
+        addSubview(surface)
         addSubview(glass)
         playButton.tintColor = ChatPalette.tint
         playButton.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
@@ -108,6 +113,7 @@ final class MemoDraftChip: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         glass.frame = bounds
+        surface.frame = bounds
         playButton.frame = CGRect(x: 0, y: 0, width: dp(44), height: bounds.height)
         removeButton.frame = CGRect(x: bounds.width - dp(44), y: 0, width: dp(44), height: bounds.height)
         removeCircle.frame = CGRect(x: dp(6), y: (bounds.height - dp(32)) / 2, width: dp(32), height: dp(32))

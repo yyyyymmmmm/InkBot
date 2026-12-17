@@ -1,9 +1,10 @@
 // [presence] "<bot> is using its browser" / "<bot> is using its screen", with Watch (docs/spec/3x-presence.md §8.3;
-// the web app's startPhoneScreenNudges, R:src/bot-screen-menu.tsx:83-114). A Liquid Glass capsule — the system's own
-// untinted glass — at Apple's banner spot, built like the reply peek (App/Notifications/ReplyPeek.swift): the bot's
-// face, the words, and "Watch" in the tint colour. The whole capsule is one button; a swipe up sends it away; it leaves
-// by itself after 8 s (16 s with VoiceOver, and never while touched or VoiceOver-focused). One notice at a time: the same
-// bot's next notice refreshes it, another bot's replaces it, and it never shares the banner spot with a reply peek.
+// the web app's startPhoneScreenNudges, R:src/bot-screen-menu.tsx:83-114). A standard content capsule (SoftCardSurface,
+// as HIG keeps Liquid Glass to controls: no glass in the content layer) at Apple's banner spot, built like the reply
+// peek (App/Notifications/ReplyPeek.swift): the bot's face, the words, and "Watch" in the tint colour. The whole
+// capsule is one button; a swipe up sends it away; it leaves by itself after 8 s (16 s with VoiceOver, and never
+// while touched or VoiceOver-focused). One notice at a time: the same bot's next notice refreshes it, another bot's
+// replaces it, and it never shares the banner spot with a reply peek.
 //
 // Touches (spec §8.3, DECISION D36): ONE recognizer follows ONE finger from down to up, and what the touch was is
 // decided once, when it ends, from where it went: a finger that moved more than 10 pt is never a tap; up by more
@@ -285,9 +286,8 @@ import UIKit.UIGestureRecognizerSubclass
         } completion: { _ in notice.removeFromSuperview() }
     }
 
-    /// The capsule: glass, the bot's face, the words (up to two lines), and "Watch".
-    /// [Mac glass 2026-11-17] A `BackedGlassCard`, as the reply peek: on the Mac a veil under the glass.
-    final class NoticeView: BackedGlassCard, UIGestureRecognizerDelegate {
+    /// The capsule: the bot's face, the words (up to two lines), and "Watch" on a standard content surface.
+    final class NoticeView: UIView, UIGestureRecognizerDelegate {
         var onTap: (() -> Void)?
         var onDismiss: (() -> Void)?
         var onHold: ((Holder, Bool) -> Void)?
@@ -315,18 +315,16 @@ import UIKit.UIGestureRecognizerSubclass
         private var touchMoved = Date.distantPast
         /// How long the finger on the capsule has been still (0 with no finger on it).
         var secondsSinceTouchMoved: TimeInterval { touch == nil ? 0 : Date().timeIntervalSince(touchMoved) }
-        /// The system's own glass, untinted, as the bar's Back and ⋯ beside it.
-        private let glass: UIGlassEffect = {
-            let glass = UIGlassEffect(style: .regular)
-            glass.isInteractive = true
-            return glass
-        }()
+        /// [content-layer] Standard content material behind the capsule (HIG: no Liquid Glass in the content layer).
+        private let surface = SoftCardSurface()
         private static let leading: CGFloat = MacIdiom.pt(12)
         private static let trailing: CGFloat = MacIdiom.pt(18)
 
         init() {
-            super.init(effect: nil)
-            cornerConfiguration = .capsule()
+            super.init(frame: .zero)
+            surface.isUserInteractionEnabled = false
+            surface.shape = .capsule
+            addSubview(surface)
             isAccessibilityElement = true
             accessibilityTraits = [.button]
             accessibilityIdentifier = "presence-notice"
@@ -345,7 +343,7 @@ import UIKit.UIGestureRecognizerSubclass
             face.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([face.widthAnchor.constraint(equalToConstant: dp(40)), face.heightAnchor.constraint(equalToConstant: dp(40))])
 
-            message.textColor = .label   // system-ink-ok: on the system's untinted glass
+            message.textColor = ChatPalette.label
             message.numberOfLines = 2
             message.lineBreakMode = .byTruncatingTail
             message.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -364,11 +362,11 @@ import UIKit.UIGestureRecognizerSubclass
             contentStack.spacing = dp(10)
             contentStack.setCustomSpacing(Self.beforeWatch, after: message)
             contentStack.translatesAutoresizingMaskIntoConstraints = false
-            contentView.addSubview(contentStack)
+            addSubview(contentStack)
             NSLayoutConstraint.activate([
-                contentStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Self.leading),
-                contentStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -Self.trailing),
-                contentStack.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+                contentStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.leading),
+                contentStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.trailing),
+                contentStack.centerYAnchor.constraint(equalTo: centerYAnchor),
             ])
 
             // One recognizer, one finger, from the moment it lands (so a finger that rests on the capsule holds it)
@@ -386,7 +384,13 @@ import UIKit.UIGestureRecognizerSubclass
 
         private static let beforeWatch: CGFloat = MacIdiom.pt(12)
 
-        func materialize(_ on: Bool) { effect = on ? glass : nil }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if surface.frame != bounds { surface.frame = bounds }
+        }
+
+        /// The card stays a standard surface; the appear/dismiss alpha fade carries it in and out.
+        func materialize(_ on: Bool) {}
 
         /// 15 pt semibold at the default size, scaling with Dynamic Type (capped by `maximumContentSizeCategory`); at
         /// accessibility sizes the face steps aside to leave the words their room.

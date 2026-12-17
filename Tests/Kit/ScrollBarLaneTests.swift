@@ -133,5 +133,6 @@ import UIKit
         BackdropCards.card(section, on: true)
         #expect(section.contentInsets.trailing == BackdropCards.side)
         #expect(section.decorationItems.first?.contentInsets.trailing == BackdropCards.side)
+        #expect(BackdropCards.side == 20 && BackdropCards.side(for: 320) == 12)
     }
 }

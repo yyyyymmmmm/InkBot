@@ -51,6 +51,16 @@ import UIKit
         BackdropCards.card(section, on: true, header: true, excludingHeader: 38)
         #expect(section.decorationItems.count == 1)
         #expect(section.decorationItems.first?.contentInsets.top == 38)
+        // [soft-card-type] Without a named height the card leaves the section's header its own absolute height.
+        let sized = NSCollectionLayoutSection(group: .vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
+        sized.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
+            layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(32)),
+            elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)]
+        BackdropCards.card(sized, on: true, header: true)
+        #expect(sized.decorationItems.first?.contentInsets.top == 32)
+        // [soft-card-type] Page margin and narrow-page margin per docs/InkBot-视觉设计规范.md §01/§02.
+        #expect(BackdropCards.side == 20 && BackdropCards.gap == 12 && BackdropCards.topGap == 12)
+        #expect(BackdropCards.side(for: 390) == 20 && BackdropCards.side(for: 320) == 12)
     }
 
     @Test func ordinaryListsRequireAnInstalledPage() {
@@ -147,28 +157,29 @@ import UIKit
         #expect(!app.cards && suite.object(forKey: "hqn.appBackground.cards") == nil, "Reset turns it off")
     }
 
-    /// [soft-card-style] Soft Cards › Style: Glass is the standard now (Liquid Glass, barely tinted); Tinted and Solid
-    /// are stored picks; the standard is not stored, kept on the app's background only, gone with Reset; a value this
-    /// build doesn't know reads as the standard.
-    @Test func softCardStyleIsGlassUntilPicked() {
+    /// [soft-card-type] Soft Cards › Style: Solid (the theme's card colour, on the card's rim and shadow) is the
+    /// standard; Tinted and Glass are stored picks; the standard is not stored, kept on the app's background only,
+    /// gone with Reset; a value this build doesn't know reads as the standard.
+    @Test func softCardStyleIsSolidUntilPicked() {
         let (suite, folder) = fresh()
         let app = Backdrop(place: .app, defaults: suite, folder: folder)
-        #expect(app.cardStyle == .glass, "Liquid Glass is the standard card")
+        #expect(app.cardStyle == .solid, "the theme's card colour is the standard card")
         app.setCardStyle(.tinted)
         #expect(suite.string(forKey: "hqn.appBackground.cardStyle") == "tinted")
         #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .tinted)
-        app.setCardStyle(.solid)
-        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .solid)
         app.setCardStyle(.glass)
+        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .glass)
+        #expect(suite.string(forKey: "hqn.appBackground.cardStyle") == "glass")
+        app.setCardStyle(.solid)
         #expect(suite.object(forKey: "hqn.appBackground.cardStyle") == nil, "the standard is not stored")
         let chats = Backdrop(place: .chats, defaults: suite, folder: folder)
-        chats.setCardStyle(.solid)
-        #expect(chats.cardStyle == .glass && suite.object(forKey: "hqn.chatBackground.cardStyle") == nil, "chats have no Soft Cards")
+        chats.setCardStyle(.tinted)
+        #expect(chats.cardStyle == .solid && suite.object(forKey: "hqn.chatBackground.cardStyle") == nil, "chats have no Soft Cards")
         suite.set("velvet", forKey: "hqn.appBackground.cardStyle")
-        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .glass, "an unknown style is the standard")
+        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .solid, "an unknown style is the standard")
         app.setCardStyle(.tinted)
         app.reset()
-        #expect(app.cardStyle == .glass && suite.object(forKey: "hqn.appBackground.cardStyle") == nil, "Reset puts Glass back")
+        #expect(app.cardStyle == .solid && suite.object(forKey: "hqn.appBackground.cardStyle") == nil, "Reset puts Solid back")
     }
 
     /// [soft-card-style] Glass cards are solid under Reduce Transparency, as Glass bubbles are; the others draw as picked.

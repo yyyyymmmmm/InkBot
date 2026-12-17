@@ -47,7 +47,7 @@ import UIKit
     static func reset() { activity = .all; kind = .all }
 }
 
-final class BotsViewController: UIViewController, UICollectionViewDelegate, UISearchResultsUpdating {
+final class BotsViewController: UIViewController, UICollectionViewDelegate, UISearchResultsUpdating, UIContextMenuInteractionDelegate {
     private let services: any AppServices
     private let makeChat: (any ChatSessionModel) -> UIViewController
     /// Called when the roster changes (`services.onBotsChange`), even while the list is off screen: the tab controller
@@ -102,6 +102,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private var botsByID: [String: Bot] = [:]
     private var sections: [BotListSection] = []
+    /// [soft-card-type] Sections whose title is a boundary supplementary item (outside the card, pinned).
+    private var headerSections: Set<BotListSectionID> = []
     /// Collapsed sections, for this session only (Hidden starts collapsed, `HB/hidden-bots.ts`).
     private var collapsed: Set<BotListSectionID> = {
         #if DEBUG
@@ -557,6 +559,117 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         }
     }
 
+    /// [soft-card-type] A section's title as a boundary supplementary view: outside its card and pinned.
+    private func configureHeaderCell(_ cell: SoftCardListCell, id: BotListSectionID, sectionIndex: Int) {
+        guard let section = sections.first(where: { $0.id == id }) else { return }
+        let first = sectionIndex == 0
+        let collapsed = self.collapsed.contains(id)
+        let heading: String = switch id {
+        case .pinned: String(localized: "Pinned Agents")
+        case .groups: String(localized: "Group Chats")
+        case .unassigned: UIDevice.current.userInterfaceIdiom == .phone && section.rooms.isEmpty
+            && !self.sections.contains(where: { if case .user = $0.id { return true }; return false })
+            ? (self.sections.contains { $0.id == .pinned } ? String(localized: "Other Agents") : String(localized: "All Agents"))
+            : String(localized: "Unassigned")
+        case .hidden: String(localized: "Hidden")
+        default: section.title ?? ""
+        }
+        if case .user(let sectionId) = id, let organizer = self.organizer {
+            // Settings stream: a user section's header; [botsminimal] its menu is a hold on the name
+            // (`organizer.sectionContextMenu`), VoiceOver gets the same items as actions. The drop target highlights.
+            let highlighted = organizer.dropTarget == id
+            let actions = organizer.sectionNodes(sectionId).compactMap { node -> BotSectionHeaderView.Action? in
+                guard case .action(let run) = node.kind, !node.disabled else { return nil }
+                return .init(name: node.title, run: run)
+            }
+            cell.contentConfiguration = UIHostingConfiguration {
+                BotSectionHeaderView(title: heading, count: section.bots.count + section.rooms.count, collapsed: collapsed, first: first,
+                                     unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"), actions: actions)
+                    .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
+            }.inkBotMargins()
+            .margins(.all, 0)
+            .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
+            cell.accessibilityIdentifier = "section-header-\(section.title ?? "")"
+        } else if id == .unassigned {
+            // [bots-groupby] Unassigned, once there are sections: its bots and group chats; a drop target lights up.
+            let highlighted = self.organizer?.dropTarget == id
+            cell.contentConfiguration = UIHostingConfiguration {
+                BotSectionHeaderView(title: heading, count: section.bots.count + section.rooms.count, collapsed: collapsed, first: first,
+                                     unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"))
+                    .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
+            }.inkBotMargins()
+            .margins(.all, 0)
+            .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
+            cell.accessibilityIdentifier = "section-header-unassigned"
+        } else if id == .groups || id != .hidden && id != .pinned && section.bots.isEmpty && !section.rooms.isEmpty
+                    || { if case .groupSection = id { true } else { false } }() {
+            // [groups] The Group Chats header (every room of the block) and a room sub-block's; a drop target lights up.
+            let count = id == .groups ? self.groupBlockCount : section.rooms.count
+            let highlighted = self.organizer?.dropTarget == id
+            cell.contentConfiguration = UIHostingConfiguration {
+                BotSectionHeaderView(title: heading, count: count, collapsed: collapsed, first: first, unit: ("group chat", "group chats"))
+                    .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
+            }.inkBotMargins()
+            .margins(.all, 0)
+            .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
+            cell.accessibilityIdentifier = id == .groups ? "section-header-groups" : "section-header-group-\(section.title ?? "")"
+        } else if case .gateway(let accountId) = id, let meta = self.unifiedRoster?.metaByAccountId[accountId] {
+            let gwCollapsed = GatewayGroupPrefs.isCollapsed(accountId)
+            let ordered = self.unifiedRoster?.orderedAccountIds ?? []
+            let actions: [BotSectionHeaderView.Action] = {
+                var list: [BotSectionHeaderView.Action] = []
+                if let idx = ordered.firstIndex(of: accountId), ordered.count > 1 {
+                    if idx > 0 { list.append(.init(name: "Move Up") { GatewayGroupPrefs.move(accountId, by: -1, among: ordered) }) }
+                    if idx < ordered.count - 1 { list.append(.init(name: "Move Down") { GatewayGroupPrefs.move(accountId, by: 1, among: ordered) }) }
+                }
+                return list
+            }()
+            cell.contentConfiguration = UIHostingConfiguration {
+                BotSectionHeaderView(
+                    title: meta.title,
+                    count: meta.itemCount,
+                    collapsed: gwCollapsed, first: first,
+                    unit: ("bot", "bots"),
+                    actions: actions,
+                    gatewayTone: meta.tone,
+                    gatewayStatus: meta.statusLabel,
+                    gatewaySymbol: meta.kind.symbolName
+                )
+            }.inkBotMargins()
+            .margins(.all, 0)
+            .minSize(height: BackdropCards.live ? 0 : nil)
+            cell.accessibilityIdentifier = "section-header-gateway-\(meta.title)"
+        } else {
+            // The folded faces count too; under Hidden, its rooms (UX study #254), and under Pinned the pinned rooms
+            // past the tiles (audit 05-6). With rooms among them VoiceOver says "chats", not "bots" (audit 05-9).
+            let count = section.bots.count + (id == .pinned ? self.foldedTileCount : 0) + section.rooms.count
+            cell.contentConfiguration = UIHostingConfiguration {
+                BotSectionHeaderView(title: heading,
+                                     count: count, collapsed: collapsed, first: first,
+                                     unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"))
+            }.inkBotMargins()
+            .margins(.all, 0)
+            .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
+            if case .hidden = id { cell.accessibilityIdentifier = "section-header-hidden" }      // settings stream (UI tests)
+        }
+        #if targetEnvironment(macCatalyst)
+        // Fit the section header's hover box below its top spacing (matching `BotSectionHeaderView`) and aligned with the rows below.
+        cell.configurationUpdateHandler = { cell, _ in
+            if cell.focusEffect != nil { cell.focusEffect = nil }
+            var background = UIBackgroundConfiguration.clear()
+            let topGap: CGFloat = Theme.isDesktop ? 10 : BackdropCards.live ? 0 : Density.compact ? 4 : 8
+            var insets = MacSelection.insets
+            insets.top += topGap
+            background.backgroundInsets = insets
+            background.cornerRadius = MacSelection.radius
+            cell.backgroundConfiguration = background
+        }
+        #else
+        cell.backgroundConfiguration = .clear()
+        #endif
+    
+    }
+
     // MARK: - Layout
 
     private func makeLayout() -> UICollectionViewLayout {
@@ -588,7 +701,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                case .list(let above)? = self.dataSource?.sectionIdentifier(for: index - 1) {
                 switch above { case .pinned, .user: apart = true; default: break }
             }
-            let list = self.listSection(environment, first: index == 0, apart: apart)
+            let blockID: BotListSectionID? = if case .list(let id) = section { id } else { nil }
+            let header = blockID.map { self.headerSections.contains($0) } ?? false
+            let list = self.listSection(environment, first: index == 0, apart: apart, header: header)
             // [backdrop-cards] The bots' and group chats' sections; the filter token and the notices stay as they are.
             if case .list = section {
                 var join: BackdropCards.Join = isPinned(index - 1) && isLoose(index) ? .above : []
@@ -597,7 +712,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 var lastIsRoom = false
                 let count = self.collectionView.numberOfItems(inSection: index)
                 if count > 0, case .room? = self.dataSource?.itemIdentifier(for: IndexPath(item: count - 1, section: index)) { lastIsRoom = true }
-                BackdropCards.card(list, on: BackdropCards.on(self), join: join, extraBottom: lastIsRoom && !join.contains(.below) ? (Density.compact ? -1 : -3) : 0)
+                BackdropCards.card(list, on: BackdropCards.on(self), header: header, join: join,
+                                   extraBottom: lastIsRoom && !join.contains(.below) ? (Density.compact ? -1 : -3) : 0,
+                                   width: environment.container.effectiveContentSize.width)
             }
             return list
         }
@@ -647,7 +764,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         let roomy = !Theme.isDesktop || DeviceWord.isMac
         // [top-bar-gap] The iPhone and iPad's Desktop Look: the look's room under its bar's edge, not 4 pt.
         // [soft-cards] On Soft Cards the first card stands one gap under the bar, as on every page.
-        let opening = rosterGap ?? (BackdropCards.on(self) ? BackdropCards.gap : roomy ? Self.openingGap : 4 + DesktopRows.underBar)
+        let opening = rosterGap ?? (BackdropCards.on(self) ? BackdropCards.topGap : roomy ? Self.openingGap : 4 + DesktopRows.underBar)
         let top = first ? opening : 4
         // [soft-cards] A card of faces alone ends at the names: the room under them is the card's own, and the next card
         // one gap on (it stood 18 pt off, every other card 10).
@@ -656,16 +773,21 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         // [backdrop-cards] The faces' names too. Joined to the rows under them, the faces stand as far under the card's
         // top as the last row stands over its foot.
         BackdropCards.card(section, on: BackdropCards.on(self), keepWidth: true, join: joinBelow ? .below : [],
-                           extraTop: joinBelow ? (Density.compact ? 4 : 7) + BackdropCards.grown(12) : 0)
+                           extraTop: joinBelow ? (Density.compact ? 4 : 7) + BackdropCards.grown(12) : 0,
+                           width: environment.container.effectiveContentSize.width)
         return section
     }
 
     /// `first`: rows open the list (no pinned faces, or the faces drawn as rows at accessibility sizes), so they start
     /// `openingGap` down, clear of the bar's edge, as the tiles do (`tileSection`).
     /// `apart`: [mac] the unassigned rows under a section, set off by a header's room without its words.
-    private func listSection(_ environment: NSCollectionLayoutEnvironment, first: Bool, apart: Bool = false) -> NSCollectionLayoutSection {
+    private func listSection(_ environment: NSCollectionLayoutEnvironment, first: Bool, apart: Bool = false, header: Bool = false) -> NSCollectionLayoutSection {
         var config = UICollectionLayoutListConfiguration(appearance: .plain)
         config.backgroundColor = .clear
+        if header {
+            config.headerMode = .supplementary
+            config.headerTopPadding = 0
+        }
         // [botsminimal] No rules between the rows, in either look (owner, 2026-10-27).
         config.showsSeparators = false
         config.leadingSwipeActionsConfigurationProvider = { [weak self] indexPath in
@@ -703,8 +825,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         }
         config.springRows(in: self.collectionView)
         let section = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
+        if header { section.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true } }
         if first, let rosterGap { section.contentInsets.top = rosterGap }
-        else if first, BackdropCards.on(self) { section.contentInsets.top = BackdropCards.gap }   // [soft-cards] as the tiles
+        else if first, BackdropCards.on(self) { section.contentInsets.top = BackdropCards.topGap }   // [soft-cards] as the tiles
         else if first && UIDevice.current.userInterfaceIdiom == .phone { section.contentInsets.top = 0 }
         else if first && (!Theme.isDesktop || DeviceWord.isMac) { section.contentInsets.top = Self.openingGap }   // [mac] Round 7: as the tiles
         else if first { section.contentInsets.top += DesktopRows.underBar }   // [top-bar-gap] as the tiles
@@ -713,6 +836,58 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         // (owner 2026-11-23, as Sessions' lists 2026-11-22). On Soft Cards the card keeps the lane (`BackdropCards.card`).
         if !BackdropCards.on(self) { section.contentInsets.trailing += ScrollBarLane.listTrailing }
         return section
+    }
+
+    /// [soft-card-type] The id of the section whose title a header view draws (found from the view itself).
+    private func headerSectionID(for view: UIView) -> BotListSectionID? {
+        let kind = UICollectionView.elementKindSectionHeader
+        for path in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: kind)
+        where collectionView.supplementaryView(forElementKind: kind, at: path) === view {
+            if case .list(let id)? = dataSource.sectionIdentifier(for: path.section) { return id }
+        }
+        return nil
+    }
+
+    private func headerPath(for id: BotListSectionID) -> IndexPath? {
+        let snapshot = dataSource.snapshot()
+        guard let section = snapshot.sectionIdentifiers.firstIndex(where: {
+            if case .list(let sid) = $0 { return sid == id }
+            return false
+        }) else { return nil }
+        return IndexPath(item: 0, section: section)
+    }
+
+    private func reloadHeader(_ id: BotListSectionID) {
+        guard let path = headerPath(for: id), let header = collectionView.supplementaryView(
+            forElementKind: UICollectionView.elementKindSectionHeader, at: path) as? SoftCardListCell else { return }
+        configureHeaderCell(header, id: id, sectionIndex: path.section)
+    }
+
+    private func reloadVisibleHeaders() {
+        let kind = UICollectionView.elementKindSectionHeader
+        for path in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: kind) {
+            guard case .list(let id)? = dataSource.sectionIdentifier(for: path.section),
+                  let header = collectionView.supplementaryView(forElementKind: kind, at: path) as? SoftCardListCell else { continue }
+            configureHeaderCell(header, id: id, sectionIndex: path.section)
+        }
+    }
+
+    @objc private func headerTapped(_ gesture: UITapGestureRecognizer) {
+        guard let view = gesture.view, let id = headerSectionID(for: view) else { return }
+        toggle(id)
+    }
+
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
+                                configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+        guard let view = interaction.view, let id = headerSectionID(for: view) else { return nil }
+        if case .gateway(let accountId) = id, let meta = unifiedRoster?.metaByAccountId[accountId], let appModel {
+            let ordered = unifiedRoster?.orderedAccountIds ?? []
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self, weak appModel] _ in
+                appModel?.gatewayHeaderMenu(for: meta, orderedIds: ordered, from: self)
+            }
+        }
+        if case .user(let sectionId) = id, let organizer { return organizer.sectionContextMenu(sectionId) }
+        return nil
     }
 
     // MARK: - Cells
@@ -802,114 +977,17 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             cell.backgroundConfiguration = .clear()
             #endif
         }
-        let headerRegistration = UICollectionView.CellRegistration<SoftCardListCell, BotListSectionID> { [weak self] cell, path, id in
-            guard let self, let section = self.sections.first(where: { $0.id == id }) else { return }
-            let first = path.section == 0
-            let collapsed = self.collapsed.contains(id)
-            let heading: String = switch id {
-            case .pinned: String(localized: "Pinned Agents")
-            case .groups: String(localized: "Group Chats")
-            case .unassigned: UIDevice.current.userInterfaceIdiom == .phone && section.rooms.isEmpty
-                && !self.sections.contains(where: { if case .user = $0.id { return true }; return false })
-                ? (self.sections.contains { $0.id == .pinned } ? String(localized: "Other Agents") : String(localized: "All Agents"))
-                : String(localized: "Unassigned")
-            case .hidden: String(localized: "Hidden")
-            default: section.title ?? ""
-            }
-            if case .user(let sectionId) = id, let organizer = self.organizer {
-                // Settings stream: a user section's header; [botsminimal] its menu is a hold on the name
-                // (`organizer.sectionContextMenu`), VoiceOver gets the same items as actions. The drop target highlights.
-                let highlighted = organizer.dropTarget == id
-                let actions = organizer.sectionNodes(sectionId).compactMap { node -> BotSectionHeaderView.Action? in
-                    guard case .action(let run) = node.kind, !node.disabled else { return nil }
-                    return .init(name: node.title, run: run)
-                }
-                cell.contentConfiguration = UIHostingConfiguration {
-                    BotSectionHeaderView(title: heading, count: section.bots.count + section.rooms.count, collapsed: collapsed, first: first,
-                                         unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"), actions: actions)
-                        .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
-                }.inkBotMargins()
-                .margins(.all, 0)
-                .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
-                cell.accessibilityIdentifier = "section-header-\(section.title ?? "")"
-            } else if id == .unassigned {
-                // [bots-groupby] Unassigned, once there are sections: its bots and group chats; a drop target lights up.
-                let highlighted = self.organizer?.dropTarget == id
-                cell.contentConfiguration = UIHostingConfiguration {
-                    BotSectionHeaderView(title: heading, count: section.bots.count + section.rooms.count, collapsed: collapsed, first: first,
-                                         unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"))
-                        .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
-                }.inkBotMargins()
-                .margins(.all, 0)
-                .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
-                cell.accessibilityIdentifier = "section-header-unassigned"
-            } else if id == .groups || id != .hidden && id != .pinned && section.bots.isEmpty && !section.rooms.isEmpty
-                        || { if case .groupSection = id { true } else { false } }() {
-                // [groups] The Group Chats header (every room of the block) and a room sub-block's; a drop target lights up.
-                let count = id == .groups ? self.groupBlockCount : section.rooms.count
-                let highlighted = self.organizer?.dropTarget == id
-                cell.contentConfiguration = UIHostingConfiguration {
-                    BotSectionHeaderView(title: heading, count: count, collapsed: collapsed, first: first, unit: ("group chat", "group chats"))
-                        .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
-                }.inkBotMargins()
-                .margins(.all, 0)
-                .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
-                cell.accessibilityIdentifier = id == .groups ? "section-header-groups" : "section-header-group-\(section.title ?? "")"
-            } else if case .gateway(let accountId) = id, let meta = self.unifiedRoster?.metaByAccountId[accountId] {
-                let gwCollapsed = GatewayGroupPrefs.isCollapsed(accountId)
-                let ordered = self.unifiedRoster?.orderedAccountIds ?? []
-                let actions: [BotSectionHeaderView.Action] = {
-                    var list: [BotSectionHeaderView.Action] = []
-                    if let idx = ordered.firstIndex(of: accountId), ordered.count > 1 {
-                        if idx > 0 { list.append(.init(name: "Move Up") { GatewayGroupPrefs.move(accountId, by: -1, among: ordered) }) }
-                        if idx < ordered.count - 1 { list.append(.init(name: "Move Down") { GatewayGroupPrefs.move(accountId, by: 1, among: ordered) }) }
-                    }
-                    return list
-                }()
-                cell.contentConfiguration = UIHostingConfiguration {
-                    BotSectionHeaderView(
-                        title: meta.title,
-                        count: meta.itemCount,
-                        collapsed: gwCollapsed, first: first,
-                        unit: ("bot", "bots"),
-                        actions: actions,
-                        gatewayTone: meta.tone,
-                        gatewayStatus: meta.statusLabel,
-                        gatewaySymbol: meta.kind.symbolName
-                    )
-                }.inkBotMargins()
-                .margins(.all, 0)
-                .minSize(height: BackdropCards.live ? 0 : nil)
-                cell.accessibilityIdentifier = "section-header-gateway-\(meta.title)"
-            } else {
-                // The folded faces count too; under Hidden, its rooms (UX study #254), and under Pinned the pinned rooms
-                // past the tiles (audit 05-6). With rooms among them VoiceOver says "chats", not "bots" (audit 05-9).
-                let count = section.bots.count + (id == .pinned ? self.foldedTileCount : 0) + section.rooms.count
-                cell.contentConfiguration = UIHostingConfiguration {
-                    BotSectionHeaderView(title: heading,
-                                         count: count, collapsed: collapsed, first: first,
-                                         unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"))
-                }.inkBotMargins()
-                .margins(.all, 0)
-                .minSize(height: BackdropCards.live ? 0 : nil)   // [soft-cards] on a card the name is 34 pt, under a list row's 44 pt least
-                if case .hidden = id { cell.accessibilityIdentifier = "section-header-hidden" }      // settings stream (UI tests)
-            }
-            #if targetEnvironment(macCatalyst)
-            // Fit the section header's hover box below its top spacing (matching `BotSectionHeaderView`) and aligned with the rows below.
-            cell.configurationUpdateHandler = { cell, _ in
-                if cell.focusEffect != nil { cell.focusEffect = nil }
-                var background = UIBackgroundConfiguration.clear()
-                let topGap: CGFloat = Theme.isDesktop ? 10 : BackdropCards.live ? 0 : Density.compact ? 4 : 8
-                var insets = MacSelection.insets
-                insets.top += topGap
-                background.backgroundInsets = insets
-                background.cornerRadius = MacSelection.radius
-                cell.backgroundConfiguration = background
-            }
-            #else
-            cell.backgroundConfiguration = .clear()
-            #endif
+        let headerRegistration = UICollectionView.SupplementaryRegistration<SoftCardListCell>(
+            elementKind: UICollectionView.elementKindSectionHeader) { [weak self] cell, _, path in
+            guard let self, case .list(let id)? = self.dataSource.sectionIdentifier(for: path.section) else { return }
+            self.configureHeaderCell(cell, id: id, sectionIndex: path.section)
+            cell.gestureRecognizers?.filter { $0.name == "botHeaderTap" }.forEach(cell.removeGestureRecognizer)
+            let tap = UITapGestureRecognizer(target: self, action: #selector(self.headerTapped(_:)))
+            tap.name = "botHeaderTap"
+            cell.addGestureRecognizer(tap)
+            if cell.interactions.isEmpty { cell.addInteraction(UIContextMenuInteraction(delegate: self)) }
         }
+
         let hintRegistration = UICollectionView.CellRegistration<SoftCardListCell, String> { cell, _, id in
             if id.hasPrefix("group:") {   // [groups] an empty room sub-block while a room is dragged
                 cell.contentConfiguration = UIHostingConfiguration { GroupSectionHintView() }.inkBotMargins().margins(.all, 0)
@@ -1127,7 +1205,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             switch item {
             case .row(let id): collectionView.dequeueConfiguredReusableCell(using: rowRegistration, for: indexPath, item: id)
             case .tile(let id): collectionView.dequeueConfiguredReusableCell(using: tileRegistration, for: indexPath, item: id)
-            case .header(let id): collectionView.dequeueConfiguredReusableCell(using: headerRegistration, for: indexPath, item: id)
+            case .header: SoftCardListCell()
             case .skeleton(let n): collectionView.dequeueConfiguredReusableCell(using: skeletonRegistration, for: indexPath, item: n)
             case .notice(let kind): collectionView.dequeueConfiguredReusableCell(using: noticeRegistration, for: indexPath, item: kind)
             case .hint(let id): collectionView.dequeueConfiguredReusableCell(using: hintRegistration, for: indexPath, item: id)
@@ -1142,6 +1220,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             case .scopedRoomTile(let key): collectionView.dequeueConfiguredReusableCell(using: scopedRoomTileRegistration, for: indexPath, item: key)
             case .gatewayStatus(let id): collectionView.dequeueConfiguredReusableCell(using: gatewayStatusRegistration, for: indexPath, item: id)
             }
+        }
+        dataSource.supplementaryViewProvider = { cv, _, path in
+            cv.dequeueConfiguredReusableSupplementary(using: headerRegistration, for: path)
         }
     }
 
@@ -1242,6 +1323,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         chatLists = currentChatLists()
 
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        headerSections.removeAll()
         if let token = BotsBar.token(kind: kind, activity: activity) {
             snapshot.appendSections([.token])
             snapshot.appendItems([.token(token)])
@@ -1304,30 +1386,30 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 case .results: snapshot.appendItems(section.bots.map { .row($0.id) })
                 case .unassigned, .everything:
                     // [bots-groupby] With sections, Unassigned has a header and folds; its rooms are among its bots.
-                    if section.title != nil { snapshot.appendItems([.header(section.id)]) }
+                    if section.title != nil { headerSections.insert(section.id) }
                     // A block without a header can't be folded: rows folded under Unassigned stay listed once its
                     // header goes with the last section (audit 05-1: they vanished, with nothing left to unfold).
                     if !isFolded(section.id) { snapshot.appendItems(withChats(items(section))) }
                 case .pinned where BotListLayout.isPinnedRows(section):
                     // Keep the existing pin order and drag model. The display heading owns no extra rows.
                     if !section.bots.isEmpty || !section.rooms.isEmpty {
-                        snapshot.appendItems([.header(.pinned)])
+                        headerSections.insert(.pinned)
                         if !collapsed.contains(.pinned) {
                             snapshot.appendItems(withChats(section.bots.map { .row($0.id) }) + section.rooms.map { .room($0.id) })
                         }
                     }
                 case .groups:   // [groups]
-                    snapshot.appendItems([.header(.groups)])
+                    headerSections.insert(.groups)
                     if !collapsed.contains(.groups) { snapshot.appendItems(section.rooms.map { .room($0.id) }) }
                 case .groupSection(let id):   // [groups] a user section's rooms, inside Group Chats
                     guard !collapsed.contains(.groups) else { break }
-                    snapshot.appendItems([.header(section.id)])
+                    headerSections.insert(section.id)
                     if !collapsed.contains(section.id) {
                         snapshot.appendItems(section.rooms.map { .room($0.id) })
                         if section.rooms.isEmpty { snapshot.appendItems([.hint("group:\(id)")]) }
                     }
                 default:
-                    snapshot.appendItems([.header(section.id)])
+                    headerSections.insert(section.id)
                     let lead = section.id == .pinned ? tileBots : []
                     if !collapsed.contains(section.id) {
                         // [bots-groupby] A user section's group chats are drawn among its bots, and so are Pinned's
@@ -1362,6 +1444,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         signatures = next
         let animate = animated && view.window != nil && !InkBotMotion.reduced
         dataSource.apply(snapshot, animatingDifferences: animate)
+        reloadVisibleHeaders()
         // A row starts or stops working: its neighbours' hairlines are asked again.
         let rings = Set(snapshot.itemIdentifiers.filter { item in
             if case .row(let id) = item, let bot = botsByID[id] { return BotList.showsArc(bot) }
@@ -1683,7 +1766,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             if pinsAsRows {
                 sections.append(BotListSection(id: .pinned, title: BotList.pinnedSectionName, bots: roster.pinnedBots.map(\.bot), rooms: roster.pinnedRooms.map(\.room)))
                 snapshot.appendSections([.list(.pinned)])
-                snapshot.appendItems([.header(.pinned)])
+                headerSections.insert(.pinned)
                 if !collapsed.contains(.pinned) {
                     snapshot.appendItems(roster.pinnedBots.map { .scopedRow($0.wireKey) } + roster.pinnedRooms.map { .scopedRoom($0.wireKey) })
                 }
@@ -1701,7 +1784,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 if !overflowBots.isEmpty || !overflowRooms.isEmpty {
                     sections.append(BotListSection(id: .pinned, title: BotList.pinnedSectionName, bots: overflowBots.map(\.bot), rooms: overflowRooms.map(\.room)))
                     snapshot.appendSections([.list(.pinned)])
-                    snapshot.appendItems([.header(.pinned)])
+                    headerSections.insert(.pinned)
                     if !collapsed.contains(.pinned) {
                         snapshot.appendItems(overflowBots.map { .scopedRow($0.wireKey) } + overflowRooms.map { .scopedRoom($0.wireKey) })
                     }
@@ -1748,7 +1831,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 let title = roster.pinnedBots.isEmpty ? String(localized: "All Agents") : String(localized: "Other Agents")
                 sections.append(BotListSection(id: .unassigned, title: title, bots: others.map(\.bot)))
                 snapshot.appendSections([.list(.unassigned)])
-                snapshot.appendItems([.header(.unassigned)])
+                headerSections.insert(.unassigned)
                 if !collapsed.contains(.unassigned) {
                     snapshot.appendItems(scopedItems(others.map { .bot($0.wireKey) }))
                 }
@@ -1758,7 +1841,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             let sectionId = BotListSectionID.gateway(group.meta.accountId)
             sections.append(BotListSection(id: sectionId, title: group.meta.title, bots: group.bots.map(\.bot), rooms: group.rooms.map(\.room)))
             snapshot.appendSections([.list(sectionId)])
-            snapshot.appendItems([.header(sectionId)])
+            headerSections.insert(sectionId)
             guard !GatewayGroupPrefs.isCollapsed(group.meta.accountId) else { continue }
             let rows = group.mergedRows()
             if rows.isEmpty {
@@ -1773,7 +1856,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         if !roster.hiddenBots.isEmpty || !roster.hiddenRooms.isEmpty {
             sections.append(BotListSection(id: .hidden, title: String(localized: "Hidden"), bots: roster.hiddenBots.map(\.bot), rooms: roster.hiddenRooms.map(\.room)))
             snapshot.appendSections([.list(.hidden)])
-            snapshot.appendItems([.header(.hidden)])
+            headerSections.insert(.hidden)
             if !collapsed.contains(.hidden) {
                 snapshot.appendItems(roster.hiddenBots.map { .scopedRow($0.wireKey) } + roster.hiddenRooms.map { .scopedRoom($0.wireKey) })
             }
@@ -2812,9 +2895,10 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         }
     }
 
-    /// [botslist] A user section's header cell (the Delete Section question is anchored on its ⋯).
+    /// [botslist] A user section's header view (the Delete Section question is anchored on its ⋯).
     func headerCell(forSection id: String) -> UICollectionViewCell? {
-        dataSource.indexPath(for: .header(.user(id))).flatMap { collectionView.cellForItem(at: $0) }
+        guard let path = headerPath(for: .user(id)) else { return nil }
+        return collectionView.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader, at: path) as? UICollectionViewCell
     }
 
     private func liftedPreview(at indexPath: IndexPath) -> UITargetedPreview? {
@@ -2911,7 +2995,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         var index = destination.section
         var items = snapshot.itemIdentifiers(inSection: ids[index]).filter { $0 != .row(id) }
         var at = min(max(0, destination.item), items.count)
-        if at == 0, case .header? = items.first, index > 0, case .list(let previous) = ids[index - 1],
+        if at == 0, index > 0, case .list(let previous) = ids[index - 1],
            BotsOrganizer.isOrderedBlock(previous), !isFolded(previous) {
             index -= 1
             items = snapshot.itemIdentifiers(inSection: ids[index]).filter { $0 != .row(id) }
@@ -2926,8 +3010,13 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     /// [manualorder] Whether the point is over a section's header (a drop there files the bot, as before: no place).
     func isHeader(at point: CGPoint) -> Bool {
-        guard let path = collectionView.indexPathForItem(at: point), case .header? = dataSource.itemIdentifier(for: path) else { return false }
-        return true
+        let kind = UICollectionView.elementKindSectionHeader
+        for path in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: kind) {
+            if let frame = collectionView.collectionViewLayout.layoutAttributesForSupplementaryView(ofKind: kind, at: path)?.frame, frame.contains(point) {
+                return true
+            }
+        }
+        return false
     }
 
     /// [manualorder] A block's rows show in the order `ids` now, before the roster's rebuild lands (same order, no
@@ -3022,12 +3111,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     /// The drop target changed: its header redraws highlighted.
     func dropTargetChanged() {
-        var snapshot = dataSource.snapshot()
-        let headers = snapshot.itemIdentifiers.filter { if case .header = $0 { return true } else { return false } }
-        guard !headers.isEmpty else { return }
-        for item in headers { signatures[item] = signature(item) }
-        snapshot.reconfigureItems(headers)
-        dataSource.apply(snapshot, animatingDifferences: false)
+        reloadVisibleHeaders()
         remarkOnShow()   // [m9/ipad]
     }
 

@@ -16,17 +16,24 @@ import UIKit
         return max(a, b) / min(a, b)
     }
 
-    /// [soft-card-style] Glass is the standard card and stays nearly clear: a light page-colour veil (10 %), not the
-    /// 20–90 % density the Tinted card needs to hit 4.5:1; Reduce Transparency still turns it solid.
-    @Test @MainActor func glassCardIsALightVeilNotAWall() {
-        #expect(SoftCardStyle.standard == .glass)
+    /// [soft-card-type] The standard card is the theme's own card colour (a standard material for the content layer,
+    /// per Apple's HIG on Liquid Glass); its hairline rim is a visible step of ink. Glass stays a pick and keeps its
+    /// light veil; Reduce Transparency still turns it solid.
+    @Test @MainActor func standardCardIsTheThemesCardColourNotGlass() {
+        #expect(SoftCardStyle.standard == .solid)
+        #expect(SoftCardStyle(stored: nil) == .solid)
+        #expect(SoftCardStyle(stored: "glass") == .glass)
         for style in [UITraitCollection(userInterfaceStyle: .light), UITraitCollection(userInterfaceStyle: .dark)] {
+            var ink: CGFloat = 0
+            SoftCard.edge.resolvedColor(with: style).getRed(nil, green: nil, blue: nil, alpha: &ink)
+            #expect(Double(ink) >= Double(InkBotAlpha.border), "the rim is a visible step of ink")
             var alpha: CGFloat = 0
             SoftCard.glassTint(style).getRed(nil, green: nil, blue: nil, alpha: &alpha)
             #expect(abs(Double(alpha) - Double(SoftCard.glassTintAlpha)) < 0.001)
-            #expect(Double(alpha) <= 0.15, "Glass carries only a light veil, not the Tinted density")
+            #expect(Double(alpha) <= 0.15, "Glass carries only a light veil")
         }
         #expect(SoftCardStyle.glass.shown(reduceTransparency: true) == .solid)
+        #expect(SoftCardStyle.solid.shown(reduceTransparency: true) == .solid)
     }
 
     @Test func aCalmPictureGetsTheLightestCard() {
@@ -93,7 +100,9 @@ import UIKit
         }
         let plain = insets()
         #expect(plain.top == BackdropCards.pad)
+        #expect(plain.top == 6 && BackdropCards.pad == 6)
         #expect(plain.bottom == BackdropCards.pad + BackdropCards.gap)
+        #expect(BackdropCards.gap == 12 && BackdropCards.topGap == 12)
         #expect(insets(extraTop: 7).top == plain.top + 7)
         #expect(insets(extraTop: 7).bottom == plain.bottom)
         #expect(insets(extraBottom: 10).bottom == plain.bottom + 10)

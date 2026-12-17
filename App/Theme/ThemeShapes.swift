@@ -166,15 +166,17 @@ nonisolated enum InkBotShape {
 }
 
 /// Sand 3-layer elevation recipe: crisp translucent hairline rim + tight key shadow + soft ambient lift.
-/// Automatically adapts between Dark and Light modes and stays flat in Desktop Look or High Contrast.
+/// Automatically adapts between Dark and Light modes and stays flat in Desktop Look. [contrast] Increase Contrast keeps
+/// the light shadow too: clearing it left a high-contrast card with only a hairline rim and a weaker outline, so the
+/// shadow stays shallow and the rim is what carries the edge (`SoftCard.edge` steps up one stop of `InkBotAlpha.steps`
+/// under Increase Contrast).
 @MainActor enum InkBotElevation {
     enum Level { case inline, card, popover, modal }
 
     static func apply(_ level: Level, to view: UIView, radius: CGFloat, rim: UIColor? = nil) {
         let layer = view.layer
         let traits = view.traitCollection
-        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
-        if Theme.isDesktop || high {
+        if Theme.isDesktop {
             layer.shadowOpacity = 0
             layer.shadowPath = nil
             return

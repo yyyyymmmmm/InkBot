@@ -33,8 +33,11 @@ nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
     /// iOS's plain blur of the picture under the theme's page colour at that density (the first Soft Cards).
     case tinted
 
-    /// [soft-card-style] Liquid Glass is the standard card now; Tinted and Solid stay as the picks (and the fallback).
-    static let standard = SoftCardStyle.glass
+    /// [soft-card-type] The standard card is the theme's own card colour, as a grouped page's rows draw it, on the
+    /// card's hairline rim and `InkBotElevation.card` shadow. Apple's HIG keeps Liquid Glass to the control layer
+    /// ("Don't use Liquid Glass in the content layer") and draws content cards in standard materials; Tinted and
+    /// Glass stay as the two picks.
+    static let standard = SoftCardStyle.solid
 
     /// A stored value: nothing, or one this build doesn't know, is the standard.
     init(stored: String?) { self = stored.flatMap(SoftCardStyle.init(rawValue:)) ?? .standard }
@@ -62,17 +65,30 @@ nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
 
 @MainActor enum SoftCard {
     /// The corners of every soft card.
-    static var radius: CGFloat { InkBotShape.radius(26, .card) }
+    static var radius: CGFloat { InkBotShape.radius(InkBotRadius.card, .card) }
     /// The lightest and the densest a card gets.
     nonisolated static let densityRange = 0.2...0.9
     /// What the faintest words on a card must measure against it (WCAG).
     nonisolated static let contrast = 4.5
 
-    /// A grouped row on a soft card: nothing of its own (the card is behind it), and the ink at 9 % while pressed.
+    /// A grouped row on a soft card: nothing of its own (the card is behind it), and the ink at `InkBotAlpha.pressed`
+    /// (18 %) while pressed or selected — the same step the app's other fills use (was 8 %, which read as no feedback).
     static let rowClear = UIColor { @Sendable _ in .clear }
-    static let rowPressed = UIColor { @Sendable traits in InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(0.08) }
+    static let rowPressed = UIColor { @Sendable traits in InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(InkBotAlpha.pressed) }
+    /// [soft-card-type] The card's hairline rim: one step of ink, strong enough to give a card of the page's own tone
+    /// a shape on a bright picture — `InkBotAlpha.borderStrong` (24 %) in light, `.border` (12 %) in dark.
+    /// [contrast] Increase Contrast lifts the rim one stop of `InkBotAlpha.steps` (`heavier(_:)`): 0.24 → 0.32 in
+    /// light, 0.12 → 0.18 in dark. The card keeps its light shadow there (`InkBotElevation`), so the heavier rim is
+    /// what draws its outline.
     static let edge = UIColor { @Sendable traits in
-        InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.09 : 0.06)
+        let base = traits.userInterfaceStyle == .dark ? InkBotAlpha.border : InkBotAlpha.borderStrong
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
+        return InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(high ? heavier(base) : base)
+    }
+
+    /// The next heavier stop of `InkBotAlpha.steps` above `alpha` (0.12 → 0.18, 0.24 → 0.32), for Increase Contrast.
+    nonisolated static func heavier(_ alpha: CGFloat) -> CGFloat {
+        InkBotAlpha.steps.first { $0 > alpha + 0.001 } ?? alpha
     }
 
     /// [soft-card-style] How much of the page colour a Glass card carries: only a light veil (10 %), not the 20–90 %
@@ -196,6 +212,9 @@ final class SoftCardSurface: UIView {
     /// [bubble-card] The picture this card stands on: the app's, or the chats' for a reply.
     var backdrop: Backdrop = .app { didSet { if backdrop !== oldValue { paint() } } }
 
+    /// [soft-card-type] The card's own surface — its blur, colour, glass and hairline — cut to its corners. A view of
+    /// its own, so the surface itself can carry `InkBotElevation.card`'s shadow outside those corners.
+    private let body = UIView()
     private var blur: UIVisualEffectView?
     private let tint = UIView()
     private let rim = UIView()
@@ -209,11 +228,13 @@ final class SoftCardSurface: UIView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         isAccessibilityElement = false
-        clipsToBounds = true
-        layer.cornerCurve = .continuous
+        body.isUserInteractionEnabled = false
+        body.clipsToBounds = true
+        body.layer.cornerCurve = .continuous
+        addSubview(body)
         rim.layer.cornerCurve = .continuous
         rim.isUserInteractionEnabled = false
-        for view in [tint, rim] as [UIView] { addSubview(view) }
+        for view in [tint, rim] as [UIView] { body.addSubview(view) }
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, UITraitAccessibilityContrast.self]) { (view: SoftCardSurface, _) in
             view.paint()
         }
@@ -240,7 +261,7 @@ final class SoftCardSurface: UIView {
             let b = blur ?? {
                 let view = UIVisualEffectView(effect: DesktopFrost.blur())
                 view.isUserInteractionEnabled = false
-                insertSubview(view, at: 0)
+                body.insertSubview(view, at: 0)
                 blur = view
                 setNeedsLayout()
                 return view
@@ -263,7 +284,7 @@ final class SoftCardSurface: UIView {
         if style == .glass, glass == nil {
             let view = UIVisualEffectView(effect: nil)
             view.isUserInteractionEnabled = false
-            insertSubview(view, at: 0)
+            body.insertSubview(view, at: 0)
             glass = view
             setNeedsLayout()
         }
@@ -274,6 +295,8 @@ final class SoftCardSurface: UIView {
             glass.effect = effect
         }
         paintedGlassTint = glassTint
+        // The shadow's depth (light or dark) is read when the card lays out again.
+        setNeedsLayout()
     }
 
     override func didMoveToWindow() {
@@ -285,15 +308,17 @@ final class SoftCardSurface: UIView {
         super.layoutSubviews()
         let radius = shape == .capsule ? bounds.height / 2 : min(self.radius ?? SoftCard.radius, min(bounds.width, bounds.height) / 2)
         var corners: CACornerMask = []
-        if !open.contains(.top) { corners.formUnion([.layerMinXMinYCorner, .layerMaxXMinYCorner]) }
-        if !open.contains(.bottom) { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]) }
-        layer.cornerRadius = radius
-        layer.maskedCorners = corners
-        blur?.frame = bounds
-        tint.frame = bounds
+        var rounded: UIRectCorner = []
+        if !open.contains(.top) { corners.formUnion([.layerMinXMinYCorner, .layerMaxXMinYCorner]); rounded.formUnion([.topLeft, .topRight]) }
+        if !open.contains(.bottom) { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]); rounded.formUnion([.bottomLeft, .bottomRight]) }
+        body.frame = bounds
+        body.layer.cornerRadius = radius
+        body.layer.maskedCorners = corners
+        blur?.frame = body.bounds
+        tint.frame = body.bounds
         // The edge runs off an open side, where the card's own clipping cuts it.
         let line = InkBotShape.line(1 / max(traitCollection.displayScale, 2))   // [Mac AAA 2026-11-16] one whole pixel on the Mac
-        var frame = bounds
+        var frame = body.bounds
         if open.contains(.top) { frame.origin.y -= radius + 2; frame.size.height += radius + 2 }
         if open.contains(.bottom) { frame.size.height += radius + 2 }
         rim.frame = frame
@@ -305,6 +330,18 @@ final class SoftCardSurface: UIView {
             glass.frame = frame
             glass.cornerConfiguration = shape == .capsule && open.isEmpty ? .capsule() : .corners(radius: .fixed(radius))
         }
+        // [soft-card-type] A card stands a step over the picture, as iOS's grouped cards do: a soft key shadow
+        // (`InkBotElevation.card`), flat on the Desktop Look. [contrast] Under Increase Contrast it keeps that light
+        // shadow, and `SoftCard.edge`'s heavier rim draws the outline.
+        lift(radius: radius, rounded: rounded)
+    }
+
+    /// [soft-card-type] See `layoutSubviews`. The shadow follows the card's own corners: an open side is square.
+    private func lift(radius: CGFloat, rounded: UIRectCorner) {
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        InkBotElevation.apply(.card, to: self, radius: radius)
+        guard layer.shadowOpacity > 0 else { return }
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, byRoundingCorners: rounded, cornerRadii: CGSize(width: radius, height: radius)).cgPath
     }
 }
 

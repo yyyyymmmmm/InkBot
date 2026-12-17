@@ -1,4 +1,4 @@
-// The memo notice card (spec 1x-voice §3.7, V7): a native glass card at the top of the dock, never a 3 s toast — the
+// The memo notice card (spec 1x-voice §3.7, V7): a standard content card at the top of the dock, never a 3 s toast — the
 // owner couldn't read the errors that vanished. It says what happened in words and stays until closed, acted on, or
 // its chat is left. Copy Details puts the title, message and detail on the pasteboard.
 
@@ -10,10 +10,12 @@ final class MemoNoticeCard: UIView {
     private(set) var notice: MemoNotice?
 
     private let glass: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        let view = UIVisualEffectView(effect: nil)
         view.cornerConfiguration = .corners(radius: .fixed(dp(20)))
         return view
     }()
+    /// [content-layer] Standard content material behind the notice card (HIG: no Liquid Glass in the content layer).
+    private let surface = SoftCardSurface()
     private let glyph = UIImageView()
     private let titleLabel = UILabel()
     private let message = UITextView()
@@ -37,6 +39,10 @@ final class MemoNoticeCard: UIView {
             backing.layer.cornerCurve = .continuous
             addSubview(backing)
         }
+        surface.isUserInteractionEnabled = false
+        surface.radius = dp(20)
+        surface.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(surface)
         addSubview(glass)
         glass.translatesAutoresizingMaskIntoConstraints = false
 
@@ -93,6 +99,10 @@ final class MemoNoticeCard: UIView {
         glass.contentView.addSubview(column)
         glass.contentView.addSubview(closeButton)
         NSLayoutConstraint.activate([
+            surface.topAnchor.constraint(equalTo: topAnchor),
+            surface.leadingAnchor.constraint(equalTo: leadingAnchor),
+            surface.trailingAnchor.constraint(equalTo: trailingAnchor),
+            surface.bottomAnchor.constraint(equalTo: bottomAnchor),
             glass.topAnchor.constraint(equalTo: topAnchor),
             glass.leadingAnchor.constraint(equalTo: leadingAnchor),
             glass.trailingAnchor.constraint(equalTo: trailingAnchor),

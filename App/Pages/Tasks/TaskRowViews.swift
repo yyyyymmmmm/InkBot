@@ -424,8 +424,8 @@ struct TodoGroupHeaderView: View {
                 }
             }
             .padding(.horizontal, onCard ? ListGutter.side + BackdropCards.side : ListGutter.side)
-            .padding(.top, onCard ? dp(14) : dp(16))
-            .padding(.bottom, note == nil ? dp(4) : dp(2))
+            .padding(.top, onCard ? dp(14) : dp(20))
+            .padding(.bottom, note == nil ? dp(6) : dp(2))
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)

@@ -17,8 +17,16 @@ import UIKit
 @MainActor enum BackdropCards {
     static let kind = "hqn.backdropCard"
     /// From the page's edges to the card, and from the card to the next section's.
-    static let side: CGFloat = MacIdiom.pt(10)
-    static let gap: CGFloat = MacIdiom.pt(10)
+    /// [soft-card-type] 20 pt, the page margin of `docs/InkBot-视觉设计规范.md` §01 and the `contentMargins` of every
+    /// grouped page: the rows stand 16 pt in from the card's edge, as §01's card padding reads.
+    static let side: CGFloat = MacIdiom.pt(20)
+    /// [soft-card-type] docs/InkBot-视觉设计规范.md §01: a page's side margin is 20 pt, and 12 pt under 370 pt wide.
+    static func side(for width: CGFloat) -> CGFloat {
+        width < InkBotSpacing.narrowWidth ? MacIdiom.pt(12) : side
+    }
+    static let gap: CGFloat = MacIdiom.pt(12)
+    /// [soft-card-type] docs/InkBot-视觉设计规范.md §02: from the bar or page header to the first card.
+    static let topGap: CGFloat = MacIdiom.pt(12)
     /// Room inside the card above its first row and below its last.
     static let pad: CGFloat = MacIdiom.pt(6)
 
@@ -113,8 +121,10 @@ import UIKit
     /// - `extraTop`, `extraBottom`: more room inside the card at that end, where what stands there brings less of its
     ///   own than a row does (so the card's two ends stay even).
     static func card(_ section: NSCollectionLayoutSection, on: Bool, header: Bool = false, keepWidth: Bool = false, join: Join = [],
-                     extraTop: CGFloat = 0, extraBottom: CGFloat = 0, excludingHeader: CGFloat = 0) {
+                     extraTop: CGFloat = 0, extraBottom: CGFloat = 0, excludingHeader: CGFloat = 0,
+                     width: CGFloat = .infinity) {
         guard on else { return }
+        let side = side(for: width)
         var insets = section.contentInsets
         // [mac] The card and what is on it stand clear of the Mac's scroller (`ScrollBarLane.listTrailing`), on every list.
         let lane = ScrollBarLane.listTrailing
@@ -130,8 +140,21 @@ import UIKit
         insets.top += top
         insets.bottom += bottom + (join.contains(.below) ? 0 : gap)
         section.contentInsets = insets
+        // [soft-card-type] docs/InkBot-视觉设计规范.md §02: a section's title stands outside its card, above it. When a
+        // section brings a header and no height was named, the header's own height is the room the card leaves it.
+        var excluded = excludingHeader
+        if header, excluded == 0 {
+            if let height = section.boundarySupplementaryItems.compactMap({ item -> CGFloat? in
+                let dimension = item.layoutSize.heightDimension
+                return dimension.isAbsolute ? dimension.dimension : nil
+            }).first {
+                excluded = height
+            } else if let estimated = section.boundarySupplementaryItems.first?.layoutSize.heightDimension.dimension, estimated > 0 {
+                excluded = estimated
+            }
+        }
         let card = NSCollectionLayoutDecorationItem.background(elementKind: kind(join))
-        card.contentInsets = NSDirectionalEdgeInsets(top: join.contains(.above) || header ? excludingHeader : max(0, insets.top - top),
+        card.contentInsets = NSDirectionalEdgeInsets(top: join.contains(.above) || header ? excluded : max(0, insets.top - top),
                                                      leading: keepWidth ? side : insets.leading,
                                                      bottom: join.contains(.below) ? 0 : max(0, insets.bottom - bottom),
                                                      trailing: keepWidth ? side + lane : insets.trailing)
@@ -466,6 +489,14 @@ nonisolated enum GroupedCardPolicy {
     static var notePad: CGFloat { rim - slack(.note) }
     /// Room over a title's words past the room it comes with (so it stands as far in as the last row's words do).
     static var titlePad: CGFloat { max(0, rim - slack(.title)) }
+    /// [soft-card-type] docs/InkBot-视觉设计规范.md §02 (分组留白): the room from the card above a group's title to
+    /// its words, and from its words to the group's own card.
+    static var overTitle: CGFloat { dp(InkBotSpacing.sectionGap) }
+    static var underTitle: CGFloat { dp(InkBotSpace.s6) }
+    /// [soft-card-type] How much of a list's section header frame stands above and below its words: the frame is the
+    /// title's text box plus the list's own padding, 10 pt each way on SwiftUI's inset grouped `List` (measured:
+    /// a 38 pt frame round a 17.9 pt line).
+    static var titleFoot: CGFloat { dp(10) }
     /// The space a list leaves between sections while cards show: `BackdropCards.gap` between two cards, and a
     /// card's `rim` past its rows on each side of it.
     static let sectionSpacing: CGFloat = BackdropCards.gap + 2 * rim
@@ -617,14 +648,27 @@ nonisolated enum GroupedCardPolicy {
             return ((.rows, rows.minY), (.rows, rows.maxY))
         }
         let edges = Self.edges(of: spans, noteExtra: noteExtra)
+        var tops = edges.map(\.top), bottoms = edges.map(\.bottom)
+        // [soft-card-type] docs/InkBot-视觉设计规范.md §02 (分组留白): a group's title stands 20 pt under the card
+        // above it and 6 pt over its own. `edges` shares the room between the rows' frames evenly, which leaves the
+        // title a third of the way down the gap and touching the card under it; where a section has a title its two
+        // cards are placed off the title's words instead.
+        for (index, section) in boxes.enumerated() {
+            guard let title = section.title, let rows = section.cards else { continue }
+            let wordsBottom = title.maxY - Self.titleFoot
+            tops[index] = min(rows.minY, wordsBottom + Self.underTitle)
+            if index > 0, let above = boxes[index - 1].cards {
+                bottoms[index - 1] = max(above.maxY, title.minY + Self.titleFoot - Self.overTitle)
+            }
+        }
         let firstTop: CGFloat? = on ? boxes.first.flatMap { section in
-            guard let first = edges.first else { return nil }
-            return min(first.top, section.title?.minY ?? first.top)
+            guard let first = tops.first else { return nil }
+            return min(first, section.title?.minY ?? first)
         } : nil
         lift(firstTop, in: list)
         let lastBottom: CGFloat? = on ? boxes.last.flatMap { section in
-            guard let last = edges.last else { return nil }
-            return max(last.bottom, section.note?.maxY ?? last.bottom)
+            guard let last = bottoms.last else { return nil }
+            return max(last, section.note?.maxY ?? last)
         } : nil
         foot(lastBottom, in: list, read: list.bounds.maxY + dp(600))
         for (index, plate) in plates.enumerated() {
@@ -636,9 +680,8 @@ nonisolated enum GroupedCardPolicy {
                 list.insertSubview(plate, aboveSubview: picture)
             }
             let all = [section.cards, section.title, section.note].compactMap { $0 }.reduce(CGRect.null) { $0.union($1) }
-            var top = edges[index].top, bottom = edges[index].bottom
+            var top = tops[index], bottom = bottoms[index]
             let clearance = Self.rim / 2
-            if let title = section.title { top = max(top, title.maxY + clearance) }
             if let note = section.note { bottom = min(bottom, note.minY - clearance) }
             if bottom < top { bottom = top }
             // `side` from the list's edges, as the plain lists' cards. A table's section is as wide as the table.
@@ -646,9 +689,10 @@ nonisolated enum GroupedCardPolicy {
             let inset = edge.minX > 1
             // (An iPad's rows stand 20 pt in, an iPhone's 16: the card is `side` from the edges on both, as every
             // list's cards. Rows set far in, a column in the middle of a wide page, keep a card that hugs them.)
-            let hugs = edge.minX - Self.rim > BackdropCards.side + Self.rim
-            let left = inset && hugs ? max(0, edge.minX - Self.rim) : BackdropCards.side
-            let right = inset && hugs ? min(width, edge.maxX + Self.rim) : width - BackdropCards.side
+            let side = BackdropCards.side(for: width)
+            let hugs = edge.minX - Self.rim > side + Self.rim
+            let left = inset && hugs ? max(0, edge.minX - Self.rim) : side
+            let right = inset && hugs ? min(width, edge.maxX + Self.rim) : width - side
             // Only the part near the screen is drawn; a side cut off there runs on with no corners (`open`).
             let shown = Self.drawn(top: top, bottom: bottom, near: list.bounds)
             let frame = CGRect(x: left, y: shown.top, width: max(0, right - left), height: max(0, shown.bottom - shown.top))
@@ -671,7 +715,7 @@ nonisolated enum GroupedCardPolicy {
         guard let page else { return }
         guard active else { return BackdropBarInk.setCovered(false, on: page) }
         // Where the first card rests: under the list's top inset, in the list's own (scrolling) coordinates.
-        let rest = list.bounds.minY + list.adjustedContentInset.top + BackdropCards.gap
+        let rest = list.bounds.minY + list.adjustedContentInset.top + BackdropCards.topGap
         let past = list.contentOffset.y + list.adjustedContentInset.top
         BackdropBarInk.setCovered(past > BackdropBarInk.coveredPast(rest: rest, in: list, page: page), on: page)
     }
@@ -700,7 +744,7 @@ nonisolated enum GroupedCardPolicy {
         if let top {
             let header = (list as? UITableView)?.tableHeaderView
             let plain = header == nil || (header?.subviews.isEmpty == true && (header?.frame.height ?? 0) <= 44)
-            if list.bounds.minY - 600 <= 0 { wanted = plain ? BackdropCards.onPixel(BackdropCards.gap - top, in: list) : 0 }
+            if list.bounds.minY - 600 <= 0 { wanted = plain ? BackdropCards.onPixel(BackdropCards.topGap - top, in: list) : 0 }
         } else {
             wanted = 0
         }
@@ -1041,7 +1085,7 @@ final class BackdropStateView: UIView, UIContentView {
         let box = Self.content(in: state, to: self)
         guard !box.isNull, box.width > 1 else { card.isHidden = true; return }
         card.isHidden = false
-        card.frame = box.insetBy(dx: -dp(20), dy: -dp(16)).intersection(bounds.insetBy(dx: BackdropCards.side, dy: 0))
+        card.frame = box.insetBy(dx: -dp(20), dy: -dp(16)).intersection(bounds.insetBy(dx: BackdropCards.side(for: bounds.width), dy: 0))
     }
 
     /// Where the state's picture, words and buttons are.

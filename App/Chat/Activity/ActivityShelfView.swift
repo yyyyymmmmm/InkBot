@@ -1,13 +1,13 @@
 import UIKit
 
-/// One glass surface: a 34 pt pill in a 44 pt touch target, a compact category overview, or one existing detail.
+/// One card surface: a 34 pt pill in a 44 pt touch target, a compact category overview, or one existing detail.
 /// The overview scroller is a sibling of detail cards, never an ancestor of their body scrollers.
 final class ActivityShelfView: UIView {
     private let glass: UIVisualEffectView = {
-        let effect = UIGlassEffect(style: .regular)
-        effect.isInteractive = true
-        return UIVisualEffectView(effect: effect)
+        return UIVisualEffectView(effect: nil)
     }()
+    /// [content-layer] Standard content material behind the shelf (HIG: no Liquid Glass in the content layer).
+    private let surface = SoftCardSurface()
     let summaryHeader = ShelfHeader()
     /// The direct call notice takes the place of the folded activity pill while it opens the call.
     var summaryIcon: (name: String, tint: UIColor)? {
@@ -64,6 +64,8 @@ final class ActivityShelfView: UIView {
             backing.backgroundColor = ChatPalette.page
             addSubview(backing)
         }
+        surface.isUserInteractionEnabled = false
+        addSubview(surface)
         addSubview(glass)
         callNotice.backgroundColor = InkBotPalette.solidSheetCard
         callNotice.isUserInteractionEnabled = false
@@ -290,6 +292,7 @@ final class ActivityShelfView: UIView {
         accessibilityElementsHidden = !present
         let direct = showsCallNotice
         glass.isHidden = !present || direct
+        surface.isHidden = !present || direct
         backing.isHidden = !present || direct
         callNotice.isHidden = !present || !direct
         glass.accessibilityElementsHidden = !present || !expanded
@@ -304,6 +307,7 @@ final class ActivityShelfView: UIView {
         let x = ((bounds.width - actualW) / 2 + shift).rounded()
         let margin: CGFloat = expanded ? 0 : Self.pillMargin
         glass.frame = CGRect(x: x, y: margin, width: actualW, height: max(0, bounds.height - 2 * margin))
+        surface.frame = glass.frame
         summaryHeader.frame = CGRect(x: x, y: 0, width: actualW, height: headerH)
         if direct {
             callNotice.frame = summaryHeader.frame
@@ -327,13 +331,13 @@ final class ActivityShelfView: UIView {
         }
         if styledExpanded != expanded {
             styledExpanded = expanded
-            if glass.effect is UIGlassEffect {
-                let effect = UIGlassEffect(style: .regular)
-                effect.isInteractive = !expanded
-                effect.tintColor = expanded ? ShelfPieceView.cardTint : nil
-                glass.effect = effect
-            }
             glass.cornerConfiguration = panelCorners
+            if let radius = panelRadius {
+                surface.shape = .card
+                surface.radius = radius
+            } else {
+                surface.shape = .capsule
+            }
         }
         overview.isHidden = !expanded || detail != nil
         overview.accessibilityElementsHidden = overview.isHidden

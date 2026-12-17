@@ -664,7 +664,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             }
             let list = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
             // The web's date dividers scroll with the rows; pinned, the clear header sat over the rows beneath it.
-            list.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = false }
+            list.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true }
             // [project-cards] An open card's rows are as wide as the card, so a swipe moves a chat inside it and its
             // buttons sit inside it. The header (the card's top, "Projects" over the first) keeps the list's width.
             let open = self?.isOpenCard(section) == true
@@ -710,7 +710,8 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 let folded = config.headerMode == .supplementary && !self.isProjectSection(section)
                     && (self.collectionView as UICollectionView?)?.numberOfItems(inSection: section) == 0
                 BackdropCards.card(list, on: BackdropCards.on(self), header: config.headerMode == .supplementary, keepWidth: open, join: join,
-                                   extraBottom: folded ? 5 : self.isProjectSection(section) && !join.contains(.below) ? 3 : 0)
+                                   extraBottom: folded ? 5 : self.isProjectSection(section) && !join.contains(.below) ? 3 : 0,
+                                   width: environment.container.effectiveContentSize.width)
             }
             return list
         }

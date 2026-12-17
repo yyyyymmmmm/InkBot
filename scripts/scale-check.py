@@ -31,7 +31,7 @@ from collections import Counter
 from pathlib import Path
 
 SPACING = [0, 1, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96]
-RADIUS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 40]
+RADIUS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 40]
 RADIUS_PILL = 41  # Above 40: "fully round" (a pill or a circle), any value.
 SPACING_SIZE = 30  # 30 and up: a layout size (a row's height, a column's width), not a gap. Not policed.
 TEXT = [9, 10, 11, 12, 13, 14, 15, 17, 20, 22, 26, 28, 34]

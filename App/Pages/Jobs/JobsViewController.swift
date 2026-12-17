@@ -121,7 +121,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         PageBackdrop.install(in: self, clearing: [collectionView]).onCardsChange = { [weak self] in
             BackdropCards.redraw(self?.dataSource)
             // [soft-cards] The first card one gap under the bar, as on every page (it began right at the bar's edge).
-            if let self { BackdropCards.setTopRoom(BackdropCards.on(self) ? BackdropCards.gap : 0, of: self.collectionView) }
+            if let self { BackdropCards.setTopRoom(BackdropCards.on(self) ? BackdropCards.topGap : 0, of: self.collectionView) }
         }
         notices = PageNoticeHost(in: view)
         let refresh = UIRefreshControl()
@@ -224,11 +224,12 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
             config.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.trailingSwipe(path) }
             config.springRows(in: self?.collectionView)
             let layout = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
-            layout.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = false }
+            layout.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true }
             // [backdrop-cards] The jobs' groups and the blueprints; the count line and the notes stay on the picture.
             let carded: Bool = switch section { case .group?, .blueprints?: true; default: false }
             let onCards = carded && BackdropCards.on(self)
-            BackdropCards.card(layout, on: onCards, header: config.headerMode == .supplementary)
+            BackdropCards.card(layout, on: onCards, header: config.headerMode == .supplementary,
+                               width: environment.container.effectiveContentSize.width)
             return ScrollBarLane.keep(layout)
         }
         BackdropCards.register(in: cards)   // [backdrop-cards]
@@ -469,7 +470,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
     }
 
     private func configureBlueprintsHeader(_ header: UICollectionViewListCell) {
-        let onCard = BackdropCards.on(self)
+        let onCard = false   // [soft-card-type] the header stands outside its card
         header.contentConfiguration = UIHostingConfiguration {
             JobsPlainHeaderView(title: String(localized: "Blueprints"), count: blueprintRows.count, onCard: onCard)
         }.inkBotMargins().margins(.all, 0)
@@ -515,7 +516,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         }
         let open = completedOpen || !query.isEmpty
         let toggle: (() -> Void)? = section == .completed && query.isEmpty ? { [weak self] in self?.toggleCompleted() } : nil
-        let onCard = BackdropCards.on(self)
+        let onCard = false   // [soft-card-type] the header stands outside its card
         header.contentConfiguration = UIHostingConfiguration {
             JobSectionHeaderView(section: section, count: keys.count, open: open, toggle: toggle, dismiss: dismiss, onCard: onCard)
         }.inkBotMargins().margins(.all, 0)

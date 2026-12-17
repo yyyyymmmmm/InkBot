@@ -107,8 +107,9 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
                 return separator
             }
             let section = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
-            section.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = false }
-            BackdropCards.card(section, on: BackdropCards.on(self), header: true)   // [backdrop-cards]
+            section.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true }
+            BackdropCards.card(section, on: BackdropCards.on(self), header: true,
+                               width: environment.container.effectiveContentSize.width)   // [backdrop-cards]
             return ScrollBarLane.keep(section)
         }
         BackdropCards.register(in: cards)   // [backdrop-cards]

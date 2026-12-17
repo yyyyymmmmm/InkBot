@@ -7,10 +7,12 @@ final class TalkTipBubble: UIView {
     var onClose: (() -> Void)?
 
     private let glass: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        let view = UIVisualEffectView(effect: nil)
         view.cornerConfiguration = .corners(radius: .fixed(dp(22)))
         return view
     }()
+    /// [content-layer] Standard content material behind the tip bubble (HIG: no Liquid Glass in the content layer).
+    private let surface = SoftCardSurface()
     /// Glyph, words, Close in a row; at accessibility sizes glyph and Close on the top line, the words under them at
     /// full width (beside the glyph they were a narrow, hyphenated column at AX5).
     private let outer = UIStackView()
@@ -37,6 +39,9 @@ final class TalkTipBubble: UIView {
         super.init(frame: .zero)
         close.addAction(UIAction { [weak self] _ in self?.onClose?() }, for: .primaryActionTriggered)
         accessibilityIdentifier = "memo.tip"
+        surface.isUserInteractionEnabled = false
+        surface.radius = dp(22)
+        addSubview(surface)
         addSubview(glass)
         glyph.tintColor = ChatPalette.tint
         glyph.setContentHuggingPriority(.required, for: .horizontal)
@@ -95,19 +100,7 @@ final class TalkTipBubble: UIView {
             outer.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor, constant: -dp(4)),
         ])
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (bubble: TalkTipBubble, _) in bubble.arrange() }
-        // [bar-over-picture] The card stands over the same bright stretch of picture as the message bar: its glass
-        // takes the bar's tint (`ChatBarGlass`), in Dark over a chat background only.
-        retintGlass()
-        registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (bubble: TalkTipBubble, _) in bubble.retintGlass() }
-        NotificationCenter.default.addObserver(self, selector: #selector(retintGlass), name: Backdrop.didChange, object: nil)
-    }
-
-    private var appliedTint: UIColor?
-    @objc private func retintGlass() {
-        let tint = ChatBarGlass.tint(traitCollection)
-        guard tint != appliedTint else { return }
-        appliedTint = tint
-        glass.effect = ChatBarGlass.effect(traitCollection, interactive: false)
+        // [content-layer] Standard card material (no glass tint follows the message bar's glass).
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -147,6 +140,7 @@ final class TalkTipBubble: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         if glass.frame != bounds { glass.frame = bounds }
+        if surface.frame != bounds { surface.frame = bounds }
     }
 
     /// The card's height at `width`, for the text size in use, never over `limit`: a message that would run past it

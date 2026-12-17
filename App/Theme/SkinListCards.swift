@@ -80,6 +80,8 @@ import UIKit
                 objc_setAssociatedObject(cell, ownKey, NSNull(), .OBJC_ASSOCIATION_RETAIN)
             }
         }
+        // [contrast] A pressed or selected row on a soft card takes `SoftCard.rowPressed` (`InkBotAlpha.pressed`, 18 %);
+        // the value lives there so the `===` check above keeps matching the one object `SoftCard` hands out.
         let wanted = soft ? (pressed ? SoftCard.rowPressed : SoftCard.rowClear) : (pressed ? InkBotPalette.cellPressed : InkBotPalette.paneCard)
         guard config.backgroundColor !== wanted else { return nil }
         config.backgroundColor = wanted
@@ -314,6 +316,7 @@ extension UISegmentedControl {
 }
 
 private extension UICellConfigurationState {
+    /// One fill for a held or selected row: `SoftCard.rowPressed` on a soft card, `InkBotPalette.cellPressed` elsewhere.
     var inkBotPressed: Bool { isHighlighted || isSelected }
 }
 

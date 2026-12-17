@@ -1,6 +1,6 @@
 // [transcript] The two cards docked above the composer (docs/spec/3x-transcript.md §6.2, §6.3): a problem with the chat
 // itself ("This chat’s model couldn’t start" · Choose a Model) and a send that did not go ("Couldn’t Send" · Try
-// Again). Native glass like the memo notice card; each stays until it is dealt with or closed.
+// Again). Standard content card like the memo notice card; each stays until it is dealt with or closed.
 
 import UIKit
 
@@ -54,10 +54,12 @@ final class ChatEarlierPill: UIView {
     private(set) var state: State = .hidden
 
     private let glass: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        let view = UIVisualEffectView(effect: nil)
         view.cornerConfiguration = .corners(radius: .fixed(dp(18)))
         return view
     }()
+    /// [content-layer] Standard content material behind the pill (HIG: no Liquid Glass in the content layer).
+    private let surface = SoftCardSurface()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let label = UILabel()
     private let button = UIButton(type: .system).inkBotPad()
@@ -87,6 +89,9 @@ final class ChatEarlierPill: UIView {
                 backing.leadingAnchor.constraint(equalTo: leadingAnchor), backing.trailingAnchor.constraint(equalTo: trailingAnchor),
             ])
         }
+        surface.isUserInteractionEnabled = false
+        surface.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(surface)
         addSubview(glass)
         glass.translatesAutoresizingMaskIntoConstraints = false
         label.textColor = ChatPalette.label2
@@ -130,6 +135,10 @@ final class ChatEarlierPill: UIView {
         let rim: CGFloat = Self.mac ? 0 : 2
         let side: CGFloat = Self.mac ? 14 : 16   // the status capsule's ends on the Mac
         NSLayoutConstraint.activate([
+            surface.topAnchor.constraint(equalTo: topAnchor),
+            surface.leadingAnchor.constraint(equalTo: leadingAnchor),
+            surface.trailingAnchor.constraint(equalTo: trailingAnchor),
+            surface.bottomAnchor.constraint(equalTo: bottomAnchor),
             glass.topAnchor.constraint(equalTo: topAnchor),
             glass.leadingAnchor.constraint(equalTo: leadingAnchor),
             glass.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -207,6 +216,7 @@ final class ChatEarlierPill: UIView {
         if next != .hidden {
             glass.cornerConfiguration = Self.corners(next)
             backing.cornerConfiguration = glass.cornerConfiguration
+            applySurfaceShape(next)
         }
         PointerEffects.outlineDidLayout(button)
         let shown = next != .hidden
@@ -221,6 +231,19 @@ final class ChatEarlierPill: UIView {
     }
 
     @objc private func tapped() { onLoad?() }
+
+    /// [content-layer] The standard card surface's shape, matching `corners(_:)`.
+    private func applySurfaceShape(_ state: State) {
+        if Theme.isDesktop {
+            surface.shape = .card
+            surface.radius = InkBotShape.desktopRadius(.capsule)
+        } else if state == .failed {
+            surface.shape = .card
+            surface.radius = dp(18)
+        } else {
+            surface.shape = .capsule
+        }
+    }
 
     /// The pill's shape in a state: the Desktop Look's box, else a capsule for one line and the card's corners wrapped.
     static func corners(_ state: State) -> UICornerConfiguration {
@@ -247,10 +270,12 @@ final class ChatNoticeCard: UIView {
     var shownContent: Content?
 
     private let glass: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        let view = UIVisualEffectView(effect: nil)
         view.cornerConfiguration = .corners(radius: .fixed(dp(20)))
         return view
     }()
+    /// [content-layer] Standard content material behind the notice card (HIG: no Liquid Glass in the content layer).
+    private let surface = SoftCardSurface()
     private let glyph = UIImageView()
     private let titleLabel = UILabel()
     private let bodyLabel = UILabel()
@@ -278,6 +303,10 @@ final class ChatNoticeCard: UIView {
             backing.layer.cornerCurve = .continuous
             addSubview(backing)
         }
+        surface.isUserInteractionEnabled = false
+        surface.radius = dp(20)
+        surface.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(surface)
         addSubview(glass)
         glass.translatesAutoresizingMaskIntoConstraints = false
 
@@ -326,6 +355,10 @@ final class ChatNoticeCard: UIView {
         let bottom = column.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -dp(6))
         bottom.priority = .init(999)
         NSLayoutConstraint.activate([
+            surface.topAnchor.constraint(equalTo: topAnchor),
+            surface.leadingAnchor.constraint(equalTo: leadingAnchor),
+            surface.trailingAnchor.constraint(equalTo: trailingAnchor),
+            surface.bottomAnchor.constraint(equalTo: bottomAnchor),
             glass.topAnchor.constraint(equalTo: topAnchor),
             glass.leadingAnchor.constraint(equalTo: leadingAnchor),
             glass.trailingAnchor.constraint(equalTo: trailingAnchor),

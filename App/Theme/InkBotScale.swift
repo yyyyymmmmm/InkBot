@@ -58,7 +58,7 @@ nonisolated enum InkBotSpacing {
 /// round" (a pill or a circle). An odd radius that was half a dot's side moved up: a larger radius is clamped to
 /// the same circle.
 nonisolated enum InkBotRadius {
-    static let steps: [CGFloat] = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 40]
+    static let steps: [CGFloat] = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 40]
     /// Above 40: fully round (a pill or a circle), any value.
     static let pill: CGFloat = 41
 
@@ -67,7 +67,7 @@ nonisolated enum InkBotRadius {
     /// A button, a field, a segmented control's thumb, a menu row.
     static let control: CGFloat = 10
     /// A card, a grouped list's section, a tile.
-    static let card: CGFloat = 14
+    static let card: CGFloat = 26
     /// A chat bubble (the user's Bubble Corners setting is the live value).
     static let bubble: CGFloat = 18
     /// A sheet's or popover's outer corner.

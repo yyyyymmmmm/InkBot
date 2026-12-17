@@ -540,7 +540,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     // MARK: Layout
 
     /// The heading scrolls with the rows but stays outside the section surface.
-    private func cardRows(_ section: NSCollectionLayoutSection, heading: Bool) {
+    private func cardRows(_ section: NSCollectionLayoutSection, heading: Bool, width: CGFloat = .infinity) {
         guard BackdropCards.on(self) else { return }
         let height = heading ? ceil(InkBotSectionHeaderStyle.uiFont.lineHeight) + dp(14) : 0
         if heading {
@@ -548,7 +548,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(height)),
                 elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)]
         }
-        BackdropCards.card(section, on: true, header: heading, excludingHeader: height)
+        BackdropCards.card(section, on: true, header: heading, excludingHeader: height, width: width)
     }
 
     private func makeLayout() -> UICollectionViewLayout {
@@ -557,14 +557,14 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             switch section {
             case .libraryRecent:
                 let layout = self.libraryLayout(environment)
-                if !self.libraryCards { self.cardRows(layout, heading: false) }
+                if !self.libraryCards { self.cardRows(layout, heading: false, width: environment.container.effectiveContentSize.width) }
                 return ScrollBarLane.keep(layout)
             case .day where self.isInkBotLibrary, .library:
                 let layout = self.libraryLayout(environment)
                 layout.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
                     layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(38)),
                     elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)]
-                if !self.libraryCards { self.cardRows(layout, heading: true) }
+                if !self.libraryCards { self.cardRows(layout, heading: true, width: environment.container.effectiveContentSize.width) }
                 return ScrollBarLane.keep(layout)
             case .images where self.isGrid:
                 return ScrollBarLane.keep(self.gridImagesLayout(environment))
@@ -591,7 +591,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                     // [soft-cards] "Images" and its pictures on a card, with Show All Images as its foot.
                     // The pictures bring 4 pt under them, a row's words about 14: as much under them as over "Images" (17 pt).
                     let foot = self.dataSource?.sectionIdentifier(for: index + 1) == .showAllImages
-                    BackdropCards.card(s, on: BackdropCards.on(self), header: true, keepWidth: true, join: foot ? .below : [], extraBottom: foot ? 0 : 10)
+                    BackdropCards.card(s, on: BackdropCards.on(self), header: true, keepWidth: true, join: foot ? .below : [], extraBottom: foot ? 0 : 10,
+                                       width: environment.container.effectiveContentSize.width)
                 } else {
                     s.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: 0, bottom: dp(4), trailing: 0)
                 }
@@ -624,7 +625,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 config.headerTopPadding = 0
                 let s = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
                 if case .day = section {
-                    self.cardRows(s, heading: true)
+                    self.cardRows(s, heading: true, width: environment.container.effectiveContentSize.width)
                 }
                 let above = index > 0 ? self.dataSource?.sectionIdentifier(for: index - 1) : nil
                 switch section {

@@ -93,7 +93,7 @@ final class ModelPanelView: UIView {
 
     private let dim = UIView()
     private let blur = UIVisualEffectView(effect: nil)
-    private let card = BackedGlassCard(effect: UIGlassEffect(style: .regular))
+    private let card = SoftPanelCard()
     private let scroll = PanelScrollView()
     /// Holds the list; its mask fades the bottom edge while more is below (a row never just stops at the card's edge).
     private let clip = UIView()
@@ -272,8 +272,6 @@ final class ModelPanelView: UIView {
         let tap = UITapGestureRecognizer(target: self, action: #selector(tappedOutside))
         dim.addGestureRecognizer(tap)
 
-        card.cornerConfiguration = .capsule(maximumRadius: Self.radius)
-        card.clipsToBounds = true
         card.accessibilityIdentifier = "model.panel"
         addSubview(card)
         card.contentView.addSubview(clip)
@@ -2953,5 +2951,33 @@ class BackedGlassCard: UIVisualEffectView {
         backing.bounds = CGRect(origin: .zero, size: CGSize(width: max(0, bounds.width - dp(2)), height: max(0, bounds.height - dp(2))))
         backing.center = center
         backing.layer.cornerRadius = max(0, min(ModelPanelView.radius, bounds.height / 2) - 1)
+    }
+}
+
+/// [content-layer] The model panel's card as a standard content surface: `SoftCardSurface` behind a clipped
+/// `contentView`, in the panel's capsule shape (corners capped at `ModelPanelView.radius`, matching the previous
+/// `capsule(maximumRadius:)`), so the shadow draws outside the clipped content. Liquid Glass stays in controls.
+final class SoftPanelCard: UIView {
+    let surface = SoftCardSurface()
+    let contentView = UIView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        surface.isUserInteractionEnabled = false
+        surface.shape = .card
+        surface.radius = ModelPanelView.radius
+        addSubview(surface)
+        contentView.clipsToBounds = true
+        contentView.layer.cornerCurve = .continuous
+        addSubview(contentView)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        surface.frame = bounds
+        contentView.frame = bounds
+        contentView.layer.cornerRadius = min(max(0, bounds.height) / 2, ModelPanelView.radius)
     }
 }

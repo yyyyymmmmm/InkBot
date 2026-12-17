@@ -188,11 +188,13 @@ nonisolated enum AttachmentDrop {
 }
 
 /// [mac] What a drag of files over the chat shows: a dashed tinted outline with a faint tint inside and, in the middle, a
-/// glass card "Drop to Attach" with the number of files (or, with the tray full, that no more fit). Touches pass through.
+/// standard content card "Drop to Attach" with the number of files (or, with the tray full, that no more fit). Touches pass through.
 /// On the iPhone and iPad the chat under it is dimmed toward the page's colour; on the Mac it is not.
 final class AttachmentDropOverlay: UIView {
     private let outline = CAShapeLayer()
-    private let card = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+    private let card = UIVisualEffectView(effect: nil)
+    /// [content-layer] Standard content material behind the drop card (HIG: no Liquid Glass in the content layer).
+    private let surface = SoftCardSurface()
     private let icon = UIImageView()
     private let title = UILabel()
     private let detail = UILabel()
@@ -210,6 +212,10 @@ final class AttachmentDropOverlay: UIView {
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (self: Self, _: UITraitCollection) in self.apply() }
 
         card.cornerConfiguration = .corners(radius: .fixed(dp(22)))
+        surface.isUserInteractionEnabled = false
+        surface.radius = dp(22)
+        surface.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(surface)
         icon.contentMode = .scaleAspectFit
         icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: MacIdiom.half(30), weight: .medium)
         title.font = InkBotFont.preferred(.headline)
@@ -235,6 +241,10 @@ final class AttachmentDropOverlay: UIView {
             card.centerYAnchor.constraint(equalTo: centerYAnchor),
             card.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -dp(48)),
             card.widthAnchor.constraint(greaterThanOrEqualToConstant: dp(220)),
+            surface.centerXAnchor.constraint(equalTo: card.centerXAnchor),
+            surface.centerYAnchor.constraint(equalTo: card.centerYAnchor),
+            surface.widthAnchor.constraint(equalTo: card.widthAnchor),
+            surface.heightAnchor.constraint(equalTo: card.heightAnchor),
         ])
     }
 

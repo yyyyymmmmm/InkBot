@@ -669,14 +669,15 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             config.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.trailingSwipe(path) }
             config.springRows(in: self?.collectionView)
             let layout = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
-            layout.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = false }
+            layout.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true }
             // [backdrop-cards] The tasks' groups and the ideas; the week and an empty view's line stay as they are.
             let carded: Bool = switch self?.dataSource?.sectionIdentifier(for: index) { case .group?, .ideas?: true; default: false }
             let onCards = carded && BackdropCards.on(self)
             // A folded group is its heading alone: as much under the name as over it.
             let folded = config.headerMode == .supplementary && (self?.collectionView.numberOfItems(inSection: index) ?? 1) == 0
             BackdropCards.card(layout, on: onCards, header: config.headerMode == .supplementary,
-                               extraBottom: folded ? 4 : onCards ? self?.footRoom(index) ?? 0 : 0)
+                               extraBottom: folded ? 4 : onCards ? self?.footRoom(index) ?? 0 : 0,
+                               width: environment.container.effectiveContentSize.width)
             return ScrollBarLane.keep(layout)
         }
         BackdropCards.register(in: cards)   // [backdrop-cards]
@@ -1044,7 +1045,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         guard case .group(let kind) = section, let words = heading(kind) else { return }
         let count = groups.first { $0.0 == kind }?.1.count ?? 0
         var view = TodoGroupHeaderView(title: words.title, detail: words.detail, count: count)
-        view.onCard = BackdropCards.on(self)
+        view.onCard = false   // [soft-card-type] the header stands outside its card
         switch kind {
         case .overdue:
             if !store.readOnlyGateway, !selecting {
