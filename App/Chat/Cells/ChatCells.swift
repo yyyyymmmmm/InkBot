@@ -3393,16 +3393,18 @@ nonisolated enum GlassBubbles {
         return RGBA(unit: Double(r), Double(g), Double(b), Double(a))
     }
 
-    /// The outline's corners in screen terms (`BubbleShape`): outer corners match Theme › Bubble Corners, and
-    /// consecutive grouped messages tighten their shared speaking-side corners to Sand's `6 pt`.
+    /// The outline's corners in screen terms (`BubbleShape`): outer corners match Theme › Bubble Corners, consecutive
+    /// grouped messages tighten their shared speaking-side corners to `ChatMetrics.innerCorner` (6 pt), and the last
+    /// message of a run tightens its own bottom corner (its tail) to `ChatMetrics.tailCorner` (7 pt).
     static func corners(_ key: BubbleShape.Key) -> (topLeft: CGFloat, topRight: CGFloat, bottomLeft: CGFloat, bottomRight: CGFloat) {
         let round = min(ChatMetrics.bubbleRadius, min(key.width, key.height) / 2)
-        guard round >= 12, key.joinsAbove || key.joinsBelow else { return (round, round, round, round) }
-        let inner = min(6, round)
+        guard round >= 12 else { return (round, round, round, round) }
+        let inner = min(ChatMetrics.innerCorner, round)
+        let tail = min(ChatMetrics.tailCorner, round)
         let tl = (!key.mine && key.joinsAbove) ? inner : round
         let tr = (key.mine && key.joinsAbove) ? inner : round
-        let bl = (!key.mine && key.joinsBelow) ? inner : round
-        let br = (key.mine && key.joinsBelow) ? inner : round
+        let bl = (!key.mine && key.joinsBelow) ? inner : ((!key.mine && key.tail && key.joinsAbove) ? tail : round)
+        let br = (key.mine && key.joinsBelow) ? inner : ((key.mine && key.tail && key.joinsAbove) ? tail : round)
         return (tl, tr, bl, br)
     }
 

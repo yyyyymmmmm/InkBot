@@ -1563,7 +1563,7 @@ nonisolated enum ActivityLayouts {
             let size = (text as NSString).size(withAttributes: [.font: style.time])
             timeText = text
             // Clear of a round corner (Theme › Bubble Corners).
-            timeShift = ChatMetrics.timeShift(mine: false, joinsBelow: t.joinsBelow, tail: t.tail)
+            timeShift = ChatMetrics.timeShift(mine: false, joinsAbove: t.joinsAbove, joinsBelow: t.joinsBelow, tail: t.tail)
             let lastLineMaxX = lines.last.map { $0.blockFrame == nil ? $0.textFrame.minX + $0.text.lastLineMaxX : .greatestFiniteMagnitude } ?? 0
             if lastLineMaxX + ChatMetrics.timeReserveGap + size.width > bubbleW - ChatMetrics.timeTrailing - timeShift {
                 y += style.timeLineHeight + timeShift

@@ -159,10 +159,22 @@ nonisolated enum ChatMetrics {
     static let timeTrailing: CGFloat = dp(12)
     static let timeBottom: CGFloat = dp(7)
     static let timeReserveGap: CGFloat = dp(12)
-    /// The radius of a bubble's bottom-trailing corner, where its time sits (`BubbleShape`'s corners): all four corners
-    /// match Theme › Bubble Corners equally (no tail).
-    static func timeCorner(mine: Bool, joinsBelow: Bool, tail: Bool) -> CGFloat {
-        bubbleRadius
+    /// [type] A one- or two-letter message keeps a comfortable pill: at least 48 pt wide and 36 pt tall.
+    static let minBubbleWidth: CGFloat = 48
+    static let minBubbleHeight: CGFloat = 36
+    /// Room at a grouped run's shared corners (OneDay's `chatGroupGap`-side rule: `min(6, corner)`), and the tail
+    /// corner of the run's last bubble on its speaking side (OneDay's `bubbleTailCorner`: 7 pt at the 22 pt default).
+    static let innerCorner: CGFloat = 6
+    static let tailCorner: CGFloat = 7
+    /// The radius of a bubble's bottom-trailing corner, where its time sits (`BubbleShape`'s corners): the outer
+    /// radius, a grouped run's `innerCorner` when another message follows below, or the tail corner at the end of a
+    /// run the bubble shares with the message above it.
+    static func timeCorner(mine: Bool, joinsAbove: Bool = false, joinsBelow: Bool = false, tail: Bool = false) -> CGFloat {
+        let round = bubbleRadius
+        guard round >= 12, mine else { return round }
+        if joinsBelow { return min(innerCorner, round) }
+        if tail && joinsAbove { return min(tailCorner, round) }
+        return round
     }
     /// How far a bubble's time moves in from that corner, left and up alike. A corner rounder than 12 pt (Theme ›
     /// Bubble Corners) curves in closer to the time, so the time moves in until its gap to the curve is the one it has
@@ -185,8 +197,8 @@ nonisolated enum ChatMetrics {
         guard room > 0 else { return ceil(max(u, v)) }
         return ceil((u + v - room.squareRoot()) / 2)
     }
-    static func timeShift(mine: Bool, joinsBelow: Bool, tail: Bool) -> CGFloat {
-        timeShift(corner: timeCorner(mine: mine, joinsBelow: joinsBelow, tail: tail))
+    static func timeShift(mine: Bool, joinsAbove: Bool = false, joinsBelow: Bool, tail: Bool) -> CGFloat {
+        timeShift(corner: timeCorner(mine: mine, joinsAbove: joinsAbove, joinsBelow: joinsBelow, tail: tail))
     }
     static var codeRadius: CGFloat { InkBotShape.radius(10, .surface) }   // [desktoplook] a code card is a chat surface
     static let codeStrip: CGFloat = MacIdiom.pt(40)

@@ -1037,33 +1037,33 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     }
 }
 
-/// Theme › Chat Bubbles: the iOS look's bubble corner. Stored only when not 12; the Desktop Look ignores it.
+/// Theme › Chat Bubbles: the iOS look's bubble corner. Stored only when not the default (22 pt); the Desktop Look ignores it.
 @Suite struct BubbleCornersTests {
-    @Test func theChoiceSurvivesAReloadAndTwelveIsStoredAsNothing() {
+    @Test func theChoiceSurvivesAReloadAndTheDefaultIsStoredAsNothing() {
         let suite = defaults()
         let store = ThemeStore(defaults: suite)
-        #expect(store.load().bubbleCorners == 18)
+        #expect(store.load().bubbleCorners == 22)
         store.setBubbleCorners(20)
         #expect(ThemeStore(defaults: suite).load().bubbleCorners == 20)
         store.setBubbleCorners(0)
         #expect(store.load().bubbleCorners == 0, "square is a choice, not garbage")
-        store.setBubbleCorners(18)
+        store.setBubbleCorners(22)
         #expect(suite.object(forKey: "hqn.theme.bubbleCorners") == nil)
         store.setBubbleCorners(99)
-        #expect(store.load().bubbleCorners == 24, "set clamps to the slider's range")
+        #expect(store.load().bubbleCorners == 28, "set clamps to the slider's range")
         store.reset()
         #expect(suite.object(forKey: "hqn.theme.bubbleCorners") == nil && store.load() == .default)
     }
 
-    @Test func garbageReadsAsTwelve() {
+    @Test func garbageReadsAsTheDefault() {
         let suite = defaults()
         let store = ThemeStore(defaults: suite)
-        for bad: Any in [-1, 25, 9999, "18", Double.nan, Double.infinity, 1e300] {
+        for bad: Any in [-1, 29, 9999, "18", Double.nan, Double.infinity, 1e300] {
             suite.set(bad, forKey: "hqn.theme.bubbleCorners")
-            #expect(store.load().bubbleCorners == 18, "\(bad)")
+            #expect(store.load().bubbleCorners == 22, "\(bad)")
         }
-        suite.set(17.6, forKey: "hqn.theme.bubbleCorners")
-        #expect(store.load().bubbleCorners == 18)
+        suite.set(21.6, forKey: "hqn.theme.bubbleCorners")
+        #expect(store.load().bubbleCorners == 22, "rounds to the default, so nothing is stored")
     }
 
     @Test func theDesktopLookKeepsItsOwnCorners() {
@@ -1089,7 +1089,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let store = ThemeStore(defaults: suite)
         #expect(store.load().desktopCorners == 4)
         store.setBubbleCorners(16, desktop: true)
-        #expect(ThemeStore(defaults: suite).load().desktopCorners == 16 && store.load().bubbleCorners == 18)
+        #expect(ThemeStore(defaults: suite).load().desktopCorners == 16 && store.load().bubbleCorners == 22)
         store.setBubbleCorners(4, desktop: true)
         #expect(suite.object(forKey: "hqn.theme.desktopCorners") == nil)
         for bad: Any in [-1, 25, "8", Double.nan] {

@@ -1307,7 +1307,7 @@ nonisolated enum TextLayout {
         }
         let timeSize = timeAttr.map { CGSize(width: ceil($0.size().width), height: style.timeLineHeight) } ?? .zero
         // Clear of a round corner (Theme › Bubble Corners); a plain reply has no corner.
-        let timeShift = timeAttr == nil || padH == 0 ? 0 : ChatMetrics.timeShift(mine: b.mine, joinsBelow: b.joinsBelow, tail: b.tail)
+        let timeShift = timeAttr == nil || padH == 0 ? 0 : ChatMetrics.timeShift(mine: b.mine, joinsAbove: b.joinsAbove, joinsBelow: b.joinsBelow, tail: b.tail)
         let reserve = timeAttr == nil ? 0 : timeSize.width + ChatMetrics.timeReserveGap + timeShift
 
         var placed: [PlacedBlock] = []
@@ -1561,8 +1561,9 @@ nonisolated enum TextLayout {
             showMoreWidth = max(44, ceil(more.size().width) + dp(20))
             contentWidth = max(contentWidth, showMoreWidth + reserve)
         }
-        let bubbleW = min(maxBubble, ceil(contentWidth + 2 * padH))
-        let bubbleH = ceil(y + 2 * ChatMetrics.bubblePadV + extraTimeLine)
+        let floor = padH > 0 ? ChatMetrics.minBubbleWidth : 0
+        let bubbleW = max(min(floor, maxBubble), min(maxBubble, ceil(contentWidth + 2 * padH)))
+        let bubbleH = max(floor > 0 ? ChatMetrics.minBubbleHeight : 0, ceil(y + 2 * ChatMetrics.bubblePadV + extraTimeLine))
         let gap = max(0, row.gapAbove)
         let x = b.mine ? width - ChatMetrics.sideInset - bubbleW : ChatMetrics.sideInset
         // Offset blocks by the bubble padding.

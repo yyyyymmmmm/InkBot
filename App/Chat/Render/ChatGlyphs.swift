@@ -254,12 +254,12 @@ nonisolated enum BubbleShape {
     static func path(_ key: Key) -> CGPath {
         let desktop = ThemeTable.current.state.desktopLook
         let r = ChatMetrics.bubbleRadius
-        let grouped = !desktop && r >= 12 && (key.joinsAbove || key.joinsBelow)
+        let grouped = !desktop && r >= 12 && (key.joinsAbove || key.joinsBelow || key.tail)
         let cacheKey = Key(width: key.width, height: key.height,
                            mine: grouped ? key.mine : false,
                            joinsAbove: grouped ? key.joinsAbove : false,
                            joinsBelow: grouped ? key.joinsBelow : false,
-                           tail: false)
+                           tail: grouped ? key.tail : false)
         lock.lock()
         if r != cachedRadius || desktop != cachedDesktopLook {
             cache.removeAll()
@@ -295,11 +295,12 @@ nonisolated enum BubbleShape {
         guard grouped else {
             return CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)
         }
-        let inner = min(DeviceWord.isMac ? 6 : 10, corner)
+        let inner = min(ChatMetrics.innerCorner, corner)
+        let tail = min(ChatMetrics.tailCorner, corner)
         let tl = (!k.mine && k.joinsAbove) ? inner : corner
         let tr = (k.mine && k.joinsAbove) ? inner : corner
-        let bl = (!k.mine && k.joinsBelow) ? inner : corner
-        let br = (k.mine && k.joinsBelow) ? inner : corner
+        let bl = (!k.mine && k.joinsBelow) ? inner : ((!k.mine && k.tail && k.joinsAbove) ? tail : corner)
+        let br = (k.mine && k.joinsBelow) ? inner : ((k.mine && k.tail && k.joinsAbove) ? tail : corner)
         let path = CGMutablePath()
         let minX = rect.minX, maxX = rect.maxX, minY = rect.minY, maxY = rect.maxY
         path.move(to: CGPoint(x: minX + tl, y: minY))
