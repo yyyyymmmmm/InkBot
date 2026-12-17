@@ -1,6 +1,136 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "inkbot.iphone.agents.manage": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.agents.show-hidden-many": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示隐藏项（%lld）"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.agents.show-hidden-one": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示隐藏项（%lld）"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.identity.details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "详情"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.identity.new": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.library.add-to-draft": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入会话草稿"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.library.open-source-chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开来源会话"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.sessions.archived": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档对话"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.sessions.background": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后台"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.sessions.new-replies": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新回复"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.sessions.outside": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.tasks.create-copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建副本"
+          }
+        }
+      }
+    },
+    "inkbot.iphone.tasks.dismiss-failure-notices": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略失败提醒"
+          }
+        }
+      }
+    },
     "This version of Hermes doesn’t support pre-install checks. Update Hermes and try again.": {
       "localizations": {
         "zh-Hans": {

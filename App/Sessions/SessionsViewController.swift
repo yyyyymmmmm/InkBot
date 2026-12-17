@@ -3175,11 +3175,13 @@ extension SessionsViewController {
     }
 
     private func phoneMenu(_ state: SessionFilterState) -> [UIMenuElement] {
-        func item(_ id: String, _ title: String, _ symbol: String, _ action: SessionFilterAction, checked: Bool = false) -> UIAction {
+        func item(_ id: String, _ title: String, _ symbol: String, _ action: SessionFilterAction,
+                  checked: Bool = false, accessibilityLabel: String? = nil) -> UIAction {
             let option = UIAction(title: title, image: UIImage(systemName: symbol), state: checked ? .on : .off) { [weak self] _ in
                 self?.perform(action, nil)
             }
             option.accessibilityIdentifier = "sessions.filter." + id
+            option.accessibilityLabel = accessibilityLabel
             return option
         }
 
@@ -3187,9 +3189,13 @@ extension SessionsViewController {
                                                       scale: max(traitCollection.displayScale, 2))
         var sources: [UIAction] = []
         if !state.openClaw {
-            sources.append(item("outside", String(localized: "Outside Chats"), "bubble.left.and.bubble.right", .outside, checked: state.showOutsideChats))
+            sources.append(item("outside", String(localized: "inkbot.iphone.sessions.outside", defaultValue: "Outside Chats"),
+                                "bubble.left.and.bubble.right", .outside, checked: state.showOutsideChats,
+                                accessibilityLabel: String(localized: "Outside Chats")))
         }
-        sources.append(item("runs", String(localized: "Background Runs"), "gearshape.2", .runs, checked: state.showBackgroundRuns))
+        sources.append(item("runs", String(localized: "inkbot.iphone.sessions.background", defaultValue: "Background Runs"),
+                            "gearshape.2", .runs, checked: state.showBackgroundRuns,
+                            accessibilityLabel: String(localized: "Background Runs")))
         choices.append(UIMenu(options: .displayInline, children: sources))
         let filter = UIMenu(title: String(localized: "Filter"), image: UIImage(systemName: "line.3.horizontal.decrease"),
                             identifier: UIMenu.Identifier("sessions.filter.filters"), children: choices)
@@ -3197,9 +3203,12 @@ extension SessionsViewController {
         var items: [UIMenuElement] = [filter]
         if !state.openClaw && state.prefs.pills == .bots {
             let archived = store?.statusChip == .done
-            let action = UIAction(title: String(localized: "Archived Chats"), image: UIImage(systemName: "archivebox"),
-                                  state: archived ? .on : .off) { [weak self] _ in self?.pickArchivedSide(!archived) }
+            let action = UIAction(title: String(localized: "inkbot.iphone.sessions.archived", defaultValue: "Archived Chats"),
+                                  image: UIImage(systemName: "archivebox"), state: archived ? .on : .off) { [weak self] _ in
+                self?.pickArchivedSide(!archived)
+            }
             action.accessibilityIdentifier = "sessions.filter.archived"
+            action.accessibilityLabel = String(localized: "Archived Chats")
             items.append(action)
         }
         if state.openClaw && state.manageSessions {

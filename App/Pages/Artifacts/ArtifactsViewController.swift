@@ -1253,7 +1253,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             }
             ask.accessibilityIdentifier = "library.ask"
             result.insert(ask, at: 0)
-            result.insert(UIAction(title: String(localized: "Add to Chat"), image: UIImage(systemName: "bubble.left.and.text.bubble.right")) { [weak self] _ in
+            let draftTitle = UIDevice.current.userInterfaceIdiom == .phone
+                ? String(localized: "inkbot.iphone.library.add-to-draft", defaultValue: "Add to Chat Draft") : String(localized: "Add to Chat")
+            result.insert(UIAction(title: draftTitle, image: UIImage(systemName: "bubble.left.and.text.bubble.right")) { [weak self] _ in
                 guard let self else { return }
                 if let issue = self.openLibraryDraft([record], request: "", agent: nil) {
                     InkBotToast.show(issue, in: self)
@@ -1261,6 +1263,13 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             }, at: 1)
         }
         return result
+    }
+
+    private var librarySourceChatTitle: String {
+        if isInkBotLibrary && UIDevice.current.userInterfaceIdiom == .phone {
+            return String(localized: "inkbot.iphone.library.open-source-chat", defaultValue: "Open Source Chat")
+        }
+        return String(localized: "Show in Chat")
     }
 
     private func fileDetails(_ record: ArtifactRecord) {
@@ -1284,7 +1293,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             }
         }
         if !record.sessionId.isEmpty {
-            alert.addAction(UIAlertAction(title: String(localized: "Show in Chat"), style: .default) { [weak self] _ in self?.showInChat(record) })
+            alert.addAction(UIAlertAction(title: librarySourceChatTitle, style: .default) { [weak self] _ in self?.showInChat(record) })
         }
         alert.addAction(UIAlertAction(title: String(localized: "Done"), style: .cancel))
         present(alert, animated: true)
@@ -2054,7 +2063,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     /// Anchor Share to the selected item when presented in a popover.
     func menu(for record: ArtifactRecord, missing: Bool, anchor: UIView? = nil) -> UIMenu {
         let open = UIAction(title: String(localized: "Open"), image: UIImage(systemName: Self.openSymbol(record))) { [weak self] _ in self?.open(record) }
-        let chat = UIAction(title: String(localized: "Show in Chat"), image: UIImage(systemName: "bubble.left")) { [weak self] _ in self?.showInChat(record) }
+        let chat = UIAction(title: librarySourceChatTitle, image: UIImage(systemName: "bubble.left")) { [weak self] _ in self?.showInChat(record) }
         var first: [UIMenuElement] = [open]
         if !record.sessionId.isEmpty { first.append(chat) }
         if isInkBotLibrary { first = libraryActions(record, missing: missing) + first }

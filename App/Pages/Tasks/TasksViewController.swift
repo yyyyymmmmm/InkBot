@@ -3171,7 +3171,9 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                 ]),
                 UIMenu(options: .displayInline, children: triage),
                 UIMenu(options: .displayInline, children: [
-                    UIAction(title: String(localized: "Duplicate"), image: UIImage(systemName: "plus.square.on.square")) { [weak self] _ in
+                    UIAction(title: UIDevice.current.userInterfaceIdiom == .phone
+                             ? String(localized: "inkbot.iphone.tasks.create-copy", defaultValue: "Create a Copy") : String(localized: "Duplicate"),
+                             image: UIImage(systemName: "plus.square.on.square")) { [weak self] _ in
                         self?.duplicateTask(id)
                     },
                     UIAction(title: String(localized: "Select"), image: UIImage(systemName: "checkmark.circle.badge.plus")) { [weak self] _ in

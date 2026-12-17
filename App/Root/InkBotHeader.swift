@@ -377,14 +377,20 @@ enum InkBotHeaderMetrics {
             rows.append(UIMenu(title: String(localized: "Agent for New Chats"), options: [.singleSelection, .displayInline], children: choices))
         }
         if canShowBot {
-            let info = UIAction(title: String(localized: "Bot Info"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+            let infoTitle = phone ? String(localized: "inkbot.iphone.identity.details", defaultValue: "Bot Info") : String(localized: "Bot Info")
+            let info = UIAction(title: infoTitle, image: UIImage(systemName: "info.circle")) { [weak self] _ in
                 guard let self, let host = self.host, let bot = Self.currentBot(in: self.services) else { return }
                 BotInfoSheet.present(bot: bot, from: host, services: self.services)
             }
             info.subtitle = identity.accessibilityValue
-            let new = UIAction(title: String(localized: "New Agent"), image: UIImage(systemName: "plus")) { [weak self] _ in
+            let newTitle = phone ? String(localized: "inkbot.iphone.identity.new", defaultValue: "New Agent") : String(localized: "New Agent")
+            let new = UIAction(title: newTitle, image: UIImage(systemName: "plus")) { [weak self] _ in
                 guard let self, let host = self.host, self.services.account?.id == account else { return }
                 NewBotFlow.present(from: host, services: self.services)
+            }
+            if phone {
+                info.accessibilityLabel = String(localized: "Bot Info")
+                new.accessibilityLabel = String(localized: "New Agent")
             }
             rows.append(UIMenu(options: .displayInline, children: [info, new]))
         }

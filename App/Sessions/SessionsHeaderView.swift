@@ -337,7 +337,7 @@ struct SessionsHeaderView: View {
         let bot = model.bots.first { $0.id == model.picked }
         let status = model.phoneStatus
         let active = bot != nil || status != nil
-        let title = [bot?.name, status.map { $0 == .done ? String(localized: "Archived Chats") : Self.statusName($0) }].compactMap { $0 }.joined(separator: " · ")
+        let title = [bot?.name, status.map(Self.phoneStatusName)].compactMap { $0 }.joined(separator: " · ")
         let label = active ? title : String(localized: "All")
         if active {
             HStack(spacing: 6) {
@@ -492,6 +492,14 @@ struct SessionsHeaderView: View {
             .accessibilityIdentifier("sessions.mac.status")
             Spacer(minLength: 0)
             if !model.bots.isEmpty { macBotScopeButton(compact: true) }
+        }
+    }
+
+    fileprivate static func phoneStatusName(_ chip: SessionStatusChip) -> String {
+        switch chip {
+        case .new: String(localized: "inkbot.iphone.sessions.new-replies", defaultValue: "New")
+        case .done: String(localized: "inkbot.iphone.sessions.archived", defaultValue: "Archived Chats")
+        default: statusName(chip)
         }
     }
 
@@ -1813,7 +1821,7 @@ extension SessionsHeaderModel {
             items.append(clear)
         }
         let statuses = shownStatus.map { chip in
-            let name = SessionsHeaderView.statusName(chip)
+            let name = SessionsHeaderView.phoneStatusName(chip)
             let title = String(localized: "\(name) (\(statusChips[chip] ?? 0))")
             let action = UIAction(title: title, state: status == chip ? .on : .off) { [weak self] _ in
                 self?.onPickStatus(self?.status == chip ? nil : chip)

@@ -2547,7 +2547,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             var menu: [UIMenuElement] = []
             if !isOpenClaw, let manage = managementMenu() { menu.append(manage) }
             menu += InkBotToolLink.actions(["spawn-tree"], account: services.account?.id, from: self)
-            if !isOpenClaw, let hidden = showHiddenAction() {
+            if !isOpenClaw, let hidden = showHiddenAction(phoneMenu: true) {
                 hidden.accessibilityIdentifier = "bots.showHidden"
                 menu.append(hidden)
             }
@@ -2583,7 +2583,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         }
         if organizer?.editing != nil { entries += choices }
         guard !entries.isEmpty else { return nil }
-        let menu = UIMenu(title: String(localized: "Manage Agents"), image: UIImage(systemName: "person.2"), children: entries)
+        let menu = UIMenu(title: String(localized: "inkbot.iphone.agents.manage", defaultValue: "Manage Agents"),
+                          image: UIImage(systemName: "person.2"), children: entries)
         menu.accessibilityIdentifier = "bots.manageAgents"
         return menu
     }
@@ -2592,15 +2593,22 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     /// one Hidden section. Only what the Show filter puts there: rooms under Show › All, bots unless it is Show › Groups.
     /// [mac] The Mac's sidebar offers it on its right click (`changed` redraws it), read from the roster: the list it
     /// fills is never on show there.
-    func showHiddenAction(changed: @escaping () -> Void = {}) -> UIAction? {
+    func showHiddenAction(phoneMenu: Bool = false, changed: @escaping () -> Void = {}) -> UIAction? {
         var seen = Set<String>()
         let hiddenBots = services.bots.filter { $0.hidden && seen.insert($0.id).inserted }.count
         let hiddenRooms = (groups?.groupStore?.rows() ?? []).filter(\.hidden).count
         let hiddenCount = unifiedRoster.map { $0.hiddenBots.count + $0.hiddenRooms.count } ?? ((kind == .groups ? 0 : hiddenBots) + (kind == .all ? hiddenRooms : 0))
         guard hiddenCount > 0 else { return nil }
         let showing = railShowsHidden
-        // Owner 2026-11-17 (Mac calls Q12): the count in the words ("Show 3 Hidden Bots"), not in brackets after them.
-        return UIAction(title: hiddenCount == 1 ? String(localized: "Show \(hiddenCount) Hidden Bot") : String(localized: "Show \(hiddenCount) Hidden Bots"), image: UIImage(systemName: "eye"),
+        let title: String
+        if phoneMenu {
+            title = hiddenCount == 1
+                ? String(localized: "inkbot.iphone.agents.show-hidden-one", defaultValue: "Show \(hiddenCount) Hidden Item")
+                : String(localized: "inkbot.iphone.agents.show-hidden-many", defaultValue: "Show \(hiddenCount) Hidden Items")
+        } else {
+            title = hiddenCount == 1 ? String(localized: "Show \(hiddenCount) Hidden Bot") : String(localized: "Show \(hiddenCount) Hidden Bots")
+        }
+        return UIAction(title: title, image: UIImage(systemName: "eye"),
                         state: showing ? .on : .off) { [weak self] _ in
             Haptics.play(.selection)
             self?.setSection(.hidden, collapsed: showing)

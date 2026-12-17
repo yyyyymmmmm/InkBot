@@ -696,7 +696,8 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 return attention.failed ? attention.failure : nil
             }
             if failures.count > 1 {
-                let dismiss = UIAction(title: String(localized: "Dismiss Failures"), image: UIImage(systemName: "checkmark.circle")) { [weak self] _ in
+                let dismiss = UIAction(title: String(localized: "inkbot.iphone.tasks.dismiss-failure-notices", defaultValue: "Dismiss Failure Notices"),
+                                       image: UIImage(systemName: "checkmark.circle")) { [weak self] _ in
                     guard let self, self.context != nil else { return }
                     self.jobs.actions.confirmDismissal(failures, from: self)
                 }
