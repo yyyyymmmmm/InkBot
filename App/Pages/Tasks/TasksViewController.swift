@@ -2457,7 +2457,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         let name = listName(id) ?? String(localized: "List")
         let inside = store.tasks.filter { $0.section == id }
         let message = TodoWords.deleteListMessage(open: inside.filter { !$0.isDone }.count, done: inside.filter(\.isDone).count)
-        let alert = UIAlertController(title: "Delete “\(name)”?", message: message, preferredStyle: .alert)
+        let alert = UIAlertController(title: String(localized: "Delete “\(name)”?"), message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
         alert.addAction(UIAlertAction(title: String(localized: "Delete List"), style: .destructive) { [weak self] _ in
             guard let self else { return }

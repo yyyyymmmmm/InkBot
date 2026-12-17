@@ -972,10 +972,12 @@ struct OpenClawProfileActivityView: View {
             Button("Disconnect", role: .destructive) { Task { await model.disconnectPersonalGitHub() } }
             Button("Cancel", role: .cancel) {}
         }
-        .confirmationDialog("Discard your unsaved instructions and load the saved file?", isPresented: $confirmReload,
+        .confirmationDialog("Reload saved instructions?", isPresented: $confirmReload,
                             titleVisibility: .visible) {
-            Button("Reload", role: .destructive) { Task { await model.loadPersonalFile() } }
+            Button("Discard and Reload", role: .destructive) { Task { await model.loadPersonalFile() } }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Unsaved changes to these instructions will be lost.")
         }
         .alert("Discard unsaved instructions?", isPresented: Binding(
             get: { pendingAgent != nil }, set: { if !$0 { pendingAgent = nil } }

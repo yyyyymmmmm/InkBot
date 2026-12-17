@@ -18328,7 +18328,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你编辑时，有人修改了这条规则。"
+            "value": "规则已被修改"
           }
         }
       }
@@ -36505,7 +36505,27 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许命令行复制吗？"
+            "value": "允许写入本机剪贴板？"
+          }
+        }
+      }
+    },
+    "A program in the terminal wants to copy %@ to this device’s clipboard (local only).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终端中的程序请求将 %@ 的内容复制到本机剪贴板，不会同步到其他设备。"
+          }
+        }
+      }
+    },
+    "A program in the terminal wants to copy %@ to this device’s clipboard (local only):\n\n%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终端中的程序请求将 %@ 的内容复制到本机剪贴板，不会同步到其他设备：\n\n%@"
           }
         }
       }
@@ -38312,12 +38332,12 @@
         }
       }
     },
-    "Each line runs as soon as it’s pasted, as if you typed it and pressed Return.": {
+    "A line break acts like pressing Return, so commands may run immediately.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每一行都会在粘贴后立即运行，就像你亲手输入并按下回车一样。"
+            "value": "终端会把换行当作回车，命令可能立即运行。"
           }
         }
       }
@@ -41162,12 +41182,12 @@
         }
       }
     },
-    "Paste %lld Lines?": {
+    "Paste and Run %lld Lines?": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "粘贴 %lld 行吗？"
+            "value": "粘贴并运行 %lld 行命令？"
           }
         }
       }
@@ -41177,7 +41197,17 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "粘贴并运行吗？"
+            "value": "粘贴并运行？"
+          }
+        }
+      }
+    },
+    "Paste and Run": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴并运行"
           }
         }
       }
@@ -41953,7 +41983,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "运行检查器"
+            "value": "运行详情"
           }
         }
       }
@@ -55239,7 +55269,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更改每个智能体的语音？"
+            "value": "统一所有智能体的声音？"
           }
         }
       }
@@ -70539,7 +70569,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭运行检查器"
+            "value": "关闭运行详情"
           }
         }
       }
@@ -73049,7 +73079,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "放弃此连接器？"
+            "value": "放弃创建连接器？"
           }
         }
       }
@@ -73124,12 +73154,22 @@
         }
       }
     },
-    "Discard your unsaved instructions and load the saved file?": {
+    "Reload saved instructions?": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "放弃未保存指令并载入已保存文件？"
+            "value": "重新载入已保存的指令？"
+          }
+        }
+      }
+    },
+    "Unsaved changes to these instructions will be lost.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未保存的指令更改会丢失。"
           }
         }
       }
@@ -85147,7 +85187,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回滚会话回填？"
+            "value": "撤销从会话补入的记忆？"
           }
         }
       }
@@ -97591,7 +97631,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除此通话"
+            "value": "删除通话记录"
           }
         }
       }
@@ -97601,7 +97641,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除此通话？"
+            "value": "删除通话记录？"
           }
         }
       }
@@ -111734,7 +111774,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想知道智能体何时回复？"
+            "value": "开启回复通知？"
           }
         }
       }
@@ -114509,7 +114549,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "移除数字"
+            "value": "移除进度数字"
           }
         }
       }
@@ -114559,7 +114599,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "移除该数字？"
+            "value": "移除进度数字？"
           }
         }
       }
@@ -115667,7 +115707,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我自己设置"
+            "value": "改为手动更新"
           }
         }
       }
@@ -115677,7 +115717,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自行设置？"
+            "value": "改为手动更新？"
           }
         }
       }

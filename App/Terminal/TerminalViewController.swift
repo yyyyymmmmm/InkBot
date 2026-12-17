@@ -1880,8 +1880,8 @@ nonisolated enum TerminalOSCPolicy {
         let preview = clipboardPreview(text)
         let sizeText = ByteCountFormatter.string(fromByteCount: Int64(byteCount), countStyle: .memory)
         let message = preview.isEmpty
-            ? "A program in the terminal wants to copy \(sizeText) to this device’s clipboard (local only)."
-            : "A program in the terminal wants to copy \(sizeText) to this device’s clipboard (local only):\n\n\(preview)"
+            ? String(localized: "A program in the terminal wants to copy \(sizeText) to this device’s clipboard (local only).")
+            : String(localized: "A program in the terminal wants to copy \(sizeText) to this device’s clipboard (local only):\n\n\(preview)")
         let alert = UIAlertController(
             title: String(localized: "Allow Shell to Copy?"),
             message: message,
@@ -1897,12 +1897,12 @@ nonisolated enum TerminalOSCPolicy {
     @MainActor static func presentMultiLinePasteAlert(lineCount: Int, from host: UIViewController,
                                                       onConfirm: @escaping () -> Void, onCancel: (() -> Void)? = nil) {
         let alert = UIAlertController(
-            title: lineCount == 1 ? String(localized: "Paste and Run?") : String(localized: "Paste \(lineCount) Lines?"),
-            message: String(localized: "Each line runs as soon as it’s pasted, as if you typed it and pressed Return."),
+            title: lineCount == 1 ? String(localized: "Paste and Run?") : String(localized: "Paste and Run \(lineCount) Lines?"),
+            message: String(localized: "A line break acts like pressing Return, so commands may run immediately."),
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in onCancel?() })
-        let go = UIAlertAction(title: String(localized: "Paste"), style: .default) { _ in onConfirm() }
+        let go = UIAlertAction(title: String(localized: "Paste and Run"), style: .default) { _ in onConfirm() }
         alert.addAction(go)
         alert.preferredAction = go
         host.present(alert, animated: true)

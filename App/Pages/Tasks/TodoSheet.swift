@@ -555,7 +555,8 @@ final class TodoSheetModel {
 
     func confirmDelete() {
         guard let controller, let task else { return }
-        let alert = UIAlertController(title: String(localized: "Delete “\(task.title)”?"), message: "It goes from the list for you and your bots.",
+        let alert = UIAlertController(title: String(localized: "Delete “\(task.title)”?"),
+                                      message: String(localized: "It goes from the list for you and your bots."),
                                       preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
         alert.addAction(UIAlertAction(title: String(localized: "Delete"), style: .destructive) { [weak self] _ in
