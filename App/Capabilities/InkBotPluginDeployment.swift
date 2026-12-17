@@ -46,6 +46,19 @@ struct InkBotPluginDeployment {
         fileprivate var scopedClient: ObjectIdentifier?
         fileprivate var scopedProfile: String?
         var summary = ""
+
+        /// A fresh service check may now be current for a different release. Verify the
+        /// version requested by this review, not just that some version responds.
+        func verified(after next: Item?, catalogOK: Bool) -> Bool {
+            guard let next, id == next.id, next.state == "current",
+                  let version = next.installedVersion, !version.isEmpty,
+                  id != "inkbot-bridge" || catalogOK else { return false }
+            if state == "update" {
+                guard let target, let order = AddOnChanges.compareVersions(version, target) else { return false }
+                return order >= 0 && !InkBotPluginDeployment.isRetiredLine(installed: version, target: target)
+            }
+            return true
+        }
         var installedVersion: String? { previous?.version }
         var releaseVersion: String? { target }
     }
@@ -285,11 +298,16 @@ struct InkBotPluginDeployment {
         throw Review(item: reviewed, report: PageStates.scrubbed(report))
     }
 
-    func perform(_ item: Item, progress: @MainActor (String) -> Void = { _ in }) async throws -> String {
+    func perform(_ item: Item, wrote: @MainActor () -> Void = {}, progress: @MainActor (String) -> Void = { _ in }) async throws -> String {
         guard let action = item.prepared, item.scopedClient == ObjectIdentifier(client), item.scopedProfile == profile
         else { throw Failure(String(localized: "The connection or profile changed; please confirm again.")) }
         progress(String(localized: "Checking the target profile and install state"))
         try await revalidate(item)
+        if item.state == "update" {
+            guard let target = item.target, await Self.release(item.id) == target else {
+                throw Failure(String(localized: "The release version changed or could not be reached; please check again."))
+            }
+        }
         guard !client.isShutDown, let store, store.client === client, !store.readOnlyGateway else {
             throw Failure(String(localized: "The connection or permissions changed; please check again."))
         }
@@ -311,6 +329,7 @@ struct InkBotPluginDeployment {
             try requestReview(item, action, report: result.scanFindings.joined(separator: "\n"))
         }
         try requireOK(result)
+        wrote()
         progress(String(localized: "Checking the installed version and enabled state"))
         guard let actual = try await inventory().first(where: { $0.name == item.id }) else {
             throw Failure(String(localized: "The gateway did not list this plugin; check the install state again."))

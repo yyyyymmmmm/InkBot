@@ -1,5 +1,4 @@
 import SwiftUI
-import CryptoKit
 import UserNotifications
 
 // Keep a single mutation in flight across split panes and navigation changes.
@@ -76,8 +75,9 @@ nonisolated struct KitEntry: Codable, Identifiable, Hashable {
     func verified(after next: KitEntry, restore: Bool) -> Bool {
         guard id == next.id, next.state != "blocked" else { return false }
         if restore {
-            if let restoreSha256 { return restoreSha256 == (next.installedSha256 ?? "") }
-            return ["missing", "current", "update"].contains(next.state)
+            guard let restoreSha256 else { return false }
+            if restoreSha256.isEmpty { return next.state == "missing" && next.installedSha256?.isEmpty != false }
+            return restoreSha256 == next.installedSha256
         }
         return next.state == "current" && (sha256 == nil || sha256 == next.installedSha256)
     }
@@ -113,10 +113,9 @@ nonisolated private struct KitPreview: Decodable, Identifiable {
     var diff: String?
     var id: String { title }
 }
-private enum KitChange: Identifiable {
+private enum KitChange {
     case plugin(InkBotPluginDeployment.Item)
     case files([KitEntry], restore: Bool)
-    var id: String { summary }
     var summary: String {
         switch self {
         case .plugin(let item): return item.summary
@@ -135,12 +134,32 @@ private enum KitChange: Identifiable {
     }
 }
 
+private struct ScopedKitChange {
+    let change: KitChange
+    let scope: InkBotDeploymentScope
+}
+
+private struct PluginPlan: Identifiable {
+    let id = UUID()
+    let scope: InkBotDeploymentScope
+    let items: [InkBotPluginDeployment.Item]
+}
+
 @MainActor struct InkBotDeploymentView: View {
     let services: any AppServices
     let openPlugins: (String) -> Void
     let openMarket: (String) -> Void
     private let transfer = ExtensionTransfer.shared
     @State private var review: InkBotPluginDeployment.Review?
+    @State private var riskScope: InkBotDeploymentScope?
+    @State private var plan: PluginPlan?
+    @State private var confirmedPlan: PluginPlan?
+    @State private var showingSkills = false
+    @State private var showingMore = false
+    @State private var directoryRequest: Bool?
+    @State private var shouldRecheck = false
+    @State private var batchVerified = 0
+    @State private var batchTotal = 0
     @State private var pluginFailure: PluginFailure?
     @State private var accepting: InkBotPluginDeployment.Item?
     @State private var ownsTransfer = false
@@ -151,10 +170,11 @@ private enum KitChange: Identifiable {
     @State private var storeID: ObjectIdentifier?
     @State private var plugins: [InkBotPluginDeployment.Item] = []
     @State private var entries: [KitEntry] = []
-    @State private var pending: KitChange?
+    @State private var pending: ScopedKitChange?
     @State private var preview: KitPreview?
     @State private var reviewingSkills = false
     @State private var confirmedSkills: [KitEntry] = []
+    @State private var skillsScope: InkBotDeploymentScope?
     @State private var prompt: KitEntry?
     @State private var packVersion: String?
     @State private var promptIDs: Set<String> = []
@@ -180,11 +200,18 @@ private enum KitChange: Identifiable {
     private var bots: [Bot] { services.bots.filter { !$0.hidden } }
     private var name: String { bots.first { $0.id == profile }?.name ?? profile }
     private var busy: Bool { !stage.isEmpty || (transfer.scope != nil && !ownsTransfer) }
-    private var writable: Bool {
-        !busy && !AddOnUpdate.shared.busy && account != nil && services.account?.id == account && services.connection == .ready
-            && store?.readOnlyGateway == false && (services as? AppModel)?.isReadOnlyGateway != true
-            && store.map(ObjectIdentifier.init) == storeID && bots.contains { $0.id == profile }
+    private var allowsWrites: Bool {
+        services.account?.isOpenClaw == false && store?.readOnlyGateway == false
+            && (services as? AppModel)?.isReadOnlyGateway != true
     }
+    private var currentScope: InkBotDeploymentScope? {
+        guard let account, let store, same(store), bots.contains(where: { $0.id == profile }) else { return nil }
+        return InkBotDeploymentScope(accountID: account, profileID: profile, storeID: ObjectIdentifier(store))
+    }
+    private var writable: Bool {
+        !busy && !AddOnUpdate.shared.busy && allowsWrites && currentScope?.storeID == storeID && currentScope != nil
+    }
+    private var destination: String { (services.account?.label ?? "") + " · " + name }
     private let path = AppPagesPath.deployment
     private var query: [URLQueryItem] {
         [URLQueryItem(name: "profile", value: profile),
@@ -195,12 +222,21 @@ private enum KitChange: Identifiable {
     private var eligible: [KitEntry] { entries.filter(\.installable) }
     private var recommended: Set<String> { Set(entries.filter(\.recommended).map(\.id)) }
     private var unmodified: Set<String> { Set(eligible.filter { !$0.custom }.map(\.id)) }
-    private var pendingUpdates: Int {
-        plugins.filter { $0.state == "update" }.count + entries.filter { $0.state == "update" }.count
+    private var actionablePlugins: [InkBotPluginDeployment.Item] { plugins.filter { $0.action != nil } }
+    private var catalogOK: Bool { verifiedProfile == profile && kitNotice.isEmpty }
+    private var pluginInventoryOK: Bool {
+        pluginNotice.isEmpty && Set(plugins.map(\.id)) == InkBotPluginDeployment.ids
     }
-    private var incomplete: Bool {
-        !pluginNotice.isEmpty || verifiedProfile != profile || plugins.contains { $0.state == "restart" || $0.state == "blocked"
-            || ($0.installedVersion != nil && $0.releaseVersion == nil) }
+    private var overviewState: InkBotDeploymentStatus {
+        InkBotDeploymentStatus(
+            connected: currentScope != nil, writeAllowed: allowsWrites, checked: checked != nil, busy: busy,
+            pluginInventoryOK: pluginInventoryOK, catalogOK: catalogOK, expectedPlugins: InkBotPluginDeployment.ids,
+            verifiedPlugins: Set(plugins.filter { $0.state == "current" }.map(\.id)),
+            changes: actionablePlugins.count + eligible.count,
+            actionBlocked: shouldRecheck || plugins.contains {
+                ["restart", "blocked"].contains($0.state) || ($0.installedVersion != nil && $0.releaseVersion == nil)
+            } || entries.contains { $0.state == "blocked" }
+        )
     }
     private var availablePromptIDs: Set<String> {
         promptIDs.intersection(["SOUL.md", "SYSTEM_PROMPT.md", "AGENTS.md", "IDENTITY.md", "INBOX.md",
@@ -211,10 +247,7 @@ private enum KitChange: Identifiable {
         ["prompt", "memory"].contains(item.category) && availablePromptIDs.contains(item.id) && verifiedProfile == profile
     }
     // Keep only dates, operation kinds and counts. No account/profile names, paths, server text or prompt content.
-    private var historyKey: String {
-        let scope = Data(((account ?? "") + "\u{0}" + profile).utf8)
-        return "inkbot.deployment." + Data(SHA256.hash(data: scope)).base64EncodedString()
-    }
+    private var historyKey: String { InkBotDeploymentScope.historyKey(accountID: account, profileID: profile) }
     private func readHistory() -> [KitRecord] {
         guard let data = UserDefaults.standard.data(forKey: historyKey) else { return [] }
         return (try? JSONDecoder().decode([KitRecord].self, from: data)) ?? []
@@ -239,10 +272,7 @@ private enum KitChange: Identifiable {
     }
 
     var body: some View {
-        NavigationStack {
-            mainList
-                .navigationBarHidden(true)
-        }
+        mainList
     }
 
     /// The raw line behind Show Details and the banner's ERR code: the error's own sentence when it has one,
@@ -260,59 +290,98 @@ private enum KitChange: Identifiable {
                          message: failure.reason,
                          detail: failure.detail,
                          route: "extensions",
-                         actionTitle: String(localized: "Try Again"),
+                         actionTitle: String(localized: "Check again"),
                          actionIdentifier: "inkbot.extensions.retry",
-                         onAction: { Task { await prepare(failure.item) } },
+                         onAction: { Task { await recheck() } },
                          onDismiss: { pluginFailure = nil })
         }
     }
 
-    // v7 (先生 2026-12-16 定版): one page, one task. Overview card, feature
-    // rows, two entry rows; skills and low-frequency entries are secondary.
     private var mainList: some View {
         List {
             overview
+            targetSection
             if let pluginFailure { pluginFailureSection(pluginFailure) }
             firstParty
             entrySection
-            if !kitNotice.isEmpty && verifiedProfile == nil {
-                Section("Skills & Prompts") {
+            if !kitNotice.isEmpty && !catalogOK {
+                Section("Skills & Templates") {
                     Text(kitNotice).font(Font.inkBot(.subheadline)).textSelection(.enabled)
-                    if plugins.first(where: { $0.id == "inkbot-bridge" })?.action == nil { retry }
                 }
             }
         }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
+        .inkBotGroupedPage()
         .inkBotSettingsList(settingsPage: true)
-        .safeAreaInset(edge: .bottom) { actionBar }
+        .safeAreaInset(edge: .bottom) { overviewActionBar }
         .task {
             history = readHistory()
             if checked == nil || visitedCatalog { visitedCatalog = false; await refresh() }
         }
-        .refreshable { await refresh() }
+        .refreshable { await recheck() }
         .onChange(of: transfer.completed) { _, _ in
-            guard !busy, review == nil, pending == nil, checked == nil else { return }
+            guard !busy, review == nil, pending == nil, plan == nil else { return }
             history = readHistory()
-            Task { await refresh() }
+            if checked == nil { Task { await refresh(keeping: result) } }
+        }
+        .sheet(item: $plan, onDismiss: {
+            guard let confirmed = confirmedPlan else { return }
+            confirmedPlan = nil
+            Task { await run(confirmed) }
+        }) { proposal in
+            PluginPlanReview(plan: proposal, destination: destination) {
+                confirmedPlan = proposal
+                plan = nil
+            }
         }
         .sheet(item: $review, onDismiss: {
-            guard let item = accepting else { return }
+            let expected = riskScope
+            riskScope = nil
+            let item = accepting
             accepting = nil
-            Task { await apply(.plugin(item)) }
+            guard let item, let expected else { return }
+            Task {
+                let receipt = await apply(.plugin(item), expected: expected)
+                if receipt != .verified { shouldRecheck = true }
+            }
         }) { request in
-            InkBotInstallReview(title: request.item.title, destination: (services.account?.label ?? "") + " · " + name,
+            InkBotInstallReview(title: request.item.title, destination: destination,
                                 report: request.report, summary: request.item.summary) {
                 accepting = request.item
                 review = nil
             }
         }
-        .alert("Confirm \(pending?.verb ?? "Action")", isPresented: Binding(
+        .sheet(isPresented: $showingSkills) {
+            NavigationStack {
+                skillsWithActions
+                    .navigationTitle("Skills & Templates").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showingSkills = false } } }
+            }
+        }
+        .sheet(isPresented: $showingMore, onDismiss: {
+            guard let market = directoryRequest else { return }
+            directoryRequest = nil
+            visitedCatalog = true
+            if market { openMarket(profile) } else { openPlugins(profile) }
+        }) {
+            NavigationStack {
+                moreList
+                    .navigationTitle("More").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showingMore = false } } }
+            }
+        }
+    }
+
+    private var skillsWithActions: some View {
+        skillsList
+        .alert("Confirm \(pending?.change.verb ?? "Action")", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }
-        ), presenting: pending) { change in
+        ), presenting: pending) { proposal in
             Button("Cancel", role: .cancel) {}
-            Button(change.verb) { Task { await apply(change) } }
-        } message: { change in
-            Text("\(services.account?.label ?? "") · \(name)\n\n\(change.summary)")
+            Button(proposal.change.verb) {
+                Task { _ = await apply(proposal.change, expected: proposal.scope) }
+            }
+        } message: { proposal in
+            Text("\(destination)\n\n\(proposal.change.summary)")
         }
         .sheet(item: $prompt, onDismiss: {
             if !busy { Task { await refresh() } }
@@ -324,9 +393,11 @@ private enum KitChange: Identifiable {
         .sheet(isPresented: $reviewingSkills, onDismiss: {
             let files = confirmedSkills
             confirmedSkills = []
-            if !files.isEmpty { Task { await apply(.files(files, restore: false)) } }
+            let expected = skillsScope
+            skillsScope = nil
+            if !files.isEmpty, let expected { Task { _ = await apply(.files(files, restore: false), expected: expected) } }
         }) {
-            SkillReview(files: chosen, destination: (services.account?.label ?? "") + " · " + name) { approved in
+            SkillReview(files: chosen, destination: destination) { approved in
                 confirmedSkills = approved
                 reviewingSkills = false
             }
@@ -352,31 +423,22 @@ private enum KitChange: Identifiable {
 
     private var entrySection: some View {
         Section {
-            NavigationLink {
-                skillsList
-                    .navigationTitle("Skills & Templates").navigationBarTitleDisplayMode(.inline)
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "wand.and.stars").frame(width: 26).accessibilityHidden(true)
-                    Text("Skills & Templates")
-                    Spacer()
-                    if !recommended.isEmpty {
-                        Text(verbatim: "\(recommended.count)")
-                            .font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(Color.inkBotRed, in: Capsule())
+            Button { showingSkills = true } label: {
+                Label("Skills & Templates", systemImage: "wand.and.stars")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .trailing) {
+                        Image(systemName: "chevron.right").font(Font.inkBot(.caption, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
                     }
-                }
-            }.accessibilityIdentifier("inkbot.deployment.skills")
-            NavigationLink {
-                moreList
-                    .navigationTitle("More").navigationBarTitleDisplayMode(.inline)
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "ellipsis").frame(width: 26).accessibilityHidden(true)
-                    Text("More")
-                }
-            }.accessibilityIdentifier("inkbot.deployment.more")
+            }.buttonStyle(.plain).accessibilityIdentifier("inkbot.deployment.skills")
+            Button { showingMore = true } label: {
+                Label("More", systemImage: "ellipsis")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .trailing) {
+                        Image(systemName: "chevron.right").font(Font.inkBot(.caption, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
+                    }
+            }.buttonStyle(.plain)
         }
     }
 
@@ -455,7 +517,7 @@ private enum KitChange: Identifiable {
         List {
             pluginSection
             Section {
-                Button { Task { await refresh() } } label: {
+                Button { Task { await recheck() } } label: {
                     Label(checked == nil && !result.isEmpty ? String(localized: "Check again") : String(localized: "Check for updates"), systemImage: "arrow.clockwise")
                 }.disabled(busy)
             } footer: {
@@ -477,6 +539,10 @@ private enum KitChange: Identifiable {
                         if transfer.scope == historyKey {
                             Text(transfer.operation).font(Font.inkBot(.subheadline, weight: .semibold))
                         }
+                        if batchTotal > 1 {
+                            Text("\(batchVerified) of \(batchTotal) verified").font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
+                        }
                         Text(verbatim: !stage.isEmpty ? stage : (transfer.scope == historyKey ? transfer.step : String(localized: "Another extension operation is in progress")))
                             .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).accessibilityAddTraits(.updatesFrequently)
                     }
@@ -484,7 +550,10 @@ private enum KitChange: Identifiable {
                 } else {
                     Button("Clear") { selected.removeAll() }
                     Spacer()
-                    Button("Review \(chosen.count) selected") { reviewingSkills = true }
+                    Button("Review \(chosen.count) selected") {
+                        skillsScope = currentScope
+                        reviewingSkills = true
+                    }
                         .buttonStyle(.borderedProminent).disabled(!writable)
                 }
             }
@@ -493,123 +562,180 @@ private enum KitChange: Identifiable {
         }
     }
 
-    private var readyCount: Int { plugins.filter { $0.state == "current" }.count }
-    private var installAllCount: Int {
-        plugins.filter { $0.action != nil }.count + recommended.count
-    }
-
     private var overview: some View {
         Section {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 14) {
-                    progressRing
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(overviewStatus)
-                            .font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
-                        HStack(spacing: 12) {
-                            statusDot("Gateway", ok: services.connection == .ready)
-                            statusDot("Agent", ok: verifiedProfile == profile)
-                        }
-                    }
-                    Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 9) {
+                Label {
+                    Text(overviewTitle).font(Font.inkBot(.title3, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
+                } icon: {
+                    Image(systemName: overviewSymbol).foregroundStyle(overviewTint).accessibilityHidden(true)
                 }
-                Picker("Agent", selection: Binding(get: { profile }, set: { next in
-                    guard !busy, profile != next else { return }
-                    profile = next
-                    clear()
-                    history = readHistory()
-                    Task { await refresh() }
-                })) {
-                    ForEach(bots, id: \.id) { bot in Text(bot.name).tag(bot.id) }
-                    if !bots.contains(where: { $0.id == profile }) { Text(profile).tag(profile) }
-                }.disabled(busy)
-                if checked != nil && installAllCount > 0 {
-                    let actionablePlugins = plugins.filter { $0.action != nil }.count
-                    Button { Task { await installAll() } } label: {
-                        Text("Install all (\(installAllCount))")
-                            .font(Font.inkBot(.body, weight: .semibold))
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!writable)
-                    .accessibilityIdentifier("inkbot.deployment.installAll")
-                    Text("\(actionablePlugins) plugins + \(recommended.count) recommended skills")
-                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .accessibilityIdentifier("inkbot.deployment.installAll.composition")
+                if !result.isEmpty {
+                    Text(result).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
+                } else {
+                    Text(overviewDescription).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
-                if checked != nil && !busy && !writable && !AddOnUpdate.shared.busy {
-                    Label("The current connection or profile is not writable; check the gateway and admin permissions.", systemImage: "lock")
-                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                }
-                if !result.isEmpty { Text(result).font(Font.inkBot(.subheadline)).textSelection(.enabled) }
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 6)
+            .accessibilityElement(children: .combine)
         } footer: {
-            if AddOnUpdate.shared.busy { Text("Another plugin is updating; deployment can continue when it finishes.") }
-            else if let checked { Text("Last check finished \(checked.formatted(date: .abbreviated, time: .shortened))") }
+            if let checked { Text("Last check finished \(checked.formatted(date: .abbreviated, time: .shortened))") }
         }
     }
 
-    private var overviewStatus: String {
-        if checked == nil { return String(localized: "Checking…") }
-        if !plugins.isEmpty && readyCount == plugins.count && recommended.isEmpty {
-            return String(localized: "All features ready")
+    private var targetSection: some View {
+        Section {
+            Picker("Agent", selection: Binding(get: { profile }, set: { next in
+                guard !busy, profile != next else { return }
+                profile = next
+                clear()
+                history = readHistory()
+                Task { await refresh() }
+            })) {
+                ForEach(bots, id: \.id) { bot in Text(bot.name).tag(bot.id) }
+                if !bots.contains(where: { $0.id == profile }) { Text(profile).tag(profile) }
+            }
+            .disabled(busy || plan != nil || review != nil)
+            .accessibilityIdentifier("inkbot.deployment.target")
+        } footer: {
+            if let label = services.account?.label { Text(label).privacySensitive() }
         }
-        if installAllCount > 0 {
-            return String(localized: "\(installAllCount) more to install")
-        }
-        return incomplete ? String(localized: "Partly to verify") : String(localized: "No updates found")
     }
 
-    private var progressRing: some View {
-        let total = max(plugins.count, 1)
-        let fraction = plugins.isEmpty ? 0 : Double(readyCount) / Double(total)
-        let done = !plugins.isEmpty && readyCount == plugins.count
-        return ZStack {
-            Circle().stroke(Color.inkBotLabel3.opacity(0.24), lineWidth: 6)
-            Circle().trim(from: 0, to: fraction)
-                .stroke(done ? Color.inkBotGreen : Color.inkBotTint,
-                        style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            if done {
-                Image(systemName: "checkmark").font(Font.inkBot(.headline, weight: .semibold))
-                    .foregroundStyle(Color.inkBotGreen)
-            } else {
-                Text(verbatim: "\(readyCount)/\(plugins.count)")
-                    .font(Font.inkBot(.subheadline, weight: .semibold)).monospacedDigit()
-                    .foregroundStyle(Color.inkBotLabel)
+    private var overviewTitle: String {
+        switch overviewState {
+        case .checking: transfer.scope == historyKey ? String(localized: "Updating extensions") : String(localized: "Checking…")
+        case .disconnected: String(localized: "Gateway not ready")
+        case .readOnly: String(localized: "Read-only gateway")
+        case .needsCheck: String(localized: "Partly to verify")
+        case .changes(let count): String(localized: "\(count) changes available")
+        case .ready: String(localized: "All features ready")
+        case .noChanges: String(localized: "No updates found")
+        }
+    }
+
+    private var overviewDescription: String {
+        switch overviewState {
+        case .checking: String(localized: "The current step is shown below.")
+        case .disconnected: String(localized: "Make sure the gateway is connected; after switching accounts, reopen this page.")
+        case .readOnly: String(localized: "The current connection or profile is not writable; check the gateway and admin permissions.")
+        case .needsCheck: String(localized: "Some results are not yet verified. Check again before retrying a change.")
+        case .changes: String(localized: "Review the changes and target before continuing.")
+        case .ready: String(localized: "The running services and the skills and templates catalog were checked.")
+        case .noChanges: String(localized: "No changes are available for the selected agent.")
+        }
+    }
+
+    private var overviewSymbol: String {
+        switch overviewState {
+        case .ready: "checkmark.circle"
+        case .needsCheck, .disconnected: "exclamationmark.circle"
+        case .readOnly: "lock"
+        default: "shippingbox"
+        }
+    }
+
+    private var overviewTint: Color {
+        switch overviewState {
+        case .ready: Color.inkBotGreen
+        case .needsCheck, .disconnected: Color.inkBotOrange
+        default: Color.inkBotTint
+        }
+    }
+
+    @ViewBuilder private var overviewActionBar: some View {
+        if busy {
+            actionBar
+        } else if !allowsWrites && currentScope != nil {
+            EmptyView()
+        } else {
+            VStack(spacing: 5) {
+                if shouldRecheck || !pluginInventoryOK || checked == nil ||
+                    (overviewState == .needsCheck && actionablePlugins.isEmpty && (!catalogOK || eligible.isEmpty)) {
+                    Button { Task { await recheck() } } label: {
+                        Text("Check again").frame(maxWidth: .infinity, minHeight: 28)
+                    }.buttonStyle(.borderedProminent).accessibilityIdentifier("inkbot.deployment.recheck")
+                    if shouldRecheck || checked != nil {
+                        Text("Checks status without installing again.").font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
+                    }
+                } else if !actionablePlugins.isEmpty {
+                    Button { let items = actionablePlugins; Task { await preparePlan(items) } } label: {
+                        Text("Review \(actionablePlugins.count) plugin changes").frame(maxWidth: .infinity, minHeight: 28)
+                    }.buttonStyle(.borderedProminent).disabled(!writable)
+                        .accessibilityIdentifier("inkbot.deployment.installAll")
+                    if !eligible.isEmpty {
+                        Text("Review skills separately in Skills & Templates.").font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
+                    }
+                } else if !eligible.isEmpty {
+                    Button {
+                        selected.formUnion(recommended)
+                        showingSkills = true
+                    } label: {
+                        Text("Review skills").frame(maxWidth: .infinity, minHeight: 28)
+                    }.buttonStyle(.borderedProminent).accessibilityIdentifier("inkbot.deployment.reviewSkills")
+                } else {
+                    Button { Task { await recheck() } } label: {
+                        Text("Check for updates").frame(maxWidth: .infinity, minHeight: 28)
+                    }.buttonStyle(.borderedProminent)
+                }
+            }.padding().background(.regularMaterial)
+        }
+    }
+
+    private func preparePlan(_ items: [InkBotPluginDeployment.Item]) async {
+        guard writable, !shouldRecheck, let scope = currentScope, let origin = store, !items.isEmpty,
+              items.allSatisfy({ actionablePlugins.contains($0) }) else { return }
+        stage = String(localized: "Checking source and permissions")
+        defer { stage = "" }
+        var proposed: [InkBotPluginDeployment.Item] = []
+        for item in items {
+            do {
+                let prepared = try await InkBotPluginDeployment(client: origin.client, profile: scope.profileID).prepare(item)
+                guard scope == currentScope else { clear(); return }
+                proposed.append(prepared)
+            } catch {
+                guard scope == currentScope else { clear(); return }
+                showFailure(item, error: error)
+                shouldRecheck = true
+                return
             }
         }
-        .frame(width: 56, height: 56)
-        .accessibilityLabel(overviewStatus)
+        pluginFailure = nil
+        plan = PluginPlan(scope: scope, items: proposed)
     }
 
-    private func statusDot(_ title: LocalizedStringKey, ok: Bool) -> some View {
-        HStack(spacing: 6) {
-            Circle().fill(ok ? Color.inkBotGreen : Color.inkBotLabel3).frame(width: 8, height: 8)
-            Text(title).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+    private func run(_ proposal: PluginPlan) async {
+        guard currentScope == proposal.scope else {
+            result = String(localized: "The target or update state changed; check again first.")
+            shouldRecheck = true
+            return
         }
-    }
-
-    // One tap installs every actionable plugin in order (each still goes
-    // through source verification; a scan-review sheet pauses the run),
-    // then opens the recommended-skills review.
-    private func installAll() async {
-        for _ in 0..<8 {
-            guard let item = plugins.first(where: { $0.action != nil }) else { break }
-            let before = item.state
-            await prepare(item)
-            guard let current = pending, case .plugin(let ready) = current else { return }
-            pending = nil
-            await apply(.plugin(ready))
-            if review != nil { return }
-            guard plugins.first(where: { $0.id == item.id })?.state != before
-                    || plugins.first(where: { $0.id == item.id })?.action == nil else { return }
+        batchTotal = proposal.items.count
+        batchVerified = 0
+        defer { batchTotal = 0; batchVerified = 0 }
+        for item in proposal.items {
+            let receipt = await apply(.plugin(item), expected: proposal.scope, notify: batchTotal == 1)
+            guard currentScope == proposal.scope else { return }
+            guard let receipt else {
+                // A gateway confirmation sheet may be pending. Never continue with other items behind it.
+                if review == nil { shouldRecheck = true }
+                return
+            }
+            guard receipt == .verified else {
+                if batchTotal > 1 {
+                    let summary = String(localized: "\(batchVerified) of \(batchTotal) plugin changes verified. Remaining changes were paused.")
+                    result += "\n" + summary
+                    InkBotExtensionNotice.send(summary, success: false)
+                }
+                return
+            }
+            batchVerified += 1
         }
-        if !recommended.isEmpty {
-            selected.formUnion(recommended)
-            reviewingSkills = true
+        if batchTotal > 1 {
+            result = String(localized: "\(batchVerified) plugin changes verified.")
+            InkBotExtensionNotice.send(result, success: true)
         }
     }
 
@@ -634,19 +760,13 @@ private enum KitChange: Identifiable {
         }
     }
 
-    private var retry: some View {
-        Button { Task { await refresh() } } label: {
-            Label("Check again", systemImage: "arrow.clockwise")
-        }.disabled(busy)
-    }
-
     private var pluginSection: some View {
         Group {
             Section {
-                Button { visitedCatalog = true; openMarket(profile) } label: {
+                Button { directoryRequest = true; showingMore = false } label: {
                     Label("Browse the plugin marketplace", systemImage: "square.grid.2x2")
                 }.disabled(busy).accessibilityIdentifier("inkbot.deployment.market")
-                Button { visitedCatalog = true; openPlugins(profile) } label: {
+                Button { directoryRequest = false; showingMore = false } label: {
                     Label("Manage all plugins", systemImage: "puzzlepiece.extension")
                 }.disabled(busy).accessibilityIdentifier("inkbot.deployment.installed")
             }
@@ -657,53 +777,56 @@ private enum KitChange: Identifiable {
         Section {
             if !pluginNotice.isEmpty {
                 Text(pluginNotice).foregroundStyle(Color.inkBotLabel2)
-                retry
             }
             ForEach(plugins) { item in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        Image(systemName: Self.symbol(item.id))
-                            .font(Font.inkBot(.title3)).frame(width: 26).accessibilityHidden(true)
-                        Text(item.title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
-                        Spacer()
-                        trailing(item)
+                DisclosureGroup {
+                    Text(item.detail == item.purpose ? item.purpose : item.purpose + "\n" + item.detail)
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
+                    if let action = item.action {
+                        Button(action) { Task { await preparePlan([item]) } }
+                            .disabled(!writable || shouldRecheck).accessibilityLabel(action + " " + item.title)
+                            .accessibilityIdentifier("inkbot.extensions.action." + item.id)
                     }
-                    .frame(minHeight: 52)
-                    if item.state != "current" && item.detail != item.purpose {
-                        Text(item.detail).font(Font.inkBot(.footnote))
-                            .foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
-                    }
+                } label: {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) {
+                            featureLabel(item)
+                            Spacer(minLength: 4)
+                            featureStatus(item).fixedSize(horizontal: true, vertical: false)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            featureLabel(item)
+                            featureStatus(item)
+                        }
+                    }.frame(minHeight: 40)
                 }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(item.title + " · " + item.purpose)
             }
-            if !plugins.isEmpty && plugins.contains(where: { $0.state == "restart" }) { retry }
         } header: {
-            HStack {
-                Text("Features")
-                Spacer()
-                if !plugins.isEmpty {
-                    Text(verbatim: "\(readyCount)/\(plugins.count)").monospacedDigit()
-                }
-            }
+            Text("Features")
         }
     }
 
-    @ViewBuilder private func trailing(_ item: InkBotPluginDeployment.Item) -> some View {
-        if item.state == "current" {
-            Image(systemName: "checkmark.circle.fill")
-                .font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotGreen)
-                .accessibilityLabel(String(localized: "Verified"))
-        } else if let action = item.action {
-            Button(action) { Task { await prepare(item) } }
-                .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
-                .disabled(!writable).accessibilityLabel(action + " " + item.title)
-                .accessibilityIdentifier("inkbot.extensions.action." + item.id)
-        } else {
-            Image(systemName: "exclamationmark.circle.fill")
-                .font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotOrange)
-                .accessibilityLabel(String(localized: "To verify"))
+    private func featureLabel(_ item: InkBotPluginDeployment.Item) -> some View {
+        Label(item.title, systemImage: Self.symbol(item.id))
+            .font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+    }
+
+    private func featureStatus(_ item: InkBotPluginDeployment.Item) -> some View {
+        let key: LocalizedStringKey
+        let color: Color
+        switch item.state {
+        case "current":
+            key = "Verified"; color = Color.inkBotGreen
+        case "missing":
+            key = "Not installed"; color = Color.inkBotLabel2
+        case "update":
+            key = "Update available"; color = Color.inkBotTint
+        case "disabled":
+            key = "Not enabled"; color = Color.inkBotLabel2
+        default:
+            key = "To verify"; color = Color.inkBotOrange
         }
+        return Text(key).font(Font.inkBot(.caption, weight: .medium)).foregroundStyle(color)
     }
 
     private static func symbol(_ id: String) -> String {
@@ -807,16 +930,19 @@ private enum KitChange: Identifiable {
                     }
                 }
                 if item.canRestore == true && item.category == "skill" {
-                    Button("Restore previous version") { pending = .files([item], restore: true) }
+                    Button("Restore previous version") {
+                        guard let scope = currentScope else { return }
+                        pending = ScopedKitChange(change: .files([item], restore: true), scope: scope)
+                    }
                 }
-            }.buttonStyle(.borderless).disabled(!writable)
+            }.buttonStyle(.borderless).disabled(!writable || shouldRecheck)
         }.padding(.vertical, 4)
     }
 
     private func clear() {
         plugins = []; entries = []; selected = []; checked = nil; verifiedProfile = nil
         pluginNotice = ""; kitNotice = ""; result = ""; filter = ""
-        pluginFailure = nil
+        pluginFailure = nil; plan = nil; confirmedPlan = nil; shouldRecheck = false; riskScope = nil
         pending = nil; preview = nil; prompt = nil; review = nil; accepting = nil; promptIDs = []; packVersion = nil
     }
 
@@ -825,8 +951,19 @@ private enum KitChange: Identifiable {
             && origin.client.account.id == account && services.connection == .ready
     }
 
+    private func recheck() async {
+        guard !busy else { return }
+        await refresh()
+        // Only reads. Either successfully read domain can be reviewed again from
+        // its new state; failure to read the other domain never authorizes a write there.
+        if checked != nil, pluginInventoryOK || catalogOK {
+            shouldRecheck = false
+            pluginFailure = nil
+        }
+    }
+
     private func refresh(keeping message: String = "") async {
-        guard !busy, !reviewingSkills, prompt == nil, preview == nil, review == nil, pending == nil else { return }
+        guard !busy, !reviewingSkills, prompt == nil, preview == nil, review == nil, pending == nil, plan == nil else { return }
         guard let origin = store, same(origin) else {
             clear()
             result = String(localized: "Make sure the gateway is connected; after switching accounts, reopen this page.")
@@ -838,7 +975,7 @@ private enum KitChange: Identifiable {
         defer { stage = "" }
         result = message
         pluginNotice = ""; kitNotice = ""
-        plugins = []; entries = []; selected.removeAll(); verifiedProfile = nil
+        plugins = []; entries = []; selected.removeAll(); verifiedProfile = nil; checked = nil
         promptIDs = []; packVersion = nil
         let target = profile
         do {
@@ -892,34 +1029,21 @@ private enum KitChange: Identifiable {
         } catch { result = String(localized: "Preview failed. \(PagesREST.reason(error))") }
     }
 
-    private func prepare(_ item: InkBotPluginDeployment.Item) async {
-        guard writable, let origin = store, same(origin), plugins.contains(item) else { return }
-        stage = String(localized: "Checking source and permissions")
-        defer { stage = "" }
-        do {
-            let ready = try await InkBotPluginDeployment(client: origin.client, profile: profile).prepare(item)
-            guard same(origin) else { clear(); return }
-            pluginFailure = nil
-            pending = .plugin(ready)
-        } catch {
-            guard same(origin) else { return }
-            let reason = PageStates.scrubbed(CapabilitiesStore.detail(error))
-            let detail = failureDetail(error)
-            pluginFailure = PluginFailure(item: item, reason: reason, detail: detail)
-            FailureAlert.present(title: String(localized: "Couldn’t Install \(item.title)"), reason: reason, detail: detail,
-                                 from: InkBotToast.frontController()) { [item] in
-                Task { await prepare(item) }
-            }
-        }
+    private func showFailure(_ item: InkBotPluginDeployment.Item, error: Error) {
+        pluginFailure = PluginFailure(item: item, reason: PageStates.scrubbed(CapabilitiesStore.detail(error)),
+                                      detail: failureDetail(error))
     }
 
-    private func apply(_ change: KitChange) async {
-        guard writable, let origin = store, same(origin), !AddOnUpdate.shared.busy else {
-            result = String(localized: "The target or update state changed; check again first."); return
+    @discardableResult
+    private func apply(_ change: KitChange, expected: InkBotDeploymentScope, notify: Bool = true) async -> InkBotDeploymentReceipt? {
+        guard currentScope == expected, writable, let origin = store, same(origin) else {
+            result = String(localized: "The target or update state changed; check again first.")
+            shouldRecheck = true
+            return nil
         }
         guard transfer.scope == nil, !PluginInstallState.running else {
             result = String(localized: "A plugin is already installing; please wait.")
-            return
+            return nil
         }
         pending = nil
         PluginInstallState.running = true
@@ -929,92 +1053,140 @@ private enum KitChange: Identifiable {
         else { transfer.operation = change.verb }
         transfer.step = String(localized: "Submitting")
         defer { PluginInstallState.running = false; transfer.end(); ownsTransfer = false }
-        var message: String
+        var message = ""
         var acknowledged = false
         stage = String(localized: "Running \(change.verb)")
         do {
             switch change {
             case .plugin(let item):
-                message = try await InkBotPluginDeployment(client: origin.client, profile: profile, store: origin).perform(item) { step in
-                    stage = step
-                    transfer.step = step
-                }
-                if same(origin), item.id == "inkbot-bridge" { (services as? AppModel)?.refreshInkBotCards() }
+                message = try await InkBotPluginDeployment(client: origin.client, profile: expected.profileID, store: origin)
+                    .perform(item, wrote: {
+                        acknowledged = true
+                    }) { step in
+                        stage = step
+                        transfer.step = step
+                    }
+                if currentScope == expected, item.id == "inkbot-bridge" { (services as? AppModel)?.refreshInkBotCards() }
             case .files(let files, let restore):
-                guard verifiedProfile == profile, !files.isEmpty, files.allSatisfy({ entries.contains($0) && (restore ? $0.canRestore == true : $0.installable) })
-                else { stage = ""; result = String(localized: "The catalog changed; please select again."); return }
+                guard catalogOK, !files.isEmpty,
+                      files.allSatisfy({ entries.contains($0) && (restore ? $0.canRestore == true : $0.installable) })
+                else { stage = ""; result = String(localized: "The catalog changed; please select again."); return nil }
                 stage = restore ? String(localized: "Verifying the backup and restoring skills") : String(localized: "Backing up originals and deploying skills")
                 transfer.step = stage
                 let payload = try KitEntry.request(files, restore: restore)
                 let data = try await PagesREST.send(origin.client, "POST", path, query: query, json: payload, timeout: 120)
                 let inventory = try JSONDecoder().decode(KitInventory.self, from: data)
-                guard inventory.profile == profile else { throw URLError(.badServerResponse) }
-                message = inventory.message ?? String(localized: "Receipt received; the state below was read back.")
+                guard inventory.profile == expected.profileID else { throw URLError(.badServerResponse) }
+                acknowledged = true
             }
-            acknowledged = true
         } catch let request as InkBotPluginDeployment.Review {
             stage = ""
-            guard same(origin) else { clear(); return }
-            result = String(localized: "Hermes asks you to confirm the scan result. Nothing is installed yet.")
+            guard currentScope == expected else { clear(); return nil }
+            result = String(localized: "Hermes needs confirmation before installing this plugin. Other reviewed items are paused.")
+            riskScope = expected
             review = request
-            return
+            return nil
         } catch {
-            let reason = PageStates.scrubbed(CapabilitiesStore.detail(error))
+            guard currentScope == expected else { stage = ""; return nil }
             if case .plugin(let item) = change {
-                let detail = failureDetail(error)
-                pluginFailure = PluginFailure(item: item, reason: reason, detail: detail)
-                FailureAlert.present(title: String(localized: "Couldn’t Install \(item.title)"), reason: reason, detail: detail,
-                                     from: InkBotToast.frontController()) { [item] in
-                    Task { await prepare(item) }
-                }
-                message = ""
+                showFailure(item, error: error)
             } else {
+                let reason = PageStates.scrubbed(CapabilitiesStore.detail(error))
                 message = String(localized: "The result was not confirmed. \(reason) Check the latest state before deciding whether to retry.")
             }
         }
         stage = ""
         transfer.step = String(localized: "Reading back the result")
-        guard same(origin) else { clear(); result = String(localized: "The connection changed; the result is to be verified."); return }
+        guard currentScope == expected else {
+            result = String(localized: "The connection changed; the result is to be verified.")
+            shouldRecheck = true
+            return nil
+        }
         await refresh(keeping: message)
-        guard same(origin) else { return }
-        let outcome: String
-        let notification: String
-        var success = false
+        guard currentScope == expected else {
+            result = String(localized: "The connection changed; the result is to be verified.")
+            shouldRecheck = true
+            return nil
+        }
+        let matches: Bool
         switch change {
         case .plugin(let item):
-            if acknowledged { pluginFailure = nil }
-            let state = plugins.first { $0.id == item.id }?.state
-            if acknowledged && state == "current" && (item.id != "inkbot-bridge" || verifiedProfile == profile) {
-                outcome = String(localized: "Verified")
-                notification = item.title + String(localized: " is ready")
-                success = true
-                result = notification
-            } else if !acknowledged && state == "missing" {
-                outcome = String(localized: "Not installed")
-                notification = item.title + String(localized: " is not installed; see why")
-            } else if acknowledged && state == "blocked" {
-                outcome = String(localized: "Needs setup")
-                notification = item.title + String(localized: " is installed and needs setup")
-            } else if acknowledged && state == "disabled" {
-                outcome = String(localized: "Needs enabling")
-                notification = item.title + String(localized: " is installed and needs enabling")
-            } else if acknowledged && state == "restart" {
-                outcome = String(localized: "Needs re-check")
-                notification = item.title + String(localized: " needs a restart or re-check")
-            } else {
-                outcome = String(localized: "To verify")
-                notification = item.title + String(localized: " readiness was not confirmed; see details")
-            }
+            matches = item.verified(after: plugins.first(where: { $0.id == item.id }), catalogOK: catalogOK)
         case .files(let files, let restoring):
-            success = acknowledged && verifiedProfile == profile && files.allSatisfy { file in
+            matches = catalogOK && files.allSatisfy { file in
                 guard let entry = entries.first(where: { $0.id == file.id }) else { return false }
                 return file.verified(after: entry, restore: restoring)
             }
-            outcome = success ? String(localized: "Read back") : String(localized: "To verify")
-            notification = success ? (restoring ? String(localized: "Skills restored") : String(localized: "Skills deployed")) : String(localized: "Skill changes to verify")
         }
+        let receipt = InkBotDeploymentReceipt(acknowledged: acknowledged, readBackMatches: matches)
+        let outcome: String
+        let summary: String
+        switch receipt {
+        case .verified:
+            pluginFailure = nil
+            outcome = String(localized: "Verified")
+            switch change {
+            case .plugin(let item): summary = item.title + String(localized: " is ready")
+            case .files(_, let restoring): summary = restoring ? String(localized: "Skills restored") : String(localized: "Skills deployed")
+            }
+        case .written:
+            outcome = String(localized: "Receipt received; verification pending")
+            summary = String(localized: "The gateway recorded the change, but verification did not finish.")
+        case .unknown:
+            outcome = String(localized: "To verify")
+            summary = String(localized: "The gateway receipt could not be confirmed. Check again before retrying.")
+        }
+        shouldRecheck = receipt != .verified
+        result = receipt == .verified || message.isEmpty ? summary : summary + "\n" + message
         record(change, acknowledged: acknowledged, outcome: outcome)
-        InkBotExtensionNotice.send(notification, success: success)
+        if notify { InkBotExtensionNotice.send(summary, success: receipt == .verified) }
+        return receipt
+    }
+}
+
+@MainActor private struct PluginPlanReview: View {
+    let plan: PluginPlan
+    let destination: String
+    let confirm: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Install to") {
+                    Label(destination, systemImage: "person.crop.circle").privacySensitive()
+                }
+                Section {
+                    ForEach(plan.items) { item in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(item.title, systemImage: "puzzlepiece.extension")
+                                .font(Font.inkBot(.headline))
+                            if let action = item.action {
+                                Text(action).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotTint)
+                            }
+                            // Adapter supplies the checked version, source/commit, limitations and permission summary.
+                            Text(verbatim: item.summary)
+                                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                                .textSelection(.enabled).privacySensitive()
+                        }.padding(.vertical, 4)
+                    }
+                } header: {
+                    Text("Changes")
+                } footer: {
+                    Text("Only these plugins are changed. The run pauses if Hermes needs a decision or a result cannot be verified. Skills and templates are reviewed separately.")
+                }
+            }
+            .inkBotGroupedPage()
+            .inkBotSettingsList(settingsPage: true)
+            .navigationTitle("Review changes").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .safeAreaInset(edge: .bottom) {
+                Button("Confirm \(plan.items.count) plugin changes", action: confirm)
+                    .frame(maxWidth: .infinity).buttonStyle(.borderedProminent)
+                    .padding().background(.regularMaterial)
+                    .accessibilityIdentifier("inkbot.deployment.confirmPlan")
+            }
+        }
     }
 }
 

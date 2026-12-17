@@ -90,5 +90,8 @@ import Testing
         #expect(!source.verified(after: result, restore: true))
         source.restoreSha256 = ""
         #expect(source.verified(after: skill(source.id, "missing"), restore: true))
+        #expect(!source.verified(after: skill(source.id, "current"), restore: true))
+        source.restoreSha256 = nil
+        #expect(!source.verified(after: skill(source.id, "current"), restore: true))
     }
 }

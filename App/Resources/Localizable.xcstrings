@@ -1,6 +1,236 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Gateway not ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网关未就绪"
+          }
+        }
+      }
+    },
+    "Read-only gateway": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前网关只读"
+          }
+        }
+      }
+    },
+    "%lld changes available": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 项待处理"
+          }
+        }
+      }
+    },
+    "The current step is shown below.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下方会显示当前进度。"
+          }
+        }
+      }
+    },
+    "Some results are not yet verified. Check again before retrying a change.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分状态还未核验。先重新检查，再决定是否继续。"
+          }
+        }
+      }
+    },
+    "Review the changes and target before continuing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先确认智能体和变更内容，再继续。"
+          }
+        }
+      }
+    },
+    "The running services and the skills and templates catalog were checked.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "功能和技能与模板目录均已核验。"
+          }
+        }
+      }
+    },
+    "No changes are available for the selected agent.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前智能体没有可处理的变更。"
+          }
+        }
+      }
+    },
+    "Checks status without installing again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只读取状态，不重复安装。"
+          }
+        }
+      }
+    },
+    "Review %lld plugin changes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 %lld 项插件变更"
+          }
+        }
+      }
+    },
+    "Review skills separately in Skills & Templates.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技能可在「技能与模板」里单独确认。"
+          }
+        }
+      }
+    },
+    "Review skills": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看技能"
+          }
+        }
+      }
+    },
+    "%lld of %lld plugin changes verified. Remaining changes were paused.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已核验 %1$lld 项，共 %2$lld 项。其余操作已暂停。"
+          }
+        }
+      }
+    },
+    "%lld plugin changes verified.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 项插件变更已核验。"
+          }
+        }
+      }
+    },
+    "%lld of %lld verified": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已核验 %1$lld/%2$lld 项"
+          }
+        }
+      }
+    },
+    "Receipt received; verification pending": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已收到回执，待核验"
+          }
+        }
+      }
+    },
+    "The gateway recorded the change, but verification did not finish.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网关已记录变更，但还没核验成功。"
+          }
+        }
+      }
+    },
+    "The gateway receipt could not be confirmed. Check again before retrying.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确认网关回执，请先重新检查。"
+          }
+        }
+      }
+    },
+    "Review changes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认变更"
+          }
+        }
+      }
+    },
+    "Confirm %lld plugin changes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认 %lld 项插件变更"
+          }
+        }
+      }
+    },
+    "Only these plugins are changed. The run pauses if Hermes needs a decision or a result cannot be verified. Skills and templates are reviewed separately.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅修改上面的插件。如需你确认，或结果无法核验，后续操作会暂停。技能和模板需单独确认。"
+          }
+        }
+      }
+    },
+    "Updating extensions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新"
+          }
+        }
+      }
+    },
+    "Hermes needs confirmation before installing this plugin. Other reviewed items are paused.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个插件需先确认 Hermes 的扫描结果，其余操作已暂停。"
+          }
+        }
+      }
+    },
     "inkbot.iphone.chat.branch": {
       "localizations": {
         "zh-Hans": {
@@ -256,7 +486,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "功能全了"
+            "value": "功能均已核验"
           }
         }
       }
