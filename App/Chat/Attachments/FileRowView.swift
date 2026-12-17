@@ -144,7 +144,7 @@ final class FileRowView: UIControl {
             detail.textColor = hovering ? ChatPalette.meText : ChatPalette.meTime
         } else {
             let tint = item.map { Self.familyColor($0.attachment) } ?? ChatPalette.tintText
-            circle.backgroundColor = tint.withAlphaComponent(0.16)
+            circle.backgroundColor = tint.withAlphaComponent(0.18)
             glyph.tintColor = tint
             name.textColor = ChatPalette.label
             detail.textColor = hovering ? ChatPalette.label : ChatPalette.label2
