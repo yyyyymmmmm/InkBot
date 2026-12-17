@@ -2,6 +2,25 @@ import Testing
 import UIKit
 @testable import InkBot
 
+struct ArtifactLibrarySelectionTests {
+    @Test func equalCountsDoNotMakeDifferentFilesSelected() {
+        let selection = ArtifactLibrarySelection(loaded: ["b", "c"], marked: ["a", "b"])
+        #expect(selection.selected == ["b"])
+        #expect(!selection.allSelected)
+        #expect(selection.toggledAll == Set(["b", "c"]))
+    }
+
+    @Test func onlyLoadedRowsAreProcessedInDisplayOrder() {
+        let selection = ArtifactLibrarySelection(loaded: ["pinned", "new", "other"],
+                                                 marked: ["new", "pinned", "outside"])
+        #expect(selection.selected == ["pinned", "new"])
+        let all = ArtifactLibrarySelection(loaded: ["pinned", "new", "other"], marked: selection.toggledAll)
+        #expect(all.allSelected && all.toggledAll.isEmpty)
+        let empty = ArtifactLibrarySelection(loaded: [], marked: Set(all.selected))
+        #expect(empty.selected.isEmpty && !empty.allSelected && empty.toggledAll.isEmpty)
+    }
+}
+
 @MainActor struct ArtifactDraftTests {
     private func file(_ path: String, session: String = "s1", profile: String? = nil) -> ArtifactRecord {
         ArtifactRecord(id: "\(session):\(path)", kind: .file, value: path, href: path, label: path, sessionId: session,

@@ -20047,6 +20047,17 @@
         }
       }
     },
+    "library.display.list": {
+      "extractionState" : "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列表"
+          }
+        }
+      }
+    },
     "jobs.compact-title": {
       "localizations": {
         "zh-Hans": {

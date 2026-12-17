@@ -1433,9 +1433,17 @@ final class InkBotNavigationTests: XCTestCase {
         }
         checkLayout(grid: startedInGrid)
         more.tap()
-        XCTAssertTrue(app.buttons["inkbot.search.inkbot.library.filter"].firstMatch.waitForExistence(timeout: 4))
-        XCTAssertTrue(app.buttons["library.select"].exists)
-        XCTAssertTrue(layout.exists)
+        let searches = app.buttons.matching(identifier: "inkbot.search.inkbot.library.filter")
+        let search = searches.firstMatch
+        let select = app.buttons["library.select"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        XCTAssertTrue(select.exists && layout.exists)
+        XCTAssertEqual(searches.count, 1)
+        XCTAssertEqual(select.label, "选择")
+        XCTAssertEqual(search.label, "搜索")
+        XCTAssertEqual(layout.label, startedInGrid ? "列表" : "网格")
+        XCTAssertLessThan(select.frame.midY, search.frame.midY)
+        XCTAssertLessThan(search.frame.midY, layout.frame.midY)
         XCTAssertFalse(app.buttons["library.filterFiles"].exists)
         taskScreenshot(app, "34-library-more")
         layout.tap()
@@ -1456,30 +1464,51 @@ final class InkBotNavigationTests: XCTestCase {
         taskScreenshot(app, "library-menu")
     }
 
-    @MainActor func testWorkCollection() throws {
+    @MainActor func testWorkLibrarySelectionAndDraft() throws {
         let app = try workDemo(library: true)
         let row = app.cells["artifact-row-产品周报.md"].firstMatch
         let plan = app.cells["artifact-row-十二月工作计划.xlsx"].firstMatch
-        func selectPair() {
+        let selectAll = app.buttons["library.selectAll"].firstMatch
+        let cancel = app.buttons["library.cancelSelection"].firstMatch
+        let analyze = app.buttons["library.analyze"].firstMatch
+        let analyzeMenu = app.buttons["library.analyzeSelectionMenu"].firstMatch
+        func beginSelection() {
             app.buttons["inkbot.library.filter"].firstMatch.tap()
             app.buttons["library.select"].firstMatch.tap()
-            row.tap()
-            plan.tap()
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         }
-        selectPair()
+        beginSelection()
+        XCTAssertEqual(cancel.label, "取消")
+        XCTAssertFalse(app.buttons["library.remove"].exists)
+        XCTAssertFalse(app.buttons["library.done"].exists)
+        XCTAssertEqual(selectAll.label, "全选")
+        XCTAssertFalse(analyze.isEnabled)
+        selectAll.tap()
+        XCTAssertEqual(selectAll.label, "取消全选")
+        selectAll.tap()
+        XCTAssertEqual(selectAll.label, "全选")
+        row.tap()
+        XCTAssertTrue(analyze.isEnabled)
+        let categories = app.segmentedControls["inkbot.library.categories"].firstMatch
+        categories.buttons["链接"].tap()
+        XCTAssertFalse(analyze.isEnabled, "Changing coverage clears old marks")
+        categories.buttons["全部"].tap()
+        XCTAssertFalse(analyze.isEnabled, "Returning to the old category doesn't restore previous marks")
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(row.exists && plan.exists, "Cancel does not remove anything")
+
+        beginSelection()
+        row.tap()
+        plan.press(forDuration: 0.9)
+        XCTAssertFalse(analyzeMenu.exists, "A long press on an unselected file must not select it")
+        XCTAssertFalse(app.buttons["artifact.remove"].exists)
+        plan.tap()
         taskScreenshot(app, "library-selected")
-        app.buttons["library.collect"].firstMatch.tap()
-        let field = app.alerts.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("Review")
-        app.alerts.buttons["创建"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["inkbot.library.clear"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(row.exists && plan.exists)
-        XCTAssertFalse(app.cells["artifact-row-会议提纲.txt"].exists)
-        taskScreenshot(app, "library-collection")
-        selectPair()
-        app.buttons["library.analyze"].firstMatch.tap()
+        row.press(forDuration: 0.9)
+        XCTAssertTrue(analyzeMenu.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["artifact.remove"].exists)
+        analyzeMenu.tap()
         let compare = app.buttons["对比文件"].firstMatch
         XCTAssertTrue(compare.waitForExistence(timeout: 6))
         compare.tap()

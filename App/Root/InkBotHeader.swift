@@ -156,6 +156,7 @@ enum InkBotHeaderMetrics {
     private weak var scroll: UIScrollView?
     private let services: any AppServices
     private let reservesInset: Bool
+    private let prependsSearchToMore: Bool
     private var showing = false
     private var collapsed = false
     private var returningToTop = false
@@ -280,7 +281,7 @@ enum InkBotHeaderMetrics {
     private let titleText: String
     init(host: UIViewController, services: any AppServices, scrollView: UIScrollView?,
          title: String, search: @escaping () -> Void, add: UIBarButtonItem?, secondary: UIBarButtonItem?,
-         reservesInset: Bool = true) {
+         reservesInset: Bool = true, prependsSearchToMore: Bool = true) {
         self.host = host
         self.services = services
         self.scroll = scrollView
@@ -289,6 +290,7 @@ enum InkBotHeaderMetrics {
             search()
         }
         self.reservesInset = reservesInset
+        self.prependsSearchToMore = prependsSearchToMore
         self.titleText = title
         super.init(frame: .zero)
         isHidden = true
@@ -470,7 +472,7 @@ enum InkBotHeaderMetrics {
             secondaryButton.accessibilityValue = custom?.accessibilityValue
             if let menu = item.menu ?? custom?.menu, sourceMenu !== menu {
                 sourceMenu = menu
-                if phone {
+                if phone && prependsSearchToMore {
                     let search = UIAction(title: String(localized: "Search"), image: UIImage(systemName: "magnifyingglass"),
                                           identifier: UIAction.Identifier("inkbot.search")) { [weak self] _ in
                         self?.openSearch()
