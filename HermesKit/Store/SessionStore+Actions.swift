@@ -592,7 +592,8 @@ extension SessionStore {
     /// folder sits under a project), otherwise its folder. nil for Home, or before its bot's projects are read.
     func project(of session: SessionSummary) -> SessionProject? {
         guard let projects = projectsByProfile[session.profile] else { return nil }
-        if let id = storedRow(session)?.projectId ?? session.projectId {
+        let explicit: String? = storedRow(session).map { $0.projectId } ?? session.projectId
+        if let id = explicit {
             return id.isEmpty ? nil : projects.first { $0.id == id }
         }
         guard let cwd = storedRow(session)?.cwd ?? session.cwd,
@@ -694,6 +695,25 @@ extension SessionStore {
             AppLog.trace("sessions", "move \(tag): succeeded as membership in \(AppLog.ms(since: started)) ms")
             return
         }
+        if usesProjectMembership {
+            // Folder-only (auto-discovered) project: no saved `p_…` id to assign, and 1.0+ refuses the legacy
+            // `session.workspace.move`; the authority's own form is a fenced `session.mutate operation=workspace`.
+            do {
+                try await moveWorkspaceOnAuthority(session, to: project.root)
+                // An explicit membership (detached or another saved project) would still win over the folder rule;
+                // put the chat back on `auto` so the new folder decides where it shows.
+                if (storedRow(session).map { $0.projectId } ?? session.projectId) != nil {
+                    _ = try await patch(session, ProjectMembershipEdit.auto.fields)
+                }
+            } catch {
+                AppLog.note("sessions", "move \(tag): failed, \(SessionActionText.reason(error))")
+                throw error
+            }
+            if source != targetKey { setProjectPinned(session, project: source, false) }
+            update(session) { $0.cwd = project.root; $0.projectId = nil }
+            AppLog.trace("sessions", "move \(tag): succeeded as workspace in \(AppLog.ms(since: started)) ms")
+            return
+        }
         let answer: JSONValue
         do {
             answer = try await client.moveSessionFolder(project.root, sessionKey: session.id, profile: session.profile)
@@ -707,6 +727,35 @@ extension SessionStore {
         }
         update(session) { $0.cwd = moved }
         AppLog.trace("sessions", "move \(tag): succeeded in \(AppLog.ms(since: started)) ms")
+    }
+
+    /// [project-membership] Move a chat's working folder on a session-authority gateway (Hermes 1.0+), where the
+    /// legacy `session.workspace.move` is refused. `workspace` is a policy edit (like a model pick): a fenced
+    /// `session.mutate {operation: "workspace", payload: {cwd}}` carrying `expected_revision` and `expected_generation`
+    /// from the chat's mutation snapshot. Used for folder-only (auto-discovered) projects.
+    private func moveWorkspaceOnAuthority(_ session: SessionSummary, to cwd: String) async throws {
+        guard case .identity(var fences) = try await SessionWrite.snapshot(client, id: session.id, profile: session.profile),
+              fences.generation != nil else {
+            throw MenusError(String(localized: "This chat isn’t ready to move yet. Try again in a moment."))
+        }
+        let payload: JSONValue = ["cwd": .string(cwd)]
+        for attempt in 0..<2 {
+            var params: [String: JSONValue] = [
+                "session_id": .string(session.id), "request_id": .string(fences.requestId),
+                "expected_revision": .number(Double(fences.revision)), "operation": "workspace",
+                "payload": payload, "profile": .string(session.profile),
+            ]
+            if let generation = fences.generation { params["expected_generation"] = .number(Double(generation)) }
+            do {
+                _ = try await client.mutateSession(.object(params), timeout: .seconds(30))
+                return
+            } catch let error as RPCError where attempt == 0 && ModelMutation.isFenceRefusal(error) {
+                guard let revision = error.data?["revision"]?.int else { throw error }
+                fences = SessionWrite.Identity(requestId: UUID().uuidString.lowercased(), revision: revision,
+                                               generation: error.data?["execution_generation"]?.int ?? fences.generation)
+            }
+        }
+        throw RPCError(code: 4001, message: "revision_conflict", data: nil)
     }
 
     /// Take a chat out of its project to Home on Hermes 1.0+ (`project_membership {state: "detached"}`): its folder

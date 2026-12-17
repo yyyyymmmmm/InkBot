@@ -40,9 +40,14 @@
 - **读**：会话行 `project_id` 非空 → 按 id 匹配已保存项目；`""` → 已移出（Home），目录推断不得把它放回项目；
   `nil`（旧网关未发该字段或从未设置）→ 按 `cwd` 最长前缀推断。入口：`SessionProjects.key(projectId:cwd:profile:projectsByProfile:)`、
   `SessionStore.projectKeyFor(cwd:profile:projectId:)`。
-- **写（1.0.0+）**：`PATCH /api/sessions/{id}` 带 `project_membership`：移入 `{state:"assigned", project_id:"p_…"}`；
+- **写（1.0.0+）**：`PATCH /api/sessions/{id}` 带 `project_membership`：移入已保存项目 `{state:"assigned", project_id:"p_…"}`；
   移出 `{state:"detached"}`。这只是成员元数据，聊天的工作目录不变（网关仅在目录消失时才改目录）。
   走 `SessionStore.move(_:to:)` / `removeFromProject(_:)`，载荷由 `ProjectMembershipEdit` 生成。
+- **写（1.0.0+，自动发现的文件夹项目 `isAuto`）**：这类条目没有保存的项目 ID，不能赋 `project_id`，且 1.0+ 拒绝
+  旧 `session.workspace.move`；改用带版本栅栏的 `session.mutate {operation:"workspace", payload:{cwd}}`
+  （`expected_revision` + `expected_generation` 取自 `GET /api/sessions/{id}/mutation-snapshot`，`revision_conflict` /
+  `stale_generation` 时用回执里的新 revision 重发一次）。若该会话原有显式成员关系（`""` 或某个 `p_…`），随后发
+  `project_membership {state:"auto"}` 让目录规则接管。实现：`SessionStore+Actions.moveWorkspaceOnAuthority(_:to:)`。
 - **写（< 1.0.0）**：保留 `session.workspace.move {cwd, session_key, profile}`；不提供“移出项目”（无成员关系可清除）。
 
 ## 已迁移 / 尚未迁移
@@ -81,9 +86,11 @@
 
 - 本层改动通过 `swiftc -parse`、`lint-check.py`（含 gateway-lint）。行为断言见 `Tests/SessionActionsTests.swift`
   中的 `explicitProjectMembershipWinsOverFolderAndDetachGoesHome` 与 `authorityMovesByProjectMembershipAndDetachesToHome`。
-- 尚未在真实 Hermes 网关上点过移入/移出，也未在 1.0.0–1.0.5 或 0.x 实机上验证；自动发现项目（`isAuto`）的移动仍走
-  旧 RPC，在 1.0.6 上会被拒绝，属已知缺口。
-- 单测结果（模拟器 InkCleanQA，iOS 27.3，系统语言中文）：三批迁移完成后 `InkBotTests/SessionActionsTests` **36/36 通过**
-  （含新增 `explicitProjectMembershipWinsOverFolderAndDetachGoesHome` 与
-  `authorityMovesByProjectMembershipAndDetachesToHome`）。
+- 真实 Hermes 1.0.6 网关（本机，一次性票直连）已实测：`PATCH project_membership {assigned,p_…}` → 行 `project_id` 变为该项目；
+  `{detached}` → 行 `project_id` 为 `""`；WS `session.mutate {operation:"workspace", payload:{cwd}}` → 成功并更新行 `cwd`
+  到目标目录。测完的临时会话已通过 `session.mutate {operation:"delete"}` 删除，列表中无残留。
+- 未在 0.x 旧网关实机上验证（旧路径仅由单测覆盖）。
+- 单测（模拟器 InkCleanQA，iOS 27.3，系统语言中文）：`InkBotTests/SessionActionsTests` **37/37 通过**，新增
+  `explicitProjectMembershipWinsOverFolderAndDetachGoesHome`、`authorityMovesByProjectMembershipAndDetachesToHome`、
+  `authorityMovesAutoProjectByWorkspaceMutation`。
   同时把 3 条依赖英文系统语言的既有断言改为与代码一致的 `String(localized:)` 比较，未放宽语义。

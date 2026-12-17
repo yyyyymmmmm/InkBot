@@ -1980,7 +1980,10 @@ final class SessionStore {
     /// The project key of a chat: the stored row's explicit membership first, else its folder.
     func projectKey(for session: SessionSummary) -> String {
         let row = storedRow(session)
-        return projectKeyFor(cwd: row?.cwd ?? session.cwd, profile: session.profile, projectId: row?.projectId ?? session.projectId)
+        // A listed row is the truth, including its nil projectId (folder rule): a summary taken before a move would
+        // still carry the old explicit value and send the chat back to its old project.
+        let projectId: String? = row.map { $0.projectId } ?? session.projectId
+        return projectKeyFor(cwd: row?.cwd ?? session.cwd, profile: session.profile, projectId: projectId)
     }
 
     /// Resolve against the owning profile's real project tree, including worktree paths and shared repos.

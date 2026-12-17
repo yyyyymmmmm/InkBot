@@ -212,12 +212,14 @@ import Testing
         /// What the archived read answers.
         var archived: [JSONValue] = [SessionActionsTests.srow("old", archived: true)]
         var failing: Set<String> = []
+        var snapshot: String?   // GET …/mutation-snapshot answer (nil: the default {"ok": true}, read as unfenced)
         var owned = false   // a gateway owns the profile: Hermes before 0.22.3 refuses every edit (SessionWrite)
         init(_ rows: [JSONValue]) {
             self.rows = rows
             client.onREST { [unowned self] method, path, query, body in
                 if path == "/api/profiles/sessions/sidebar" { return SessionActionsTests.sidebar(self.lock.withLock { self.rows }) }
                 if self.lock.withLock({ self.failing.contains(method + " " + path) }) { throw HTTPError(status: 500, body: #"{"detail":"disk full"}"#) }
+                if method == "GET", path.hasSuffix("/mutation-snapshot"), let snap = self.lock.withLock({ self.snapshot }) { return Data(snap.utf8) }
                 if method == "PATCH" || method == "DELETE", self.lock.withLock({ self.owned }) { throw SessionWriteTests.refusal }
                 if path == "/api/profiles/sessions" {
                     return try (["sessions": .array(self.lock.withLock { self.archived })] as JSONValue).encoded()
@@ -743,6 +745,34 @@ import Testing
         let detach = try #require(gateway.writes("PATCH").last)
         #expect(detach.body?["project_membership"] == ["state": "detached"])
         #expect(summary(store, "a")?.projectId == "" && store.project(of: a) == nil && store.projectKey(for: a) == SessionProjects.homeKey)
+        store.stop()
+    }
+
+    /// Hermes 1.0+ folder-only (auto-discovered) project: no saved id to assign and the legacy
+    /// `session.workspace.move` is refused, so Move to Project is a fenced `session.mutate operation=workspace`
+    /// (with the snapshot's revision + generation) and an explicit membership is reset to `auto`.
+    @Test func authorityMovesAutoProjectByWorkspaceMutation() async throws {
+        let gateway = Gateway([Self.srow("w", cwd: "/h/elsewhere", projectId: "")])
+        gateway.client.setReady(["heartbeat": true, "replay_epoch": "e1", "session_authority": true])
+        gateway.client.on("projects.tree") { _ in
+            ["projects": [["id": "/h/folder", "label": "Folder", "path": "/h/folder", "isAuto": true, "repos": []]]]
+        }
+        gateway.client.on("session.mutate") { _ in ["ok": true] }
+        gateway.snapshot = #"{"session_id":"w","exists":true,"runtime_revision":3,"runtime_generation":2}"#
+        let store = await store(gateway)
+        let projects = try await store.projects(for: "ivy")
+        let w = try #require(summary(store, "w"))
+        let folder = try #require(projects.first { $0.isAuto == true })
+        try await store.move(w, to: folder)
+        let call = try #require(gateway.client.calls("session.mutate").last)
+        #expect(call.params["operation"]?.string == "workspace")
+        #expect(call.params["payload"]?["cwd"]?.string == folder.root)
+        #expect(call.params["expected_revision"]?.int == 3 && call.params["expected_generation"]?.int == 2)
+        #expect(gateway.client.calls("session.workspace.move").isEmpty, "1.0+ refuses the legacy folder move")
+        #expect(gateway.writes("PATCH").last?.body?["project_membership"] == ["state": "auto"],
+                "an explicit membership is put back on the folder rule")
+        #expect(store.storedRow(w)?.cwd == folder.root && store.storedRow(w)?.projectId == nil)
+        #expect(store.projectKey(for: w) == SessionProjects.key(folder, profile: "ivy"))
         store.stop()
     }
 
