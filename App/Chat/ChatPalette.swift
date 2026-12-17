@@ -133,20 +133,20 @@ nonisolated enum ChatMetrics {
     static var composerRadius: CGFloat { dp(CGFloat(ThemeTable.composerCorners)) }
     /// Talk's bar where it stands in for the text box in the Desktop Look: the look's field corner.
     static var talkBarRadius: CGFloat { InkBotShape.desktopRadius(.field) }
-    /// Sand prose bubble padding (7×12 pt on Mac, 10×14 pt on iOS for sleek pill proportions).
-    static let bubblePadV: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 7 : 9) : 10
-    /// Sand horizontal bubble padding (12 pt on Mac, 14 pt on iOS).
-    static let bubblePadH: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 12 : 16) : 14
+    /// Sand prose bubble padding (7×12 pt on Mac, 16×13 pt on iOS — OneDay's, for sleeker, roomier pill proportions).
+    static let bubblePadV: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 7 : 9) : 13
+    /// Sand horizontal bubble padding (12 pt on Mac, 16 pt on iOS).
+    static let bubblePadH: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 12 : 16) : 16
     /// [mac] 560 pt max bubble width on Mac (exact Sand `min(80%, 560px)`).
-    static let userMaxWidth: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 560 : 728) : 320
+    static let userMaxWidth: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 560 : 728) : 360
     /// [mac] Replies cap at 560 pt inside the centered 960 pt transcript column.
     static var replyMaxWidth: CGFloat { standardReplyMaxWidth }
     private static let standardReplyMaxWidth: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 560 : 728) : .greatestFiniteMagnitude
-    static let userMaxFraction: CGFloat = 0.8
-    /// Bubbled replies in the iOS look stop at 88% of the column (~60 pt trailing margin / ~81% of screen width on
-    /// iPhone), leaving conversational breathing room on the opposite edge while Hermes Look, plain replies and
-    /// accessibility text keep the full column.
-    static let replyMaxFraction: CGFloat = 0.88
+    static let userMaxFraction: CGFloat = 0.84
+    /// Bubbled replies stop at 94% of the column (OneDay's assistant cap: 348 pt on a 402 pt screen), leaving
+    /// conversational breathing room on the opposite edge while Hermes Look, plain replies and accessibility text
+    /// keep the full column.
+    static let replyMaxFraction: CGFloat = 0.94
     /// [type] Room between replies (owner 2026-12-07): two bubbles in a row from one side stay a group but no longer
     /// nearly touch (was 3 pt; the Mac's wider column reads them as one block at that).
     static let runGap: CGFloat = 6
