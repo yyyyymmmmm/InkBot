@@ -1194,22 +1194,15 @@ struct SettingsPaneHost: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UINavigationController, context: Context) {}
 }
 
-/// [mac-layout] The Settings window's list (2026-11-03): at rest its soft top edge blurred the gateway card, the first
-/// row, under the bar. SwiftUI shows a list's edge again on each update, so the list itself says when it shows.
+/// [liquid-glass] The scroll edge is the system's: it fades in by itself as content passes under the bar. This used to
+/// force the top edge hidden at rest (`scrollEdgeEffectHidden(atTop:, for: .top)`), a manual patch that fought the
+/// system's own edge; the list now leaves the edge to the system. Kept as the shared name other pages still apply
+/// (`Marketplace`, `InkBotScaledRoot`), a pass-through.
 struct SoftEdgeOnlyScrolled: ViewModifier {
     let on: Bool
-    @State private var atTop = true
 
     func body(content: Content) -> some View {
-        if on {
-            content
-                .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top <= 0.5 } action: { _, top in
-                    atTop = top
-                }
-                .scrollEdgeEffectHidden(atTop, for: .top)
-        } else {
-            content
-        }
+        content
     }
 }
 
@@ -1412,7 +1405,6 @@ struct SettingsRootView: View {
             .refreshable { await model.refreshDirectory() }
             #endif
             .accessibilityIdentifier("settings.list")
-            .modifier(SoftEdgeOnlyScrolled(on: model.ownWindow))
             .inkBotMacListHeight()   // [Mac AAA 2026-11-16] the search's empty state centred in the pane
             .onChange(of: model.markedSearchID) { _, id in
                 if let id { proxy.scrollTo(id) }
@@ -1776,7 +1768,7 @@ private struct SettingsListSpacing: ViewModifier {
             .contentMargins(.horizontal, dp(side), for: .scrollContent)
             .settingsColumnInset($side)
             .scrollDismissesKeyboard(.interactively)
-            .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+            // The edges are the system's scroll edge effects: automatic, shown as rows pass under the bars.
     }
 }
 #endif

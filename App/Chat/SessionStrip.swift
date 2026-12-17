@@ -719,6 +719,9 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
     /// [bot-tabs-seamless] The Mac's strip shares the top bar's exact surface: Desktop Look's 94 % page frost
     /// (`DesktopFrostView`). In the iOS look it is clear, as the bar is ([soft-chat-bar] 2026-11-28: the rows stop at the foot
     /// of the strip, the chat's soft top edge).
+    /// [glass-system] On the iPhone and iPad the strip draws no background or frosted band of its own either: it stands
+    /// clear over the chat's top scroll edge (the system's `.soft` edge in the iOS look, `ChatViewController.edgeHost`)
+    /// with only its glass pills, and in the Desktop Look the chat's hard band behind it.
     /// [refine 2026-12-08] The iOS look's frosted band (`macIOSBand`, its veil and `setTopBandShown`) is deleted: nothing
     /// had turned it on since [soft-chat-bar], and a full-width frost behind the tabs is what the owner called "a
     /// little out of place".
@@ -743,9 +746,6 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
         scheduleReload()
     }
     #endif
-    /// [bot-tabs-seamless] Whether this mobile strip currently has active chats to display, so `ChatViewController`
-    /// keeps the unified translucent top banner across the navigation bar and strip in both Native and Hermes looks.
-    private(set) var hasBanner = false
     /// [mac-session-tabs] On the Mac, the bot's own chat stays pinned at the leading edge outside `scroller`, parted
     /// from the scrolling session tabs by a subtle vertical tick (`leftRule`).
     private let pinnedSlot = UIView()
@@ -1021,8 +1021,8 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
         super.viewDidLoad()
         view.accessibilityIdentifier = "chat.strip"
         view.addInteraction(UIDropInteraction(delegate: fileDropInteraction))   // [spring-drop]
-        // On the Mac, exact parity with the navigation bar's surface; on iPhone/iPad, transparent over
-        // `ChatViewController.edgeStandIn` so the strip lives inside the single translucent top banner in both looks.
+        // On the Mac, exact parity with the navigation bar's surface; on iPhone/iPad, transparent over the chat's
+        // top scroll edge (the system's soft top edge in the iOS look) so the strip has no band of its own in either look.
         if tabs {
             macDesktopFrost.translatesAutoresizingMaskIntoConstraints = false
             macDesktopFrost.fade = .none
@@ -1263,7 +1263,8 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
 
     /// Mac: exact match to `ThemeChrome.solidBar(frosted: true)` in Desktop Look, and `ChatViewController.barClear`
     /// in iOS Look.
-    /// iPhone/iPad: transparent over `ChatViewController.edgeStandIn` down to its bottom hairline in both looks.
+    /// iPhone/iPad: transparent over the chat's top scroll edge (the system's soft edge in the iOS look; the Desktop
+    /// Look's hard band behind it), with no frosted band of its own.
     private func applyLook() {
         let desktop = Theme.isDesktop
         let solid = InkBotAccessibility.reduceTransparency
@@ -1355,7 +1356,6 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
         let height: CGFloat = enabled && drawn ? stripHeight : 0
         showAllCount(height > 0 ? others : 0, drawn: entries.count)
         app?.setChatList(self, shown: appeared && (DeviceWord.isMac ? height > 0 : SessionStripPref.isOn))
-        hasBanner = !tabs && height > 0
         view.isHidden = height == 0
         screen.setTopAccessoryHeight(height, insets: true, animated: animated && view.window != nil && !InkBotMotion.reduced)
         let botChanged = tabs && botEntry != shownBot

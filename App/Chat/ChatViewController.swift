@@ -485,8 +485,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// soft edge covers the whole capsule (verify round 1: it ended mid-capsule and text ran sharp under "Waiting for
     /// your reply").
     private var topEdgeBottom: NSLayoutConstraint!
-    /// [edge-fade-height] 24 in the iOS look on the iPhone (the fade there is the stand-in, at full strength until its
-    /// last 26 pt); 30 under the system's edge (Desktop Look, Mac).
+    /// [edge-fade-height] 24 in the iOS look on the iPhone (the system's soft edge over the top edge element, 10 pt
+    /// past the bar's foot); 30 under the Desktop Look's hard edge (and the Mac's band).
     @MainActor static var topEdgeBelowShownStatus: CGFloat { topEdgeBelowShownStatus(hardTop: Theme.isDesktop) }
     /// [openclaw-look] `hardTop`: the Desktop Look's hard band is drawn (not in the OpenClaw Look's chat, `ocLookChat`).
     @MainActor static func topEdgeBelowShownStatus(hardTop: Bool) -> CGFloat { DeviceWord.isMac || hardTop ? dp(30) : 24 }
@@ -522,7 +522,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var readyWaiter: (() -> Void)?
     /// The skeleton is fading out as the first rows fade in.
     private var placeholderHiding = false
-    /// The soft top edge during the push (UIKit draws its own only once the push is over).
+    /// The soft top edge during the push (UIKit draws its own only once the push is over). [glass-system] In the
+    /// iOS look the system's soft edge takes over from it afterwards (`handOver`); the Desktop Look and the Mac keep
+    /// the self-made band (`keeps`).
     private let edgeStandIn = ChatEdgeStandIn()
     /// [Mac AAA rest 2026-11-17] Where the stand-in ends: the top edge element's foot (the iOS look's fade), or in the
     /// Desktop Look the bar's foot, where the system's hard edge it lies over is cut.
@@ -3720,6 +3722,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         edgeStandIn.pageBarTail = ocLookChat && inkHeader == nil ? Self.ocTopEdgeTail : 0
         #endif
         if let topEdgeBottom, topEdgeBottom.constant != edge { topEdgeBottom.constant = edge }
+        // [glass-system] The iOS look's system soft top edge follows the element's foot (a status line moving
+        // it changes whether rows are under the bar).
+        updateInkTopEdge()
     }
 
     /// The system's soft edge reaches about 40 pt above the composer, so the newest bubble, resting 8 pt above it, sat
@@ -3801,15 +3806,16 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     #if !targetEnvironment(macCatalyst)
     /// [desktop-hard-edge] Owner 2026-11-15: the Desktop Look's chat top on the iPhone as on the Mac (Mac 1009,
-    /// its frosted bar): the hard edge, a frosted band cut off on a straight line, instead of the soft fade. The Native look
-    /// keeps the soft fade ([chat-soft-edge]), except when a bot chat's extra-chats strip is active at the top — then
-    /// the top banner becomes the same solid translucent sheet so the extra chats live cleanly inside it.
+    /// its frosted bar): the hard edge, a frosted band cut off on a straight line, instead of the soft fade.
+    /// [glass-system] Only the Desktop Look draws that self-made band now. The iOS look keeps the system's soft top
+    /// edge everywhere ([chat-soft-edge]), also with a bot chat's extra-chats strip active at the top (the strip
+    /// stays clear over the edge, with no self-drawn frosted sheet behind it).
     /// [openclaw-look] Never in the OpenClaw Look's chat, strip or not: its page-coloured top (`pageBarTail`) runs
     /// whole down past the strip to the status row and fades out under it, so the chats strip stands on the page as
     /// the bar does (the frosted `barSurface` band with its hairline was the band chat.html asks to lose).
     private var usesHardTopBanner: Bool {
         guard !ocLookChat else { return false }
-        return Theme.isDesktop || (topAccessory as? SessionStripController)?.hasBanner == true
+        return Theme.isDesktop
     }
 
     private static var inkBarAppearance: UINavigationBarAppearance {
@@ -3822,10 +3828,25 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     // Match the list's upright edge host. The transcript is inverted, so the
     // oldest row crosses the header when its *bottom* passes the visual top.
     private func updateInkTopEdge() {
-        guard let header = inkHeader else { return }
-        let limit = tableView.bounds.height - header.frame.maxY
-        let overlap = tableView.contentSize.height - tableView.contentOffset.y - limit
-        let hidden = tableView.bounds.isEmpty || tableView.contentSize.height <= 0 || overlap < 0.5
+        if let header = inkHeader {
+            let limit = tableView.bounds.height - header.frame.maxY
+            let overlap = tableView.contentSize.height - tableView.contentOffset.y - limit
+            let hidden = tableView.bounds.isEmpty || tableView.contentSize.height <= 0 || overlap < 0.5
+            if edgeHost.topEdgeEffect.isHidden != hidden { edgeHost.topEdgeEffect.isHidden = hidden }
+            return
+        }
+        // [glass-system] The iOS look's top edge is the system's soft one: it shows only once rows are under the
+        // bar, none at rest (as the tab lists' still host does). The Desktop Look's hard edge, the OpenClaw chat's
+        // page-colour top and the Mac's own band are left alone.
+        guard !DeviceWord.isMac, !Theme.isDesktop else { return }
+        let reach = topEdgeElement.frame.maxY
+        let hidden: Bool
+        if tableView.bounds.isEmpty || tableView.contentSize.height <= 0 || reach <= 0 {
+            hidden = true
+        } else {
+            let overlap = tableView.contentSize.height - tableView.contentOffset.y - (tableView.bounds.height - reach)
+            hidden = overlap < 0.5
+        }
         if edgeHost.topEdgeEffect.isHidden != hidden { edgeHost.topEdgeEffect.isHidden = hidden }
     }
 
@@ -3846,18 +3867,24 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if edgeHost.topEdgeEffect.style != edgeStyle { edgeHost.topEdgeEffect.style = edgeStyle }
         edgeStandIn.hard = hardTop
         edgeStandIn.showsHairline = hardTop
-        // [edge-fade-height] The iOS look's top fade is the stand-in, which ends where the top edge element does; the
-        // system's soft edge ran ~30 pt further down (owner 2026-11-17, "goes down too far").
-        // [Mac AAA rest 2026-11-17] In Desktop Look it stays over the system's hard edge (`DesktopFrost.barTintAlpha`);
-        // in Native mode with the extra-chats banner, `edgeStandIn` is the sole frosted sheet (`edgeHost.topEdgeEffect`
-        // stays hidden so there is no double-blur seam or 10 pt overhang below the hairline).
-        edgeStandIn.keeps = true
+        // [glass-system] Only the Desktop Look keeps the self-made band (and the Mac's iOS look, its own branch
+        // below). The iOS look's top edge is the system's soft one: the stand-in only covers the push, then hands
+        // over and fades out (`handOver`), so nothing is drawn or blurred behind the bar at rest.
+        // [Mac AAA rest 2026-11-17] In Desktop Look it stays over the system's hard edge (`DesktopFrost.barTintAlpha`).
+        edgeStandIn.keeps = Theme.isDesktop
         if standInToBar.isActive != hardTop {
             NSLayoutConstraint.deactivate([hardTop ? standInToElement : standInToBar])
             NSLayoutConstraint.activate([hardTop ? standInToBar : standInToElement])
         }
-        if edgeHost.topEdgeEffect.isHidden != !desktop { edgeHost.topEdgeEffect.isHidden = !desktop }
-        if desktop, chatAppeared { edgeStandIn.handOver() }
+        if desktop {
+            if edgeHost.topEdgeEffect.isHidden { edgeHost.topEdgeEffect.isHidden = false }
+        } else if ocLookChat {
+            if !edgeHost.topEdgeEffect.isHidden { edgeHost.topEdgeEffect.isHidden = true }
+        } else {
+            // iOS look: the system's soft top edge shows once rows scroll under the bar (`updateInkTopEdge`).
+            updateInkTopEdge()
+        }
+        if chatAppeared { edgeStandIn.handOver() }
     }
     #endif
 

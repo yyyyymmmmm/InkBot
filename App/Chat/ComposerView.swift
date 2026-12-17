@@ -947,12 +947,12 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: ComposerView, _) in view.restyleText() }
         // [Mac AAA 2026-11-17] The line's colour is resolved once (a layer colour): a switch between light and dark
-        // draws it again.
+        // draws it again. [glass-system] The bar's glass is one plain `UIGlassEffect(.regular)` (no tint to follow).
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (view: ComposerView, _) in
             view.restrokeBox()
-            view.setNeedsLayout()   // [bar-over-picture] the bar's glass tint follows Light and Dark
+            view.setNeedsLayout()
         }
-        // [bar-over-picture] A chat background picked or removed while the chat is open: the bar's glass follows.
+        // [bar-over-picture] A chat background picked or removed while the chat is open: the chat lays its bar out again.
         NotificationCenter.default.addObserver(self, selector: #selector(backdropChanged), name: Backdrop.didChange, object: nil)
         // At accessibility sizes the line cap follows the keyboard (`maxLines`): measure again once it has come or gone.
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardSettled), name: UIResponder.keyboardDidShowNotification, object: nil)
@@ -1313,8 +1313,6 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     /// [mac] The iOS look's one box: rounded, not the Desktop Look's square corners.
     static let macBoxRadius: CGFloat = MacMessageBox.radius
     private var appliedFieldRadius: CGFloat = -1
-    /// [bar-over-picture] The bar's glass tint as last applied (`ChatBarGlass`).
-    private var appliedBarTint: UIColor?
 
     /// True in the iOS look on the iPhone and iPad: the field's glass is the whole row's bar. [desktop-composer] In the
     /// iPhone's Desktop Look too, unless Theme › Text Box › Desktop is picked.
@@ -1419,10 +1417,12 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             // bar's own outline, never the accent (a blue ring read as a web form field, owner 2026-10-15).
             // [mac-message-box] The iOS look's box: one even line all round, a step stronger while typing.
             restrokeBox()
-        } else if field.effect == nil || appliedBarTint != ChatBarGlass.tint(traitCollection) {
-            let tint = ChatBarGlass.tint(traitCollection)
-            appliedBarTint = tint
-            field.effect = ChatBarGlass.effect(traitCollection, interactive: true)
+        } else if field.effect == nil {
+            // [glass-system] One plain `UIGlassEffect(.regular)`, untinted: no extra blur or colour layer is stacked
+            // on the field (the system's own glass draws the bar; the system scroll edge effect handles the fade).
+            let glass = UIGlassEffect(style: .regular)
+            glass.isInteractive = true
+            field.effect = glass
             field.backgroundColor = nil
         }
         let radius = desktop ? (Theme.isDesktop ? ChatMetrics.fieldRadius : Self.macBoxRadius) : barRadius
@@ -2861,10 +2861,12 @@ final class ComposerThinkingPullGate: NSObject, UIGestureRecognizerDelegate {
 /// the glass is tinted with the page colour at 60 % (the owner's pick, option C of four renders, over B at 35 % and a
 /// shade behind the bar); it still reads as glass but as the dark surface the mode promises. Light and a chat without a
 /// picture keep the plain glass, as the owner asked ("only when it has a background pic and the phone is in dark mode").
+/// [glass-system] The message bar itself is now one plain `UIGlassEffect(.regular)` (no tint), so this helper only
+/// serves the Talk tip bubble and the over-chat sheets that still ask for it.
 @MainActor enum ChatBarGlass {
     static let alpha: CGFloat = 0.6
 
-    /// The tint the bar's glass takes for `traits`; nil for plain glass.
+    /// The tint the glass takes for `traits`; nil for plain glass.
     static func tint(_ traits: UITraitCollection) -> UIColor? {
         guard traits.userInterfaceStyle == .dark, Backdrop.chats.showsPicture else { return nil }
         return ChatPalette.page.resolvedColor(with: traits).withAlphaComponent(alpha)

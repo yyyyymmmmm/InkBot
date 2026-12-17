@@ -53,9 +53,7 @@ struct AppIconPage: View {
                 .padding(.bottom, 24)
             }
             .scrollBounceBehavior(.basedOnSize)
-            #if !targetEnvironment(macCatalyst)
-            .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
-            #endif
+            // The edges are the system's scroll edge effects: automatic, shown as content passes under the bars.
         }
         .background(Color.inkBotPage)
         .navigationTitle(String(localized: "App Icon"))

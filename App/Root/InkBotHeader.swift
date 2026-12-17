@@ -853,6 +853,8 @@ enum InkBotHeaderMetrics {
     static func prepare(_ scroll: UIScrollView) {
         DesktopEdges.leaveAlone(scroll)
         DesktopEdges.apply(scroll, desktop: false)
+        // [glass-system] Bars take the system's soft scroll edge effect (content passing under the bar): the fade is
+        // the system's own, no hand-drawn frost band. The bottom edge stays enabled for the tab bar's host binding.
         scroll.topEdgeEffect.style = .soft
         scroll.bottomEdgeEffect.style = .soft
         scroll.bottomEdgeEffect.isHidden = false

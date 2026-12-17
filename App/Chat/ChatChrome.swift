@@ -1630,6 +1630,9 @@ private final class NoticeActionButton: UIButton {
 /// status line, spec 06 §4.1) popped in at the end of every open, after the text had slid in sharp under the clock and
 /// the title. This stands in for it during the push — the same region, blurred and fading into the page colour the
 /// way the system's soft edge does — and fades out as the system's own edge takes over.
+/// [glass-system] The iOS look now leaves the top edge to the system's soft scroll edge effect for good: this view
+/// only covers the push there and fades out (`keeps` false, `handOver`). The Desktop Look (and the Mac's current band)
+/// keeps it as its self-made frosted band.
 final class ChatEdgeStandIn: UIView {
     private let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
     private let blurMask = CAGradientLayer()
@@ -1740,9 +1743,9 @@ final class ChatEdgeStandIn: UIView {
         // the page colour, phone-ui-chat.css:286-288). The band still ends in a short fade so no hard line is drawn.
         blur.isHidden = solid
         // [top-bar-soft] Owner 2026-11-17, of the kept band: "you can't even see through it. It's just solid … the whole
-        // point is … a blur that fades away". Kept, it is the blur alone on a picture and a light veil of the page
-        // colour over it otherwise (the clock stays readable); the conversation and the picture show through it.
-        let veil: CGFloat = picture.showsOwnPicture ? 0 : 1
+        // point is … a blur that fades away". [glass-system] The iOS look no longer keeps this band (`keeps` is false
+        // there; the system's soft top edge takes over), so what remains is the push stand-in: the blur alone on a
+        // picture and a light veil of the page colour over it otherwise (the clock stays readable).
         if pageBarTail > 0 {
             // [openclaw-look] Whole under the clock and the bar (the mockup's nav is the page), soft under its foot.
             // No blur: its material's own tint outlived the wash in the tail, a lighter strip under the bar's foot.
@@ -1756,7 +1759,6 @@ final class ChatEdgeStandIn: UIView {
         }
         wash.colors = solid
             ? [page.cgColor, page.cgColor, page.withAlphaComponent(0).cgColor]
-            : keeps ? [page.withAlphaComponent(0.5 * veil).cgColor, page.withAlphaComponent(0.25 * veil).cgColor, page.withAlphaComponent(0).cgColor]
             : [page.withAlphaComponent(0.92).cgColor, page.withAlphaComponent(0.56).cgColor, page.withAlphaComponent(0).cgColor]
         placeStops()
         #if DEBUG
@@ -1778,11 +1780,10 @@ final class ChatEdgeStandIn: UIView {
         CATransaction.commit()
     }
 
-    /// [top-bar-soft] Kept as the chat's edge, the blur is whole behind the clock and thins out from there through the
+    /// [top-bar-soft] The push stand-in: the blur is whole behind the clock and thins out from there through the
     /// bar's pills to nothing at its foot (held whole to the foot it read as a solid band, owner 2026-11-17). Reduce
-    /// Transparency keeps the solid band, run out over its last `keptRun` points. During a push it keeps the
-    /// proportions that match the system's edge it hands over to.
-    private static let keptRun: CGFloat = MacIdiom.pt(26)
+    /// Transparency keeps the solid band. [glass-system] The permanent kept band is gone from the iOS look; the
+    /// Desktop Look's hard band returns above (`hard`).
     private func placeStops() {
         guard !hard else { return }
         let solid = InkBotAccessibility.reduceTransparency
@@ -1790,11 +1791,6 @@ final class ChatEdgeStandIn: UIView {
             let foot = NSNumber(value: Double(max(0, (bounds.height - pageBarTail) / bounds.height)))
             blurMask.locations = [0, foot, 1]
             wash.locations = [0, foot, 1]
-        } else if keeps, bounds.height > 0 {
-            let whole = min((window?.safeAreaInsets.top ?? 0) * 0.75, bounds.height * 0.5)
-            let hold = NSNumber(value: Double(solid ? max(0, (bounds.height - Self.keptRun) / bounds.height) : whole / bounds.height))
-            blurMask.locations = [0, hold, 1]
-            wash.locations = [0, solid ? hold : 0.5, 1]
         } else {
             blurMask.locations = [0, 0.55, 1]
             wash.locations = solid ? [0, 0.8, 1] : [0, 0.45, 1]
@@ -1802,10 +1798,10 @@ final class ChatEdgeStandIn: UIView {
     }
 
     /// [edge-fade-height] Owner 2026-11-17: "Our fade … from the top of the screen goes down too far" (Grok's is
-    /// shorter). The system's soft edge runs a fixed ~30 pt tail past the bar whatever its element says, so in the iOS
-    /// look this stays as the chat's top edge for good, ending where the element ends, and the system's is off
-    /// (`ChatViewController.applyChatLook`). [Mac AAA rest 2026-11-17] The Desktop Look keeps it too, as the bar's veil
-    /// over the system's hard edge (`updateColors`).
+    /// shorter). [glass-system] The iOS look now uses the system's soft top edge for good (`ChatViewController
+    /// .updateMobileTopEdgeLook`, `edgeHost.topEdgeEffect`), so the stand-in is not kept there: it only covers the push
+    /// and fades out. [Mac AAA rest 2026-11-17] The Desktop Look and the Mac keep it, as the bar's band/veil
+    /// (`updateColors`).
     var keeps = false {
         didSet {
             guard keeps != oldValue else { return }
