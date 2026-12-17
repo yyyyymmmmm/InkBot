@@ -114,47 +114,64 @@ import UIKit
         #expect(insets(extraBottom: -BackdropCards.pad, join: .above).bottom == BackdropCards.gap)
     }
 
-    // Owner 2026-11-13: "Stuff is just not consistent." Cards on a grouped page stood 13, 16 or 19 pt apart by what
-    // each ended and began with. Two neighbours are always one gap apart, and the words each side of the gap stand
-    // equally far from their cards' edges.
-    @MainActor @Test func groupedCardsStandOneGapApart() {
+    // [soft-card-type] Cards hug their rows and nothing else: `rim` past the rows' frames. A section's title and its
+    // note stand outside the card, and the room a grouped list leaves for them between two sections' cells belongs to
+    // the list, never to the cards. Owner 2026-12-17 (a screenshot of Settings › Personalization & Memory): sharing
+    // that room out between neighbours swelled the single-row last card ("Star Map") to 120 pt for one 58 pt row, and
+    // its unshared top mirrored the same reach onto the first card (54 pt above its first word).
+    @MainActor @Test func groupedCardsHugTheirRowsOnly() {
         typealias End = BackdropPlates.End
-        let space = BackdropPlates.sectionSpacing
-        #expect(BackdropPlates.tableGap(afterNote: true) == space)
-        // Four sections, the list's one spacing between each: rows; a title and rows; a title, rows and a note; rows.
-        var y: CGFloat = 100
-        var sections: [(first: (End, CGFloat), last: (End, CGFloat))] = []
-        for (first, last) in [(End.rows, End.rows), (.title, .rows), (.title, .note), (.rows, .rows)] {
-            sections.append(((first, y), (last, y + 200)))
-            y += 200 + space
-        }
-        let edges = BackdropPlates.edges(of: sections)
-        /// How far a card's words stand under its top, less how far they stand over its foot (as rows would).
-        func leans(_ index: Int) -> CGFloat {
-            (sections[index].first.1 - edges[index].top + BackdropPlates.slack(sections[index].first.0))
-                - (edges[index].bottom - sections[index].last.1 + BackdropPlates.slack(sections[index].last.0))
-        }
-        for index in edges.indices.dropLast() {
-            // One gap apart; a card between two unlike neighbours may give up to `lean` back to the gap.
-            let gap = edges[index + 1].top - edges[index].bottom
-            #expect(gap > BackdropCards.gap - 0.01 && gap < BackdropCards.gap + BackdropPlates.lean + 0.01, "cards \(index) and \(index + 1): \(gap)")
-        }
-        for index in edges.indices { #expect(abs(leans(index)) < BackdropPlates.lean + 0.01, "card \(index) leans \(leans(index))") }
-        // The page's first and last cards mirror their other end.
-        #expect(abs(leans(0)) < 0.01 && abs(leans(3)) < 0.01)
-        // A page of like cards (each a title over rows): exactly one gap apart, each card even.
-        let like = BackdropPlates.edges(of: (0..<3).map { index in
-            let top = CGFloat(index) * (200 + space)
-            return ((End.title, top), (End.rows, top + 200))
-        })
-        #expect(abs(like[1].top - like[0].bottom - BackdropCards.gap) < 0.01 && abs(like[2].top - like[1].bottom - BackdropCards.gap) < 0.01)
-        #expect(abs((0 - like[0].top) - (like[0].bottom - 200) + BackdropPlates.slack(.title)) < 0.01)
-        // A card alone keeps a row's rim.
-        let alone = BackdropPlates.edges(of: [((.rows, 50), (.rows, 150))])
-        #expect(alone[0].top == 50 - BackdropPlates.rim && alone[0].bottom == 150 + BackdropPlates.rim)
-        // Sections too close to part keep their own rooms and never cross... each still starts over its first frame.
-        let tight = BackdropPlates.edges(of: [((.rows, 0), (.rows, 100)), ((.rows, 106), (.rows, 200))])
-        #expect(tight[0].top < 0 && tight[1].bottom > 200)
+        let rim = BackdropPlates.rim
+        // A four-row section with a footer note in the gap before a single-row last section (measured on the page:
+        // rows 12...221.33, note 221.33...283, next row 307...359.33).
+        let measured = BackdropPlates.edges(of: [((End.rows, 12), (End.rows, 221.333)), ((End.rows, 307), (End.rows, 359.333))])
+        #expect(measured[0].top == 12 - rim && measured[0].bottom == 221.333 + rim, "no title first section: the card stands `rim` over its first row")
+        #expect(measured[1].top == 307 - rim && measured[1].bottom == 359.333 + rim, "the note's room stays outside both cards")
+        // The single-row last card is one row tall plus `rim` at each end, never more.
+        #expect(abs((measured[1].bottom - measured[1].top) - (359.333 - 307 + 2 * rim)) < 0.001)
+        // A section with a note: its card still ends `rim` past its last row; the note stands under the card.
+        let noted = BackdropPlates.edges(of: [((End.rows, 100), (End.rows, 200)), ((End.rows, 300), (End.rows, 352))])
+        #expect(noted[0].bottom == 200 + rim && noted[1].top == 300 - rim)
+        // Moving sections apart (the list's own room for a note or a title) never swells either card.
+        let apart = BackdropPlates.edges(of: [((End.rows, 0), (End.rows, 100)), ((End.rows, 300), (End.rows, 352))])
+        #expect(apart[0].top == -rim && apart[0].bottom == 100 + rim && apart[1].top == 300 - rim && apart[1].bottom == 352 + rim)
+        // An end that stands a title or a note keeps that end's own slack, and still takes nothing from its neighbour.
+        let mixed = BackdropPlates.edges(of: [((End.title, 100), (End.rows, 200)), ((End.rows, 300), (End.note, 400))], noteExtra: 4)
+        #expect(mixed[0].top == 100 - max(0, rim - BackdropPlates.slack(.title)))
+        #expect(mixed[0].bottom == 200 + rim && mixed[1].top == 300 - rim)
+        #expect(mixed[1].bottom == 400 + max(0, rim - BackdropPlates.slack(.note)) + 4)
+    }
+
+    // [soft-card-type] Owner 2026-12-17 (Settings › Personalization & Memory: a four-row card with a footer note, a
+    // titled group under it, and "Star Map" alone at the foot): the frames SwiftUI's grouped `List` gave (measured at
+    // 393 pt: 52.33 pt rows, a 38 pt title frame whose foot is the first row's top, a footer note's frame starting at
+    // the last row's bottom) leave each card `rim` past its own rows and nothing more.
+    @MainActor @Test func groupedCardsHugTheirRowsWithTitlesAndNotes() {
+        typealias Section = BackdropPlates.Section
+        let rim = BackdropPlates.rim
+        let row: CGFloat = 52.333333333333336
+        let sections = [
+            // Untitled first section: four rows, then its footer note below them.
+            Section(cards: CGRect(x: 20, y: 12, width: 353, height: 4 * row),
+                    title: nil, note: CGRect(x: 20, y: 12 + 4 * row, width: 353, height: 61.67)),
+            Section(cards: CGRect(x: 20, y: 345, width: 353, height: 2 * row),
+                    title: CGRect(x: 20, y: 307, width: 353, height: 38), note: nil),
+            // The single-row last section.
+            Section(cards: CGRect(x: 20, y: 473.67, width: 353, height: row), title: nil, note: nil),
+        ]
+        let cards = BackdropPlates.cards(of: sections)
+        func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.001 }
+        // Untitled first section: the card starts `rim` over its first row, never above it.
+        #expect(near(cards[0].top, 12 - rim) && near(cards[0].bottom - cards[0].top, 4 * row + 2 * rim))
+        // A section with a note: its card still ends `rim` past its last row; the note stands outside, under the card.
+        #expect(near(cards[0].bottom, 12 + 4 * row + rim) && cards[0].bottom < sections[0].note!.maxY)
+        // A title stands outside its card: its words stand `underTitle` over the card, and the card above moves no
+        // further down for the title than its own `rim`.
+        #expect(near(cards[1].top, sections[1].title!.maxY - BackdropPlates.titleFoot + BackdropPlates.underTitle))
+        #expect(near(cards[1].bottom, 345 + 2 * row + rim))
+        // The single-row last card is its row's frame plus `rim` at each end (a 58 pt row makes a 70 pt card, not 120).
+        #expect(near(cards[2].top, 473.67 - rim) && near(cards[2].bottom, 473.67 + row + rim))
+        #expect(near(cards[2].bottom - cards[2].top, row + 2 * rim))
     }
 
     // A tester, 2026-11-18 (More › Files, a long folder): a section's card as tall as its 200 rows was not drawn whole, so

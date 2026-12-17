@@ -108,6 +108,19 @@ nonisolated enum BotListLayout {
         return out
     }
 
+    /// [soft-card-type] The page's kind segments (All / Bots / Group Chats): Bots leaves out group chats and the user
+    /// sections with no bot in them; All and Group Chats are as composed above.
+    static func filtering(_ sections: [BotListSection], kind: BotKindFilter) -> [BotListSection] {
+        guard kind == .bots else { return sections }
+        return sections.filter { section in
+            switch section.id {
+            case .user: return !section.bots.isEmpty
+            case .groups, .groupSection: return false
+            default: return true
+            }
+        }
+    }
+
     /// Move to Section is directly available in the row menu on every platform.
     static let emptyHint = DeviceWord.isMac
         ? "Drag a bot or group chat here, or \(DeviceWord.hold) one and choose Move to Section."   // [mac] a mouse drags at once

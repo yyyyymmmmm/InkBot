@@ -913,7 +913,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                                     }
                                     .frame(height: InkBotListMetrics.height)
                                     .padding(.top, InkBotSpacing.controlGap)
-                                    .padding(.bottom, InkBotSpacing.titleGap)
+                                    // The first card one gap under the segments, as the cards are from each other.
+                                    .padding(.bottom, BackdropCards.topGap)
                                 }
                             } else {
                                 ScrollView(.horizontal, showsIndicators: false) {

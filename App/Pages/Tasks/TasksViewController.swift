@@ -496,9 +496,9 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         let backdrop = PageBackdrop.install(in: self, clearing: [collectionView])
         backdrop.onCardsChange = { [weak self] in   // [soft-cards] titles keep a card's room
             BackdropCards.redraw(self?.dataSource)
-            // The first card one gap under the pills, as the cards are from each other (it stood 8.3 pt under them;
-            // the pills grow with UI Scale inside their band, so the room follows it).
-            if let self { BackdropCards.setTopRoom(BackdropCards.on(self) ? 1.7 + max(0, BackdropCards.grown(17.7)) : 0, of: self.collectionView) }
+            // The first card one gap under the bar or page header, as the cards are from each other (the page's own
+            // views row is gone: the list starts under the bar, so the gap is `BackdropCards.topGap` itself).
+            if let self { BackdropCards.setTopRoom(BackdropCards.on(self) ? BackdropCards.topGap : 0, of: self.collectionView) }
         }
         if DeviceWord.isMac { sidebar.install(in: self) }
         notices = PageNoticeHost(in: view)

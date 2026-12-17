@@ -62,6 +62,22 @@ struct BotListTests {
         #expect(BotList.compose([]).isEmpty)
     }
 
+    @Test func botKindSegmentsDropGroupChatsAndEmptySections() {
+        let sections = [
+            BotListSection(id: .user("work"), title: "Work", bots: [bot("a", section: "Work")]),
+            BotListSection(id: .user("empty"), title: "Empty", bots: []),
+            BotListSection(id: .groups, title: "Group Chats", bots: []),
+            BotListSection(id: .groupSection("work"), title: "Work", bots: []),
+            BotListSection(id: .hidden, title: "Hidden", bots: [bot("h", hidden: true)]),
+        ]
+        #expect(BotListLayout.filtering(sections, kind: .all).map(\.id)
+                == [.user("work"), .user("empty"), .groups, .groupSection("work"), .hidden])
+        // Bots: no group chats and no empty user sections; Hidden stays as it was.
+        #expect(BotListLayout.filtering(sections, kind: .bots).map(\.id) == [.user("work"), .hidden])
+        // Group Chats: composed by `composeSections` already; the segment leaves it as it is.
+        #expect(BotListLayout.filtering(sections, kind: .groups).map(\.id) == sections.map(\.id))
+    }
+
     @Test func secondLineRanking() {
         #expect(BotList.secondLine(bot("a", working: true, preview: "hi")) == ("Working…", .secondary))
         #expect(BotList.secondLine(bot("a", preview: "  hi  ")).text == "hi")

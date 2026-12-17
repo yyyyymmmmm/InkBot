@@ -3,6 +3,7 @@
 
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 @testable import InkBot
@@ -373,5 +374,76 @@ import UIKit
         app.reset()
         view.refresh()
         #expect(!view.showsPicture)
+    }
+
+    /// [soft-card-type] Owner 2026-12-17 (Settings › Personalization & Memory): a SwiftUI grouped page's cards hug its
+    /// rows' cell frames by `rim`. The room a footer note takes in the list's section spacing stays outside the cards;
+    /// the single-row last card is one row tall plus `rim` at each end; and the first card starts `topGap` under the bar.
+    @Test func groupedSubpageCardsHugTheirRowsAndStartUnderTheBar() async throws {
+        struct Subpage: View {
+            var body: some View {
+                List {
+                    Group {
+                        Section {
+                            ForEach(0..<4, id: \.self) { index in
+                                HStack { Text("Row \(index)"); Spacer() }
+                            }
+                        } footer: {
+                            InkBotSectionFooter { Text("Saved on the machine. A footer note that wraps to a second line below the card it belongs to.") }
+                        }
+                        Section {
+                            HStack { Text("Star Map"); Spacer() }
+                        }
+                    }.inkBotMacSettingsRowInsets()
+                }
+                .inkBotGroupedPage()
+                .inkBotSettingsList()
+            }
+        }
+        let previousCards = Backdrop.app.cards
+        Backdrop.app.setCards(true)
+        defer { Backdrop.app.setCards(previousCards) }
+        let host = UIHostingController(rootView: Subpage())
+        host.title = String(localized: "Personalization & Memory")
+        let nav = PageChrome.navigation(UIViewController())
+        nav.navigationBar.prefersLargeTitles = false
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        window.rootViewController = nav
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+        nav.pushViewController(host, animated: false)
+        nav.view.layoutIfNeeded()
+        func findList(in view: UIView) -> UICollectionView? {
+            if let found = view as? UICollectionView { return found }
+            for child in view.subviews { if let found = findList(in: child) { return found } }
+            return nil
+        }
+        let list = try #require(findList(in: nav.view))
+        // The plates are placed on the turn after the list is attached, and again as its layout settles.
+        var cards: [SoftCardSurface] = []
+        for _ in 0..<30 {
+            try await Task.sleep(for: .milliseconds(40))
+            nav.view.layoutIfNeeded()
+            cards = list.subviews.compactMap { $0 as? SoftCardSurface }.filter { !$0.isHidden }.sorted { $0.frame.minY < $1.frame.minY }
+            if cards.count == 2 { break }
+        }
+        let attributes = list.collectionViewLayout.layoutAttributesForElements(in: list.bounds) ?? []
+        let cells = attributes.filter { $0.representedElementCategory == .cell }
+        let firstRows = cells.filter { $0.indexPath.section == 0 }.map(\.frame).reduce(CGRect.null) { $0.union($1) }
+        let lastRow = try #require(cells.first { $0.indexPath.section == 1 }?.frame)
+        let rim = BackdropPlates.rim
+        #expect(cards.count == 2)
+        let first = try #require(cards.first), last = try #require(cards.last)
+        // The first card hugs the four rows by `rim`, not the note's room under them.
+        #expect(abs(first.frame.minY - (firstRows.minY - rim)) < 0.5, "first card top \(first.frame.minY) vs rows \(firstRows.minY)")
+        #expect(abs(first.frame.maxY - (firstRows.maxY + rim)) < 0.5, "first card foot \(first.frame.maxY) vs rows \(firstRows.maxY)")
+        // The single-row last card is its row plus `rim` at each end.
+        #expect(abs(last.frame.minY - (lastRow.minY - rim)) < 0.5, "last card top \(last.frame.minY) vs row \(lastRow.minY)")
+        #expect(abs(last.frame.maxY - (lastRow.maxY + rim)) < 0.5, "last card foot \(last.frame.maxY) vs row \(lastRow.maxY)")
+        #expect(abs(last.frame.height - (lastRow.height + 2 * rim)) < 0.5, "single-row card is \(last.frame.height) for a \(lastRow.height) row")
+        // The first card stands `topGap` under the bar (the bar's foot is `adjustedContentInset.top` less the room `lift` moved the list).
+        let bar = list.adjustedContentInset.top - list.contentInset.top
+        #expect(abs((first.frame.minY - list.bounds.minY) - bar - BackdropCards.topGap) < 0.75,
+                "first card stands \((first.frame.minY - list.bounds.minY) - bar) under the bar")
     }
 }

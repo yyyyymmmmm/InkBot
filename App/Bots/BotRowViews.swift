@@ -907,10 +907,24 @@ struct BotSectionHeaderView: View {
         var run: () -> Void
     }
 
+    /// [soft-card-type] On Soft Cards a section title stands outside its card: 20 pt under the card above (the
+    /// card's own 12 pt gap plus 8 pt here) and 6 pt over its own card. The header's cell is given exactly this
+    /// height, so the card's top edge can leave the title its full room.
+    struct CardMetrics: Equatable {
+        var top: CGFloat
+        var bottom: CGFloat
+        var lineHeight: CGFloat
+        var lines: Int
+        var contentHeight: CGFloat { lineHeight * CGFloat(lines) }
+        var height: CGFloat { top + contentHeight + bottom }
+    }
+
     var title: String
     var count: Int
     var collapsed: Bool
     var first = true
+    /// [soft-card-type] Card spacing for this header; nil when the list is not on Soft Cards.
+    var cardMetrics: CardMetrics? = nil
     /// [groups] What the count counts, for VoiceOver ("Group Chats, 2 group chats").
     var unit: (one: String, many: String) = ("bot", "bots")
     /// [botsminimal] A user section's menu items (Rename…, Move Up, Move Down, Delete Section).
@@ -980,8 +994,10 @@ struct BotSectionHeaderView: View {
             }
             trailing(font: Font.inkBot(.footnote), chevron: Font.inkBot(.footnote, weight: .semibold))
         }
-        .frame(minHeight: 44)
-        .padding(.top, first ? 0 : 8)
+        .frame(minHeight: cardMetrics == nil ? 44 : nil)
+        .frame(height: cardMetrics?.lineHeight)
+        .padding(.top, cardMetrics?.top ?? (first ? 0 : 8))
+        .padding(.bottom, cardMetrics?.bottom ?? 0)
         .overlay(alignment: .top) {
             if !first && !BackdropCards.live { Divider() }
         }
@@ -1008,8 +1024,10 @@ struct BotSectionHeaderView: View {
                      chevron: Font.inkBotSystem(size: InkBotFont.legibleLiteral(DesktopRows.labelSize * InkBotFont.dynamicRatio(nil)), weight: .semibold))
         }
         .padding(.horizontal, DesktopRows.gutter)
-        .frame(minHeight: dp(36))
-        .padding(.top, dp(10))
+        .frame(minHeight: cardMetrics == nil ? dp(36) : nil)
+        .frame(height: cardMetrics.map { $0.lineHeight * CGFloat($0.lines) })
+        .padding(.top, cardMetrics?.top ?? dp(10))
+        .padding(.bottom, cardMetrics?.bottom ?? 0)
         .contentShape(Rectangle())
         .onHover { headerHovered = $0 }
         .modifier(SectionHeaderAccessibility(label: spokenLabel, collapsed: collapsed, actions: actions))
@@ -1038,9 +1056,11 @@ struct BotSectionHeaderView: View {
         .inkBotColumn()
         // [soft-cards] On a card the name stands as far under the card's top as the last row's words over its foot:
         // no room above for parting it from the group before (the card's own edge does that).
-        .frame(minHeight: BackdropCards.live ? Density.ios(34, 28) : Density.ios(44, 34))   // [density]
-        .padding(.top, BackdropCards.live || (first && UIDevice.current.userInterfaceIdiom == .phone)
-            ? 0 : Density.compact ? dp(4) : dp(8))
+        .frame(minHeight: cardMetrics == nil ? (BackdropCards.live ? Density.ios(34, 28) : Density.ios(44, 34)) : nil)   // [density]
+        .frame(height: cardMetrics.map { $0.lineHeight * CGFloat($0.lines) })
+        .padding(.top, cardMetrics?.top ?? (BackdropCards.live || (first && UIDevice.current.userInterfaceIdiom == .phone)
+            ? 0 : Density.compact ? dp(4) : dp(8)))
+        .padding(.bottom, cardMetrics?.bottom ?? 0)
         .contentShape(Rectangle())
         .onHover { headerHovered = $0 }
         .modifier(SectionHeaderAccessibility(label: spokenLabel, collapsed: collapsed, actions: actions))

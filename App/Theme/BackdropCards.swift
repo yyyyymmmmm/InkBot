@@ -641,26 +641,9 @@ nonisolated enum GroupedCardPolicy {
         // A table's picture is its background view, which a card must stand on; a SwiftUI list's is behind the list.
         let picture = (list as? UITableView)?.backgroundView
         // [soft-card-style] The card wraps the rows only: a section's title and its note stand on the picture, as the
-        // system's grouped lists and Liquid Glass draw them. `edges` still spaces the cards evenly; the clamp below
-        // keeps the card off the title and the note.
-        let spans = boxes.map { section -> (first: (End, CGFloat), last: (End, CGFloat)) in
-            guard let rows = section.cards else { return (section.first, section.last) }
-            return ((.rows, rows.minY), (.rows, rows.maxY))
-        }
-        let edges = Self.edges(of: spans, noteExtra: noteExtra)
+        // system's grouped lists and Liquid Glass draw them, and the list's own room for them is never drawn into a card.
+        let edges = Self.cards(of: boxes, noteExtra: noteExtra)
         var tops = edges.map(\.top), bottoms = edges.map(\.bottom)
-        // [soft-card-type] docs/InkBot-视觉设计规范.md §02 (分组留白): a group's title stands 20 pt under the card
-        // above it and 6 pt over its own. `edges` shares the room between the rows' frames evenly, which leaves the
-        // title a third of the way down the gap and touching the card under it; where a section has a title its two
-        // cards are placed off the title's words instead.
-        for (index, section) in boxes.enumerated() {
-            guard let title = section.title, let rows = section.cards else { continue }
-            let wordsBottom = title.maxY - Self.titleFoot
-            tops[index] = min(rows.minY, wordsBottom + Self.underTitle)
-            if index > 0, let above = boxes[index - 1].cards {
-                bottoms[index - 1] = max(above.maxY, title.minY + Self.titleFoot - Self.overTitle)
-            }
-        }
         let firstTop: CGFloat? = on ? boxes.first.flatMap { section in
             guard let first = tops.first else { return nil }
             return min(first, section.title?.minY ?? first)
@@ -681,8 +664,6 @@ nonisolated enum GroupedCardPolicy {
             }
             let all = [section.cards, section.title, section.note].compactMap { $0 }.reduce(CGRect.null) { $0.union($1) }
             var top = tops[index], bottom = bottoms[index]
-            let clearance = Self.rim / 2
-            if let note = section.note { bottom = min(bottom, note.minY - clearance) }
             if bottom < top { bottom = top }
             // `side` from the list's edges, as the plain lists' cards. A table's section is as wide as the table.
             let edge = section.cards ?? all
@@ -845,8 +826,33 @@ nonisolated enum GroupedCardPolicy {
         }
     }
 
+    /// Where each section's card stands in its list: `rim` past the rows' frames. A SwiftUI grouped list's rows are its
+    /// cells, whose frames bring their own room; the list's room for a title or a note between sections belongs to the
+    /// list (they stand outside the cards), never to the cards. Sharing that room between neighbours swelled a
+    /// single-row last card with a note above it to ~120 pt, and its mirrored top left 54 pt over the first card's words.
+    static func cards(of sections: [Section], noteExtra: CGFloat = 0) -> [(top: CGFloat, bottom: CGFloat)] {
+        let spans = sections.map { section -> (first: (End, CGFloat), last: (End, CGFloat)) in
+            guard let rows = section.cards else { return (section.first, section.last) }
+            return ((.rows, rows.minY), (.rows, rows.maxY))
+        }
+        let edges = Self.edges(of: spans, noteExtra: noteExtra)
+        var tops = edges.map(\.top), bottoms = edges.map(\.bottom)
+        // [soft-card-type] docs/InkBot-视觉设计规范.md §02 (分组留白): a group's title stands outside its own card, 6 pt
+        // over it, and 20 pt under the card above it. The card still hugs its rows by `rim` (never further): a title
+        // only moves a card's edge inward, never out into the gap the list left for the title or a note.
+        for (index, section) in sections.enumerated() {
+            guard let title = section.title, let rows = section.cards else { continue }
+            let wordsBottom = title.maxY - Self.titleFoot
+            tops[index] = max(rows.minY - Self.rim, min(rows.minY, wordsBottom + Self.underTitle))
+            if index > 0, let above = sections[index - 1].cards {
+                bottoms[index - 1] = min(above.maxY + Self.rim, max(above.maxY, title.minY + Self.titleFoot - Self.overTitle))
+            }
+        }
+        return sections.indices.map { (top: tops[$0], bottom: bottoms[$0]) }
+    }
+
     /// One section near the screen: its cards, and its title and note when it has them.
-    private struct Section {
+    struct Section {
         var cards: CGRect?; var title: CGRect?; var note: CGRect?
         /// What it starts with and where; what it ends with and where.
         var first: (End, CGFloat) { title.map { (.title, $0.minY) } ?? cards.map { (.rows, $0.minY) } ?? (.note, note?.minY ?? 0) }
@@ -868,47 +874,18 @@ nonisolated enum GroupedCardPolicy {
         }
     }
 
-    /// Where each section's card starts and ends. Owner 2026-11-13: "Stuff is just not consistent." The cards stood 13,
-    /// 16 or 19 pt apart on one page, by whether one ended in a note or the next began with a title (each end kept its
-    /// own fixed room, and the list's spacing is one number). Now two neighbours always stand `BackdropCards.gap`
-    /// apart, and what is left of the space between them is shared so the words over the gap and the words under it
-    /// stand equally far from their cards' edges. The page's first and last cards mirror their other end.
+    /// Where each section's card starts and ends: `rim` (less an end's own `slack`) past its first and last frame.
+    /// A section's title and note stand outside its card now, and a SwiftUI grouped list keeps the room for them between
+    /// the rows' cell frames: that room belongs to the list (the title and the note stand in it), never to the cards.
+    /// Sharing it out between neighbours would swell a section's card past its rows (a single-row card with a note over
+    /// it stood ~120 pt tall, and its mirrored top pushed the first card 54 pt under its words).
     /// `sections`: each one's first and last frame edge and what stands there, top to bottom.
     static func edges(of sections: [(first: (End, CGFloat), last: (End, CGFloat))], noteExtra: CGFloat = 0) -> [(top: CGFloat, bottom: CGFloat)] {
         func plain(_ end: End) -> CGFloat { max(0, rim - slack(end)) }
-        // Alone, each end keeps the room that puts its words a row's distance in.
-        var reach = sections.map { (top: plain($0.first.0), bottom: plain($0.last.0) + ($0.last.0 == .note ? noteExtra : 0)) }
-        var shared = Array(repeating: (top: false, bottom: false), count: sections.count)
-        for index in sections.indices.dropLast() {
-            let above = sections[index].last, below = sections[index + 1].first
-            let extra = above.0 == .note ? noteExtra : 0
-            let room = below.1 - above.1 - BackdropCards.gap - extra
-            guard room >= 4 else { continue }   // too close to part them: each keeps its own
-            let bottom = min(max((room + slack(below.0) - slack(above.0)) / 2, 1), room - 1)
-            reach[index].bottom = bottom + extra
-            reach[index + 1].top = room - bottom
-            shared[index].bottom = true
-            shared[index + 1].top = true
+        return sections.map { section in
+            let extra = section.last.0 == .note ? noteExtra : 0
+            return (top: section.first.1 - plain(section.first.0), bottom: section.last.1 + plain(section.last.0) + extra)
         }
-        // An end with no neighbour stands as far from its words as the card's other end does.
-        for index in sections.indices {
-            let first = sections[index].first.0, last = sections[index].last.0
-            let extra = last == .note ? noteExtra : 0
-            if !shared[index].top, shared[index].bottom { reach[index].top = max(0, reach[index].bottom - extra + slack(last) - slack(first)) }
-            if !shared[index].bottom, shared[index].top { reach[index].bottom = max(0, reach[index].top + slack(first) - slack(last)) + extra }
-        }
-        // A card between two different neighbours (rows over it, a title under it) gets a little more at one end than
-        // the other. Past `lean` the longer end gives the rest back, and that gap is the wider for it (it only comes
-        // to that at a large UI Scale, where a title's own room grows).
-        for index in sections.indices where shared[index].top && shared[index].bottom {
-            let first = sections[index].first.0, last = sections[index].last.0
-            let extra = last == .note ? noteExtra : 0
-            let over = (reach[index].top + slack(first)) - (reach[index].bottom - extra + slack(last))
-            guard abs(over) > lean else { continue }
-            if over > 0 { reach[index].top = max(0, reach[index].top - (over - lean)) }
-            else { reach[index].bottom = max(extra, reach[index].bottom - (-over - lean)) }
-        }
-        return sections.indices.map { (top: sections[$0].first.1 - reach[$0].top, bottom: sections[$0].last.1 + reach[$0].bottom) }
     }
     /// How much further one end of a card may stand from its words than the other.
     static let lean: CGFloat = MacIdiom.half(1.5)

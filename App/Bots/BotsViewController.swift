@@ -250,6 +250,13 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     private var inkHeader: InkBotHeader?
     /// Settings stream (1x-settings §4.6): the gateway switcher on the title.
     private var titleSwitcher: GatewayTitleSwitcher?
+    /// Page-level heading and kind segments fixed under the bar (phone's Bots page, as Tasks and Library).
+    private let pageHeader = UIView()
+    private let pageTitleLabel = UILabel()
+    private let kindSegments = InkBotListSegments(frame: .zero)
+    private var pageHeaderInstalled = false
+    private var pageBackdrop: PageBackdrop?
+    private var showsPageHeader: Bool { !inMore && UIDevice.current.userInterfaceIdiom == .phone }
 
     /// [more-bots] A tester, 2026-11-14: with the Bots tab turned off (Settings › Tabs) there was no way back to
     /// the list, and the main bot's chat (where a plugin update's restart is asked) could only be reached from it. More
@@ -292,7 +299,84 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         inkHeader?.layout()
+        layoutPageHeader()
         inkBotPlaceMacEmptyTitle()   // [mac] Stress test 2026-10-28 round 7: the title level with the detail placeholder's
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        layoutPageHeader()
+    }
+
+    /// [soft-card-type] The room a section header takes on Soft Cards: 8 pt under the card above (with its 12 pt gap,
+    /// 20 pt) and 6 pt over its own card; the first header starts at the list's 12 pt opening room.
+    private func headerCardMetrics(first: Bool, traits: UITraitCollection) -> BotSectionHeaderView.CardMetrics? {
+        guard BackdropCards.on(self) else { return nil }
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let accessibility = traits.preferredContentSizeCategory.isAccessibilityCategory
+        let font: UIFont
+        if phone && !accessibility {
+            font = InkBotFont.preferred(.headline, compatibleWith: traits)
+        } else if Theme.isDesktop {
+            font = UIFont.systemFont(ofSize: InkBotFont.legibleLiteral(DesktopRows.labelSize * InkBotFont.dynamicRatio(nil)), weight: .semibold)
+        } else {
+            font = InkBotSectionHeaderStyle.uiFont
+        }
+        return .init(top: first ? 0 : dp(8), bottom: dp(6), lineHeight: ceil(font.lineHeight), lines: accessibility ? 2 : 1)
+    }
+
+    private func installPageHeader() {
+        guard showsPageHeader, !pageHeaderInstalled else { return }
+        pageHeaderInstalled = true
+        pageHeader.backgroundColor = InkBotPalette.listPanel
+        pageHeader.accessibilityIdentifier = "bots.pageHeader"
+        pageTitleLabel.text = String(localized: "Bots")
+        pageTitleLabel.font = InkBotListMetrics.headingFont
+        pageTitleLabel.textColor = InkBotPalette.label
+        pageTitleLabel.accessibilityTraits = .header
+        pageTitleLabel.accessibilityIdentifier = "bots.pageTitle"
+        pageTitleLabel.adjustsFontForContentSizeCategory = true
+        pageHeader.addSubview(pageTitleLabel)
+        kindSegments.control.accessibilityIdentifier = "bots.kind"
+        kindSegments.control.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            let index = self.kindSegments.control.selectedSegmentIndex
+            guard BotKindFilter.allCases.indices.contains(index) else { return }
+            self.setKind(BotKindFilter.allCases[index])
+        }, for: .valueChanged)
+        pageHeader.addSubview(kindSegments)
+        view.addSubview(pageHeader)
+        pageBackdrop?.clear(pageHeader)
+        syncKindSegments()
+    }
+
+    private func syncKindSegments() {
+        guard pageHeaderInstalled else { return }
+        let titles = BotKindFilter.allCases.map(\.title)
+        let index = BotKindFilter.allCases.firstIndex(of: kind) ?? 0
+        kindSegments.display(titles, selected: index)
+    }
+
+    private func layoutPageHeader() {
+        guard showsPageHeader, pageHeaderInstalled else { return }
+        let systemTop = max(0, view.safeAreaInsets.top - additionalSafeAreaInsets.top)
+        let inkHeight = inkHeader?.isHidden == false ? (inkHeader?.height ?? 0) : 0
+        let width = view.bounds.width
+        guard width > 0 else { return }
+        let inset = InkBotListMetrics.inset(width)
+        let titleHeight = InkBotListMetrics.headingHeight
+        let titleTop = InkBotSpacing.titleGap
+        let segmentTop = titleTop + titleHeight + InkBotSpacing.controlGap
+        let segmentHeight = InkBotListMetrics.height
+        let height = segmentTop + segmentHeight
+        let frame = CGRect(x: 0, y: systemTop + inkHeight, width: width, height: height)
+        if pageHeader.frame != frame { pageHeader.frame = frame }
+        let titleFrame = CGRect(x: inset, y: titleTop, width: max(0, width - 2 * inset), height: titleHeight)
+        if pageTitleLabel.frame != titleFrame { pageTitleLabel.frame = titleFrame }
+        let stripFrame = CGRect(x: 0, y: segmentTop, width: width, height: segmentHeight)
+        if kindSegments.frame != stripFrame { kindSegments.frame = stripFrame }
+        let total = inkHeight + height
+        if abs(additionalSafeAreaInsets.top - total) > 0.5 { additionalSafeAreaInsets.top = total }
     }
 
     override func viewDidLoad() {
@@ -311,7 +395,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         view.addSubview(collectionView)
         ListBarAppearance.pinTitle(in: self, softEdgeAround: collectionView)
         // [backdrop] Theme › App Background. [soft-cards] A section's name draws with a card's room on one: again as that flips.
-        PageBackdrop.install(in: self, clearing: [collectionView]).onCardsChange = { [weak self] in BackdropCards.redraw(self?.dataSource) }
+        pageBackdrop = PageBackdrop.install(in: self, clearing: [collectionView])
+        pageBackdrop?.onCardsChange = { [weak self] in BackdropCards.redraw(self?.dataSource) }
 
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.pulledToRefresh() }, for: .valueChanged)
@@ -384,6 +469,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             header.bindGateways(titleSwitcher)
             inkHeader = header
         }
+        installPageHeader()
 
         configureDataSource()
         if inMore {
@@ -448,6 +534,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             }
         }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: BotsViewController, previous) in
+            vc.pageTitleLabel.font = InkBotListMetrics.headingFont
+            vc.view.setNeedsLayout()
             if previous.preferredContentSizeCategory.isAccessibilityCategory
                 != vc.traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
                 vc.reload(animated: false)
@@ -564,6 +652,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         guard let section = sections.first(where: { $0.id == id }) else { return }
         let first = sectionIndex == 0
         let collapsed = self.collapsed.contains(id)
+        let cardMetrics = headerCardMetrics(first: first, traits: cell.traitCollection)
         let heading: String = switch id {
         case .pinned: String(localized: "Pinned Agents")
         case .groups: String(localized: "Group Chats")
@@ -584,6 +673,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             }
             cell.contentConfiguration = UIHostingConfiguration {
                 BotSectionHeaderView(title: heading, count: section.bots.count + section.rooms.count, collapsed: collapsed, first: first,
+                                     cardMetrics: cardMetrics,
                                      unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"), actions: actions)
                     .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
             }.inkBotMargins()
@@ -595,6 +685,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             let highlighted = self.organizer?.dropTarget == id
             cell.contentConfiguration = UIHostingConfiguration {
                 BotSectionHeaderView(title: heading, count: section.bots.count + section.rooms.count, collapsed: collapsed, first: first,
+                                     cardMetrics: cardMetrics,
                                      unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"))
                     .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
             }.inkBotMargins()
@@ -607,7 +698,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             let count = id == .groups ? self.groupBlockCount : section.rooms.count
             let highlighted = self.organizer?.dropTarget == id
             cell.contentConfiguration = UIHostingConfiguration {
-                BotSectionHeaderView(title: heading, count: count, collapsed: collapsed, first: first, unit: ("group chat", "group chats"))
+                BotSectionHeaderView(title: heading, count: count, collapsed: collapsed, first: first, cardMetrics: cardMetrics, unit: ("group chat", "group chats"))
                     .background(highlighted ? Color.inkBotTint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: dp(12), style: .continuous))
             }.inkBotMargins()
             .margins(.all, 0)
@@ -629,6 +720,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                     title: meta.title,
                     count: meta.itemCount,
                     collapsed: gwCollapsed, first: first,
+                    cardMetrics: cardMetrics,
                     unit: ("bot", "bots"),
                     actions: actions,
                     gatewayTone: meta.tone,
@@ -646,6 +738,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             cell.contentConfiguration = UIHostingConfiguration {
                 BotSectionHeaderView(title: heading,
                                      count: count, collapsed: collapsed, first: first,
+                                     cardMetrics: cardMetrics,
                                      unit: section.rooms.isEmpty ? ("bot", "bots") : ("chat", "chats"))
             }.inkBotMargins()
             .margins(.all, 0)
@@ -715,6 +808,11 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 BackdropCards.card(list, on: BackdropCards.on(self), header: header, join: join,
                                    extraBottom: lastIsRoom && !join.contains(.below) ? (Density.compact ? -1 : -3) : 0,
                                    width: environment.container.effectiveContentSize.width)
+                // [soft-card-type] A folded or empty block is its title alone: no card under it.
+                if count == 0 {
+                    list.decorationItems.removeAll()
+                    if BackdropCards.on(self) { list.contentInsets.bottom = header ? BackdropCards.pad : 0 }
+                }
             }
             return list
         }
@@ -764,7 +862,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         let roomy = !Theme.isDesktop || DeviceWord.isMac
         // [top-bar-gap] The iPhone and iPad's Desktop Look: the look's room under its bar's edge, not 4 pt.
         // [soft-cards] On Soft Cards the first card stands one gap under the bar, as on every page.
-        let opening = rosterGap ?? (BackdropCards.on(self) ? BackdropCards.topGap : roomy ? Self.openingGap : 4 + DesktopRows.underBar)
+        let opening = BackdropCards.on(self) ? BackdropCards.topGap : (rosterGap ?? (roomy ? Self.openingGap : 4 + DesktopRows.underBar))
         let top = first ? opening : 4
         // [soft-cards] A card of faces alone ends at the names: the room under them is the card's own, and the next card
         // one gap on (it stood 18 pt off, every other card 10).
@@ -825,9 +923,18 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         }
         config.springRows(in: self.collectionView)
         let section = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
-        if header { section.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true } }
-        if first, let rosterGap { section.contentInsets.top = rosterGap }
-        else if first, BackdropCards.on(self) { section.contentInsets.top = BackdropCards.topGap }   // [soft-cards] as the tiles
+        if header {
+            section.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true }
+            if let metrics = headerCardMetrics(first: first, traits: environment.traitCollection) {
+                let item = NSCollectionLayoutBoundarySupplementaryItem(
+                    layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(metrics.height)),
+                    elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)
+                item.pinToVisibleBounds = true
+                section.boundarySupplementaryItems = [item]
+            }
+        }
+        if first, BackdropCards.on(self) { section.contentInsets.top = BackdropCards.topGap }   // [soft-cards] as the tiles
+        else if first, let rosterGap { section.contentInsets.top = rosterGap }
         else if first && UIDevice.current.userInterfaceIdiom == .phone { section.contentInsets.top = 0 }
         else if first && (!Theme.isDesktop || DeviceWord.isMac) { section.contentInsets.top = Self.openingGap }   // [mac] Round 7: as the tiles
         else if first { section.contentInsets.top += DesktopRows.underBar }   // [top-bar-gap] as the tiles
@@ -1545,6 +1652,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
            let index = sections.firstIndex(where: { $0.id == .unassigned && $0.title == nil }) {
             sections[index].title = String(localized: "Unassigned")
         }
+        sections = BotListLayout.filtering(sections, kind: kind)
         return (sections, groupCount)
     }
 
@@ -2385,6 +2493,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     private func updateBar() {
         bar.setFilterActive(BotsBar.filtersActive(kind: kind, activity: activity), token: BotsBar.token(kind: kind, activity: activity))
         inkHeader?.update(add: bar.composeItem, secondary: bar.filterItem)
+        syncKindSegments()
     }
 
     /// Activity ›, Sort By ›, then Show N Hidden Bots and Clear Filters (`S/ui-bots/roster-filters.ts`).

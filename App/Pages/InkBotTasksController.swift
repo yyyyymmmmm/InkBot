@@ -732,7 +732,8 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                                    height: InkBotListMetrics.headingHeight)
             top = heading.isHidden ? 0 : heading.frame.maxY
             statusStrip.frame = CGRect(x: 0, y: top + InkBotSpacing.controlGap, width: width, height: height)
-            top = (statusStrip.isHidden ? top : statusStrip.frame.maxY) + InkBotSpacing.cardInset
+            // The first card one gap under the heading or segments, as the cards are from each other.
+            top = (statusStrip.isHidden ? top : statusStrip.frame.maxY) + BackdropCards.topGap
         }
         // Keep the full roster available while searching without adding another toolbar button.
         let picking = phone && searchCapsule?.searchController?.isActive == true && (context?.bots.count ?? 0) > 1

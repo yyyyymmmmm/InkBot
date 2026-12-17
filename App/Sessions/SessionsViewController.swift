@@ -414,8 +414,10 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         // [soft-cards] A project's rows draw their piece of card, or none on a soft card: drawn again as that flips.
         pageBackdrop?.onCardsChange = { [weak self] in
             guard let self else { return }
-            // The first card one gap under the chips, as the cards are from each other (it stood 8.7 pt under them).
-            BackdropCards.setTopRoom(BackdropCards.on(self) ? 1.3 + BackdropCards.grown(17.7) : 0, of: self.collectionView)
+            // The first card one gap (`BackdropCards.topGap`) under the chips, as the cards are from each other. The
+            // fixed header's rail leaves 8.7 pt under the chips' words; the pills grow with UI Scale inside their
+            // band, so the room follows it.
+            BackdropCards.setTopRoom(BackdropCards.on(self) ? BackdropCards.topGap - 8.7 + BackdropCards.grown(17.7) : 0, of: self.collectionView)
             guard let dataSource = self.dataSource else { return }
             var snapshot = dataSource.snapshot()
             snapshot.reloadSections(snapshot.sectionIdentifiers)
