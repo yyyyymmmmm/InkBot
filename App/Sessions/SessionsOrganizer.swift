@@ -280,7 +280,15 @@ extension AppModel: SessionsServices {}
                         self?.move(session, to: project)
                     }
                 }
-                completion(rows.isEmpty ? [newProject] : rows + [BotMenuNode(title: "", kind: .inline([newProject]))])
+                var items: [BotMenuNode] = []
+                if store.usesProjectMembership, store.project(of: session) != nil {
+                    items.append(BotMenuNode.action(String(localized: "Remove from Project"), "folder.badge.minus") { [weak self] in
+                        guard self?.store === store else { return }
+                        self?.removeFromProject(session)
+                    })
+                }
+                items += rows
+                completion(items.isEmpty ? [newProject] : items + [BotMenuNode(title: "", kind: .inline([newProject]))])
             }
         }
         return [BotMenuNode(title: "", kind: .deferred(load))]
@@ -624,7 +632,7 @@ extension AppModel: SessionsServices {}
         let favorites = store?.device.favoriteProjects ?? []
         let recent: (String) -> [String] = { bot in
             favorites + NewChatLast.recents(for: bot) + chats.filter { $0.profile == bot }.map {
-                SessionProjects.key(cwd: $0.cwd, profile: bot, projectsByProfile: byProfile)
+                SessionProjects.key(projectId: $0.projectId, cwd: $0.cwd, profile: bot, projectsByProfile: byProfile)
             }
         }
         // All Projects: every project, A to Z, on a page of its own in the sheet (which goes to its full height).
@@ -685,7 +693,8 @@ extension AppModel: SessionsServices {}
     /// none does). Owner 2026-11-02: "Any others we should have?"
     func newChat(like chat: LiveChatSession) {
         let profile = chat.profile.isEmpty ? "default" : chat.profile
-        let key = store.map { SessionProjects.key(cwd: chat.workingDirectory, profile: profile, projectsByProfile: $0.projectsByProfile) }
+        let membership = chat.storedSessionId.flatMap { store?.listedRow(id: $0, profile: profile)?.projectId }
+        let key = store.map { SessionProjects.key(projectId: membership, cwd: chat.workingDirectory, profile: profile, projectsByProfile: $0.projectsByProfile) }
             ?? SessionProjects.homeKey
         if key == SessionProjects.homeKey { newChat(profile: profile) } else { newChat(inProject: key, profile: profile) }
     }
@@ -1115,13 +1124,15 @@ extension AppModel: SessionsServices {}
     /// Show the concrete working folders before changing which files the bot will use. A project-only
     /// pin belongs to its original folder and is cleared by the store only after the move succeeds.
     private func confirmMove(_ session: SessionSummary, folder: String, label: String, adding: Bool = false,
-                             onMove: @escaping () -> Void) {
+                             membership: Bool = false, onMove: @escaping () -> Void) {
         guard let host = presenter, let store else { return }
-        let source = SessionProjects.key(cwd: session.cwd, profile: session.profile, projectsByProfile: store.displayProjectsByProfile)
+        let source = SessionProjects.key(projectId: session.projectId, cwd: session.cwd, profile: session.profile, projectsByProfile: store.displayProjectsByProfile)
         let localPin = store.projectPinKeys[source]?.contains(SessionListPipeline.key(session)) == true
         let bot = self.host?.ownerName(of: session) ?? store.ownerName(for: session)
         let from = session.cwd.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Home")
-        var lines = [String(localized: "From \(from)\nTo \(folder)"), String(localized: "\(bot) will use the new folder for future work. The chat keeps its history and existing files stay where they are.")]
+        var lines = membership
+            ? [String(localized: "The chat joins \(label). Its working folder stays \(from), so \(bot) keeps working there.")]
+            : [String(localized: "From \(from)\nTo \(folder)"), String(localized: "\(bot) will use the new folder for future work. The chat keeps its history and existing files stay where they are.")]
         if adding { lines.append(String(localized: "This also adds the project for \(bot).")) }
         if localPin { lines.append(String(localized: "The pin in the original project will be removed.")) }
         if session.isRunning || session.status == .working { lines.append(String(localized: "Work already running may still use the original folder.")) }
@@ -1136,12 +1147,23 @@ extension AppModel: SessionsServices {}
 
     func move(_ session: SessionSummary, to project: SessionProject) {
         guard let store else { return }
-        confirmMove(session, folder: project.root, label: project.label) { [weak self] in
+        let membership = store.usesProjectMembership && project.isAuto != true
+        confirmMove(session, folder: project.root, label: project.label, membership: membership) { [weak self] in
             self?.run(String(localized: "Couldn’t Move Chat"), { try await store.move(session, to: project) }) { [weak self] in
                 Haptics.play(.success)
                 self?.drawerSearch?.invalidate(session)
                 MenusHUD.show(String(localized: "Moved to \(project.label)"), in: self?.surface?.view)
             }
+        }
+    }
+
+    /// Take a chat out of its project to Home (Hermes 1.0+ explicit project membership).
+    func removeFromProject(_ session: SessionSummary) {
+        guard let store else { return }
+        run(String(localized: "Couldn’t Move Chat"), { try await store.removeFromProject(session) }) { [weak self] in
+            Haptics.play(.success)
+            self?.drawerSearch?.invalidate(session)
+            MenusHUD.show(String(localized: "Moved to Home"), in: self?.surface?.view)
         }
     }
 

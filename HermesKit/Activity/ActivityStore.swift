@@ -569,7 +569,7 @@ final class ActivityObservation {
         guard let chat = chats[rid], !chat.listStopped, !listUnsupported else { return }
         let before = chat.version
         do {
-            let result = try await client.call("subagent.list", params(rid), timeout: readTimeout)
+            let result = try await client.subagentList(params(rid), timeout: readTimeout)
             guard var current = chats[rid] else { return }
             current.listFailures = 0
             if current.version == before, case .array(let rows)? = result["subagents"] {
@@ -625,7 +625,7 @@ final class ActivityObservation {
 
     private func readTail(_ rid: String, _ child: String) async -> String? {
         guard chats[rid] != nil else { return nil }
-        guard let result = try? await client.call("subagent.tail", params(rid, ["subagent_id": .string(child)]), timeout: readTimeout),
+        guard let result = try? await client.subagentTail(params(rid, ["subagent_id": .string(child)]), timeout: readTimeout),
               !Task.isCancelled, var chat = chats[rid] else { return nil }
         let tail = SubagentTail(available: result["available"]?.bool == true, text: result["text"]?.string ?? "",
                                 truncated: result["truncated"]?.bool == true)
@@ -695,7 +695,7 @@ final class ActivityObservation {
             let profile = chat.profile
             if answers[profile] == nil {
                 let p: JSONValue = profile.isEmpty ? .object([:]) : .object(["profile": .string(profile)])
-                answers[profile] = .some(try? await client.call("delegation.status", p, timeout: readTimeout))
+                answers[profile] = .some(try? await client.delegationStatus(p, timeout: readTimeout))
             }
             guard case .some(.some(let answer)) = answers[profile], case .array(let active)? = answer["active"],
                   var current = chats[rid], current.version == before else { continue }
@@ -730,7 +730,7 @@ final class ActivityObservation {
             if answers[profile] == nil {
                 agentsListReads += 1
                 do {
-                    answers[profile] = .some(StaleWork.runningProcesses(try await client.call("agents.list", profileParams(profile), timeout: readTimeout)))
+                    answers[profile] = .some(StaleWork.runningProcesses(try await client.agentsList(profileParams(profile), timeout: readTimeout)))
                 } catch let error as RPCError where error.code == -32601 {
                     agentsListUnsupported = true
                     AppLog.note("jobs", "stale process check: gateway lacks agents.list, asking subagent.roster")
@@ -768,7 +768,7 @@ final class ActivityObservation {
             if answers[profile] == nil {
                 rosterReads += 1
                 do {
-                    answers[profile] = .some(StaleWork.backgroundSessions(try await client.call("subagent.roster", profileParams(profile), timeout: readTimeout)))
+                    answers[profile] = .some(StaleWork.backgroundSessions(try await client.subagentRoster(profileParams(profile), timeout: readTimeout)))
                 } catch let error as RPCError where error.code == -32601 {
                     rosterUnsupported = true
                     AppLog.note("jobs", "stale process check: gateway lacks subagent.roster too, stopped asking")
@@ -828,7 +828,7 @@ final class ActivityObservation {
         guard let chat = chats[rid], !controlUnsupported else { return }
         let before = chat.controlVersion
         do {
-            let result = try await client.call("session.control.read", params(rid), timeout: readTimeout)
+            let result = try await client.sessionControlRead(params(rid), timeout: readTimeout)
             guard var current = chats[rid], current.controlVersion == before else { return }
             guard let snapshot = ControlRules.parseSnapshot(result["control"]) else { return }
             if current.control.snapshot != snapshot || current.control.capability != .supported {
@@ -860,8 +860,8 @@ final class ActivityObservation {
         chats[runtimeId]?.control.actionError = nil
         markDirty(runtimeId)
         do {
-            let result = try await client.call("session.control", params(runtimeId, ["action": .string(action), "args": .object(args)]),
-                                               timeout: readTimeout)
+            let result = try await client.runSessionControl(params(runtimeId, ["action": .string(action), "args": .object(args)]),
+                                                            timeout: readTimeout)
             if var chat = chats[runtimeId] {
                 chat.control.pendingAction = nil
                 if let snapshot = ControlRules.parseSnapshot(result["control"]) {
@@ -896,17 +896,17 @@ final class ActivityObservation {
     func steer(runtimeId: String, subagentId: String, text: String) async -> SteerOutcome {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, chats[runtimeId] != nil else { return .rejected }
-        guard let result = try? await client.call("subagent.steer",
-                                                  params(runtimeId, ["subagent_id": .string(subagentId), "text": .string(trimmed)]),
-                                                  timeout: readTimeout) else { return .rejected }
+        guard let result = try? await client.steerSubagent(
+            params(runtimeId, ["subagent_id": .string(subagentId), "text": .string(trimmed)]),
+            timeout: readTimeout) else { return .rejected }
         return result["status"]?.string == "queued" ? .queued : .rejected
     }
 
     /// true: the stop reached it (its row ends with its `subagent.complete`); false: already finished, or refused.
     func interrupt(runtimeId: String, subagentId: String) async -> Bool {
         guard chats[runtimeId] != nil,
-              let result = try? await client.call("subagent.interrupt", params(runtimeId, ["subagent_id": .string(subagentId)]),
-                                                  timeout: readTimeout) else { return false }
+              let result = try? await client.interruptSubagent(params(runtimeId, ["subagent_id": .string(subagentId)]),
+                                                               timeout: readTimeout) else { return false }
         return result["found"]?.bool == true
     }
 }

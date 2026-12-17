@@ -1,0 +1,86 @@
+# Hermes 网关接口层（Gateway API）
+
+所有 Hermes 网关的接口名、REST 路径、已迁移字段名和能力判断都收在 `HermesKit/Gateway/`；功能代码只调用这一层的
+类型化方法或 `client.hermesCapabilities`，不再自己拼接口字符串。上游版本变化记录见
+[上游兼容台账](hermes-upstream-parity.md)，数据模型见 [架构](ARCHITECTURE.md)。
+
+## 目录与职责
+
+| 文件 | 放什么 | 不放什么 |
+| --- | --- | --- |
+| `HermesKit/Gateway/HermesMethods.swift` | `HermesMethod`（RPC 方法名常量）、`HermesPath`（REST 路径构造）、`HermesField`（已迁移域的线上字段名） | 业务逻辑 |
+| `HermesKit/Gateway/HermesCapabilities.swift` | `HermesCapabilities`：网关能力从握手解析一次，`Feature` 枚举与旧→新规则 | 各功能自己的判断 |
+| `HermesKit/Gateway/ProjectsAPI.swift` | 项目域类型化调用：`projectsTree`、`projectSessionsPage`、`createProject`、`renameProject`、`deleteProject` | 原始字符串 |
+| `HermesKit/Gateway/SessionsAPI.swift` | 会话域类型化调用与 `ProjectMembershipEdit`（assigned / detached / auto 及 `fields`、`wire`） | 原始字符串 |
+| `HermesKit/Gateway/CapabilitiesAPI.swift` | 能力域类型化调用：skills、MCP 服务（含 OAuth）、toolsets/actions、plugins、config、logs、env | 原始字符串 |
+| `HermesKit/Gateway/GroupsAPI.swift` | 托管房间（`groups.*`）与群聊会话（`session.resume/create`、`prompt.submit`、`session.interrupt`）、`config.get/set` | 原始字符串 |
+| `HermesKit/Gateway/BotsAPI.swift` | 机器人账号域：`profiles.list/create/configure/set_asset/get_asset`、`session.list/title`、`setup.runtime_check` | 原始字符串 |
+| `HermesKit/Gateway/ActivityAPI.swift` | 子智能体/委托/会话控制（`subagent.*`、`delegation.status`、`agents.list`、`session.control`）与服务器请求（审批/澄清/保险库） | 原始字符串 |
+| `HermesKit/Gateway/ChatScreenAPI.swift` | 工作区文件（`workspace.*`）、MCP 目录、聊天提交/中断与活跃会话、屏幕状态/租约（`display.*`） | 原始字符串 |
+| `HermesKit/Gateway/MessagingShareAPI.swift` | `messaging.*`、配对、`webhooks.*`、命令中心、维护动作与分享通道的接口形状（ShareKit 不能依赖 HermesKit，`ShareSender.swift` 内保留同值的模块内常量为唯一例外） | 原始字符串 |
+| `HermesKit/Gateway/SettingsAuthAPI.swift` | 设置域（配置/模型/委托/OAuth/凭据池/自定义供应商，`settings*`）与登录域（`/api/auth/*`、`/api/status`、`/auth/*`、`vault.update`） | 原始字符串 |
+
+**接口字符串只在 `HermesKit/Gateway/` 出现。** 由 `scripts/gateway-lint.py` 强制执行（接入 `lint-check.py`）。
+
+## 能力矩阵
+
+`HermesCapabilities.Feature`，通过 `client.hermesCapabilities` 查询：
+
+| 能力 | 判定来源 | 最早支持 | 旧网关（< 1.0.0）的行为 |
+| --- | --- | --- | --- |
+| `sessionAuthority` | `gateway.ready.session_authority == true` | Hermes `v1.0.0` | 允许旧版 `session.workspace.move`、REST + socket 回退 |
+| `projectMembership` | 随 `sessionAuthority` 一起为真（1.0.0 引入） | Hermes `v1.0.0` | 项目 = 目录：按 `cwd` 推断归属，移动即换目录 |
+| `projectSessionsPaging` | `client.capabilities.project_sessions_paging` / `client.hello` | Hermes `v1.0.0` | 调用 `projects.tree` 时不带分页参数 |
+
+## 项目成员规则（两种模型共用）
+
+- **读**：会话行 `project_id` 非空 → 按 id 匹配已保存项目；`""` → 已移出（Home），目录推断不得把它放回项目；
+  `nil`（旧网关未发该字段或从未设置）→ 按 `cwd` 最长前缀推断。入口：`SessionProjects.key(projectId:cwd:profile:projectsByProfile:)`、
+  `SessionStore.projectKeyFor(cwd:profile:projectId:)`。
+- **写（1.0.0+）**：`PATCH /api/sessions/{id}` 带 `project_membership`：移入 `{state:"assigned", project_id:"p_…"}`；
+  移出 `{state:"detached"}`。这只是成员元数据，聊天的工作目录不变（网关仅在目录消失时才改目录）。
+  走 `SessionStore.move(_:to:)` / `removeFromProject(_:)`，载荷由 `ProjectMembershipEdit` 生成。
+- **写（< 1.0.0）**：保留 `session.workspace.move {cwd, session_key, profile}`；不提供“移出项目”（无成员关系可清除）。
+
+## 已迁移 / 尚未迁移
+
+- 已迁移（第 1 批，项目/会话）：`projects.*`（tree / project_sessions / create / update / delete）、
+  `session.workspace.move`、`project_membership` 与 `project_id` 字段、`/api/sessions/search` 路径，以及
+  `ModelMutation.isAuthority`、项目归属/移动相关判断（统一走 `hermesCapabilities`）。
+- 已迁移（第 2 批，能力/配置）：`CapabilitiesStore` 与 `CapabilitiesStore+More` 中的 skills、MCP、toolsets/actions、
+  plugins、config、logs、env 调用全部改为 `CapabilitiesAPI` 类型化方法或 `HermesPath` 常量，文件内已无 `/api/`
+  或 RPC 字面量；`Rest` 私有 helper 仅保留为 `CapabilitiesAPI` 之下的通用转发。
+- 已迁移（第 3 批）：Groups、Bots、Activity、Chat/Screen/MCP、Messaging/Share、Settings/Auth 六个域，分别落在
+  `GroupsAPI.swift`、`BotsAPI.swift`、`ActivityAPI.swift`、`ChatScreenAPI.swift`、`MessagingShareAPI.swift`、
+  `SettingsAuthAPI.swift`。ShareKit 是独立模块（不链接 HermesKit），`ShareSender.swift` 内保留一份同值的模块内常量
+  作为唯一例外。
+- 未迁移：其余域仍以原始调用留在各功能文件，基线为 **102 个文件、242 处**（`scripts/gateway-lint-baseline.json`；
+  规则统计 `.call("domain.method")` 字面量与所有 `"/api/…"` 字面量，只减不增）。
+  下一批最多：`App/Debug/AllGatewaysDemo.swift`（20）、`HermesKit/Composio/ComposioClient.swift`（12）、
+  `HermesKit/Pages/More/HermesUpdateFlow.swift`（8）、`App/Pages/More/Kit/MorePages.swift`（7）、
+  `App/Pages/More/Workspace/MoreWorkspacePages.swift`（6）、`HermesKit/Gateways/GatewayCloudAPI.swift`（6）、
+  `HermesKit/Voice/VoiceGateway.swift`（6）。
+## 新增或修改一个接口
+
+1. 在 `HermesMethods.swift` 加方法名/路径常量（字段名放 `HermesField`）。
+2. 在对应领域文件（如 `ProjectsAPI.swift`、`SessionsAPI.swift`、`CapabilitiesAPI.swift`）加类型化方法，参数拼装、`profile` 注入、超时写在这里。
+3. 若涉及新旧网关差异，把规则写进 `HermesCapabilities`，业务只问 `client.hermesCapabilities`。
+4. 在 `Tests/` 加/改用例（至少覆盖旧网关与新网关两种响应）；涉及兼容台账时更新 `docs/hermes-upstream-parity.md`。
+5. 迁移旧调用后运行 `python3 scripts/gateway-lint.py --update-baseline` 把基线收紧；不要为通过检查而调高其它文件的额度。
+
+## 守卫
+
+- `scripts/gateway-lint.py`：
+  - 棘轮：`HermesKit/Gateway/` 之外的 `.call("domain.method")` 与任意 `"/api/…"` 字面量按文件计数对基线，只能减少不能增加；
+  - 硬规则：`projects.*`、`session.workspace.move`、`project_membership`、`project_id` 字面量出现在目录外即失败。
+- 已接入 `scripts/lint-check.py`（与 12 条静态规则、scale-check 等一起跑），CI 与本地一致。
+
+## 验证边界
+
+- 本层改动通过 `swiftc -parse`、`lint-check.py`（含 gateway-lint）。行为断言见 `Tests/SessionActionsTests.swift`
+  中的 `explicitProjectMembershipWinsOverFolderAndDetachGoesHome` 与 `authorityMovesByProjectMembershipAndDetachesToHome`。
+- 尚未在真实 Hermes 网关上点过移入/移出，也未在 1.0.0–1.0.5 或 0.x 实机上验证；自动发现项目（`isAuto`）的移动仍走
+  旧 RPC，在 1.0.6 上会被拒绝，属已知缺口。
+- 单测结果（模拟器 InkCleanQA，iOS 27.3，系统语言中文）：`InkBotTests/SessionActionsTests` **36/36 通过**（含新增
+  `explicitProjectMembershipWinsOverFolderAndDetachGoesHome` 与 `authorityMovesByProjectMembershipAndDetachesToHome`）。
+  同时把 3 条依赖英文系统语言的既有断言改为与代码一致的 `String(localized:)` 比较，未放宽语义。

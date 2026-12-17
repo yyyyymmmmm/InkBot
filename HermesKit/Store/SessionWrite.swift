@@ -231,7 +231,7 @@ nonisolated enum SessionWrite {
     static func snapshot(_ client: any GatewayClient, id: String, profile: String?) async throws -> Snapshot {
         let data: Data
         do {
-            data = try await client.rest("GET", path(id) + "/mutation-snapshot", query: query(profile), body: nil)
+            data = try await client.rest("GET", HermesPath.sessionMutationSnapshot(id), query: query(profile), body: nil)
         } catch let error as HTTPError where error.status == 404 || error.status == 405 {
             return .unfenced
         }
@@ -257,7 +257,7 @@ nonisolated enum SessionWrite {
         error.body.flatMap { try? JSONValue.parse(Data($0.utf8)) }?["detail"]?.string
     }
 
-    private static func path(_ id: String) -> String { "/api/sessions/" + HistoryRequest.encodePathSegment(id) }
+    private static func path(_ id: String) -> String { HermesPath.session(id) }
 
     private static func query(_ profile: String?) -> [URLQueryItem] {
         profile.map { [URLQueryItem(name: "profile", value: $0)] } ?? []

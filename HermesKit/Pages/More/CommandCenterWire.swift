@@ -354,7 +354,7 @@ nonisolated struct CommandCenterAPI: Sendable {
     var actions: GatewayActionsAPI { GatewayActionsAPI(client: client) }
 
     func status() async throws -> GatewayStatusReport {
-        let report = GatewayStatusReport(json: try await PagesREST.json(client, "GET", "/api/status", timeout: 20))
+        let report = GatewayStatusReport(json: try await client.commandCenterStatus(timeout: 20))
         AppLog.trace("pages", "status & maintenance: status \(report.versionWords), gateway \(report.gatewayWords), \(report.platforms.count) platforms, \(report.platforms.filter(\.isDown).count) down")
         return report
     }
@@ -368,15 +368,14 @@ nonisolated struct CommandCenterAPI: Sendable {
 
     @concurrent
     func logs(level: LogLevelFilter, lines: Int = 200) async throws -> [String] {
-        let out = LogLines.parse(try await PagesREST.json(client, "GET", "/api/logs", query: Self.logsQuery(level: level, lines: lines), timeout: 30))
+        let out = LogLines.parse(try await client.commandCenterLogs(query: Self.logsQuery(level: level, lines: lines), timeout: 30))
         AppLog.trace("pages", "status & maintenance: logs (\(level.rawValue)): \(out.count) lines")
         return out
     }
 
     @concurrent
     func usage(days: Int) async throws -> UsageReport {
-        let answer = try await PagesREST.json(client, "GET", "/api/analytics/usage", query: [URLQueryItem(name: "days", value: String(days))],
-                                              timeout: 30)
+        let answer = try await client.commandCenterUsage(days: days, timeout: 30)
         guard answer.object != nil else { throw PagesREST.unreadable(answer) }
         let report = UsageReport(json: answer, asked: days)
         AppLog.trace("pages", "usage page (\(days)d): \(report.daily.count) days, \(report.models.count) models, empty \(report.isEmpty)")
@@ -384,8 +383,7 @@ nonisolated struct CommandCenterAPI: Sendable {
     }
 
     func updateCheck(force: Bool = false) async throws -> HermesUpdateCheck {
-        let check = HermesUpdateCheck(json: try await PagesREST.json(client, "GET", "/api/hermes/update/check",
-                                                         query: force ? [URLQueryItem(name: "force", value: "true")] : [], timeout: 45))
+        let check = HermesUpdateCheck(json: try await client.commandCenterUpdateCheck(force: force, timeout: 45))
         AppLog.trace("config", "hermes update check (force \(force)): \(check.words), can apply \(check.canApply)")
         return check
     }
@@ -413,7 +411,7 @@ nonisolated enum MaintenanceAction: String, CaseIterable, Sendable, Identifiable
         switch self { case .doctor: String(localized: "Doctor"); case .securityAudit: String(localized: "Security Audit"); case .backup: String(localized: "Backup") }
     }
     var path: String {
-        switch self { case .doctor: "/api/ops/doctor"; case .securityAudit: "/api/ops/security-audit"; case .backup: "/api/ops/backup" }
+        switch self { case .doctor: MessagingSharePath.opsDoctor; case .securityAudit: MessagingSharePath.opsSecurityAudit; case .backup: MessagingSharePath.opsBackup }
     }
     /// The action's name when the answer names none (`_ACTION_LOG_FILES`).
     var actionName: String {

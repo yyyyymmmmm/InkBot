@@ -7,6 +7,26 @@
 
 import Foundation
 
+/// Wire names for the share extension's own gateway session and socket. `InkBotShare` compiles ShareKit without
+/// HermesKit, so these mirror `MessagingShareMethod` / `MessagingSharePath` in
+/// `HermesKit/Gateway/MessagingShareAPI.swift`.
+private nonisolated enum ShareSenderWire {
+    static let clientCapabilities = "client.capabilities"
+    static let promptSubmit = "prompt.submit"
+    static let sessionResume = "session.resume"
+    static let imageAttachBytes = "image.attach_bytes"
+    static let imageAttach = "image.attach"
+    static let fileAttach = "file.attach"
+
+    static let api = "/api"
+    static let files = api + "/files"
+    static let filesUploadStream = api + "/files/upload-stream"
+    static let authMe = api + "/auth/me"
+    static let wsTicket = api + "/auth/ws-ticket"
+    static let ws = api + "/ws"
+    static let nativeRefresh = "/auth/native/refresh"
+}
+
 nonisolated struct ShareAttachment: Equatable, Sendable {
     enum Kind: Equatable, Sendable { case image, file }
     let kind: Kind
@@ -255,7 +275,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
             if !photos.isEmpty { submit["attachments"] = photos }
         }
         do {
-            submitted = try await socket.call("prompt.submit", submit, timeout: 60)
+            submitted = try await socket.call(ShareSenderWire.promptSubmit, submit, timeout: 60)
         } catch {
             // It went out and its answer never came: the bot may have it. Only the gateway's own refusal, or Cancel,
             // says otherwise, whatever kind of error the socket ended with.
@@ -291,7 +311,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
             let uploads = request.attachments.enumerated().filter { !socket.sessionAuthority || $0.element.kind != .image }
             var staged: [Int: (path: String, folder: String)] = [:]
             if !uploads.isEmpty {
-                let root = try await json("/api/files?" + ShareRules.query(["profile": profile]))
+                let root = try await json(ShareSenderWire.files + "?" + ShareRules.query(["profile": profile]))
                 guard let directory = root["path"] as? String, !directory.isEmpty else {
                     throw ShareFailure.refused(String(localized: "Your gateway has no folder for uploads."))
                 }
@@ -309,9 +329,9 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
             progress(.sending)
             // [speed] Not awaited: its answer is ignored (older gateways refuse it), and waiting cost a round trip, or
             // 10 s against a gateway that never answers. Written first, so the gateway still reads it before the resume.
-            socket.notify("client.capabilities", ["server_requests": true])
+            socket.notify(ShareSenderWire.clientCapabilities, ["server_requests": true])
             try live()
-            let resumed = try await socket.call("session.resume", ["session_id": request.bot.session, "source": "desktop",
+            let resumed = try await socket.call(ShareSenderWire.sessionResume, ["session_id": request.bot.session, "source": "desktop",
                                                                     "omit_messages": true, "profile": profile], timeout: 60)
             guard let runtime = resumed["session_id"] as? String, !runtime.isEmpty else {
                 throw ShareFailure.refused(String(localized: "Your gateway couldn’t open this bot’s chat."))
@@ -327,7 +347,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
                     guard let data = try? Data(contentsOf: item.file), !data.isEmpty else { throw ShareFailure.refused(unaccepted) }
                     guard ShareRules.fits(bytes: data.count, limit: request.limit) else { throw ShareFailure.tooLarge(item.name) }
                     try live()
-                    let result = try await socket.call("image.attach_bytes", ["session_id": runtime, "content_base64": data.base64EncodedString(),
+                    let result = try await socket.call(ShareSenderWire.imageAttachBytes, ["session_id": runtime, "content_base64": data.base64EncodedString(),
                                                                               "filename": item.name, "profile": profile], timeout: 60)
                     guard result["attached"] as? Bool == true, let stored = result["path"] as? String, !stored.isEmpty else {
                         throw ShareFailure.refused(Self.said(result["message"]) ?? unaccepted)
@@ -337,10 +357,10 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
                 }
                 guard let (path, folder) = staged[index] else { throw ShareFailure.refused(unaccepted) }
                 if item.kind == .image {
-                    let result = try await socket.call("image.attach", ["session_id": runtime, "path": path, "profile": profile], timeout: 60)
+                    let result = try await socket.call(ShareSenderWire.imageAttach, ["session_id": runtime, "path": path, "profile": profile], timeout: 60)
                     guard result["attached"] as? Bool == true else { throw ShareFailure.refused(Self.said(result["message"]) ?? unaccepted) }
                 } else {
-                    let result = try await socket.call("file.attach", ["session_id": runtime, "path": path, "name": item.name,
+                    let result = try await socket.call(ShareSenderWire.fileAttach, ["session_id": runtime, "path": path, "name": item.name,
                                                                        "profile": profile], timeout: 60)
                     guard result["attached"] as? Bool != false, let ref = result["ref_text"] as? String, !ref.isEmpty else {
                         throw ShareFailure.refused(Self.said(result["message"]) ?? unaccepted)
@@ -368,7 +388,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
     /// not there). `unreachable`: no answer, the session ended, or the share was cancelled.
     private func remove(_ folder: String, profile: String, timeout: TimeInterval = 30) async -> Removal {
         do {
-            _ = try await http("/api/files?" + ShareRules.query(["profile": profile]), method: "DELETE",
+            _ = try await http(ShareSenderWire.files + "?" + ShareRules.query(["profile": profile]), method: "DELETE",
                                body: try JSONSerialization.data(withJSONObject: ["path": folder, "recursive": true]), timeout: timeout)
             return .removed
         } catch let failure as ShareFailure {
@@ -515,7 +535,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
     /// meanwhile; still refused, the session has ended (the app asks for the password; the share never holds one).
     /// A Nous account refused is renewed once and asked again. Never more than this one retry.
     private func verifySession() async throws {
-        var request = URLRequest(url: try endpoint("/api/auth/me"))
+        var request = URLRequest(url: try endpoint(ShareSenderWire.authMe))
         request.timeoutInterval = 15
         let (first, response) = try await data(request)
         if (200..<300).contains(response.statusCode) { return }
@@ -568,7 +588,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
             ShareAuthTrail.record("waited for the app's renewal and used its pair")
             return
         }
-        var request = URLRequest(url: try endpoint("/auth/native/refresh"))
+        var request = URLRequest(url: try endpoint(ShareSenderWire.nativeRefresh))
         request.timeoutInterval = 30
         request.httpMethod = "POST"
         request.httpShouldHandleCookies = false
@@ -674,7 +694,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
             throw ShareFailure.unreadable(item.name)
         }
         defer { try? FileManager.default.removeItem(at: body) }
-        var request = URLRequest(url: try endpoint("/api/files/upload-stream?" + ShareRules.query(["profile": profile])))
+        var request = URLRequest(url: try endpoint(ShareSenderWire.filesUploadStream + "?" + ShareRules.query(["profile": profile])))
         request.httpMethod = "POST"
         request.timeoutInterval = 120
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
@@ -700,7 +720,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
     }
 
     private func ticket() async throws -> String {
-        let answer = try await json("/api/auth/ws-ticket", method: "POST", body: [:])
+        let answer = try await json(ShareSenderWire.wsTicket, method: "POST", body: [:])
         guard let ticket = answer["ticket"] as? String, !ticket.isEmpty else {
             throw ShareFailure.refused(String(localized: "Your gateway didn’t open a connection."))
         }
@@ -708,7 +728,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
     }
 
     private func websocketURL(ticket: String) throws -> URL {
-        guard var parts = URLComponents(url: try endpoint("/api/ws"), resolvingAgainstBaseURL: false) else { throw ShareFailure.signedOut }
+        guard var parts = URLComponents(url: try endpoint(ShareSenderWire.ws), resolvingAgainstBaseURL: false) else { throw ShareFailure.signedOut }
         parts.scheme = parts.scheme?.lowercased() == "https" ? "wss" : "ws"
         parts.queryItems = [URLQueryItem(name: "ticket", value: ticket)]
         guard let url = parts.url else { throw ShareFailure.signedOut }

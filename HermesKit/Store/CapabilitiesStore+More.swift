@@ -35,19 +35,19 @@ extension CapabilitiesStore {
     // MARK: Tools (§4)
 
     func toolsets(_ profile: String) async throws -> [Toolset] {
-        (try await rest("GET", "/api/tools/toolsets", profile).array ?? []).compactMap(Toolset.read)
+        (try await rest("GET", HermesPath.toolsets, profile).array ?? []).compactMap(Toolset.read)
     }
 
     func setToolset(_ name: String, enabled: Bool, profile: String) async throws {
         try refuse(String(localized: "Couldn’t Update \(name)"))
         try await serial(profile) { [self] in
-            _ = try await rest("PUT", "/api/tools/toolsets/\(Self.encode(name))", profile, body: ["enabled": .bool(enabled)])
+            _ = try await rest("PUT", HermesPath.toolset(name), profile, body: ["enabled": .bool(enabled)])
         }
     }
 
     /// Calls per tool name over the last year. Best effort: the caller ignores a failure.
     func toolUsage(_ profile: String) async throws -> [String: Int] {
-        let value = try await rest("GET", "/api/analytics/usage", profile, extra: [URLQueryItem(name: "days", value: "365")])
+        let value = try await rest("GET", HermesPath.analyticsUsage, profile, extra: [URLQueryItem(name: "days", value: "365")])
         var out: [String: Int] = [:]
         for row in value["tools"]?.array ?? [] {
             guard let tool = RosterText.trimmed(row["tool"]), let count = SkillUsage.read(row["count"]) else { continue }
@@ -58,7 +58,7 @@ extension CapabilitiesStore {
 
     /// nil: this gateway's Hermes has no tool setup routes (404).
     func toolsetConfig(_ name: String, profile: String) async throws -> ToolsetConfig? {
-        do { return ToolsetConfig.read(try await rest("GET", "/api/tools/toolsets/\(Self.encode(name))/config", profile)) }
+        do { return ToolsetConfig.read(try await rest("GET", HermesPath.toolsetConfig(name), profile)) }
         catch where Self.isNotFound(error) { return nil }
     }
 
@@ -68,13 +68,13 @@ extension CapabilitiesStore {
         return try await serial(profile) { [self] in
             var body: [String: JSONValue] = ["provider": .string(provider)]
             if let capability { body["capability"] = .string(capability) }
-            return try await rest("PUT", "/api/tools/toolsets/\(Self.encode(toolset))/provider", profile, body: .object(body))["needs_nous_auth"]?.bool ?? false
+            return try await rest("PUT", HermesPath.toolsetProvider(toolset), profile, body: .object(body))["needs_nous_auth"]?.bool ?? false
         }
     }
 
     func toolModels(_ toolset: String, provider: String, profile: String) async throws -> ToolModels? {
         do {
-            return ToolModels.read(try await rest("GET", "/api/tools/toolsets/\(Self.encode(toolset))/models", profile,
+            return ToolModels.read(try await rest("GET", HermesPath.toolsetModels(toolset), profile,
                                                   extra: [URLQueryItem(name: "provider", value: provider)]))
         } catch where Self.isNotFound(error) { return nil }
     }
@@ -82,12 +82,12 @@ extension CapabilitiesStore {
     func setToolModel(_ toolset: String, model: String, provider: String, profile: String) async throws {
         try refuse(String(localized: "Couldn’t Select \(model)"))
         try await serial(profile) { [self] in
-            _ = try await rest("PUT", "/api/tools/toolsets/\(Self.encode(toolset))/model", profile, body: ["model": .string(model), "provider": .string(provider)])
+            _ = try await rest("PUT", HermesPath.toolsetModel(toolset), profile, body: ["model": .string(model), "provider": .string(provider)])
         }
     }
 
     func terminalBackends(_ profile: String) async throws -> [TerminalBackend] {
-        let value = try await rest("GET", "/api/tools/terminal/backends", profile)
+        let value = try await rest("GET", HermesPath.terminalBackends, profile)
         let active = RosterText.trimmed(value["active"])
         return (value["backends"]?.array ?? []).compactMap { row in
             guard let name = RosterText.trimmed(row["name"]) else { return nil }
@@ -100,7 +100,7 @@ extension CapabilitiesStore {
     func setTerminalBackend(_ name: String, profile: String) async throws {
         try refuse(String(localized: "Couldn’t Select \(name)"))
         try await serial(profile) { [self] in
-            _ = try await rest("PUT", "/api/tools/terminal/backend", profile, body: ["backend": .string(name)])
+            _ = try await rest("PUT", HermesPath.terminalBackend, profile, body: ["backend": .string(name)])
         }
     }
 
@@ -112,13 +112,12 @@ extension CapabilitiesStore {
             let task = Task { @MainActor in
                 do {
                     if readOnly { throw BotWriteError(title: "", reason: BotWriteError.readOnlyReason) }
-                    let started = try JSONValue.parse(try await client.rest("POST", "/api/tools/toolsets/\(Self.encode(toolset))/post-setup", query: scope,
+                    let started = try JSONValue.parse(try await client.toolsetPostSetup(toolset, query: scope,
                                                                             body: try? JSONValue.object(["key": .string(key)]).encoded()))
                     let name = RosterText.trimmed(started["name"]) ?? "tools-post-setup"
                     let deadline = ContinuousClock.now + ceiling
                     while !Task.isCancelled {
-                        let raw = try await client.rest("GET", "/api/actions/\(Self.encode(name))/status",
-                                                        query: [URLQueryItem(name: "lines", value: "300")] + scope, body: nil)
+                        let raw = try await client.actionStatus(name, query: [URLQueryItem(name: "lines", value: "300")] + scope)
                         let status = Self.status(try JSONValue.parse(raw), name: name)
                         continuation.yield(status)
                         if !status.running { break }
@@ -137,7 +136,7 @@ extension CapabilitiesStore {
     func setEnv(_ key: String, value: String, profile: String) async throws {
         try refuse(String(localized: "Couldn’t Save \(key)"))
         try await serial(profile) { [self] in
-            _ = try await rest("PUT", "/api/env", profile, body: ["key": .string(key), "value": .string(value)])
+            _ = try await rest("PUT", HermesPath.env, profile, body: ["key": .string(key), "value": .string(value)])
         }
     }
 
@@ -145,21 +144,21 @@ extension CapabilitiesStore {
     func deleteEnv(_ key: String, profile: String) async throws {
         try refuse(String(localized: "Couldn’t Remove \(key)"))
         try await serial(profile) { [self] in
-            do { _ = try await rest("DELETE", "/api/env", profile, body: ["key": .string(key)]) }
+            do { _ = try await rest("DELETE", HermesPath.env, profile, body: ["key": .string(key)]) }
             catch where Self.isNotFound(error) {}
         }
     }
 
     /// The stored value, or nil when this bot has none. Hermes allows 5 of these per 30 s (429).
     func revealEnv(_ key: String, profile: String) async throws -> String? {
-        do { return RosterText.trimmed(try await rest("POST", "/api/env/reveal", profile, body: ["key": .string(key)])["value"]) }
+        do { return RosterText.trimmed(try await rest("POST", HermesPath.envReveal, profile, body: ["key": .string(key)])["value"]) }
         catch where Self.isNotFound(error) { return nil }
     }
 
     // MARK: Connectors (§5)
 
     func reloadMcp() async {
-        _ = try? await client.call("reload.mcp", ["confirm": true], timeout: .seconds(30))
+        _ = try? await client.reloadMcp()
     }
 
     /// `mcp.servers.add`. `bearer` goes in `bearer_token`, never inside `config`.
@@ -168,7 +167,7 @@ extension CapabilitiesStore {
         try await serial(profile) { [client] in
             var params: [String: JSONValue] = ["profile": .string(profile), "name": .string(name), "config": config]
             if let bearer, !bearer.isEmpty { params["bearer_token"] = .string(bearer) }
-            _ = try await client.call("mcp.servers.add", .object(params), timeout: .seconds(30))
+            try await client.mcpServersAdd(.object(params))
         }
     }
 
@@ -176,7 +175,7 @@ extension CapabilitiesStore {
     func mcpRemove(_ name: String, profile: String) async throws {
         try refuse(String(localized: "Couldn’t Remove \(name)"))
         try await serial(profile) { [client] in
-            do { _ = try await client.call("mcp.servers.remove", ["profile": .string(profile), "name": .string(name)], timeout: .seconds(30)) }
+            do { try await client.mcpServersRemove(profile: profile, name: name) }
             catch let error as RPCError where error.code == 4064 {}
         }
     }
@@ -187,16 +186,16 @@ extension CapabilitiesStore {
         var params: [String: JSONValue] = ["profile": .string(profile), "name": .string(name)]
         if refresh { params["refresh"] = .bool(true) }
         do {
-            return McpProbe.read(try await client.call("mcp.servers.test", .object(params), timeout: .seconds(60)))
+            return McpProbe.read(try await client.mcpServersProbe(.object(params)))
         } catch let error as RPCError where refresh && error.code == 4000 {
-            return McpProbe.read(try await client.call("mcp.servers.test", ["profile": .string(profile), "name": .string(name)], timeout: .seconds(60)))
+            return McpProbe.read(try await client.mcpServersProbe(["profile": .string(profile), "name": .string(name)]))
         }
     }
 
     /// The server's own entry from `GET /api/config` (`mcp_servers[name]`); the rest of the body is dropped at once.
     /// nil: not in the gateway's configuration. Throws when the answer is not a configuration.
     func mcpEntry(_ name: String, profile: String) async throws -> JSONValue? {
-        let data = try await client.rest("GET", "/api/config", query: query(profile), body: nil)
+        let data = try await client.config(query: query(profile))
         guard data.count <= 4 * 1024 * 1024, let value = try? JSONValue.parse(data), value.object != nil else {
             throw BotWriteError(title: "", reason: String(localized: "Your gateway’s answer wasn’t a configuration."))
         }
@@ -215,7 +214,7 @@ extension CapabilitiesStore {
             var body: [String: JSONValue] = ["profile": .string(profile)]
             if let include { body["include"] = .array(include.map(JSONValue.string)) }
             if let exclude { body["exclude"] = .array(exclude.map(JSONValue.string)) }
-            let result = try await rest("PUT", "/api/mcp/servers/\(Self.encode(name))/tools", profile, body: .object(body))
+            let result = try await rest("PUT", HermesPath.mcpServerTools(name), profile, body: .object(body))
             await reloadMcp()
             return result
         }
@@ -239,7 +238,7 @@ extension CapabilitiesStore {
             if let include = filter.include { body["include"] = .array(include.map(JSONValue.string)) }
             if let exclude = filter.exclude { body["exclude"] = .array(exclude.map(JSONValue.string)) }
             do {
-                _ = try await rest("PUT", "/api/mcp/servers/\(Self.encode(name))/tools", profile, body: .object(body))
+                _ = try await rest("PUT", HermesPath.mcpServerTools(name), profile, body: .object(body))
                 await reloadMcp()
                 return .saved
             } catch let error as HTTPError where error.status == 404 || error.status == 405 {
@@ -279,7 +278,7 @@ extension CapabilitiesStore {
             var body: [String: JSONValue] = ["profile": .string(profile)]
             if !blocked.isEmpty { body["exclude"] = .array(blocked.map(JSONValue.string)) }
             do {
-                _ = try await rest("PUT", "/api/mcp/servers/\(Self.encode(name))/tools", profile, body: .object(body))
+                _ = try await rest("PUT", HermesPath.mcpServerTools(name), profile, body: .object(body))
                 await reloadMcp()
                 return .saved
             } catch let error as HTTPError where error.status == 404 || error.status == 405 {
@@ -298,17 +297,17 @@ extension CapabilitiesStore {
         // the next Connectors read (`recoverConnectors`).
         toolRuleVault?.put(ToolRuleMarker(profile: profile, name: name, entry: old, at: Date()))
         do {
-            _ = try await client.call("mcp.servers.remove", ["profile": .string(profile), "name": .string(name)], timeout: .seconds(30))
+            try await client.mcpServersRemove(profile: profile, name: name)
         } catch let error as RPCError {
             toolRuleVault?.remove(profile: profile, name: name)   // the gateway answered no: nothing was removed
             throw error
         }
         do {
-            _ = try await client.call("mcp.servers.add", ["profile": .string(profile), "name": .string(name), "config": new], timeout: .seconds(30))
+            try await client.mcpServersAdd(["profile": .string(profile), "name": .string(name), "config": new])
         } catch {
             let reason = Self.detail(error)
             do {
-                _ = try await client.call("mcp.servers.add", ["profile": .string(profile), "name": .string(name), "config": old], timeout: .seconds(30))
+                try await client.mcpServersAdd(["profile": .string(profile), "name": .string(name), "config": old])
             } catch { return .lost(reason) }   // the marker stays: the next read tries again
             toolRuleVault?.remove(profile: profile, name: name)
             await reloadMcp()
@@ -323,12 +322,11 @@ extension CapabilitiesStore {
     func logs(file: String, lines: Int, search: String?, profile: String) async throws -> [String] {
         var extra = [URLQueryItem(name: "file", value: file), URLQueryItem(name: "lines", value: String(lines))]
         if let search, !search.isEmpty { extra.append(URLQueryItem(name: "search", value: search)) }
-        return (try await rest("GET", "/api/logs", profile, extra: extra)["lines"]?.array ?? []).map { RosterText.text($0) }
+        return (try await rest("GET", HermesPath.logs, profile, extra: extra)["lines"]?.array ?? []).map { RosterText.text($0) }
     }
 
     func oauthStart(_ name: String, redirect: String, profile: String) async throws -> McpOAuthStart {
-        let value = try await client.call("mcp.servers.oauth.start", ["profile": .string(profile), "name": .string(name),
-                                                                       "client_redirect_uri": .string(redirect)], timeout: .seconds(30))
+        let value = try await client.mcpOAuthStart(profile: profile, name: name, redirect: redirect)
         return McpOAuthStart(sessionId: RosterText.text(value["session_id"]), authURL: RosterText.text(value["auth_url"]))
     }
 
@@ -338,35 +336,33 @@ extension CapabilitiesStore {
         if let error = callback.error, !error.isEmpty { params["error"] = .string(error) } else if let code = callback.code { params["code"] = .string(code) }
         if let state = callback.state { params["state"] = .string(state) }
         if let iss = callback.iss, !iss.isEmpty { params["iss"] = .string(iss) }
-        _ = try await client.call("mcp.servers.oauth.callback", .object(params), timeout: .seconds(30))
+        try await client.mcpOAuthCallback(.object(params))
     }
 
     func oauthPoll(_ name: String, session: String, profile: String) async throws -> McpOAuthPoll {
-        let value = try await client.call("mcp.servers.oauth.poll", ["profile": .string(profile), "name": .string(name),
-                                                                      "session_id": .string(session)], timeout: .seconds(10))
+        let value = try await client.mcpOAuthPoll(profile: profile, name: name, session: session)
         return McpOAuthPoll(status: RosterText.trimmed(value["status"]) ?? "pending", errorMessage: RosterText.text(value["error_message"]),
                             tools: value["tools"]?.array?.count ?? 0)
     }
 
     func oauthCancel(_ name: String, session: String, profile: String) async {
-        _ = try? await client.call("mcp.servers.oauth.cancel", ["profile": .string(profile), "name": .string(name),
-                                                                "session_id": .string(session)], timeout: .seconds(10))
+        _ = try? await client.mcpOAuthCancel(profile: profile, name: name, session: session)
     }
 
     /// [v1.0.0] Starts a REST dashboard MCP OAuth flow (`POST /api/mcp/servers/{name:path}/auth?profile=...`),
     /// preserving `/` separators for plugin MCP server names.
     func mcpDashboardAuthStart(_ name: String, profile: String) async throws -> McpDashboardOAuthFlow {
-        McpDashboardOAuthFlow.read(try await rest("POST", "/api/mcp/servers/\(Self.encodePath(name))/auth", profile))
+        McpDashboardOAuthFlow.read(try await rest("POST", HermesPath.mcpServerAuth(name), profile))
     }
 
     /// [v1.0.0] Polls a profile-scoped REST MCP OAuth flow (`GET /api/mcp/oauth/flows/{flow_id}?profile=...`).
     func mcpDashboardAuthStatus(_ flowId: String, profile: String) async throws -> McpDashboardOAuthFlow {
-        McpDashboardOAuthFlow.read(try await rest("GET", "/api/mcp/oauth/flows/\(Self.encode(flowId))", profile))
+        McpDashboardOAuthFlow.read(try await rest("GET", HermesPath.mcpOAuthFlow(flowId), profile))
     }
 
     /// [v1.0.0] Cancels a profile-scoped REST MCP OAuth flow (`DELETE /api/mcp/oauth/flows/{flow_id}?profile=...`).
     func mcpDashboardAuthCancel(_ flowId: String, profile: String) async {
-        _ = try? await rest("DELETE", "/api/mcp/oauth/flows/\(Self.encode(flowId))", profile)
+        _ = try? await rest("DELETE", HermesPath.mcpOAuthFlow(flowId), profile)
     }
 
     // MARK: Plugins (§9)
@@ -417,7 +413,7 @@ extension CapabilitiesStore {
                     if self.pluginListFlights[profile]?.id == id { self.pluginListFlights[profile] = nil }
                 }
                 do {
-                    let value = try await self.client.call("plugins.manage", ["action": "list", "profile": .string(profile)], timeout: .seconds(30))
+                    let value = try await self.client.managePlugins(["action": "list", "profile": .string(profile)], timeout: .seconds(30))
                     // A missing list is not evidence that the bot has no plugins. Do not offer installation on a bad reply.
                     guard let rows = value["plugins"]?.array else { throw URLError(.cannotParseResponse) }
                     let list = rows.compactMap(PluginInfo.read)
@@ -469,7 +465,7 @@ extension CapabilitiesStore {
             pluginLists.forget(account: client.account, profile: profile)
         }
         return try await serial(profile) { [client] in
-            PluginResult.read(try await client.call("plugins.manage", action.params(profile: profile), timeout: action.timeout))
+            PluginResult.read(try await client.managePlugins(action.params(profile: profile), timeout: action.timeout))
         }
     }
 
@@ -477,7 +473,7 @@ extension CapabilitiesStore {
     /// Read-only check; returns `[]` cleanly when the gateway lacks `check` (RPC -32601 / 4000).
     func checkPlugins(_ profile: String) async throws -> [PluginCheckRow] {
         do {
-            let value = try await client.call("plugins.manage", PluginAction.check.params(profile: profile), timeout: .seconds(60))
+            let value = try await client.managePlugins(PluginAction.check.params(profile: profile), timeout: .seconds(60))
             return (value["check_results"]?.array ?? []).compactMap(PluginCheckRow.read)
         } catch let error as RPCError where error.code == -32601 || error.code == 4000 {
             return []
@@ -490,7 +486,7 @@ extension CapabilitiesStore {
     func inspectPlugin(identifier: String, ref: String? = nil, profile: String) async throws -> PluginResult? {
         do {
             let action = PluginAction.inspect(identifier: identifier, ref: ref)
-            return PluginResult.read(try await client.call("plugins.manage", action.params(profile: profile), timeout: action.timeout))
+            return PluginResult.read(try await client.managePlugins(action.params(profile: profile), timeout: action.timeout))
         } catch let error as RPCError where error.code == -32601 || error.code == 4000 {
             return nil
         }
@@ -500,7 +496,7 @@ extension CapabilitiesStore {
     func inspectCatalogPlugin(name: String, profile: String) async throws -> PluginResult? {
         do {
             let action = PluginAction.inspectCatalog(name: name)
-            return PluginResult.read(try await client.call("plugins.manage", action.params(profile: profile), timeout: action.timeout))
+            return PluginResult.read(try await client.managePlugins(action.params(profile: profile), timeout: action.timeout))
         } catch let error as RPCError where error.code == -32601 || error.code == 4000 {
             return nil
         }

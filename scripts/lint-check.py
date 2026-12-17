@@ -300,6 +300,11 @@ def main() -> int:
     if err:
         errors.append(err)
 
+    # [gateway-api] Hermes gateway method/path strings stay in HermesKit/Gateway/ (ratchet baseline).
+    err = run_sibling_script(root, "scripts/gateway-lint.py", [], "gateway-lint")
+    if err:
+        errors.append(err)
+
     if args.include_release:
         err = run_sibling_script(root, "scripts/check-default-icon.py", [], "check-default-icon")
         if err:
@@ -314,7 +319,7 @@ def main() -> int:
             print(item, file=sys.stderr)
         return 1
 
-    print("lint-check PASSED: all 12 static lint rules, desktoplook-migrate, tuple-try-await and scale-check clean.", flush=True)
+    print("lint-check PASSED: all 12 static lint rules, desktoplook-migrate, tuple-try-await, scale-check and gateway-lint clean.", flush=True)
     return 0
 
 

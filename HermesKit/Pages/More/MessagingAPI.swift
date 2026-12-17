@@ -508,7 +508,7 @@ nonisolated struct MessagingAPI: Sendable {
     let client: any GatewayClient
 
     func platformsPage(profile: String?) async throws -> MessagingPlatformsPage {
-        let answer = try await PagesREST.json(client, "GET", "/api/messaging/platforms", query: MoreWire.profileQuery(profile), timeout: 30)
+        let answer = try await client.messagingPlatformsPage(profile: profile, timeout: 30)
         guard answer["platforms"]?.array != nil else { throw PagesREST.unreadable(answer) }
         let list = MessagingPlatform.list(answer)
         let available = MessagingCatalogPlatform.list(answer)
@@ -523,24 +523,15 @@ nonisolated struct MessagingAPI: Sendable {
 
     /// Lightweight digest polled or checked for platform list changes (`GET /api/messaging/platforms/signature`, 0.23.5+).
     func signature(profile: String?) async throws -> String? {
-        let answer = try await PagesREST.json(client, "GET", "/api/messaging/platforms/signature", query: MoreWire.profileQuery(profile), timeout: 15)
+        let answer = try await client.messagingPlatformsSignature(profile: profile, timeout: 15)
         return answer["signature"]?.pgString
     }
 
     /// Installs and enables one catalog platform into the profile (`POST /api/messaging/catalog/{name}/install`, 300 s deadline).
     func installCatalog(_ name: String, profile: String?) async throws -> MessagingCatalogInstallResult {
         let start = ContinuousClock.now
-        let path = "/api/messaging/catalog/\(PagesREST.segment(name))/install"
-        let query = MoreWire.profileQuery(profile)
-        let body = Data("{}".utf8)
         do {
-            let data: Data
-            if let transfers = client as? any GatewayTransfers {
-                data = try await transfers.transfer("POST", path, query: query, body: body, contentType: "application/json", timeout: 300)
-            } else {
-                data = try await PagesREST.send(client, "POST", path, query: query, json: .object([:]), timeout: 300)
-            }
-            let answer = data.isEmpty ? JSONValue.null : try JSONValue.parse(data)
+            let answer = try await client.messagingInstallCatalog(name, profile: profile, timeout: 300)
             let result = MessagingCatalogInstallResult(json: answer)
             AppLog.trace("config", "messaging catalog install \(name) in \(AppLog.ms(since: start)) ms: ok=\(result.ok)")
             return result
@@ -554,8 +545,7 @@ nonisolated struct MessagingAPI: Sendable {
     func updateWithLive(_ platform: String, body: JSONValue, profile: String?) async throws -> MessagingUpdateResult {
         let start = ContinuousClock.now
         do {
-            let answer = try await PagesREST.json(client, "PUT", "/api/messaging/platforms/\(PagesREST.segment(platform))",
-                                                  query: MoreWire.profileQuery(profile), json: body, timeout: 30)
+            let answer = try await client.messagingUpdatePlatform(platform, body: body, profile: profile, timeout: 30)
             let result = MessagingUpdateResult(json: answer)
             AppLog.trace("config", "messaging \(platform) update ok in \(AppLog.ms(since: start)) ms, live=\(result.appliedLive) state=\(result.live?.state ?? "-")")
             return result
@@ -574,8 +564,7 @@ nonisolated struct MessagingAPI: Sendable {
     func test(_ platform: String, profile: String?) async throws -> MessagingTestResult {
         let start = ContinuousClock.now
         do {
-            let answer = try await PagesREST.json(client, "POST", "/api/messaging/platforms/\(PagesREST.segment(platform))/test",
-                                                  query: MoreWire.profileQuery(profile), timeout: 45)
+            let answer = try await client.messagingTestPlatform(platform, profile: profile, timeout: 45)
             let result = MessagingTestResult(json: answer)
             AppLog.trace("config", "messaging \(platform) test in \(AppLog.ms(since: start)) ms: \(result.ok)")
             return result
@@ -586,13 +575,13 @@ nonisolated struct MessagingAPI: Sendable {
     }
 
     func pairing(profile: String?) async throws -> MessagingPairing {
-        MessagingPairing(json: try await PagesREST.json(client, "GET", "/api/pairing", query: MoreWire.profileQuery(profile), timeout: 30))
+        MessagingPairing(json: try await client.messagingPairing(profile: profile, timeout: 30))
     }
 
     func approve(platform: String, requestId: String, profile: String?) async throws {
         do {
-            _ = try await PagesREST.json(client, "POST", "/api/pairing/approve",
-                                         json: MessagingBodies.approve(platform: platform, requestId: requestId, profile: profile), timeout: 30)
+            _ = try await client.messagingApprovePairing(
+                MessagingBodies.approve(platform: platform, requestId: requestId, profile: profile), timeout: 30)
             AppLog.trace("config", "pairing \(platform) approve \(AppLog.tag(requestId)) ok")
         } catch {
             AppLog.note("config", "pairing \(platform) approve \(AppLog.tag(requestId)) failed: \(PagesREST.reason(error))")
@@ -602,8 +591,8 @@ nonisolated struct MessagingAPI: Sendable {
 
     func revoke(platform: String, userId: String, profile: String?) async throws {
         do {
-            _ = try await PagesREST.json(client, "POST", "/api/pairing/revoke",
-                                         json: MessagingBodies.revoke(platform: platform, userId: userId, profile: profile), timeout: 30)
+            _ = try await client.messagingRevokePairing(
+                MessagingBodies.revoke(platform: platform, userId: userId, profile: profile), timeout: 30)
             AppLog.trace("config", "pairing \(platform) revoke \(AppLog.tag(userId)) ok")
         } catch {
             AppLog.note("config", "pairing \(platform) revoke \(AppLog.tag(userId)) failed: \(PagesREST.reason(error))")
@@ -621,14 +610,7 @@ nonisolated struct MessagingAPI: Sendable {
             body["web_version"] = .string(v)
         }
         do {
-            return try await PagesREST.json(
-                client,
-                "POST",
-                "/api/messaging/whatsapp/onboarding/start",
-                query: MoreWire.profileQuery(profile),
-                json: .object(body),
-                timeout: 45
-            )
+            return try await client.messagingWhatsAppOnboardingStart(body: .object(body), profile: profile, timeout: 45)
         } catch {
             let reason = PagesREST.reason(error)
             AppLog.note("config", "whatsapp onboarding start failed: \(reason)")
@@ -638,8 +620,8 @@ nonisolated struct MessagingAPI: Sendable {
 
     func telegramStart(botName: String?, profile: String?) async throws -> TelegramSetupStart {
         do {
-            let answer = try await PagesREST.json(client, "POST", "/api/messaging/telegram/onboarding/start",
-                                                  query: MoreWire.profileQuery(profile), json: MessagingBodies.telegramStart(botName: botName), timeout: 45)
+            let answer = try await client.messagingTelegramOnboardingStart(
+                body: MessagingBodies.telegramStart(botName: botName), profile: profile, timeout: 45)
             guard let start = TelegramSetupStart(json: answer) else { throw PagesMessageError(String(localized: "Telegram’s setup service gave an answer that couldn’t be read.")) }
             AppLog.trace("config", "telegram setup start \(AppLog.tag(start.pairingId)) ok")
             return start
@@ -650,15 +632,13 @@ nonisolated struct MessagingAPI: Sendable {
     }
 
     func telegramStatus(_ pairingId: String, profile: String?) async throws -> TelegramSetupStatus {
-        TelegramSetupStatus(json: try await PagesREST.json(client, "GET", "/api/messaging/telegram/onboarding/\(PagesREST.segment(pairingId))",
-                                                           query: MoreWire.profileQuery(profile), timeout: 20))
+        TelegramSetupStatus(json: try await client.messagingTelegramOnboardingStatus(pairingId, profile: profile, timeout: 20))
     }
 
     func telegramApply(_ pairingId: String, allowed: [String], profile: String?) async throws -> TelegramSetupApplied {
         do {
-            let applied = TelegramSetupApplied(json: try await PagesREST.json(
-                client, "POST", "/api/messaging/telegram/onboarding/\(PagesREST.segment(pairingId))/apply",
-                query: MoreWire.profileQuery(profile), json: MessagingBodies.telegramApply(allowed: allowed, profile: profile), timeout: 60))
+            let applied = TelegramSetupApplied(json: try await client.messagingTelegramOnboardingApply(
+                pairingId, body: MessagingBodies.telegramApply(allowed: allowed, profile: profile), profile: profile, timeout: 60))
             AppLog.trace("config", "telegram setup apply \(AppLog.tag(pairingId)) ok, \(allowed.count) allowed")
             return applied
         } catch {
@@ -668,8 +648,7 @@ nonisolated struct MessagingAPI: Sendable {
     }
 
     func telegramCancel(_ pairingId: String, profile: String?) async throws {
-        _ = try await PagesREST.send(client, "DELETE", "/api/messaging/telegram/onboarding/\(PagesREST.segment(pairingId))",
-                                     query: MoreWire.profileQuery(profile), timeout: 15)
+        try await client.messagingTelegramOnboardingCancel(pairingId, profile: profile, timeout: 15)
         AppLog.trace("config", "telegram setup \(AppLog.tag(pairingId)) cancelled")
     }
 }

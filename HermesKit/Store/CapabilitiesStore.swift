@@ -71,7 +71,7 @@ import Foundation
     // MARK: Skills
 
     func skills(_ profile: String) async throws -> [SkillInfo] {
-        let data = try await client.rest("GET", "/api/skills", query: query(profile), body: nil)
+        let data = try await client.skillsList(query: query(profile))
         return try await Self.decodeSkills(data)
     }
 
@@ -90,7 +90,7 @@ import Foundation
     }
 
     func officialSkills(_ profile: String) async throws -> [OfficialSkill] {
-        let data = try await client.rest("GET", "/api/skills/hub/official", query: query(profile), body: nil)
+        let data = try await client.skillsOfficial(query: query(profile))
         return try await Self.decodeOfficial(data)
     }
 
@@ -107,7 +107,7 @@ import Foundation
     /// gateway gives up on a slow source after 30 s, so the read waits a little longer than that).
     func searchHub(_ query: String, profile: String) async throws -> HubSearchResult {
         let items = self.query(profile, [URLQueryItem(name: "q", value: query), URLQueryItem(name: "limit", value: "20")])
-        let data = try await client.rest("GET", "/api/skills/hub/search", query: items, body: nil, timeout: 45)
+        let data = try await client.skillsHubSearch(query: items)
         return try Self.decodeHub(data)
     }
 
@@ -126,15 +126,14 @@ import Foundation
     }
 
     func skillContent(_ name: String, profile: String) async throws -> String {
-        let value = try json(try await client.rest("GET", "/api/skills/content",
-                                                   query: query(profile, [URLQueryItem(name: "name", value: name)]), body: nil))
+        let value = try json(try await client.skillsContent(query: query(profile, [URLQueryItem(name: "name", value: name)])))
         return RosterText.text(value["content"])
     }
 
     func setSkill(_ name: String, enabled: Bool, profile: String) async throws {
         if readOnlyGateway { throw BotWriteError(title: String(localized: "Couldn’t Change \(name)"), reason: BotWriteError.readOnlyReason) }
         try await serial(profile) { [client] in
-            _ = try await client.rest("PUT", "/api/skills/toggle", query: [URLQueryItem(name: "profile", value: profile)],
+            _ = try await client.setSkillToggle(query: [URLQueryItem(name: "profile", value: profile)],
                                       body: try? JSONValue.object(["name": .string(name), "enabled": .bool(enabled)]).encoded())
         }
     }
@@ -143,15 +142,15 @@ import Foundation
     func setSkillLocked(_ name: String, locked: Bool, profile: String) async throws {
         if readOnlyGateway { throw BotWriteError(title: String(localized: "Couldn’t Change \(name)"), reason: BotWriteError.readOnlyReason) }
         try await serial(profile) { [client] in
-            _ = try await client.rest("PUT", "/api/skills/lock", query: [URLQueryItem(name: "profile", value: profile)],
-                                      body: try? JSONValue.object(["name": .string(name), "locked": .bool(locked)]).encoded())
+            _ = try await client.setSkillLock(query: [URLQueryItem(name: "profile", value: profile)],
+                                    body: try? JSONValue.object(["name": .string(name), "locked": .bool(locked)]).encoded())
         }
     }
 
     /// Hub skills with a newer upstream version (`GET /api/skills/hub/updates`, 120 s timeout).
     func skillUpdates(_ profile: String) async throws -> [SkillHubUpdate] {
         let items = query(profile)
-        let data = try await client.rest("GET", "/api/skills/hub/updates", query: items, body: nil, timeout: 120)
+        let data = try await client.skillsHubUpdates(query: items)
         return try Self.decodeSkillUpdates(data)
     }
 
@@ -169,31 +168,29 @@ import Foundation
 
     /// `POST /api/skills/hub/update` then polls `/api/actions/{name}/status` until finished.
     func updateSkills(_ profile: String) -> AsyncThrowingStream<ActionStatus, Error> {
-        action(profile, path: "/api/skills/hub/update", body: .object([:]))
+        action(profile, action: .update, body: .object([:]))
     }
 
     /// `POST /api/skills/hub/install {identifier}` then the action's status every 1.2 s until it ends.
     func install(_ identifier: String, profile: String) -> AsyncThrowingStream<ActionStatus, Error> {
-        action(profile, path: "/api/skills/hub/install", body: ["identifier": .string(identifier)])
+        action(profile, action: .install, body: ["identifier": .string(identifier)])
     }
 
     func uninstall(_ name: String, profile: String) -> AsyncThrowingStream<ActionStatus, Error> {
-        action(profile, path: "/api/skills/hub/uninstall", body: ["name": .string(name)])
+        action(profile, action: .uninstall, body: ["name": .string(name)])
     }
 
-    private func action(_ profile: String, path: String, body: JSONValue) -> AsyncThrowingStream<ActionStatus, Error> {
+    private func action(_ profile: String, action: HermesSkillAction, body: JSONValue) -> AsyncThrowingStream<ActionStatus, Error> {
         let client = self.client, interval = pollInterval, readOnly = readOnlyGateway
         return AsyncThrowingStream { continuation in
             let task = Task { @MainActor in
                 do {
                     if readOnly { throw BotWriteError(title: "", reason: BotWriteError.readOnlyReason) }
-                    let started = try JSONValue.parse(try await client.rest("POST", path, query: [URLQueryItem(name: "profile", value: profile)],
-                                                                            body: try? body.encoded()))
+                    let started = try JSONValue.parse(try await client.runSkillAction(action, query: [URLQueryItem(name: "profile", value: profile)],
+                                                                              body: try? body.encoded()))
                     guard let name = RosterText.trimmed(started["name"]) else { throw HTTPError(status: 500, body: "no action name") }
                     while !Task.isCancelled {
-                        let raw = try await client.rest("GET", "/api/actions/\(name)/status",
-                                                        query: [URLQueryItem(name: "lines", value: "200"), URLQueryItem(name: "profile", value: profile)],
-                                                        body: nil)
+                        let raw = try await client.actionStatus(name, query: [URLQueryItem(name: "lines", value: "200"), URLQueryItem(name: "profile", value: profile)])
                         let status = Self.status(try JSONValue.parse(raw), name: name)
                         continuation.yield(status)
                         if !status.running { break }
@@ -238,7 +235,7 @@ import Foundation
         let read = UUID()
         connectorReads[profile] = read
         await recoverConnectors(profile)   // a tool-list save cut off half way: put the connector back first
-        let value = try await client.call("mcp.servers.list", ["profile": .string(profile)], timeout: .seconds(30))
+        let value = try await client.mcpServersList(profile: profile)
         let servers: [McpServer] = (value["servers"]?.array ?? []).compactMap { row in
             guard let name = RosterText.trimmed(row["name"]) else { return nil }
             return McpServer(name: name, transport: RosterText.text(row["transport"]), enabled: row["enabled"]?.bool ?? true,
@@ -255,7 +252,7 @@ import Foundation
     }
 
     func mcpStatus(_ profile: String) async throws -> [String: (status: String, tools: Int)] {
-        let value = try await client.call("mcp.servers.status", ["profile": .string(profile)], timeout: .seconds(30))
+        let value = try await client.mcpServersStatus(profile: profile)
         var out: [String: (status: String, tools: Int)] = [:]
         for row in value["servers"]?.array ?? [] {
             guard let name = RosterText.trimmed(row["name"]) else { continue }
@@ -268,10 +265,9 @@ import Foundation
     func setMcp(_ name: String, enabled: Bool, profile: String) async throws {
         if readOnlyGateway { throw BotWriteError(title: String(localized: "Couldn’t Change \(name)"), reason: BotWriteError.readOnlyReason) }
         try await serial(profile) { [client] in
-            let encoded = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? name
-            _ = try await client.rest("PUT", "/api/mcp/servers/\(encoded)/enabled", query: [URLQueryItem(name: "profile", value: profile)],
-                                      body: try? JSONValue.object(["enabled": .bool(enabled)]).encoded())
-            _ = try? await client.call("reload.mcp", ["confirm": true], timeout: .seconds(30))
+            try await client.setMcpServerEnabled(name, query: [URLQueryItem(name: "profile", value: profile)],
+                                                 body: try? JSONValue.object(["enabled": .bool(enabled)]).encoded())
+            _ = try? await client.reloadMcp()
         }
     }
 

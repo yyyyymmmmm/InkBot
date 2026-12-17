@@ -76,7 +76,7 @@ nonisolated enum HostedRoomLog {
     /// when it lists methods, and it can seat every bot when it says whom it seats (`seatable_profiles`).
     static func canHost(_ capabilities: JSONValue, profiles: [String]) -> Bool {
         guard capabilities["driver"]?.bool == true else { return false }
-        if let methods = capabilities["methods"]?.array, !methods.contains(.string("groups.create")) { return false }
+        if let methods = capabilities["methods"]?.array, !methods.contains(.string(GroupsMethod.create)) { return false }
         if let seatable = capabilities["seatable_profiles"]?.array {
             let names = Set(seatable.compactMap(\.string))
             guard profiles.allSatisfy(names.contains) else { return false }
@@ -328,7 +328,7 @@ nonisolated enum HostedRoomLog {
         for owner in owners {
             guard !closed, !Task.isCancelled else { return }
             do {
-                let result = try await client.call("groups.list", ["profile": .string(owner), "limit": 100], timeout: .seconds(15))
+                let result = try await client.listHostedRooms(profile: owner)
                 listed[owner] = (result["rooms"]?.array ?? []).compactMap { HostedRoomLog.room($0, owner: owner) }
             } catch let error as RPCError where error.code == -32601 || error.code == -32602 {
                 unsupported.insert(owner)          // an older Hermes: no gateway rooms there
@@ -374,7 +374,7 @@ nonisolated enum HostedRoomLog {
               let roster = HostedRoomLog.roster(members) else { return nil }
         let capabilities: JSONValue
         do {
-            capabilities = try await client.call("groups.capabilities", ["profile": .string(owner)], timeout: .seconds(15))
+            capabilities = try await client.hostedRoomCapabilities(profile: owner)
         } catch let error as RPCError where !Self.unanswered(error) {
             AppLog.trace("groups", "hosted create: no groups.capabilities on \(AppLog.tag(owner)) (\(error.code)), the app runs the room")
             return nil
@@ -388,8 +388,7 @@ nonisolated enum HostedRoomLog {
         pendingCreates[intent] = roomId
         let result: JSONValue
         do {
-            result = try await client.call("groups.create", ["profile": .string(owner), "room_id": .string(roomId), "name": .string(name),
-                                                             "members": .array(roster)], timeout: .seconds(30))
+            result = try await client.createHostedRoom(profile: owner, roomId: roomId, name: name, members: roster)
         } catch let error as RPCError where !Self.unanswered(error) {
             // The gateway said no: nothing was made under this id.
             pendingCreates[intent] = nil
@@ -427,8 +426,7 @@ nonisolated enum HostedRoomLog {
             let first = ref.cursor == 0 && !room.log.contains { $0.from != .you || $0.id?.hasPrefix("user:") == true }
             let result: JSONValue
             do {
-                result = try await client.call("groups.log", ["profile": .string(ref.owner), "room_id": .string(ref.roomId),
-                                                             "since_seq": .number(Double(ref.cursor)), "limit": 200], timeout: .seconds(20))
+                result = try await client.hostedRoomLog(profile: ref.owner, roomId: ref.roomId, sinceSeq: ref.cursor)
             } catch let error as RPCError {
                 if error.message.contains("ahead of the hosted room log") {
                     // The gateway's log restarted (a new authority): read it again from the start.
@@ -486,8 +484,8 @@ nonisolated enum HostedRoomLog {
     /// Who is working right now (`groups.state`): the room's running state and the member on turn.
     private func readState(_ key: String) async -> Bool {
         guard let room = store.room(key), let ref = room.hosted else { return false }
-        guard let result = try? await client.call("groups.state", ["profile": .string(ref.owner), "room_id": .string(ref.roomId)],
-                                                  timeout: .seconds(15)) else { return room.running }
+        guard let result = try? await client.hostedRoomState(profile: ref.owner, roomId: ref.roomId)
+        else { return room.running }
         let driver = result["driver_status"]
         let activity = driver?["member_activity"]?.array ?? []
         let working = driver?["working"]?.bool == true || !activity.isEmpty
@@ -588,11 +586,10 @@ nonisolated enum HostedRoomLog {
         sending.insert(clientId)
         store.setRuntime(key) { $0.running = true }
         Task { [weak self] in
-            let params: JSONValue = ["profile": .string(ref.owner), "room_id": .string(ref.roomId), "event_id": .string(clientId),
-                                     "payload": ["text": .string(text), "thread_id": .string(thread)]]
             var reason: String?
             do {
-                let result = try await self?.client.call("groups.send", params, timeout: .seconds(30))
+                let result = try await self?.client.sendHostedRoomMessage(profile: ref.owner, roomId: ref.roomId,
+                                                                          eventId: clientId, text: text, threadId: thread)
                 if result?["accepted"]?.bool == false { reason = String(localized: "Hermes didn’t take the message.") }
             } catch let error as RPCError {
                 reason = Self.words(error)
@@ -628,8 +625,7 @@ nonisolated enum HostedRoomLog {
         store.setRuntime(key) { $0.running = false; $0.turn = nil }
         store.record(.stopped, room: key)
         do {
-            _ = try await client.call("groups.stop", ["profile": .string(ref.owner), "room_id": .string(ref.roomId),
-                                                      "cancel_id": .string(Self.cancelId())], timeout: .seconds(20))
+            try await client.stopHostedRoom(profile: ref.owner, roomId: ref.roomId, cancelId: Self.cancelId())
             watch(key)
             return true
         } catch {
@@ -641,8 +637,8 @@ nonisolated enum HostedRoomLog {
     func rename(_ key: String, to name: String) async throws {
         guard let room = store.room(key), let ref = room.hosted else { return }
         do {
-            let result = try await client.call("groups.rename", ["profile": .string(ref.owner), "room_id": .string(ref.roomId),
-                                                                 "event_id": .string(Self.cancelId()), "name": .string(name)], timeout: .seconds(20))
+            let result = try await client.renameHostedRoom(profile: ref.owner, roomId: ref.roomId,
+                                                           eventId: Self.cancelId(), name: name)
             store.update(key, sync: false) { $0.name = result["room"]?["name"]?.string ?? name }
         } catch let error as RPCError {
             throw BotWriteError(title: String(localized: "Couldn’t Rename \(room.name)"), reason: Self.words(error))
@@ -654,15 +650,10 @@ nonisolated enum HostedRoomLog {
     @discardableResult
     func updateMembers(_ key: String, expectedRevision: Int, members: [JSONValue], eventId: String? = nil) async throws -> JSONValue {
         guard let room = store.room(key), let ref = room.hosted else { return .null }
-        let params: JSONValue = [
-            "profile": .string(ref.owner),
-            "room_id": .string(ref.roomId),
-            "event_id": .string(eventId ?? Self.cancelId()),
-            "expected_revision": .number(Double(expectedRevision)),
-            "members": .array(members),
-        ]
         do {
-            let result = try await client.call("groups.members.update", params, timeout: .seconds(20))
+            let result = try await client.updateHostedRoomMembers(profile: ref.owner, roomId: ref.roomId,
+                                                                  eventId: eventId ?? Self.cancelId(),
+                                                                  expectedRevision: expectedRevision, members: members)
             _ = await readState(key)
             return result
         } catch let error as RPCError {
@@ -673,8 +664,7 @@ nonisolated enum HostedRoomLog {
     func disband(_ key: String) async throws {
         guard let room = store.room(key), let ref = room.hosted else { return }
         do {
-            _ = try await client.call("groups.disband", ["profile": .string(ref.owner), "room_id": .string(ref.roomId),
-                                                         "cancel_id": .string(Self.cancelId())], timeout: .seconds(30))
+            try await client.disbandHostedRoom(profile: ref.owner, roomId: ref.roomId, cancelId: Self.cancelId())
         } catch let error as RPCError where !(error.message == "not_found" || error.data?["reason"]?.string == "not_found") {
             throw BotWriteError(title: String(localized: "Couldn’t Delete \(room.name)"), reason: Self.words(error))
         }
@@ -700,17 +690,10 @@ nonisolated enum HostedRoomLog {
         if choice == .once, !action.isReviewableApproval {
             throw BotWriteError(title: String(localized: "Couldn’t Answer Approval"), reason: String(localized: "Allow once requires a reviewable command or description."))
         }
-        let params: JSONValue = [
-            "profile": .string(ref.owner),
-            "room_id": .string(ref.roomId),
-            "member_id": .string(action.memberId),
-            "task_id": .string(action.taskId),
-            "execution_generation": .number(Double(action.executionGeneration)),
-            "choice": .string(choice.rawValue),
-            "request_id": .string(requestId),
-        ]
         do {
-            _ = try await client.call("groups.approve", params, timeout: .seconds(20))
+            try await client.approveHostedRoomAction(profile: ref.owner, roomId: ref.roomId, memberId: action.memberId,
+                                                     taskId: action.taskId, executionGeneration: action.executionGeneration,
+                                                     choice: choice.rawValue, requestId: requestId)
             _ = await readState(key)
             pull(key)
         } catch let error as RPCError {
@@ -722,11 +705,8 @@ nonisolated enum HostedRoomLog {
     func continueDiscussion(_ key: String, discussionEventId: String) async throws {
         guard let room = store.room(key), let ref = room.hosted, !discussionEventId.isEmpty else { return }
         do {
-            _ = try await client.call("groups.continue", [
-                "profile": .string(ref.owner),
-                "room_id": .string(ref.roomId),
-                "discussion_event_id": .string(discussionEventId),
-            ], timeout: .seconds(20))
+            try await client.continueHostedRoomDiscussion(profile: ref.owner, roomId: ref.roomId,
+                                                          discussionEventId: discussionEventId)
             store.setRuntime(key) {
                 $0.pausedDiscussion = nil
                 $0.running = true
@@ -744,17 +724,10 @@ nonisolated enum HostedRoomLog {
             throw BotWriteError(title: String(localized: "Notes Too Long"), reason: String(localized: "Shared notes can be at most \(HostedRoomContext.maxNotesBytes) bytes."))
         }
         let normalizedPurpose = HostedRoomContext.normalizePurpose(purpose)
-        var params: [String: JSONValue] = [
-            "profile": .string(ref.owner),
-            "room_id": .string(ref.roomId),
-            "event_id": .string(Self.cancelId()),
-            "purpose": .string(normalizedPurpose),
-            "notes": .string(notes),
-        ]
-        if let routing, !routing.isEmpty { params["routing"] = .string(routing) }
-        if let leadMemberId { params["lead_member_id"] = .string(leadMemberId) }
         do {
-            let result = try await client.call("groups.context", .object(params), timeout: .seconds(20))
+            let result = try await client.saveHostedRoomContext(profile: ref.owner, roomId: ref.roomId,
+                                                                eventId: Self.cancelId(), purpose: normalizedPurpose,
+                                                                notes: notes, routing: routing, leadMemberId: leadMemberId)
             let saved = HostedRoomContext(json: result["context"])
                 ?? HostedRoomContext(purpose: normalizedPurpose, notes: notes, routing: routing ?? "everyone", leadMemberId: leadMemberId ?? "")
             store.update(key, sync: false) { $0.hostedContext = saved }
@@ -766,9 +739,7 @@ nonisolated enum HostedRoomLog {
     /// Reads one member profile's `approvals.mode` (`config.get`, scoped to `profile` per Hermes 0.23.5 #125969).
     func approvalMode(forProfile profile: String) async throws -> String {
         let trimmed = profile.trimmingCharacters(in: .whitespacesAndNewlines)
-        var params: [String: JSONValue] = ["key": .string("approvals.mode")]
-        if !trimmed.isEmpty { params["profile"] = .string(trimmed) }
-        let result = try await client.call("config.get", .object(params), timeout: .seconds(15))
+        let result = try await client.profileConfigValue(key: "approvals.mode", profile: trimmed)
         let mode = result["value"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
         return ["manual", "smart", "off"].contains(mode) ? mode : "manual"
     }
@@ -778,9 +749,7 @@ nonisolated enum HostedRoomLog {
     func setApprovalMode(_ mode: String, forProfile profile: String) async throws -> String {
         let normalized = mode.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let trimmed = profile.trimmingCharacters(in: .whitespacesAndNewlines)
-        var params: [String: JSONValue] = ["key": .string("approvals.mode"), "value": .string(normalized)]
-        if !trimmed.isEmpty { params["profile"] = .string(trimmed) }
-        let result = try await client.call("config.set", .object(params), timeout: .seconds(15))
+        let result = try await client.setProfileConfigValue(key: "approvals.mode", value: normalized, profile: trimmed)
         let kept = result["value"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? normalized
         return ["manual", "smart", "off"].contains(kept) ? kept : normalized
     }

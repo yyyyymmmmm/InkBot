@@ -190,12 +190,13 @@ import Testing
 @Suite(.serialized) struct SessionActionsTests {
     nonisolated private static func srow(_ id: String, profile: String = "ivy", title: String = "Chat", pinned: Bool = false,
                                          unread: Bool = false, archived: Bool = false, cwd: String = "/h/app", lastActive: Double = 1_791_000_000,
-                                         source: String = "desktop", userId: String? = nil) -> JSONValue {
+                                         source: String = "desktop", userId: String? = nil, projectId: String? = nil) -> JSONValue {
         var row: [String: JSONValue] = [
             "id": .string(id), "profile": .string(profile), "title": .string(title), "preview": "hi", "last_active": .number(lastActive),
             "started_at": .number(lastActive - 60), "message_count": 2, "source": .string(source), "pinned": .bool(pinned), "unread": .bool(unread),
             "archived": .bool(archived), "hidden": false, "cwd": .string(cwd)]
         if let userId { row["user_id"] = .string(userId) }
+        if let projectId { row["project_id"] = .string(projectId) }
         return .object(row)
     }
 
@@ -329,7 +330,7 @@ import Testing
         #expect(SessionActionText.plain(" permission_denied ") == SessionActionText.refused && SessionActionText.plain("permission denied by policy") == "permission denied by policy")
         // Stress round 1: a call that never answered says so in plain words; the transport's line is the detail.
         let late = RPCError.timedOut("projects.create", after: .seconds(30))
-        #expect(SessionActionText.reason(late) == "Your gateway didn’t answer in time. Try again in a moment.")
+        #expect(SessionActionText.reason(late) == String(localized: "Your gateway didn’t answer in time. Try again in a moment."))
         #expect(SessionActionText.detail(late) == "request timed out after 30s: projects.create")
         let dropped = RPCError.connectionLost("projects.create")
         #expect(SessionActionText.reason(dropped) == SessionActionText.connectionLost && !SessionActionText.reason(dropped).contains("projects.create"))
@@ -464,7 +465,7 @@ import Testing
         #expect(SessionActionText.reason(RPCError(code: -32001, message: "permission_denied", data: nil), owner: "basic:x")
                 == SessionActionText.refusedPasswordChat)
         let words = SessionActionText.refusedPasswordChat
-        #expect(words.contains("old password sign-in") && words.contains("Settings › Notifications") && !words.contains("Dispatch"))
+        #expect(words == String(localized: "Only the old password sign-in can change this chat. Update the notification add-on in Settings › Notifications, then ask your bot to give these chats to you."))
         #expect(words.count <= 160, "the alert shows it whole, not cut (FailureAlert.twoLines)")
         store.stop()
     }
@@ -691,6 +692,60 @@ import Testing
         store.stop()
     }
 
+    /// Hermes 1.0+ (`project_id` on the row): an explicit member belongs to that project whatever its folder is; a
+    /// detached row (`""`) is Home even when its folder sits under a project; no value keeps the folder inference.
+    @Test func explicitProjectMembershipWinsOverFolderAndDetachGoesHome() async throws {
+        let gateway = Gateway([Self.srow("assigned", cwd: "/h/elsewhere", projectId: "p_app"),
+                               Self.srow("detached", cwd: "/h/app", projectId: ""),
+                               Self.srow("legacy", cwd: "/h/app")])
+        gateway.client.on("projects.tree") { _ in
+            ["projects": [["id": "p_app", "label": "App", "path": "/h/app", "repos": []]]]
+        }
+        let store = await store(gateway)
+        _ = try await store.projects(for: "ivy")
+        let assigned = try #require(summary(store, "assigned"))
+        let detached = try #require(summary(store, "detached"))
+        let legacy = try #require(summary(store, "legacy"))
+        #expect(!gateway.client.hermesCapabilities.projectMembership, "no session_authority: folder model gateway")
+        #expect(store.storedRow(assigned)?.projectId == "p_app" && store.storedRow(detached)?.projectId == "")
+        #expect(store.storedRow(legacy)?.projectId == nil)
+        #expect(store.projectKey(for: assigned) == "/h/app" && store.project(of: assigned)?.id == "p_app")
+        #expect(store.projectKey(for: detached) == SessionProjects.homeKey && store.project(of: detached) == nil)
+        #expect(store.projectKey(for: legacy) == "/h/app" && store.project(of: legacy)?.id == "p_app")
+        store.stop()
+    }
+
+    /// Hermes 1.0+ (session authority): Move to Project files the chat by `project_membership` on PATCH (never the
+    /// legacy `session.workspace.move`); its folder stays. Remove from Project detaches it to Home.
+    @Test func authorityMovesByProjectMembershipAndDetachesToHome() async throws {
+        let gateway = Gateway([Self.srow("a", cwd: "/h/app")])
+        gateway.client.setReady(["heartbeat": true, "replay_epoch": "e1", "session_authority": true])
+        gateway.client.on("projects.tree") { _ in
+            ["projects": [["id": "p_app", "label": "App", "path": "/h/app", "repos": []],
+                          ["id": "p_site", "label": "Website", "path": "/h/site", "repos": []]]]
+        }
+        let store = await store(gateway)
+        let a = try #require(summary(store, "a"))
+        let projects = try await store.projects(for: "ivy")
+        #expect(store.usesProjectMembership && gateway.client.hermesCapabilities.supports(.projectMembership))
+        #expect(gateway.client.hermesCapabilities.supports(.sessionAuthority))
+        #expect(store.moveTargets(for: a)?.map(\.id) == ["p_site"])
+        let site = try #require(projects.first { $0.id == "p_site" })
+        try await store.move(a, to: site)
+        let patch = try #require(gateway.writes("PATCH").last)
+        #expect(patch.path == "/api/sessions/a" && patch.query.contains(URLQueryItem(name: "profile", value: "ivy")))
+        #expect(patch.body?["project_membership"] == ["state": "assigned", "project_id": "p_site"])
+        #expect(gateway.client.calls("session.workspace.move").isEmpty, "no legacy folder move on an authority gateway")
+        #expect(store.storedRow(a)?.cwd == "/h/app", "membership is metadata only: the folder stays")
+        #expect(summary(store, "a")?.projectId == "p_site" && store.projectKey(for: a) == "/h/site")
+        #expect(store.project(of: a)?.id == "p_site" && store.moveTargets(for: a)?.map(\.id) == ["p_app"])
+        try await store.removeFromProject(a)
+        let detach = try #require(gateway.writes("PATCH").last)
+        #expect(detach.body?["project_membership"] == ["state": "detached"])
+        #expect(summary(store, "a")?.projectId == "" && store.project(of: a) == nil && store.projectKey(for: a) == SessionProjects.homeKey)
+        store.stop()
+    }
+
     @Test func newProjectWithNoFolderMakesOneNamedAfterIt() async throws {
         let gateway = Gateway([Self.srow("a")])
         gateway.client.onREST { _, path, _, body in
@@ -720,7 +775,9 @@ import Testing
             guard path == "/api/files/mkdir" else { throw HTTPError(status: 404, body: nil) }
             throw HTTPError(status: 403, body: #"{"detail":"Path outside managed files root"}"#) }
         let store = await store(gateway)
-        await #expect(throws: BotWriteError(title: "", reason: "Couldn’t make the folder ~/Projects/site. Path outside managed files root. Type a folder to use instead.")) {
+        let folder = "~/Projects/site"
+        let wanted = [String(localized: "Couldn’t make the folder \(folder)."), "Path outside managed files root.", String(localized: "Type a folder to use instead.")].joined(separator: " ")
+        await #expect(throws: BotWriteError(title: "", reason: wanted)) {
             try await store.createProject(name: "Site", folder: "", profile: "ivy")
         }
         #expect(gateway.client.calls("projects.create").isEmpty)

@@ -442,9 +442,7 @@ extension SessionStore {
     // MARK: - Projects
 
     /// Whether the connected gateway advertised `ClientCapabilitiesResult.project_sessions_paging`.
-    var supportsProjectSessionsPaging: Bool {
-        (client as? ProjectSessionsPagingCapable)?.supportsProjectSessionsPaging ?? false
-    }
+    var supportsProjectSessionsPaging: Bool { client.hermesCapabilities.projectSessionsPaging }
 
     /// The projects a chat of `profile` can move to (`projects.tree`), cached per profile.
     /// [v1.0.0] Sends `per_project_limit` and `pinned_ids` ONLY when `project_sessions_paging` is advertised.
@@ -456,7 +454,7 @@ extension SessionStore {
                 if let perProjectLimit, perProjectLimit > 0 { params["per_project_limit"] = .number(Double(perProjectLimit)) }
                 if let pinnedIds, !pinnedIds.isEmpty { params["pinned_ids"] = .array(pinnedIds.map(JSONValue.string)) }
             }
-            let answer = try await client.call("projects.tree", .object(params), timeout: .seconds(20))
+            let answer = try await client.projectsTree(.object(params))
             let found = SessionProject.decodeTree(answer)
             // [own-folder] [own-folder-everywhere] Where the bot works is read first, so that no group on a bot's own
             // folder is ever kept as one of its projects, not even for a moment.
@@ -477,23 +475,26 @@ extension SessionStore {
     /// Only sends `limit` / `cursor` / `pinned_ids` when `supportsProjectSessionsPaging` is true.
     func projectSessions(profile: String, projectId: String, limit: Int? = nil, cursor: String? = nil,
                          pinnedIds: [String]? = nil) async throws -> ProjectSessionsPageResult {
-        var params: [String: JSONValue] = ["profile": .string(profile), "project_id": .string(projectId)]
+        var params: [String: JSONValue] = ["profile": .string(profile), HermesField.projectId: .string(projectId)]
         if supportsProjectSessionsPaging {
             if let limit, limit > 0 { params["limit"] = .number(Double(limit)) }
             if let cursor, !cursor.isEmpty { params["cursor"] = .string(cursor) }
             if let pinnedIds, !pinnedIds.isEmpty { params["pinned_ids"] = .array(pinnedIds.map(JSONValue.string)) }
         }
-        let answer = try await client.call("projects.project_sessions", .object(params), timeout: .seconds(20))
+        let answer = try await client.projectSessionsPage(.object(params))
         return ProjectSessionsPageResult.read(answer, projectId: projectId, profile: profile)
     }
 
-    /// [v1.0.0] Explicit project membership assignment or detach (`PATCH /api/sessions/{id}` `project_membership`).
-    func setProjectMembership(_ session: SessionSummary, projectMembership: String?) async throws {
+    /// Assign a chat to a saved project or take it out (`nil` = detached, Home), keeping the row in step with the
+    /// gateway and rolling back if the write is refused.
+    func setProjectMembership(_ session: SessionSummary, project: SessionProject?) async throws {
         try refuseWhenReadOnly()
-        let before = storedRow(session)?.projectId
-        update(session) { $0.projectId = projectMembership }
+        let before = storedRow(session)?.projectId ?? session.projectId
+        let edit: ProjectMembershipEdit = project.map { .assigned($0.id) } ?? .detached
+        let next = project?.id ?? ""
+        update(session) { $0.projectId = next }
         do {
-            _ = try await patch(session, ["project_membership": projectMembership.map(JSONValue.string) ?? .null])
+            _ = try await patch(session, edit.fields)
         } catch {
             update(session) { $0.projectId = before }
             throw error
@@ -575,17 +576,27 @@ extension SessionStore {
         return projectHolders(key: key)
     }
 
-    /// Where the menu may move a chat: every project but the one that holds it now.
+    /// [project-membership] True when the gateway moves chats into projects by explicit membership (Hermes 1.0+,
+    /// session authority). Older gateways move the working folder instead (`session.workspace.move`).
+    var usesProjectMembership: Bool { client.hermesCapabilities.projectMembership }
+
+    /// Where the menu may move a chat: every project but the one that holds it now (membership first, else folder).
     func moveTargets(for session: SessionSummary) -> [SessionProject]? {
         guard let projects = projectsByProfile[session.profile] else { return nil }
-        let current = SessionProject.owner(of: storedRow(session)?.cwd ?? session.cwd, in: projects)
-        return projects.filter { $0.id != current }
+        let current = project(of: session)?.id
+        let currentKey = projectKey(for: session)
+        return projects.filter { $0.id != current && SessionProjects.key($0, profile: session.profile) != currentKey }
     }
 
-    /// The project that holds a chat now: nil for Home, or before its bot's projects are read.
+    /// The project that holds a chat now: its explicit membership first (Hermes 1.0+; `""` means Home even when its
+    /// folder sits under a project), otherwise its folder. nil for Home, or before its bot's projects are read.
     func project(of session: SessionSummary) -> SessionProject? {
-        guard let projects = projectsByProfile[session.profile],
-              let id = SessionProject.owner(of: storedRow(session)?.cwd ?? session.cwd, in: projects) else { return nil }
+        guard let projects = projectsByProfile[session.profile] else { return nil }
+        if let id = storedRow(session)?.projectId ?? session.projectId {
+            return id.isEmpty ? nil : projects.first { $0.id == id }
+        }
+        guard let cwd = storedRow(session)?.cwd ?? session.cwd,
+              let id = SessionProject.owner(of: cwd, in: projects) else { return nil }
         return projects.first { $0.id == id }
     }
 
@@ -607,8 +618,7 @@ extension SessionStore {
         for (profile, project) in holders {
             let tag = AppLog.tag(project.id)
             do {
-                _ = try await client.call("projects.update", ["id": .string(project.id), "name": .string(clean), "profile": .string(profile)],
-                                          timeout: .seconds(30))
+                try await client.renameProject(id: project.id, name: clean, profile: profile)
             } catch let error as RPCError where error.code == -32601 {
                 AppLog.note("sessions", "rename project \(tag): gateway lacks projects")
                 throw BotWriteError(title: "", reason: SessionActionText.projectsUnsupported)
@@ -643,7 +653,7 @@ extension SessionStore {
         for (profile, project) in await freshProjectHolders(key: key) where project.isAuto != true {
             let tag = AppLog.tag(project.id)
             do {
-                _ = try await client.call("projects.delete", ["id": .string(project.id), "profile": .string(profile)], timeout: .seconds(30))
+                try await client.deleteProject(id: project.id, profile: profile)
             } catch let error as RPCError where error.code == -32601 {
                 AppLog.note("sessions", "delete project \(tag): gateway lacks projects")
                 throw BotWriteError(title: "", reason: SessionActionText.projectsUnsupported)
@@ -661,27 +671,62 @@ extension SessionStore {
         }
     }
 
-    /// Move to Project: `session.workspace.move {cwd, session_key, profile}`; the row takes the new folder.
+    /// Move to Project. Hermes 1.0+ (session authority) files the chat by explicit membership
+    /// (`PATCH /api/sessions/{id}` `project_membership {state: "assigned", project_id}`): membership metadata only, so
+    /// the chat keeps its folder (the gateway re-homes it only when that folder is gone). Older gateways move the
+    /// working folder: `session.workspace.move {cwd, session_key, profile}`; the row takes the project's folder.
     func move(_ session: SessionSummary, to project: SessionProject) async throws {
         try refuseWhenReadOnly()
-        let source = SessionProjects.key(cwd: session.cwd, profile: session.profile, projectsByProfile: displayProjectsByProfile)
+        let source = projectKey(for: session)
+        let targetKey = SessionProjects.key(project, profile: session.profile)
         let tag = AppLog.tag(session.id)
         let started = ContinuousClock.now
         AppLog.trace("sessions", "move \(tag) to project \(AppLog.tag(project.id)): started")
+        if usesProjectMembership, project.isAuto != true {
+            do {
+                _ = try await patch(session, ProjectMembershipEdit.assigned(project.id).fields)
+            } catch {
+                AppLog.note("sessions", "move \(tag): failed, \(SessionActionText.reason(error))")
+                throw error
+            }
+            if source != targetKey { setProjectPinned(session, project: source, false) }
+            update(session) { $0.projectId = project.id }
+            AppLog.trace("sessions", "move \(tag): succeeded as membership in \(AppLog.ms(since: started)) ms")
+            return
+        }
         let answer: JSONValue
         do {
-            answer = try await client.call("session.workspace.move", ["cwd": .string(project.root), "session_key": .string(session.id),
-                                                                      "profile": .string(session.profile)], timeout: .seconds(30))
+            answer = try await client.moveSessionFolder(project.root, sessionKey: session.id, profile: session.profile)
         } catch {
             AppLog.note("sessions", "move \(tag): failed, \(SessionActionText.reason(error))")
             throw error
         }
         let moved = RosterText.trimmed(answer["cwd"]) ?? project.root
-        if source != SessionProjects.key(cwd: moved, profile: session.profile, projectsByProfile: displayProjectsByProfile) {
+        if source != SessionProjects.key(projectId: nil, cwd: moved, profile: session.profile, projectsByProfile: displayProjectsByProfile) {
             setProjectPinned(session, project: source, false)
         }
         update(session) { $0.cwd = moved }
         AppLog.trace("sessions", "move \(tag): succeeded in \(AppLog.ms(since: started)) ms")
+    }
+
+    /// Take a chat out of its project to Home on Hermes 1.0+ (`project_membership {state: "detached"}`): its folder
+    /// stays as it is and folder inference no longer puts it back. Older gateways have no membership to clear.
+    func removeFromProject(_ session: SessionSummary) async throws {
+        try refuseWhenReadOnly()
+        guard usesProjectMembership else {
+            throw MenusError(String(localized: "This gateway files chats by folder, so there is no project membership to remove here."))
+        }
+        let source = projectKey(for: session)
+        let tag = AppLog.tag(session.id)
+        do {
+            _ = try await patch(session, ProjectMembershipEdit.detached.fields)
+        } catch {
+            AppLog.note("sessions", "remove from project \(tag): failed, \(SessionActionText.reason(error))")
+            throw error
+        }
+        if source != SessionProjects.homeKey { setProjectPinned(session, project: source, false) }
+        update(session) { $0.projectId = "" }
+        AppLog.trace("sessions", "remove from project \(tag): succeeded")
     }
 
     /// New Project… then the move (`projects.create`; a project owns chats by folder, so it needs one).
@@ -722,8 +767,7 @@ extension SessionStore {
     private func createProject(clean: String, path: String, profile: String) async throws -> SessionProject {
         let answer: JSONValue
         do {
-            answer = try await client.call("projects.create", ["name": .string(clean), "folders": [.string(path)], "use": false,
-                                                               "profile": .string(profile)], timeout: .seconds(30))
+            answer = try await client.createProject(name: clean, folder: path, profile: profile)
         } catch let error as RPCError where error.code == -32601 {
             AppLog.note("sessions", "new project: gateway lacks projects")
             throw BotWriteError(title: "", reason: SessionActionText.projectsUnsupported)
@@ -806,12 +850,12 @@ extension SessionStore {
     func newChat(profile: String, folder: String? = nil, projectId: String? = nil, start: [String: JSONValue] = [:]) async throws -> SessionBranch {
         try refuseWhenReadOnly()
         var merged = start.merging(["profile": .string(profile), "follow_profile_config": true]) { _, own in own }
-        if let projectId, !projectId.isEmpty { merged["project_id"] = .string(projectId) }
+        if let projectId, !projectId.isEmpty { merged[HermesField.projectId] = .string(projectId) }
         let made: JSONValue
         do {
             made = try await SessionCreate.call(client, profile: profile, merged, folder: folder, timeout: .seconds(30))
         } catch let error as RPCError where projectId != nil && error.code == 4000 {
-            merged.removeValue(forKey: "project_id")
+            merged.removeValue(forKey: HermesField.projectId)
             made = try await SessionCreate.call(client, profile: profile, merged, folder: folder, timeout: .seconds(30))
         } catch {
             AppLog.note("sessions", "new chat (\(profile)): failed, \(SessionActionText.reason(error))")
@@ -904,7 +948,7 @@ extension SessionStore {
 
     /// One profile's full-text hits (`GET /api/sessions/search?q=…&profile=p`).
     nonisolated static func searchHits(client: any GatewayClient, query: String, profile: String) async throws -> [SessionSearchHit] {
-        let data = try await client.rest("GET", "/api/sessions/search",
+        let data = try await client.rest("GET", HermesPath.sessionsSearch,
                                          query: [URLQueryItem(name: "q", value: query), URLQueryItem(name: "profile", value: profile)], body: nil)
         return try SessionSearchHit.decode(data, profile: profile)
     }

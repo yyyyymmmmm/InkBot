@@ -111,6 +111,32 @@ environment. The temporary profile and scripted loopback model exercise real dis
 correction, reconnect, replay, startup steer, mode switching and message order. Test model
 judgment separately with the intended provider.
 
+## Gateway API Layer (`HermesKit/Gateway/`)
+
+完整说明（文件职责、能力矩阵、项目成员规则、迁移现状与新增接口步骤）见 [网关接口层](gateway-api.md)。
+
+All Hermes method names, REST paths, migrated wire field names and capability rules live in `HermesKit/Gateway/`:
+`HermesMethods.swift` (`HermesMethod`, `HermesPath`, `HermesField`), `HermesCapabilities.swift`,
+`ProjectsAPI.swift` and `SessionsAPI.swift`. Feature code calls the typed helpers
+(`client.projectsTree(_:)`, `client.createProject(name:folder:profile:)`, `ProjectMembershipEdit`) and asks
+`client.hermesCapabilities` instead of spelling wire strings or reading handshake payloads itself.
+`scripts/gateway-lint.py` (wired into `lint-check.py`) refuses new raw `.call("…")` / `rest(…, "/api/…")` sites
+outside the folder against `scripts/gateway-lint-baseline.json`, and treats `projects.*`, `session.workspace.move`,
+`project_membership` and `project_id` literals outside the folder as hard errors.
+
+| Capability (`HermesCapabilities.Feature`) | Resolved from | First supported | Gateway older than 1.0.0 |
+| --- | --- | --- | --- |
+| `sessionAuthority` | `gateway.ready.session_authority == true` | Hermes `v1.0.0` | legacy verbs allowed (`session.workspace.move`, REST + socket fallbacks) |
+| `projectMembership` | same as `sessionAuthority` (arrived with the authority) | Hermes `v1.0.0` | project = folder: membership inferred from `cwd`; move relocates the folder |
+| `projectSessionsPaging` | `client.capabilities.project_sessions_paging` / `client.hello` | Hermes `v1.0.0` | `projects.tree` called without paging parameters |
+
+Project-membership read rule (both models): a non-nil `project_id` on the row wins — `""` means detached (Home),
+otherwise the id selects the saved project; `nil` (older gateway, or never set) falls back to the longest folder
+match (`SessionProjects.key(projectId:cwd:…)`). Write rule: 1.0.0+ sends
+`PATCH /api/sessions/{id}` `project_membership {state:"assigned",project_id}` or `{state:"detached"}` (membership is
+metadata only — the chat keeps its folder); older gateways keep `session.workspace.move`. Domains not yet migrated
+stay at their baseline counts and move in later under the same pattern.
+
 ## Intentionally Out of Scope (Desktop / Electron / Local-Only)
 
 - Electron local daemon/bootstrap lifecycle (`desktop.*`, `free_tier.challenge` hidden Chromium auth window, local Python/uv installer, Electron Portal Shell visual redesign, Vite dev-server tickets, Webapp launch-link `sessionStorage` handoff, `drive_preview` browser-only preview redaction).

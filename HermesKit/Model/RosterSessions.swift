@@ -113,7 +113,7 @@ nonisolated struct SidebarSessionRow: Codable, Sendable, Hashable, Identifiable 
         openClawNodeHost = RosterText.trimmed(o["oc_node_host"])
         openClawSubagentsWorking = o["oc_subagents_working"]?.bool
         openClawHelpersWorking = RosterText.count(o["oc_helpers_working"]).flatMap { $0 > 0 ? $0 : nil }
-        projectId = RosterText.trimmed(o["project_id"])
+        projectId = o[HermesField.projectId]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Live work can still be keyed by a previous segment after compaction. An ordinary fork's parent is not an alias.

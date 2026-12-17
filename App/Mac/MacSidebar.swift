@@ -2644,7 +2644,7 @@ final class MacSidebar: UIView {
         var countsByProject: [String: (total: Int, needs: Int, busy: Int, ready: Int)] = [:]
         for session in store.sessions where bot == nil || session.profile == bot {
             totalChats += 1
-            let pKey = SessionProjects.key(cwd: session.cwd, profile: session.profile, projectsByProfile: projects)
+            let pKey = SessionProjects.key(projectId: session.projectId, cwd: session.cwd, profile: session.profile, projectsByProfile: projects)
             var entry = countsByProject[pKey] ?? (0, 0, 0, 0)
             entry.total += 1
             switch SessionProjectState.primary(session) {

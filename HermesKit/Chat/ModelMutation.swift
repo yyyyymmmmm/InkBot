@@ -23,7 +23,7 @@ nonisolated enum ModelMutation {
     }
 
     /// This socket's `gateway.ready` named the session authority: a pick goes straight to `session.mutate`.
-    static func isAuthority(_ client: any GatewayClient) -> Bool { client.latestReady?["session_authority"]?.bool == true }
+    static func isAuthority(_ client: any GatewayClient) -> Bool { client.hermesCapabilities.sessionAuthority }
 
     /// Tokens of guarded targets the owner asked about, by account, chat and target; spent by the confirmed resend.
     private static let tokens = Locked<[String: String]>([:])

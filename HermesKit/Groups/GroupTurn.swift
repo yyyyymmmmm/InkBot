@@ -192,9 +192,8 @@ nonisolated enum GroupTurnError: Error, Sendable, Equatable {
     }
 
     func read(_ target: String, profile: String, messages: Bool) async throws -> GroupSessionState {
-        var params: [String: JSONValue] = ["session_id": .string(target), "profile": .string(profile)]
-        if !messages { params["omit_messages"] = true }
-        let result = try await client.call("session.resume", .object(params), timeout: timing.call)
+        let result = try await client.resumeGroupSession(sessionId: target, profile: profile, omitMessages: !messages,
+                                                         timeout: timing.call)
         guard let state = GroupSessionState(result) else { throw RPCError(code: -1, message: "Missing group runtime", data: nil) }
         return state
     }
@@ -251,10 +250,10 @@ nonisolated enum GroupTurnError: Error, Sendable, Equatable {
                                  "follow_profile_config": true, "idempotency_key": .string(idempotencyKey)]
         var created: JSONValue
         do {
-            created = try await client.call("session.create", params, timeout: timing.call)
+            created = try await client.createGroupSession(params, timeout: timing.call)
         } catch let error as RPCError where error.isConnectionLost || error.isTimeout {
-            // A lost answer: the same key answers the same session, never a second one.
-            created = try await client.call("session.create", params, timeout: timing.call)
+            // A lost answer: the same key answers the same session (keyed by idempotency_key), never a second one.
+            created = try await client.createGroupSession(params, timeout: timing.call)
         }
         guard var state = GroupSessionState(created) else { throw GroupTurnError.notSent(String(localized: "The gateway did not start a session for \(seat.display).")) }
         state.stored = created["stored_session_id"]?.string ?? state.stored
@@ -293,8 +292,7 @@ nonisolated enum GroupTurnError: Error, Sendable, Equatable {
         guard isCurrent() else { throw GroupTurnError.cancelled }
         onRuntime(runtime, session.stored)
         func submit(_ runtime: String) async throws {
-            _ = try await client.call("prompt.submit", ["session_id": .string(runtime), "profile": .string(seat.name), "text": .string(prompt)],
-                                      timeout: timing.call)
+            _ = try await client.submitGroupPrompt(sessionId: runtime, profile: seat.name, text: prompt, timeout: timing.call)
         }
         let submitted = Date()
         do {
@@ -374,12 +372,11 @@ nonisolated enum GroupInterrupt {
 
     static func interrupt(client: any GatewayClient, profile: String, storedId: String) async -> Bool {
         do {
-            let resumed = try await client.call("session.resume", ["session_id": .string(storedId), "omit_messages": true,
-                                                                   "profile": .string(profile)], timeout: timeout)
+            let resumed = try await client.resumeGroupSession(sessionId: storedId, profile: profile, omitMessages: true,
+                                                              timeout: timeout)
             let runtime = (resumed["session_id"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !runtime.isEmpty else { return false }
-            let result = try await client.call("session.interrupt", ["session_id": .string(runtime), "profile": .string(profile)],
-                                               timeout: timeout)
+            let result = try await client.interruptGroupSession(sessionId: runtime, profile: profile, timeout: timeout)
             let status = result["status"]?.string
             return status == "interrupted" || status == "not_interrupted"
         } catch {

@@ -195,21 +195,21 @@ nonisolated struct WebhooksAPI: Sendable {
     let client: any GatewayClient
 
     func list() async throws -> WebhooksAnswer {
-        let answer = try await PagesREST.json(client, "GET", "/api/webhooks", timeout: 30)
+        let answer = try await client.webhooksList(timeout: 30)
         guard let parsed = WebhooksAnswer(json: answer) else { throw PagesREST.unreadable(answer) }
         AppLog.trace("pages", "webhooks list: enabled \(parsed.enabled), \(parsed.subscriptions.count) routes")
         return parsed
     }
 
     func enable() async throws -> WebhookEnableResult {
-        let result = WebhookEnableResult(json: try await PagesREST.json(client, "POST", "/api/webhooks/enable", timeout: 60))
+        let result = WebhookEnableResult(json: try await client.webhooksEnable(timeout: 60))
         AppLog.trace("config", "webhooks enable: needs restart \(result.needsRestart), restart started \(result.restartStarted)")
         return result
     }
 
     func create(_ form: WebhookForm) async throws -> WebhookCreated {
         do {
-            let answer = try await PagesREST.json(client, "POST", "/api/webhooks", json: form.payload, timeout: 30)
+            let answer = try await client.webhooksCreate(form.payload, timeout: 30)
             guard let created = WebhookCreated(json: answer) else { throw PagesREST.unreadable(answer) }
             AppLog.trace("config", "webhook create \(AppLog.tag(created.name)) ok")
             return created
@@ -222,8 +222,7 @@ nonisolated struct WebhooksAPI: Sendable {
     /// `PUT /api/webhooks/<name>/enabled` with `{"enabled": bool}`.
     func setEnabled(_ name: String, _ on: Bool) async throws {
         do {
-            _ = try await PagesREST.json(client, "PUT", "/api/webhooks/\(PagesREST.segment(name))/enabled",
-                                         json: .object(["enabled": .bool(on)]), timeout: 30)
+            try await client.webhookSetEnabled(name, on, timeout: 30)
             AppLog.trace("config", "webhook \(AppLog.tag(name)) set enabled \(on)")
         } catch {
             AppLog.note("config", "webhook \(AppLog.tag(name)) set enabled \(on) failed: \(PagesREST.reason(error))")
@@ -233,7 +232,7 @@ nonisolated struct WebhooksAPI: Sendable {
 
     func delete(_ name: String) async throws {
         do {
-            _ = try await PagesREST.send(client, "DELETE", "/api/webhooks/\(PagesREST.segment(name))", timeout: 30)
+            try await client.webhookDelete(name, timeout: 30)
             AppLog.trace("config", "webhook \(AppLog.tag(name)) deleted")
         } catch {
             AppLog.note("config", "webhook \(AppLog.tag(name)) delete failed: \(PagesREST.reason(error))")

@@ -1953,7 +1953,15 @@ final class SessionStore {
 
     /// Resolve a chat's project key against its profile first, falling back across other profiles' projects and linked
     /// repos so a second bot working in the same repository still joins the coding project.
-    func projectKeyFor(cwd: String?, profile: String) -> String {
+    /// [project-membership] The explicit `project_id` from the row wins when the gateway sends one (Hermes 1.0+):
+    /// "" is Home, "p_…" is that project. nil (an older gateway, or no member set) infers from the folder as before.
+    func projectKeyFor(cwd: String?, profile: String, projectId: String? = nil) -> String {
+        if let projectId {
+            if projectId.isEmpty { return SessionProjects.homeKey }
+            if let project = projectsByProfile[profile]?.first(where: { $0.id == projectId }) {
+                return SessionProjects.key(project, profile: profile)
+            }
+        }
         guard let cwd else { return SessionProjects.homeKey }
         if let key = projectKeyCache[profile]?[cwd] { return key }
         let key = SessionProjects.keyAcrossProfiles(cwd: cwd, profile: profile, projectsByProfile: projectsByProfile,
@@ -1962,6 +1970,17 @@ final class SessionStore {
         if (projectKeyCache[profile]?.count ?? 0) >= 512 { projectKeyCache[profile] = nil }
         projectKeyCache[profile, default: [:]][cwd] = key
         return key
+    }
+
+    /// The project key of a listed row: explicit membership first, else its folder.
+    func projectKey(for row: SidebarSessionRow) -> String {
+        projectKeyFor(cwd: row.cwd, profile: row.profile, projectId: row.projectId)
+    }
+
+    /// The project key of a chat: the stored row's explicit membership first, else its folder.
+    func projectKey(for session: SessionSummary) -> String {
+        let row = storedRow(session)
+        return projectKeyFor(cwd: row?.cwd ?? session.cwd, profile: session.profile, projectId: row?.projectId ?? session.projectId)
     }
 
     /// Resolve against the owning profile's real project tree, including worktree paths and shared repos.
@@ -2013,16 +2032,16 @@ final class SessionStore {
             if !enabled {
                 prGeneration &+= 1
                 prInFlight.removeAll()
-                for (key, row) in rowsByKey where projectKeyFor(cwd: row.cwd, profile: row.profile) == scopeProject {
+                for (key, row) in rowsByKey where projectKey(for: row) == scopeProject {
                     pullRequests[key] = nil
                     prCheckedAt[key] = nil
                 }
-                if let focused = prFocusedRow, projectKeyFor(cwd: focused.cwd, profile: focused.profile) == scopeProject {
+                if let focused = prFocusedRow, projectKey(for: focused) == scopeProject {
                     prFocusedRow = nil
                 }
             } else {
                 // Keep existing marks on screen (stale-while-revalidate) while clearing cooldowns for this project.
-                for (key, row) in rowsByKey where projectKeyFor(cwd: row.cwd, profile: row.profile) == scopeProject {
+                for (key, row) in rowsByKey where projectKey(for: row) == scopeProject {
                     prCheckedAt[key] = nil
                 }
             }
@@ -2055,7 +2074,7 @@ final class SessionStore {
         let targets = all.filter { row in
             guard isCodingSession(profile: row.profile, cwd: row.cwd) else { return false }
             guard let projectKey else { return true }
-            return projectKeyFor(cwd: row.cwd, profile: row.profile) == projectKey
+            return self.projectKey(for: row) == projectKey
         }
         guard !targets.isEmpty else { return }
         for row in targets {
@@ -2528,6 +2547,7 @@ final class SessionStore {
             : summary.pending.map { !$0.failed } == true ? .draft : .idle
         if busy, let stepId = row.liveId(where: { steps[$0] != nil }) { summary.step = steps[stepId] }
         // [/sessions-m9]
+        summary.projectId = row.projectId
         return summary
     }
 

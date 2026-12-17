@@ -274,8 +274,8 @@ extension BotStore {
         let outcome: BotWriteOutcome
         var detail: String?
         do {
-            let result = try await client.call("profiles.configure", ["name": .string(name), "ui_meta": [Self.botsKey: Self.sendable(next)]],
-                                               timeout: .seconds(30))
+            let result = try await client.botsProfilesConfigure(name: name, uiMeta: [Self.botsKey: Self.sendable(next)],
+                                                                timeout: .seconds(30))
             outcome = BotWriteOutcome.meta(result)
             detail = (try? String(decoding: result.encoded(), as: UTF8.self))
         } catch {
@@ -304,8 +304,8 @@ extension BotStore {
             settles = false
             editing.undos[name] = { [weak self] in
                 guard let self else { return }
-                _ = try? await self.client.call("profiles.configure", ["name": .string(name), "ui_meta": [Self.botsKey: Self.sendable(restored)]],
-                                                timeout: .seconds(10))
+                _ = try? await self.client.botsProfilesConfigure(name: name, uiMeta: [Self.botsKey: Self.sendable(restored)],
+                                                                 timeout: .seconds(10))
                 self.editing.metaWriteAt[name] = Date()
                 self.editing.end(name)
             }
@@ -315,13 +315,13 @@ extension BotStore {
 
     /// Whether the gateway lists `name` now (a slim read). False when the read fails too.
     func profileExists(_ name: String) async -> Bool {
-        guard let result = try? await client.call("profiles.list", ["include_sessions": false], timeout: timing.slimTimeout) else { return false }
+        guard let result = try? await client.botsProfilesList(includeSessions: false, timeout: timing.slimTimeout) else { return false }
         return result["profiles"]?.array?.contains { RosterText.trimmed($0["name"]) == name } ?? false
     }
 
     /// `profiles.list {"include_sessions": false}`, the bot's `hermes-bots` merged over `local` (spec 02 §5.2).
     private func freshMeta(_ name: String, over local: PinnedSection.Meta) async throws -> PinnedSection.Meta {
-        let result = try await client.call("profiles.list", ["include_sessions": false], timeout: timing.slimTimeout)
+        let result = try await client.botsProfilesList(includeSessions: false, timeout: timing.slimTimeout)
         guard let raw = result["profiles"]?.array?.first(where: { RosterText.trimmed($0["name"]) == name }) else {
             if editing.createdRows[name] != nil { return local }
             throw BotWriteError(title: "", reason: String(localized: "Your gateway no longer lists this bot."))
@@ -607,7 +607,7 @@ extension BotStore {
         }
         var outcome = EditOutcome(titleApplied: nil, descriptionApplied: nil, reason: nil)
         do {
-            let result = try await client.call("profiles.configure", .object(params), timeout: .seconds(30))
+            let result = try await client.botsProfilesConfigure(params, timeout: .seconds(30))
             let applied = result["applied"]?.object
             if !metaPatch.isEmpty {
                 switch BotWriteOutcome.meta(result) {
@@ -667,11 +667,11 @@ extension BotStore {
             guard let self else { throw CancellationError() }
             let result: JSONValue
             do {
-                result = try await self.client.call("profiles.configure", [
-                    "name": .string(name),
-                    "ui_meta": [Self.headKey: record ?? .null],
-                    "ui_meta_expected_revisions": [Self.headKey: .number(Double(revision))],
-                ], timeout: .seconds(30))
+                result = try await self.client.botsProfilesConfigure(
+                    name: name,
+                    uiMeta: [Self.headKey: record ?? .null],
+                    expectedRevisions: [Self.headKey: .number(Double(revision))],
+                    timeout: .seconds(30))
             } catch {
                 let message = (error as? RPCError)?.message ?? ""
                 AppLog.note("bots", "save head \(name): failed, \(message.isEmpty ? "no answer" : message)")
@@ -712,8 +712,8 @@ extension BotStore {
             // upload is tried again after 2 s and 8 s: until it lands, the gateway still holds the photo.
             var retries = photos.timing.mirrorRetries[...]
             while true {
-                let result = try? await client.call("profiles.set_asset", ["name": .string(name), "asset": "avatar", "data": .string(dataURL)],
-                                                    timeout: photos.timing.uploadTimeout)
+                let result = try? await client.botsProfilesSetAsset(name: name, asset: "avatar", data: dataURL,
+                                                                    timeout: photos.timing.uploadTimeout)
                 if result?["ok"] == .bool(true) {
                     if photos.supportsAssets {
                         await photos.adopt(name, dataURL: dataURL)
@@ -726,14 +726,14 @@ extension BotStore {
                 if Task.isCancelled { return }
             }
         }
-        guard let current = try? await client.call("profiles.get_asset", ["name": .string(name), "asset": "avatar"], timeout: .seconds(30)) else { return }
+        guard let current = try? await client.botsProfilesGetAsset(name: name, asset: "avatar", timeout: .seconds(30)) else { return }
         let found = current["found"] == .bool(true)
         guard found, HeadRecord.isHeadMirror(current["data"]?.string) else {
             // [photoheads] Not this app's copy (a photo someone chose, or nothing): left alone, and now known.
             if photos.supportsAssets { await photos.adopt(name, dataURL: found ? current["data"]?.string : nil) }
             return
         }
-        let cleared = try? await client.call("profiles.set_asset", ["name": .string(name), "asset": "avatar", "clear": true], timeout: .seconds(30))
+        let cleared = try? await client.botsProfilesClearAsset(name: name, asset: "avatar", timeout: .seconds(30))
         if cleared?["ok"] == .bool(true), photos.supportsAssets {       // [photoheads]
             await photos.adopt(name, dataURL: nil)
             patchRow(name) { $0["has_avatar"] = false }
@@ -760,10 +760,8 @@ extension BotStore {
                                            serverInjectsProtocol: editing.botModeProtocol ?? true, teammates: teammates)
         do {
             // A long handler on the gateway (bundled skills + default-plugins preflight on 0.23.5+): 300 s.
-            _ = try await client.call("profiles.create", [
-                "name": .string(slug), "description": .string(descriptionText), "clone_from": "default",
-                "no_skills": false, "share_auth": true, "soul": .string(soul),
-            ], timeout: editing.createTimeout)
+            _ = try await client.botsProfilesCreate(name: slug, description: descriptionText, soul: soul,
+                                                    timeout: editing.createTimeout)
         } catch let error as RPCError where error.code == 4062 {
             AppLog.note("bots", "create bot \(slug): refused, \(error.message)")
             throw NewBotError.inline(error.message)
@@ -790,7 +788,7 @@ extension BotStore {
         // Step 2: the meta write (best effort; a failure doesn't undo the bot).
         _ = try? await writeBotMeta(slug, failureTitle: failTitle) { _ in meta }
         // Step 4: only an explicit ok:false counts.
-        let readiness = try? await client.call("setup.runtime_check", ["profile": .string(slug)], timeout: .seconds(30))
+        let readiness = try? await client.botsRuntimeCheck(profile: slug, timeout: .seconds(30))
         let needsModel = readiness?["ok"] == .bool(false)
         // Step 5: the Bot Chat.
         _ = try? await mintFreshChat(profile: slug, displayName: display)
@@ -825,8 +823,8 @@ extension BotStore {
             throw BotChatError.createFailed(bot: displayName, detail: "the gateway returned no session id")
         }
         if let runtime = RosterText.trimmed(created["session_id"]) {
-            _ = try? await client.call("session.title", ["session_id": .string(runtime), "title": .string(RosterRules.botChatTitle),
-                                                         "profile": .string(name)], timeout: .seconds(30))
+            _ = try? await client.botsSessionTitle(sessionId: runtime, title: RosterRules.botChatTitle,
+                                                   profile: name, timeout: .seconds(30))
         }
         AppLog.trace("bots", "mint fresh chat for \(name): created \(AppLog.tag(stored))")
         mintedChats[name] = stored

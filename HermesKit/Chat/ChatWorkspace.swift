@@ -56,14 +56,10 @@ nonisolated struct ChatWorkspace: Sendable {
         items.map { URLQueryItem(name: $0.0, value: $0.1) } + (profile.map { [URLQueryItem(name: "profile", value: $0)] } ?? [])
     }
 
-    private func read(_ path: String, _ items: [(String, String)]) async throws -> JSONValue {
-        let data = try await client.rest("GET", path, query: query(items), body: nil)
-        return try ChatJSON.parse(data)
-    }
-
     /// A folder's entries, folders first, then by name.
     func list(_ directory: String) async throws -> [WorkspaceEntry] {
-        let json = try await read("/api/fs/list", [("path", directory)])
+        let data = try await client.chatWorkspaceFiles(query: query([("path", directory)]))
+        let json = try ChatJSON.parse(data)
         if let error = json["error"]?.nonEmptyString { throw MenusError(error) }
         let entries = (json["entries"]?.array ?? []).compactMap { e -> WorkspaceEntry? in
             guard let name = e["name"]?.nonEmptyString else { return nil }
@@ -81,7 +77,8 @@ nonisolated struct ChatWorkspace: Sendable {
     }
 
     func readText(_ path: String) async throws -> WorkspaceFileText {
-        let json = try await read("/api/fs/read-text", [("path", path)])
+        let data = try await client.chatWorkspaceFileText(query: query([("path", path)]))
+        let json = try ChatJSON.parse(data)
         return WorkspaceFileText(path: json["path"]?.nonEmptyString ?? path, text: json["text"]?.string ?? "",
                                  binary: json["binary"]?.bool ?? false, truncated: json["truncated"]?.bool ?? false,
                                  byteSize: json["byteSize"]?.int ?? json["byte_size"]?.int)   // [morepages]
@@ -89,7 +86,8 @@ nonisolated struct ChatWorkspace: Sendable {
 
     /// Uncommitted changes in the chat's folder.
     func changes(in directory: String) async throws -> [WorkspaceChange] {
-        let json = try await read("/api/git/review/list", [("path", directory), ("scope", "uncommitted")])
+        let data = try await client.chatWorkspaceChanges(query: query([("path", directory), ("scope", "uncommitted")]))
+        let json = try ChatJSON.parse(data)
         if let error = json["error"]?.nonEmptyString { throw MenusError(error) }
         return (json["files"]?.array ?? []).compactMap { f -> WorkspaceChange? in
             guard let path = f["path"]?.nonEmptyString else { return nil }
@@ -103,8 +101,9 @@ nonisolated struct ChatWorkspace: Sendable {
     }
 
     func diff(in directory: String, file: WorkspaceChange) async throws -> String {
-        let json = try await read("/api/git/review/diff", [("path", directory), ("file", file.path), ("scope", "uncommitted"),
-                                                          ("staged", file.staged ? "true" : "false")])
+        let data = try await client.chatWorkspaceDiff(query: query([("path", directory), ("file", file.path), ("scope", "uncommitted"),
+                                                                   ("staged", file.staged ? "true" : "false")]))
+        let json = try ChatJSON.parse(data)
         return json["diff"]?.string ?? ""
     }
 
@@ -113,7 +112,7 @@ nonisolated struct ChatWorkspace: Sendable {
     func rename(path: String, to newName: String) async throws -> String {
         let body = try JSONValue.object(["path": .string(path), "name": .string(newName)]).encoded()
         do {
-            let data = try await client.rest("POST", "/api/fs/rename", query: query([]), body: body)
+            let data = try await client.chatWorkspaceRename(query: query([]), body: body)
             let json = try ChatJSON.parse(data)
             if let error = json["detail"]?.nonEmptyString ?? json["error"]?.nonEmptyString, json["ok"]?.bool == false {
                 throw MenusError(error)
@@ -133,7 +132,8 @@ nonisolated struct ChatWorkspace: Sendable {
         var items = [("path", path)]
         if let sessionId, !sessionId.isEmpty { items.append(("session_id", sessionId)) }
         do {
-            return FsStatResult.read(try await read("/api/fs/stat", items))
+            let data = try await client.chatWorkspaceFileStat(query: query(items))
+            return FsStatResult.read(try ChatJSON.parse(data))
         } catch let http as HTTPError where http.status == 404 {
             return nil
         }
@@ -141,7 +141,8 @@ nonisolated struct ChatWorkspace: Sendable {
 
     /// [v1.0.0] Reads `fs_rename` / `fs_rename_pending` capability flags from `GET /api/status`.
     func renameCapability() async -> FsRenameCapability {
-        guard let json = try? await read("/api/status", []) else { return .unsupported }
+        guard let data = try? await client.chatWorkspaceStatus(query: query([])),
+              let json = try? ChatJSON.parse(data) else { return .unsupported }
         return FsRenameCapability.read(json)
     }
 }

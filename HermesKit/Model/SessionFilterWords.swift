@@ -118,6 +118,19 @@ nonisolated enum SessionProjects {
         return confirmed.subtracting(unknownOrOccupied)
     }
 
+    /// The key of the project that holds a chat: its explicit `project_id` membership first (`""` = taken out of its
+    /// project, i.e. Home on Hermes 1.0+); otherwise (nil: an older gateway that has no membership, or no member set)
+    /// the longest folder match. Compatible with both project models.
+    static func key(projectId: String?, cwd: String?, profile: String, projectsByProfile: [String: [SessionProject]]) -> String {
+        if let projectId {
+            if projectId.isEmpty { return homeKey }
+            if let project = projectsByProfile[profile]?.first(where: { $0.id == projectId }) {
+                return key(project, profile: profile)
+            }
+        }
+        return key(cwd: cwd, profile: profile, projectsByProfile: projectsByProfile)
+    }
+
     /// The key of the project that holds a chat's folder (the longest folder match); Home when none does.
     static func key(cwd: String?, profile: String, projectsByProfile: [String: [SessionProject]]) -> String {
         guard let projects = projectsByProfile[profile], !projects.isEmpty,
@@ -127,8 +140,14 @@ nonisolated enum SessionProjects {
 
     /// Resolves `cwd` against `profile`'s projects first, falling back to any other profile's registered project
     /// folders/worktrees (longest match) so a second bot working in a shared coding repo isn't dropped into Home.
-    static func keyAcrossProfiles(cwd: String?, profile: String, projectsByProfile: [String: [SessionProject]],
+    static func keyAcrossProfiles(projectId: String? = nil, cwd: String?, profile: String, projectsByProfile: [String: [SessionProject]],
                                   linkedRepos: [(project: String, path: String)] = []) -> String {
+        if let projectId {
+            if projectId.isEmpty { return homeKey }
+            if let project = projectsByProfile[profile]?.first(where: { $0.id == projectId }) {
+                return key(project, profile: profile)
+            }
+        }
         let own = key(cwd: cwd, profile: profile, projectsByProfile: projectsByProfile)
         if own != homeKey { return own }
         guard let trimmed = cwd?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return homeKey }

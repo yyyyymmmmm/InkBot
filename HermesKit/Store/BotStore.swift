@@ -802,8 +802,8 @@ final class BotStore {
     func registryLookup(name: String, displayName: String) async throws -> RosterSessionRef? {
         let result: JSONValue
         do {
-            result = try await client.call("session.list", ["profile": .string(name), "title": .string(RosterRules.botChatTitle),
-                                                            "limit": 200, "include_hidden": true], timeout: timing.lookupTimeout)
+            result = try await client.botsSessionList(profile: name, title: RosterRules.botChatTitle, limit: 200,
+                                                      includeHidden: true, timeout: timing.lookupTimeout)
         } catch {
             let detail = RosterText.nonBlank((error as? RPCError)?.message ?? RosterRules.errorText(error))
             throw BotChatError.registryCheckFailed(bot: displayName, detail: detail)
@@ -880,9 +880,8 @@ final class BotStore {
         if let runtime = RosterText.trimmed(created["session_id"]) {
             do {
                 // `profile` on every session RPC (04 §1.4).
-                _ = try await client.call("session.title", ["session_id": .string(runtime), "title": .string(RosterRules.botChatTitle),
-                                                            "profile": .string(profile.name)],
-                                          timeout: timing.lookupTimeout)
+                _ = try await client.botsSessionTitle(sessionId: runtime, title: RosterRules.botChatTitle,
+                                                      profile: profile.name, timeout: timing.lookupTimeout)
             } catch let error where Self.titleInUse.test(RosterRules.errorText(error)) {
                 // Another device minted it first: open the winner.
                 AppLog.trace("bots", "mint chat for \(profile.name): title race, another device won, opening it")
@@ -1009,7 +1008,7 @@ final class BotStore {
         let client = self.client, timeout = timing.slimTimeout
         let issued = Date()       // settings stream: the write fence compares against when the read was sent
         let slim = Task { [weak self] in
-            guard let result = try? await client.call("profiles.list", ["include_sessions": false], timeout: timeout),
+            guard let result = try? await client.botsProfilesList(includeSessions: false, timeout: timeout),
                   let rows = result["profiles"]?.array, let self, !Task.isCancelled, !self.stopped,
                   generation == self.lifecycle, self.phase < .full else { return }
             self.applySlim(rows, issuedAt: issued)
@@ -1029,8 +1028,8 @@ final class BotStore {
         let generation = lifecycle, client = self.client, timeout = min(timing.lookupTimeout, .seconds(3))
         visibleLookup = Task { [weak self] in
             guard self?.listVisible == true, self?.appActive == true, !Task.isCancelled,
-                  let result = try? await client.call("session.list", ["profile": .string(name),
-                      "title": .string(RosterRules.botChatTitle), "limit": 1, "include_hidden": true], timeout: timeout),
+                  let result = try? await client.botsSessionList(profile: name, title: RosterRules.botChatTitle, limit: 1,
+                                                                 includeHidden: true, timeout: timeout),
                   let match = RosterSessionRef(json: result["sessions"]?.array?.first), match.isBotChat, !match.id.isEmpty,
                   let self, !Task.isCancelled, generation == self.lifecycle, self.phase == .slim,
                   self.appActive, self.listVisible, self.mintedChats[name] == nil,
@@ -1107,7 +1106,7 @@ final class BotStore {
             let startedAt = ContinuousClock.now
             let issued = Date()       // settings stream: the write fence compares against when the read was sent
             do {
-                let result = try await client.call("profiles.list", [:], timeout: timing.fullTimeout)
+                let result = try await client.botsProfilesList(timeout: timing.fullTimeout)
                 guard !Task.isCancelled, !stopped else { return }
                 let snapshot = try RosterSnapshot.decode(result)
                 lastReadDuration = ContinuousClock.now - startedAt

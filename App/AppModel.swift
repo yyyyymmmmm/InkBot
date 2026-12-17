@@ -1329,11 +1329,11 @@ final class AppModel: AppServices {
             screen.sessionProject = nil
             return
         }
-        let cwd = live.menus.cwd ?? live.storedSessionId.flatMap {
-            store.listedRow(id: $0, profile: live.profile)?.cwd
-                ?? store.archivedRow(id: $0, profile: live.profile)?.cwd
+        let listed = live.storedSessionId.flatMap {
+            store.listedRow(id: $0, profile: live.profile) ?? store.archivedRow(id: $0, profile: live.profile)
         }
-        let key = store.projectKeyFor(cwd: cwd, profile: live.profile)
+        let cwd = live.menus.cwd ?? listed?.cwd
+        let key = store.projectKeyFor(cwd: cwd, profile: live.profile, projectId: listed?.projectId)
         guard key != SessionProjects.homeKey else {
             screen.sessionProject = nil
             return

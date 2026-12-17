@@ -1205,7 +1205,7 @@ final class LiveChatSession: ChatSessionModel {
             while true {
                 attempt += 1
                 do {
-                    return try await client.call("session.resume", params, timeout: timeout)
+                    return try await client.resumeSession(params, timeout: timeout)
                 } catch let error as RPCError {
                     // 4007 "session no longer live": the stale record is gone, repeat once at once (04 §2.4.1).
                     if error.code == 4007, error.message.localizedCaseInsensitiveContains("no longer live"), attempt == 1 {
@@ -1790,7 +1790,7 @@ final class LiveChatSession: ChatSessionModel {
                 guidance = applyAutoGuidance(to: &params, text: promptText)
             }
             do {
-                let result = try await client.call("prompt.submit", .object(params), timeout: submitTimeout)
+                let result = try await client.chatSubmitPrompt(.object(params), timeout: submitTimeout)
                 guidanceAdmissions.submitted(guidance, result)
                 AppLog.trace("send", "send \(lid) accepted on rt \(AppLog.tag(rid)): status \(result["status"]?.string ?? "-"), user row \(result["user_row_id"]?.positiveInt.map(String.init) ?? "-"), try \(attempt), queued=\(useQueued), \(AppLog.ms(since: sendStart)) ms")
                 endOwnerWait()
@@ -2128,7 +2128,7 @@ final class LiveChatSession: ChatSessionModel {
             await interrupt?.value
             guard !Task.isCancelled, self?.runtimeSessionId == rid else { return }
             if stopping && self?.turn.stopTerminalPending != true { return }
-            let result = try? await client.call("session.active_list", .object([:]), timeout: timeout)
+            let result = try? await client.chatActiveSessions(.object([:]), timeout: timeout)
             guard let self, !Task.isCancelled, self.handoffGeneration == generation,
                   self.runtimeSessionId == rid, self.heldEpoch == epoch, self.turn.userAnchorId == anchor,
                   let entry = result?["sessions"]?.array?.first(where: { ($0["id"]?.string ?? $0["session_id"]?.string) == rid }) else { return }
@@ -2443,7 +2443,7 @@ final class LiveChatSession: ChatSessionModel {
         if let profileParam { params["profile"] = .string(profileParam) }
         if queueHoldSupported && holdQueueOnInterrupt { params["hold_queue"] = true }
         do {
-            _ = try await client.call("session.interrupt", .object(params), timeout: interruptTimeout)
+            _ = try await client.chatInterruptSession(.object(params), timeout: interruptTimeout)
 
             AppLog.trace("turn", "stop: interrupt accepted on rt \(AppLog.tag(rid))")
         } catch let error as RPCError where error.code == 4064 {
@@ -2468,7 +2468,7 @@ final class LiveChatSession: ChatSessionModel {
                 if let profileParam { p2["profile"] = .string(profileParam) }
                 if queueHoldSupported && holdQueueOnInterrupt { p2["hold_queue"] = true }
                 AppLog.trace("turn", "stop: resumed rt \(AppLog.tag(rid2)) still running, interrupting it")
-                do { _ = try await client.call("session.interrupt", .object(p2), timeout: interruptTimeout) } catch {   // [diagnostics]
+                do { _ = try await client.chatInterruptSession(.object(p2), timeout: interruptTimeout) } catch {   // [diagnostics]
                     AppLog.swallowed("turn", "stop: second interrupt on rt \(AppLog.tag(rid2))", error)
                 }
             } else {
@@ -2494,7 +2494,7 @@ final class LiveChatSession: ChatSessionModel {
         let timeout = interruptTimeout
         Task { [weak self] in
             do {
-                _ = try await client.call("session.interrupt", .object(params), timeout: timeout)
+                _ = try await client.chatInterruptSession(.object(params), timeout: timeout)
             } catch let error as RPCError where error.code == 4064 {
                 self?.onRosterStale?()
             } catch let error as RPCError where error.code == 5032 || error.isTimeout || error.isConnectionLost || error.isNotConnected {
@@ -2518,7 +2518,7 @@ final class LiveChatSession: ChatSessionModel {
         let timeout = interruptTimeout
         Task { [weak self] in
             do {
-                _ = try await client.call("session.interrupt", .object(params), timeout: timeout)
+                _ = try await client.chatInterruptSession(.object(params), timeout: timeout)
             } catch {
                 // Still couldn't stop it: stop hiding the turn; never drop a completed reply.
                 AppLog.note("turn", "stop: second interrupt on rt \(AppLog.tag(rid)) failed (\(LiveChatSession.logError(error))); turn shown again, end read forced")

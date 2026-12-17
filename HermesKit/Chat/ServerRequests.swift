@@ -949,7 +949,7 @@ import Synchronization
         defer { probing.remove(session) }
         var params: [String: JSONValue] = ["session_id": .string(session), "last_seen": 2_147_483_647]
         if let profile = runtimes[session]?.profileParam { params["profile"] = .string(profile) }
-        _ = try? await client.call("session.events.since", .object(params), timeout: .seconds(10))
+        _ = try? await client.probeSessionEvents(.object(params))
     }
 
     /// A clarify tool started: if no question reaches us within 4 s, probe; still none → "didn't reach the app".
@@ -1001,7 +1001,7 @@ import Synchronization
         if let profile = runtimes[session]?.profileParam { params["profile"] = .string(profile) }
         let client = self.client
         Task { [weak self] in
-            guard let result = try? await client.call("approval.pending", .object(params), timeout: .seconds(30)) else { return }
+            guard let result = try? await client.approvalPending(.object(params)) else { return }
             guard let self, !self.shutDown, self.approvalsRevision[session, default: 0] == revision else { return }
             self.reconcileApprovals(session, result["approvals"]?.array ?? [])
         }
@@ -1128,7 +1128,7 @@ import Synchronization
         if let profile = runtimes[session]?.profileParam { params["profile"] = .string(profile) }
         noteAnswered(id)
         do {
-            _ = try await client.call("clarify.respond", .object(params), timeout: timing.lockTimeout)
+            _ = try await client.respondClarify(.object(params), timeout: timing.lockTimeout)
         } catch {
             forgetAnswered(id)
             if let rpc = error as? RPCError, rpc.isNotConnected { throw PromptAnswerError(message: Self.offline, offline: true) }
@@ -1155,7 +1155,7 @@ import Synchronization
         ]
         if let profile = runtimes[entry.sessionId]?.profileParam { params["profile"] = .string(profile) }
         let client = self.client
-        Task { _ = try? await client.call("approval.received", .object(params), timeout: .seconds(10)) }
+        Task { _ = try? await client.markApprovalReceived(.object(params)) }
     }
 
     func answerApproval(_ id: String, _ choice: ApprovalChoice, reason: String? = nil, expectedDigest: String? = nil) async throws {
@@ -1233,7 +1233,7 @@ import Synchronization
         while true {
             attempt += 1
             do {
-                _ = try await client.call("approval.respond", .object(params), timeout: timing.approvalRespondTimeout)
+                _ = try await client.respondApproval(.object(params), timeout: timing.approvalRespondTimeout)
                 return
             } catch let error as RPCError where error.isTimeout && attempt == 1 {
                 continue
@@ -1264,7 +1264,7 @@ import Synchronization
             if let request = entry.queueRequestId { params["request_id"] = .string(request) }
             if let profile = runtimes[entry.sessionId]?.profileParam { params["profile"] = .string(profile) }
             let client = self.client
-            Task { _ = try? await client.call("approval.respond", .object(params), timeout: .seconds(30)) }
+            Task { _ = try? await client.respondApproval(.object(params), timeout: .seconds(30)) }
         }
     }
 
@@ -1303,7 +1303,7 @@ import Synchronization
                     var params: [String: JSONValue] = ["request_id": .string(requestId), "question_id": .string(qid),
                                                        "answer": answer.map(JSONValue.string) ?? .null]
                     if let profile { params["profile"] = .string(profile) }
-                    let result = try await client.call("clarify.lock", .object(params), timeout: timing.lockTimeout)
+                    let result = try await client.lockClarify(.object(params), timeout: timing.lockTimeout)
                     if result["status"]?.string == "expired" { break }   // the wait already ended: done (web parity)
                 }
             }
@@ -1502,7 +1502,7 @@ import Synchronization
         let site = LateLogin.site(entry.params)
         var params: [String: JSONValue] = ["kind": "login", "label": .string(site), "origin": .string(origin), "secret": .object(secret)]
         if let profile = runtimes[entry.sessionId]?.profileParam { params["profile"] = .string(profile) }
-        _ = try await client.call("vault.add", .object(params), timeout: .seconds(30))
+        _ = try await client.vaultAdd(.object(params))
         AppLog.trace("chat", "late login \(AppLog.tag(entry.id)) saved to the bot's Passwords & Logins")
         return site
     }

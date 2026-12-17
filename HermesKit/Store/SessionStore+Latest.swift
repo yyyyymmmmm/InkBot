@@ -169,8 +169,8 @@ extension SessionStore {
                 cap: SessionLatestRules.window)
         }
         if view.projectFilter.count == 1, let projectKey = view.projectFilter.first {
-            let projectLive = livePool.filter { projectKeyFor(cwd: $0.cwd, profile: $0.profile) == projectKey }
-            let projectArchived = archivedPool.filter { projectKeyFor(cwd: $0.cwd, profile: $0.profile) == projectKey }
+            let projectLive = livePool.filter { self.projectKey(for: $0) == projectKey }
+            let projectArchived = archivedPool.filter { self.projectKey(for: $0) == projectKey }
             add(projectLive, cap: SessionLatestRules.window)
             add(projectArchived, cap: SessionLatestRules.window)
         }

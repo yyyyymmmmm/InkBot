@@ -152,7 +152,7 @@ actor GatewayAuth {
         noteCookies(response)
         // [kept-session] Only a 401 Hermes wrote is worth a refresh: one from whatever stands in front of it says nothing
         // about this session, and the refresh would go to the same wall.
-        if response.statusCode == 401, retryOn401, route.contains("/api/"), GatewayRefusal.isHermes(data) {
+        if response.statusCode == 401, retryOn401, route.contains(SettingsAuthPath.apiPrefix), GatewayRefusal.isHermes(data) {
             try await refresh(sentAccess: sentAccess, trigger: "401")
             if kind == .nous, let sentAccess, stored.nous?.accessToken == sentAccess {
                 AppLog.note("auth", "401 refresh returned the same access token; keeping session for later retry")
@@ -266,7 +266,7 @@ actor GatewayAuth {
             verified = true
         }
         noteCookies(response)
-        guard response.statusCode == 401, !retried, route.contains("/api/") else { return false }
+        guard response.statusCode == 401, !retried, route.contains(SettingsAuthPath.apiPrefix) else { return false }
         if let body, !GatewayRefusal.isHermes(body) {
             AppLog.note("auth", "transfer answered 401, not by Hermes: session kept")
             return false
@@ -494,7 +494,7 @@ actor GatewayAuth {
         // and saved its successor while ours was out. That successor is read once and used (renewed if due); a second
         // refusal ends the session as before.
         for attempt in 0..<2 {
-            let url = try GatewayAddress.endpoint(base: base, path: "/auth/native/refresh")
+            let url = try GatewayAddress.endpoint(base: base, path: SettingsAuthPath.authNativeRefresh)
             // Never shorten `/auth/native/refresh` to a restore budget: `verify(budget:)` enforces its deadline with
             // `untilDeadline` so the caller moves on while the rotation runs to completion and saves the rotated pair.
             let timeout = Self.refreshTimeout
@@ -587,7 +587,7 @@ actor GatewayAuth {
 
     /// GET /api/auth/me: verified (D4) means 2xx and a body that parses as a JSON object; nothing inside is read.
     func checkMe(retry: Bool, timeout: TimeInterval) async throws {
-        let url = try GatewayAddress.endpoint(base: base, path: "/api/auth/me")
+        let url = try GatewayAddress.endpoint(base: base, path: SettingsAuthPath.authMe)
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await send(request, retryOn401: retry)
@@ -603,7 +603,7 @@ actor GatewayAuth {
             // [offline] §3.5: the saved address answers, but has no session check. A Hermes from before gateway
             // sign-in still answers its public status (the sign-in form's rule, `SignInFlows.passwordSignIn`);
             // anything else there is not Hermes. One unauthenticated-safe read, only on this path.
-            var probe = URLRequest(url: try GatewayAddress.endpoint(base: base, path: "/api/status"), timeoutInterval: min(timeout, 5))
+            var probe = URLRequest(url: try GatewayAddress.endpoint(base: base, path: SettingsAuthPath.status), timeoutInterval: min(timeout, 5))
             probe.setValue("application/json", forHTTPHeaderField: "Accept")
             let answer = try? await send(probe, retryOn401: false)
             let failure = Self.missingSessionCheck(status: answer?.1.statusCode, body: answer?.0)
@@ -701,7 +701,7 @@ actor GatewayAuth {
             verified = true
             return LoopbackSession.ticket(token)
         }
-        let url = try GatewayAddress.endpoint(base: base, path: "/api/auth/ws-ticket")
+        let url = try GatewayAddress.endpoint(base: base, path: SettingsAuthPath.authWsTicket)
         var request = URLRequest(url: url, timeoutInterval: Double(timeout.components.seconds))
         request.httpMethod = "POST"
         request.httpBody = Data("{}".utf8)
@@ -735,7 +735,7 @@ actor GatewayAuth {
         case 404, 405:
             // [connect-fast] The address answers but has no ticket route: not Hermes, or a Hermes from before gateway
             // sign-in (the same `/api/status` probe the session check made, `missingSessionCheck`).
-            var probe = URLRequest(url: try GatewayAddress.endpoint(base: base, path: "/api/status"), timeoutInterval: 5)
+            var probe = URLRequest(url: try GatewayAddress.endpoint(base: base, path: SettingsAuthPath.status), timeoutInterval: 5)
             probe.setValue("application/json", forHTTPHeaderField: "Accept")
             let answer = try? await send(probe, retryOn401: false)
             let failure = Self.missingSessionCheck(status: answer?.1.statusCode, body: answer?.0)
@@ -756,9 +756,9 @@ actor GatewayAuth {
     }
 
     private nonisolated static func isAuthenticatedAPI(_ route: String) -> Bool {
-        guard route.contains("/api/") else { return false }
+        guard route.contains(SettingsAuthPath.apiPrefix) else { return false }
         let path = route.split(separator: "?", maxSplits: 1).first.map(String.init) ?? route
-        return path != "/api/status" && path != "/api/auth/providers"
+        return path != SettingsAuthPath.status && path != SettingsAuthPath.authProviders
     }
 
     // MARK: Persistence

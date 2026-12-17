@@ -236,7 +236,7 @@ nonisolated enum DrawerChatFilter: String, CaseIterable, Sendable {
                 let key = DrawerChatList.id(row)
                 guard seen.insert(key).inserted, !store.leaving.contains(key), !hidden.contains(row.id),
                       !SessionRules.isPlumbing(title: row.title, hidden: row.hidden) else { continue }
-                let folder = hasProjectRules ? store.projectKeyFor(cwd: row.cwd, profile: row.profile) : SessionProjects.homeKey
+                let folder = hasProjectRules ? store.projectKeyFor(cwd: row.cwd, profile: row.profile, projectId: row.projectId) : SessionProjects.homeKey
                 let run = runs.contains(key) || !SessionList.isVisible(row) || batch.raw[key].map(SessionRules.isBackgroundRun) == true
                 let external = run || ChatSource.isMessaging(row.source)
                 if !external, !archived.contains(folder), SessionListPipeline.matches(.needsYou, row) {

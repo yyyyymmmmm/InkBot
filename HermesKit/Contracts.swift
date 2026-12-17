@@ -548,6 +548,9 @@ nonisolated enum ConversationUnreadBadge {
 nonisolated struct SessionSummary: Identifiable, Hashable, Sendable {
     var id: String                   // stored session id
     var profile: String
+    /// [project-membership] Explicit project id from the session row (`project_id` on the wire): nil = not told
+    /// (infer from the folder); "" = taken out of its project (Home); "p_…" = in that project. Hermes 1.0+ only.
+    var projectId: String? = nil
     var title: String
     var preview: String?
     var lastActive: Date?

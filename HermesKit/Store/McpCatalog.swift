@@ -225,7 +225,7 @@ extension CapabilitiesStore {
     func mcpCatalog(_ profile: String) async throws -> [McpCatalogEntry]? {
         let data: Data
         do {
-            data = try await client.rest("GET", "/api/mcp/catalog", query: query(profile), body: nil)
+            data = try await client.mcpCatalog(query: query(profile))
         } catch let error as HTTPError where (error.status == 404 && (error.body ?? "").contains("Not Found")) || error.status == 410 {
             return nil
         }
@@ -252,7 +252,7 @@ extension CapabilitiesStore {
         let body = JSONValue.object(["name": .string(name), "env": .object(env.mapValues { .string($0) }), "enable": .bool(true)])
         let rawStarted: Data
         do {
-            rawStarted = try await client.rest("POST", "/api/mcp/catalog/install", query: query(profile), body: try? body.encoded())
+            rawStarted = try await client.mcpCatalogInstall(query: query(profile), body: try? body.encoded())
         } catch let error as HTTPError where error.status == 404 || error.status == 410 {
             if let config = McpCatalog.builtInConfig(for: name) {
                 try await mcpAdd(name, config: config, bearer: nil, profile: profile)
@@ -266,18 +266,17 @@ extension CapabilitiesStore {
         }
         let started = try json(rawStarted)
         guard started["background"]?.bool == true, let action = RosterText.trimmed(started["action"]) else {
-            _ = try? await client.call("reload.mcp", ["confirm": true], timeout: .seconds(30))
+            _ = try? await client.reloadMcp()
             return
         }
         let deadline = Date().addingTimeInterval(10 * 60)
         while Date() < deadline {
             try await Task.sleep(for: pollInterval)
-            let raw = try await client.rest("GET", "/api/actions/\(action)/status",
-                                            query: [URLQueryItem(name: "lines", value: "1"), URLQueryItem(name: "profile", value: profile)], body: nil)
+            let raw = try await client.mcpCatalogActionStatus(action, query: [URLQueryItem(name: "lines", value: "1"), URLQueryItem(name: "profile", value: profile)])
             let status = Self.status(try JSONValue.parse(raw), name: action)
             if !status.running {
                 if status.exitCode != 0 { throw HTTPError(status: 500, body: #"{"detail":"\#(String(localized: "The install didn’t finish. See why on the computer running Hermes."))"}"#) }
-                _ = try? await client.call("reload.mcp", ["confirm": true], timeout: .seconds(30))
+                _ = try? await client.reloadMcp()
                 return
             }
         }

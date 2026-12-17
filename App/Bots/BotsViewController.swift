@@ -2516,7 +2516,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             // Some background probes use a regular source. The raw row distinguishes these from user chats.
             if let store, store.showBackgroundRuns, let row = store.row(for: chat.id), row.profile == chat.profile,
                SessionRules.isBackgroundRun(row) || SessionStore.isScheduledRun(row) { return false }
-            if !archived.isEmpty, let store, archived.contains(store.projectKeyFor(cwd: chat.cwd, profile: chat.profile)) { return false }
+            if !archived.isEmpty, let store, archived.contains(store.projectKey(for: chat)) { return false }
             return true
         }
     }

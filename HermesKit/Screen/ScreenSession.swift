@@ -212,7 +212,7 @@ import Foundation
 
     private func readStatus(_ token: Int, quiet: Bool = false) async {
         do {
-            let value = try await env.client.call("display.status", ScreenWire.profileParams(profile), timeout: ScreenWire.statusTimeout)
+            let value = try await env.client.screenStatus(ScreenWire.profileParams(profile), timeout: ScreenWire.statusTimeout)
             guard token == statusGeneration, !left else { return }
             guard let parsed = ScreenStatus.parse(value) else {
                 if !quiet, status == nil { statusFailure = String(localized: "The gateway’s answer could not be read") }
@@ -354,8 +354,8 @@ import Foundation
 
     private func runAttach(_ generation: Int, prior: ScreenViewer?) async {
         do {
-            let value = try await env.client.call("display.observe", ScreenWire.observeParams(profile: profile, viewerId: prior?.id),
-                                                  timeout: ScreenWire.observeTimeout)
+            let value = try await env.client.screenObserve(ScreenWire.observeParams(profile: profile, viewerId: prior?.id),
+                                                           timeout: ScreenWire.observeTimeout)
             guard generation == attachGeneration, !left else { return }
             guard let observed = ScreenObserved.parse(value) else { throw RPCError(code: 5300, message: String(localized: "The gateway’s answer could not be read."), data: nil) }
             let wasSeed = unverifiedSeed
@@ -368,13 +368,13 @@ import Foundation
             // §5.8: the lease still names an id this app held on the old connection. Look again, then take it with
             // the new id.
             if ScreenHolds.shouldReclaim(prior: prior, minted: minted, lease: lease, own: env.holds.own(env.accountId, profile)) {
-                let fresh = try? await env.client.call("display.status", ScreenWire.profileParams(profile), timeout: ScreenWire.statusTimeout)
+                let fresh = try? await env.client.screenStatus(ScreenWire.profileParams(profile), timeout: ScreenWire.statusTimeout)
                 guard generation == attachGeneration, !left else { return }
                 if let fresh, let recheck = ScreenStatus.parse(fresh) {
                     applyAuthoritative(recheck)
                     if ScreenHolds.shouldReclaim(prior: prior, minted: minted, lease: lease, own: env.holds.own(env.accountId, profile)) {
-                        let got = try? await env.client.call("display.lease.acquire", ScreenWire.acquireParams(profile: profile, viewerId: minted.id),
-                                                             timeout: ScreenWire.leaseTimeout)
+                        let got = try? await env.client.screenLease(.acquire, params: ScreenWire.acquireParams(profile: profile, viewerId: minted.id),
+                                                                    timeout: ScreenWire.leaseTimeout)
                         if left {
                             // Closed while the acquire ran: do not leave the new id holding.
                             if got != nil { release(id: minted.id, forget: true) }
@@ -625,7 +625,7 @@ import Foundation
         Task { [weak self] in
             guard let self else { return }
             do {
-                let value = try await self.env.client.call("display.start", ScreenWire.profileParams(self.profile), timeout: ScreenWire.startTimeout)
+                let value = try await self.env.client.screenStart(ScreenWire.profileParams(self.profile), timeout: ScreenWire.startTimeout)
                 guard !self.left else { return }
                 self.busy = nil
                 self.errorLine = nil
@@ -646,7 +646,7 @@ import Foundation
     /// "Take over" and "Resume control".
     func takeOver() {
         guard !left, busy == nil, let viewer, canTake else { return }
-        leaseCall(.take, ScreenWire.acquireParams(profile: profile, viewerId: viewer.id), method: "display.lease.acquire") { session in
+        leaseCall(.take, ScreenWire.acquireParams(profile: profile, viewerId: viewer.id), verb: .acquire) { session in
             if session.conn != .live, session.conn != .attaching { session.attach(auto: false) }
         }
     }
@@ -656,9 +656,9 @@ import Foundation
         guard !left, busy == nil else { return }
         if holding, let viewer {
             releaseButtons()
-            leaseCall(.give, ScreenWire.releaseParams(profile: profile, viewerId: viewer.id, force: false), method: "display.lease.release")
+            leaseCall(.give, ScreenWire.releaseParams(profile: profile, viewerId: viewer.id, force: false), verb: .release)
         } else if let held {
-            leaseCall(.give, ScreenWire.releaseParams(profile: profile, viewerId: held.id, force: true), method: "display.lease.release") { session in
+            leaseCall(.give, ScreenWire.releaseParams(profile: profile, viewerId: held.id, force: true), verb: .release) { session in
                 session.env.holds.forget(session.env.accountId, session.profile)
             }
         }
@@ -667,16 +667,16 @@ import Foundation
     /// "Hand back (force)": returns another viewer's control to the bot.
     func forceHandBack() {
         guard !left, busy == nil else { return }
-        leaseCall(.force, ScreenWire.releaseParams(profile: profile, viewerId: nil, force: true), method: "display.lease.release")
+        leaseCall(.force, ScreenWire.releaseParams(profile: profile, viewerId: nil, force: true), verb: .release)
     }
 
-    private func leaseCall(_ kind: Busy, _ params: JSONValue, method: String, then: (@MainActor (ScreenSession) -> Void)? = nil) {
+    private func leaseCall(_ kind: Busy, _ params: JSONValue, verb: ScreenLeaseVerb, then: (@MainActor (ScreenSession) -> Void)? = nil) {
         busy = kind
         changed()
         Task { [weak self] in
             guard let self else { return }
             do {
-                let value = try await self.env.client.call(method, params, timeout: ScreenWire.leaseTimeout)
+                let value = try await self.env.client.screenLease(verb, params: params, timeout: ScreenWire.leaseTimeout)
                 guard !self.left else { return }
                 self.busy = nil
                 self.errorLine = nil                    // a call that worked clears an earlier failure
@@ -874,8 +874,8 @@ import Foundation
     /// close frame already gave it back). Only that answer forgets the hold.
     private func confirmReleased(id: String, wait: Duration) async {
         let hash = ScreenWire.viewerHash(id)
-        guard let value = try? await env.client.call("display.lease.release", ScreenWire.releaseParams(profile: profile, viewerId: id, force: true),
-                                                     timeout: wait),
+        guard let value = try? await env.client.screenLease(.release, params: ScreenWire.releaseParams(profile: profile, viewerId: id, force: true),
+                                                            timeout: wait),
               let lease = ScreenLease.parse(value["lease"]), !(lease.holder == .human && lease.viewerHash == hash) else {
             AppLog.note("screen", "hand-back not confirmed")
             return
@@ -890,8 +890,8 @@ import Foundation
     private func release(id: String, forget: Bool) {
         let client = env.client, holds = env.holds, account = env.accountId, profile = self.profile
         Task {
-            guard (try? await client.call("display.lease.release", ScreenWire.releaseParams(profile: profile, viewerId: id, force: true),
-                                          timeout: ScreenWire.leaseTimeout)) != nil else { return }
+            guard (try? await client.screenLease(.release, params: ScreenWire.releaseParams(profile: profile, viewerId: id, force: true),
+                                                 timeout: ScreenWire.leaseTimeout)) != nil else { return }
             if forget {
                 if holds.saved(account, profile)?.id == id { holds.forget(account, profile) }
                 if holds.own(account, profile)?.id == id { holds.clearOwn(account, profile) }
