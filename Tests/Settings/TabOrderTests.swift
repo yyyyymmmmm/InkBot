@@ -5,6 +5,28 @@ import Testing
 /// [taborder] Settings › Tabs: what is stored, how a bad or partial list reads, which tabs can be turned off, and how
 /// tabs are arranged. [customtabs] Hidden tabs and More pages as tabs.
 @Suite struct TabOrderTests {
+    #if !targetEnvironment(macCatalyst)
+    @Test func oldTaskTabsShareOneDashboard() {
+        for (id, tag) in [("tasks", 116), ("kanban", 113)] {
+            #expect(TabChoice(key: "page." + id) == .main(.jobs))
+            #expect(TabChoice(tag: tag) == .main(.jobs))
+            #expect(!TabChoice.pageIDs.contains(id))
+            #expect(TabChoice.dashboardPage(forSavedTag: tag) == id)
+        }
+        let storage = defaults()
+        storage.set(["sessions", "page.kanban", "jobs", "page.tasks", "page.files"], forKey: TabOrder.key)
+        #expect(TabOrder.tabs(in: storage) == [.main(.sessions), .main(.jobs), .page("files")])
+        #expect(TabChoice.dashboardPage(forSavedTag: 115) == nil)
+        #expect(TabOrder.normalized([.main(.sessions), .page("kanban"), .main(.jobs), .page("tasks"), .page("files")])
+                == [.main(.sessions), .main(.jobs), .page("files")])
+    }
+    #else
+    @Test func macKeepsSeparateTaskAndBoardPins() {
+        #expect(TabChoice(tag: 113) == .page("kanban"))
+        #expect(TabChoice(tag: 116) == .page("tasks"))
+    }
+    #endif
+
     private func defaults() -> UserDefaults {
         let name = "TabOrderTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!

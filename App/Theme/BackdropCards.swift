@@ -2,14 +2,14 @@
 // the app." Owner 2026-11-12: a switch, off until turned on: Theme › Backgrounds › App Background › Soft Cards
 // (`Backdrop.cards`, `hqn.appBackground.cards`); then, after the first build, "make it ALL right".
 //
-// While a page's picture shows and Soft Cards is on, every section of every list stands on ONE soft card
+// With Soft Cards enabled, each eligible section stands on one card, with or without wallpaper.
 // (`SoftCardSurface`, App/Theme/SoftCard.swift): its title, its rows and its note. Nothing nests.
 // - Plain lists (Bots, Sessions, Jobs, Tasks, Other Apps, Artifacts' days, Kanban): a section background
 //   (`BackdropCards.card`), `side` from the page's edges.
 // - Grouped pages (SwiftUI lists on `inkBotGroupedPage`, More, table pages): `BackdropPlates` draws the card behind each
 //   section, and the rows give up iOS's own card on it (`SkinListCards`, which asks `BackdropPlates.softRows`).
 // - What stands alone (a count, a note, an empty or error state): `inkBotPictureBacking`, `BackdropStateConfiguration`.
-// With no picture, in a sheet, in the Desktop Look (which draws no picture) or with the switch off, nothing changes.
+// Ordinary sheets and Desktop Look keep their own surfaces.
 
 import SwiftUI
 import UIKit
@@ -59,12 +59,8 @@ import UIKit
         list.map { objc_getAssociatedObject($0, cardedKey) != nil } ?? false
     }
 
-    /// For a row or a header drawn in SwiftUI on a tab's own list (which always shows the app's picture when there is
-    /// one): Soft Cards is on and the picture shows. Owner 2026-11-13 (a screenshot of Bots): "Look at the padding on top
-    /// and bottom of these. It's not even." A title brings room above it sized for the plain page, where it parts one
-    /// group from the last; on a card that room is the card's own inset, so a title on a card stands as far under the
-    /// card's top as its last row's words stand over the card's foot (about 17 pt). Each header takes its room from here.
-    static var live: Bool { Backdrop.app.cards && Backdrop.app.shows }
+    /// Tab roots use the preference directly. Presented pages also check their host's permission.
+    static var live: Bool { GroupedCardPolicy.active(enabled: Backdrop.app.cards, desktop: Theme.isDesktop, allowed: true) }
 
     /// `perWhole` for each whole of UI Scale past 100 % (less under it). A card's ends stay even at every UI Scale: the
     /// words grow with it inside a title's or a row's fixed room, so the room over a title is tuned by this (measured
@@ -103,9 +99,9 @@ import UIKit
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
-    /// Whether `controller`'s lists draw cards just now: its picture shows (`PageBackdrop`).
+    /// A sheet or a controller without a page backdrop keeps its own surfaces.
     static func on(_ controller: UIViewController?) -> Bool {
-        !Theme.isDesktop && Backdrop.app.cards && PageBackdrop.showsPicture(on: controller)
+        live && PageBackdrop.allowsCards(on: controller)
     }
 
     /// Puts `section` on a card when `on`: its rows move in `side` from the edges, and the card hugs its header and rows.
@@ -117,7 +113,7 @@ import UIKit
     /// - `extraTop`, `extraBottom`: more room inside the card at that end, where what stands there brings less of its
     ///   own than a row does (so the card's two ends stay even).
     static func card(_ section: NSCollectionLayoutSection, on: Bool, header: Bool = false, keepWidth: Bool = false, join: Join = [],
-                     extraTop: CGFloat = 0, extraBottom: CGFloat = 0) {
+                     extraTop: CGFloat = 0, extraBottom: CGFloat = 0, excludingHeader: CGFloat = 0) {
         guard on else { return }
         var insets = section.contentInsets
         // [mac] The card and what is on it stand clear of the Mac's scroller (`ScrollBarLane.listTrailing`), on every list.
@@ -135,7 +131,7 @@ import UIKit
         insets.bottom += bottom + (join.contains(.below) ? 0 : gap)
         section.contentInsets = insets
         let card = NSCollectionLayoutDecorationItem.background(elementKind: kind(join))
-        card.contentInsets = NSDirectionalEdgeInsets(top: join.contains(.above) || header ? 0 : max(0, insets.top - top),
+        card.contentInsets = NSDirectionalEdgeInsets(top: join.contains(.above) || header ? excludingHeader : max(0, insets.top - top),
                                                      leading: keepWidth ? side : insets.leading,
                                                      bottom: join.contains(.below) ? 0 : max(0, insets.bottom - bottom),
                                                      trailing: keepWidth ? side + lane : insets.trailing)
@@ -433,17 +429,26 @@ class BackdropCardView: UICollectionReusableView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 }
 
-/// [backdrop-cards] The grouped pages (SwiftUI lists on `inkBotGroupedPage`, More, table pages). While the picture shows
-/// and Soft Cards is on, each section is one soft card from its title's top to its note's foot, `BackdropCards.side`
+nonisolated enum GroupedCardPolicy {
+    static func allowsPage(presented: Bool, settings: Bool) -> Bool { !presented || settings }
+    static func active(enabled: Bool, desktop: Bool, allowed: Bool) -> Bool { enabled && !desktop && allowed }
+    static func usesPictureInk(active: Bool, picture: Bool) -> Bool { picture && !active }
+}
+
+/// Grouped pages can opt into cards without a picture. When active, each section is one soft card from its title's top to its note's foot, `BackdropCards.side`
 /// from the page's edges, as the plain lists' sections are; its rows give up iOS's own card (`softRows`), so there is
 /// one surface, not a card on a plate. Drawn in the list behind its rows and moved with it; only the sections near the
 /// screen get one.
 @MainActor final class BackdropPlates: NSObject {
     private weak var list: UIScrollView?
-    private let shows: () -> Bool
+    private var shows: () -> Bool
+    private var allowsCards: (() -> Bool)?
+    private var wantsCards: Bool {
+        GroupedCardPolicy.active(enabled: Backdrop.app.cards, desktop: Theme.isDesktop, allowed: allowsCards?() ?? BackdropCards.isCarded(list))
+    }
     /// [backdrop-ink] The mode whose colours read on the picture behind this list (`BackdropView.pageInk`): the list
     /// is drawn in it while Soft Cards is off (`inkList`).
-    private let ink: () -> UIUserInterfaceStyle
+    private var ink: () -> UIUserInterfaceStyle
     private var plates: [SoftCardSurface] = []
     private var watches: [NSKeyValueObservation] = []
     private var scheduled = false
@@ -481,7 +486,7 @@ class BackdropCardView: UICollectionReusableView {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     guard self.active || self.heldEdge || self.lifted != 0 || self.edgeHold.gaveUp
-                            || (Backdrop.app.cards && !Theme.isDesktop && self.shows()) else { return }
+                            || self.wantsCards else { return }
                     self.scrolled(); self.restEdge(); self.coverBar(); self.schedule()
                 }
             },
@@ -493,7 +498,7 @@ class BackdropCardView: UICollectionReusableView {
             MainActor.assumeIsolated { self?.edgeShownAgain() }
         })
         // (`pictureReady`: [backdrop-ink] the picture's tones are known once it is made.)
-        switchWatches = [Backdrop.didChange, Backdrop.pictureReady].map { name in
+        switchWatches = [Backdrop.didChange, Backdrop.pictureReady, Theme.didChange].map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.schedule() }
             }
@@ -508,10 +513,18 @@ class BackdropCardView: UICollectionReusableView {
     /// Attaches (once) to a table or a SwiftUI list; again later only redraws.
     /// `ink`: [backdrop-ink] the mode whose colours read on the picture behind the list (its page's `pageInk`).
     static func attach(to list: UIScrollView, loose: Set<String> = [], ink: @escaping () -> UIUserInterfaceStyle = { .unspecified },
-                       shows: @escaping () -> Bool) {
+                       allowsCards: (() -> Bool)? = nil, shows: @escaping () -> Bool) {
         guard list is UITableView || list is UICollectionView else { return }
-        if let existing = objc_getAssociatedObject(list, key) as? BackdropPlates { existing.schedule(); return }
+        // SwiftUI can keep the list and replace its background host.
+        if let existing = objc_getAssociatedObject(list, key) as? BackdropPlates {
+            existing.shows = shows
+            existing.ink = ink
+            existing.allowsCards = allowsCards
+            existing.schedule()
+            return
+        }
         let plates = BackdropPlates(list: list, loose: loose, ink: ink, shows: shows)
+        plates.allowsCards = allowsCards
         objc_setAssociatedObject(list, key, plates, .OBJC_ASSOCIATION_RETAIN)
         plates.schedule()
     }
@@ -536,7 +549,7 @@ class BackdropCardView: UICollectionReusableView {
     /// Whether `list`'s sections stand on soft cards (asked while it lays out, before the cards are drawn).
     static func wanted(for list: UIScrollView) -> Bool {
         guard let plates = objc_getAssociatedObject(list, key) as? BackdropPlates else { return false }
-        return plates.shows() && Backdrop.app.cards && !Theme.isDesktop
+        return plates.wantsCards
     }
 
     /// The room a table leaves over a section's rows on soft cards: the lists' `sectionSpacing`, whatever the section
@@ -571,7 +584,7 @@ class BackdropCardView: UICollectionReusableView {
     private func update() {
         guard let list else { return }
         guard list.window != nil else { return }   // off screen (still loading): drawn when it shows
-        let on = shows() && Backdrop.app.cards && !Theme.isDesktop
+        let on = wantsCards
         if on != active {
             active = on
             Self.activeCount = max(0, Self.activeCount + (on ? 1 : -1))
@@ -584,7 +597,7 @@ class BackdropCardView: UICollectionReusableView {
             }
             if let grid = list as? UICollectionView { grid.visibleCells.forEach { $0.setNeedsUpdateConfiguration() } }
         }
-        inkList(list, style: on || !shows() || Theme.isDesktop ? .unspecified : ink())
+        inkList(list, style: GroupedCardPolicy.usesPictureInk(active: on, picture: shows()) ? ink() : .unspecified)
         coverBar()
         let boxes = on ? sections(of: list, near: list.bounds.insetBy(dx: 0, dy: -dp(600))) : []
         while plates.count < boxes.count {
@@ -759,8 +772,7 @@ class BackdropCardView: UICollectionReusableView {
 
     private func restEdge() {
         guard let list else { return }
-        let drawn = shows() && Backdrop.app.cards && !Theme.isDesktop
-        let rests = drawn && Self.hidesTopEdge(lifted: lifted, past: list.contentOffset.y + list.adjustedContentInset.top)
+        let rests = wantsCards && Self.hidesTopEdge(lifted: lifted, past: list.contentOffset.y + list.adjustedContentInset.top)
         let edge = list.topEdgeEffect
         if rests {
             if !edge.isHidden { heldEdge = true; edge.isHidden = true }
@@ -901,7 +913,7 @@ class BackdropCardView: UICollectionReusableView {
 private struct BackdropLineBacking: ViewModifier {
     let capsule: Bool
     @ViewBuilder func body(content: Content) -> some View {
-        if Backdrop.app.cards && Backdrop.app.shows {
+        if BackdropCards.live {
             content
                 .padding(.horizontal, capsule ? dp(12) : dp(16))
                 .padding(.vertical, capsule ? dp(5) : dp(14))
@@ -971,7 +983,7 @@ final class BackdropStateView: UIView, UIContentView {
             addSubview(view)
         }
         card.autoresizingMask = []
-        for name in [Backdrop.didChange, Backdrop.pictureReady] {
+        for name in [Backdrop.didChange, Backdrop.pictureReady, Theme.didChange] {
             watches.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.setNeedsLayout() }
             })

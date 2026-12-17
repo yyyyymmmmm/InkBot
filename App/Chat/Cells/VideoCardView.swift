@@ -562,7 +562,7 @@ final class VideoCardView: UIView {
             beginInlinePlayback(url: cached)
             return
         }
-        // Cancel low-priority prefetch and download at high priority (up to 512 MB ceiling).
+        // Cancel low-priority prefetch and download at high priority (up to the 1 TB file ceiling).
         posterTask?.cancel()
         posterTask = nil
         let pKey = FilePreviewPresenter.progressKey(path)
@@ -597,7 +597,7 @@ final class VideoCardView: UIView {
                 switch error {
                 case .forbidden: self.state = .unavailable(String(localized: "Video · your gateway keeps this file private"))
                 case .notFound: self.state = .unavailable(String(localized: "Video · not on your gateway"))
-                case .tooLarge: self.state = .unavailable(String(localized: "Video · larger than 512 MB"))
+                case .tooLarge: self.state = .unavailable(String(localized: "Video · larger than 1 TB"))
                 default: self.state = .failed
                 }
                 self.updateVisuals()

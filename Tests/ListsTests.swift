@@ -129,15 +129,15 @@ struct SessionGroupingTests {
 }
 
 struct UnreadTabTallyTests {
-    @Test func countsUnreadMessagesAndDoesNotInventAnIncompleteTotal() {
+    @Test func countsUnreadMessages() {
         let chat = UnreadTabTally.Entry(key: "chat", count: 12)
         let agent = UnreadTabTally.Entry(key: "agent", count: 3)
         #expect(UnreadTabTally.badge([]) == nil)
         #expect(UnreadTabTally.badge([chat]) == "12")
         #expect(UnreadTabTally.badge([agent]) == "3")
         #expect(UnreadTabTally.badge([chat, agent, chat]) == "15")
-        #expect(UnreadTabTally.badge([chat, .init(key: "unknown", count: nil)]) == UnreadTabTally.dot)
-        #expect(UnreadTabTally.badge([chat, .init(key: "chat", count: 13)]) == UnreadTabTally.dot)
+        #expect(UnreadTabTally.badge([chat, .init(key: "unknown", count: nil)]) == "13")
+        #expect(UnreadTabTally.badge([chat, .init(key: "chat", count: 13)]) == "13")
         #expect(UnreadTabTally.badge([.init(key: "huge", count: Int.max)]) == "99+")
     }
 }

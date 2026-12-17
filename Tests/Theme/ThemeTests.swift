@@ -993,8 +993,8 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
 @MainActor @Suite struct ThemeTabsTests {
     @Test func searchOpensVisibleControlsDirectly() {
         func find(_ words: String) -> [SettingsSearchEntry] { SettingsSearch.results(words, in: SettingsSearch.appRows) }
-        #expect(find("chat background").first?.target == .root("background:chats"))
-        #expect(find("wallpaper").map(\.target).contains(.root("background:chats")))
+        #expect(find("chat background").first?.target == .root("background:app"))
+        #expect(find("wallpaper").map(\.target).contains(.root("background:app")))
         #expect(find("skin").first?.target == .root("appearance"))
         #expect(AppearanceRows.contains(AppearanceRows.desktopLook) == DeviceWord.isMac)
         for retired in ["row:reply-bubbles", "row:density", "tab-order", "tab-order:kanban", "background:app", "backgrounds", "chat-bubbles", "row:top-edge", "row:working-ring", "row:thinking-drive"] {

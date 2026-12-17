@@ -257,8 +257,13 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private func updateLibraryBar() {
         libraryFilterItem.image = UIImage(systemName: "ellipsis")
         libraryHeader?.update(add: nil, secondary: libraryFilterItem)
+        if libraryHeader != nil && UIDevice.current.userInterfaceIdiom == .phone { return }
         let items = [searchCapsule?.searchItem, libraryFilterItem].compactMap { $0 }
-        if navigationItem.rightBarButtonItems ?? [] != items { navigationItem.rightBarButtonItems = items }
+        if libraryHeader?.isHidden == false {
+            libraryHeader?.replaceParkedRightItems(items)
+        } else if navigationItem.rightBarButtonItems ?? [] != items {
+            navigationItem.rightBarButtonItems = items
+        }
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) { libraryHeader?.didScroll() }
@@ -534,17 +539,32 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
 
     // MARK: Layout
 
+    /// The heading scrolls with the rows but stays outside the section surface.
+    private func cardRows(_ section: NSCollectionLayoutSection, heading: Bool) {
+        guard BackdropCards.on(self) else { return }
+        let height = heading ? ceil(InkBotSectionHeaderStyle.uiFont.lineHeight) + dp(14) : 0
+        if heading {
+            section.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
+                layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(height)),
+                elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)]
+        }
+        BackdropCards.card(section, on: true, header: heading, excludingHeader: height)
+    }
+
     private func makeLayout() -> UICollectionViewLayout {
         let cards = BackdropCardLayout { [weak self] index, environment in   // [soft-cards] one card behind joined sections
             guard let self, let section = self.dataSource?.sectionIdentifier(for: index) else { return nil }
             switch section {
             case .libraryRecent:
-                return ScrollBarLane.keep(self.libraryLayout(environment))
+                let layout = self.libraryLayout(environment)
+                if !self.libraryCards { self.cardRows(layout, heading: false) }
+                return ScrollBarLane.keep(layout)
             case .day where self.isInkBotLibrary, .library:
                 let layout = self.libraryLayout(environment)
                 layout.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
                     layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(38)),
                     elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)]
+                if !self.libraryCards { self.cardRows(layout, heading: true) }
                 return ScrollBarLane.keep(layout)
             case .images where self.isGrid:
                 return ScrollBarLane.keep(self.gridImagesLayout(environment))
@@ -604,10 +624,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 config.headerTopPadding = 0
                 let s = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
                 if case .day = section {
-                    // [backdrop-cards] On a picture each day is a card, its date at the card's top (not pinned over others).
-                    let cards = BackdropCards.on(self)
-                    s.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = !cards }
-                    BackdropCards.card(s, on: cards, header: true, extraBottom: 6)   // 17 pt under the last row's words, as over the date
+                    self.cardRows(s, heading: true)
                 }
                 let above = index > 0 ? self.dataSource?.sectionIdentifier(for: index - 1) : nil
                 switch section {
@@ -721,7 +738,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         // each time the list came back wide (a file open beside it, then closed) stood on a square, lighter platter of
         // the bar's own, behind the segments, for as long as the page was on show.
         if barFilterView == nil {
-            let made = ArtifactFilterBar { [weak self] index in self?.pickSegment(index) }
+            let made = ArtifactFilterBar(inTitleBar: true) { [weak self] index in self?.pickSegment(index) }
             made.translatesAutoresizingMaskIntoConstraints = false
             let width = made.widthAnchor.constraint(equalToConstant: (320 * max(MacIdiom.design, InkBotFont.scale)).rounded())
             width.priority = .init(999)   // the stack's own zero width wins while it is hidden
@@ -997,15 +1014,12 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             content.textProperties.font = InkBotSectionHeaderStyle.uiFont
             content.textProperties.color = InkBotPalette.label2
             content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: dp(8), leading: Self.gridInset, bottom: dp(6), trailing: Self.gridInset)
-            // [soft-cards] Owner 2026-11-13 ("Recheck everything"): on a card the name stands as far under the card's
-            // top as the last row's words stand over its foot (17 pt).
-            if BackdropCards.on(self) {
-                switch self.dataSource.sectionIdentifier(for: path.section) {
-                // A day's name starts where its rows' pictures do (it stood 3 pt left of them).
-                case .day?, .library?: content.directionalLayoutMargins.top = 14; content.directionalLayoutMargins.leading = Self.gridInset + BackdropCards.side
-                case .images?: content.directionalLayoutMargins.top = 11
-                default: break
-                }
+            if self.isInkBotLibrary {
+                let inset = InkBotListMetrics.inset(self.collectionView.bounds.width)
+                content.directionalLayoutMargins.leading = inset
+                content.directionalLayoutMargins.trailing = inset
+            } else if case .images? = self.dataSource.sectionIdentifier(for: path.section), !self.isGrid, BackdropCards.on(self) {
+                content.directionalLayoutMargins.top = 11
             }
             if let section = self.dataSource.sectionIdentifier(for: path.section), let head = self.countedHead(section) {
                 content.attributedText = head
@@ -1099,8 +1113,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         NSLayoutConstraint.activate([
             bar.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: dp(4)),
             bar.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -dp(10)),
-            bar.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor, constant: dp(16)),
-            bar.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor, constant: -dp(16)),
+            bar.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor),
         ])
         return bar
     }
@@ -2392,13 +2406,11 @@ struct ArtifactRowView: View {
     }
 }
 
-/// The segments, whole at every text size (`MEM/segmented-labels-whole.md`): one row whose segments size to their
-/// labels, two rows of two at accessibility sizes. Labels follow Dynamic Type.
+/// Native lists share the horizontally scrolling task filter. Mac and Desktop Look retain their outlined strip.
 final class ArtifactFilterBar: UIView {
     private static let titles = [String(localized: "All"), String(localized: "Images"),
                                  String(localized: "Files"), String(localized: "Links")]
     private let stack = UIStackView()
-    private var controls: [UISegmentedControl] = []
     private var selected = 0
     private let changed: (Int) -> Void
     /// The Desktop Look's outlined strip in place of the controls (UISegmentedControl draws iOS 26's pill whatever
@@ -2412,7 +2424,10 @@ final class ArtifactFilterBar: UIView {
         if let themeObserver { NotificationCenter.default.removeObserver(themeObserver) }
     }
 
-    init(changed: @escaping (Int) -> Void) {
+    private let inTitleBar: Bool
+
+    init(inTitleBar: Bool = false, changed: @escaping (Int) -> Void) {
+        self.inTitleBar = inTitleBar
         self.changed = changed
         super.init(frame: .zero)
         stack.axis = .vertical
@@ -2436,8 +2451,6 @@ final class ArtifactFilterBar: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     private func build() {
-        controls.forEach { $0.removeFromSuperview() }
-        controls = []
         strip?.removeFromSuperview()
         strip = nil
         stripHost = nil
@@ -2457,48 +2470,31 @@ final class ArtifactFilterBar: UIView {
             #if targetEnvironment(macCatalyst)
             MacTitleBarClick.markInteractive(host.view)
             #endif
+            stack.isLayoutMarginsRelativeArrangement = !inTitleBar
+            stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: dp(16), bottom: 0, trailing: dp(16))
             stack.addArrangedSubview(host.view)
             strip = host.view
             stripHost = host
             return
         }
-        let rows = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? [[0, 1], [2, 3]] : [[0, 1, 2, 3]]
-        controls = rows.enumerated().map { number, indices in
-            let control = InkBotSegmentedControl(items: indices.map { Self.titles[$0] })
-            control.autoWidths = false
-            // [mac] Stress test 2026-10-28 #68: segments sized by content drew the selected thumb narrower than its
-            // segment on the Mac's control. The Mac never runs out of room for four short words: equal segments.
-            control.apportionsSegmentWidthsByContent = !DeviceWord.isMac
-            // [a11y] Two segments share the row at accessibility sizes, so their text stops growing at AX2: larger
-            // than that "Images" no longer fits its half of the row and was cut off (stress round 1, AX5).
-            let category = traitCollection.preferredContentSizeCategory
-            let capped = UITraitCollection(preferredContentSizeCategory: category > .accessibilityLarge ? .accessibilityLarge : category)
-            let font = InkBotFont.preferred(.subheadline, compatibleWith: capped)
-            control.maximumContentSizeCategory = .accessibilityLarge
-            // The control keeps its 32 pt height whatever the font: taller text needs a taller control.
-            control.heightAnchor.constraint(greaterThanOrEqualToConstant: ceil(font.lineHeight) + MacIdiom.pt(14)).isActive = true
-            control.setTitleTextAttributes([.font: font], for: .normal)
-            control.setTitleTextAttributes([.font: DeviceWord.isMac ? font : font.pagesWeight(.semibold)], for: .selected)   // [type] Mac: the thumb shows the choice
-            control.accessibilityIdentifier = rows.count == 1 ? "artifacts.filter" : "artifacts.filter.\(number + 1)"
-            control.addAction(UIAction { [weak self, weak control] _ in
-                guard let self, let control, control.selectedSegmentIndex >= 0 else { return }
-                let index = indices[control.selectedSegmentIndex]
-                self.select(index)
-                self.changed(index)
-            }, for: .valueChanged)
-            stack.addArrangedSubview(control)
-            return control
-        }
+        stack.isLayoutMarginsRelativeArrangement = false
+        let list = InkBotListSegments(frame: .zero)
+        list.control.accessibilityIdentifier = "artifacts.filter"
+        list.control.addAction(UIAction { [weak self, weak list] _ in
+            guard let self, let index = list?.control.selectedSegmentIndex, Self.titles.indices.contains(index) else { return }
+            self.select(index)
+            self.changed(index)
+        }, for: .valueChanged)
+        stack.addArrangedSubview(list)
+        list.heightAnchor.constraint(equalToConstant: InkBotListMetrics.height).isActive = true
+        strip = list
         select(selected)
     }
 
     func select(_ index: Int) {
         selected = index
         stripChoice.index = index
-        let rows = controls.count == 1 ? [[0, 1, 2, 3]] : [[0, 1], [2, 3]]
-        for (control, indices) in zip(controls, rows) {
-            control.selectedSegmentIndex = indices.firstIndex(of: index) ?? UISegmentedControl.noSegment
-        }
+        (strip as? InkBotListSegments)?.display(Self.titles, selected: index)
     }
 }
 

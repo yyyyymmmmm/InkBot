@@ -34,6 +34,52 @@ import UIKit
         ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
     }
 
+    @Test func selectingCardsWithoutWallpaperPublishesOnce() {
+        let (app, _, suite, folder) = pair()
+        let before = app.revision
+        app.setCards(true, style: .glass)
+        #expect(app.revision == before + 1)
+        app.setCards(true, style: .glass)
+        #expect(app.revision == before + 1)
+        let restored = Backdrop(place: .app, defaults: suite, folder: folder, restoreWallpaper: false)
+        #expect(restored.cards && restored.cardStyle == .glass && restored.drawn == nil)
+    }
+
+    @Test func dateHeadingStaysOutsideTheCard() {
+        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(44))
+        let section = NSCollectionLayoutSection(group: .vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
+        BackdropCards.card(section, on: true, header: true, excludingHeader: 38)
+        #expect(section.decorationItems.count == 1)
+        #expect(section.decorationItems.first?.contentInsets.top == 38)
+    }
+
+    @Test func ordinaryListsRequireAnInstalledPage() {
+        let controller = UIViewController()
+        #expect(!BackdropCards.on(controller))
+        let list = UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewFlowLayout())
+        controller.view.addSubview(list)
+        PageBackdrop.install(in: controller, clearing: [list])
+        #expect(BackdropCards.on(controller) == BackdropCards.live)
+        #expect(BackdropCards.isCarded(list) == BackdropCards.live)
+    }
+
+    @Test func groupedCardsRespectPresentation() {
+        for picture in [false, true] {
+            for settings in [false, true] {
+                for presented in [false, true] {
+                    for desktop in [false, true] {
+                        for enabled in [false, true] {
+                            let allowed = GroupedCardPolicy.allowsPage(presented: presented, settings: settings)
+                            let active = GroupedCardPolicy.active(enabled: enabled, desktop: desktop, allowed: allowed)
+                            #expect(active == (enabled && !desktop && (!presented || settings)))
+                            #expect(GroupedCardPolicy.usesPictureInk(active: active, picture: picture && allowed && !desktop) == (picture && allowed && !desktop && !enabled))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test func offUntilAPictureIsChosen() {
         let (app, chats, _, _) = pair()
         for backdrop in [app, chats] {
@@ -46,41 +92,17 @@ import UIKit
         #expect(!app.sameAsApp)
     }
 
-    @Test func chatsUseTheAppsPictureUntilTheyChooseTheirOwn() {
-        let (app, chats, suite, _) = pair()
-        app.setPreset(.ocean)
-        #expect(chats.followsApp && chats.drawn?.source == .preset(.ocean))
-        chats.setPreset(.sunset)
-        #expect(!chats.sameAsApp && chats.drawn?.source == .preset(.sunset), "a picture of their own ends Use App Background")
-        chats.setSameAsApp(true)
-        #expect(chats.drawn?.source == .preset(.ocean) && chats.source == .preset(.sunset), "their own is kept for later")
-        chats.clear()
-        #expect(chats.drawn == nil && !chats.sameAsApp, "None is plain chats, not the app's picture")
-        let reloaded = Backdrop(place: .chats, app: app, defaults: suite)
-        #expect(!reloaded.sameAsApp && reloaded.drawn == nil)
-    }
-
-    @Test func chatsOnTheAppsBackgroundWhenTheAppHasNoneShowNone() {
-        let (app, chats, _, _) = pair()
-        chats.setPreset(.sunset)
-        app.setPreset(.ocean)
-        chats.setSameAsApp(true)
-        #expect(BackdropWords.value(of: chats) == "Same as App")
-        app.clear()
-        #expect(chats.drawn == nil && chats.source == .preset(.sunset), "nothing drawn; their own kept")
-        #expect(chats.chosen == nil && BackdropWords.value(of: chats) == "None", "the row and the tick say what is drawn")
-        chats.setPreset(.sunset)
-        #expect(chats.chosen == .preset(.sunset) && BackdropWords.value(of: chats) == BackdropPreset.sunset.label)
-    }
-
-    @Test func aChatPictureFromBeforeStaysTheChatsOwn() {
-        // Builds 526+ stored only `hqn.chatBackground.photo`: those chats keep their picture when an app one is set.
-        let (suite, folder) = fresh()
+    @Test func chatsIgnoreLegacyWallpaperAndFollowGlobalChanges() {
+        let (app, _, suite, folder) = pair()
         suite.set("A.jpg", forKey: "hqn.chatBackground.photo")
-        let app = Backdrop(place: .app, defaults: suite, folder: folder.appending(path: "app"))
-        let chats = Backdrop(place: .chats, app: app, defaults: suite, folder: folder)
-        app.setPreset(.aurora)
-        #expect(!chats.sameAsApp && chats.drawn?.source == .photo("A.jpg"))
+        suite.set(false, forKey: "hqn.chatBackground.sameAsApp")
+        let chat = Backdrop(place: .chats, app: app, defaults: suite, folder: folder)
+        #expect(chat.drawn == nil)
+        app.setPreset(.ocean)
+        app.setDim(24)
+        #expect(chat.drawn?.source == .preset(.ocean) && chat.shownDim == 24)
+        app.clear()
+        #expect(chat.drawn == nil)
     }
 
     @Test func aPresetIsStoredAndSurvivesAReload() {
@@ -155,7 +177,7 @@ import UIKit
         for style in [SoftCardStyle.solid, .tinted] {
             #expect(style.shown(reduceTransparency: true) == style && style.shown(reduceTransparency: false) == style)
         }
-        #expect(SoftCardStyle.allCases.map(\.title) == ["Solid", "Glass", "Tinted"], "in Chat Bubbles' order")
+        #expect(SoftCardStyle.allCases.map(\.title) == [String(localized: "Solid"), String(localized: "Glass"), String(localized: "Tinted")], "in Chat Bubbles' order")
     }
 
     @Test func dimAndBlurAreStoredOnlyWhenNotStandard() {
@@ -210,9 +232,9 @@ import UIKit
     }
 
     @Test func everyPictureOfTheAppsDrawsInBothLooks() {
-        #expect(BackdropPreset.allCases.count == 53, "the first ten, 11 Solids, then 8 each of Photographic, Illustrated, Painted and Doodles")
-        #expect(Set(BackdropPreset.allCases.map(\.label)).count == 53)
-        #expect(BackdropPreset.Group.allCases.map(\.presets.count) == [10, 11, 8, 8, 8, 8])
+        #expect(BackdropPreset.allCases.count == 62, "nine Tech, ten Classic, 11 Solids, then 8 each of Photographic, Illustrated, Painted and Doodles")
+        #expect(Set(BackdropPreset.allCases.map(\.label)).count == 62)
+        #expect(BackdropPreset.Group.allCases.map(\.presets.count) == [9, 10, 11, 8, 8, 8, 8])
         let accent = BackdropPreset.Ink(r: 0.04, g: 0.52, b: 1)
         for preset in BackdropPreset.allCases {
             for dark in [false, true] {
@@ -278,7 +300,7 @@ import UIKit
         app.setColor(0x1E3A6E)
         #expect(suite.string(forKey: "hqn.appBackground.color") == "#1E3A6E")
         #expect(app.source == .color(0x1E3A6E) && app.drawnIsSolid)
-        #expect(BackdropWords.value(of: app) == "Custom Color")
+        #expect(BackdropWords.value(of: app) == String(localized: "Custom Color"))
         #expect(chats.followsApp && chats.drawn?.source == .color(0x1E3A6E) && chats.drawnIsSolid)
         #expect(Backdrop(place: .app, defaults: suite, folder: folder).source == .color(0x1E3A6E))
         // Blur stays stored for photos, but solid pictures are made unblurred.

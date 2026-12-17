@@ -1,6 +1,39 @@
 import UIKit
 import SwiftUI
 
+/// Retains the current chat identity only while its account and profile still own it.
+/// A loaded ready roster is authoritative, so a missing bot there represents deletion.
+@MainActor private struct ChatHeaderIdentitySnapshot {
+    private var accountID: String?
+    private var profileID: String?
+    private var bot: Bot?
+
+    mutating func resolve(account: String?, profile: String, bot current: Bot?, connection: ConnectionState, loaded: Bool) -> Bot? {
+        guard let account else {
+            clear()
+            return nil
+        }
+        if accountID != account || profileID != profile {
+            accountID = account
+            profileID = profile
+            bot = nil
+        }
+        if case .signedOut = connection {
+            clear()
+            return nil
+        }
+        if let current { bot = current }
+        else if loaded && connection == .ready { bot = nil }
+        return bot
+    }
+
+    mutating func clear() {
+        accountID = nil
+        profileID = nil
+        bot = nil
+    }
+}
+
 /// The chat screen. An inverted table (row 0 = newest, at the bottom) with exact precomputed heights, a glass composer
 /// pinned to the keyboard layout guide, and a jump-to-latest button (docs/ARCHITECTURE.md "Feel rules", spec 06).
 ///
@@ -198,6 +231,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var composerNoticesGap: NSLayoutConstraint!
     private var composerNoticesCollapsed: NSLayoutConstraint!
     private var inkHeader: InkBotChatIdentity?
+    private var inkIdentitySnapshot = ChatHeaderIdentitySnapshot()
     private var inkHeaderInset: CGFloat = 0
     private var inkSourceCompact: Bool?
     private var inkDragOrigin: CGFloat = 0
@@ -251,16 +285,33 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     /// The strip and the identity each own their own share of the additional safe area.
     /// Resolve the bot by this chat's profile, never by a previous tab's last selection.
+    private var isNativeSearchPresented: Bool {
+        guard let search = navigationItem.searchController else { return false }
+        return search.isActive || search.searchBar.isFirstResponder
+    }
+
+    func refreshInkIdentity() {
+        guard isViewLoaded else { return }
+        layoutInkIdentity()
+        view.setNeedsLayout()
+    }
+
     private func layoutInkIdentity() {
         #if !targetEnvironment(macCatalyst)
         guard let navigation = navigationController, navigation.topViewController === self else { return }
         let source = navigation.viewControllers.first
         guard source is SessionsViewController || source is BotsViewController,
+              !isNativeSearchPresented,
               let compact = InkBotHeader.sourceCompact(in: navigation),
               let tabs = source?.tabBarController as? MainTabController,
+              (session as? LiveChatSession).map({ $0.account.id == tabs.services.account?.id }) ?? true,
               titleOverride == nil, shownName == nil, !titleHidesFace, !startPage,
               menus?.isTaskChat != true, !(session is ChatRoomSurface),
-              let bot = tabs.services.bots.first(where: { $0.id == session.profile }) else {
+              let bot = inkIdentitySnapshot.resolve(account: tabs.services.account?.id,
+                                                    profile: session.profile,
+                                                    bot: tabs.services.bots.first(where: { $0.id == session.profile }),
+                                                    connection: tabs.services.connection,
+                                                    loaded: tabs.services.botsLoaded) else {
             if let header = inkHeader {
                 inkHeader = nil
                 tableView.panGestureRecognizer.removeTarget(self, action: #selector(trackInkHeaderPan(_:)))

@@ -280,7 +280,7 @@ enum ThemeDebugHooks {
         let name = name ?? defaults.string(forKey: "InkBotDebugThemeTab")
 
         if name == "backgrounds" || defaults.bool(forKey: "InkBotDebugThemeBackground")
-            || defaults.string(forKey: "InkBotDebugOpenBackground") != nil { return BackgroundPageController.make(.chats) }
+            || defaults.string(forKey: "InkBotDebugOpenBackground") != nil { return BackgroundPageController.make(.app) }
         return ThemeSettingsController(services: services)
     }
 

@@ -17,18 +17,18 @@ import UIKit
 
     private let sessions = SidebarEntry.place(.main(.sessions))
     private let jobs = SidebarEntry.place(.main(.jobs))
-    private let tasks = SidebarEntry.place(.page("tasks"))
+    private let terminal = SidebarEntry.place(.page("terminal"))
     private let files = SidebarEntry.place(.page("files"))
     private let all: (SidebarEntry) -> Bool = { _ in true }
 
     @Test func separatorsAreStoredAfterTheirPlaceAndReadBack() {
         let defaults = defaults()
-        let layout: [SidebarEntry] = [sessions, .separator(0), jobs, tasks, .separator(1), files]
+        let layout: [SidebarEntry] = [sessions, .separator(0), jobs, terminal, .separator(1), files]
         #expect(SidebarLayout.set(layout, in: defaults))
         #expect(SidebarLayout.entries(in: defaults) == layout)
-        #expect(defaults.stringArray(forKey: SidebarLayout.key) == ["sessions", "page.tasks"])
+        #expect(defaults.stringArray(forKey: SidebarLayout.key) == ["sessions", "page.terminal"])
         // The places alone, for the iPhone's and iPad's bar (and an older build): no separator among them.
-        #expect(TabOrder.tabs(in: defaults) == [.main(.sessions), .main(.jobs), .page("tasks"), .page("files")])
+        #expect(TabOrder.tabs(in: defaults) == [.main(.sessions), .main(.jobs), .page("terminal"), .page("files")])
     }
 
     @Test func aSeparatorCanLeadTheList() {
@@ -39,20 +39,20 @@ import UIKit
 
     @Test func mainPlacesAndPagesMoveAcrossEachOther() {
         // The old divider kept a page under the main places: now a page moves above Sessions.
-        let layout: [SidebarEntry] = [sessions, jobs, tasks]
-        #expect(SidebarLayout.canMove(tasks, by: -1, in: layout, shown: all))
-        let up = SidebarLayout.moving(tasks, by: -1, in: layout, shown: all)
-        #expect(up == [sessions, tasks, jobs])
-        #expect(SidebarLayout.moving(tasks, before: sessions, in: layout, shown: all) == [tasks, sessions, jobs])
-        #expect(SidebarLayout.moving(sessions, before: nil, in: layout, shown: all) == [jobs, tasks, sessions])
+        let layout: [SidebarEntry] = [sessions, jobs, terminal]
+        #expect(SidebarLayout.canMove(terminal, by: -1, in: layout, shown: all))
+        let up = SidebarLayout.moving(terminal, by: -1, in: layout, shown: all)
+        #expect(up == [sessions, terminal, jobs])
+        #expect(SidebarLayout.moving(terminal, before: sessions, in: layout, shown: all) == [terminal, sessions, jobs])
+        #expect(SidebarLayout.moving(sessions, before: nil, in: layout, shown: all) == [jobs, terminal, sessions])
     }
 
     @Test func aSeparatorMovesLikeAPlace() {
-        let layout: [SidebarEntry] = [sessions, jobs, .separator(0), tasks]
-        #expect(SidebarLayout.moving(.separator(0), by: -1, in: layout, shown: all) == [sessions, .separator(0), jobs, tasks])
-        #expect(SidebarLayout.moving(.separator(0), by: 1, in: layout, shown: all) == [sessions, jobs, tasks, .separator(0)])
+        let layout: [SidebarEntry] = [sessions, jobs, .separator(0), terminal]
+        #expect(SidebarLayout.moving(.separator(0), by: -1, in: layout, shown: all) == [sessions, .separator(0), jobs, terminal])
+        #expect(SidebarLayout.moving(.separator(0), by: 1, in: layout, shown: all) == [sessions, jobs, terminal, .separator(0)])
         #expect(!SidebarLayout.canMove(.separator(0), by: 1, in: [sessions, .separator(0)], shown: all))
-        #expect(SidebarLayout.moving(.separator(0), before: sessions, in: layout, shown: all) == [.separator(0), sessions, jobs, tasks])
+        #expect(SidebarLayout.moving(.separator(0), before: sessions, in: layout, shown: all) == [.separator(0), sessions, jobs, terminal])
     }
 
     @Test func movesStepOverEntriesWithoutARow() {
@@ -74,28 +74,28 @@ import UIKit
     }
 
     @Test func removingAPlaceKeepsTheSeparatorAfterIt() {
-        let layout: [SidebarEntry] = [sessions, jobs, tasks, .separator(0), files]
-        #expect(SidebarLayout.removing(tasks, from: layout) == [sessions, jobs, .separator(0), files])
-        #expect(SidebarLayout.removing(.separator(0), from: layout) == [sessions, jobs, tasks, files])
+        let layout: [SidebarEntry] = [sessions, jobs, terminal, .separator(0), files]
+        #expect(SidebarLayout.removing(terminal, from: layout) == [sessions, jobs, .separator(0), files])
+        #expect(SidebarLayout.removing(.separator(0), from: layout) == [sessions, jobs, terminal, files])
         #expect(SidebarLayout.adding(.page("files"), to: layout) == layout)   // already there
         #expect(SidebarLayout.adding(.page("review"), to: [sessions]) == [sessions, .place(.page("review"))])
     }
 
     @Test func aSeparatorWhosePlaceIsGoneIsDropped() {
-        #expect(SidebarLayout.entries(tabs: [.main(.sessions)], anchors: ["page.tasks"]) == [sessions])
+        #expect(SidebarLayout.entries(tabs: [.main(.sessions)], anchors: ["page.terminal"]) == [sessions])
     }
 
     @Test func theOldDividerBecomesASeparatorOnce() {
         let defaults = defaults()
         // Settings › Tabs saved a page between the main places; the old sidebar drew the main places first. (Four
         // places: the test host is an iPhone, whose bar keeps four.)
-        TabOrder.set([.main(.sessions), .page("tasks"), .main(.jobs), .page("files")], in: defaults)
+        TabOrder.set([.main(.sessions), .page("terminal"), .main(.jobs), .page("files")], in: defaults)
         SidebarLayout.migrateIfNeeded(in: defaults, botsHaveRow: false)
-        #expect(SidebarLayout.entries(in: defaults) == [sessions, jobs, .separator(0), tasks, files])
+        #expect(SidebarLayout.entries(in: defaults) == [sessions, jobs, .separator(0), terminal, files])
         // Once: a separator the user removes stays removed.
-        SidebarLayout.set([sessions, jobs, tasks, files], in: defaults)
+        SidebarLayout.set([sessions, jobs, terminal, files], in: defaults)
         SidebarLayout.migrateIfNeeded(in: defaults, botsHaveRow: false)
-        #expect(SidebarLayout.entries(in: defaults) == [sessions, jobs, tasks, files])
+        #expect(SidebarLayout.entries(in: defaults) == [sessions, jobs, terminal, files])
     }
 
     @Test func gatewayEditsAreIsolatedAndEmptyOverridesFallback() {
@@ -116,16 +116,16 @@ import UIKit
 
     @Test func eachGatewayMigratesItsOwnOldDividerOnce() {
         let defaults = defaults()
-        TabOrder.set([.main(.sessions), .page("tasks"), .main(.jobs)], for: "demo-a", in: defaults)
+        TabOrder.set([.main(.sessions), .page("terminal"), .main(.jobs)], for: "demo-a", in: defaults)
         TabOrder.set([.main(.sessions), .main(.jobs)], for: "demo-b", in: defaults)
         SidebarLayout.migrateIfNeeded(for: "demo-a", in: defaults, botsHaveRow: true)
-        #expect(SidebarLayout.entries(for: "demo-a", in: defaults) == [sessions, jobs, .separator(0), tasks])
+        #expect(SidebarLayout.entries(for: "demo-a", in: defaults) == [sessions, jobs, .separator(0), terminal])
         #expect(defaults.object(forKey: SidebarLayout.key) == nil)
         SidebarLayout.migrateIfNeeded(for: "demo-b", in: defaults, botsHaveRow: true)
         #expect(SidebarLayout.entries(for: "demo-b", in: defaults) == [sessions, jobs])
-        SidebarLayout.set([tasks, sessions, jobs], for: "demo-a", in: defaults)
+        SidebarLayout.set([terminal, sessions, jobs], for: "demo-a", in: defaults)
         SidebarLayout.migrateIfNeeded(for: "demo-a", in: defaults, botsHaveRow: true)
-        #expect(SidebarLayout.entries(for: "demo-a", in: defaults) == [tasks, sessions, jobs])
+        #expect(SidebarLayout.entries(for: "demo-a", in: defaults) == [terminal, sessions, jobs])
     }
 
     @Test func migrationKeepsLegacySeparatorsAndResetClearsEveryScope() {
@@ -154,33 +154,36 @@ import UIKit
         #expect(SidebarLayout.anchors(in: defaults) == [])
     }
 
-    @Test func openClawUsesTheChatSlotAndKeepsLinesAndPinsWhenEditing() {
+    @Test func openClawKeepsNativeBotsCapabilitySlotsAndSeparatorsWhenEditing() {
         let defaults = defaults()
-        let legacy: [SidebarEntry] = [files, .place(.main(.workspace)), .separator(0), .place(.main(.bots)), tasks]
+        let legacy: [SidebarEntry] = [files, .place(.main(.workspace)), .separator(0), .place(.main(.bots)), terminal]
         SidebarLayout.set(legacy, for: "demo-a", in: defaults)
         let displayed = SidebarLayout.entries(for: "demo-a", openClaw: true, in: defaults)
-        #expect(displayed == [files, .separator(0), sessions, tasks])
+        #expect(displayed == legacy)
         #expect(SidebarLayout.entries(for: "demo-a", in: defaults) == legacy)
-        #expect(!TabOrder.canHide(.main(.sessions), from: displayed.compactMap(\.place)))
-        let moved = SidebarLayout.moving(sessions, before: files, in: displayed, shown: all)
+        #expect(!TabOrder.canHide(.main(.bots), from: displayed.compactMap(\.place)))
+        let bots = SidebarEntry.place(.main(.bots))
+        let moved = SidebarLayout.moving(bots, before: files, in: displayed, shown: all)
         SidebarLayout.set(moved, for: "demo-a", in: defaults)
-        #expect(SidebarLayout.entries(for: "demo-a", openClaw: true, in: defaults) == [sessions, files, .separator(0), tasks])
-        #expect(TabOrder.tabs(for: "demo-a", in: defaults) == [.main(.sessions), .page("files"), .page("tasks")])
+        #expect(SidebarLayout.entries(for: "demo-a", openClaw: true, in: defaults)
+                == [bots, files, .place(.main(.workspace)), .separator(0), terminal])
+        #expect(TabOrder.tabs(for: "demo-a", in: defaults)
+                == [.main(.bots), .page("files"), .main(.workspace), .page("terminal")])
         #expect(TabOrder.tabs(for: "demo-b", in: defaults) == TabOrder.defaultTabs)
     }
 
     @Test func shortcutsFollowTheMixedOrderSkippingLinesAndUnavailablePages() {
         let defaults = defaults()
-        let layout: [SidebarEntry] = [tasks, .separator(0), jobs, files, .separator(1), sessions]
+        let layout: [SidebarEntry] = [terminal, .separator(0), jobs, files, .separator(1), sessions]
         SidebarLayout.set(layout, in: defaults)
         let order = TabOrder.tabs(in: defaults)
-        let built = [InkBotTab.sessions.rawValue, InkBotTab.jobs.rawValue, InkBotTab.more.rawValue, TabChoice.page("tasks").tag]
+        let built = [InkBotTab.sessions.rawValue, InkBotTab.jobs.rawValue, InkBotTab.more.rawValue, TabChoice.page("terminal").tag]
         let tags = TabOrder.arranged(built, tabs: order) { $0 }
         let targets = (0..<9).compactMap { TabShortcut.place(forShortcut: $0, keys: 9, tags: tags, numbersMore: false) }
-        #expect(targets.map { tags[$0] } == [TabChoice.page("tasks").tag, InkBotTab.jobs.rawValue, InkBotTab.sessions.rawValue])
+        #expect(targets.map { tags[$0] } == [TabChoice.page("terminal").tag, InkBotTab.jobs.rawValue, InkBotTab.sessions.rawValue])
         #expect(SidebarLayout.entries(in: defaults) == layout)
         let openClaw = SidebarLayout.displayed(TabOrder.defaultTabs.map(SidebarEntry.place), openClaw: true)
-        #expect(openClaw == [sessions, jobs])
+        #expect(openClaw == TabOrder.defaultTabs.map(SidebarEntry.place))
     }
 
     #if targetEnvironment(macCatalyst)
@@ -207,12 +210,12 @@ import UIKit
 
         // Only Bots above the pages, and the bots listed in the sidebar: Bots had no row, so no line was drawn.
         let botsOnly = defaults()
-        TabOrder.set([.main(.bots), .page("tasks")], in: botsOnly)
+        TabOrder.set([.main(.bots), .page("terminal")], in: botsOnly)
         SidebarLayout.migrateIfNeeded(in: botsOnly, botsHaveRow: false)
-        #expect(SidebarLayout.entries(in: botsOnly) == [.place(.main(.bots)), tasks])
+        #expect(SidebarLayout.entries(in: botsOnly) == [.place(.main(.bots)), terminal])
         let botsRow = defaults()
-        TabOrder.set([.main(.bots), .page("tasks")], in: botsRow)
+        TabOrder.set([.main(.bots), .page("terminal")], in: botsRow)
         SidebarLayout.migrateIfNeeded(in: botsRow, botsHaveRow: true)
-        #expect(SidebarLayout.entries(in: botsRow) == [.place(.main(.bots)), .separator(0), tasks])
+        #expect(SidebarLayout.entries(in: botsRow) == [.place(.main(.bots)), .separator(0), terminal])
     }
 }

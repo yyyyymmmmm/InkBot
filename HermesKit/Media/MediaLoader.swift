@@ -3,7 +3,7 @@
 // media store (never buffered in memory) with a 32 MB ceiling; https images through `RemoteImageFetcher`; decoded
 // `data:` parts from the inline store; your own sends from their phone copy. Decoding is ImageIO thumbnailing at the
 // display size on a detached task — never `UIImage(contentsOfFile:)` on the main thread — and images over 100 MP are
-// refused. File previews download the same way with a 512 MB ceiling.
+// refused. File previews download the same way with a 1 TB ceiling.
 
 import Foundation
 import Synchronization
@@ -21,7 +21,7 @@ nonisolated enum MediaLoadError: Error, Equatable, Sendable {
         switch self {
         case .notFound: return String(localized: "This file isn’t on your gateway anymore.")
         case .forbidden: return String(localized: "Your gateway keeps this file private.")
-        case .tooLarge: return String(localized: "This file is larger than 512 MB, the most \(AppIdentity.current.displayName) can open.")
+        case .tooLarge: return String(localized: "This file is larger than 1 TB, the most \(AppIdentity.current.displayName) can open.")
         default: return String(localized: "Couldn’t reach your gateway. Try again.")
         }
     }
@@ -74,7 +74,7 @@ actor AsyncLimiter {
     /// [settings] Never past Settings › Largest Attachment: a picture over it shows "Photo too large to load".
     nonisolated static var imageCeiling: Int64 { min(32 << 20, AttachmentLimit.bytes) }
     /// File preview / share downloads.
-    nonisolated static let fileCeiling: Int64 = 512 << 20
+    nonisolated static let fileCeiling: Int64 = 1 << 40
     /// Auto-prefetch ceiling for inline video cards (matches `MediaStore.keepFileLimit`; larger videos download on click).
     nonisolated static let videoPrefetchCeiling: Int64 = MediaStore.keepFileLimit
 
@@ -513,7 +513,7 @@ actor AsyncLimiter {
 
     // MARK: Files (Quick Look, spec §10)
 
-    /// The file behind a path, downloaded (512 MB ceiling) into the media store, with progress under `progressKey`.
+    /// The file behind a path, downloaded (1 TB ceiling) into the media store, with progress under `progressKey`.
     /// `fresh` downloads again even when a copy is kept (a page a bot rewrites in place), and falls back to the copy
     /// when the download fails, unless `keptOnFailure` is false: a caller already showing the copy (an opened tile) wants
     /// the failure, to say the copy may be old.

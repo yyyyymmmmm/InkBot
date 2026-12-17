@@ -94,7 +94,7 @@ struct AppearanceSections: View {
 
     var body: some View {
         let _ = Theme.touch()
-        let _ = Backdrop.chats.revision
+        let _ = (Backdrop.app.revision, Backdrop.chats.revision)
         let state = Theme.shared.state
         #if targetEnvironment(macCatalyst)
         look(state)
@@ -110,18 +110,16 @@ struct AppearanceSections: View {
             }
         }
         size(state)
-        if !state.desktopLook || BackdropLines.offered {
+        if !state.desktopLook {
             Section {
-                if !state.desktopLook {
-                    NavRow(title: BackdropWords.title(.chats), systemImage: "photo.on.rectangle", value: BackdropWords.value(.chats)) {
-                        router.push(BackgroundPageController.make(.chats))
-                    }
-                    .accessibilityIdentifier("settings.backgrounds-row")
+                NavRow(title: BackdropWords.title(.app), systemImage: "photo.on.rectangle", value: BackdropWords.value(.app)) {
+                    router.push(BackgroundPageController.make(.app))
                 }
-                if BackdropLines.offered {
-                    OpenClawChatBackgroundRow()
-                        .revealRow(AppearanceRows.chatBackground, revealed)
-                }
+                .accessibilityIdentifier("settings.backgrounds-row")
+            }
+        } else if BackdropLines.offered {
+            Section {
+                OpenClawChatBackgroundRow().revealRow(AppearanceRows.chatBackground, revealed)
             } header: { header(.chats) }
         }
         if AppIcons.canChange {

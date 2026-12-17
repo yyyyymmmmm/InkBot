@@ -222,10 +222,10 @@ import UIKit
         navigation.loadViewIfNeeded()
         let native = SettingsSearch.openClawIndex(connected: false, openClawLook: false)
         let target = try #require(SettingsSearch.results("Chat Background", in: native).first?.target)
-        #expect(target == .root("background:chats"))
+        #expect(target == .root("background:app"))
         root.open(target: target)
         #expect(navigation.viewControllers.count == 2)
-        #expect(navigation.topViewController?.title == "Chat Background")
+        #expect(navigation.topViewController?.title == "App Background")
         navigation.popViewController(animated: false)
         #expect(navigation.topViewController === root)
     }

@@ -165,7 +165,7 @@ nonisolated enum SettingsSearch {
 
         .init(id: "app:ui-scale", label: String(localized: "Text Size"), context: String(localized: "Appearance"), keywords: ["ui scale", "text size", "bigger text", "smaller text", "larger", "zoom", "make text bigger", "font", "font size", "type size"], target: .root("row:ui-scale")),
 
-        .init(id: "app:chat-background", label: String(localized: "Chat Background"), context: String(localized: "Appearance"), keywords: ["壁纸", "墙纸", "聊天背景", "wallpaper", "background picture", "chat picture"], target: .root("background:chats")),
+        .init(id: "app:chat-background", label: String(localized: "App Background"), context: String(localized: "Appearance"), keywords: ["主题背景", "科技风", "chat background", "壁纸", "墙纸", "聊天背景", "wallpaper", "background picture", "chat picture"], target: .root("background:app")),
         // [status-page] Said "Gateway", the page these open (its title, and its row in Settings and More), not a fourth
         // name for it ("Gateway Connection"); "connection" still finds them (owner 2026-11-03: one home per page).
         .init(id: "app:gateways", label: String(localized: "Gateways"), context: String(localized: "Gateway"), keywords: ["switch gateway", "add gateway", "another gateway", "accounts", "servers", "connection"], target: .root("gateway")),
@@ -354,7 +354,7 @@ nonisolated enum SettingsSearch {
     private static let openClawAllowedRootTargets: Set<String> = [
         "gateway", "help", "feedback", "about", "diagnostics", "licenses", "row:language",
         "about:privacy", "about:terms", "about:detailed-log",
-        "appearance", "chat", "sounds", "theme", "background:chats",
+        "appearance", "chat", "sounds", "theme", "background:app",
         "app-icon", "tool-calls", "sound-picker", "attachment-limit",
         "row:desktop-look", "row:high-contrast", "row:desktop-radius", "row:chat-background",
         "row:ui-scale", "row:appearance",
@@ -488,7 +488,7 @@ nonisolated enum SettingsSearch {
     // has its own picker directly on Appearance. Cache both so changing looks never leaves a stale target.
     private static let openClawLookRows = openClawLocalRows.map { entry in
         guard entry.id == "app:chat-background" else { return entry }
-        return SettingsSearchEntry(id: entry.id, label: entry.label, context: String(localized: "Appearance"),
+        return SettingsSearchEntry(id: entry.id, label: String(localized: "Chat Background"), context: String(localized: "Appearance"),
                                    keywords: ["OpenClaw Look", "plain", "contour lines", "wallpaper", "no background", "hide pattern"],
                                    target: .root("row:chat-background"))
     }

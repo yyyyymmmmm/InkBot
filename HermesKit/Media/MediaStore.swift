@@ -260,7 +260,7 @@ nonisolated final class MediaStore: @unchecked Sendable {
 
     /// Deletes the least recently used entries until the store holds at most `limit` bytes.
     /// Audit 14-5: a file preview over `keepFileLimit` used in the last `openPreviewSeconds` is open in Quick Look (it
-    /// may be up to 512 MB, more than the whole store): it neither counts nor goes, so it isn't deleted under the preview,
+    /// may be up to 1 TB, more than the whole store): it neither counts nor goes, so it isn't deleted under the preview,
     /// nor everything else with it. Its preview closing lets it go; one left behind (the app quit first) goes first.
     func trim(to limit: Int64, now: Date = Date()) {
         let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]

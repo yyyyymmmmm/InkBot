@@ -537,9 +537,11 @@ nonisolated enum ConversationUnreadBadge {
         return count
     }
 
+    /// The number on a row. Unread with no count (or a non-positive one) shows 1, so a row never falls back to a dot.
     static func label(unread: Bool, count: Int?) -> String? {
-        guard unread, let count, count > 0 else { return nil }
-        return count > 99 ? "99+" : String(count)
+        guard unread else { return nil }
+        let shown = max(count ?? 1, 1)
+        return shown > 99 ? "99+" : String(shown)
     }
 }
 

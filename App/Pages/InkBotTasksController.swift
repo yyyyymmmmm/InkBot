@@ -30,7 +30,7 @@ final class InkBotListSegments: UIScrollView {
         showsHorizontalScrollIndicator = false
         contentInsetAdjustmentBehavior = .never
         control.autoWidths = false
-        InkBotSegmentStyle.skin(control)
+        control.backgroundColor = .clear
         addSubview(control)
         control.addAction(UIAction { [weak self] _ in
             self?.revealSelection = true
@@ -45,9 +45,10 @@ final class InkBotListSegments: UIScrollView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func updateFonts() {
-        InkBotSegmentStyle.macTitles(control)
+        control.selectedSegmentTintColor = InkBotPalette.label.withAlphaComponent(0.12)
         for state in [UIControl.State.normal, .selected] {
             var attributes = control.titleTextAttributes(for: state) ?? [:]
+            attributes[.foregroundColor] = InkBotPalette.label
             attributes[.font] = InkBotFont.scaled(13, weight: state == .selected ? .semibold : .medium,
                                               like: .footnote, category: traitCollection.preferredContentSizeCategory)
             control.setTitleTextAttributes(attributes, for: state)
@@ -359,7 +360,23 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         var icon: ScheduleIcon = .schedule
     }
 
+    // Keep adjacent rows joined without clipping the shared surface's rim at each seam.
+    private struct TaskBacking: UIViewRepresentable {
+        let first: Bool
+        let last: Bool
+
+        func makeUIView(context: Context) -> SoftCardSurface { SoftCardSurface() }
+
+        func updateUIView(_ surface: SoftCardSurface, context: Context) {
+            var open: SoftCardSurface.Sides = []
+            if !first { open.insert(.top) }
+            if !last { open.insert(.bottom) }
+            surface.open = open
+        }
+    }
+
     private struct ScheduleRow: View {
+        let carded: Bool
         let row: Entry
         let first: Bool
         let last: Bool
@@ -394,9 +411,15 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 }
             }
             .padding(.horizontal, dp(14))
-            .background(Color.inkBotGroupedCard, in: UnevenRoundedRectangle(
-                topLeadingRadius: first ? corner : 0, bottomLeadingRadius: last ? corner : 0,
-                bottomTrailingRadius: last ? corner : 0, topTrailingRadius: first ? corner : 0))
+            .background {
+                if carded {
+                    TaskBacking(first: first, last: last)
+                } else {
+                    Color.inkBotGroupedCard.clipShape(UnevenRoundedRectangle(
+                        topLeadingRadius: first ? corner : 0, bottomLeadingRadius: last ? corner : 0,
+                        bottomTrailingRadius: last ? corner : 0, topTrailingRadius: first ? corner : 0))
+                }
+            }
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
@@ -431,11 +454,34 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
     private var list = UITableView(frame: .zero, style: .plain)
     private let phone = UIDevice.current.userInterfaceIdiom == .phone
     private let filters = UIView()
+    private weak var templateHeader: UIStackView?
     private let heading = UILabel()
     private var folded = Set<Group>()
     private var recentCount = 0
     private let statusStrip = InkBotListSegments(frame: .zero)
     private var status: Status = .enabled
+    private var phoneSource: Source = .jobs
+    private var schedules: Bool { phone && phoneSource == .jobs }
+    private var phoneStatuses: [Status] {
+        switch phoneSource {
+        case .jobs: Status.allCases
+        case .goals: [.enabled]
+        case .todos, .board: [.enabled, .completed]
+        }
+    }
+
+    fileprivate func selectSource(_ source: Source) {
+        guard phone else { return }
+        phoneSource = source
+        status = .enabled
+        loadViewIfNeeded()
+        heading.text = schedules ? String(localized: "Task Overview") : source.name
+        statusStrip.isHidden = phoneStatuses.count == 1
+        statusStrip.display(phoneStatuses.map(\.title), selected: 0)
+        addItem.accessibilityLabel = source.createTitle
+        refreshAvailability()
+        list.setContentOffset(CGPoint(x: 0, y: -list.adjustedContentInset.top), animated: false)
+    }
     private var templates: [Blueprint] = []
     private let searchScope = UIButton(type: .system)
     private let clearScope = UIButton(type: .system)
@@ -517,7 +563,10 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             statusControl.accessibilityIdentifier = "inkbot.tasks.status"
             statusStrip.display(Status.allCases.map(\.title), selected: status.rawValue)
             statusControl.addAction(UIAction { [weak self] _ in
-                guard let self, let next = Status(rawValue: self.statusStrip.control.selectedSegmentIndex) else { return }
+                guard let self else { return }
+                let index = self.statusStrip.control.selectedSegmentIndex
+                guard self.phoneStatuses.indices.contains(index) else { return }
+                let next = self.phoneStatuses[index]
                 Haptics.play(.selection)
                 self.status = next
                 self.draw()
@@ -558,7 +607,12 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         }
         if phone {
             // Install after the title band so it shares the Library's wallpaper and safe-area alignment.
-            PageBackdrop.install(in: self, clearing: [list])
+            PageBackdrop.install(in: self, clearing: [list]).onCardsChange = { [weak self] in
+                self?.list.reloadData()
+            }
+            for name in [Backdrop.didChange, Backdrop.pictureReady] {
+                NotificationCenter.default.addObserver(self, selector: #selector(refreshTaskInk(_:)), name: name, object: nil)
+            }
         }
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.refresh() }, for: .valueChanged)
@@ -598,13 +652,13 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         let add = (context?.readOnly == false && jobs.actions.canEdit) ? addItem : nil
         // A capability refresh can arrive after layout. Do not put a second
         // set of buttons back on the hidden bar before pushing a detail.
-        if header?.isHidden != false || navigationItem.searchController != nil {
+        if header == nil || (!phone && (header?.isHidden != false || navigationItem.searchController != nil)) {
             navigationItem.rightBarButtonItems = [add, searchCapsule?.searchItem, filter].compactMap { $0 }
         }
         header?.update(add: add, secondary: filter)
     }
 
-    // These destinations push their own pages. Keep them separate from the overview's scope.
+    // On the phone the source and the agent scope are independent filters.
     private func viewMenu() -> [UIMenuElement] {
         var items: [UIMenuElement] = []
         if !phone, let bot = header?.activeBotID, let context {
@@ -617,15 +671,17 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             }
             items.append(UIMenu(options: .displayInline, children: [all, current]))
         }
-        let views = Self.menuSources(sources, phone: phone).map { source in
+        let views = Self.menuSources(sources, phone: schedules).map { source in
             let action = UIAction(title: source.name, image: UIImage(systemName: source.symbol)) { [weak self] _ in
                 self?.open(source)
             }
+            if phone && source == phoneSource { action.state = .on }
             action.accessibilityIdentifier = "inkbot.tasks.\(source)"
             return action
         }
         if phone {
             items.append(contentsOf: views)
+            guard schedules else { return items }
             let failures = sections.flatMap { $0.1 }.compactMap { row -> JobFailure? in
                 guard row.group == .attention, let job = jobs.store.job(key: row.key),
                       !jobs.store.showsRunning(job) else { return nil }
@@ -665,13 +721,18 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         let height = InkBotListMetrics.height
         var top: CGFloat = 0
         if phone {
+            let ink = PageBackdrop.inkStyle(on: self)
+            if filters.overrideUserInterfaceStyle != ink { filters.overrideUserInterfaceStyle = ink }
+            if let templateHeader, templateHeader.overrideUserInterfaceStyle != ink {
+                templateHeader.overrideUserInterfaceStyle = ink
+            }
             heading.isHidden = searchCapsule?.searchController?.isActive == true
             heading.font = InkBotListMetrics.headingFont
             heading.frame = CGRect(x: inset, y: InkBotSpacing.titleGap, width: max(0, width - 2 * inset),
                                    height: InkBotListMetrics.headingHeight)
             top = heading.isHidden ? 0 : heading.frame.maxY
             statusStrip.frame = CGRect(x: 0, y: top + InkBotSpacing.controlGap, width: width, height: height)
-            top = statusStrip.frame.maxY + InkBotSpacing.cardInset
+            top = (statusStrip.isHidden ? top : statusStrip.frame.maxY) + InkBotSpacing.cardInset
         }
         // Keep the full roster available while searching without adding another toolbar button.
         let picking = phone && searchCapsule?.searchController?.isActive == true && (context?.bots.count ?? 0) > 1
@@ -752,6 +813,10 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         board = nil
     }
 
+    @objc private func refreshTaskInk(_ notification: Notification) {
+        view.setNeedsLayout()
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         header?.layout()
@@ -781,7 +846,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 }
             }
         }
-        let availableBoard = !phone && supportsBoard ? pages?.kanbanStore : nil
+        let availableBoard = (!phone || phoneSource == .board) && supportsBoard ? pages?.kanbanStore : nil
         if board !== availableBoard {
             board = availableBoard
             availableBoard?.prepare()
@@ -808,7 +873,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             _ = watching?.goalsSupported
             _ = watching?.needsAddOn
             _ = watching?.settings.enabled
-            if !phone {
+            if !schedules {
                 _ = watching?.tasks
                 _ = watching?.goals
                 _ = watching?.loading
@@ -832,7 +897,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             guard let self else { return }
             defer { self.list.refreshControl?.endRefreshing(); self.refreshing = nil }
             guard self.canRefresh else { return }
-            if self.phone {
+            if self.schedules {
                 await self.jobs.store.refresh()
                 if self.canRefresh { self.draw() }
                 return
@@ -913,7 +978,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             return date.formatted(.dateTime.month(.defaultDigits).day())
         }
         var result: [Entry] = []
-        for job in jobs.store.jobs where profile == nil || job.owner == profile {
+        for job in jobs.store.jobs where !phone && (profile == nil || job.owner == profile) {
             let attention = jobs.store.attention(job, now: now)
             let section: JobWords.Section = jobs.store.showsRunning(job) ? .running : attention.section
             let keywords = [jobs.store.title(job), job.prompt, job.scheduleDisplay, job.schedule?.expr,
@@ -980,40 +1045,51 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             }
         }
         return result.filter { entry in
-            query.isEmpty || [entry.title, entry.detail, entry.keywords, entry.trailing ?? ""].contains {
+            if phone {
+                guard entry.source == phoneSource, (entry.group == .recent) == (status == .completed) else { return false }
+            }
+            return query.isEmpty || [entry.title, entry.detail, entry.keywords, entry.trailing ?? ""].contains {
                 $0.localizedCaseInsensitiveContains(query)
             }
         }
     }
 
+    private var phoneLoadState: (Bool, String?) {
+        switch phoneSource {
+        case .jobs: (jobs.store.loading, jobs.store.loadError)
+        case .todos, .goals: (watching?.loading == true, watching?.error)
+        case .board: (board?.loadingBoard == true, board?.boardError)
+        }
+    }
+
     private func draw() {
         guard visible else { return }
-        let rows = phone ? scheduleEntries() : entries()
+        let rows = schedules ? scheduleEntries() : entries()
         updateScopeHeader()
         if phone {
             sections = rows.isEmpty ? [] : [(.upcoming, rows)]
         } else {
             groupEntries(rows)
         }
-        let (pending, error) = phone ? (jobs.store.loading, jobs.store.loadError) : status.loadState(
+        let (pending, error): (Bool, String?) = phone ? phoneLoadState : status.loadState(
             jobs: (jobs.store.loading, jobs.store.loadError),
             todos: (watching?.loading == true, watching?.needsAddOn == true ? nil : watching?.error),
             board: (board?.loadingBoard == true, board?.boardError))
-        if phone, status == .enabled, query.isEmpty, rows.contains(where: { $0.group == .attention }) {
+        if schedules, status == .enabled, query.isEmpty, rows.contains(where: { $0.group == .attention }) {
             jobs.store.markAttentionSeen()
         }
         let profile = selectedProfile
         let emptyScope = rows.isEmpty && !jobs.store.jobs.contains { profile == nil || $0.owner == profile }
-        let offerTemplates = phone && emptyScope && query.isEmpty && status == .enabled && jobs.store.hasList &&
+        let offerTemplates = schedules && emptyScope && query.isEmpty && status == .enabled && jobs.store.hasList &&
             context?.readOnly == false && jobs.actions.canEdit && error == nil && !pending
         templates = offerTemplates ? Array(availableTemplates.prefix(3)) : []
         if rows.isEmpty || error != nil {
-            let empty = phone && status == .completed ? String(localized: "No Ended Tasks") : status.empty
+            let empty = phone && !schedules ? String(localized: "No Results") : schedules && status == .completed ? String(localized: "No Ended Tasks") : status.empty
             let text = error ?? (pending ? String(localized: "Loading…") : query.isEmpty ? empty : String(localized: "No Results"))
             var config: UIButton.Configuration = error == nil ? .plain() : .glass()
             config.showsActivityIndicator = pending && error == nil
             config.title = error == nil ? text : text + "\n" + String(localized: "Try Again")
-            let create = error == nil && !pending && query.isEmpty && status == .enabled && context?.readOnly == false && jobs.actions.canEdit && (!phone || emptyScope)
+            let create = error == nil && !pending && query.isEmpty && status == .enabled && context?.readOnly == false && jobs.actions.canEdit && (!phone || (schedules && emptyScope))
             if create {
                 config.title = phone ? String(localized: "Custom Scheduled Task") : String(localized: "Give your agent a recurring task")
                 config.subtitle = phone ? nil : String(localized: "New Task")
@@ -1069,6 +1145,10 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         if section == sections.count {
             let stack = UIStackView()
+            if phone {
+                templateHeader = stack
+                stack.overrideUserInterfaceStyle = PageBackdrop.inkStyle(on: self)
+            }
             stack.isLayoutMarginsRelativeArrangement = true
             stack.directionalLayoutMargins = .init(top: 0, leading: InkBotListMetrics.inset(list.bounds.width), bottom: 0, trailing: 0)
             let title = UILabel()
@@ -1111,24 +1191,34 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let carded = phone && BackdropCards.on(self)
         if indexPath.section == sections.count {
             let blueprint = templates[indexPath.row]
             let cell = tableView.dequeueReusableCell(withIdentifier: "schedule", for: indexPath)
             cell.backgroundColor = .clear
             cell.separatorInset = UIEdgeInsets(top: 0, left: tableView.bounds.width, bottom: 0, right: 0)
             cell.accessibilityIdentifier = "inkbot.tasks.recommendation." + blueprint.key
-            cell.contentConfiguration = UIHostingConfiguration { BlueprintRowView(blueprint: blueprint) }.margins(.all, 0)
+            cell.contentConfiguration = UIHostingConfiguration {
+                BlueprintRowView(blueprint: blueprint)
+                    .background {
+                        if carded {
+                            SoftCardBackground()
+                                .inkBotColumn()
+                                .padding(.vertical, InkBotSpacing.itemGap / 2)
+                        }
+                    }
+            }.margins(.all, 0)
             return cell
         }
         let row = sections[indexPath.section].1[indexPath.row]
-        if phone {
+        if schedules {
             let cell = tableView.dequeueReusableCell(withIdentifier: "schedule", for: indexPath)
             let count = sections[indexPath.section].1.count
             let inset = InkBotListMetrics.inset(tableView.bounds.width)
             cell.backgroundColor = .clear
             cell.accessibilityIdentifier = (row.group == .recent ? "inkbot.completed." : "inkbot.schedule.") + row.key
             cell.contentConfiguration = UIHostingConfiguration {
-                ScheduleRow(row: row, first: indexPath.row == 0, last: indexPath.row == count - 1)
+                ScheduleRow(carded: carded, row: row, first: indexPath.row == 0, last: indexPath.row == count - 1)
                     .padding(.horizontal, inset)
             }.margins(.all, 0)
             return cell
@@ -1238,9 +1328,9 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 self.dismiss(animated: true) { [weak self] in
                     guard let self, self.context?.readOnly == false, self.sources.contains(source) else { return }
                     switch source {
-                    case .todos: self.showTasks()?.newTask(bot: actor, seed: title)
-                    case .goals: self.showGoals()?.newGoal(seed: title)
-                    case .board: self.showBoard()?.newTask(seed: title)
+                    case .todos: self.todoActionHost(nil)?.newTask(bot: actor, seed: title)
+                    case .goals: self.todoActionHost(.goals)?.newGoal(seed: title)
+                    case .board: self.boardActionHost()?.newTask(seed: title)
                     case .jobs: break
                     }
                 }
@@ -1255,6 +1345,12 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
 
     private func creationMenu() -> [UIMenuElement] {
         guard context?.readOnly == false, !jobs.store.readOnlyGateway else { return [] }
+        if phone && !schedules {
+            let source = phoneSource
+            return [UIAction(title: source.createTitle, image: UIImage(systemName: source.symbol)) { [weak self] _ in
+                self?.open(source, create: true)
+            }]
+        }
         if phone {
             let custom = UIAction(title: String(localized: "Custom Scheduled Task"), image: UIImage(systemName: "square.and.pencil")) { [weak self] _ in
                 self?.open(.jobs, create: true)
@@ -1281,6 +1377,10 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
     private func open(_ source: Source, key: String? = nil, create: Bool = false) {
         guard sources.contains(source), let context else { return }
         if create && (context.readOnly || jobs.store.readOnlyGateway) { return }
+        if phone, key == nil, !create {
+            selectSource(source)
+            return
+        }
         switch source {
         case .jobs:
             if let key {
@@ -1291,15 +1391,15 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                 showJobs()
             }
         case .todos:
-            guard let page = showTasks() else { return }
+            guard let page = todoActionHost(nil) else { return }
             if let key { page.openTask(key) }
             else if create { page.newTask() }
         case .goals:
-            guard let page = showGoals() else { return }
+            guard let page = todoActionHost(.goals) else { return }
             if let key { page.openGoal(key) }
             else if create { page.newGoal() }
         case .board:
-            guard let page = showBoard() else { return }
+            guard let page = boardActionHost() else { return }
             if let key { page.openTask(key) }
             else if create { page.newTask() }
         }
@@ -1312,26 +1412,45 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             if navigationController.viewControllers.contains(where: { $0 === page }) {
                 navigationController.popToViewController(page, animated: false)
             } else {
-                navigationController.popToRootViewController(animated: false)
+                if phone { navigationController.popToViewController(self, animated: false) }
+                else { navigationController.popToRootViewController(animated: false) }
                 navigationController.pushViewController(page, animated: false)
             }
         }
         page.loadViewIfNeeded()
     }
 
-    func showJobs() { reveal(jobs) }
+    func showJobs() {
+        if phone { selectSource(.jobs) }
+        else { reveal(jobs) }
+    }
 
-    @discardableResult func showBoard() -> KanbanViewController? {
+    @discardableResult func showBoard() -> UIViewController? {
+        guard supportsBoard else { return nil }
+        if phone { selectSource(.board); return self }
+        return boardActionHost()
+    }
+
+    fileprivate func boardActionHost() -> KanbanViewController? {
         guard supportsBoard, let page = activeBoard ?? (pages?.makeKanban() as? KanbanViewController) else { return nil }
         activeBoard = page
         reveal(page)
         return page
     }
 
-    @discardableResult func showTasks() -> TasksViewController? { showTodoList(nil) }
-    @discardableResult func showGoals() -> TasksViewController? { showTodoList(.goals) }
+    @discardableResult func showTasks() -> UIViewController? {
+        guard todoContext != nil else { return nil }
+        if phone { selectSource(.todos); return self }
+        return todoActionHost(nil)
+    }
 
-    private func showTodoList(_ view: TodoView?) -> TasksViewController? {
+    @discardableResult func showGoals() -> UIViewController? {
+        guard todoContext != nil else { return nil }
+        if phone { selectSource(.goals); return self }
+        return todoActionHost(.goals)
+    }
+
+    func todoActionHost(_ view: TodoView?) -> TasksViewController? {
         guard let context = todoContext else { return nil }
         let store = TasksHub.store(context)
         if let current = navigationController?.viewControllers.reversed().compactMap({ $0 as? TasksViewController })
@@ -1347,14 +1466,14 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
 }
 
 extension MainTabController {
-    /// Resolve old page IDs against the actual tab stacks. A hidden tab falls through to the
-    /// caller's normal page factory. Never call openInkBotTool here, as it calls this resolver.
+    /// Route all mobile task destinations through the same dashboard, pinned or hidden.
     @discardableResult
     func openInkBotWorkPage(_ id: String) -> UIViewController? {
         func select(_ stack: UINavigationController) {
             if let split { split.switchPlace(to: stack) { self.show(stack) } }
             else { show(stack) }
         }
+        #if targetEnvironment(macCatalyst)
         if ["tasks", "kanban"].contains(id),
            let stack = placedTab(tagged: TabChoice.page(id).tag) as? UINavigationController,
            let page = stack.viewControllers.first {
@@ -1362,18 +1481,30 @@ extension MainTabController {
             stack.popToRootViewController(animated: false)
             return page
         }
+        #endif
         switch id {
         case "tasks", "goals", "kanban", "jobs":
+            #if targetEnvironment(macCatalyst)
             guard let stack = controller(for: .jobs) as? UINavigationController,
                   let dashboard = stack.viewControllers.first as? InkBotTasksController else { return nil }
             if id == "kanban", !dashboard.supportsBoard { return nil }
             if id == "tasks" || id == "goals", dashboard.todoContext == nil { return nil }
             select(stack)
+            #else
+            guard let dashboard = taskOverview() else { return nil }
+            dashboard.loadViewIfNeeded()
+            #endif
             switch id {
             case "tasks": return dashboard.showTasks()
             case "goals": return dashboard.showGoals()
             case "kanban": return dashboard.showBoard()
-            default: dashboard.showJobs(); return dashboard.jobs
+            default:
+                #if targetEnvironment(macCatalyst)
+                dashboard.showJobs(); return dashboard.jobs
+                #else
+                dashboard.selectSource(.jobs)
+                return dashboard
+                #endif
             }
         case "artifacts":
             guard pages?.account?.isOpenClaw == false else { return nil }
@@ -1407,7 +1538,8 @@ extension MainTabController {
     @discardableResult
     func openInkBotNewBoardTask() -> Bool {
         guard canOpenInkBotBoard, let context = MorePages.context, !context.readOnly,
-              let board = openInkBotWorkPage("kanban") as? KanbanViewController else { return false }
+              let destination = openInkBotWorkPage("kanban"),
+              let board = (destination as? KanbanViewController) ?? (destination as? InkBotTasksController)?.boardActionHost() else { return false }
         DispatchQueue.main.async { [weak self, weak board] in
             guard let self, self === MainTabController.current, let board,
                   self.selectedViewController === board.navigationController,

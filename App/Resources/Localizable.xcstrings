@@ -46580,7 +46580,77 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用背景"
+            "value": "主题背景"
+          }
+        }
+      }
+    },
+    "Astronaut": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "航天员"
+          }
+        }
+      }
+    },
+    "Circuit Tree": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电路树"
+          }
+        }
+      }
+    },
+    "Lattice": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网格"
+          }
+        }
+      }
+    },
+    "Mechanical Hand": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "机械手"
+          }
+        }
+      }
+    },
+    "Rover": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "探测车"
+          }
+        }
+      }
+    },
+    "Space Station": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空间站"
+          }
+        }
+      }
+    },
+    "Tech": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科技风"
           }
         }
       }

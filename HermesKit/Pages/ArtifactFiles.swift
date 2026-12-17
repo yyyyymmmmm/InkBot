@@ -122,11 +122,12 @@ nonisolated enum ArtifactFiles {
         return Data((payload.removingPercentEncoding ?? payload).utf8)
     }
 
-    /// A gateway file's bytes (`/api/fs/download`).
+    /// A gateway file's bytes (`/api/fs/download`). Streamed to disk up to 1 TB, then read back; the in-memory
+    /// gateway answer stops at 32 MB, which refused a 90 MB file.
     static func download(_ client: any GatewayClient, _ record: ArtifactRecord) async throws -> Data {
         let began = ContinuousClock.now
         do {
-            let data = try await PagesREST.send(client, "GET", "/api/fs/download", query: query(record), timeout: 120)
+            let data = try await download(client, query: query(record))
             AppLog.trace("artifacts", "file \(AppLog.tag(record.sessionId)) .\((record.label as NSString).pathExtension): \(data.count) B, \(AppLog.ms(since: began)) ms")
             return data
         } catch {
@@ -137,8 +138,18 @@ nonisolated enum ArtifactFiles {
 
     /// A gateway file by path for a profile (a job's run document, no session).
     static func download(_ client: any GatewayClient, path: String, profile: String) async throws -> Data {
-        try await PagesREST.send(client, "GET", "/api/fs/download",
-                                 query: [URLQueryItem(name: "path", value: path), URLQueryItem(name: "profile", value: profile)], timeout: 120)
+        try await download(client, query: [URLQueryItem(name: "path", value: path), URLQueryItem(name: "profile", value: profile)])
+    }
+
+    private static func download(_ client: any GatewayClient, query: [URLQueryItem]) async throws -> Data {
+        if let transfers = client as? GatewayFileTransfers {
+            let file = FileManager.default.temporaryDirectory.appending(path: "inkbot-dl-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: file) }
+            _ = try await transfers.download("/api/fs/download", query: query, to: file,
+                                             ceiling: MediaLoader.fileCeiling, priority: URLSessionTask.highPriority, progress: nil)
+            return try Data(contentsOf: file)
+        }
+        return try await PagesREST.send(client, "GET", "/api/fs/download", query: query, timeout: 120)
     }
 
     /// Where a downloaded preview is kept for Quick Look: Caches/pages/preview/<account>/<hash>/<file name>.

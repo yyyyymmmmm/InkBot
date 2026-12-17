@@ -76,7 +76,9 @@ nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
     /// The theme's page colour at the density this picture needs, for `traits` (Light or Dark, the skin).
     /// [bubble-card] `backdrop`: the picture the card stands on (a chat's reply stands on the chats').
     static func tint(_ traits: UITraitCollection, on backdrop: Backdrop = .app) -> UIColor {
-        InkBotPalette.page.resolvedColor(with: traits).withAlphaComponent(CGFloat(density(traits, on: backdrop)))
+        // On a plain grouped page use its card colour, not a veil tuned for a hypothetical photo.
+        guard backdrop.shows else { return InkBotPalette.card.resolvedColor(with: traits).withAlphaComponent(1) }
+        return InkBotPalette.page.resolvedColor(with: traits).withAlphaComponent(CGFloat(density(traits, on: backdrop)))
     }
 
     /// [soft-card-style] The style the cards draw just now.
@@ -91,7 +93,7 @@ nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
         var alpha: CGFloat = 1
         ink.getRed(nil, green: nil, blue: nil, alpha: &alpha)
         // No picture made yet: the worst one (white in the dark, black in the light).
-        return density(picture: tone.map { dark ? $0.bright : $0.dark } ?? (dark ? 1 : 0), dim: Double(backdrop.dim) / 100,
+        return density(picture: tone.map { dark ? $0.bright : $0.dark } ?? (dark ? 1 : 0), dim: Double(backdrop.shownDim) / 100,
                        page: luminance(InkBotPalette.page.resolvedColor(with: traits)), card: luminance(InkBotPalette.page.resolvedColor(with: traits)),
                        ink: luminance(ink.withAlphaComponent(1)), inkAlpha: Double(alpha))
     }

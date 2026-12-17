@@ -27,8 +27,10 @@ enum TabBadgeStyle {
     }
 }
 
-/// Sum only complete, positive counts; never present a partial sum as the total.
+/// Unread tabs show a number. A count the gateway sent is used as-is. An unread conversation with no count counts as
+/// 1, and two different counts for the same conversation use the larger one, so the tab never falls back to a dot.
 nonisolated enum UnreadTabTally {
+    /// Kept so an older badge value still draws as a dot. New tallies do not produce it.
     static let dot = "•"
 
     struct Entry {
@@ -40,9 +42,12 @@ nonisolated enum UnreadTabTally {
         guard !entries.isEmpty else { return nil }
         var counts: [String: Int] = [:]
         for entry in entries {
-            guard let count = entry.count, count > 0 else { return dot }
-            if let prior = counts[entry.key], prior != count { return dot }
-            counts[entry.key] = count
+            let count = max(entry.count ?? 1, 1)
+            if let prior = counts[entry.key] {
+                counts[entry.key] = max(prior, count)
+            } else {
+                counts[entry.key] = count
+            }
         }
         let displayTotal = counts.values.reduce(0) { min(100, $0 + min(100, $1)) }
         return BadgeMath.badge(displayTotal)

@@ -2497,7 +2497,7 @@ final class SessionStore {
                                      unread: device.unread.isUnread(row, messaging: messaging, selected: selected,
                                                                     running: busy,
                                                                     onScreen: row.id == seenSessionId),
-                                     unreadMessageCount: row.unread == true && row.lastReadAt != 0 ? row.unreadMessageCount : nil,
+                                     unreadMessageCount: row.unread == true ? row.unreadMessageCount : nil,
                                      isRunning: busy)
         // [sessions-m9] Sort By, Row Detail, the status and the pending line (docs/spec/3x-sessions.md §3.1, §3.3, §9).
         // Keep the sender with the displayed cached words until the next history read replaces both.

@@ -153,7 +153,7 @@ enum SettingsNavigator {
             }
         case "theme", "appearance":
             router.push(AppearancePage.make(model: SettingsRootModel(services: services), router: router))
-        case "backgrounds", "background:app", "background:chats": router.push(BackgroundPageController.make(.chats))
+        case "backgrounds", "background:app", "background:chats": router.push(BackgroundPageController.make(.app))
         case "help": router.push(String(localized: "Help Center"), InkBotHelpView(services: services, router: router))
         case "feedback": router.push(String(localized: "Feedback"), InkBotFeedbackView())
         case "about": router.push(AboutController(services: services, router: router))

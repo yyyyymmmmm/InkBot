@@ -282,9 +282,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 #endif
             }
         }
-        // Inline: the large title sits on the bar row beside its buttons (owner: the separate title row put the list too low).
-        // [more-bots] A page pushed on More has the bar's own title beside Back, as Jobs there.
-        navigationItem.largeTitleDisplayMode = inMore ? .never : .inline
+        navigationItem.largeTitleDisplayMode = inMore || UIDevice.current.userInterfaceIdiom == .phone ? .never : .inline
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -336,7 +334,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             compose: hasOrganizer ? .menu({ [weak self] in self?.organizer?.composeMenu() ?? [] }) : nil,
             composeLabel: createLabel,
             composeSymbol: "plus"))
-        bar.install()   // [filters-only] Filter stays on the bar, whatever the list (`updateBar`)
+        if !inMore && UIDevice.current.userInterfaceIdiom == .phone { bar.prepareSearchOnly() }
+        else { bar.install() }
         if usesChatDrawer, UIDevice.current.userInterfaceIdiom != .phone {
             // Keep Filter, Search and + in their familiar places. A symbol fits beside the gateway title even
             // in a narrow list pane, and opens the same chat list when the swipe is assigned to something else.
@@ -368,7 +367,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 switcher.onDeactivate = { [weak self] in self?.updateSubtitle() }
                 titleSwitcher = switcher
             }
-        } else if !inMore {
+        } else if !inMore && UIDevice.current.userInterfaceIdiom != .phone {
             let account = UIBarButtonItem(image: UIImage(systemName: "person.crop.circle"),
                                           primaryAction: UIAction { [weak self] _ in self?.showAccount() })
             account.accessibilityLabel = String(localized: "Account")
@@ -1922,6 +1921,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     /// The gateway link's state, under the title ("Offline" / "Reconnecting…", status ranking #1, spec 02 §6.5).
     private func updateSubtitle() {
+        guard inMore || UIDevice.current.userInterfaceIdiom != .phone else { return }
         // Settings stream: with two or more gateways the switcher's subtitle is always there ("Offline · Studio").
         if let titleSwitcher, titleSwitcher.isActive { subtitleTimer?.invalidate(); subtitleTimer = nil; titleSwitcher.apply(); return }
         // [offline] §5.1, §5.2: one reading for every header and the reconnect notice ("Offline" after 120 s of
@@ -1948,10 +1948,15 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     /// Sets the line for the current state; the bar and the list move together, in one short animation, not a jump.
     private func applySubtitle() {
-        if let titleSwitcher, titleSwitcher.isActive { titleSwitcher.apply(); return }      // settings stream
+        guard inMore || UIDevice.current.userInterfaceIdiom != .phone else { return }
+        if let titleSwitcher, titleSwitcher.isActive { titleSwitcher.apply(); return }
         // [offline] §5.1, §5.2: one reading for every header and the reconnect notice ("Offline" after 120 s of
         // reconnecting, "Signed Out" once the gateway ended the session).
         let subtitle = OutageClock.shared.words(services.connection)
+        if inkHeader?.isHidden == false {
+            inkHeader?.rememberSubtitle(subtitle)
+            return
+        }
         guard navigationItem.subtitle != subtitle else { return }
         let heightChanges = (subtitle == nil) != (navigationItem.subtitle == nil)
         guard heightChanges, view.window != nil, !InkBotMotion.reduced, let navigation = navigationController else {

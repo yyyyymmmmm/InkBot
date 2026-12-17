@@ -48,7 +48,25 @@ nonisolated enum TabChoice: Hashable, Sendable {
 
     /// The More pages that can be tabs (every slot but a retired page's).
     // Retain the historical tag slot without restoring the removed bundled page.
-    static let pageIDs = tagSlots.filter { retired[$0] == nil && $0 != "pinned" && $0 != PluginCatalogEntry.gbrainRowID }
+    #if targetEnvironment(macCatalyst)
+    private static let dashboardPages: Set<String> = []
+    #else
+    private static let dashboardPages: Set<String> = ["tasks", "kanban"]
+    #endif
+    static let pageIDs = tagSlots.filter {
+        !dashboardPages.contains($0) && retired[$0] == nil && $0 != "pinned" && $0 != PluginCatalogEntry.gbrainRowID
+    }
+
+    static func dashboardPage(forSavedTag tag: Int) -> String? {
+        guard tag >= firstPageTag, tagSlots.indices.contains(tag - firstPageTag) else { return nil }
+        let id = tagSlots[tag - firstPageTag]
+        return dashboardPages.contains(id) ? id : nil
+    }
+
+    var migrated: TabChoice {
+        if case .page(let id) = self, Self.dashboardPages.contains(id) { return .main(.jobs) }
+        return self
+    }
     /// Every page that has ever been a tab, in tag order. A page's tag is 100 + its place here, so new pages go at the
     /// end, and a retired page keeps its slot (the pages after it keep their tags).
     private static let tagSlots = ["files", "review", "command-center", "capabilities", "profiles", "messaging", "spawn-tree",
@@ -84,8 +102,8 @@ nonisolated enum TabChoice: Hashable, Sendable {
         if key.hasPrefix("page.") {
             let stored = String(key.dropFirst(5))
             let id = Self.retired[stored] ?? stored
-            guard Self.pageIDs.contains(id) else { return nil }
-            self = .page(id)
+            guard Self.pageIDs.contains(id) || Self.dashboardPages.contains(id) else { return nil }
+            self = TabChoice.page(id).migrated
         } else {
             guard let tab = InkBotTab(key: key), tab != .more else { return nil }
             self = .main(tab)
@@ -105,12 +123,13 @@ nonisolated enum TabChoice: Hashable, Sendable {
             guard tab != .more else { return nil }
             self = .main(tab)
         } else {
+            guard tag >= Self.firstPageTag else { return nil }
             let place = tag - Self.firstPageTag
             guard Self.tagSlots.indices.contains(place) else { return nil }
             let stored = Self.tagSlots[place]
             let id = Self.retired[stored] ?? stored
-            guard Self.pageIDs.contains(id) else { return nil }
-            self = .page(id)
+            guard Self.pageIDs.contains(id) || Self.dashboardPages.contains(id) else { return nil }
+            self = TabChoice.page(id).migrated
         }
     }
 
@@ -205,7 +224,7 @@ nonisolated enum TabOrder {
     /// on one of them). A list stored by build 448 (all four main tabs in some order) reads as it was.
     static func normalized(_ tabs: [TabChoice], limit: Int = TabOrder.limit) -> [TabChoice] {
         var out: [TabChoice] = []
-        for tab in tabs where !out.contains(tab) { out.append(tab) }
+        for tab in tabs.map(\.migrated) where !out.contains(tab) { out.append(tab) }
         if !out.contains(where: \.isList) { out.insert(.main(.bots), at: 0) }
         while out.count > limit, let last = out.lastIndex(where: { !$0.isList }) { out.remove(at: last) }
         return out

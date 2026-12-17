@@ -343,7 +343,7 @@ final class ArtifactsStore {
         let targets = artifacts.filter { $0.kind != .link && ArtifactFiles.isGatewayFile($0) }
         guard !targets.isEmpty else { return }
         let client = self.client
-        await withTaskGroup(of: (String, Bool?).self) { group in
+        await withChildTasks(of: (String, Bool?).self) { group in
             var next = targets.makeIterator()
             var running = 0
             func add() {

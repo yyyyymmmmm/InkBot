@@ -112,7 +112,7 @@ struct BackgroundPage: View {
     @State private var busy = false
     @State private var draftDim: Double?
     @State private var dragging = false
-    @State private var selectedGroup: BackdropPreset.Group = .classic
+    @State private var selectedGroup: BackdropPreset.Group = .tech
     @State private var syncedInitialGroup = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -146,7 +146,7 @@ struct BackgroundPage: View {
                     .overlay(RoundedRectangle(cornerRadius: dp(16), style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
                     .accessibilityIdentifier("theme.backgroundPreview")
 
-                if backdrop.drawn != nil {
+                if place == .app || backdrop.drawn != nil {
                     controlsCard(dim: dim)
                 }
 
@@ -202,49 +202,51 @@ struct BackgroundPage: View {
 
     private func controlsCard(dim: Int) -> some View {
         VStack(alignment: .leading, spacing: dp(10)) {
-            // Compact Wash slider + Blur pill in one row.
-            HStack(spacing: dp(10)) {
-                Text("Wash")
-                    .font(Font.inkBot(.subheadline, weight: .medium))
-                    .foregroundStyle(Color.inkBotLabel)
-                Slider(value: Binding(get: { draftDim ?? Double(backdrop.dim) }, set: { value in
-                    if Int(value.rounded()) / 10 != dim / 10 { Haptics.play(.selection) }
-                    draftDim = value
-                    if !dragging { finishDim() }
-                }), in: Double(Backdrop.dimRange.lowerBound)...Double(Backdrop.dimRange.upperBound)) {
+            if backdrop.drawn != nil {
+                // Compact Wash slider + Blur pill in one row.
+                HStack(spacing: dp(10)) {
                     Text("Wash")
-                } onEditingChanged: { editing in
-                    dragging = editing
-                    if !editing { finishDim() }
-                }
-                .tint(Color.inkBotTintFill)
-                .accessibilityLabel("Wash")
-                .accessibilityValue("\(dim) percent")
-                .accessibilityIdentifier("theme.backgroundDim")
-
-                Text("\(dim)%")
-                    .font(Font.inkBot(.footnote))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.inkBotLabel2)
-                    .frame(minWidth: dp(34), alignment: .trailing)
-                    .accessibilityHidden(true)
-
-                if !backdrop.drawnIsSolid {
-                    Button {
-                        Haptics.play(.selection)
-                        backdrop.setBlur(!backdrop.blur)
-                    } label: {
-                        Text("Blur")
-                            .font(Font.inkBot(.footnote, weight: .semibold))
-                            .foregroundStyle(backdrop.blur ? Color.inkBotOnTintFill : Color.inkBotLabel)
-                            .padding(.horizontal, dp(12))
-                            .padding(.vertical, dp(6))
-                            .background(backdrop.blur ? Color.inkBotTintFill : Color.inkBotFill3, in: Capsule())
+                        .font(Font.inkBot(.subheadline, weight: .medium))
+                        .foregroundStyle(Color.inkBotLabel)
+                    Slider(value: Binding(get: { draftDim ?? Double(backdrop.dim) }, set: { value in
+                        if Int(value.rounded()) / 10 != dim / 10 { Haptics.play(.selection) }
+                        draftDim = value
+                        if !dragging { finishDim() }
+                    }), in: Double(Backdrop.dimRange.lowerBound)...Double(Backdrop.dimRange.upperBound)) {
+                        Text("Wash")
+                    } onEditingChanged: { editing in
+                        dragging = editing
+                        if !editing { finishDim() }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Blur")
-                    .accessibilityAddTraits(backdrop.blur ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityIdentifier("theme.backgroundBlur")
+                    .tint(Color.inkBotTintFill)
+                    .accessibilityLabel("Wash")
+                    .accessibilityValue("\(dim) percent")
+                    .accessibilityIdentifier("theme.backgroundDim")
+
+                    Text("\(dim)%")
+                        .font(Font.inkBot(.footnote))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.inkBotLabel2)
+                        .frame(minWidth: dp(34), alignment: .trailing)
+                        .accessibilityHidden(true)
+
+                    if !backdrop.drawnIsSolid {
+                        Button {
+                            Haptics.play(.selection)
+                            backdrop.setBlur(!backdrop.blur)
+                        } label: {
+                            Text("Blur")
+                                .font(Font.inkBot(.footnote, weight: .semibold))
+                                .foregroundStyle(backdrop.blur ? Color.inkBotOnTintFill : Color.inkBotLabel)
+                                .padding(.horizontal, dp(12))
+                                .padding(.vertical, dp(6))
+                                .background(backdrop.blur ? Color.inkBotTintFill : Color.inkBotFill3, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Blur")
+                        .accessibilityAddTraits(backdrop.blur ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityIdentifier("theme.backgroundBlur")
+                    }
                 }
             }
 
@@ -257,27 +259,20 @@ struct BackgroundPage: View {
                             .font(Font.inkBot(.subheadline, weight: .medium))
                             .foregroundStyle(Color.inkBotLabel)
                         Spacer(minLength: 8)
-                        Text(choice.caption)
+                        Text(choice == .off && backdrop.drawn == nil ? choice.title : choice.caption)
                             .font(Font.inkBot(.caption))
                             .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityIdentifier("theme.backgroundCardStyleLine")
                     }
                     InkBotSegmentedPicker(String(localized: "Cards"), options: CardChoice.allCases.map { ($0.title, $0) },
-                                      selection: Binding(get: { choice }, set: { next in
-                                          guard next != choice else { return }
+                                      selection: Binding(get: { CardChoice.current(for: backdrop) }, set: { next in
+                                          guard next != CardChoice.current(for: backdrop) else { return }
                                           Haptics.play(.selection)
                                           switch next {
-                                          case .off:
-                                              backdrop.setCards(false)
-                                          case .tinted:
-                                              backdrop.setCards(true)
-                                              backdrop.setCardStyle(.tinted)
-                                          case .glass:
-                                              backdrop.setCards(true)
-                                              backdrop.setCardStyle(.glass)
-                                          case .solid:
-                                              backdrop.setCards(true)
-                                              backdrop.setCardStyle(.solid)
+                                          case .off: backdrop.setCards(false)
+                                          case .tinted: backdrop.setCards(true, style: .tinted)
+                                          case .glass: backdrop.setCards(true, style: .glass)
+                                          case .solid: backdrop.setCards(true, style: .solid)
                                           }
                                       }), ticks: false, wholeLabels: true)
                         .labelsHidden()
@@ -343,6 +338,7 @@ struct BackgroundPage: View {
 private extension BackdropPreset.Group {
     var shortTitle: String {
         switch self {
+        case .tech: title
         case .classic: String(localized: "Classic")
         case .solids: String(localized: "Solids")
         case .photographic: String(localized: "Photo")
@@ -371,7 +367,7 @@ private struct BackdropGrid: View {
     private var items: [Item] {
         let pictures = group.presets.map(Item.preset)
         switch group {
-        case .classic: return [.none] + pictures + [.photo]
+        case .tech, .classic: return [.none] + pictures + [.photo]
         case .solids: return pictures + [.color]
         default: return pictures
         }

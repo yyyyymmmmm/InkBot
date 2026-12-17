@@ -4,14 +4,12 @@ import Testing
 
 @MainActor @Suite(.serialized) struct ChatPlaceholderLayoutTests {
     @Test func cardKeepsItsVerticalInsetsWhenKeyboardLeavesLittleRoom() throws {
-        let backdrop = Backdrop.chats
+        let backdrop = Backdrop.app
         let oldSource = backdrop.source
-        let oldSame = backdrop.sameAsApp
         // This suite runs on a dedicated simulator; do not replace a saved photo.
         if case .photo = oldSource { Issue.record("Requires a simulator without a saved photo"); return }
         defer {
             if case .preset(let preset) = oldSource { backdrop.setPreset(preset) } else { backdrop.clear() }
-            backdrop.setSameAsApp(oldSame)
         }
         backdrop.setPreset(.aurora)
         #expect(backdrop.shows)
@@ -43,13 +41,11 @@ import Testing
     /// [start-page] The Mac's start page: only the face and the name (no "No messages yet", no capsules), resting on the
     /// message box under it, and a button over them that opens the bots' menu.
     @Test func startPageIntroRestsOnTheBoxAndSaysOnlyWhoItIs() throws {
-        let backdrop = Backdrop.chats
+        let backdrop = Backdrop.app
         let oldSource = backdrop.source
-        let oldSame = backdrop.sameAsApp
         if case .photo = oldSource { Issue.record("Requires a simulator without a saved photo"); return }
         defer {
             if case .preset(let preset) = oldSource { backdrop.setPreset(preset) } else { backdrop.clear() }
-            backdrop.setSameAsApp(oldSame)
         }
         backdrop.clear()
         func find(_ id: String, in root: UIView) -> UIView? {
@@ -84,13 +80,11 @@ import Testing
     }
 
     @Test func introRestoresFaceWhenRoomReturnsWithoutABackground() throws {
-        let backdrop = Backdrop.chats
+        let backdrop = Backdrop.app
         let oldSource = backdrop.source
-        let oldSame = backdrop.sameAsApp
         if case .photo = oldSource { Issue.record("Requires a simulator without a saved photo"); return }
         defer {
             if case .preset(let preset) = oldSource { backdrop.setPreset(preset) } else { backdrop.clear() }
-            backdrop.setSameAsApp(oldSame)
         }
         backdrop.clear()
         let view = ChatPlaceholderView(frame: CGRect(x: 0, y: 0, width: 390, height: 150))
@@ -109,13 +103,11 @@ import Testing
     /// The keyboard lays the intro out inside its own animation. The face must fade as it folds away (and fade back in),
     /// not stay drawn whole above the shrinking card until the keys settle; a pass that changes nothing animates nothing.
     @Test func faceFadesWithTheKeyboardInsteadOfPopping() throws {
-        let backdrop = Backdrop.chats
+        let backdrop = Backdrop.app
         let oldSource = backdrop.source
-        let oldSame = backdrop.sameAsApp
         if case .photo = oldSource { Issue.record("Requires a simulator without a saved photo"); return }
         defer {
             if case .preset(let preset) = oldSource { backdrop.setPreset(preset) } else { backdrop.clear() }
-            backdrop.setSameAsApp(oldSame)
         }
         backdrop.setPreset(.aurora)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))

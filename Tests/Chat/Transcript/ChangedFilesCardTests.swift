@@ -122,11 +122,10 @@ import UIKit
     }
 
     @MainActor @Test func foldedFilesHoverTracksTheBackingAcrossCellReuse() throws {
-        let backdrop = Backdrop.chats, source = backdrop.source, same = backdrop.sameAsApp
+        let backdrop = Backdrop.app, source = backdrop.source
         if case .photo = source { Issue.record("Requires a simulator without a saved photo"); return }
         defer {
             if case .preset(let preset) = source { backdrop.setPreset(preset) } else { backdrop.clear() }
-            backdrop.setSameAsApp(same)
         }
         let (parts, diffs) = threeFiles
         var i = input(parts, diffs: diffs, style: .bottom)

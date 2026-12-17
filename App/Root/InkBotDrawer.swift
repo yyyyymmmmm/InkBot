@@ -15,7 +15,12 @@ import UIKit
             guard let row = row(id, account: account) else { return nil }
             let title = id == "spawn-tree" ? String(localized: "Subagents") : row.title
             let action = UIAction(title: title, image: row.symbol.flatMap { UIImage(systemName: $0) }) { [weak host] _ in
-                guard let nav = host?.navigationController, let page = Self.row(id, account: account)?.make() else { return }
+                guard let nav = host?.navigationController, let row = Self.row(id, account: account) else { return }
+                if ["tasks", "jobs", "goals", "kanban", "artifacts"].contains(id) {
+                    (nav.tabBarController as? MainTabController)?.openDrawerTool(id)
+                    return
+                }
+                guard let page = row.make() else { return }
                 page.hidesBottomBarWhenPushed = true
                 nav.pushViewController(page, animated: true)
             }
@@ -46,10 +51,49 @@ extension MainTabController {
         else { pick(controller) }
     }
 
+    #if !targetEnvironment(macCatalyst)
+    /// A hidden dashboard belongs to the current stack and gateway. Never move the tab's root.
+    func taskOverview() -> InkBotTasksController? {
+        guard let pages, let store = pages.jobsStore, pages.account?.id == services.account?.id else { return nil }
+        if let nav = controller(for: .jobs) as? UINavigationController,
+           let dashboard = nav.viewControllers.first as? InkBotTasksController {
+            if let split { split.switchPlace(to: nav) { self.show(nav) } } else { show(nav) }
+            nav.popToRootViewController(animated: false)
+            return dashboard
+        }
+        guard let nav = selectedViewController as? UINavigationController else { return nil }
+        if let dashboard = nav.viewControllers.compactMap({ $0 as? InkBotTasksController }).last(where: { $0.jobs.store === store }) {
+            nav.popToViewController(dashboard, animated: false)
+            return dashboard
+        }
+        guard let dashboard = pages.makeTaskOverview() else { return nil }
+        dashboard.hidesBottomBarWhenPushed = true
+        nav.pushViewController(dashboard, animated: false)
+        return dashboard
+    }
+    #endif
+
+    /// Drawer selections are list requests. TasksHub still needs a concrete editor host.
+    @discardableResult
+    func openDrawerTool(_ id: String) -> UIViewController? {
+        if id == "tasks" || id == "goals" { return openInkBotWorkPage(id) }
+        return openInkBotTool(id)
+    }
+
     /// Keep registry actions, availability and permission checks in their original owners.
     @discardableResult
     func openInkBotTool(_ id: String) -> UIViewController? {
-        if let destination = openInkBotWorkPage(id) { return destination }
+        if let destination = openInkBotWorkPage(id) {
+            if let dashboard = destination as? InkBotTasksController {
+                if id == "tasks" { return dashboard.todoActionHost(nil) }
+                if id == "goals" { return dashboard.todoActionHost(.goals) }
+            }
+            return destination
+        }
+        #if !targetEnvironment(macCatalyst)
+        // An unavailable task section must not fall through to a legacy standalone page.
+        if ["tasks", "jobs", "goals", "kanban"].contains(id) { return nil }
+        #endif
         if TabChoice.pageIDs.contains(id), let tab = placedTab(tagged: TabChoice.page(id).tag) {
             inkBotPick(tab)
             return (tab as? UINavigationController)?.topViewController
@@ -148,14 +192,14 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
         let parent: UIViewController = tabs.split ?? tabs
         guard let surface = parent.viewIfLoaded, surface.window != nil else { return }
         // Both the menu button and interactive pan capture the page as a moving snapshot.
-        // Flush the closed row before capturing so the drawer cannot freeze its buttons onscreen.
+        // Use the last committed frame without waiting for the render server.
         SpringRowPan.dismissAll(animated: false)
         surface.endEditing(true)
         let drawer = InkBotDrawerController(tabs: tabs, pinned: false) { [weak self] in self?.close() }
         held = nil
         originalStack = nil
         current = drawer
-        drawer.snapshot = surface.snapshotView(afterScreenUpdates: true)
+        drawer.snapshot = surface.snapshotView(afterScreenUpdates: false)
         parent.addChild(drawer)
         drawer.view.frame = surface.bounds
         drawer.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -317,7 +361,6 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
                 owner.list.reloadData()
             }
             owner.move(to: owner.progress)
-            if !owner.pinned { owner.refreshSnapshot() }
         }
         list.estimatedRowHeight = 44
         list.register(UITableViewCell.self, forCellReuseIdentifier: "row")
@@ -433,29 +476,6 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         list.rowHeight = max(44, InkBotFont.preferred(.body).lineHeight + InkBotSpace.s16)
     }
 
-    // Settings is presented above the open drawer. Its moving front must not replay the
-    // pre-settings screenshot on dismissal. Wait until the underlying tab has its new traits.
-    private var snapshotQueued = false
-    private func refreshSnapshot() {
-        guard !snapshotQueued, viewIfLoaded?.window != nil else { return }
-        snapshotQueued = true
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.snapshotQueued = false
-            guard let surface = self.parent?.viewIfLoaded, let drawer = self.viewIfLoaded,
-                  drawer.window != nil, drawer.superview === surface else { return }
-            // In the phone split the active tab is a sibling of the drawer. Capture only
-            // that tab, excluding both the menu and the presented settings sheet.
-            if let page = self.tabs?.viewIfLoaded, page.superview === surface, page.frame == surface.bounds {
-                self.snapshot = page.snapshotView(afterScreenUpdates: true)
-            } else {
-                let hidden = drawer.isHidden
-                drawer.isHidden = true
-                defer { drawer.isHidden = hidden }
-                self.snapshot = surface.snapshotView(afterScreenUpdates: true)
-            }
-        }
-    }
 
     private func installSnapshot() {
         guard let snapshot else { return }
@@ -602,12 +622,12 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
                 let id = row.id
                 if SettingsDirectory.isSetupPage(id) || (TabChoice.pageIDs.contains(id) && tabs.placedTab(tagged: TabChoice.page(id).tag) != nil) { continue }
                 // Keep the full registry searchable, including tools added by plugins.
-                if !isFiltering && ![QuickTileStore.rowID, "files"].contains(id) { continue }
+                if !isFiltering && ![QuickTileStore.rowID, "files", "jobs", "artifacts"].contains(id) { continue }
                 let title = workspaceNames[id] ?? row.title
                 guard matches(title) || matches(row.title) || (!query.isEmpty && (matches(id) || MorePages.keywords(for: id).contains(where: matches))) else { continue }
                 let icon = symbols[id].flatMap { UIImage(systemName: $0) } ?? MoreViewController.glyph(row, configuration: UIImage.SymbolConfiguration(pointSize: 22)) ?? UIImage(systemName: id == "gateway" ? "server.rack" : "square.grid.2x2")
                 let status = row.status?()?.text ?? row.badge?().map { String($0.count) }
-                tools.append(Entry(id: id, name: title, icon: icon, status: id == "gateway" ? services.account?.label : status, enabled: !row.dimmed) { _ = $0.openInkBotTool(id) })
+                tools.append(Entry(id: id, name: title, icon: icon, status: id == "gateway" ? services.account?.label : status, enabled: !row.dimmed) { _ = $0.openDrawerTool(id) })
             }
         }
         let remote = String(localized: "Computer and Browser")

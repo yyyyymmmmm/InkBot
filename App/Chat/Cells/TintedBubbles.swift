@@ -193,7 +193,7 @@ import UIKit
         let key = PaintKey(picture: picture, bubble: fill,
                            ground: fill == rgba(ChatPalette.botBubble) ? replyCard(bubble: fill, page: page, lift: lift) : nil, page: page,
                            text: rgba(mine ? ChatPalette.meText : ChatPalette.label),
-                           time: rgba(mine ? ChatPalette.meTime : ChatPalette.label2), dim: Backdrop.chats.dim,
+                           time: rgba(mine ? ChatPalette.meTime : ChatPalette.label2), dim: Backdrop.chats.shownDim,
                            colour: colour, shade: shade, target: increaseContrast ? 7 : wordsTarget, show: show)
         if let hit = painted[key] { return hit }
         let colours = paint(pixels: soft.pixels, plain: soft.plain, bubble: key.bubble, ground: key.ground, page: key.page,

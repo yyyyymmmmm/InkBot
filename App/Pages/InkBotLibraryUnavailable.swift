@@ -16,10 +16,12 @@ final class InkBotLibraryUnavailable: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = InkBotPalette.page
-        navigationItem.leftBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "sidebar.left"), primaryAction: UIAction { [weak self] _ in
-            (self?.tabBarController as? MainTabController)?.openInkBotNavigation()
-        })
-        navigationItem.leftBarButtonItem?.accessibilityLabel = String(localized: "Show Sidebar")
+        if UIDevice.current.userInterfaceIdiom != .phone {
+            navigationItem.leftBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "sidebar.left"), primaryAction: UIAction { [weak self] _ in
+                (self?.tabBarController as? MainTabController)?.openInkBotNavigation()
+            })
+            navigationItem.leftBarButtonItem?.accessibilityLabel = String(localized: "Show Sidebar")
+        }
         var unavailable = UIContentUnavailableConfiguration.empty()
         unavailable.image = UIImage(systemName: "folder")
         unavailable.text = String(localized: "Library unavailable on this gateway")

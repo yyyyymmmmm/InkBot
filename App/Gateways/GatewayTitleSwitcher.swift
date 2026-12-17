@@ -13,6 +13,7 @@ import UIKit
     let services: any AppServices
     let settings: any SettingsServices
     let baseTitle: String
+    private let menuOnly: Bool
     /// Called when the switcher turns off (one gateway left): the host shows its own subtitle again.
     var onDeactivate: (() -> Void)?
     private(set) var isActive = false
@@ -22,7 +23,8 @@ import UIKit
     /// [all-gateways] Updates the subtitle and menu when All Gateways Together is toggled.
     private var allGatewaysWatch: NSObjectProtocol?
 
-    init(host: UIViewController, services: any AppServices, settings: any SettingsServices, baseTitle: String) {
+    init(host: UIViewController, services: any AppServices, settings: any SettingsServices, baseTitle: String, menuOnly: Bool = UIDevice.current.userInterfaceIdiom == .phone) {
+        self.menuOnly = menuOnly
         self.host = host
         self.services = services
         self.settings = settings
@@ -53,8 +55,10 @@ import UIKit
             apply()
         } else if isActive {
             isActive = false
+            guard !menuOnly else { return }
             item.titleMenuProvider = nil
             item.subtitleView = nil
+            if let host { InkBotHeader.parkLargeSubtitle(nil, on: host) }
             item.largeSubtitleView = nil
             item.attributedSubtitle = nil
             item.subtitle = nil
@@ -97,6 +101,18 @@ import UIKit
 
     func apply() {
         guard isActive, let item = host?.navigationItem else { return }
+        let switching = gateways.switchingTo.flatMap { id in gateways.accounts.first { $0.id == id }?.title }
+        // The switch landed: say where we are now (once, from the page on screen).
+        if let was = announcedSwitch, switching == nil {
+            announcedSwitch = nil
+            if was == rowsCurrentTitle, host?.viewIfLoaded?.window != nil { InkBotAnnounce.say(String(localized: "Now on \(was)")) }
+        } else if let switching {
+            announcedSwitch = switching
+        }
+        // What the menu shows per row (news, signed out, name, all-gateways mode): an open menu follows changes.
+        let shown = ["all:\(AllGatewaysMode.isOn)"] + gateways.accounts.map { "\($0.id)|\($0.title)|\($0.news)|\($0.hasSession)|\($0.isCurrent)" }
+        if shown != lastShown { lastShown = shown; updateOpenMenus() }
+        guard !menuOnly else { return }
         let text = subtitleText
         let news = gateways.otherNews > 0 && gateways.switchingTo == nil
         var title = AttributedString()
@@ -115,7 +131,6 @@ import UIKit
         title += words
         // [botslist] One spoken line (parity §2 L128). The page's name is left out: the large title beside this button is
         // its own VoiceOver element on iOS (a header reading "Bots"), so "Bots" would be read twice.
-        let switching = gateways.switchingTo.flatMap { id in gateways.accounts.first { $0.id == id }?.title }
         let spoken = GatewayNews.switcherLabel(page: nil, gateway: rowsCurrentTitle, switchingTo: switching, link: linkWords,
                                                otherNews: gateways.otherNews)
         // The inline large title draws `largeSubtitleView` (the only one: see the header).
@@ -132,20 +147,14 @@ import UIKit
             button.accessibilityTraits = switching == nil ? [.button] : [.button, .notEnabled]
             button.sizeToFit()
         }
-        // The switch landed: say where we are now (once, from the page on screen).
-        if let was = announcedSwitch, switching == nil {
-            announcedSwitch = nil
-            if was == rowsCurrentTitle, host?.viewIfLoaded?.window != nil { InkBotAnnounce.say(String(localized: "Now on \(was)")) }
-        } else if let switching {
-            announcedSwitch = switching
+        if let host, InkBotHeader.claimsNativeChrome(on: host) {
+            InkBotHeader.parkLargeSubtitle(subtitleButtons[0], on: host)
+        } else if item.largeSubtitleView !== subtitleButtons[0] {
+            item.largeSubtitleView = subtitleButtons[0]
         }
-        if item.largeSubtitleView !== subtitleButtons[0] { item.largeSubtitleView = subtitleButtons[0] }
         item.titleMenuProvider = nil
         item.subtitleView = nil
         host?.navigationController?.navigationBar.setNeedsLayout()
-        // What the menu shows per row (news, signed out, name, all-gateways mode): an open menu follows changes.
-        let shown = ["all:\(AllGatewaysMode.isOn)"] + gateways.accounts.map { "\($0.id)|\($0.title)|\($0.news)|\($0.hasSession)|\($0.isCurrent)" }
-        if shown != lastShown { lastShown = shown; updateOpenMenus() }
     }
 
     private func makeSubtitleButton() -> UIButton {

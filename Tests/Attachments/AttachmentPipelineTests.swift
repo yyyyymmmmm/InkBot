@@ -202,7 +202,7 @@ struct AttachmentUploadQueueTests {
         release.open()
         let file = try await other.value
         #expect(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize == 80 << 20)
-        #expect(client.ceilings.withLock { $0 } == [64 << 20, 512 << 20])
+        #expect(client.ceilings.withLock { $0 } == [64 << 20, 1 << 40])
         if case .success = await first.result { Issue.record("Cancelled waiter returned a URL") }
         if case .success = await prefetch.result { Issue.record("Replaced prefetch returned a URL") }
         client.onDownload { _, _, _, _ in throw GatewayFailure.responseTooLarge }

@@ -209,7 +209,6 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
             sideChatOrder.removeAll()
             sideChatAccount = services.account?.id
         }
-        let selected = fresh ? selectedIndex : 0
         let selectedTag = fresh ? selectedViewController?.tabBarItem.tag : nil
         #if targetEnvironment(macCatalyst)
         // [mac] Mac polish #6: Settings saved as a sidebar place (Add to Sidebar offered it) is dropped for this gateway:
@@ -274,7 +273,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
             pages?.adoptMoreStack(carried)
             // Keep the tab by what it is (each gateway can have its own tab bar layout, and on the Mac the tab
             // controller's five children are not the sidebar's order).
-            if let tag = selectedTag, let place = placedTab(tagged: tag) { show(place) } else { selectedIndex = min(selected, (viewControllers?.count ?? 1) - 1) }
+            restoreVisibleTab(selectedTag)
             updateBadges()
             split?.tabsRebuilt()         // [m9/ipad] the right pane's chat belonged to the old gateway
         }
@@ -292,10 +291,12 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         pages?.skipRestore()
         setViewControllers(lists + (pages?.tabs ?? []), animated: false)
         updateBadges()   // The focused gateway can have a different set of pinned tabs.
-        if let selectedTag, let match = placedTab(tagged: selectedTag) {
-            show(match)
-        } else if let botsTab = controller(for: .bots) ?? controller(for: .sessions) {
-            show(botsTab)
+        restoreVisibleTab(selectedTag)
+    }
+
+    private func restoreVisibleTab(_ tag: Int?) {
+        if let target = tag.flatMap({ placedTab(tagged: $0) }) ?? controller(for: .sessions) ?? controller(for: .bots) ?? placedTabs.first {
+            show(target)
         }
     }
 
@@ -407,9 +408,10 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     /// then has no Settings row to open), otherwise More's Settings row.
     func showSettings() {
         #if !targetEnvironment(macCatalyst)
-        // Present above the open drawer so dismissal returns to the same place.
         let presenter: UIViewController = split ?? self
         guard presenter.presentedViewController == nil else { return }
+        // Dismiss to the live tab, never to a pre-settings drawer snapshot.
+        inkBotDrawer.close(animated: false)
         SettingsScreens.presentSettings(from: presenter, services: services)
         #else
         if let tab = placedTab(tagged: TabChoice.page("settings").tag) {
@@ -471,7 +473,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     }
 
     /// Settings › Tabs changed: the stacks again, in the new order and with the page tabs now chosen, the tab on show
-    /// kept (a tab hidden while on show leaves its place to More, where its page now is).
+    /// kept if still visible.
     @objc private func tabOrderChanged(_ note: Notification) {
         if let accountId = note.object as? String, accountId != services.account?.id { return }
         guard !builtTabs.isEmpty else { return }
@@ -496,7 +498,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
             selectedIndex = index(of: .bots) ?? 0
         }
         #else
-        selectedIndex = index(of: .more) ?? 0
+        restoreVisibleTab(shown?.tabBarItem.tag)
         #endif
     }
 

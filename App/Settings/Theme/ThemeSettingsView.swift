@@ -205,7 +205,7 @@ struct ChatGroundPanel<Content: View>: View {
                             .scaledToFill()
                             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                             .clipped()
-                        Color.inkBotPage.opacity(Double(Backdrop.chats.dim) / 100)
+                        Color.inkBotPage.opacity(Double(Backdrop.chats.shownDim) / 100)
                     }
                     .accessibilityHidden(true)
                 }

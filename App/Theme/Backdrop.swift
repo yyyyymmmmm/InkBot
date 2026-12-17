@@ -1,25 +1,5 @@
-// [backdrop] Theme › App Background and Chat Background. Owner 2026-10-30: "Custom background support" (chats);
-// 2026-11-01: "change my background in the rest of the app, as well as chats … the option for them to be separate … Or
-// I can have them be the same", and ten pictures that come with the app. One background behind the app's pages
-// (Sessions, Bots, Jobs, More, Settings and what they open) and one behind chats, under the glass bars and the message
-// bar. In the iOS look only: the Desktop Look's lists and replies stand on its plain page (as it keeps its own corners
-// over Chat Bubbles).
-//
-// - Off until one is chosen. Spec 06 §12 keeps the owner's 2026-10-06 rejection of the Telegram wallpaper (one forced on
-//   every chat): nothing is drawn behind a page unless the person picks it.
-// - A background is one of the app's own pictures (`BackdropPreset`, drawn in code in a Light and a Dark version) or a
-//   photo of the person's own.
-// - Dim lays the page colour over it (0–80 %: 45 standard on pages, whose rows stand straight on it; 30 in chats, whose
-//   messages have bubbles), so it goes lighter in Light and darker in Dark and the words on it stay readable. Blur
-//   softens it.
-// - Chats: Use App Background (on while chats have no picture of their own) draws the app's picture under the chats'
-//   own Dim and Blur. Picking a picture for chats, or None, turns it off.
-// - Kept on this device only: a photo is one JPEG (2560 px at most on its long side, no metadata) in Application Support
-//   (chat-background/, app-background/), plus the `hqn.chatBackground.*` and `hqn.appBackground.*` keys. Never sent.
-// - [backdrop-still] Two pages with the same picture keep it still between them as one slides over the other
-//   (`BackdropStill`): one wall behind the app, not a copy per page.
-// - DEBUG: `-InkBotDebugChatBackground` / `-InkBotDebugAppBackground <abs path | picture id>` set them at launch, with `…Dim
-//   <percent>` and `…Blur YES`; `-InkBotDebugChatBackgroundSame YES|NO` (App/Debug/ThemeDebugHooks.swift).
+// One theme wallpaper for pages and chats. Legacy chat files are not restored or migrated.
+// OpenClaw's desktop contour pattern remains separate from native wallpaper.
 
 import CoreImage
 import ImageIO
@@ -50,8 +30,7 @@ final class Backdrop {
         }
     }
 
-    // App-wide wallpaper is retired. Preserve its files and defaults for older clients.
-    static let app = Backdrop(place: .app, restoreWallpaper: false)
+    static let app = Backdrop(place: .app)
     static let chats = Backdrop(place: .chats, app: app)
     /// Posted on main when a choice changed (a picture, None, Dim, Blur, Use App Background), for either place.
     static let didChange = Notification.Name("hqn.backdrop.didChange")
@@ -138,13 +117,12 @@ final class Backdrop {
         let preset = defaults.string(forKey: keys.preset).flatMap(BackdropPreset.init(stored:))
         let color = Self.parseHex(defaults.string(forKey: keys.color))
         let source = photo.map(Source.photo) ?? preset.map(Source.preset) ?? color.map(Source.color)
-        self.source = restoreWallpaper ? source : nil
+        self.source = restoreWallpaper && app == nil ? source : nil
         dim = Self.clampedDim(defaults.object(forKey: keys.dim), place: place)
         blur = (defaults.object(forKey: keys.blur) as? NSNumber)?.boolValue ?? false
-        cards = restoreWallpaper && place == .app && ((defaults.object(forKey: keys.cards) as? NSNumber)?.boolValue ?? false)
+        cards = place == .app && ((defaults.object(forKey: keys.cards) as? NSNumber)?.boolValue ?? false)
         cardStyle = place == .app ? SoftCardStyle(stored: defaults.string(forKey: keys.cardStyle)) : .standard
-        let stored = (defaults.object(forKey: keys.sameAsApp) as? NSNumber)?.boolValue
-        sameAsApp = place == .chats && (stored ?? (source == nil))
+        sameAsApp = place == .chats
         lookLines = place == .chats && ((defaults.object(forKey: keys.lookLines) as? NSNumber)?.boolValue ?? true)
     }
 
@@ -202,7 +180,7 @@ final class Backdrop {
     var drawsLines: Bool { place == .chats && lookLines && Theme.isDesktop && Theme.shared.state.side == .openClaw }
 
     /// The Dim the page lays over what is drawn: none over the lines, which are faint already and have no ground.
-    var shownDim: Int { drawsLines ? 0 : dim }
+    var shownDim: Int { drawsLines ? 0 : (app?.shownDim ?? dim) }
 
     /// The picture as drawn for `traits` (Light or Dark, the theme's tint), or nil while it is made the first time:
     /// that happens off the main thread, and `pictureReady` is posted when it's done.
@@ -213,6 +191,7 @@ final class Backdrop {
 
     func picture(for traits: UITraitCollection) -> BackdropPicture? {
         if drawsLines { return BackdropLines.picture(traits) }
+        if let app { return app.picture(for: traits) }
         guard let drawn else { return nil }
         return BackdropPicture.make(drawn.source, folder: drawn.folder, blur: blur, traits: traits)
     }
@@ -230,7 +209,6 @@ final class Backdrop {
         defaults.removeObject(forKey: keys.photo)
         defaults.removeObject(forKey: keys.color)
         removeFiles(keeping: nil)
-        chooseOwn()
         AppLog.trace("backdrop", "\(place.rawValue) background: \(preset.rawValue)")
         changed()
     }
@@ -244,7 +222,6 @@ final class Backdrop {
         defaults.removeObject(forKey: keys.photo)
         defaults.removeObject(forKey: keys.preset)
         removeFiles(keeping: nil)
-        chooseOwn()
         AppLog.trace("backdrop", "\(place.rawValue) background: color \(Self.hexString(masked))")
         changed()
     }
@@ -328,7 +305,6 @@ final class Backdrop {
         if let decoded, !blur {
             BackdropImages.shared.store(BackdropPicture(kind: .photo(folder.appending(path: name)), blur: false), UIImage(cgImage: decoded))
         }
-        chooseOwn()
         AppLog.trace("backdrop", "\(place.rawValue) background: a photo (\(decoded.map { "\($0.width)×\($0.height)" } ?? "from disk"))")
         changed()
     }
@@ -341,7 +317,6 @@ final class Backdrop {
         defaults.removeObject(forKey: keys.preset)
         defaults.removeObject(forKey: keys.color)
         removeFiles(keeping: nil)
-        chooseOwn()
         AppLog.trace("backdrop", "\(place.rawValue) background: none")
         changed()
     }
@@ -361,21 +336,7 @@ final class Backdrop {
         changed()
     }
 
-    /// Chats: draw the app's picture (on) or their own (off). Stored either way: the person chose it.
-    func setSameAsApp(_ on: Bool) {
-        guard place == .chats, on != sameAsApp else { return }
-        sameAsApp = on
-        defaults.set(on, forKey: keys.sameAsApp)
-        AppLog.trace("backdrop", "chats use the app background: \(on)")
-        changed()
-    }
 
-    /// A choice made for chats themselves ends Use App Background.
-    private func chooseOwn() {
-        guard place == .chats else { return }
-        sameAsApp = false
-        defaults.set(false, forKey: keys.sameAsApp)
-    }
 
     /// Stored only when it isn't the place's standard.
     func setDim(_ percent: Int) {
@@ -387,20 +348,23 @@ final class Backdrop {
     }
 
     /// [backdrop-cards] Soft Cards (the app's background only).
-    func setCards(_ on: Bool) {
-        guard place == .app, on != cards else { return }
-        cards = on
-        if on { defaults.set(true, forKey: keys.cards) } else { defaults.removeObject(forKey: keys.cards) }
+    func setCards(_ on: Bool, style: SoftCardStyle? = nil) {
+        let next = style ?? cardStyle
+        guard place == .app, on != cards || next != cardStyle else { return }
+        if on != cards {
+            cards = on
+            if on { defaults.set(true, forKey: keys.cards) } else { defaults.removeObject(forKey: keys.cards) }
+        }
+        if next != cardStyle {
+            cardStyle = next
+            if next == .standard { defaults.removeObject(forKey: keys.cardStyle) } else { defaults.set(next.rawValue, forKey: keys.cardStyle) }
+            AppLog.trace("backdrop", "soft card style: \(next.rawValue)")
+        }
         changed()
     }
 
-    /// [soft-card-style] Soft Cards › Style (the app's background only).
     func setCardStyle(_ style: SoftCardStyle) {
-        guard place == .app, style != cardStyle else { return }
-        cardStyle = style
-        if style == .standard { defaults.removeObject(forKey: keys.cardStyle) } else { defaults.set(style.rawValue, forKey: keys.cardStyle) }
-        AppLog.trace("backdrop", "soft card style: \(style.rawValue)")
-        changed()
+        setCards(cards, style: style)
     }
 
     /// [openclaw-chat] The OpenClaw Look's contour lines behind chats. Stored only when off: on is the standard.
@@ -652,7 +616,7 @@ final class BackdropView: UIView {
     /// A copy over part of a page (behind its bar): the picture is laid out over this view's bounds, so it lines up with
     /// the page's own and the seam can't be seen.
     weak var alignedTo: UIView? { didSet { setNeedsLayout() } }
-    private var inSheet = false
+    private(set) var allowsPage = true
     /// The picture on show is an old one, up until the one wanted is made.
     private var holding = false
     private let backdrop: Backdrop
@@ -778,7 +742,9 @@ final class BackdropView: UIView {
         if hidesInSheets {
             var controller = sequence(first: self as UIResponder, next: \.next).first { $0 is UIViewController } as? UIViewController
             while let parent = controller?.parent { controller = parent }
-            inSheet = controller?.presentingViewController != nil
+            // Settings uses a sheet for navigation, but shares the app wallpaper throughout its stack.
+            let settings = (controller as? UINavigationController)?.viewControllers.first is SettingsRootController
+            allowsPage = GroupedCardPolicy.allowsPage(presented: controller?.presentingViewController != nil, settings: settings)
         }
         refresh()
         BackdropStill.follow(self)
@@ -787,8 +753,9 @@ final class BackdropView: UIView {
 
     func refresh() {
         let was = !isHidden
-        let wanted = backdrop.shows && !inSheet ? backdrop.image(for: traitCollection) : nil
-        if backdrop.shows, !inSheet, let image = wanted ?? imageView.image {
+        let visible = backdrop.shows && allowsPage
+        let wanted = visible ? backdrop.image(for: traitCollection) : nil
+        if visible, let image = wanted ?? imageView.image {
             isHidden = false
             if imageView.image !== image {
                 if holding, window != nil {
@@ -982,9 +949,11 @@ nonisolated(unsafe) private var pageBackdropKey: UInt8 = 0
         for view in [controller.view!] + views { clear(view) }
         view.onShowChange = { [weak self] _ in self?.apply() }
         view.onInkChange = { [weak self] in self?.apply() }   // [backdrop-ink]
-        // [backdrop-cards] Soft Cards turned on or off while the page is up.
-        switchWatch = NotificationCenter.default.addObserver(forName: Backdrop.didChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.apply() }
+        // A look change can flip cards even if the page never shows a picture.
+        switchWatches = [Backdrop.didChange, Theme.didChange].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.apply() }
+            }
         }
     }
 
@@ -994,7 +963,11 @@ nonisolated(unsafe) private var pageBackdropKey: UInt8 = 0
         apply()
     }
 
-    /// [backdrop-cards] Whether the page's picture shows just now (its lists then stand their sections on cards).
+    static func allowsCards(on controller: UIViewController?) -> Bool {
+        guard let controller, let backdrop = objc_getAssociatedObject(controller, &pageBackdropKey) as? PageBackdrop else { return false }
+        return backdrop.view.allowsPage
+    }
+
     static func showsPicture(on controller: UIViewController?) -> Bool {
         guard let controller, let backdrop = objc_getAssociatedObject(controller, &pageBackdropKey) as? PageBackdrop else { return false }
         return backdrop.view.showsPicture
@@ -1016,7 +989,9 @@ nonisolated(unsafe) private var pageBackdropKey: UInt8 = 0
     }
 
     private var carded: Bool?
-    private var switchWatch: NSObjectProtocol?
+    private var switchWatches: [NSObjectProtocol] = []
+    isolated deinit { switchWatches.forEach(NotificationCenter.default.removeObserver) }
+
     /// [soft-cards] Called after the page's lists went on cards or came off them (a page whose rows draw differently
     /// on a card redraws them).
     /// Set after the page's lists were already on cards (the picture was up at once): called then too.
@@ -1026,7 +1001,7 @@ nonisolated(unsafe) private var pageBackdropKey: UInt8 = 0
         let shows = view.showsPicture
         for page in cleared { page.view.value?.backgroundColor = shows ? .clear : page.colour }
         // [backdrop-cards] The lists lay their sections out again, on cards or off them.
-        let cards = shows && Backdrop.app.cards
+        let cards = BackdropCards.live && view.allowsPage
         // [backdrop-ink] The bar's title takes the ink that reads on the picture behind it. With Soft Cards off a plain
         // list's rows stand straight on the picture: they are drawn in the mode whose colours read there. (A grouped
         // list keeps its rows' own cards; its titles and notes are `BackdropPlates`'.)
@@ -1041,7 +1016,7 @@ nonisolated(unsafe) private var pageBackdropKey: UInt8 = 0
         carded = cards
         for page in cleared {
             guard let list = page.view.value as? UIScrollView else { continue }
-            BackdropCards.mark(list, carded: cards && !Theme.isDesktop)
+            BackdropCards.mark(list, carded: cards)
             BackdropPlates.refresh(list)
             if flipped { (list as? UICollectionView)?.collectionViewLayout.invalidateLayout() }
         }
@@ -1069,7 +1044,8 @@ nonisolated(unsafe) private var pageBackdropKey: UInt8 = 0
         backdrop.onInkChange = { [weak table, weak backdrop] in   // [backdrop-ink]
             if let backdrop { inkChanged(backdrop, list: table) }
         }
-        BackdropPlates.attach(to: table, ink: { [weak backdrop] in backdrop?.pageInk?.style ?? .unspecified }) { [weak backdrop] in   // [backdrop-cards]
+        BackdropPlates.attach(to: table, ink: { [weak backdrop] in backdrop?.pageInk?.style ?? .unspecified },
+                              allowsCards: { [weak backdrop] in backdrop?.allowsPage == true }) { [weak backdrop] in
             backdrop?.showsPicture == true
         }
         return backdrop
@@ -1079,8 +1055,10 @@ nonisolated(unsafe) private var pageBackdropKey: UInt8 = 0
 /// [backdrop] The same behind a SwiftUI grouped page (`inkBotGroupedPage`): the app's picture, or the grouped page colour
 /// where none is drawn (a sheet, or while the picture is made).
 struct PageBackdropLayer: UIViewRepresentable {
+    @Binding var allowsCards: Bool
     func makeUIView(context: Context) -> UIView {
         let holder = Holder()
+        holder.permission = $allowsCards
         holder.backgroundColor = InkBotPalette.groupedPage
         let backdrop = BackdropView(place: .app, frame: holder.bounds)
         backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -1102,6 +1080,7 @@ struct PageBackdropLayer: UIViewRepresentable {
 
     /// [backdrop-cards] Finds the list it stands behind (as `GlassListProbe` does) and puts its sections on plates.
     final class Holder: UIView {
+        var permission: Binding<Bool>?
         weak var backdrop: BackdropView?
         weak var list: UICollectionView?
 
@@ -1111,16 +1090,21 @@ struct PageBackdropLayer: UIViewRepresentable {
         }
 
         func find() {
-            guard window != nil, list == nil else { return }
+            guard window != nil else { return }
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let self, self.window != nil, self.list == nil else { return }
+                    guard let self, self.window != nil else { return }
+                    let allowed = self.backdrop?.allowsPage == true
+                    if self.permission?.wrappedValue != allowed { self.permission?.wrappedValue = allowed }
+                    guard self.list == nil else { BackdropPlates.refresh(self.list); return }
                     var ancestor = self.superview
                     for _ in 0..<6 {
                         guard let current = ancestor else { return }
                         if let list = Self.firstList(in: current, depth: 6) {
                             self.list = list
-                            BackdropPlates.attach(to: list, ink: { [weak self] in self?.backdrop?.pageInk?.style ?? .unspecified }) { [weak self] in
+                            BackdropPlates.attach(to: list,
+                                ink: { [weak self] in self?.backdrop?.pageInk?.style ?? .unspecified },
+                                allowsCards: { [weak self] in self?.backdrop?.allowsPage == true }) { [weak self] in
                                 self?.backdrop?.showsPicture == true
                             }
                             return
@@ -1311,5 +1295,33 @@ struct PageBackdropLayer: UIViewRepresentable {
             InkBotAnnounce.say(place == .app ? String(localized: "App background: Custom Color.") : String(localized: "Chat background: Custom Color."))
         }
         if Self.current === self { Self.current = nil }
+    }
+}
+
+// Retain the original pale ink in light mode. In dark mode map paper to navy
+// and raise ink contrast slightly to compensate for the page wash.
+nonisolated enum TechBackdrop {
+    static func render(_ name: String, width: Int, height: Int, dark: Bool) -> CGImage? {
+        guard let art = UIImage(named: name)?.cgImage,
+              let ctx = BackdropCanvas.context(width: width, height: height) else { return nil }
+        let w = CGFloat(width), h = CGFloat(height)
+        let scale = min(w / CGFloat(art.width), h / CGFloat(art.height))
+        let sw = CGFloat(art.width) * scale, sh = CGFloat(art.height) * scale
+        ctx.setFillColor(gray: 1, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        BackdropCanvas.drawUpright(art, in: CGRect(x: (w - sw) / 2, y: h - sh, width: sw, height: sh), ctx: ctx)
+        if dark, let data = ctx.data {
+            for y in 0..<height {
+                let row = data.advanced(by: y * ctx.bytesPerRow).assumingMemoryBound(to: UInt8.self)
+                for x in 0..<width {
+                    let i = x * 4
+                    let ink = min(150, (255 - Int(row[i + 1])) * 2)
+                    row[i] = UInt8(12 + ink)
+                    row[i + 1] = UInt8(16 + ink)
+                    row[i + 2] = UInt8(24 + ink)
+                }
+            }
+        }
+        return ctx.makeImage()
     }
 }

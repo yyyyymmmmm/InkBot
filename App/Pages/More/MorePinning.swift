@@ -20,7 +20,7 @@ import UIKit
             case PagesTabs.botsRowID where !account.isOpenClaw: choice = .main(.bots)
             case "jobs": choice = .main(.jobs)
             case "kanban", "artifacts":
-                guard !account.isOpenClaw else { return nil }
+                guard !account.isOpenClaw, TabChoice.pageIDs.contains(row.id) else { return nil }
                 choice = row.id == workspace ? .main(.workspace) : .page(row.id)
             default:
                 guard TabChoice.pageIDs.contains(row.id) else { return nil }

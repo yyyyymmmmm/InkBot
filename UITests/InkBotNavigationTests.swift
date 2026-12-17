@@ -378,6 +378,80 @@ final class InkBotNavigationTests: XCTestCase {
         #endif
     }
 
+    @MainActor func testIdentitySurvivesResumeOnEachHomeTab() throws {
+        #if targetEnvironment(simulator)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+                               "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let identity = app.buttons["inkbot.identity"].firstMatch
+        XCTAssertTrue(identity.waitForExistence(timeout: 15))
+        for id in ["tab-sessions", "tab-bots", "tab-jobs", "tab-artifacts"] {
+            let tab = app.tabBars.buttons[id].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 5), id)
+            tab.tap()
+            XCTAssertTrue(identity.wait(for: \.isHittable, toEqual: true, timeout: 5), id)
+            let label = identity.label
+            let bars = app.navigationBars.count
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 3) || app.state == .runningBackgroundSuspended)
+            app.activate()
+            XCTAssertTrue(identity.wait(for: \.label, toEqual: label, timeout: 5), id)
+            XCTAssertTrue(identity.isHittable, id)
+            XCTAssertTrue(tab.isSelected, id)
+            XCTAssertEqual(app.navigationBars.count, bars, id)
+        }
+        #endif
+    }
+
+    @MainActor func testSettingsRepeatedResume() throws {
+        #if targetEnvironment(simulator)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+                               "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        func item(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        XCTAssertTrue(item("inkbot.navigation").waitForExistence(timeout: 15))
+        item("inkbot.navigation").tap()
+        XCTAssertTrue(item("inkbot.drawer.settings").waitForExistence(timeout: 6))
+        item("inkbot.drawer.settings").tap()
+        XCTAssertTrue(item("settings.close").waitForExistence(timeout: 6))
+        let close = item("settings.close")
+        let notifications = item("settings.notifications")
+        for delay in [0.0, 0.0, 4.0, 12.0] {
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 3) || app.state == .runningBackgroundSuspended)
+            if delay > 0 { Thread.sleep(forTimeInterval: delay) }
+            let started = ProcessInfo.processInfo.systemUptime
+            app.activate()
+            // Activation can return before the sheet accepts hits. Include readiness in the tap budget.
+            XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 1),
+                          "Settings did not become interactive after \(delay)s in background")
+            notifications.tap()
+            XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - started, 3.0,
+                              "Settings stalled on the first tap after Home (background: \(delay)s)")
+            XCTAssertTrue(item("notifications.list").waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 5),
+                          "Wait for the navigation pop to finish before pressing Home again")
+        }
+        let y = notifications.frame.minY
+        app.swipeUp()
+        XCTAssertTrue(!notifications.isHittable || notifications.frame.minY < y - 10)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(item("inkbot.drawer.settings").waitForNonExistence(timeout: 3))
+        XCTAssertTrue(item("inkbot.navigation").isHittable)
+        XCTAssertFalse(app.navigationBars.staticTexts["会话"].firstMatch.exists)
+        item("inkbot.navigation").tap()
+        XCTAssertTrue(item("inkbot.drawer.settings").waitForExistence(timeout: 3))
+        #endif
+    }
+
     @MainActor func testSettingsListAlignment() throws {
         #if targetEnvironment(simulator)
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
@@ -938,12 +1012,11 @@ final class InkBotNavigationTests: XCTestCase {
             XCTAssertTrue(close.waitForExistence(timeout: 5))
         }
         show("十二月工作计划.xlsx")
-        XCTAssertTrue(action.wait(for: \.label, toEqual: "下载", timeout: 6))
+        XCTAssertTrue(action.wait(for: \.label, toEqual: "取消", timeout: 6))
+        XCTAssertTrue(status.label.contains("正在下载"))
         taskScreenshot(app, "file-large")
         action.tap()
-        XCTAssertTrue(action.wait(for: \.label, toEqual: "取消", timeout: 4))
-        action.tap()
-        XCTAssertTrue(status.waitForExistence(timeout: 4))
+        XCTAssertTrue(status.wait(for: \.label, toEqual: "已取消", timeout: 4))
         taskScreenshot(app, "file-cancel")
         close.tap()
         show("智能硬件行业发展趋势与用户调研分析报告.pdf")
@@ -956,11 +1029,16 @@ final class InkBotNavigationTests: XCTestCase {
         taskScreenshot(app, "file-recovered")
         close.tap()
         show("工作归档.zip")
-        XCTAssertTrue(app.buttons["file.save"].firstMatch.waitForExistence(timeout: 6))
-        XCTAssertTrue(app.buttons["file.share"].firstMatch.exists)
+        let save = app.buttons["file.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 6))
+        XCTAssertEqual(save.label, "保存")
+        XCTAssertFalse(app.buttons["file.share"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts["file.transfer.size"].firstMatch.waitForExistence(timeout: 6))
         XCTAssertEqual(status.label, "无法预览")
         taskScreenshot(app, "file-archive")
+        app.buttons["file.more"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["file.share"].firstMatch.waitForExistence(timeout: 4))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
         close.tap()
         XCTAssertTrue(app.cells["artifact-row-产品周报.md"].firstMatch.waitForExistence(timeout: 5))
     }
@@ -2093,6 +2171,33 @@ final class InkBotNavigationTests: XCTestCase {
         try checkChatHeader(fromBots: true, screenshot: "12-botchat")
     }
 
+    @MainActor func testPhoneRootHeaderAfterTabSwitches() throws {
+        #if targetEnvironment(simulator)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
+                               "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        for _ in 0..<3 {
+            for (page, label) in [("bots", "智能体"), ("sessions", "会话")] {
+                let tab = app.tabButton(id: "tab-" + page, label: label)
+                XCTAssertTrue(tab.waitForExistence(timeout: 6))
+                tab.tap()
+                XCTAssertTrue(app.collectionViews[page + ".list"].waitForExistence(timeout: 5))
+                for id in ["inkbot.navigation", "inkbot.identity", page + ".filter"] {
+                    XCTAssertEqual(app.buttons.matching(identifier: id).count, 1)
+                    XCTAssertTrue(app.buttons[id].firstMatch.isHittable)
+                }
+                XCTAssertFalse(app.navigationBars.firstMatch.exists)
+                XCTAssertFalse(app.staticTexts[label].firstMatch.exists)
+            }
+        }
+        #else
+        throw XCTSkip("Demo simulator only")
+        #endif
+    }
+
     @MainActor private func checkChatHeader(fromBots: Bool, screenshot: String) throws {
         #if !targetEnvironment(simulator)
         throw XCTSkip("For the isolated demo simulator only.")
@@ -2127,7 +2232,17 @@ final class InkBotNavigationTests: XCTestCase {
         let sourceFrame = identity.frame
         let listHeight = sourceFrame.height
         let menu = app.buttons["inkbot.navigation"].firstMatch
-        let more = app.buttons[fromBots ? "bots.filter" : "sessions.filter"].firstMatch
+        let page = fromBots ? "bots" : "sessions"
+        let more = app.buttons[page + ".filter"].firstMatch
+        func checkSingleHeader() {
+            XCTAssertEqual(app.buttons.matching(identifier: "inkbot.identity").count, 1)
+            XCTAssertEqual(app.buttons.matching(identifier: page + ".filter").count, 1)
+            for action in ["filter", "search", "compose"] {
+                XCTAssertFalse(app.navigationBars.buttons[page + "." + action].firstMatch.exists)
+            }
+            XCTAssertFalse(app.navigationBars.staticTexts[fromBots ? "智能体" : "会话"].firstMatch.exists)
+        }
+        checkSingleHeader()
         let axis = sourceFrame.minY + 22
         checkButtonRow(menu, more, axis: axis)
         let rowTop = row.frame.minY
@@ -2190,6 +2305,7 @@ final class InkBotNavigationTests: XCTestCase {
         XCTAssertEqual(identity.frame.height, listHeight, accuracy: 1)
         XCTAssertEqual(identity.frame.minY, sourceFrame.minY, accuracy: 1)
         checkButtonRow(menu, more, axis: axis)
+        checkSingleHeader()
         if !fromBots { XCTAssertEqual(row.frame.minY, rowTop, accuracy: 1) }
         #endif
     }

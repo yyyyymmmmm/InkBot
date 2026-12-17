@@ -19,7 +19,7 @@ import Testing
         #expect(ConversationUnreadBadge.positiveCount(.string("3")) == nil)
         #expect(ConversationUnreadBadge.label(unread: true, count: 101) == "99+")
         #expect(ConversationUnreadBadge.label(unread: false, count: 12) == nil)
-        #expect(ConversationUnreadBadge.label(unread: true, count: nil) == nil)
+        #expect(ConversationUnreadBadge.label(unread: true, count: nil) == "1")
     }
 
     @Test func demoRosterDecodes() throws {

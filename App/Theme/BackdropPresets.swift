@@ -1,6 +1,4 @@
-// [backdrop] The pictures Theme › App Background and Chat Background can preload: no image assets, every pixel
-// drawn here instead (the first ten here; Photographic, Illustrated, Painted and Doodles in Packages/WallpaperArt/). Each preset has a Light and a Dark version that follows the system appearance;
-// `glow` alone also follows the person's own tint.
+// Theme backgrounds: procedural presets and adaptive Tech line art.
 //
 // - Geometry is relative to the picture's short side (`unit`), so a small list-row tile and a full phone screen are
 //   the same picture at different scales.
@@ -22,6 +20,7 @@ import WallpaperArt
 
 /// The pictures that come with the app (Theme › App Background and Chat Background), drawn in code.
 nonisolated enum BackdropPreset: String, CaseIterable, Sendable {
+    case techOrb, techLattice, techServers, techTree, techRover, techOrbit, techAstronaut, techHand, techStation
     case aurora, sunset, ocean, meadow, blossom, dunes, nebula, paper, contours, glow
     // Solids (owner 2026-11-24: 1B Studio Matte + 2A Mineral & Studio): 10 paired mineral pigments + Theme Tint
     // (the 12th tile in the Solids grid is Custom, backed by `Backdrop.Source.color`).
@@ -61,6 +60,15 @@ nonisolated enum BackdropPreset: String, CaseIterable, Sendable {
     /// The name on its tile and in the Theme row.
     var label: String {
         switch self {
+        case .techOrb: String(localized: "Orb")
+        case .techLattice: String(localized: "Lattice")
+        case .techServers: String(localized: "Servers")
+        case .techTree: String(localized: "Circuit Tree")
+        case .techRover: String(localized: "Rover")
+        case .techOrbit: String(localized: "Orbit")
+        case .techAstronaut: String(localized: "Astronaut")
+        case .techHand: String(localized: "Mechanical Hand")
+        case .techStation: String(localized: "Space Station")
         case .aurora: String(localized: "Aurora")
         case .sunset: String(localized: "Sunset")
         case .ocean: String(localized: "Ocean")
@@ -121,6 +129,7 @@ nonisolated enum BackdropPreset: String, CaseIterable, Sendable {
     enum Group: CaseIterable, Sendable {
         /// The first ten, under Classic with None and Your Photo (titled by style, as the groups after it; "Pictures"
         /// said nothing the page didn't).
+        case tech
         case classic
         /// Studio Matte solid-color pigments: ten Light/Dark pairs, Theme Tint, plus Custom in the picker.
         case solids
@@ -135,6 +144,7 @@ nonisolated enum BackdropPreset: String, CaseIterable, Sendable {
 
         var title: String {
             switch self {
+            case .tech: String(localized: "Tech")
             case .classic: String(localized: "Classic")
             case .solids: String(localized: "Solids")
             case .photographic: String(localized: "Photographic")
@@ -149,6 +159,7 @@ nonisolated enum BackdropPreset: String, CaseIterable, Sendable {
 
     var group: Group {
         switch self {
+        case .techOrb, .techLattice, .techServers, .techTree, .techRover, .techOrbit, .techAstronaut, .techHand, .techStation: .tech
         case .aurora, .sunset, .ocean, .meadow, .blossom, .dunes, .nebula, .paper, .contours, .glow: .classic
         case .solidStone, .solidGraphite, .solidSlate, .solidCobalt, .solidSpruce, .solidSage, .solidSand, .solidTerracotta, .solidRosewood, .solidPlum, .solidTint: .solids
         case .photoLake, .photoOcean, .photoClouds, .photoDunes, .photoCanyon, .photoForest, .photoAurora, .photoAlpenglow: .photographic
@@ -159,7 +170,7 @@ nonisolated enum BackdropPreset: String, CaseIterable, Sendable {
     }
 
     /// Slow enough to draw that the finished picture is kept on disk (`BackdropPictureCache`). Doodles draw in about a tenth of a second.
-    var keptOnDisk: Bool { group == .photographic || group == .illustrated || group == .painted }
+    var keptOnDisk: Bool { group == .tech || group == .photographic || group == .illustrated || group == .painted }
     /// Whether this preset follows the active theme's tint (`Theme Glow` and `Theme Tint`).
     var usesAccent: Bool { self == .glow || self == .solidTint }
     /// A solid-color Studio Matte surface (Blur is a no-op on these).
@@ -180,6 +191,7 @@ nonisolated enum BackdropPreset: String, CaseIterable, Sendable {
         guard width > 0, height > 0 else { return nil }
         // The four styles finish their own pictures, grain and all. Their scene names are these ids.
         switch group {
+        case .tech: return TechBackdrop.render(rawValue, width: width, height: height, dark: dark)
         case .classic, .solids: break
         case .photographic: return WallpaperArt.render(.photographic, scene: rawValue, width: width, height: height, dark: dark)
         case .illustrated: return WallpaperArt.render(.illustrated, scene: rawValue, width: width, height: height, dark: dark)

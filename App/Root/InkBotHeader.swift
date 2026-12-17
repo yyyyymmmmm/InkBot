@@ -114,8 +114,13 @@ enum InkBotHeaderMetrics {
     }
 
     static func refresh(in services: any AppServices) {
-        for header in attached.allObjects where header.services === services && header.showing {
-            header.refreshIdentity()
+        for header in attached.allObjects where header.services === services {
+            if header.showing { header.refreshIdentity() }
+            // The source list is covered while its chat is on top. Refresh that destination too,
+            // including when its capsule was absent while the roster loaded.
+            for chat in header.host?.navigationController?.viewControllers.compactMap({ $0 as? ChatViewController }) ?? [] {
+                chat.refreshInkIdentity()
+            }
         }
     }
 
@@ -123,11 +128,22 @@ enum InkBotHeaderMetrics {
         attached.allObjects.first { $0.host === host }?.layout()
     }
 
-    /// During a push, the source has already received willDisappear and relinquished the navigation bar.
+    static func prepareDestination(_ page: UIViewController, in navigation: UINavigationController, animated: Bool) {
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              let root = navigation.viewControllers.first,
+              let header = attached.allObjects.first(where: { $0.host === root }) else { return }
+        if page === root {
+            header.layout(animated: animated)
+        } else if navigation.isNavigationBarHidden && navigation.viewControllers.count == 2 {
+            navigation.setNavigationBarHidden(false, animated: animated)
+        }
+    }
+
     static func sourceCompact(in navigation: UINavigationController) -> Bool? {
         guard !DeviceWord.isMac, let source = navigation.viewControllers.first,
               let tabs = source.tabBarController as? MainTabController, tabs.split?.isDouble != true,
-              let header = attached.allObjects.first(where: { $0.host === source }) else { return nil }
+              let header = attached.allObjects.first(where: { $0.host === source }),
+              source.navigationItem.searchController == nil, !header.usesNativeBar else { return nil }
         return header.tight
     }
 
@@ -146,12 +162,105 @@ enum InkBotHeaderMetrics {
     private var startTranslation: CGFloat = 0
     private var layingOut = false
     private var adjustingScroll = false
-    private var ownsBar = false
     private var parkedBarActions: [UIBarButtonItem]?
+    private var parkedLeftItems: [UIBarButtonItem]?
+    private var parkedSubtitle: String?
+    private var parkedLargeSubtitle: UIView?
+    private let titleCover = UIView()
+    private var parkedTitleView: UIView?
+    private var coveringTitle = false
 
     static func showsAction(_ item: UIBarButtonItem, on host: UIViewController) -> Bool {
         attached.allObjects.contains { header in
-            header.host === host && header.showing && header.parkedBarActions?.contains { $0 === item } == true
+            header.host === host && (header.phone ? !header.usesNativeBar :
+                header.showing && header.parkedBarActions?.contains { $0 === item } == true)
+        }
+    }
+
+    /// The custom header is on screen, so the system item must stay empty.
+    static func claimsNativeChrome(on host: UIViewController) -> Bool {
+        attached.allObjects.contains { $0.host === host && !$0.isHidden && !$0.usesNativeBar }
+    }
+
+    func rememberSubtitle(_ subtitle: String?) {
+        guard !isHidden else { return }
+        parkedSubtitle = (subtitle?.isEmpty == false) ? subtitle : nil
+        if host?.navigationItem.subtitle != nil { host?.navigationItem.subtitle = nil }
+    }
+
+    private func rememberLargeSubtitle(_ view: UIView?) {
+        guard !isHidden else { return }
+        parkedSubtitle = nil
+        parkedLargeSubtitle = view
+        if host?.navigationItem.largeSubtitleView != nil { host?.navigationItem.largeSubtitleView = nil }
+    }
+
+    static func parkLargeSubtitle(_ view: UIView?, on host: UIViewController) {
+        attached.allObjects.first { $0.host === host }?.rememberLargeSubtitle(view)
+    }
+
+    /// A page rebuilt its bar buttons. They stay parked so a later search or split can show the new ones.
+    func replaceParkedRightItems(_ items: [UIBarButtonItem]) {
+        guard !isHidden else { return }
+        parkedBarActions = items.isEmpty ? nil : items
+        if host?.navigationItem.rightBarButtonItems?.isEmpty == false {
+            host?.navigationItem.setRightBarButtonItems(nil, animated: false)
+        }
+    }
+
+    private func syncNativeChrome(enabled: Bool) {
+        guard let item = host?.navigationItem else { return }
+        if enabled {
+            if let actions = item.rightBarButtonItems, !actions.isEmpty {
+                parkedBarActions = actions
+                item.setRightBarButtonItems(nil, animated: false)
+            }
+            if let left = item.leftBarButtonItems, !left.isEmpty {
+                parkedLeftItems = left
+                item.setLeftBarButtonItems(nil, animated: false)
+            }
+            if let subtitle = item.subtitle, !subtitle.isEmpty {
+                parkedSubtitle = subtitle
+                item.subtitle = nil
+            }
+            if let view = item.largeSubtitleView {
+                parkedLargeSubtitle = view
+                item.largeSubtitleView = nil
+            }
+            // Keep `title`: the next page's Back button and VoiceOver use it. An empty title view hides the words.
+            if item.titleView !== titleCover {
+                parkedTitleView = item.titleView
+                coveringTitle = true
+                item.titleView = titleCover
+            }
+            if item.subtitleView != nil { item.subtitleView = nil }
+            if item.titleMenuProvider != nil { item.titleMenuProvider = nil }
+        } else {
+            if let actions = parkedBarActions {
+                parkedBarActions = nil
+                if item.rightBarButtonItems?.isEmpty != false {
+                    item.setRightBarButtonItems(actions, animated: false)
+                }
+            }
+            if let left = parkedLeftItems {
+                parkedLeftItems = nil
+                if item.leftBarButtonItems?.isEmpty != false {
+                    item.setLeftBarButtonItems(left, animated: false)
+                }
+            }
+            if coveringTitle {
+                coveringTitle = false
+                if item.titleView === titleCover { item.titleView = parkedTitleView }
+                parkedTitleView = nil
+            }
+            if let subtitle = parkedSubtitle {
+                parkedSubtitle = nil
+                if item.subtitle == nil { item.subtitle = subtitle }
+            }
+            if let view = parkedLargeSubtitle {
+                parkedLargeSubtitle = nil
+                if item.largeSubtitleView == nil { item.largeSubtitleView = view }
+            }
         }
     }
     private var reserved: CGFloat = 0
@@ -200,6 +309,10 @@ enum InkBotHeaderMetrics {
         scrollView?.panGestureRecognizer.addTarget(self, action: #selector(trackPan(_:)))
         addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(trackPan(_:))))
         Self.attached.add(self)
+        if phone {
+            // Keep the title metadata for Back and VoiceOver, never a large title row.
+            host.navigationItem.largeTitleDisplayMode = .never
+        }
         // UIVisualEffectView has no implicit outline. Supply the actual glass shape to UIKit
         // so it draws curved highlights as well as clipping the material.
         menuButton.configuration?.cornerStyle = .capsule
@@ -405,9 +518,9 @@ enum InkBotHeaderMetrics {
         if let scroll {
             (host?.tabBarController as? MainTabController)?.clearBottomEdge(for: scroll)
         }
-        guard ownsBar, let navigation = host?.navigationController else { return }
-        ownsBar = false
-        navigation.setNavigationBarHidden(false, animated: animated)
+        if !phone, !isHidden, let navigation = host?.navigationController {
+            navigation.setNavigationBarHidden(false, animated: animated)
+        }
     }
 
     private var tight: Bool { collapsed || identity.faceHidden || (host?.viewIfLoaded?.bounds.height ?? 0) < 520 }
@@ -421,25 +534,11 @@ enum InkBotHeaderMetrics {
         if let scroll, let tabs, !DeviceWord.isMac {
             tabs.updateBottomEdge(for: scroll)
         }
-        let enabled = !DeviceWord.isMac && tabs != nil && tabs?.split?.isDouble != true &&
+        let enabled = !DeviceWord.isMac && (phone || (tabs != nil && tabs?.split?.isDouble != true)) &&
             navigation.viewControllers.first === host && host.navigationItem.searchController == nil && !usesNativeBar
-        // UIKit can animate the previous navigation item's buttons into the
-        // destination even when that bar is hidden. Only the custom header
-        // should appear during a push. Restore the original items for search and split view.
-        if host is BotsViewController || host is InkBotTasksController {
-            let item = host.navigationItem
-            if enabled, let actions = item.rightBarButtonItems, !actions.isEmpty {
-                parkedBarActions = actions
-                item.setRightBarButtonItems(nil, animated: false)
-            } else if !enabled, let actions = parkedBarActions {
-                parkedBarActions = nil
-                if item.rightBarButtonItems?.isEmpty != false {
-                    item.setRightBarButtonItems(actions, animated: false)
-                }
-            }
-        }
-        if ownsBar != enabled {
-            ownsBar = enabled
+        // Only adaptive layouts switch between two sets of controls.
+        if !phone { syncNativeChrome(enabled: enabled) }
+        if navigation.isNavigationBarHidden != enabled {
             navigation.setNavigationBarHidden(enabled, animated: animated)
         }
         isHidden = !enabled

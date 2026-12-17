@@ -329,8 +329,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             self?.setNeedsReload()
         }
         title = services.account?.isOpenClaw == true ? String(localized: "Chats") : String(localized: "Sessions")
-        // Inline: the large title sits on the bar row beside its buttons (owner: the separate title row put the list too low).
-        navigationItem.largeTitleDisplayMode = .inline
+        navigationItem.largeTitleDisplayMode = UIDevice.current.userInterfaceIdiom == .phone ? .never : .inline
         // [openclaw-look] On an OpenClaw gateway the look draws this bar as chats.png's (`OCLookBar.markTab`).
         if services.account?.isOpenClaw == true && !DeviceWord.isMac { OCLookBar.markTab(navigationItem) }   // never the Mac's bar
     }
@@ -393,7 +392,8 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 self.refreshChrome()
                 self.rerunSearch()
             }
-            capsule.install()
+            if UIDevice.current.userInterfaceIdiom == .phone { capsule.prepareSearchOnly() }
+            else { capsule.install() }
             barCapsule = capsule
             // [manual-order] Hold a row and drag it to a new place in its group: Sort By becomes Manual. UI tests that
             // only long-press turn drag off (`-InkBotDebugNoDrag YES`), as on Bots.
@@ -3940,6 +3940,10 @@ extension SessionsViewController {
     /// Option 3B iPhone pushed `< Projects` back bar button & Option 1A Mac project title bar.
     private func syncProjectPageNavigationChrome() {
         let onPage = isProjectPage
+        if UIDevice.current.userInterfaceIdiom == .phone, let barCapsule, inkHeader?.usesNativeBar != onPage {
+            navigationItem.rightBarButtonItems = onPage
+                ? [barCapsule.composeItem, barCapsule.searchItem, barCapsule.filterItem].compactMap { $0 } : nil
+        }
         inkHeader?.usesNativeBar = onPage
         if DeviceWord.isMac {
             if navigationItem.title != "" { navigationItem.title = "" }

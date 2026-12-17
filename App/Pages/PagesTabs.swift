@@ -204,10 +204,8 @@ final class PagesTabs {
         }
         self.account = account
         self.client = client
-        // [favorites-retired] A retired page's saved tag reads as the tag of the page that replaced it.
-        savedTab = (UserDefaults.standard.object(forKey: Self.tabKey(account)) as? Int).map { tag in
-            tag >= TabChoice.firstPageTag ? TabChoice(tag: tag)?.tag ?? tag : tag
-        }
+        // Keep the original tag until restoration so we can also recover the dashboard section.
+        savedTab = UserDefaults.standard.object(forKey: Self.tabKey(account)) as? Int
         let directory = PagesCache.directory(for: account)
         self.directory = directory
         let scope = PagesScope(account: account)
@@ -247,7 +245,7 @@ final class PagesTabs {
         moreNav.tabBarItem = UITabBarItem(title: String(localized: "More"), image: TabIcons.barSymbol("ellipsis.circle", outline: "ellipsis"), tag: 4)
         moreNav.tabBarItem.accessibilityIdentifier = "tab-more"
         self.moreNav = moreNav
-        attachTitleSwitcher(tasksRoot, title: String(localized: "Task Overview"))
+        attachTitleSwitcher(tasksRoot, title: String(localized: "Task Overview"), header: true)
         attachTitleSwitcher(jobsList, title: String(localized: "Jobs"))
         attachTitleSwitcher(more, title: String(localized: "More"))
 
@@ -401,14 +399,7 @@ final class PagesTabs {
         if !TabOrder.tabs(for: account?.id).contains(.main(.workspace)) {
             tab3Nav = nil
         } else if tab3Nav == nil {
-            let root: UIViewController
-            if account?.isOpenClaw == true {
-                root = InkBotLibraryUnavailable(services: appServices)
-            } else {
-                root = makeArtifacts()
-                (root as? ArtifactsViewController)?.isInkBotLibrary = true
-            }
-            attachTitleSwitcher(root, title: String(localized: "Work Library"))
+            let root = makeWorkLibrary()
             let nav = PageChrome.navigation(root)
             nav.tabBarItem = UITabBarItem(title: String(localized: "Work Library"), image: TabIcons.barSymbol("folder"), tag: 3)
             TabIcons.stylePrimary(nav.tabBarItem, .workspace)
@@ -543,8 +534,15 @@ final class PagesTabs {
         return page
     }
 
+    func makeTaskOverview() -> InkBotTasksController? {
+        guard let list = makeJobs() else { return nil }
+        let dashboard = InkBotTasksController(pages: self, jobs: list)
+        attachTitleSwitcher(dashboard, title: String(localized: "Task Overview"), header: true)
+        return dashboard
+    }
+
     /// [customtabs] Jobs as a More page (its tab hidden): its own list on the shared store.
-    func makeJobs() -> UIViewController? {
+    func makeJobs() -> JobsViewController? {
         guard let jobsStore, let scope, let services else { return nil }
         let page = JobsViewController(store: jobsStore, scope: scope, services: services, makeChat: makeChat)
         page.navigationItem.largeTitleDisplayMode = .never
@@ -557,6 +555,19 @@ final class PagesTabs {
 
     func makeBots() -> UIViewController {
         BotsViewController(services: appServices, makeChat: makeChat, inMore: true)
+    }
+
+    /// Bot-specific artifact lists keep the original factory and scope.
+    func makeWorkLibrary() -> UIViewController {
+        let root: UIViewController
+        if account?.isOpenClaw == true {
+            root = InkBotLibraryUnavailable(services: appServices)
+        } else {
+            root = makeArtifacts()
+            (root as? ArtifactsViewController)?.isInkBotLibrary = true
+        }
+        attachTitleSwitcher(root, title: String(localized: "Work Library"), header: true)
+        return root
     }
 
     func makeArtifacts() -> UIViewController {
@@ -602,6 +613,7 @@ final class PagesTabs {
         }
         var workspace: [MoreRow] = []
         let shown = TabOrder.tabs(for: account?.id)
+        #if targetEnvironment(macCatalyst)
         // [customtabs] A hidden Jobs tab, and a hidden Kanban or Artifacts tab, are pages in More.
         if !shown.contains(.main(.jobs)), jobsStore != nil {
             workspace.append(MoreRow(id: "jobs", title: String(localized: "Jobs"), symbol: "calendar.badge.clock", image: nil,
@@ -618,11 +630,29 @@ final class PagesTabs {
                                          tile: UIColor(red: 1, green: 0x37 / 255, blue: 0x5F / 255, alpha: 1)) { [weak self] in self?.makeArtifacts() })
             }
         }
+        #else
+        if !shown.contains(.main(.jobs)), jobsStore != nil {
+            workspace.append(MoreRow(id: "jobs", title: String(localized: "Task Overview"), symbol: "checklist", image: nil,
+                                     tile: .systemRed) { [weak self] in self?.makeTaskOverview() })
+        }
+        if !shown.contains(.main(.workspace)), account != nil {
+            workspace.append(MoreRow(id: "artifacts", title: String(localized: "Work Library"), symbol: "folder", image: nil,
+                                     tile: .systemBlue) { [weak self] in self?.makeWorkLibrary() })
+        }
+        #endif
         if !workspace.isEmpty {
             let extra = sections["workspace"]
             sections["workspace"] = MoreSection(id: "workspace", header: String(localized: "Workspace")) { (extra?.rows() ?? []) + workspace }
         }
         var all = Self.merged(sections)   // [morepages] appended rows
+        #if !targetEnvironment(macCatalyst)
+        // Old shortcut IDs remain routable but never create standalone lists in More or search.
+        all = all.mapValues { section in
+            MoreSection(id: section.id, header: section.header) {
+                section.rows().filter { !["tasks", "goals", "kanban"].contains($0.id) }
+            }
+        }
+        #endif
         // [quick-actions] Quick Actions leads Workspace (everyday destinations), right above Tasks, Files, Changes,
         // Terminal. On the Mac it stays the first of the sidebar's Tools (`pageTabs`).
         if services != nil, account?.isOpenClaw != true {
@@ -684,15 +714,17 @@ final class PagesTabs {
 
     func inkBotSwitcher(for controller: UIViewController) -> GatewayTitleSwitcher? { titleSwitchers[ObjectIdentifier(controller)] }
 
-    private func attachTitleSwitcher(_ root: UIViewController, title: String) {
+    private func attachTitleSwitcher(_ root: UIViewController, title: String, header: Bool = false) {
         guard let settings = appServices as? SettingsServices else { return }
         titleSwitchers = titleSwitchers.filter { $0.value.host != nil }
         linkSubtitles = linkSubtitles.filter { $0.value.host != nil }
-        let switcher = GatewayTitleSwitcher(host: root, services: appServices, settings: settings, baseTitle: title)
+        let menuOnly = header && UIDevice.current.userInterfaceIdiom == .phone
+        let switcher = GatewayTitleSwitcher(host: root, services: appServices, settings: settings, baseTitle: title, menuOnly: menuOnly)
+        titleSwitchers[ObjectIdentifier(root)] = switcher
+        guard !menuOnly else { return }
         let link = LinkSubtitle(host: root, services: appServices)
         link.isSuppressed = { [weak switcher] in switcher?.isActive ?? false }
         switcher.onDeactivate = { [weak link] in link?.update() }
-        titleSwitchers[ObjectIdentifier(root)] = switcher
         linkSubtitles[ObjectIdentifier(root)] = link
         link.update()
     }
@@ -744,7 +776,11 @@ final class PagesTabs {
         #endif
         guard let host, let saved = savedTab else { return }
         savedTab = nil
-        Self.reselect(saved, in: host)
+        if let id = TabChoice.dashboardPage(forSavedTag: saved), let root = host as? MainTabController {
+            root.openInkBotTool(id)
+        } else {
+            Self.reselect(TabChoice(tag: saved)?.tag ?? saved, in: host)
+        }
     }
 
     // MARK: Events and lifecycle

@@ -299,7 +299,7 @@ enum SettingsDestination: Hashable, Identifiable {
             case AppearanceRows.lightOrDark: return "circle.lefthalf.filled"
             case AppearanceRows.uiScale: return "textformat.size"
             case "app-icon": return "app"
-            case AppearanceRows.chatBackground, "background:chats": return "photo"
+            case AppearanceRows.chatBackground, "background:app": return "photo"
             case ChatSettingsRows.sendWhileBusy: return "paperplane"
             case ChatSettingsRows.dictationShortcut: return "mic"
             case ChatSettingsRows.openLinksIn: return "safari"

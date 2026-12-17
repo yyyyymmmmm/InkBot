@@ -6,7 +6,7 @@ import QuickLook
 import AVFoundation
 
 // Opening a file from a chat (docs/spec/1x-attachments.md §10): from the media store at once, else downloaded
-// (512 MB ceiling) with the row reading "Downloading… 40 %" (a second tap cancels: "Cancelled"); then a Markdown file
+// (1 TB ceiling) with the row reading "Downloading… 40 %" (a second tap cancels: "Cancelled"); then a Markdown file
 // formatted (`MarkdownFileSheet`), anything else Quick Look, or the share sheet for a type Quick Look can't show. Errors
 // say what happened in an alert.
 
@@ -357,7 +357,6 @@ extension MediaLoader {
 /// The caller supplies the original account-scoped loader, never a path inferred from a label.
 @MainActor final class InkFilePage: UIViewController, QLPreviewControllerDataSource {
     static var enabled: Bool { UIDevice.current.userInterfaceIdiom == .phone }
-    static let confirmationSize: Int64 = 10 * 1024 * 1024
     private let name: String
     private let origin: String
     private let loader: @MainActor () async throws -> URL
@@ -371,6 +370,7 @@ extension MediaLoader {
     private let local: Bool
     private var bytes: Int64?
     private var transfer: Task<Void, Never>?
+    private var progressWatch: TransferProgressCenter.Token?
     private var request = UUID()
     private var url: URL?
     private var started = false
@@ -478,12 +478,6 @@ extension MediaLoader {
         else { FilePreviewPresenter.shared.share(url, from: self, anchor: nil) }
     }
 
-    private func confirmDownload() {
-        render(String(localized: "Large file. Download to preview?"), String(localized: "Download")) { [weak self] in
-            self?.loadFile(confirmed: true)
-        }
-    }
-
     private func options() -> [UIMenuElement] {
         guard valid() else { return [] }
         var items: [UIMenuElement] = []
@@ -529,25 +523,50 @@ extension MediaLoader {
         request = UUID()
         transfer?.cancel()
         transfer = nil
+        progressWatch = nil
     }
 
-    private func loadFile(confirmed: Bool = false) {
-        cancel()
-        let id = request
-        guard valid() else { render(String(localized: "File unavailable"), nil); return }
-        render(String(localized: "Opening file…"), String(localized: "Cancel"), busy: true) { [weak self] in
+    /// Remote files say they are downloading, with the percent and the bytes already in, until the file is local.
+    private func watchDownload(_ id: UUID) {
+        guard !local, let path = gateway?.path else { return }
+        progressWatch = TransferProgressCenter.shared.observe(FilePreviewPresenter.progressKey(path)) { [weak self] fraction in
+            guard let self, self.request == id, self.url == nil else { return }
+            self.showFetching(fraction)
+        }
+    }
+
+    private func showFetching(_ fraction: Double?) {
+        let status = local ? String(localized: "Opening file…") : downloadLine(fraction)
+        render(status, String(localized: "Cancel"), busy: true) { [weak self] in
             self?.cancel()
             self?.render(String(localized: "Cancelled"), String(localized: "Try Again")) { [weak self] in self?.loadFile() }
         }
+    }
+
+    private func downloadLine(_ fraction: Double?) -> String {
+        guard let fraction else { return String(localized: "Downloading…") }
+        let percent = Int((fraction * 100).rounded(.down))
+        let head = String(localized: "Downloading… \(percent) %")
+        guard let total = bytes, total > 0 else { return head }
+        let got = Int64((Double(total) * min(1, max(0, fraction))).rounded())
+        let style = ByteCountFormatStyle(style: .file)
+        return "\(head) · \(style.format(got)) / \(style.format(total))"
+    }
+
+    private func loadFile() {
+        cancel()
+        let id = request
+        guard valid() else { render(String(localized: "File unavailable"), nil); return }
+        showFetching(nil)
+        watchDownload(id)
         let fetch = loader
         transfer = Task { [weak self] in
             do {
-                if let self, !self.local, !confirmed {
-                    if self.bytes == nil {
-                        self.bytes = await self.probe?()
-                        try Task.checkCancellation()
-                    }
-                    if let bytes = self.bytes, bytes > Self.confirmationSize { self.confirmDownload(); return }
+                if let self, !self.local, self.bytes == nil {
+                    self.bytes = await self.probe?()
+                    try Task.checkCancellation()
+                    guard self.request == id else { return }
+                    self.showFetching(nil)
                 }
                 try Task.checkCancellation()
                 let url = try await fetch()
@@ -557,6 +576,7 @@ extension MediaLoader {
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 self.bytes = Int64(size)
                 self.url = url
+                self.progressWatch = nil
                 self.navigationItem.rightBarButtonItem?.accessibilityIdentifier = "file.more"
                 if let save = self.output {
                     self.output = nil
@@ -670,7 +690,7 @@ private enum FileColors {
 
 private struct FileLanding: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    private enum Output { case save, share }
+    private enum Output { case save }
     let name: String
     let bytes: Int64?
     let transferOnly: Bool
@@ -686,7 +706,9 @@ private struct FileLanding: View {
             if busy {
                 VStack(spacing: 16) {
                     ProgressView()
-                    Text(status + " " + name).font(Font.inkBot(.callout)).foregroundStyle(Color.inkBotLabel2)
+                    Text(status).font(Font.inkBot(.callout)).foregroundStyle(Color.inkBotLabel2)
+                        .accessibilityIdentifier("file.status")
+                    Text(verbatim: name).font(Font.inkBot(.callout)).foregroundStyle(Color.inkBotLabel2)
                     if let bytes { Text(ByteCountFormatStyle(style: .file).format(bytes)).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel3) }
                     command(button)
                 }
@@ -803,10 +825,8 @@ private struct FileLanding: View {
 
     @ViewBuilder
     private var outputButtons: some View {
-        outputButton(.save, title: String(localized: "Save to Files"))
+        outputButton(.save, title: String(localized: "Save"))
             .accessibilityIdentifier("file.save")
-        outputButton(.share, title: String(localized: "Share"))
-            .accessibilityIdentifier("file.share")
     }
 
     private func outputButton(_ output: Output, title: String) -> some View {

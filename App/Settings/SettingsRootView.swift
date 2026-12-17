@@ -436,7 +436,7 @@ final class SettingsRootModel {
             }
         }
         guard token == nil, let gateways = settings?.gateways else { return }
-        token = gateways.observe { [weak self] in self?.refresh() }
+        token = gateways.observe { [weak self] in self?.refreshIfActive() }
         settings?.refreshGatewayVersion(force: true)
     }
 
@@ -448,6 +448,17 @@ final class SettingsRootModel {
     }
 
     isolated deinit { stop() }
+
+    // An overdue timer and gateway notifications can both arrive before iOS accepts touches.
+    // The next regular tick reads the latest state; don't replay missed callbacks on activation.
+    func refreshIfActive() {
+        #if targetEnvironment(macCatalyst)
+        guard AppVisibility.shared.isVisible else { return }
+        #else
+        guard AppVisibility.shared.isFrontmost else { return }
+        #endif
+        refresh()
+    }
 
     func refresh() {
         if phoneSearching, recentAccountKey != recentKey { beginPhoneSearch() }
@@ -1067,8 +1078,7 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         timer?.invalidate()
         let timer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, AppVisibility.shared.isVisible else { return }
-                self.model.refresh()
+                self?.model.refreshIfActive()
             }
         }
         timer.tolerance = 0.75

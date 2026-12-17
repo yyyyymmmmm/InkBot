@@ -16,7 +16,7 @@ struct OpenClawSearchTests {
                 #expect(hits.map(\.target) == [picker], "\(query)")
                 #expect(hits.first?.context == "Appearance")
             }
-            #expect(SettingsSearch.results("chat background", in: native).first?.target == .root("background:chats"))
+            #expect(SettingsSearch.results("chat background", in: native).first?.target == .root("background:app"))
             #expect(SettingsSearch.results("contour lines", in: native).isEmpty)
             #expect(!native.contains { $0.target == picker })
         }

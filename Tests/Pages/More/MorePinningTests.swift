@@ -19,28 +19,39 @@ import UIKit
         #expect(pin.target.tag == 100)
         #expect(pin.adding() == nil)
         let next = try #require(pin.adding(replacing: .main(.jobs)))
-        #expect(next == [.main(.bots), .main(.sessions), .page("files"), .main(.workspace)])
+        #expect(next == [.main(.sessions), .main(.bots), .page("files"), .main(.workspace)])
         #expect(plan("files", saved: next) == nil)
         #expect(pin.adding(replacing: .main(.more)) == nil)
-        #expect(pin.adding(replacing: .page("tasks")) == nil)
+        #expect(pin.adding(replacing: .page("terminal")) == nil)
     }
+
+    #if !targetEnvironment(macCatalyst)
+    @Test func oldTaskRowsNoLongerOfferStandaloneTabs() {
+        #expect(plan("tasks", saved: [.main(.sessions)]) == nil)
+        #expect(TabChoice(key: "page.kanban") == .main(.jobs))
+    }
+    #endif
 
     @Test func hiddenMainTabsRegainTheirOriginalSlots() {
         let saved: [TabChoice] = [.main(.sessions)]
         #expect(plan("jobs", saved: saved)?.adding() == saved + [.main(.jobs)])
         #expect(plan("bots", saved: saved)?.adding() == saved + [.main(.bots)])
+        #if targetEnvironment(macCatalyst)
         #expect(plan("kanban", saved: saved)?.adding() == saved + [.main(.workspace)])
+        #expect(plan("kanban", saved: saved, workspace: "artifacts")?.adding() == saved + [.page("kanban")])
+        #else
+        #expect(plan("kanban", saved: saved, workspace: "artifacts") == nil)
+        #endif
         #expect(plan("artifacts", saved: saved)?.adding() == saved + [.page("artifacts")])
         #expect(plan("artifacts", saved: saved, workspace: "artifacts")?.adding() == saved + [.main(.workspace)])
-        #expect(plan("kanban", saved: saved, workspace: "artifacts")?.adding() == saved + [.page("kanban")])
     }
 
     @Test func temporaryAbsenceDoesNotEvictAPinOrTheLastChatList() throws {
-        let saved: [TabChoice] = [.main(.sessions), .page("tasks"), .page("files"), .main(.workspace)]
+        let saved: [TabChoice] = [.main(.sessions), .page("terminal"), .page("files"), .main(.workspace)]
         let pin = try #require(plan("jobs", saved: saved))
         #expect(pin.adding() == nil)
         #expect(pin.adding(replacing: .main(.sessions)) == nil)
-        #expect(pin.adding(replacing: .page("files")) == [.main(.sessions), .page("tasks"), .main(.jobs), .main(.workspace)])
+        #expect(pin.adding(replacing: .page("files")) == [.main(.sessions), .page("terminal"), .main(.jobs), .main(.workspace)])
     }
 
     @Test func onlyLiveEligibleRowsCanBePinned() {
@@ -52,8 +63,10 @@ import UIKit
     }
 
     @Test func openClawUsesItsVisibleBarAndLeavesSetupInSettings() {
-        #expect(plan("openclaw-workboard", openClaw: true)?.adding()
-                == [.main(.sessions), .main(.jobs), .page("openclaw-workboard")])
+        // Native OpenClaw bots and capability pages keep their saved slots, including a full bar.
+        #expect(plan("openclaw-workboard", openClaw: true)?.adding() == nil)
+        #expect(plan("openclaw-workboard", openClaw: true)?.adding(replacing: .main(.workspace))
+                == [.main(.sessions), .main(.bots), .main(.jobs), .page("openclaw-workboard")])
         #expect(plan("openclaw-config", openClaw: true) == nil)
         #expect(plan("bots", openClaw: true) == nil)
         #expect(plan("artifacts", openClaw: true) == nil)
@@ -61,13 +74,13 @@ import UIKit
     }
 
     @Test func openClawKeepsItsOnlyChatAndReservesUnavailablePins() throws {
-        let saved: [TabChoice] = [.main(.bots), .page("tasks"), .main(.jobs), .page("openclaw-skills")]
+        let saved: [TabChoice] = [.main(.bots), .page("terminal"), .main(.jobs), .page("openclaw-skills")]
         let pin = try #require(plan("openclaw-workboard", saved: saved, openClaw: true))
         #expect(pin.adding() == nil)
         #expect(pin.adding(replacing: .main(.sessions)) == nil)
         #expect(pin.adding(replacing: .main(.bots)) == nil)
         #expect(pin.adding(replacing: .main(.jobs)) ==
-            [.main(.sessions), .page("tasks"), .page("openclaw-workboard"), .page("openclaw-skills")])
+            [.main(.bots), .page("terminal"), .page("openclaw-workboard"), .page("openclaw-skills")])
     }
 
     @Test func undoRestoresTheOriginalGatewayOnlyWhileThePinIsCurrent() throws {
@@ -80,7 +93,7 @@ import UIKit
         let next = try #require(pin.adding())
         TabOrder.set(next, for: pin.accountID, in: defaults)
         let current = TabOrder.tabs(for: "one", in: defaults)
-        #expect(current == [.main(.jobs), .main(.sessions), .page("openclaw-workboard")])
+        #expect(current == saved + [.page("openclaw-workboard")])
         #expect(!pin.canUndo(next, on: "two", current: current))
         #expect(!pin.canUndo(next, on: "one", current: current + [.page("files")]))
         #expect(pin.canUndo(next, on: "one", current: current))
@@ -92,7 +105,7 @@ import UIKit
     @Test func aChangedGatewayLayoutOrWorkspaceInvalidatesThePicker() throws {
         let pin = try #require(plan("files"))
         #expect(plan("files", account: "two") != pin)
-        #expect(plan("files", saved: [.main(.sessions), .page("tasks")]) != pin)
+        #expect(plan("files", saved: [.main(.sessions), .page("terminal")]) != pin)
         #expect(plan("files", workspace: "artifacts") != pin)
         #expect(plan("files") == pin)
     }

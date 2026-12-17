@@ -148,16 +148,13 @@ final class MoreWorkspace {
         return json?["root"]?.nonEmptyString
     }
 
-    /// [mac-audit] A file downloaded into the cache (`cacheURL`) for Share…, Save As…, Quick Look or a drag out of the app.
-    /// [mac] Mac polish 2026-11-06 #47: on the Mac, streamed to disk up to a chat file card's limit (512 MB,
-    /// `MediaLoader.fileCeiling`), as the card's own download is. Read whole into memory it stopped at the gateway
-    /// answers' 32 MB, so an 80 MB file dragged to the Finder dropped nothing, and Save As… and Share… said it was too
-    /// large. The iPhone and iPad keep the 32 MB read and its "too large to open on your phone" (D-P9): a tap there
-    /// shouldn't quietly fetch half a gigabyte over mobile data.
+    /// A file downloaded into the cache (`cacheURL`) for Share…, Save As…, Quick Look or a drag out of the app.
+    /// Streamed to disk up to `MediaLoader.fileCeiling` (1 TB) on every device. Reading the body into memory stopped
+    /// at the gateway answers' 32 MB, so a 90 MB file on iPhone said it was too large.
     func fetch(_ path: String) async throws -> URL {
         let url = cacheURL(path)
-        guard DeviceWord.isMac, let client = context.client as? GatewayFileTransfers else {
-            // The iPhone and iPad, or a client that can't stream (a test's stand-in): read whole, as before.
+        guard let client = context.client as? GatewayFileTransfers else {
+            // A client that can't stream (a test's stand-in): read whole, as before.
             let data = try await download(path)
             try await ArtifactFiles.save(data, to: url)
             return url

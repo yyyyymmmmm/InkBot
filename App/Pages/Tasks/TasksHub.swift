@@ -179,14 +179,16 @@ enum TasksHub {
         }
         #endif
         guard let root else { return nil }
+        #if !targetEnvironment(macCatalyst)
+        guard let page = root.openInkBotTool(goals ? "goals" : "tasks") as? TasksViewController else { return nil }
+        page.navigationController?.presentedViewController?.dismiss(animated: false)
+        return page
+        #else
         let id = goals && root.placedTab(tagged: TabChoice.page("tasks").tag) == nil ? "goals" : "tasks"
         if let page = root.openInkBotWorkPage(id) as? TasksViewController {
             page.navigationController?.presentedViewController?.dismiss(animated: false)
             return page
         }
-        #if !targetEnvironment(macCatalyst)
-        return root.openInkBotTool("tasks") as? TasksViewController
-        #else
         guard let more = root.pages?.more, let stack = more.navigationController, let index = root.slotIndex(for: stack) else { return nil }
         if let presented = stack.presentedViewController { presented.dismiss(animated: false) }
         root.selectedIndex = index

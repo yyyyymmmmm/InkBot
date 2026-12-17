@@ -69,6 +69,7 @@ final class PushedPageTitles: NSObject, UINavigationControllerDelegate {
     func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController,
                               animated: Bool) {
         AppLog.note("screen", "show \(String(describing: type(of: viewController))) (depth \(navigationController.viewControllers.count))")
+        InkBotHeader.prepareDestination(viewController, in: navigationController, animated: animated)
         SpringRowPan.dismissAll(animated: false)
         FrameMeter.shared.navigation(navigationController, to: viewController, animated: animated, chat: viewController is ChatViewController)   // [diagnostics]
         // [desktoplook] The docked tab bar leaves under a page that hides the bottom bar (a chat), as the system bar does.

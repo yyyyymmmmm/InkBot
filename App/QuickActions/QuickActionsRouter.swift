@@ -54,6 +54,15 @@ import UIKit
             if root?.controller(for: .workspace) != nil, pages.account?.isOpenClaw == false {
                 byID["artifacts"] = String(localized: "Work Library")
             }
+            #if !targetEnvironment(macCatalyst)
+            if let account = pages.account, !account.isOpenClaw {
+                if !TasksHub.isOff(account), !MoreAvailability.unavailable(account).contains("tasks") {
+                    byID["tasks"] = String(localized: "To Do")
+                    byID["goals"] = String(localized: "Goals")
+                }
+                if pages.availability != .absent { byID["kanban"] = String(localized: "Kanban") }
+            }
+            #endif
             world.pages = byID
         }
         if let groupStore = (root?.services as? GroupServices)?.groupStore {
@@ -197,7 +206,7 @@ import UIKit
             case .taskWaiting(let id):
                 _ = TasksHub.open(taskID: id, atReply: true, root: root)
             case .jobAttention(let key):
-                openJob(key: key, root: root, from: page)
+                root.showScheduledJob(key)
             }
         }
     }
@@ -276,7 +285,14 @@ import UIKit
                            root: MainTabController?, say: @escaping (Said) -> Void) async {
         // A page tile pushed on the page's own stack (the page is a tab or a More page): it opens there.
         if case .page(let id) = route, !page.inSheet {
+            #if !targetEnvironment(macCatalyst)
+            if ["jobs", "tasks", "goals", "kanban", "artifacts"].contains(id) {
+                guard let root, openPage(id, root: root) else { return say(.failed(missingPage(tile))) }
+                return
+            }
+            #else
             if root?.openInkBotWorkPage(id) != nil { return }
+            #endif
             guard let row = row(id, root: root), let next = row.make() else { return say(.failed(missingPage(tile))) }
             page.navigationController?.pushViewController(next, animated: true)
             return
@@ -309,9 +325,15 @@ import UIKit
         case .search:
             await IntentsRuntime.shared.route("search", id: "", epoch: nil)
         case .tasksView(let key):
-            guard let tasksPage = TasksHub.showPage(root: root) else { return notice(String(localized: "Tasks isn’t available on this gateway."), root: root) }
+            let view = TodoView(key: key) ?? .today
+            #if targetEnvironment(macCatalyst)
+            let page = TasksHub.showPage(root: root)
+            #else
+            let page = TasksHub.showPage(goals: view == .goals, root: root)
+            #endif
+            guard let tasksPage = page else { return notice(String(localized: "Tasks isn’t available on this gateway."), root: root) }
             tasksPage.loadViewIfNeeded()
-            tasksPage.show(TodoView(key: key) ?? .today)
+            tasksPage.show(view)
         case .goal(let id):
             if !TasksHub.openGoal(id, root: root) { notice("Couldn’t open that goal.", root: root) }
         case .needsYou:
@@ -337,7 +359,7 @@ import UIKit
                 notice(String(localized: "That chat is no longer in your list."), root: root)
             }
         case .jobDetail(let key):
-            openJob(key: key, root: root, from: page)
+            root.showScheduledJob(key)
         case .kanban(let board, let status):
             guard let pages = root.pages, pages.account?.isOpenClaw == false, pages.availability != .absent else {
                 return notice(String(localized: "Kanban isn’t available on this gateway."), root: root)
@@ -422,12 +444,6 @@ import UIKit
         }
     }
 
-    private static func openJob(key: String?, root: MainTabController, from page: QuickActionsViewController) {
-        guard let jobs = root.showJobsPage(), let key else { return }
-        jobs.loadViewIfNeeded()
-        jobs.openDetail(key)
-    }
-
     private static func close(_ page: QuickActionsViewController) async {
         guard let navigation = page.navigationController, navigation.presentingViewController != nil else { return }
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
@@ -451,7 +467,11 @@ import UIKit
 
     @discardableResult static func openPage(_ id: String, root: MainTabController) -> Bool {
         guard !QuickTileRules.isRetiredPage(id) else { return false }
+        #if !targetEnvironment(macCatalyst)
+        if ["jobs", "tasks", "goals", "kanban", "artifacts"].contains(id) { return root.openInkBotTool(id) != nil }
+        #else
         if root.openInkBotWorkPage(id) != nil { return true }
+        #endif
         if TabChoice.pageIDs.contains(id), let tab = root.placedTab(tagged: TabChoice.page(id).tag) {
             root.show(tab)
             _ = (tab as? UINavigationController)?.popToRootViewController(animated: false)
