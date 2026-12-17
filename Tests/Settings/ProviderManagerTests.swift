@@ -186,15 +186,15 @@ nonisolated private func account(_ id: String, _ name: String, connected: Bool, 
         #expect(ProviderList.allModels(rows[0], catalog: bare, prefs: prefs) == ["qwen", "llama"])
     }
 
-    @Test func rowsSayOffAndTheListCountsThem() {
+    @Test func rowsSayHiddenAndTheListCountsThem() {
         var prefs = ProviderPrefs()
         let rows = ProviderList.merge(custom: [home], vars: [key("ANTHROPIC_API_KEY", set: true)], accounts: [], catalog: catalog + [plugin])
         #expect(ProviderList.onOffLine(rows, prefs: prefs) == nil, "nothing off: nothing to say")
         let anthropic = rows[0]
         #expect(ProviderList.rowLine(anthropic, catalog: catalog, prefs: prefs) == ("2 models", "Built into Hermes · Key saved", false, false))
         prefs.setOff(true, providers: ["anthropic", "openrouter"])
-        #expect(ProviderList.rowLine(anthropic, catalog: catalog, prefs: prefs) == ("Off", "Built into Hermes · Key saved", true, false))
-        #expect(ProviderList.onOffLine(rows, prefs: prefs) == "3 on · 2 off")
+        #expect(ProviderList.rowLine(anthropic, catalog: catalog, prefs: prefs) == ("Hidden", "Built into Hermes · Key saved", true, false))
+        #expect(ProviderList.onOffLine(rows, prefs: prefs) == "3 shown · 2 hidden")
     }
 
     @Test func removingSeveralSaysWhatGoesAndWhatCant() {

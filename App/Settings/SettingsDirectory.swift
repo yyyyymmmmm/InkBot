@@ -20,10 +20,10 @@ struct SettingsDirectory {
     /// Supplement the catalog only for destinations already present in the signed-in index.
     static let searchAliases: [String: [String]] = [
         "row:ui-scale": ["字号", "字体", "字体大小", "放大文字", "调大字体"],
-        "row:appearance": ["深色模式", "暗色模式", "浅色模式", "dark mode", "light mode"],
+        "row:appearance": ["外观模式", "明暗模式", "深色模式", "暗色模式", "浅色模式", "dark mode", "light mode"],
         "row:send-while-busy": ["插话", "打断", "排队发送"],
-        "config:model": ["换模型", "切换模型", "添加模型", "添加服务商", "默认模型"],
-        "openclaw:models": ["换模型", "切换模型", "添加模型", "添加服务商", "默认模型"],
+        "config:model": ["换模型", "切换模型", "添加模型", "添加服务商", "全部服务商", "自定义服务商", "默认模型"],
+        "openclaw:models": ["换模型", "切换模型", "添加模型", "添加服务商", "全部服务商", "默认模型"],
         "skills": ["技能市场", "安装技能", "添加技能"],
         "plugins": ["插件中心", "安装插件", "添加插件"],
         "connectors": ["连接应用", "添加连接器", "接入应用"],

@@ -185,8 +185,8 @@ nonisolated enum SettingsSearch {
         // [live] Only in a build with the widget extension (`liveActivities`, filtered in `index`).
         .init(id: "app:live-activities", label: liveActivitiesLabel, context: String(localized: "Notifications & Sounds"), keywords: ["live activity", "live activities", "lock screen", "dynamic island", "progress", "running"], target: .root("notifications")),
         .init(id: "app:live-activities-group", label: groupLiveActivitiesLabel, context: String(localized: "Notifications & Sounds"), keywords: ["group", "grouped", "combine", "live activity", "live activities", "lock screen", "dynamic island", "one card", "stack"], target: .root("notifications")),
-        .init(id: "app:tool-call-style", label: String(localized: "Tool Call Style"), context: String(localized: "Chat"), keywords: ["tool calls", "steps", "bubbles", "rows", "telegram", "commands"], target: .root("tool-calls")),
-        .init(id: "app:tool-calls", label: String(localized: "Tool Calls After Reply"), context: String(localized: "Chat"), keywords: ["tool calls", "steps", "hide steps", "keep"], target: .root("tool-calls")),
+        .init(id: "app:tool-call-style", label: String(localized: "Tool Call Style"), context: String(localized: "Chat"), keywords: ["tool calls", "steps", "bubbles", "rows", "telegram", "commands", "工具调用样式"], target: .root("tool-calls")),
+        .init(id: "app:tool-calls", label: String(localized: "Tool Calls After Reply"), context: String(localized: "Chat"), keywords: ["tool calls", "steps", "hide steps", "keep", "回复后的工具调用"], target: .root("tool-calls")),
         .init(id: "app:send-while-busy", label: sendWhileBusyLabel, context: String(localized: "Chat"), keywords: busySendKeywords(allowAuto: true), target: .root("row:send-while-busy")),   // [send-while-busy]
         .init(id: "app:swipe-left", label: swipeLeftLabel, context: String(localized: "Chat"), keywords: ["swipe", "swipe left", "edge", "right edge", "gesture", "drawer", "chats", "side question", "btw", "threads", "browser", "off", "tab"], target: .root("row:swipe-left")),   // [swipe-left]
         .init(id: "app:open-links-in", label: openLinksInLabel, context: String(localized: "Chat"), keywords: ["browser", "links", "urls", "web", "safari", "chrome", "firefox", "edge", "brave", "external browser", "default browser", "in-app browser", ChatRowNotes.openLinksIn], target: .root("row:open-links-in")),   // [links-browser]
@@ -194,7 +194,7 @@ nonisolated enum SettingsSearch {
         .init(id: "app:new-chat-key", label: String(localized: "⌘N Bot"), context: String(localized: "Chat"), keywords: ["command n", "cmd n", "shortcut", "keyboard", "new chat", "new session", "default bot", "default profile", "new chat here"], target: .root("row:new-chat-key")),
         .init(id: "app:new-chat-project", label: String(localized: "⌘N Project"), context: String(localized: "Chat"), keywords: ["command n", "cmd n", "shortcut", "default project", "folder", "workspace"], target: .root("row:new-chat-project")),   // [cmd-n] Mac only (filtered in `index`)
         .init(id: "app:shortcut-default-bot", label: String(localized: "Side Button Bot"), context: String(localized: "Chat"), keywords: ["side button", "action button", "power button", "shortcut", "shortcuts", "default bot", "live talk", "siri"], target: .root("row:shortcut-default-bot")),   // [#559] iOS only (filtered in `index`)
-        .init(id: "app:resume", label: String(localized: "Reopen Last Chat on Launch"), context: String(localized: "Chat"), keywords: ["resume", "restore", "last session", "startup", "launch", ChatRowNotes.resumeLastChat], target: .root("row:resume-last-chat")),
+        .init(id: "app:resume", label: String(localized: "Reopen Last Chat on Launch"), context: String(localized: "Chat"), keywords: ["resume", "restore", "last session", "startup", "launch", "启动时恢复上次聊天", ChatRowNotes.resumeLastChat], target: .root("row:resume-last-chat")),
         .init(id: "app:tips", label: String(localized: "In-App Tips"), context: String(localized: "Chat"), keywords: ["tips", "hints", "help"], target: .root("row:tips")),
         .init(id: "app:appearance", label: String(localized: "Light or Dark"), context: String(localized: "Appearance"), keywords: ["appearance", "dark", "light", "theme", "mode", "夜间", "黑夜", "深色", "暗黑", "护眼", "黑暗模式", "夜间模式", "浅色"], target: .root("row:appearance")),
         // [app-icons] App Icon: the Home Screen's on the iPhone and iPad, the Dock's on the Mac (`MacDockIcon`).
@@ -208,7 +208,7 @@ nonisolated enum SettingsSearch {
         .init(id: "app:sound", label: String(localized: "Sound"), context: soundsSection, keywords: ["chime", "preset", "preview", "tone"], target: .root("sound-picker")),
         .init(id: "app:licenses", label: String(localized: "Open-Source Licenses"), context: String(localized: "Help Center"), keywords: ["licence", "license", "open source"], target: .root("licenses")),
         .init(id: "app:default-folder", label: String(localized: "Default Project Folder"), context: sessionsPageTitle, keywords: ["folder", "directory", "project", "workspace", "cwd", "new chat"], target: .root("sessions")),
-        .init(id: "app:auto-archive", label: String(localized: "Auto-Archive Stale Chats"), context: sessionsPageTitle, keywords: ["archive", "old chats", "retention", "inactive"], target: .root("sessions")),
+        .init(id: "app:auto-archive", label: String(localized: "Auto-Archive Stale Chats"), context: sessionsPageTitle, keywords: ["archive", "old chats", "retention", "inactive", "自动归档长期闲置的聊天"], target: .root("sessions")),
         .init(id: "app:inkbot-deployment", label: "扩展与更新", context: String(localized: "Tools & Extensions"), keywords: ["InkBot", "部署", "技能", "插件", "检查更新", "提示词", "记忆模板", "deployment"], target: .root("row:inkbot-deployment")),
         .init(id: "app:plugin-update-checks", label: autoPluginUpdateChecksLabel, context: String(localized: "Tools & Extensions"), keywords: ["plugin", "plugins", "updates", "automatic", "background", "manual", "slow", "check"], target: .root("row:plugin-update-checks")),
         .init(id: "app:check-plugin-updates", label: checkPluginUpdatesLabel, context: String(localized: "Tools & Extensions"), keywords: ["plugin", "plugins", "updates", "check", "manual"], target: .root("row:check-plugin-updates")),
@@ -245,7 +245,7 @@ nonisolated enum SettingsSearch {
         ("phone-calls", String(localized: "Phone Calls (Beta)"), ["phone", "calls", "samplehost", "samplehst", "api key", "calling", "dial", "caller id",
                                                "voicemail", "voice calls", "voice connection", "call control", "call history", "record calls"]),
         ("sessions", sessionsPageTitle, ["sessions", "archive", "chats", "project folder", "chat folder", "retention"]),
-        ("capabilities", String(localized: "Tools & Extensions"), ["capabilities", "能力", "abilities", "what bots can do"]),   // [cap-pages]
+        ("capabilities", String(localized: "Tools & Extensions"), ["capabilities", "能力", "abilities", "what bots can do", "工具与扩展"]),   // [cap-pages]
         ("composio", "Composio", ["connect apps", "api key", "gmail", "slack", "apps"]),   // [composio-row]
         ("help", String(localized: "Help Center"), ["help", "support", "faq", "troubleshooting", "帮助", "帮助中心", "常见问题", "故障", "排查", "连接失败"]),
         ("feedback", String(localized: "Feedback"), ["feedback", "contact support", "bug report", "客服", "反馈", "意见反馈", "建议", "报告问题"]),

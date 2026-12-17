@@ -221,9 +221,9 @@ final class ProvidersModel {
         guard !can.isEmpty else {
             Haptics.play(.warning)
             let alert = UIAlertController(title: String(localized: "Can’t Remove These"),
-                                          message: String(localized: "Hermes sets them up itself on \(HostWord.localizedPhrase), so there is nothing here to remove. Turn them off to keep them out of your model menus."),
+                                          message: String(localized: "Hermes sets them up itself on \(HostWord.localizedPhrase), so there is nothing here to remove. You can hide them from your model menus."),
                                           preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: String(localized: "Turn Off"), style: .default) { [weak self] _ in
+            alert.addAction(UIAlertAction(title: ProviderVisibilityCopy.hideFull, style: .default) { [weak self] _ in
                 self?.setOff(true, picked.map(\.id))
                 done()
             })
@@ -449,15 +449,18 @@ struct ModelProviderSections: View {
                     }
                     .accessibilityIdentifier("models.add.\(choice.id)")
                 }
-                ModelSettingsRow(title: String(localized: "All Providers"), symbol: "square.grid.2x2") {
+                ModelSettingsRow(title: String(localized: "settings.add-provider.all-row", defaultValue: "All"), symbol: "square.grid.2x2") {
                     ProviderAdd.openChooser(model: model, router: router)
                 }
+                .accessibilityLabel(String(localized: "All Providers"))
                 .accessibilityIdentifier("models.all-providers")
-                ModelSettingsRow(title: String(localized: "Custom Provider"), symbol: "server.rack",
+                ModelSettingsRow(title: String(localized: "settings.add-provider.custom-row", defaultValue: "Custom"), symbol: "server.rack",
                                  detail: String(localized: "Use an OpenAI-compatible address")) {
                     ProviderAdd.open(.custom(CustomProviderDraft()), title: String(localized: "Custom Provider"),
                                      env: model.env, custom: model.custom, router: router)
                 }
+                .accessibilityLabel(String(localized: "Custom Provider"))
+                .accessibilityHint(String(localized: "Use an OpenAI-compatible address"))
                 .accessibilityIdentifier("models.custom-provider")
             } header: { ModelDirectoryHeader(title: String(localized: "Add Provider")) }
         }
@@ -683,10 +686,11 @@ struct ProvidersPageView: View {
 
     private func footer(_ rows: [ManagedProvider]) -> String {
         if selecting {
-            return String(localized: "Turn Off keeps a provider’s key on \(HostWord.localizedPhrase) and takes it out of every model menu. Remove takes its key off \(HostWord.localizedPhrase).")
+            return String(localized: "Hiding only affects model menus and keeps the provider’s key on \(HostWord.localizedPhrase). Removing can clear keys, sign out accounts or delete custom providers.")
         }
-        let count = ProviderList.onOffLine(rows, prefs: model.prefs).map { "\($0). " } ?? ""
-        return String(localized: "\(count)A provider switched off leaves every model menu; its key stays on \(HostWord.localizedPhrase).")
+        let summary = String(localized: "Hidden providers stay out of model menus. Their keys stay on \(HostWord.localizedPhrase).")
+        guard let count = ProviderList.onOffLine(rows, prefs: model.prefs) else { return summary }
+        return [count, summary].joined(separator: "\n")
     }
 
     // MARK: [provider-off] Select
@@ -792,9 +796,9 @@ private struct ProviderListRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            // "Anthropic, Built into Hermes · Key saved, 4 models shown"; "…, Off" for one turned off.
+            // Include the visibility scope in the spoken state, not just “Hidden”.
             .accessibilityLabel([name, row.sourceLine, row.endpoint?.isCurrent == true ? String(localized: "Default") : nil,
-                                 removing ? String(localized: "Removing…") : line.off ? String(localized: "Off") : ProviderList.shownLine(row, catalog: catalog, prefs: prefs)]
+                                 removing ? String(localized: "Removing…") : line.off ? String(localized: "settings.provider.hidden-state", defaultValue: "Hidden from model menus") : ProviderList.shownLine(row, catalog: catalog, prefs: prefs)]
                 .compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(picked == true ? [.isButton, .isSelected] : .isButton)
             .accessibilityIdentifier("provider.\(row.id)")
@@ -815,8 +819,11 @@ private struct ProviderListRow: View {
         // A mouse has no swipe: the same on a right-click (and a touch and hold).
         .contextMenu {
             if !readOnly, picked == nil {
-                Button(line.off ? "Turn On" : "Turn Off", systemImage: line.off ? "eye" : "eye.slash") { setOn(line.off) }
-                    .accessibilityIdentifier("provider.menu-onoff")
+                Button { setOn(line.off) } label: {
+                    Label(line.off ? ProviderVisibilityCopy.show : ProviderVisibilityCopy.hide, systemImage: line.off ? "eye" : "eye.slash")
+                }
+                .accessibilityLabel(line.off ? ProviderVisibilityCopy.showFull : ProviderVisibilityCopy.hideFull)
+                .accessibilityIdentifier("provider.menu-onoff")
                 Button("Rename…", systemImage: "pencil") { rename() }
                     .accessibilityIdentifier("provider.menu-rename")
                 Button("Select", systemImage: "checkmark.circle") { select() }
@@ -831,8 +838,15 @@ private struct ProviderListRow: View {
     private var removeIcon: String { row.removal == .signOut ? "rectangle.portrait.and.arrow.right" : "trash" }
 }
 
-/// [provider-off] Select's bar at the foot of the Providers list: how many are picked, Select All, and what to do with
-/// them. Turn Off leads (it is the one that can't break anything); Remove asks first.
+/// Visibility controls affect model menus only, never the provider’s credentials.
+private enum ProviderVisibilityCopy {
+    static var show: String { String(localized: "settings.provider.show", defaultValue: "Show") }
+    static var hide: String { String(localized: "settings.provider.hide", defaultValue: "Hide") }
+    static var showFull: String { String(localized: "Show in model menus") }
+    static var hideFull: String { String(localized: "Hide from model menus") }
+}
+
+/// Hide leads with the reversible operation. Remove stays a separate confirmed action.
 private struct ProviderSelectBar: View {
     enum Action { case off, on, remove }
 
@@ -862,11 +876,13 @@ private struct ProviderSelectBar: View {
                 .accessibilityIdentifier("providers.select-all")
             }
             HStack(spacing: dp(8)) {
-                Button { act(.off) } label: { label(String(localized: "Turn Off")) }
+                Button { act(.off) } label: { label(ProviderVisibilityCopy.hide) }
+                    .accessibilityLabel(ProviderVisibilityCopy.hideFull)
                     .inkBotProminentButtonStyle()
                     .disabled(!anyOn || busy)
                     .accessibilityIdentifier("providers.select-off")
-                Button { act(.on) } label: { label(String(localized: "Turn On")) }
+                Button { act(.on) } label: { label(ProviderVisibilityCopy.show) }
+                    .accessibilityLabel(ProviderVisibilityCopy.showFull)
                     .inkBotBorderedButtonStyle(prominent: false)
                     .disabled(!anyOff || busy)
                     .accessibilityIdentifier("providers.select-on")

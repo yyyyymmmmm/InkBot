@@ -62,7 +62,7 @@ struct AddProviderChooser: View {
                         }
                         .accessibilityIdentifier("add-provider.sign-in.\(account.id)")
                     }
-                } header: { ModelDirectoryHeader(title: String(localized: "Accounts")) }
+                } header: { ModelDirectoryHeader(title: String(localized: "settings.add-provider.sign-in-group", defaultValue: "Account Sign-In")) }
             }
             if !local.isEmpty {
                 Section {

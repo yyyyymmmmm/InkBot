@@ -1388,7 +1388,7 @@ struct SubagentsView: View {
         if DeviceWord.isMac {
             MacFormRow(label: String(localized: "Default Route"), help: String(localized: "Used when a subagent task doesn’t pick a route.")) {
                 MacPopUp(label: String(localized: "Default Route"), selection: selection, options: choices) { value in
-                    value.isEmpty ? String(localized: "Main Model (None)") : value
+                    value.isEmpty ? String(localized: "Use Main Model") : value
                 }
                 .disabled(routing.readOnly)
             }
@@ -1396,7 +1396,7 @@ struct SubagentsView: View {
         } else {
             Picker("Default Route", selection: selection) {
                 ForEach(choices, id: \.self) { value in
-                    Text(value.isEmpty ? String(localized: "Main Model (None)") : value).tag(value)
+                    Text(value.isEmpty ? String(localized: "Use Main Model") : value).tag(value)
                 }
             }
             .disabled(routing.readOnly)
@@ -1604,7 +1604,7 @@ struct SubagentsView: View {
         if DeviceWord.isMac {
             MacFormRow(label: String(localized: "Default Profile"), help: String(localized: "Used when a subagent task doesn’t pick a profile.")) {
                 MacPopUp(label: String(localized: "Default Profile"), selection: selection, options: choices) { value in
-                    value.isEmpty ? String(localized: "Main Model (None)") : value
+                    value.isEmpty ? String(localized: "Use Main Model") : value
                 }
                 .disabled(routing.readOnly)
             }
@@ -1612,7 +1612,7 @@ struct SubagentsView: View {
         } else {
             Picker("Default Profile", selection: selection) {
                 ForEach(choices, id: \.self) { value in
-                    Text(value.isEmpty ? String(localized: "Main Model (None)") : value).tag(value)
+                    Text(value.isEmpty ? String(localized: "Use Main Model") : value).tag(value)
                 }
             }
             .disabled(routing.readOnly)

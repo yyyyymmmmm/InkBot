@@ -201,16 +201,16 @@ nonisolated enum ProviderList {
     static func rowLine(_ provider: ManagedProvider, catalog: [ModelProviderOption], prefs: ProviderPrefs)
         -> (count: String, source: String, off: Bool, none: Bool) {
         let source = provider.endpoint?.isCurrent == true ? String(localized: "\(provider.sourceLine) · Default") : provider.sourceLine
-        if prefs.isOff(provider.id) { return (String(localized: "Off"), source, true, false) }
+        if prefs.isOff(provider.id) { return (String(localized: "settings.provider.hidden-short-state", defaultValue: "Hidden"), source, true, false) }
         let edge = shownEdge(provider, catalog: catalog, prefs: prefs)
         return (edge.text, source, false, edge.none)
     }
 
-    /// [provider-off] Under the list: "6 on · 14 off", or nothing to say while none is off.
+    /// Visibility counts below the list, omitted when nothing is hidden.
     static func onOffLine(_ providers: [ManagedProvider], prefs: ProviderPrefs) -> String? {
         let off = providers.filter { prefs.isOff($0.id) }.count
         guard off > 0 else { return nil }
-        return String(localized: "\(providers.count - off) on · \(off) off")
+        return String(localized: "\(providers.count - off) shown · \(off) hidden")
     }
 
     /// [provider-off] What a pick of several can do: which can be removed here (and how), which only turned off.

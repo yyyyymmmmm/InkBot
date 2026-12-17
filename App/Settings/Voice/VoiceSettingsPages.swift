@@ -245,7 +245,7 @@ struct VoiceConversationPage: View {
             } }
             LiveVoiceSection(engine: shownEngine, router: router)   // [voice picker]
             Section {
-                ValueRow(title: String(localized: "How Voice Works"), value: nil) {
+                ValueRow(title: String(localized: "settings.voice.how-works", defaultValue: "How Voice Works"), value: nil) {
                     guard let presenter = router.presenter else { return }
                     TalkIntroSheet.present(.info, name: String(localized: "your bot"), from: presenter)
                 }

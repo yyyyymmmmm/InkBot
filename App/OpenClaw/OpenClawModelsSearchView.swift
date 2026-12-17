@@ -1568,13 +1568,14 @@ private struct OpenClawModelsAccess: View {
                             Button {
                                 model.showingAddProvider = true
                             } label: {
-                                OCRow(String(localized: "All Providers"), chevron: true, leading: {
+                                OCRow(String(localized: "settings.add-provider.all-row", defaultValue: "All"), chevron: true, leading: {
                                     OCRowIcon(systemName: "square.grid.2x2").frame(width: dp(28))
                                 })
                                 .frame(minHeight: dp(DeviceWord.isMac ? 36 : 56))
                                 .contentShape(Rectangle())
                             }
                             .ocPress()
+                            .accessibilityLabel(String(localized: "All Providers"))
                             .accessibilityIdentifier("openclaw.models.connect")
                         }
                     }

@@ -1788,7 +1788,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "其他反馈"
+            "value": "其他"
           }
         }
       }
@@ -1798,7 +1798,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "反馈类型"
+            "value": "类型"
           }
         }
       }
@@ -1918,7 +1918,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "预览日志附件"
+            "value": "预览日志"
           }
         }
       }
@@ -1948,7 +1948,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交反馈"
+            "value": "提交"
           }
         }
       }
@@ -1968,7 +1968,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通过邮件发送"
+            "value": "邮件发送"
           }
         }
       }
@@ -1998,7 +1998,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最近提交记录"
+            "value": "提交记录"
           }
         }
       }
@@ -7638,7 +7638,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "官方网站"
+            "value": "官网"
           }
         }
       }
@@ -7789,6 +7789,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "当前智能体"
+          }
+        }
+      }
+    },
+    "settings.add-provider.all-row": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部"
+          }
+        }
+      }
+    },
+    "settings.add-provider.custom-row": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义"
+          }
+        }
+      }
+    },
+    "settings.add-provider.sign-in-group": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户登录"
           }
         }
       }
@@ -8258,7 +8288,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "启动时恢复上次聊天"
+            "value": "恢复上次聊天"
           }
         }
       }
@@ -9718,7 +9748,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "偏好设置"
+            "value": "偏好"
           }
         }
       }
@@ -9768,7 +9798,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "工具与扩展"
+            "value": "工具扩展"
           }
         }
       }
@@ -25805,7 +25835,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自动归档长期闲置的聊天"
+            "value": "自动归档闲置聊天"
           }
         }
       }
@@ -28681,7 +28711,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在你的网络上"
+            "value": "本地服务"
           }
         }
       }
@@ -28851,7 +28881,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回复后的工具调用"
+            "value": "回复后显示"
           }
         }
       }
@@ -28981,7 +29011,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "工具调用样式"
+            "value": "显示样式"
           }
         }
       }
@@ -54466,6 +54496,106 @@
         }
       }
     },
+    "settings.provider.hidden-state": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已从模型菜单隐藏"
+          }
+        }
+      }
+    },
+    "settings.provider.hidden-short-state": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已隐藏"
+          }
+        }
+      }
+    },
+    "settings.provider.show": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示"
+          }
+        }
+      }
+    },
+    "settings.provider.hide": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏"
+          }
+        }
+      }
+    },
+    "Show in model menus": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在模型菜单中显示"
+          }
+        }
+      }
+    },
+    "Hide from model menus": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从模型菜单中隐藏"
+          }
+        }
+      }
+    },
+    "%lld shown · %lld hidden": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个显示 · %lld 个隐藏"
+          }
+        }
+      }
+    },
+    "Hiding only affects model menus and keeps the provider’s key on %@. Removing can clear keys, sign out accounts or delete custom providers.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏只影响模型菜单，密钥仍保存在 %@ 上。移除可能清除密钥、退出账户或删除自定义服务商。"
+          }
+        }
+      }
+    },
+    "Hidden providers stay out of model menus. Their keys stay on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏的服务商不会出现在模型菜单中，密钥仍保存在 %@ 上。"
+          }
+        }
+      }
+    },
+    "Hermes sets them up itself on %@, so there is nothing here to remove. You can hide them from your model menus.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些服务商由 Hermes 在 %@ 上自行配置，不能在这里移除。可以从模型菜单中隐藏。"
+          }
+        }
+      }
+    },
     "Turn Off keeps a provider’s key on %@ and takes it out of every model menu. Remove takes its key off %@.": {
       "localizations": {
         "zh-Hans": {
@@ -54647,7 +54777,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "账户额度用完时"
+            "value": "切换策略"
           }
         }
       }
@@ -115296,6 +115426,36 @@
         }
       }
     },
+    "profiles.search-agents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索智能体"
+          }
+        }
+      }
+    },
+    "profiles.loading-agent-settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载配置…"
+          }
+        }
+      }
+    },
+    "profiles.agent-settings-error": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载智能体配置"
+          }
+        }
+      }
+    },
     "Search Profiles": {
       "localizations": {
         "zh-Hans": {
@@ -131267,7 +131427,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "均匀轮换"
+            "value": "依次轮换"
           }
         }
       }
@@ -133388,7 +133548,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最少使用的优先"
+            "value": "请求少的优先"
           }
         }
       }
@@ -136173,7 +136333,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用一个，直到它用完"
+            "value": "用尽再切换"
           }
         }
       }
@@ -154507,7 +154667,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "外观模式"
+            "value": "明暗模式"
           }
         }
       }

@@ -14,7 +14,7 @@ extension MorePages {
             model.host = page
             let search = UISearchController(searchResultsController: nil)
             search.obscuresBackgroundDuringPresentation = false
-            search.searchBar.placeholder = String(localized: "Search Profiles")
+            search.searchBar.placeholder = String(localized: "profiles.search-agents", defaultValue: "Search Profiles")
             search.searchBar.autocapitalizationType = .none
             search.searchBar.autocorrectionType = .no
             let capsule = PageBarCapsule(host: page, configuration: .init(page: "profiles", search: search))
@@ -56,9 +56,9 @@ struct ProfilesListView: View {
     var body: some View {
         switch model.phase {
         case .loading:
-            MoreSkeleton(tile: true, label: String(localized: "Loading profiles…")) { model.load() }
+            MoreSkeleton(tile: true, label: String(localized: "profiles.loading-agent-settings", defaultValue: "Loading profiles…")) { model.load() }
         case .failed(let reason):
-            MoreErrorState(title: String(localized: "Couldn’t Load Profiles"), reason: reason, page: String(localized: "Bot Profiles")) { model.load() }
+            MoreErrorState(title: String(localized: "profiles.agent-settings-error", defaultValue: "Couldn’t Load Profiles"), reason: reason, page: String(localized: "Bot Profiles")) { model.load() }
         case .loaded:
             list
         }
