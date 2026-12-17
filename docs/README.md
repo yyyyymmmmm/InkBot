@@ -17,7 +17,7 @@
 | 领域 | 文档 |
 | --- | --- |
 | 工程与平台 | [开发与验收](../InkBot-开发与验收.md) · [架构](ARCHITECTURE.md) · [Mac](mac.md) · [Windows](../windows/README.md) |
-| 交互与视觉 | [视觉设计规范](InkBot-视觉设计规范.md) · [浏览器工作区](browser-workspace.md) · [浏览器选择](browser-choice-decision.md) |
+| 交互与视觉 | [视觉设计规范](InkBot-视觉设计规范.md) · [浏览器工作区](browser-workspace.md) · [浏览器选择](browser-choice-decision.md) · [iPhone 资料库页头](design/iphone-library-header.md) · [任务页背景](design/iphone-task-page-background.md) · [未读提醒](design/iphone-unread-indicators.md) |
 | 执行与权限 | [设备访问](device-access.md) · [目标](goals.md) · [电话](phone-calls.md) · [授权上下文](authority-compression.md) |
 | 维护与审核 | [上游兼容](hermes-upstream-parity.md) · [网关接口层](gateway-api.md) · [贡献指南](../CONTRIBUTING.md) · [安全反馈](../SECURITY.md) · [发布流程](releasing.md) |
 | 历史与来源 | [历史规格索引](spec/README.md) · [图形与许可](third-party/README.md) |
