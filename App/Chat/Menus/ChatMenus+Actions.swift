@@ -380,8 +380,9 @@ extension ChatMenus {
         let markdown = Self.copyText(message)
         let rows = MessageMenuModel.replyMore(running: session.isRunning, offline: offline, canBranch: allowsMessageBranch)
         return UIMenu(children: rows.map { row in
-            let action = UIAction(title: row.title, subtitle: row.subtitle, image: UIImage(systemName: row.symbol),
-                                  attributes: row.disabled ? .disabled : []) { [weak self, weak source] _ in
+            let shortBranch = usesIPhoneChatMenuCopy && row.id == .branch
+            let action = UIAction(title: shortBranch ? IPhoneChatMenuCopy.branch : row.title, subtitle: row.subtitle,
+                                  image: UIImage(systemName: row.symbol), attributes: row.disabled ? .disabled : []) { [weak self, weak source] _ in
                 guard let self else { return }
                 switch row.id {
                 case .share: self.shareMessage(markdown, from: source)
@@ -391,6 +392,7 @@ extension ChatMenus {
                 }
             }
             action.accessibilityIdentifier = "reply-more.\(row.id == .selectText ? "select" : row.id.rawValue)"
+            if shortBranch { action.accessibilityLabel = row.title }
             return action
         })
     }

@@ -1,6 +1,14 @@
 import UIKit
 import SwiftUI
 
+/// Short visible labels only when the iPhone menu already identifies the action's subject.
+enum IPhoneChatMenuCopy {
+    static var newChat: String { String(localized: "inkbot.iphone.chat.new", defaultValue: "New Chat") }
+    static var call: String { String(localized: "inkbot.iphone.chat.call", defaultValue: "Call") }
+    static var branch: String { String(localized: "inkbot.iphone.chat.branch", defaultValue: "Branch in New Chat") }
+    static var delete: String { String(localized: "inkbot.iphone.chat.delete", defaultValue: "Delete Chat") }
+}
+
 /// The chat screen's menus (spec 1x): the ⋯ menu (Share and Info tiles, Model ▸, Rename…, fixed slots for later
 /// streams), the Model switcher's alerts and notices, the Models and Commands sheets, the slash dispatcher's hooks, and
 /// the message hold menus. Installed by the app model on each chat screen (`install(on:account:info:)`).
@@ -12,6 +20,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
     }
 
     private(set) weak var screen: ChatViewController?
+    var usesIPhoneChatMenuCopy: Bool { screen?.traitCollection.userInterfaceIdiom == .phone }
     let session: any ChatSessionModel
     var live: LiveChatSession? { session as? LiveChatSession }
     /// For logs: the same scope `ChatViewController` tags itself with.
@@ -203,11 +212,11 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         }
         if let newChat = newChatRow() { out.append(newChat) }
         if let screen, screen.traitCollection.userInterfaceIdiom == .phone, screen.voice.talk.allowsTalk {
-            let call = UIAction(title: String(localized: "Talk with \(screen.voice.talk.name)"),
-                                image: UIImage(systemName: "phone")) { [weak screen] _ in
+            let call = UIAction(title: IPhoneChatMenuCopy.call, image: UIImage(systemName: "phone")) { [weak screen] _ in
                 screen?.voice.talk.openCall()
             }
             call.accessibilityIdentifier = "chat.voiceCall"
+            call.accessibilityLabel = String(localized: "Talk with \(screen.voice.talk.name)")
             out.append(call)
         }
         out += openClawRows()
@@ -300,11 +309,14 @@ final class ChatMenus: NSObject, ModelSwitchUI {
     /// Reuses /new's navigation and focus path; opening a menu never creates a session.
     private func newChatRow() -> UIAction? {
         guard !isTaskChat, !(session is ChatRoomSurface), let enabled = host?.newChatEnabled(for: session) else { return nil }
-        let row = UIAction(title: String(localized: "New Chat"), image: UIImage(systemName: "square.and.pencil"),
+        let fullTitle = String(localized: "New Chat")
+        let row = UIAction(title: usesIPhoneChatMenuCopy ? IPhoneChatMenuCopy.newChat : fullTitle,
+                           image: UIImage(systemName: "square.and.pencil"),
                            attributes: enabled ? [] : .disabled) { [weak self] _ in
             self?.startNewChat()
         }
         row.accessibilityIdentifier = "chat.more.newChat"
+        if usesIPhoneChatMenuCopy { row.accessibilityLabel = fullTitle }
         return row
     }
 
@@ -327,12 +339,22 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         if row.destructive { attributes.insert(.destructive) }
         // [Mac AAA 2026-11-16] A Mac menu row that asks for more before it acts ends in "…", as Share… does: Find opens
         // the find bar for the words to look for.
-        let title = DeviceWord.isMac && row.id == .find && !row.title.hasSuffix("…") ? row.title + "…" : row.title
+        let compactTitle: String? = if usesIPhoneChatMenuCopy {
+            switch row.id {
+            case .branch: IPhoneChatMenuCopy.branch
+            case .delete: IPhoneChatMenuCopy.delete
+            default: nil
+            }
+        } else {
+            nil
+        }
+        let title = compactTitle ?? (DeviceWord.isMac && row.id == .find && !row.title.hasSuffix("…") ? row.title + "…" : row.title)
         let action = UIAction(title: row.id == .info && !DeviceWord.isMac ? String(localized: "Chat Info") : title, subtitle: row.subtitle, image: UIImage(systemName: row.symbol), attributes: attributes) { [weak self] _ in
             if row.id == .delete { Haptics.play(.warning) } else { Haptics.play(.selection) }
             self?.perform(row.id)
         }
         action.accessibilityIdentifier = "chat.more.\(row.id.rawValue)"
+        if compactTitle != nil { action.accessibilityLabel = row.title }
         return action
     }
 
@@ -1325,12 +1347,20 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             if row.destructive { attributes.insert(.destructive) }
             // [talk] "Stop Reading" is wider than a tile: it breaks at its space, where the system would hyphenate it
             // ("Stop Read-ing").
-            let title = tile && row.id == .readAloud && row.title.count > 10 ? row.title.replacingOccurrences(of: " ", with: "\n") : row.title
+            let shortBranch = usesIPhoneChatMenuCopy && row.id == .branch
+            let title = if shortBranch {
+                IPhoneChatMenuCopy.branch
+            } else if tile && row.id == .readAloud && row.title.count > 10 {
+                row.title.replacingOccurrences(of: " ", with: "\n")
+            } else {
+                row.title
+            }
             let action = UIAction(title: title, subtitle: row.subtitle, image: UIImage(systemName: row.symbol), attributes: attributes) {
                 [weak self, weak source] _ in
                 self?.performMessage(row.id, messageId: messageId, markdown: markdown, source: source)
             }
             action.accessibilityIdentifier = "message.\(row.id == .selectText ? "select" : row.id.rawValue)"
+            if shortBranch { action.accessibilityLabel = row.title }
             return action
         }
         // A partial answer has no stable target for actions that write, read aloud or share.

@@ -34,6 +34,10 @@ class IPhoneScopedMenuCopyTests(unittest.TestCase):
             "tasks.create-copy": "创建副本",
             "library.add-to-draft": "加入会话草稿",
             "library.open-source-chat": "打开来源会话",
+            "chat.new": "新建",
+            "chat.call": "通话",
+            "chat.branch": "创建分支",
+            "chat.delete": "删除",
         }
         for key, title in expected.items():
             with self.subTest(key=key):
@@ -48,6 +52,10 @@ class IPhoneScopedMenuCopyTests(unittest.TestCase):
             "Background Runs": "后台运行",
             "Manage Agents": "管理智能体",
             "New": "新",
+            "New Chat": "新建聊天",
+            "Talk with %@": "与 %@ 通话",
+            "Branch in New Chat": "在新聊天中创建分支",
+            "Delete Chat": "删除聊天",
         }
         for key, title in original.items():
             with self.subTest(key=key):
@@ -65,6 +73,29 @@ class IPhoneScopedMenuCopyTests(unittest.TestCase):
         self.assertIn(".outside, checked: state.showOutsideChats", body)
         self.assertIn(".runs, checked: state.showBackgroundRuns", body)
         self.assertIn("self?.pickArchivedSide(!archived)", body)
+
+    def test_chat_menu_preserves_call_and_delete_context(self):
+        path = "App/Chat/Menus/ChatMenus.swift"
+        call = text(path, "private func compactElements(", "private func openClawRows(")
+        menu = text(path, "func menuAction(", "func perform(")
+        self.assertIn("IPhoneChatMenuCopy.call", call)
+        self.assertIn("screen?.voice.talk.openCall()", call)
+        self.assertIn('call.accessibilityLabel = String(localized: "Talk with ', call)
+        self.assertIn("if usesIPhoneChatMenuCopy", menu)
+        self.assertIn("case .delete: IPhoneChatMenuCopy.delete", menu)
+        self.assertIn("attributes.insert(.destructive)", menu)
+        self.assertIn("self?.perform(row.id)", menu)
+
+    def test_message_and_session_long_press_keep_different_branch_targets(self):
+        message = text("App/Chat/Menus/ChatMenus.swift", "func messageMenu(", "private func reactMenu(")
+        reply = text("App/Chat/Menus/ChatMenus+Actions.swift", "func replyMoreMenu(", "private func confirmRewind(")
+        session = text("App/Sessions/SessionsOrganizer.swift", "func menuNodes(", "func uiMenu(")
+        self.assertIn("usesIPhoneChatMenuCopy && row.id == .branch", message)
+        self.assertIn("self?.performMessage(row.id, messageId: messageId", message)
+        self.assertIn("self.branch(fromMessage: messageId)", reply)
+        self.assertIn("UIDevice.current.userInterfaceIdiom == .phone && row != nil", session)
+        self.assertIn("self?.branch(session)", session)
+        self.assertIn("destructive: true) { [weak self] in self?.deleteChat(session)", session)
 
     def test_library_source_title_does_not_leak_to_generic_artifacts(self):
         body = text("App/Pages/Artifacts/ArtifactsViewController.swift", "private var librarySourceChatTitle:", "private func fileDetails(")

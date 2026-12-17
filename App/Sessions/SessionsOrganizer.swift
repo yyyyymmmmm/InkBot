@@ -89,6 +89,14 @@ extension AppModel: SessionsServices {}
     /// `row`: the list item the menu was opened on (a chat's second row in its project has an id of its own), so Move
     /// Up / Move Down act in the group that row is in; nil is the chat's own row.
     func menuNodes(for session: SessionSummary, row: String? = nil) -> [BotMenuNode] {
+        let shortRowLabels = UIDevice.current.userInterfaceIdiom == .phone && row != nil
+        func deleteNode() -> BotMenuNode {
+            let fullTitle = String(localized: "Delete Chat")
+            var node = BotMenuNode.action(shortRowLabels ? IPhoneChatMenuCopy.delete : fullTitle, "trash",
+                                          destructive: true) { [weak self] in self?.deleteChat(session) }
+            if shortRowLabels { node.hint = fullTitle }
+            return node
+        }
         if isOpenClaw {
             if session.isMainChat {
                 let tiles: [BotMenuNode] = [
@@ -168,7 +176,7 @@ extension AppModel: SessionsServices {}
                 },
             ]
             let delete: [BotMenuNode] = [
-                .action(String(localized: "Delete Chat"), "trash", destructive: true) { [weak self] in self?.deleteChat(session) },
+                deleteNode(),
             ]
             return [
                 BotMenuNode(title: "", kind: .tiles(tiles)),
@@ -200,9 +208,13 @@ extension AppModel: SessionsServices {}
             .action(String(localized: "Copy Chat ID"), "doc.on.doc") { [weak self] in self?.copyID(session) },
         ]
         let shortcut = BotChatsUnder.shortcutNode(session, services: services)
+        let branchTitle = String(localized: "Branch in New Chat")
+        var branchNode = BotMenuNode.action(shortRowLabels ? IPhoneChatMenuCopy.branch : branchTitle,
+                                           "arrow.triangle.branch") { [weak self] in self?.branch(session) }
+        if shortRowLabels { branchNode.hint = branchTitle }
         let main: [BotMenuNode] = [shortcut].compactMap { $0 } + [
             .action(String(localized: "Rename…"), "pencil") { [weak self] in self?.rename(session) },
-            .action(String(localized: "Branch in New Chat"), "arrow.triangle.branch") { [weak self] in self?.branch(session) },
+            branchNode,
             FavoritesPinAction.sessionNode(session, from: presenter),
         ] + [newChatNode(for: session)].compactMap { $0 } + [
             BotMenuNode(title: String(localized: "Move to Project"), image: "folder", kind: .submenu(moveNodes(for: session))),
@@ -223,7 +235,7 @@ extension AppModel: SessionsServices {}
         // [safer-deletes] Delete Chat alone at the end, as the Bots, Jobs and Kanban menus keep Delete (owner 2026-11-03:
         // "destructive actions sit next to everyday ones").
         let delete: [BotMenuNode] = [
-            .action(String(localized: "Delete Chat"), "trash", destructive: true) { [weak self] in self?.deleteChat(session) },
+            deleteNode(),
         ]
         return [
             BotMenuNode(title: "", kind: .tiles(tiles)),

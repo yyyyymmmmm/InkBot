@@ -2931,9 +2931,14 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                     }
                     var actions = [open]
                     if self?.services is BotChatStarting, !scoped.bot.hidden {
-                        actions.append(UIAction(title: String(localized: "New Chat"), image: UIImage(systemName: "square.and.pencil")) { [weak self] _ in
+                        let fullTitle = String(localized: "New Chat")
+                        let phone = self?.traitCollection.userInterfaceIdiom == .phone
+                        let newChat = UIAction(title: phone ? IPhoneChatMenuCopy.newChat : fullTitle,
+                                               image: UIImage(systemName: "square.and.pencil")) { [weak self] _ in
                             self?.openShortcut(scoped.bot, account: scoped.accountId, history: false)
-                        })
+                        }
+                        if phone { newChat.accessibilityLabel = fullTitle }
+                        actions.append(newChat)
                     }
                     if self?.canOpenChats == true, !scoped.bot.hidden {
                         actions.append(UIAction(title: String(localized: "View Chats"), image: UIImage(systemName: "bubble.left.and.bubble.right")) { [weak self] _ in

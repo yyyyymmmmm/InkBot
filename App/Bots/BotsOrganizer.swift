@@ -90,9 +90,18 @@ import UIKit
 
     func menuNodes(for bot: Bot) -> [BotMenuNode] {
         guard let host, let editing else { return [] }
+        let phone = host.traitCollection.userInterfaceIdiom == .phone
+        func newChatNode() -> BotMenuNode? {
+            guard var node = BotMenuHooks.item(.newChat, bot, host) else { return nil }
+            if phone {
+                node.hint = node.title
+                node.title = IPhoneChatMenuCopy.newChat
+            }
+            return node
+        }
         if isOpenClaw {
             var info: [BotMenuNode] = [.action(String(localized: "Bot Info"), "info.circle") { [weak self] in self?.openInfo(bot) }]
-            if let item = BotMenuHooks.item(.newChat, bot, host) { info.append(item) }
+            if let item = newChatNode() { info.append(item) }
             if !bot.hidden, BotsViewController.sessionsListed {
                 var view = BotMenuNode.action(String(localized: "View Sessions"), "bubble.left.and.bubble.right") { [weak self] in self?.host?.openAllChats(of: bot.id) }
                 view.identifier = "bot-menu.view-sessions"
@@ -117,7 +126,13 @@ import UIKit
             return groups
         }
         var tiles: [BotMenuNode] = []
-        if let talk = BotMenuHooks.item(.talk, bot, host) { tiles.append(talk) }
+        if var talk = BotMenuHooks.item(.talk, bot, host) {
+            if phone {
+                talk.title = IPhoneChatMenuCopy.call
+                talk.hint = String(localized: "Talk with \(bot.name)")
+            }
+            tiles.append(talk)
+        }
         if let memo = BotMenuHooks.item(.memo, bot, host) { tiles.append(memo) }
         // A hidden bot's pin would show nowhere (hidden bots are never tiles): it offers Show in Bots, not Pin.
         if !bot.hidden || bot.pinned {
@@ -125,7 +140,7 @@ import UIKit
         }
 
         var info: [BotMenuNode] = []
-        if let item = BotMenuHooks.item(.newChat, bot, host) { info.append(item) }
+        if let item = newChatNode() { info.append(item) }
         if !bot.hidden, host.canOpenChats {
             let account = services.account?.id
             let label = host.usesChatDrawer ? String(localized: "View Chats") : String(localized: "View Sessions")
