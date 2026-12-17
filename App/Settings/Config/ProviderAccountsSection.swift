@@ -156,11 +156,6 @@ struct ProviderAccountsSection: View {
                     }
                 }
             }
-        } footer: {
-            InkBotSectionFooter {
-                Text(CredentialPoolSupport.sectionFooter(providerName: providerTitle, count: views.count, hostPhrase: HostWord.localizedPhrase))
-                    .accessibilityIdentifier("provider-accounts.footer")
-            }
         }
         .task {
             await router.gatewaySettings?.configStore?.load()
@@ -485,10 +480,6 @@ struct ProviderPoolStrategyPicker: View {
                         .accessibilityAddTraits(option == selected ? .isSelected : [])
                         .accessibilityIdentifier("provider-strategy.\(option.rawValue)")
                     }
-                } footer: {
-                    InkBotSectionFooter {
-                        Text("Hermes uses this rule whenever \(providerName) has two or more accounts. Saved on \(HostWord.localizedPhrase).")
-                    }
                 }
             }.inkBotMacSettingsRowInsets()
         }
@@ -625,10 +616,6 @@ private struct AddProviderAccountView: View {
                 .accessibilityIdentifier("add-account.label")
         } header: {
             InkBotSectionLabel { Text("Account Name") }
-        } footer: {
-            InkBotSectionFooter {
-                Text(CredentialPoolSupport.oauthSignInDetail(for: providerId))
-            }
         }
 
         Section {
@@ -691,10 +678,6 @@ private struct AddProviderAccountView: View {
                 .accessibilityIdentifier("add-account.api-key")
         } header: {
             InkBotSectionLabel { Text("\(providerName) API Key") }
-        } footer: {
-            InkBotSectionFooter {
-                Text("Saved directly in \(providerName)’s rotation on \(HostWord.localizedPhrase), never stored in InkBot.")
-            }
         }
 
         Section {

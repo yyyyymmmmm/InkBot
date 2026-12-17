@@ -177,7 +177,7 @@ struct ConfigSectionView: View {
             if let tasks = TasksSwitchRow() {
                 Section {
                     tasks.revealed(revealed)
-                } header: { InkBotSectionLabel { Text("Tasks") } } footer: { InkBotSectionFooter { Text(TasksSwitchRow.footer) } }
+                } header: { InkBotSectionLabel { Text("Tasks") } }
             }
         }
     }
@@ -205,12 +205,6 @@ struct ConfigSectionView: View {
                         if page.key == MacAttachmentLimitRow.page { MacAttachmentLimitRow() }
                     } header: { InkBotSectionLabel {
                         Text(page.title).accessibilityIdentifier("config-page.\(page.key)")
-                    } } footer: { InkBotSectionFooter {
-                        if page.id == pages.last?.id {
-                            Text(Self.footer(section.id, defaultBot: router.services.bots.first { $0.id == "default" }?.name,
-                                             otherBots: ((router.services as? SettingsServices)?.rosterCount ?? 0) > 1))
-                                .accessibilityIdentifier("config-section.\(section.id).footer")
-                        }
                     } }
                 }
             }
@@ -240,11 +234,7 @@ struct ConfigSectionView: View {
                              systemImage: page.symbol) { ConfigScreens.open(page: page, router: router) }
                         .accessibilityIdentifier("config-page.\(page.key)")
                 }
-            } footer: { InkBotSectionFooter {
-                Text(Self.footer(section.id, defaultBot: router.services.bots.first { $0.id == "default" }?.name,
-                                 otherBots: ((router.services as? SettingsServices)?.rosterCount ?? 0) > 1))
-                    .accessibilityIdentifier("config-section.\(section.id).footer")
-            } }
+            }
             .inkBotFormGroup(pages.map { ($0.title, pageSummary($0.key)) })
             extraSections
         }.inkBotMacSettingsRowInsets() }
@@ -384,12 +374,7 @@ struct ConfigFieldsContent: View {
                             macRows(fields, limitRow: limitRow)
                         } header: {
                             if let sectionHeader { InkBotSectionLabel { Text(sectionHeader) } }
-                        } footer: { InkBotSectionFooter {
-                            // [Mac UI check 2026-11-13] Only where these are kept: the sentence about the whole section
-                            // repeated its page's footer on the page under it.
-                            Text(ConfigSectionView.savedNote(section.id))
-                                .accessibilityIdentifier("config-section.\(section.id).footer")
-                        } }
+                        }
                     } else {
                         Section {
                             macRows(fields, limitRow: limitRow)
@@ -414,9 +399,7 @@ struct ConfigFieldsContent: View {
                     ConfigFieldRow(field: field, store: store, router: router)
                 } header: {
                     if index == 0, let sectionHeader { InkBotSectionLabel { Text(sectionHeader) } }
-                } footer: { InkBotSectionFooter {
-                    if let description = field.description { Text(description) }
-                } }
+                }
             }
             if !DeviceWord.isMac, page.key == RealBrowserProfile.pageKey {
                 BrowserProfileConflictSection(store: store)
@@ -607,9 +590,6 @@ struct ConfigFieldEditor: View {
             }
             if let field {
                 editor(field)
-                if let description = field.description {
-                    Section { } footer: { InkBotSectionFooter { Text(description) }}
-                }
                 if field.defaultValue != nil, !store.readOnly {
                     Section {
                         Button("Reset to Default") {
@@ -619,9 +599,7 @@ struct ConfigFieldEditor: View {
                         }
                         .disabled(!field.canReset)
                         .accessibilityIdentifier("config-editor.reset")
-                    } footer: { InkBotSectionFooter {
-                        Text("Default: \(defaultText(field))")
-                    } }
+                    }
                 }
             }
         }.inkBotMacSettingsRowInsets() }
@@ -980,9 +958,7 @@ struct IOSAttachmentLimitSection: View {
                 router.push(String(localized: "Largest Attachment"), AttachmentLimitPage { megabytes = $0 })
             }
             .accessibilityIdentifier("settings.attachment-limit")
-        } footer: { InkBotSectionFooter {
-            Text(AttachmentLimit.footer())
-        } }
+        }
         .onReceive(NotificationCenter.default.publisher(for: AttachmentLimit.didChange)) { _ in
             megabytes = AttachmentLimit.megabytes
         }

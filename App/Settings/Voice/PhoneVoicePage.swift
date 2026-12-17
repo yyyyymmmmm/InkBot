@@ -19,9 +19,7 @@ struct PhoneVoicePage: View {
         List { Group {
             Section {
                 row(title: PhoneVoicePreference.automatic, identifier: nil)
-            } footer: { InkBotSectionFooter {
-                Text(PhoneVoicePreference.automaticHint)
-            } }
+            }
             ForEach(groups) { group in
                 Section {
                     ForEach(group.voices, id: \.identifier) { voice in

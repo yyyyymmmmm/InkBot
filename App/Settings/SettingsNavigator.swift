@@ -526,9 +526,7 @@ struct AttachmentLimitPage: View {
                     }
                     .accessibilityIdentifier("attachment-limit.default")
                 }
-            } footer: { InkBotSectionFooter {
-                Text(AttachmentLimit.footer())
-            } }
+            }
         }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()

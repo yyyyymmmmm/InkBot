@@ -67,9 +67,7 @@ struct AddProviderChooser: View {
             if !local.isEmpty {
                 Section {
                     ForEach(local) { presetRow($0, vars: vars, mine: mine) }
-                } header: { ModelDirectoryHeader(title: String(localized: "On Your Network")) } footer: { InkBotSectionFooter {
-                    Text(sentence(String(localized: "127.0.0.1 is the computer Hermes runs on. If the model server is on another computer, change the address to that computer’s")))
-                } }
+                } header: { ModelDirectoryHeader(title: String(localized: "On Your Network")) }
             }
             if showCustom {
                 Section {

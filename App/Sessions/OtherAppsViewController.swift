@@ -79,7 +79,7 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
     // MARK: Layout (the Sessions list's)
 
     private func makeLayout() -> UICollectionViewLayout {
-        let cards = UICollectionViewCompositionalLayout { [weak self] _, environment in
+        let cards = UICollectionViewCompositionalLayout { [weak self] index, environment in
             var config = UICollectionLayoutListConfiguration(appearance: .plain)
             config.backgroundColor = .clear
             config.headerMode = .supplementary
@@ -110,6 +110,11 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
             section.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true }
             BackdropCards.card(section, on: BackdropCards.on(self), header: true,
                                width: environment.container.effectiveContentSize.width)   // [backdrop-cards]
+            // [soft-card-type] A folded or empty section is its title alone: no card under it.
+            if (self?.collectionView.numberOfItems(inSection: index) ?? 1) == 0 {
+                section.decorationItems.removeAll()
+                if BackdropCards.on(self) { section.contentInsets.bottom = BackdropCards.pad }
+            }
             return ScrollBarLane.keep(section)
         }
         BackdropCards.register(in: cards)   // [backdrop-cards]

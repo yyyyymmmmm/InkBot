@@ -181,9 +181,7 @@ struct VaultAddView: View {
                 TextField("Website", text: $origin)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .accessibilityIdentifier("vault-add.origin")
-            } footer: { InkBotSectionFooter {
-                Text("It’s filled only on this website.")
-            } }
+            }
             switch kind {
             case "login":
                 Section {
@@ -367,9 +365,7 @@ struct BillingPageView: View {
             Section {
                 Button("Manage on Nous Portal") { openURL(portal) }
                     .inkBotMacFormButton()   // [mac] Stress test 2026-10-28 #51 (review): a push button, not a link-coloured row
-            } footer: { InkBotSectionFooter {
-                Text("Change your plan, card or top-ups on the web.")
-            } }
+            }
         }
         #else
         Section {
@@ -451,9 +447,7 @@ struct SessionsSettingsView: View {
                         }
                         .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                     }
-                } footer: { InkBotSectionFooter {
-                    Text("Pinned chats are never archived, and nothing is deleted.")
-                } }
+                }
                 if let account = router.services.account {
                     Section {
                         if DeviceWord.isMac {
@@ -476,8 +470,6 @@ struct SessionsSettingsView: View {
                         }
                     } header: { InkBotSectionLabel {
                         Text("Default Project Folder")
-                    } } footer: { InkBotSectionFooter {
-                        Text("New chats start in this folder on \(HostWord.localizedPhrase) unless you pick another. Leave it empty to use the folder set in Settings › Workspace › Projects.")
                     } }
                 }
             }
@@ -605,9 +597,7 @@ struct DefaultProjectFolderPage: View {
                     Text(problem).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
                         .accessibilityIdentifier("sessions.default-folder.problem")
                 }
-            } footer: { InkBotSectionFooter {
-                Text("New chats start in this folder on \(HostWord.localizedPhrase) unless you pick another. Leave it empty to use the folder set in Settings › Workspace › Projects.")
-            } }
+            }
             if saved != nil {
                 Section {
                     Button("Clear", role: .destructive) {

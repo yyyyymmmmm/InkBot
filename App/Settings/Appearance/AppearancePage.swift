@@ -140,15 +140,12 @@ struct AppearanceSections: View {
         #if targetEnvironment(macCatalyst)
         let macTransparencyNote: String? = (systemReduceTransparency || InkBotAccessibility.overrides.reduceTransparency)
             ? String(localized: "Window Transparency is off while Reduce Transparency is enabled in System Settings.")
-            : String(localized: "Window Transparency lets your desktop show softly through the window.")
+            : nil
         #else
         let macTransparencyNote: String? = nil
         #endif
-        // The Mac's note goes last: ahead of High Contrast's "Sets your messages…", that line read as Window
-        // Transparency's doing.
         let parts = [
-            state.desktopLook ? ThemeContrast.switchNote(state, increaseContrast: increaseContrast) ?? ThemeSettingsView.contrastNote : nil,
-            state.desktopLook ? ThemeSettingsView.cornersNote(state) : nil,
+            state.desktopLook ? ThemeContrast.switchNote(state, increaseContrast: increaseContrast) : nil,
             macTransparencyNote,
         ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
@@ -265,16 +262,6 @@ struct AppearanceSections: View {
                 Text(verbatim: "\(previewScale ?? state.uiScalePercent)%")
                     .font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel2)
                     .accessibilityIdentifier("appearance.scalePercent")
-            }
-        } footer: {
-            InkBotSectionFooter {
-                if let previewScale {
-                    // Preview below the thumb so the slider stays under the finger as the text wraps.
-                    Text(ThemeSettingsView.conciseScaleNote)
-                        .font(Font(InkBotFont.previewFootnote(at: previewScale)))
-                } else {
-                    Text(ThemeSettingsView.conciseScaleNote)
-                }
             }
         }
     }

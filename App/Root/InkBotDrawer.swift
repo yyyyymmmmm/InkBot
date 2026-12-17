@@ -278,6 +278,39 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
     }
 }
 
+/// A group heading is only words and a chevron on the sidebar's own colour. A plain `UIControl` rather than a
+/// `UIButton.Configuration` button keeps iOS 26 from drawing a capsule or glass behind it, while a tap still folds the group.
+private final class DrawerGroupHeader: UIControl {
+    let titleLabel = UILabel()
+    let chevron = UIImageView()
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        titleLabel.font = InkBotFont.preferred(.subheadline).pagesWeight(.semibold)
+        titleLabel.textColor = InkBotPalette.label2
+        titleLabel.adjustsFontForContentSizeCategory = true
+        titleLabel.numberOfLines = 1
+        chevron.tintColor = InkBotPalette.label2
+        chevron.contentMode = .center
+        for child in [titleLabel, chevron] as [UIView] {
+            child.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(child)
+        }
+        NSLayoutConstraint.activate([
+            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -20),
+            chevron.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: InkBotSpace.s8),
+            chevron.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
+            chevron.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -20)
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func accessibilityActivate() -> Bool {
+        sendActions(for: .touchUpInside)
+        return true
+    }
+}
+
 final class InkBotDrawerController: UIViewController, UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate {
     private weak var tabs: MainTabController?
     private let pinned: Bool
@@ -291,7 +324,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
     // Cancel its tap when scrolling starts, just as UIKit does for an ordinary row.
     private final class DrawerList: UITableView {
         override func touchesShouldCancel(in view: UIView) -> Bool {
-            view is UIButton || super.touchesShouldCancel(in: view)
+            view is UIControl || super.touchesShouldCancel(in: view)
         }
     }
     private let list = DrawerList(frame: .zero, style: .plain)
@@ -681,52 +714,50 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         let group = groups[section]
         return folded.contains(group.id) && !isFiltering ? 0 : group.entries.count
     }
+    /// Vertical insets of a group heading. The first group sits under the bot name, so its title is
+    /// pushed down to clear the heading and pulled closer to its first row; the rest keep the section gap.
+    private func groupHeaderInsets(_ section: Int) -> (top: CGFloat, bottom: CGFloat) {
+        section == 0
+            ? (InkBotSpace.s32 + InkBotSpace.s1, InkBotSpace.s8)
+            : (InkBotSpacing.sectionGap, InkBotSpacing.fieldGap)
+    }
     func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        max(44, ceil(InkBotFont.preferred(.subheadline).lineHeight) + InkBotSpacing.fieldGap + (section == 0 ? InkBotSpace.s8 : InkBotSpacing.sectionGap))
+        let inset = groupHeaderInsets(section)
+        return max(44, ceil(InkBotFont.preferred(.subheadline).lineHeight) + inset.top + inset.bottom)
     }
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         let group = groups[section]
-        let button = UIButton(type: .system)
-        var config = UIButton.Configuration.plain()
-        config.title = group.title
-        config.contentInsets = NSDirectionalEdgeInsets(top: section == 0 ? InkBotSpace.s8 : InkBotSpacing.sectionGap, leading: 20, bottom: InkBotSpacing.fieldGap, trailing: 20)
-        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { original in
-            var updated = original
-            updated.font = InkBotFont.preferred(.subheadline).pagesWeight(.semibold)
-            return updated
-        }
-        config.baseForegroundColor = InkBotPalette.label2
-        config.image = isFiltering ? nil : UIImage(systemName: folded.contains(group.id) ? "chevron.right" : "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12))
-        config.imagePlacement = .trailing
-        config.preferredSymbolConfigurationForImage = .init(pointSize: 11, weight: .semibold)
-        config.imagePadding = 8
-        config.titleAlignment = .leading
-        button.configuration = config
-        button.accessibilityIdentifier = "inkbot.drawer.group." + group.id
-        button.contentHorizontalAlignment = .leading
-        button.backgroundColor = ChatPalette.sidebar
-        button.isUserInteractionEnabled = !isFiltering
-        if isFiltering { button.accessibilityTraits = .header }
-        button.accessibilityValue = isFiltering ? nil : folded.contains(group.id) ? String(localized: "Collapsed") : String(localized: "Expanded")
+        let inset = groupHeaderInsets(section)
+        let header = DrawerGroupHeader()
+        header.titleLabel.text = group.title
+        header.titleLabel.topAnchor.constraint(equalTo: header.topAnchor, constant: inset.top).isActive = true
+        header.chevron.isHidden = isFiltering
+        header.chevron.image = isFiltering ? nil : UIImage(systemName: folded.contains(group.id) ? "chevron.right" : "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
+        header.isAccessibilityElement = true
+        header.accessibilityLabel = group.title
+        header.accessibilityIdentifier = "inkbot.drawer.group." + group.id
+        header.accessibilityTraits = isFiltering ? .header : .button
+        header.accessibilityValue = isFiltering ? nil : folded.contains(group.id) ? String(localized: "Collapsed") : String(localized: "Expanded")
+        header.isUserInteractionEnabled = !isFiltering
         if section > 0 {
             let line = UIView()
             line.isUserInteractionEnabled = false
             line.backgroundColor = InkBotPalette.separator
             line.translatesAutoresizingMaskIntoConstraints = false
-            button.addSubview(line)
+            header.addSubview(line)
             NSLayoutConstraint.activate([
-                line.leadingAnchor.constraint(equalTo: button.leadingAnchor, constant: 20),
-                line.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -20),
-                line.topAnchor.constraint(equalTo: button.topAnchor),
+                line.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 20),
+                line.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -20),
+                line.topAnchor.constraint(equalTo: header.topAnchor),
                 line.heightAnchor.constraint(equalToConstant: 1 / max(1, traitCollection.displayScale))
             ])
         }
-        button.addAction(UIAction { [weak self] _ in
+        header.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             if !self.folded.insert(group.id).inserted { self.folded.remove(group.id) }
             self.list.reloadData()
         }, for: .touchUpInside)
-        return button
+        return header
     }
     func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: path)

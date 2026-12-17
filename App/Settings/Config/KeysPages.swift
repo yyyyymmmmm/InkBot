@@ -575,11 +575,13 @@ struct EnvKeyEditor: View {
                 }
             } header: { InkBotSectionLabel {
                 if !provider { Text(key).textCase(nil).font(Font.inkBotMono(.footnote)) }
-            } } footer: { InkBotSectionFooter {
+            } } footer: {
                 if info.isSet, model.revealed[key] == nil, model.canReveal {   // [morepages]
-                    Text("Show a saved key a few times a minute at most; each look is logged.")
+                    InkBotSectionFooter {
+                        Text("Show a saved key a few times a minute at most; each look is logged.")
+                    }
                 }
-            } }
+            }
             Section {
                 let problem = EnvKeys.valueProblem(for: key, value: draft)
                 Group {
@@ -620,9 +622,6 @@ struct EnvKeyEditor: View {
                 } else {
                     Text(info.isSet ? String(localized: "Replace") : String(localized: "Add"))
                 }
-            } } footer: { InkBotSectionFooter {
-                let note = EnvKeys.description(info.description)
-                Text(note.isEmpty ? EnvKeys.fallbackDescription(for: key) : note)
             } }
             if let url = keyURL(info) {
                 Section {
@@ -694,17 +693,12 @@ struct KeysPageView: View {
                     ForEach(tools, id: \.key) { EnvKeyRow(info: $0, model: model, router: router) }
                 } header: { InkBotSectionLabel {
                     Text("Tools")
-                } } footer: { InkBotSectionFooter {
-                    Text("Keys your bots’ tools use (web search, image generation, voice…).")
                 } }
                 Section {
                     if other.isEmpty { Text("No other keys on this gateway.").foregroundStyle(Color.inkBotLabel2) }
                     ForEach(other, id: \.key) { EnvKeyRow(info: $0, model: model, router: router) }
                 } header: { InkBotSectionLabel {
                     Text("Other Keys")
-                } } footer: { InkBotSectionFooter {
-                    // Stress test 2026-10-28 #100, round 2 (both): where keys are saved is said once, at the bottom of the page.
-                    Text("Other settings stored as keys, like proxies and messaging defaults. Every key on this page is saved on \(HostWord.localizedPhrase).")
                 } }
             }
         }.inkBotMacSettingsRowInsets() }

@@ -307,6 +307,7 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
     private func makeLayout() -> UICollectionViewLayout {
         let layout = BackdropCardLayout { [weak self] index, environment in   // [soft-cards] one card behind joined sections
             guard let self, let section = self.dataSource?.sectionIdentifier(for: index) else { return nil }
+            let count = self.collectionView.numberOfItems(inSection: index)
             switch section {
             case .top, .state:
                 let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(44)))
@@ -318,6 +319,10 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
                 s.contentInsets = NSDirectionalEdgeInsets(top: section == .top ? first : 8, leading: 0, bottom: 0, trailing: 0)
                 // [backdrop-cards] The board's button and its status chips are one card on Soft Cards.
                 if section == .top { BackdropCards.card(s, on: BackdropCards.on(self), join: self.dataSource?.sectionIdentifier(for: index + 1) == .chips ? .below : []) }
+                if count == 0 {
+                    s.decorationItems.removeAll()
+                    if BackdropCards.on(self) { s.contentInsets.bottom = 0 }
+                }
                 return ScrollBarLane.keep(s)
             case .chips:
                 let chipHeight = KanbanChipView.height(for: environment.traitCollection)   // [a11y] grows with the text
@@ -331,6 +336,10 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
                     s.interGroupSpacing = 8
                     s.contentInsets = NSDirectionalEdgeInsets(top: dp(6), leading: ListGutter.side, bottom: Self.chipsFoot(BackdropCards.on(self)), trailing: ListGutter.side)
                     BackdropCards.card(s, on: BackdropCards.on(self), keepWidth: true, join: .above, extraBottom: Self.chipsRoom)   // [backdrop-cards]
+                    if count == 0 {
+                        s.decorationItems.removeAll()
+                        if BackdropCards.on(self) { s.contentInsets.bottom = 0 }
+                    }
                     return ScrollBarLane.keep(s)
                 }
                 let group = NSCollectionLayoutGroup.horizontal(layoutSize: .init(widthDimension: .estimated(90), heightDimension: .absolute(chipHeight)), subitems: [item])
@@ -339,6 +348,10 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
                 s.interGroupSpacing = 8
                 s.contentInsets = NSDirectionalEdgeInsets(top: dp(6), leading: ListGutter.side, bottom: Self.chipsFoot(BackdropCards.on(self)), trailing: ListGutter.side)
                 BackdropCards.card(s, on: BackdropCards.on(self), keepWidth: true, join: .above, extraBottom: Self.chipsRoom)   // [backdrop-cards]
+                if count == 0 {
+                    s.decorationItems.removeAll()
+                    if BackdropCards.on(self) { s.contentInsets.bottom = 0 }
+                }
                 return ScrollBarLane.keep(s)
             case .group:
                 var config = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
@@ -367,14 +380,22 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
                     s.contentInsets.leading = BackdropCards.side(for: environment.container.effectiveContentSize.width) + dp(4)
                     s.contentInsets.trailing = BackdropCards.side(for: environment.container.effectiveContentSize.width) + dp(4)
                     BackdropCards.card(s, on: true, header: true, keepWidth: true, width: environment.container.effectiveContentSize.width)
+                    if count == 0 {
+                        s.decorationItems.removeAll()
+                        s.contentInsets.bottom = BackdropCards.pad
+                    }
                     return ScrollBarLane.keep(s)
                 }
                 // UX study #175: in light the card is the page's white with a hairline edge, not a grey fill; the
                 // decoration draws it behind the rows (dark keeps the grey card). Reverse: drop this and the clear rows.
-                if !Theme.isDesktop {
+                if !Theme.isDesktop, count > 0 {
                     let card = NSCollectionLayoutDecorationItem.background(elementKind: KanbanCardBackground.kind)
                     card.contentInsets = s.contentInsets
                     s.decorationItems = [card]
+                }
+                if count == 0 {
+                    s.decorationItems.removeAll()
+                    if BackdropCards.on(self) { s.contentInsets.bottom = BackdropCards.pad }
                 }
                 return ScrollBarLane.keep(s)
             }

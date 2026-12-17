@@ -301,9 +301,7 @@ struct ModelChooserView: View {
             }
         } header: {
             if DeviceWord.isMac { InkBotSectionLabel { Text("Provider") } }
-        } footer: { InkBotSectionFooter {
-            if let note { Text(note).accessibilityIdentifier("model-chooser.note") }
-        } }
+        }
         // [provider-manager] Hidden models are left out, but the one in use stays, so the current value is never lost.
         let listed = catalog.provider(provider)?.models ?? []
         let sameProvider = provider.caseInsensitiveCompare(currentProvider) == .orderedSame
@@ -608,12 +606,9 @@ struct MainModelView: View {
             if DeviceWord.isMac { InkBotSectionLabel { Text(SettingsWords.mainModelHeader(defaultBot: defaultBot)) } }
         } footer: {
             if DeviceWord.isMac {
-                InkBotSectionFooter {
-                    if let error = catalog.loadError {
+                if let error = catalog.loadError {
+                    InkBotSectionFooter {
                         Text(error).foregroundStyle(Color.inkBotRed)
-                    } else {
-                        Text(SettingsWords.mainModelFooter(defaultBot: defaultBot, otherBots: otherBots))
-                            .accessibilityIdentifier("main-model.footer")
                     }
                 }
             }
@@ -688,8 +683,6 @@ struct MainModelView: View {
                     .disabled(savingKey || keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             } header: { InkBotSectionLabel {
                 Text("\(row.name) Key")
-            } } footer: { InkBotSectionFooter {
-                Text("Saved on \(HostWord.localizedPhrase) as \(keyEnv). InkBot never keeps it.")
             } }
         }
     }
@@ -723,8 +716,6 @@ struct MainModelView: View {
                     .accessibilityIdentifier("main-model.fast")
             } header: { InkBotSectionLabel {
                 Text("Defaults")
-            } } footer: { InkBotSectionFooter {
-                Text(SettingsWords.mainDefaultsFooter(defaultBot: defaultBot)).accessibilityIdentifier("main-model.defaults-footer")
             } }
         }
     }
@@ -1129,13 +1120,16 @@ struct FallbackModelsView: View {
                     }
                     .accessibilityIdentifier("fallback.add")
                     }
-                } footer: { InkBotSectionFooter {
-                    Text(SettingsWords.botScoped(list.isEmpty ? String(localized: "No fallback models. If the default model fails, the chat shows the error.")
-                         : DeviceWord.isMac ? String(localized: "Tried in order when the default model fails. \(String(localized: "Control\u{2011}click")) one to reorder.")   // Mac polish #135: never "Control-" alone
-                         : String(localized: "Tried in order when the default model fails."),
-                                                 bot: botName, defaultBot: router.defaultBotName, otherBots: router.hasOtherBots))   // [model-scope]
-                        .accessibilityIdentifier("fallbacks.footer")
-                } }
+                } footer: {
+                    if list.isEmpty || DeviceWord.isMac {
+                        InkBotSectionFooter {
+                            Text(SettingsWords.botScoped(list.isEmpty ? String(localized: "No fallback models. If the default model fails, the chat shows the error.")
+                                                                      : String(localized: "Tried in order when the default model fails. \(String(localized: "Control\u{2011}click")) one to reorder."),
+                                                             bot: botName, defaultBot: router.defaultBotName, otherBots: router.hasOtherBots))   // [model-scope]
+                                .accessibilityIdentifier("fallbacks.footer")
+                        }
+                    }
+                }
             }
         }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
@@ -1238,11 +1232,7 @@ struct AuxiliaryModelsView: View {
                         }
                         .accessibilityIdentifier("aux-task.\(task.task)")
                     }
-                } footer: { InkBotSectionFooter {
-                    Text(SettingsWords.botScoped(String(localized: "Helper jobs (reading images, summarizing long chats, naming chats…) can use a cheaper or faster model than your main one."),
-                                                 bot: botName, defaultBot: router.defaultBotName, otherBots: router.hasOtherBots))   // [model-scope]
-                        .accessibilityIdentifier("aux.footer")
-                } }
+                }
             }
         }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
@@ -1572,11 +1562,7 @@ struct MixtureOfAgentsView: View {
                             get: { on },
                             set: { model.setShown($0, listed: listed) }), disabled: model.readOnly)
                             .accessibilityIdentifier("moa.enabled")
-                    } footer: { InkBotSectionFooter {
-                        // [model-scope] Owner 2026-11-03: the default profile's presets (`/api/model/moa`); no other bot has this page.
-                        Text(SettingsWords.moaFooter(defaultBot: router.defaultBotName, on: on))
-                            .accessibilityIdentifier("moa.footer")
-                    } }
+                    }
                     presetSection(name, on: on, dim: dim)
                     referenceSection(name, preset, on: on, dim: dim)
                     Section {
@@ -1591,12 +1577,7 @@ struct MixtureOfAgentsView: View {
                         }
                         .opacity(dim)
                         .accessibilityIdentifier("moa.aggregator")
-                    } footer: { InkBotSectionFooter {
-                        // [moa-setup] What the two kinds of model do, and how often the references are asked (the
-                        // preset's `fanout`): the page named them and said nothing of either.
-                        Text(model.saving ? String(localized: "Saving…") : Self.localizedAdviceLine(preset))
-                            .accessibilityIdentifier("moa.advice")
-                    } }
+                    }
                     .disabled(!on)
                 }
             }
@@ -1618,17 +1599,6 @@ struct MixtureOfAgentsView: View {
         .accessibilityIdentifier("moa.list")
     }
 
-    /// `MixtureRecord.adviceLine` / `nameProblem` build English in HermesKit; the same lines through the catalog.
-    private static func localizedAdviceLine(_ preset: JSONValue?) -> String {
-        let fanout = (preset?["fanout"]?.string ?? "user_turn").lowercased()
-        if fanout == "per_iteration" {
-            return String(localized: "The aggregator answers and uses the tools. The reference models advise it at every step.")
-        }
-        if fanout.hasPrefix("every_n:"), let steps = Int(fanout.dropFirst("every_n:".count)), steps >= 2 {
-            return String(localized: "The aggregator answers and uses the tools. The reference models advise it every \(steps) steps.")
-        }
-        return String(localized: "The aggregator answers and uses the tools. The reference models advise it once per message.")
-    }
 
     private static func localizedNameProblem(_ problem: String) -> String {
         switch problem {
@@ -1683,14 +1653,6 @@ struct MixtureOfAgentsView: View {
                 if several {
                     Button("Delete Preset", role: .destructive) { askDelete(name) }
                         .accessibilityIdentifier("moa.preset-delete")
-                }
-            }
-        } footer: {
-            // Which preset `/moa` sends a message through: only worth a line once there is more than one.
-            if several {
-                InkBotSectionFooter {
-                    Text(isDefault ? "/moa uses this preset." : "/moa uses \(ConfigText.pretty(model.defaultPreset)).")
-                        .accessibilityIdentifier("moa.preset-footer")
                 }
             }
         }

@@ -71,9 +71,7 @@ private struct InkBotCreditsView: View {
                     router.push(String(localized: "Open-Source Licenses"), LicensesView(router: router))
                 }
                 .accessibilityIdentifier("about.licenses")
-            } footer: { InkBotSectionFooter {
-                Text("InkBot is based on Hermes HQ and connects to Hermes Agent by Nous Research. We thank the authors and contributors of both projects.")
-            } }
+            }
         }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
@@ -200,12 +198,6 @@ struct InkBotHelpView: View {
             } header: { InkBotSectionLabel {
                 // Stress test 2026-10-28 round 7 (both): the header said "Diagnostics" right above the Diagnostics row.
                 Text("Troubleshooting")
-            } } footer: { InkBotSectionFooter {
-                if logsExpanded && isOpenClaw {
-                    Text("Detailed logs stay on this \(DeviceWord.name) until you share them from Diagnostics.")
-                } else if logsExpanded {
-                    Text(String(localized: "Timings and connection events go only to \(HostWord.localizedPhrase), never anyone else, with no message content. Detailed Logging records requests and replies in this \(DeviceWord.name)’s own log."))
-                }
             } }
         }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin

@@ -248,13 +248,14 @@ struct CustomProviderEditor: View {
                             .disabled(locked || draft.differs(from: original))
                             .inkBotMacFormButton()
                             .accessibilityIdentifier("custom-provider.make-default")
-                    } footer: { InkBotSectionFooter {
-                        // [model-scope] Owner 2026-11-03: whose default it becomes (the default bot's alone).
-                        Text(draft.differs(from: original) ? String(localized: "Save your changes first.")
-                             : SettingsWords.customProviderDefaultFooter(model: saved.model.isEmpty ? nil : ModelNames.displayModelName(saved.model),
-                                                                         provider: saved.name, defaultBot: router.defaultBotName))
-                            .accessibilityIdentifier("custom-provider.make-default-footer")
-                    } }
+                    } footer: {
+                        if draft.differs(from: original) {
+                            InkBotSectionFooter {
+                                Text("Save your changes first.")
+                                    .accessibilityIdentifier("custom-provider.make-default-footer")
+                            }
+                        }
+                    }
                 }
                 if saved.canDelete, !model.readOnly {
                     Section {
@@ -317,13 +318,15 @@ struct CustomProviderEditor: View {
             ProviderTestRows(testing: testing, result: shownTest, identifier: "custom-provider",
                              disabled: saving || busy || draft.baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.addressProblem != nil,
                              action: runTest)
-        } footer: { InkBotSectionFooter {
+        } footer: {
             if let problem = draft.addressProblem {
-                Text(problem).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("custom-provider.address-problem")
-            } else {
-                Text(keyFooter)
+                InkBotSectionFooter {
+                    Text(problem).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("custom-provider.address-problem")
+                }
+            } else if draft.removeKey {
+                InkBotSectionFooter { Text(keyFooter) }
             }
-        } }
+        }
     }
 
     private var keyPlaceholder: String {
@@ -391,22 +394,13 @@ struct CustomProviderEditor: View {
                                  text: $draft.contextLength, keyboard: .numberPad, identifier: "custom-provider.context")
                     .disabled(locked)
             }
-        } footer: { InkBotSectionFooter {
+        } footer: {
             if let problem = draft.contextProblem {
-                Text(problem).foregroundStyle(Color.inkBotRed)
-            } else if DeviceWord.isMac || advanced {
-                Text(modelsFooter)
+                InkBotSectionFooter { Text(problem).foregroundStyle(Color.inkBotRed) }
             }
-        } }
+        }
     }
 
-    private var modelsFooter: String {
-        let discover = draft.discoverModels ? String(localized: "Hermes asks the service which models it has.") : String(localized: "Only the models saved for it are offered.")
-        let context = original.contextLength.isEmpty
-            ? String(localized: "Context Window is the most a chat can hold, in tokens; empty lets Hermes work it out.")
-            : String(localized: "Context Window is the most a chat can hold, in tokens.")
-        return "\(discover) \(context)"
-    }
 
     /// The default model's choices: saved, found by Test Connection, and the one chosen.
     private var choices: [String] {
@@ -609,9 +603,6 @@ struct CustomProviderModelChooser: View {
                     .accessibilityIdentifier("custom-provider.models.use")
             } header: { InkBotSectionLabel {
                 Text(choices.isEmpty ? String(localized: "Model") : String(localized: "Another Model"))
-            } } footer: { InkBotSectionFooter {
-                Text(choices.isEmpty ? String(localized: "Type the model’s name as the service spells it, or go back and use Test Connection to list its models.")
-                     : String(localized: "Type the model’s name as the service spells it."))
             } }
         }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin

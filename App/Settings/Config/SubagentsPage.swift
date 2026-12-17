@@ -940,10 +940,6 @@ struct SubagentsView: View {
                 }
             } header: { InkBotSectionLabel {
                 Text("Delegation Backend")
-            } } footer: { InkBotSectionFooter {
-                let base = String(localized: "Choose how subagents pick their model. Mode changes apply to new chats; in a running chat, use /delegation <mode> --now.")
-                Text(SettingsWords.botScoped(base, bot: botName, defaultBot: router.defaultBotName, otherBots: router.hasOtherBots))
-                    .accessibilityIdentifier("subagents.backend.footer")
             } }
         } else if routing.loading {
             LoadingSection(text: String(localized: "Loading subagent routing…"))
@@ -1212,13 +1208,13 @@ struct SubagentsView: View {
             }
         } header: { InkBotSectionLabel {
             Text("Subagent Model")
-        } } footer: { InkBotSectionFooter {
+        } } footer: {
             if !baseURL.isEmpty {
-                Text("Currently uses custom endpoint \(baseURL). Picking a model above replaces that direct endpoint.")
-            } else {
-                Text("Leave unset to inherit your main chat model for subagents.")
+                InkBotSectionFooter {
+                    Text("Currently uses custom endpoint \(baseURL). Picking a model above replaces that direct endpoint.")
+                }
             }
-        } }
+        }
     }
 
     private func openDefaultModelChooser(currentProvider: String, currentModel: String, hasOverride: Bool) {
@@ -1534,14 +1530,14 @@ struct SubagentsView: View {
             }
         } header: { InkBotSectionLabel {
             Text("Presets")
-        } } footer: { InkBotSectionFooter {
+        } } footer: {
             if let error = routing.presetError {
-                Text(error).foregroundStyle(Color.inkBotRed)
-                    .accessibilityIdentifier("subagents.presets.error")
-            } else {
-                Text("Save and switch named sets of model routes without rewriting them by hand.")
+                InkBotSectionFooter {
+                    Text(error).foregroundStyle(Color.inkBotRed)
+                        .accessibilityIdentifier("subagents.presets.error")
+                }
             }
-        } }
+        }
     }
 
     // MARK: Profile routes (`delegation.backends.profile_routes`)
@@ -1590,8 +1586,6 @@ struct SubagentsView: View {
             }
         } header: { InkBotSectionLabel {
             Text("Profile Routes")
-        } } footer: { InkBotSectionFooter {
-            Text("Allow subagents to run as specific Hermes profiles, using each profile’s own model, credentials, skills, and instructions.")
         } }
     }
 
@@ -1999,15 +1993,17 @@ struct ModelRouteEditorView: View {
             }
         } header: { InkBotSectionLabel {
             Text("Options")
-        } } footer: { InkBotSectionFooter {
+        } } footer: {
             if let p = problems[.daybreak] {
-                Text(SettingsPageErrorWords.map(p.message(for: .daybreak))).foregroundStyle(Color.inkBotRed)
+                InkBotSectionFooter {
+                    Text(SettingsPageErrorWords.map(p.message(for: .daybreak))).foregroundStyle(Color.inkBotRed)
+                }
             } else if caps?.reasoning == false {
-                Text("This model doesn’t report reasoning effort support. Normal turns Fast off for this route.")
-            } else {
-                Text("Normal turns Fast off for this route. Fast and Ultrafast only apply on models that offer them.")
+                InkBotSectionFooter {
+                    Text("This model doesn’t report reasoning effort support. Normal turns Fast off for this route.")
+                }
             }
-        } }
+        }
     }
 
     private var fallbacksSection: some View {
@@ -2089,17 +2085,17 @@ struct ModelRouteEditorView: View {
             }
         } header: { InkBotSectionLabel {
             Text("Fallback Providers")
-        } } footer: { InkBotSectionFooter {
-            if let fallbackNotice {
-                Text(fallbackNotice).foregroundStyle(Color.inkBotOrange)
-            } else if !draft.fallbackProviders.isEmpty {
-                Text("Tried in order if this route’s primary model fails. \(DeviceWord.isMac ? String(localized: "Control\u{2011}click") : String(localized: "touch and hold")) a fallback to reorder or remove it.")
-            } else if draft.disableFallbacks {
-                Text("This route won’t fall back to other models if its primary model fails.")
-            } else {
-                Text("Optional backup models tried in order if this route’s primary model fails. Leave empty to inherit your subagent fallback chain.")
+        } } footer: {
+            InkBotSectionFooter {
+                if let fallbackNotice {
+                    Text(fallbackNotice).foregroundStyle(Color.inkBotOrange)
+                } else if !draft.fallbackProviders.isEmpty {
+                    Text("Tried in order if this route’s primary model fails. \(DeviceWord.isMac ? String(localized: "Control\u{2011}click") : String(localized: "touch and hold")) a fallback to reorder or remove it.")
+                } else if draft.disableFallbacks {
+                    Text("This route won’t fall back to other models if its primary model fails.")
+                }
             }
-        } }
+        }
     }
 
     private var endpointSection: some View {
@@ -2179,17 +2175,17 @@ struct ModelRouteEditorView: View {
             }
         } header: { InkBotSectionLabel {
             Text("Custom Endpoint")
-        } } footer: { InkBotSectionFooter {
+        } } footer: {
             if let p = problems[.baseURL] {
-                Text(SettingsPageErrorWords.map(p.message(for: .baseURL))).foregroundStyle(Color.inkBotRed)
+                InkBotSectionFooter {
+                    Text(SettingsPageErrorWords.map(p.message(for: .baseURL))).foregroundStyle(Color.inkBotRed)
+                }
             } else if showEndpoint, !draft.provider.isEmpty, hasBaseURL {
-                Text("Custom Base URL overrides \(catalog.providerName(draft.provider))’s default endpoint. Clear either one above if unintended.")
-            } else {
-                Text(showEndpoint
-                     ? String(localized: "Optional OpenAI-compatible base URL (such as a local model server). Leave API Key as-is to keep a stored key on \(HostWord.localizedPhrase).")
-                     : String(localized: "Optional — only needed for a custom OpenAI-compatible endpoint without a configured provider."))
+                InkBotSectionFooter {
+                    Text("Custom Base URL overrides \(catalog.providerName(draft.provider))’s default endpoint. Clear either one above if unintended.")
+                }
             }
-        } }
+        }
     }
 
     // MARK: Localized option labels (`DelegationMode` builds these in English in HermesKit)

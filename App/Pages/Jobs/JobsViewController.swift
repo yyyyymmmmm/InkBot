@@ -228,8 +228,14 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
             // [backdrop-cards] The jobs' groups and the blueprints; the count line and the notes stay on the picture.
             let carded: Bool = switch section { case .group?, .blueprints?: true; default: false }
             let onCards = carded && BackdropCards.on(self)
-            BackdropCards.card(layout, on: onCards, header: config.headerMode == .supplementary,
+            let header = config.headerMode == .supplementary
+            BackdropCards.card(layout, on: onCards, header: header,
                                width: environment.container.effectiveContentSize.width)
+            // [soft-card-type] A folded or empty block is its title alone: no card under it.
+            if onCards, (self?.collectionView.numberOfItems(inSection: index) ?? 1) == 0 {
+                layout.decorationItems.removeAll()
+                layout.contentInsets.bottom = header ? BackdropCards.pad : 0
+            }
             return ScrollBarLane.keep(layout)
         }
         BackdropCards.register(in: cards)   // [backdrop-cards]

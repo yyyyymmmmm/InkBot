@@ -321,8 +321,6 @@ struct LinkWalletSetupView: View {
             }
         } header: { InkBotSectionLabel {
             Text("Ready for Shopping")
-        } } footer: { InkBotSectionFooter {
-            Text("When you ask a bot to buy a physical item or place an order, it sends a one-tap Link approval before anything is charged.")
         } }
 
         Section {

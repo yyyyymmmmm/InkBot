@@ -85,11 +85,10 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     }
     #endif
 
-    nonisolated private enum Section: Hashable, Sendable { case list(BotListSectionID), tileShortcuts, loading, token, notice }
+    nonisolated private enum Section: Hashable, Sendable { case list(BotListSectionID), tileShortcuts, loading, notice }
     nonisolated private enum Item: Hashable, Sendable {
         case tile(String), row(String), header(BotListSectionID), skeleton(Int)
         case notice(String)          // [offline] the slow-load or stale-list card ("slow" / "stale"), spec 3x-offline §4
-        case token(String)           // the filter token under the bar (what it names)
         case hint(String)            // settings stream: an empty user section's hint row (section id)
         case room(String), roomTile(String)   // [groups] a group chat's row or pinned tile (room key)
         case chat(String)            // [chats-under] one of a bot's chats under its row (bot id + U+001F + session id)
@@ -347,14 +346,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         pageHeader.addSubview(kindSegments)
         view.addSubview(pageHeader)
         pageBackdrop?.clear(pageHeader)
-        syncKindSegments()
-    }
-
-    private func syncKindSegments() {
-        guard pageHeaderInstalled else { return }
-        let titles = BotKindFilter.allCases.map(\.title)
-        let index = BotKindFilter.allCases.firstIndex(of: kind) ?? 0
-        kindSegments.display(titles, selected: index)
+        kindSegments.display(BotKindFilter.allCases.map(\.title), selected: BotKindFilter.allCases.firstIndex(of: kind) ?? 0)
     }
 
     private func layoutPageHeader() {
@@ -1111,13 +1103,6 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             cell.contentConfiguration = UIHostingConfiguration { BotSectionHintView() }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
         }
-        let tokenRegistration = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, text in
-            cell.contentConfiguration = UIHostingConfiguration {
-                PageFilterToken(text: text) { self?.clearFilters() }
-            }.inkBotMargins()
-            .margins(.all, 0)
-            cell.backgroundConfiguration = .clear()
-        }
         let skeletonRegistration = UICollectionView.CellRegistration<SoftCardListCell, Int> { cell, _, _ in
             cell.contentConfiguration = UIHostingConfiguration { BotSkeletonRowView() }.inkBotMargins().margins(.all, 0)
             cell.backgroundConfiguration = .clear()
@@ -1316,7 +1301,6 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             case .skeleton(let n): collectionView.dequeueConfiguredReusableCell(using: skeletonRegistration, for: indexPath, item: n)
             case .notice(let kind): collectionView.dequeueConfiguredReusableCell(using: noticeRegistration, for: indexPath, item: kind)
             case .hint(let id): collectionView.dequeueConfiguredReusableCell(using: hintRegistration, for: indexPath, item: id)
-            case .token(let text): collectionView.dequeueConfiguredReusableCell(using: tokenRegistration, for: indexPath, item: text)
             case .room(let id): collectionView.dequeueConfiguredReusableCell(using: roomRegistration, for: indexPath, item: id)          // [groups]
             case .roomTile(let id): collectionView.dequeueConfiguredReusableCell(using: roomTileRegistration, for: indexPath, item: id)  // [groups]
             case .chat(let key): collectionView.dequeueConfiguredReusableCell(using: chatRegistration, for: indexPath, item: key)       // [chats-under]
@@ -1431,10 +1415,6 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         headerSections.removeAll()
-        if let token = BotsBar.token(kind: kind, activity: activity) {
-            snapshot.appendSections([.token])
-            snapshot.appendItems([.token(token)])
-        }
         if let appModel, appModel.isAllGatewaysActive {
             let roster = appModel.unifiedRoster(query: query, activity: activity, kind: kind, showHiddenInSearch: !collapsed.contains(.hidden))
             unifiedRoster = roster
@@ -1564,7 +1544,6 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         }
         remarkOnShow()   // [m9/ipad]
         updateEmptyState(bots: bots)
-        updateBar()
         updateSubtitle()
         prioritizeVisibleDetails()
         if !bots.isEmpty, view.window != nil { schedulePeek() }   // [botslist] the rows may arrive after the list showed
@@ -1808,7 +1787,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             hasher.combine(collapsed.contains(id))
             hasher.combine(organizer?.dropTarget == id)                             // settings stream
             if case .user(let sectionId) = id, let moves = organizer?.sectionMenu(sectionId) { hasher.combine(moves.canUp); hasher.combine(moves.canDown) }   // VoiceOver's actions
-        case .hint(let id), .token(let id):
+        case .hint(let id):
             hasher.combine(id)
         case .skeleton(let n):
             hasher.combine(n)
@@ -2005,15 +1984,6 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 empty.button = button
                 empty.buttonProperties.primaryAction = UIAction { [weak self] _ in if let self { make(self) } }
             }
-            config = empty
-        } else if activity != .all, noResults {
-            var empty = InkBotEmptyState.configuration(symbol: "line.3.horizontal.decrease.circle",
-                                                   title: kind == .groups ? String(localized: "No Group Chats") : String(localized: "No Bots"),
-                                                   text: String(localized: "Nothing matches “\(activity.title)”."))
-            var clear = UIButton.Configuration.inkBotPush()
-            clear.title = String(localized: "Clear Filters")
-            empty.button = clear
-            empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.clearFilters() }
             config = empty
         } else if showsAllHidden(bots: bots) {
             // [morepages] 3x-morepages §6 (`S/ui-bots/roster-empty.tsx:18-19`).
@@ -2488,53 +2458,20 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     // MARK: - Bar (`S/ui-bots/roster-bar.tsx`)
 
     /// [filters-only] Filter is always on the bar, as Sessions' is (owner 2026-11-03: it waited for 8 bots, a second
-    /// gateway or a hidden bot, so a short list never reached Sort By › Manual). The bar only says whether a filter is
-    /// on; [groups] its token names both filters.
-    private func updateBar() {
-        bar.setFilterActive(BotsBar.filtersActive(kind: kind, activity: activity), token: BotsBar.token(kind: kind, activity: activity))
-        inkHeader?.update(add: bar.composeItem, secondary: bar.filterItem)
-        syncKindSegments()
-    }
-
-    /// Activity ›, Sort By ›, then Show N Hidden Bots and Clear Filters (`S/ui-bots/roster-filters.ts`).
-    /// [filters-only] Filters only (owner 2026-11-03): no Switch Gateway here, the title's switcher holds the gateways
-    /// (the same items, with Add Gateway… and Manage Gateways…).
+    /// gateway or a hidden bot, so a short list never reached Sort By › Manual).
+    /// [soft-card-type] The page's kind segments (All / Bots / Group Chats) are the only classification entry: the
+    /// old filtering items (Activity, Show, Clear Filters) and their token chip are gone.
     private func filterMenu() -> [UIMenuElement] {
         let isOpenClaw = services.account?.isOpenClaw == true
-        // On a phone, show both filter groups directly below the filter button.
-        let options: UIMenu.Options = UIDevice.current.userInterfaceIdiom == .phone ? [.displayInline, .singleSelection] : .singleSelection
-        let choices = BotActivityFilter.allCases.map { choice in
-            let item = UIAction(title: choice.title, state: choice == activity ? .on : .off) { [weak self] _ in self?.setActivity(choice) }
-            item.accessibilityIdentifier = "filter.activity." + choice.rawValue
-            return item
-        }
-        let activityMenu = UIMenu(title: String(localized: "Activity"), image: UIImage(systemName: "clock.arrow.circlepath"),
-                                  options: options, children: choices)
-        activityMenu.accessibilityValue = activity.title
-        var items: [UIMenuElement] = [activityMenu]
+        var items: [UIMenuElement] = []
         if !isOpenClaw {
             if UIDevice.current.userInterfaceIdiom != .phone {
                 items += arrangeMenus()
                 items.append(chatsUnderMenu())
             }
-            if groups != nil {   // [groups] Show › (All, Bots, Group Chats) leads the menu
-                let kinds = BotKindFilter.allCases.map { choice in
-                    let action = UIAction(title: choice.title, state: choice == kind ? .on : .off) { [weak self] _ in self?.setKind(choice) }
-                    action.accessibilityIdentifier = "filter.show.\(choice.rawValue)"
-                    return action
-                }
-                let showMenu = UIMenu(title: String(localized: "Show"), image: UIImage(systemName: "person.2"), options: options, children: kinds)
-                showMenu.accessibilityValue = kind.title
-                items.insert(showMenu, at: 0)
-            }
         }
         if UIDevice.current.userInterfaceIdiom == .phone {
-            if activity != .all || kind != .all {
-                items.append(UIAction(title: String(localized: "Clear Filters"), image: UIImage(systemName: "xmark")) { [weak self] _ in self?.clearFilters() })
-            }
-            let filters = UIMenu(title: String(localized: "Filter Agents"), image: UIImage(systemName: "line.3.horizontal.decrease"), children: items)
-            filters.accessibilityIdentifier = "bots.filterAgents"
-            var menu: [UIMenuElement] = [filters]
+            var menu: [UIMenuElement] = []
             if !isOpenClaw, let manage = managementMenu() { menu.append(manage) }
             menu += InkBotToolLink.actions(["spawn-tree"], account: services.account?.id, from: self)
             if !isOpenClaw, let hidden = showHiddenAction() {
@@ -2552,9 +2489,6 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             tail.append(chats)
         }
         if !isOpenClaw, let hidden = showHiddenAction() { tail.append(hidden) }
-        if activity != .all || (!isOpenClaw && kind != .all) {   // [groups]
-            tail.append(UIAction(title: String(localized: "Clear Filters"), image: UIImage(systemName: "xmark")) { [weak self] _ in self?.clearFilters() })
-        }
         if !tail.isEmpty { items.append(UIMenu(options: .displayInline, children: tail)) }
         return items
     }
@@ -2742,13 +2676,6 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         list.pickBot(id)
     }
 
-    func setActivity(_ next: BotActivityFilter) {
-        guard next != activity else { return }
-        Haptics.play(.selection)
-        activity = next
-        reload(animated: true)
-    }
-
     /// [bots-groupby] Filter › Group By: the list drawn again, sections or one list.
     func setGroupBy(_ next: BotGroupBy) {
         guard next != groupBy else { return }
@@ -2769,16 +2696,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         reload(animated: true)
     }
 
-    func clearFilters() {
-        if kind != .all {   // [groups]
-            kind = .all
-            // Only Show was set: `setActivity` has nothing to change, so the tick is played here.
-            if activity == .all { Haptics.play(.selection); reload(animated: true) }
-        }
-        setActivity(.all)
-    }
-
-    /// [groups] Filter › Show.
+    /// [groups] The page's kind segments (All / Bots / Group Chats).
     func setKind(_ next: BotKindFilter) {
         guard next != kind else { return }
         Haptics.play(.selection)

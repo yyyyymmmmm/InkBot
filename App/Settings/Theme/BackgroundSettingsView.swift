@@ -123,7 +123,7 @@ struct BackgroundPage: View {
             List {
                 Section {
                     OpenClawChatBackgroundRow()
-                } footer: { InkBotSectionFooter { Text(BackdropLines.note) } }
+                }
             }
             .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()

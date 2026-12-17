@@ -164,11 +164,6 @@ struct TabOrderPage: View {
         return KanbanTabOverride.value(for: account)
     }
 
-    /// The footer for the choice: what Automatic chose, and where Artifacts is.
-    private func kanbanFooter(_ choice: KanbanTabOverride, account: GatewayAccount) -> String {
-        String(localized: "Available boards open in Tasks. Library always shows files.")
-    }
-
     #if targetEnvironment(macCatalyst)
     /// [mac-settings-in-window] Consolidates the Mac sidebar options into one calm grouped section with inline
     /// subtitles (instead of 4–5 single-row cards with disconnected grey footers). iOS keeps its native sections.
@@ -236,12 +231,6 @@ struct TabOrderPage: View {
                         } icon: {
                             iconBox(Image(uiImage: kanbanGlyph).foregroundStyle(Color.inkBotLabel))
                         }
-                        Text(kanbanFooter(kanban, account: account))
-                            .font(Font.inkBot(.footnote))
-                            .foregroundStyle(Color.inkBotLabel2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.leading, iconWidth + dp(8))
-                            .accessibilityIdentifier("tab-order.kanban-footer")
                     }
                     Spacer(minLength: 16)
                     MacPopUp(label: Self.kanbanName, selection: choice, options: KanbanTabOverride.allCases) { $0.title }
@@ -259,8 +248,7 @@ struct TabOrderPage: View {
             HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
                 SettingsRowLabel(
                     title: String(localized: "Jobs Badge"),
-                    systemImage: "calendar.badge.clock",
-                    subtitle: SettingsWords.jobsBadgeFooter(jobsBadge)
+                    systemImage: "calendar.badge.clock"
                 )
                 .accessibilityIdentifier("tab-order.jobs-badge-footer")
                 Spacer(minLength: 16)
@@ -320,8 +308,6 @@ struct TabOrderPage: View {
                 .revealRow(Self.kanbanRowID, revealed)
             } header: { InkBotSectionLabel {
                 Text("Kanban")
-            } } footer: { InkBotSectionFooter {
-                Text(kanbanFooter(kanban, account: account)).accessibilityIdentifier("tab-order.kanban-footer")
             } }
         }
     }
@@ -366,9 +352,7 @@ struct TabOrderPage: View {
                         .accessibilityIdentifier("settings.jobs-badge")
                     }
             }
-        } footer: { InkBotSectionFooter {
-            Text(SettingsWords.jobsBadgeFooter(jobsBadge)).accessibilityIdentifier("tab-order.jobs-badge-footer")
-        } }
+        }
     }
 
     /// [mac] The Mac shows the tabs in its sidebar, not a bar (stress test 2026-10-31).

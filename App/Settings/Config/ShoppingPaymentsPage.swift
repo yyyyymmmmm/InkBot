@@ -301,8 +301,6 @@ struct ShoppingPaymentsPageView: View {
             .accessibilityIdentifier("shopping.link")
         } header: { InkBotSectionLabel {
             Text("Stripe Link")
-        } } footer: { InkBotSectionFooter {
-            Text("Works on any checkout page. When a bot buys something, it sends a one-tap Link approval before anything is charged. Card numbers never enter chat.")
         } }
     }
 
@@ -355,8 +353,6 @@ struct ShoppingPaymentsPageView: View {
             .accessibilityIdentifier("shopping.shop-pay")
         } header: { InkBotSectionLabel {
             Text("Shop Pay")
-        } } footer: { InkBotSectionFooter {
-            Text("Direct Shopify integration for product search, order tracking, and Shop Pay checkout using your Shop account.")
         } }
     }
 
@@ -442,8 +438,6 @@ struct ShoppingPaymentsPageView: View {
             .accessibilityIdentifier("shopping.vault")
         } header: { InkBotSectionLabel {
             Text("Browser Vault")
-        } } footer: { InkBotSectionFooter {
-            Text("Fallback cards and shipping addresses saved on your gateway for sites without Stripe Link or Shop Pay.")
         } }
     }
 

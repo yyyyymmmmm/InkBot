@@ -275,9 +275,14 @@ struct LiveVoiceSection: View {
                 }
             } header: { InkBotSectionLabel {
                 Text("\(engine.title) Voice")
-            } } footer: { InkBotSectionFooter {
-                Text(footer).accessibilityIdentifier("voice.settings.voice.footer")
-            } }
+            } } footer: {
+                if !failed.isEmpty {
+                    InkBotSectionFooter {
+                        Text(String(localized: "Couldn’t save it for \(ListFormatter.localizedString(byJoining: failed))."))
+                            .accessibilityIdentifier("voice.settings.voice.footer")
+                    }
+                }
+            }
             .onChange(of: engine) { _, _ in chosen = nil; failed = []; samples.stop() }
             .onDisappear { samples.stop() }
         } else {
@@ -291,16 +296,8 @@ struct LiveVoiceSection: View {
                 .accessibilityIdentifier("voice.settings.voice.standard")
             } header: { InkBotSectionLabel {
                 Text("Voice")
-            } } footer: { InkBotSectionFooter {
-                Text(note)
             } }
         }
-    }
-
-    private var footer: String {
-        var text = LiveVoices.sharedFooter
-        if !failed.isEmpty { text += String(localized: " Couldn’t save it for \(ListFormatter.localizedString(byJoining: failed)).") }
-        return text
     }
 
     /// The row has played the sample. The tick moves at once; the save waits for the other bots' voices to be read, and
@@ -388,8 +385,6 @@ struct BotVoicePage: View {
                     }
                 } header: { InkBotSectionLabel {
                     Text("\(engine.title) Voice")
-                } } footer: { InkBotSectionFooter {
-                    Text(LiveVoices.botFooter(botName)).accessibilityIdentifier("bot-voice.footer")
                 } }
             }
         }.inkBotMacSettingsRowInsets() }

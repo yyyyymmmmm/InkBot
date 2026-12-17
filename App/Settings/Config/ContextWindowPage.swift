@@ -49,22 +49,22 @@ struct ContextWindowView: View {
                     customRow
                 } header: { InkBotSectionLabel {
                     Text(modelName.map { String(localized: "\(SettingsWords.possessive(whose)) Default Model, \($0)") } ?? String(localized: "\(SettingsWords.possessive(whose)) Default Model"))
-                } } footer: { InkBotSectionFooter {
-                    VStack(alignment: .leading, spacing: dp(6)) {
-                        if let problem { Text(problem).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("context-window.problem") }
-                        else if let caution = Self.localizedCaution(current, own: own) {
-                            Text(caution).foregroundStyle(Color.inkBotOrange).accessibilityIdentifier("context-window.caution")
+                } } footer: {
+                    if problem != nil || Self.localizedCaution(current, own: own) != nil {
+                        InkBotSectionFooter {
+                            VStack(alignment: .leading, spacing: dp(6)) {
+                                if let problem { Text(problem).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("context-window.problem") }
+                                else if let caution = Self.localizedCaution(current, own: own) {
+                                    Text(caution).foregroundStyle(Color.inkBotOrange).accessibilityIdentifier("context-window.caution")
+                                }
+                            }
                         }
-                        Text("How much of a chat the model reads at once. A smaller window costs less per message, as Hermes sums up older messages sooner. Hermes needs at least \(ContextWindow.label(ContextWindow.minimum)).")
-                        Text("A chat on another model uses that model’s own. New chats use the size you pick.")
                     }
-                } }
+                }
                 Section {
                     ValueRow(title: String(localized: "Compression"), value: compressionSummary) { openCompression() }
                         .accessibilityIdentifier("context-window.compression")
-                } footer: { InkBotSectionFooter {
-                    Text("When a chat nears its window, Hermes sums up its older messages to make room.")
-                } }
+                }
             }
         }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin

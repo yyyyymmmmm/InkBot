@@ -203,10 +203,20 @@ import UIKit
         let table = dashboard.view.subviews.flatMap { [$0] + $0.subviews }.compactMap { $0 as? UITableView }.first
         #expect(table != nil)
         if UIDevice.current.userInterfaceIdiom == .phone {
-            let control = table?.tableHeaderView?.subviews.compactMap { $0 as? InkBotListSegments }.first?.control
+            // The title and segments are pinned above the list, not a table header that scrolls away.
+            #expect(table?.tableHeaderView == nil)
+            let strips = dashboard.view.subviews.flatMap { [$0] + $0.subviews }.compactMap { $0 as? InkBotListSegments }
+            let control = strips.first?.control
+            #expect(strips.count == 1)
             #expect(control?.numberOfSegments == 3)
             #expect(control?.selectedSegmentIndex == 0)
             #expect(control?.accessibilityIdentifier == "inkbot.tasks.status")
+            if let table { #expect(strips.first?.isDescendant(of: table) == false) }
+            let heading = dashboard.view.subviews.flatMap { $0.subviews.compactMap { $0 as? UILabel } }
+                .first { $0.text == "Task Overview" }
+            #expect(heading != nil)
+            #expect(heading?.numberOfLines == 1)
+            #expect(heading?.accessibilityTraits.contains(.header) == true)
         } else {
             #expect(table?.tableHeaderView == nil)
         }

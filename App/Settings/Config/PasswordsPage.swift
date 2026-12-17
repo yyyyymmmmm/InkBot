@@ -185,8 +185,6 @@ struct PasswordsPageView: View {
                     if DeviceWord.isMac { addRow }
                 } header: { InkBotSectionLabel {
                     Text("Logins, Cards & Addresses")
-                } } footer: { InkBotSectionFooter {
-                    Text(savedFooter)
                 } }
             }
             ForEach(groups) { group in
@@ -196,9 +194,7 @@ struct PasswordsPageView: View {
                     if DeviceWord.isMac, last { addRow }
                 } header: { InkBotSectionLabel {
                     Text(group.title)
-                } } footer: {
-                    if last { InkBotSectionFooter { Text(savedFooter) } }
-                }
+                } }
             }
         }
     }
@@ -309,10 +305,6 @@ struct PasswordsPageView: View {
                 }
             } header: { InkBotSectionLabel {
                 Text("Password Managers")
-            } } footer: { InkBotSectionFooter {
-                Text(onePassword.supported
-                     ? String(localized: "Let bots fill logins from a password manager on \(HostWord.localizedPhrase). 1Password is allowed in its own app there, once, with no master password.")
-                     : String(localized: "Let bots fill logins from a password manager on \(HostWord.localizedPhrase). Its master password is sent once to unlock it and never kept."))
             } }
         }
     }
@@ -333,8 +325,6 @@ struct PasswordsPageView: View {
             .accessibilityIdentifier("passwords.tool-keys")
         } header: { InkBotSectionLabel {
             Text("Keys")
-        } } footer: { InkBotSectionFooter {
-            Text(String(localized: "Kept in Hermes’s settings on \(HostWord.localizedPhrase). InkBot shows them hidden."))
         } }
     }
 
@@ -359,8 +349,6 @@ struct PasswordsPageView: View {
             .accessibilityIdentifier("passwords.composio")
         } header: { InkBotSectionLabel {
             Text("On This \(DeviceWord.name)")
-        } } footer: { InkBotSectionFooter {
-            Text("Kept in this \(DeviceWord.name)’s Keychain. The password you sign in with isn’t kept, only the sign-in it gives back.")
         } }
     }
 

@@ -221,9 +221,7 @@ struct OpenClawThemeSyncSection: View {
 
     private var footer: String? {
         guard model.catalog != nil else { return nil }
-        return model.canSave
-            ? String(localized: "Follow applies the gateway’s built-in theme and appearance mode while this page is open. Save to Gateway updates the Control UI on your other devices.")
-            : String(localized: "Follow applies the gateway’s built-in theme and appearance mode while this page is open. This connection has read-only access to themes.")
+        return model.canSave ? nil : String(localized: "This connection has read-only access to themes.")
     }
 
     var body: some View {

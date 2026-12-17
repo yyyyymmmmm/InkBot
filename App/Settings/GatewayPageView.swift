@@ -515,10 +515,13 @@ struct GatewayPageView: View {
                         .accessibilityIdentifier("gateway.edit")
                     }
                 }
-            } } footer: { InkBotSectionFooter {
-                Text(model.footer)
-                    .foregroundStyle(model.failure == nil ? Color.inkBotLabel2 : Color.inkBotRed)
-            } }
+            } } footer: {
+                if let failure = model.failure {
+                    InkBotSectionFooter {
+                        Text(failure).foregroundStyle(Color.inkBotRed)
+                    }
+                }
+            }
 
             connectionSettings
 
@@ -530,9 +533,7 @@ struct GatewayPageView: View {
                     }
                     .tint(Color.inkBotTint)
                     .accessibilityIdentifier("gateway.all-gateways")
-                } footer: { InkBotSectionFooter {
-                    Text(model.allGatewaysFooter)
-                } }
+                }
             }
 
             Section {
@@ -631,8 +632,6 @@ struct GatewayPageView: View {
                     .accessibilityIdentifier("gateway.keychain")
             } header: { InkBotSectionLabel {
                 Text("Connection")
-            } } footer: { InkBotSectionFooter {
-                Text(model.connectionFooter)
             } }
 
             // Where to restart or update this gateway: Status & Maintenance, one tap from its own page (UX study #189).

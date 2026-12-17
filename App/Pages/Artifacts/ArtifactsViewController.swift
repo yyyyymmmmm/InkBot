@@ -26,7 +26,13 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     /// Enabled only by the fourth root. Bot Info and secondary instances
     /// retain their existing presentation, data sources, permissions and source chat routes.
     var isInkBotLibrary = false {
-        didSet { if isInkBotLibrary { title = String(localized: "Work Library") } }
+        didSet {
+            if isInkBotLibrary { title = String(localized: "Work Library") }
+            if isViewLoaded {
+                installLibraryPageHeader()
+                view.setNeedsLayout()
+            }
+        }
     }
     private var isPhoneLibrary: Bool { isInkBotLibrary && UIDevice.current.userInterfaceIdiom == .phone }
     private var layoutPan: UIPanGestureRecognizer?
@@ -53,6 +59,13 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     }
 
     private var libraryHeader: InkBotHeader?
+    /// [soft-cards] The phone Library's fixed heading and category segments, pinned under the bar as Bots' are:
+    /// they stay put while the list scrolls under them.
+    private let libraryPageHeader = UIView()
+    private let libraryTitleLabel = UILabel()
+    private let librarySegments = InkBotListSegments(frame: .zero)
+    private var libraryPageHeaderInstalled = false
+    private var pageBackdrop: PageBackdrop?
     // The main library has a device-local layout preference.
     private static let libraryGridKey = "inkbot.library.grid"
     private var libraryCards = UserDefaults.standard.bool(forKey: ArtifactsViewController.libraryGridKey)
@@ -151,28 +164,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             groups[name, default: []].append(record.kind == .image ? .image(record.id) : .row(record.id))
         }
         return order.map { ($0, groups[$0] ?? []) }
-    }
-    /// Keep the task page's segmented control, with horizontal overflow for longer category lists.
-    private struct LibraryCategoryBar: UIViewRepresentable {
-        let categories: [Category]
-        let selected: Category?
-        let choose: (Category) -> Void
-
-        func makeUIView(context: Context) -> InkBotListSegments {
-            let strip = InkBotListSegments(frame: .zero)
-            strip.control.accessibilityIdentifier = "inkbot.library.categories"
-            return strip
-        }
-
-        func updateUIView(_ strip: InkBotListSegments, context: Context) {
-            let index = selected.flatMap { categories.firstIndex(of: $0) } ?? UISegmentedControl.noSegment
-            strip.display(categories.map(\.title), selected: index)
-            // A stable identifier replaces the previous handler when the available categories change.
-            strip.control.addAction(UIAction(identifier: .init("inkbot.library.category")) { [weak strip] _ in
-                guard let index = strip?.control.selectedSegmentIndex, categories.indices.contains(index) else { return }
-                choose(categories[index])
-            }, for: .valueChanged)
-        }
     }
 
     private func chooseCategory(_ choice: Category) {
@@ -397,6 +388,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         if tabRoot || toolRoot { ListBarAppearance.pinTitle(in: self, grouped: false, softEdgeAround: collectionView) }
         if toolRoot { ListBarAppearance.dropLookTitle(navigationItem) }   // `pinTitle` set the tab's label
         let backdrop = PageBackdrop.install(in: self, clearing: [collectionView])   // [backdrop] Theme › App Background
+        pageBackdrop = backdrop
         // [soft-cards] The days' headings lose their band on a card, and get it back off one.
         backdrop.onCardsChange = { [weak self] in
             guard let self else { return }
@@ -416,6 +408,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                                          search: { [weak self] in self?.searchCapsule?.openSearch() }, add: nil, secondary: libraryFilterItem)
         }
         if isInkBotLibrary { updateLibraryBar() }
+        installLibraryPageHeader()
         configureDataSource()
         if barFilterHost { placeBarFilter() }
         claimStore()
@@ -434,8 +427,12 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 || previous.accessibilityContrast != vc.traitCollection.accessibilityContrast
             if appearanceChanged {
                 guard vc.viewIfLoaded?.window != nil else { return }
+                vc.libraryTitleLabel.font = InkBotListMetrics.headingFont
+                vc.view.setNeedsLayout()
                 vc.reload(animated: false)
             } else {
+                vc.libraryTitleLabel.font = InkBotListMetrics.headingFont
+                vc.view.setNeedsLayout()
                 vc.reload(animated: false)
             }
         }
@@ -540,7 +537,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     // MARK: Layout
 
     /// The heading scrolls with the rows but stays outside the section surface.
-    private func cardRows(_ section: NSCollectionLayoutSection, heading: Bool, width: CGFloat = .infinity) {
+    private func cardRows(_ section: NSCollectionLayoutSection, heading: Bool, index: Int, width: CGFloat = .infinity) {
         guard BackdropCards.on(self) else { return }
         let height = heading ? ceil(InkBotSectionHeaderStyle.uiFont.lineHeight) + dp(14) : 0
         if heading {
@@ -549,6 +546,11 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)]
         }
         BackdropCards.card(section, on: true, header: heading, excludingHeader: height, width: width)
+        // [soft-card-type] A folded or empty block is its title alone: no card under it.
+        if collectionView.numberOfItems(inSection: index) == 0 {
+            section.decorationItems.removeAll()
+            section.contentInsets.bottom = heading ? BackdropCards.pad : 0
+        }
     }
 
     private func makeLayout() -> UICollectionViewLayout {
@@ -557,14 +559,14 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             switch section {
             case .libraryRecent:
                 let layout = self.libraryLayout(environment)
-                if !self.libraryCards { self.cardRows(layout, heading: false, width: environment.container.effectiveContentSize.width) }
+                if !self.libraryCards { self.cardRows(layout, heading: false, index: index, width: environment.container.effectiveContentSize.width) }
                 return ScrollBarLane.keep(layout)
             case .day where self.isInkBotLibrary, .library:
                 let layout = self.libraryLayout(environment)
                 layout.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
                     layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(38)),
                     elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)]
-                if !self.libraryCards { self.cardRows(layout, heading: true, width: environment.container.effectiveContentSize.width) }
+                if !self.libraryCards { self.cardRows(layout, heading: true, index: index, width: environment.container.effectiveContentSize.width) }
                 return ScrollBarLane.keep(layout)
             case .images where self.isGrid:
                 return ScrollBarLane.keep(self.gridImagesLayout(environment))
@@ -593,6 +595,11 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                     let foot = self.dataSource?.sectionIdentifier(for: index + 1) == .showAllImages
                     BackdropCards.card(s, on: BackdropCards.on(self), header: true, keepWidth: true, join: foot ? .below : [], extraBottom: foot ? 0 : 10,
                                        width: environment.container.effectiveContentSize.width)
+                    // [soft-card-type] An empty grid is its title alone: no card under it.
+                    if self.collectionView.numberOfItems(inSection: index) == 0 {
+                        s.decorationItems.removeAll()
+                        if BackdropCards.on(self) { s.contentInsets.bottom = BackdropCards.pad }
+                    }
                 } else {
                     s.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: 0, bottom: dp(4), trailing: 0)
                 }
@@ -625,15 +632,23 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 config.headerTopPadding = 0
                 let s = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
                 if case .day = section {
-                    self.cardRows(s, heading: true, width: environment.container.effectiveContentSize.width)
+                    self.cardRows(s, heading: true, index: index, width: environment.container.effectiveContentSize.width)
                 }
                 let above = index > 0 ? self.dataSource?.sectionIdentifier(for: index - 1) : nil
                 switch section {
                 case .showAllImages where above == .images:
                     // The foot's words stand in a 44 pt row: its own room under them is enough.
                     BackdropCards.card(s, on: BackdropCards.on(self), join: .above, extraBottom: -BackdropCards.pad)
+                    if BackdropCards.on(self), self.collectionView.numberOfItems(inSection: index) == 0 {
+                        s.decorationItems.removeAll()
+                        s.contentInsets.bottom = 0   // its join above leaves no gap to restore
+                    }
                 case .more:
                     BackdropCards.card(s, on: BackdropCards.on(self))
+                    if BackdropCards.on(self), self.collectionView.numberOfItems(inSection: index) == 0 {
+                        s.decorationItems.removeAll()
+                        s.contentInsets.bottom = 0
+                    }
                 default: break
                 }
                 return ScrollBarLane.keep(s)
@@ -895,46 +910,31 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                                 }
                             }
                             .inkBotColumn(fallback: 16)
-                            .padding(.top, phone ? InkBotSpacing.controlGap : 0)
-                        } else {
-                            if phone {
-                                // Keep the same title box and control gap as Task Overview; no implicit stack gap.
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text("Work Library")
-                                        .font(Font(InkBotListMetrics.headingFont as CTFont))
-                                        .foregroundStyle(Color.inkBotLabel)
-                                        .accessibilityAddTraits(.isHeader)
-                                        .accessibilityIdentifier("inkbot.library.heading")
-                                        .frame(height: InkBotListMetrics.headingHeight)
-                                        .inkBotColumn()
-                                        .padding(.top, InkBotSpacing.titleGap)
-                                    LibraryCategoryBar(categories: categories, selected: selected) { [weak self] choice in
-                                        self?.chooseCategory(choice)
+                            .padding(.top, 0)
+                        } else if !phone {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 4) {
+                                    ForEach(categories, id: \.self) { choice in
+                                        Button { self?.chooseCategory(choice) } label: {
+                                            Text(choice.title).font(Font.inkBot(.subheadline).weight(.medium))
+                                                .padding(.horizontal, InkBotSpacing.itemGap).padding(.vertical, InkBotSpacing.controlGap)
+                                                .foregroundStyle(choice == selected ? Color.accentColor : Color.inkBotLabel2)
+                                                .background(choice == selected ? Color.accentColor.opacity(0.12) : Color.clear, in: Capsule())
+                                        }.accessibilityIdentifier("library.category." + choice.rawValue)
                                     }
-                                    .frame(height: InkBotListMetrics.height)
-                                    .padding(.top, InkBotSpacing.controlGap)
-                                    // The first card one gap under the segments, as the cards are from each other.
-                                    .padding(.bottom, BackdropCards.topGap)
-                                }
-                            } else {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 4) {
-                                        ForEach(categories, id: \.self) { choice in
-                                            Button { self?.chooseCategory(choice) } label: {
-                                                Text(choice.title).font(Font.inkBot(.subheadline).weight(.medium))
-                                                    .padding(.horizontal, InkBotSpacing.itemGap).padding(.vertical, InkBotSpacing.controlGap)
-                                                    .foregroundStyle(choice == selected ? Color.accentColor : Color.inkBotLabel2)
-                                                    .background(choice == selected ? Color.accentColor.opacity(0.12) : Color.clear, in: Capsule())
-                                            }.accessibilityIdentifier("library.category." + choice.rawValue)
-                                        }
-                                    }.padding(.horizontal, 12).frame(minHeight: 44)
-                                }
+                                }.padding(.horizontal, 12).frame(minHeight: 44)
                             }
                             if !text.isEmpty {
                                 PageFilterToken(text: text, identifier: "inkbot.library.clear") { self?.clearLibraryFilters() }
                             }
+                        } else if !text.isEmpty {
+                            // [library-header] The heading and segments stay pinned above the list; only extra filters
+                            // and selection controls belong to this scrolling row.
+                            PageFilterToken(text: text, identifier: "inkbot.library.clear") { self?.clearLibraryFilters() }
                         }
-                    }.buttonStyle(.plain)
+                    }
+                    .padding(.bottom, phone ? BackdropCards.topGap : 0)
+                    .buttonStyle(.plain)
                 }.margins(.all, 0)
                 cell.backgroundConfiguration = .clear()
                 return
@@ -1504,6 +1504,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
 
     func reload(animated: Bool) {
         guard isViewLoaded else { return }
+        syncLibraryPageHeader()
         let all = store.artifacts.filter(matches)
         records = Dictionary(store.artifacts.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         // [pins] A pinned file a newer chat named again: the pin's Show in Chat goes there.
@@ -1517,10 +1518,12 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         let images = all.filter { $0.kind == .image && !previews.isTiny($0) }
         let rows = all.filter { $0.kind != .image && (filter == nil || $0.kind == filter) }
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-        if barFilter == nil {
+        let phoneLibrary = isPhoneLibrary
+        let libraryFilterNeeded = !phoneLibrary || selecting || currentScope != PagesScope.all || !Category.tabs.contains(category)
+        if barFilter == nil, libraryFilterNeeded {
             snapshot.appendSections([.filter])
             snapshot.appendItems([.filter], toSection: .filter)
-        } else {
+        } else if barFilter != nil {
             barFilter?.select([nil, .image, .file, .link].firstIndex(of: filter) ?? 0)
         }
         let pinned = isInkBotLibrary && !pins.pins.isEmpty ? visiblePins().filter { inCategory($0) } : []
@@ -1698,6 +1701,63 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     /// Recalculate the empty state margins when a split pane changes size.
     private var stateMarginsSize: CGSize = .zero
 
+    /// [library-header] The phone Library's fixed heading and category segments, pinned under the bar as Bots' are:
+    /// the list scrolls under them, starting one gap (`BackdropCards.topGap`) below the segments.
+    private func installLibraryPageHeader() {
+        guard isPhoneLibrary, !libraryPageHeaderInstalled else { return }
+        libraryPageHeaderInstalled = true
+        libraryPageHeader.backgroundColor = InkBotPalette.panePage
+        libraryPageHeader.accessibilityIdentifier = "inkbot.library.pageHeader"
+        libraryTitleLabel.text = String(localized: "Work Library")
+        libraryTitleLabel.font = InkBotListMetrics.headingFont
+        libraryTitleLabel.textColor = InkBotPalette.label
+        libraryTitleLabel.accessibilityTraits = .header
+        libraryTitleLabel.accessibilityIdentifier = "inkbot.library.heading"
+        libraryTitleLabel.adjustsFontForContentSizeCategory = true
+        libraryPageHeader.addSubview(libraryTitleLabel)
+        librarySegments.control.accessibilityIdentifier = "inkbot.library.categories"
+        librarySegments.control.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            let index = self.librarySegments.control.selectedSegmentIndex
+            guard Category.tabs.indices.contains(index) else { return }
+            self.chooseCategory(Category.tabs[index])
+        }, for: .valueChanged)
+        libraryPageHeader.addSubview(librarySegments)
+        view.addSubview(libraryPageHeader)
+        pageBackdrop?.clear(libraryPageHeader)
+        collectionView.contentInset.top = BackdropCards.topGap
+        syncLibraryPageHeader()
+    }
+
+    private func syncLibraryPageHeader() {
+        guard libraryPageHeaderInstalled else { return }
+        let tabs = Category.tabs
+        let index = tabs.firstIndex(of: category) ?? UISegmentedControl.noSegment
+        librarySegments.display(tabs.map(\.title), selected: index)
+    }
+
+    private func layoutLibraryPageHeader() {
+        guard isPhoneLibrary, libraryPageHeaderInstalled else { return }
+        let systemTop = max(0, view.safeAreaInsets.top - additionalSafeAreaInsets.top)
+        let inkHeight = libraryHeader?.isHidden == false ? (libraryHeader?.height ?? 0) : 0
+        let width = view.bounds.width
+        guard width > 0 else { return }
+        let inset = InkBotListMetrics.inset(width)
+        let titleHeight = InkBotListMetrics.headingHeight
+        let titleTop = InkBotSpacing.titleGap
+        let segmentTop = titleTop + titleHeight + InkBotSpacing.controlGap
+        let segmentHeight = InkBotListMetrics.height
+        let height = segmentTop + segmentHeight
+        let frame = CGRect(x: 0, y: systemTop + inkHeight, width: width, height: height)
+        if libraryPageHeader.frame != frame { libraryPageHeader.frame = frame }
+        let titleFrame = CGRect(x: inset, y: titleTop, width: max(0, width - 2 * inset), height: titleHeight)
+        if libraryTitleLabel.frame != titleFrame { libraryTitleLabel.frame = titleFrame }
+        let stripFrame = CGRect(x: 0, y: segmentTop, width: width, height: segmentHeight)
+        if librarySegments.frame != stripFrame { librarySegments.frame = stripFrame }
+        let total = inkHeight + height
+        if abs(additionalSafeAreaInsets.top - total) > 0.5 { additionalSafeAreaInsets.top = total }
+    }
+
     /// [duo] Keeps the collection inside the side safe area (clear of the Duo's 84 pt vertical status/bar column);
     /// zero on every other iPhone, iPad and Mac.
     private func layoutCollectionView() {
@@ -1715,12 +1775,14 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
 
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
+        layoutLibraryPageHeader()
         layoutCollectionView()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         libraryHeader?.layout()
+        layoutLibraryPageHeader()
         layoutCollectionView()
         if barFilterHost, dataSource != nil { placeBarFilter() }
         // [mac] Stress test 2026-10-28 #9: the window grew or shrank under an empty state; centre it again.

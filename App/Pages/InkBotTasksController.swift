@@ -575,6 +575,10 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             heading.text = String(localized: "Task Overview")
             heading.textColor = InkBotPalette.label
             heading.accessibilityTraits.insert(.header)
+            heading.numberOfLines = 1
+            heading.lineBreakMode = .byTruncatingTail
+            heading.adjustsFontSizeToFitWidth = true
+            heading.minimumScaleFactor = 0.7
             filters.addSubview(heading)
             filters.addSubview(statusStrip)
             registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self]) {
@@ -606,6 +610,8 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             ListBarAppearance.pinTitle(in: self, grouped: false, softEdgeAround: list)
         }
         if phone {
+            // The title and its segments stay fixed under the custom header; the list scrolls beneath them.
+            view.addSubview(filters)
             // Install after the title band so it shares the Library's wallpaper and safe-area alignment.
             PageBackdrop.install(in: self, clearing: [list]).onCardsChange = { [weak self] in
                 self?.list.reloadData()
@@ -716,61 +722,103 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
     }
 
     private func updateScopeHeader() {
+        if phone {
+            layoutPhoneHeader()
+            return
+        }
         let width = list.bounds.width
         let inset = InkBotListMetrics.inset(width)
         let height = InkBotListMetrics.height
-        var top: CGFloat = 0
-        if phone {
-            let ink = PageBackdrop.inkStyle(on: self)
-            if filters.overrideUserInterfaceStyle != ink { filters.overrideUserInterfaceStyle = ink }
-            if let templateHeader, templateHeader.overrideUserInterfaceStyle != ink {
-                templateHeader.overrideUserInterfaceStyle = ink
+        searchScope.isHidden = true
+        if let bot = selectedProfile, let context {
+            let name = context.botName(bot)
+            if clearScope.isHidden || clearScope.configuration?.title != name
+                || clearScope.configuration?.contentInsets.leading != inset {
+                var config = UIButton.Configuration.plain()
+                config.baseForegroundColor = InkBotPalette.tintText
+                config.image = UIImage(systemName: "xmark.circle.fill")
+                config.imagePadding = 6
+                config.title = name
+                config.titleLineBreakMode = .byTruncatingTail
+                config.contentInsets = .init(top: 0, leading: inset, bottom: 0, trailing: inset)
+                clearScope.configuration = config
             }
-            heading.isHidden = searchCapsule?.searchController?.isActive == true
-            heading.font = InkBotListMetrics.headingFont
-            heading.frame = CGRect(x: inset, y: InkBotSpacing.titleGap, width: max(0, width - 2 * inset),
-                                   height: InkBotListMetrics.headingHeight)
-            top = heading.isHidden ? 0 : heading.frame.maxY
-            statusStrip.frame = CGRect(x: 0, y: top + InkBotSpacing.controlGap, width: width, height: height)
-            // The first card one gap under the heading or segments, as the cards are from each other.
-            top = (statusStrip.isHidden ? top : statusStrip.frame.maxY) + BackdropCards.topGap
+            let frame = CGRect(x: 0, y: 0, width: width, height: height)
+            if clearScope.frame != frame { clearScope.frame = frame }
+        } else if onlyCurrent {
+            onlyCurrent = false
+            updateItems()
         }
+        clearScope.isHidden = selectedProfile == nil
+        guard !clearScope.isHidden else {
+            if list.tableHeaderView != nil { list.tableHeaderView = nil }
+            return
+        }
+        let size = CGSize(width: width, height: height)
+        if list.tableHeaderView == nil || filters.frame.size != size {
+            filters.frame.size = size
+            list.tableHeaderView = filters
+        }
+    }
+
+    /// The phone page pins its title and status segments under the custom header while the list scrolls beneath
+    /// them (as the Bots page does): the page's safe area grows by the header's height, and the list starts under it.
+    /// The heading keeps one line and follows Dynamic Type; a taller header moves the list down instead of over it.
+    private func layoutPhoneHeader() {
+        guard filters.superview != nil else { return }
+        let width = view.bounds.width
+        guard width > 0 else { return }
+        let inset = InkBotListMetrics.inset(width)
+        let segmentHeight = InkBotListMetrics.height
+        let ink = PageBackdrop.inkStyle(on: self)
+        if filters.overrideUserInterfaceStyle != ink { filters.overrideUserInterfaceStyle = ink }
+        if let templateHeader, templateHeader.overrideUserInterfaceStyle != ink {
+            templateHeader.overrideUserInterfaceStyle = ink
+        }
+        let searching = searchCapsule?.searchController?.isActive == true
+        heading.isHidden = searching
+        heading.font = InkBotListMetrics.headingFont
+        heading.frame = CGRect(x: inset, y: InkBotSpacing.titleGap, width: max(0, width - 2 * inset),
+                               height: InkBotListMetrics.headingHeight)
+        var top = heading.isHidden ? 0 : heading.frame.maxY
+        statusStrip.frame = CGRect(x: 0, y: top + InkBotSpacing.controlGap, width: width, height: segmentHeight)
+        // The first card one gap under the heading or segments, as the cards are from each other.
+        top = (statusStrip.isHidden ? top : statusStrip.frame.maxY) + BackdropCards.topGap
         // Keep the full roster available while searching without adding another toolbar button.
-        let picking = phone && searchCapsule?.searchController?.isActive == true && (context?.bots.count ?? 0) > 1
+        let picking = searching && (context?.bots.count ?? 0) > 1
         searchScope.isHidden = !picking
         if picking {
             searchScope.setTitle(ScopeMenu.title(scope: jobs.scope, bots: context?.bots ?? []), for: .normal)
             searchScope.setImage(UIImage(systemName: "line.3.horizontal.decrease.circle"), for: .normal)
             searchScope.tintColor = InkBotPalette.tintText
-            searchScope.frame = CGRect(x: inset, y: top, width: max(0, width - 2 * inset), height: height)
+            searchScope.frame = CGRect(x: inset, y: top, width: max(0, width - 2 * inset), height: segmentHeight)
         }
         if !picking, let bot = selectedProfile, let context {
             let name = context.botName(bot)
-            if !clearScope.isHidden, clearScope.configuration?.title == name,
-               clearScope.frame == CGRect(x: 0, y: top, width: width, height: height) { return }
-            var config = UIButton.Configuration.plain()
-            config.baseForegroundColor = InkBotPalette.tintText
-            config.image = UIImage(systemName: "xmark.circle.fill")
-            config.imagePadding = 6
-            config.title = name
-            config.titleLineBreakMode = .byTruncatingTail
-            config.contentInsets = .init(top: 0, leading: inset, bottom: 0, trailing: inset)
-            clearScope.configuration = config
-            clearScope.frame = CGRect(x: 0, y: top, width: width, height: height)
+            if clearScope.isHidden || clearScope.configuration?.title != name
+                || clearScope.configuration?.contentInsets.leading != inset {
+                var config = UIButton.Configuration.plain()
+                config.baseForegroundColor = InkBotPalette.tintText
+                config.image = UIImage(systemName: "xmark.circle.fill")
+                config.imagePadding = 6
+                config.title = name
+                config.titleLineBreakMode = .byTruncatingTail
+                config.contentInsets = .init(top: 0, leading: inset, bottom: 0, trailing: inset)
+                clearScope.configuration = config
+            }
+            clearScope.frame = CGRect(x: 0, y: top, width: width, height: segmentHeight)
         } else if onlyCurrent {
             onlyCurrent = false
             updateItems()
         }
         clearScope.isHidden = picking || selectedProfile == nil
-        let size = CGSize(width: width, height: top + (picking || !clearScope.isHidden ? height : 0))
-        guard size.height > 0 else {
-            if list.tableHeaderView != nil { list.tableHeaderView = nil }
-            return
-        }
-        if list.tableHeaderView == nil || filters.frame.size != size {
-            filters.frame.size = size
-            list.tableHeaderView = filters
-        }
+        let height = top + (picking || !clearScope.isHidden ? segmentHeight : 0)
+        let systemTop = max(0, view.safeAreaInsets.top - additionalSafeAreaInsets.top)
+        let inkHeight = header?.isHidden == false ? (header?.height ?? 0) : 0
+        let frame = CGRect(x: 0, y: systemTop + inkHeight, width: width, height: height)
+        if filters.frame != frame { filters.frame = frame }
+        let total = inkHeight + height
+        if abs(additionalSafeAreaInsets.top - total) > 0.5 { additionalSafeAreaInsets.top = total }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -816,6 +864,12 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
 
     @objc private func refreshTaskInk(_ notification: Notification) {
         view.setNeedsLayout()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        guard isViewLoaded, phone else { return }
+        layoutPhoneHeader()
     }
 
     override func viewDidLayoutSubviews() {

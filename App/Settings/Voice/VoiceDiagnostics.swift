@@ -544,8 +544,6 @@ struct VoiceDiagnosticsView: View {
                 }
             } header: { InkBotSectionLabel {
                 Text("Recent Audio Events")
-            } } footer: { InkBotSectionFooter {
-                Text("What was said is never kept here, and neither is your gateway’s address.")
             } }
             Section {
                 Button(action: model.copy) {

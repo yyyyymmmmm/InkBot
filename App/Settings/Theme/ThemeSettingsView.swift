@@ -143,7 +143,6 @@ struct ThemeSettingsView: View {
 
     private func gridFooter(_ state: ThemeState) -> some View {
         VStack(alignment: .leading, spacing: dp(6)) {
-            Text(Self.gridNote(state.side))
             if state.skin.hasOneLook {
                 Text("\(state.skin.label) has one look, so Light and Dark draw the same.")
                     .accessibilityIdentifier("theme.oneLookNote")

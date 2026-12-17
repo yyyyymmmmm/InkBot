@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import InkBot
 
 struct BotListTests {
@@ -330,5 +331,63 @@ struct SignInModelTests {
         await model.attemptTask?.value
         #expect(driver.signIns == 1)
         #expect(model.error == nil && model.busy == nil)
+    }
+}
+
+@MainActor
+struct BotKindSegmentSwitchTests {
+    private final class Services: AppServices {
+        var account: GatewayAccount? = .botsTestAccount
+        var bots: [Bot] = []
+        var sessions: [SessionSummary] = []
+        var connection: ConnectionState = .ready
+        var onBotsChange: (() -> Void)?
+        var onSessionsChange: (() -> Void)?
+        var onConnectionChange: (() -> Void)?
+        func refreshBots() {}
+        func refreshSessions() {}
+        func chat(for bot: Bot) -> ChatSessionModel { UnavailableChat(title: bot.name, profile: bot.id, head: nil) }
+        func chat(for session: SessionSummary) -> ChatSessionModel { UnavailableChat(title: session.title, profile: session.profile, head: nil) }
+        func markRead(_ bot: Bot) {}
+        func signOut() {}
+    }
+
+    private func bot(_ id: String, minutes: Double = 0) -> Bot {
+        Bot(id: id, name: id.capitalized, role: nil, preview: nil,
+            lastActive: Date(timeIntervalSince1970: 1_800_000_000 - minutes * 60), isWorking: false,
+            unread: false, pinned: false, pinOrder: nil, sectionName: nil, hidden: false,
+            canonicalSessionId: nil, head: nil)
+    }
+
+    private func rows(_ view: UICollectionView) -> Int {
+        (0..<view.numberOfSections).reduce(0) { $0 + view.numberOfItems(inSection: $1) }
+    }
+
+    @Test func switchingSegmentsKeepsTheListConsistent() async throws {
+        let services = Services()
+        services.bots = [bot("default"), bot("ada", minutes: 5)]
+        let list = BotsViewController(services: services) { _ in UIViewController() }
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let navigation = UINavigationController(rootViewController: list)
+        window.rootViewController = navigation
+        window.isHidden = false
+        window.layoutIfNeeded()
+        list.loadViewIfNeeded()
+        window.layoutIfNeeded()
+        defer { window.isHidden = true }
+
+        for kind in [BotKindFilter.bots, .groups, .all] {
+            list.setKind(kind)
+            window.layoutIfNeeded()
+            list.collectionView.layoutIfNeeded()
+            #expect(list.kind == kind)
+            #expect(list.collectionView.numberOfSections == list.collectionView.numberOfSections)
+            if kind == .bots {
+                #expect(rows(list.collectionView) == 2)
+            }
+        }
+        #expect(rows(list.collectionView) == 2)
     }
 }

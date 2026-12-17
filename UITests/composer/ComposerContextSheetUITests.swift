@@ -12,10 +12,10 @@ extension ComposerUITests {
         XCTAssertFalse(app.buttons["composer.plus.prompts"].exists)
         let camera = app.buttons["composer.plus.camera"], files = app.buttons["composer.plus.files"]
         XCTAssertTrue(camera.exists && files.exists)
-        XCTAssertEqual(camera.frame.midY, photos.frame.midY, accuracy: 1)
-        XCTAssertLessThan(camera.frame.midX, photos.frame.midX)
-        XCTAssertLessThan(photos.frame.midX, files.frame.midX)
-        XCTAssertEqual(camera.frame.midY, files.frame.midY, accuracy: 1, "Camera and Files are tiles in one row")
+        XCTAssertLessThan(camera.frame.maxY, photos.frame.minY, "the Camera card sits in the top strip above the list rows")
+        XCTAssertEqual(photos.frame.midX, files.frame.midX, accuracy: 1, "Photos and Files are list rows of one card")
+        XCTAssertLessThan(photos.frame.midY, files.frame.midY)
+        XCTAssertFalse(app.buttons["composer.plus.dictate"].exists, "dictation is not an entry in the Add panel")
         XCTAssertFalse(app.buttons["composer.plus.link"].exists)
         XCTAssertFalse(app.buttons["composer.plus.commands"].exists)
         XCTAssertFalse(app.buttons["chat.more.browser"].exists)
@@ -81,10 +81,10 @@ extension ComposerUITests {
             let shot = app.screenshot()
             IPad.shot(app, "composer-add-context-\(pictured ? "white-picture" : "no-picture")-\(mode)", in: self)
             let plus = Self.medianLuminance(shot, in: Self.besideClose(plusClose))
-            // A tile beside the sheet between two tiles (the glass darkens down the sheet, so the gap next to it).
-            let photos = app.buttons["composer.plus.photos"].frame, files = app.buttons["composer.plus.files"].frame
-            let tile = Self.medianLuminance(shot, in: CGRect(x: photos.minX + 8, y: photos.minY + 6, width: photos.width - 16, height: 12))
-            let gap = Self.medianLuminance(shot, in: CGRect(x: photos.maxX + 2, y: photos.minY + 6, width: max(2, files.minX - photos.maxX - 4), height: 12))
+            // The Camera card lifted off the sheet's glass (the glass darkens down the sheet, so the header beside ✕).
+            let camera = app.buttons["composer.plus.camera"].frame
+            let tile = Self.medianLuminance(shot, in: CGRect(x: camera.minX + 8, y: camera.minY + 6, width: camera.width - 16, height: 12))
+            let gap = plus
             app.buttons["Close"].tap()
             XCTAssertTrue(IPad.waitUntil(timeout: 5) { !title.exists })
             Thread.sleep(forTimeInterval: 0.8)

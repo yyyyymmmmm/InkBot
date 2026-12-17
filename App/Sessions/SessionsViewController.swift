@@ -709,11 +709,18 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 // A project's row ends closer to its foot than a chat's: 3 pt more under the last, so the card's ends are even.
                 // Owner 2026-11-13 (a screenshot of Sessions, "Recent > 23" folded): "The padding is off on the bottom
                 // one." A folded group is its name alone, which stood 16 pt under the card's top and 12 pt over its foot.
-                let folded = config.headerMode == .supplementary && !self.isProjectSection(section)
-                    && (self.collectionView as UICollectionView?)?.numberOfItems(inSection: section) == 0
-                BackdropCards.card(list, on: BackdropCards.on(self), header: config.headerMode == .supplementary, keepWidth: open, join: join,
+                let header = config.headerMode == .supplementary
+                let count = (self.collectionView as UICollectionView?)?.numberOfItems(inSection: section) ?? 0
+                let folded = header && !self.isProjectSection(section) && count == 0
+                BackdropCards.card(list, on: BackdropCards.on(self), header: header, keepWidth: open, join: join,
                                    extraBottom: folded ? 5 : self.isProjectSection(section) && !join.contains(.below) ? 3 : 0,
                                    width: environment.container.effectiveContentSize.width)
+                // [soft-card-type] A folded or empty group is its title alone: no card under it (owner 2026-12-17: a
+                // folded "Today > 8" still drew a 20 pt strip of empty card under its title).
+                if count == 0 {
+                    list.decorationItems.removeAll()
+                    if BackdropCards.on(self) { list.contentInsets.bottom = header ? BackdropCards.pad : 0 }
+                }
             }
             return list
         }

@@ -585,9 +585,13 @@ struct ProvidersPageView: View {
                             InkBotMotion.withAnimation { selecting = true }
                         }
                     }
-                } footer: { InkBotSectionFooter {
-                    Text(footer(rows)).accessibilityIdentifier("providers.footer")
-                } }
+                } footer: {
+                    if selecting {
+                        InkBotSectionFooter {
+                            Text(footer(rows)).accessibilityIdentifier("providers.footer")
+                        }
+                    }
+                }
                 // Keep Add Provider… in its own action card so the Providers card holds only uniform 2-line provider rows.
                 if !model.readOnly, !selecting {
                     Section {
@@ -1098,14 +1102,9 @@ struct ProviderPageView: View {
                       disabled: model.readOnly)
                 .accessibilityIdentifier("provider-page.on")
         } footer: {
-            if off || (row.endpoint == nil && prefs.providerName(row.id) != nil) {
+            if off {
                 InkBotSectionFooter {
-                    if row.endpoint == nil, prefs.providerName(row.id) != nil {
-                        Text("Hermes calls it \(row.originalName).")
-                    }
-                    if off {
-                        Text("Its models are out of every model menu. A chat already on one keeps it, and its key stays on \(HostWord.localizedPhrase).")
-                    }
+                    Text("Its models are out of every model menu. A chat already on one keeps it, and its key stays on \(HostWord.localizedPhrase).")
                 }
             }
         }
@@ -1191,15 +1190,13 @@ struct ProviderPageView: View {
             } else {
                 Text("Models")
             }
-        } } footer: { InkBotSectionFooter {
+        } } footer: {
             if !words.isEmpty, shown.isEmpty {
-                Text("No model matches “\(query)”.")
+                InkBotSectionFooter { Text("No model matches “\(query)”.") }
             } else if off {
-                Text("None of these show while the provider is off. Switch it on above to choose which do.")
-            } else {
-                Text("A model a bot is using still shows in model menus.")
+                InkBotSectionFooter { Text("None of these show while the provider is off. Switch it on above to choose which do.") }
             }
-        } }
+        }
     }
 
     private func name(_ id: String, _ row: ManagedProvider) -> String {
@@ -1316,9 +1313,7 @@ struct ProviderPageView: View {
                 }
                 .disabled(locked)
                 .accessibilityIdentifier("provider-page.default-model")
-            } footer: { InkBotSectionFooter {
-                Text("The model this provider starts with when a bot switches to it.")
-            } }
+            }
         } else if let catalogRow = model.catalogRow(row.id), !catalogRow.models.isEmpty {
             let mine = ProviderPrefs.providerKey(model.catalog.mainProvider) == row.id
             Section {
@@ -1335,8 +1330,7 @@ struct ProviderPageView: View {
                 .disabled(locked)
                 .accessibilityIdentifier("provider-page.default-model")
             } footer: { InkBotSectionFooter {
-                Text(DeviceWord.isMac ? SettingsWords.mainModelFooter(defaultBot: router.defaultBotName, otherBots: router.hasOtherBots)
-                     : SettingsWords.appliesOnly(to: router.defaultBotName))
+                Text(SettingsWords.appliesOnly(to: router.defaultBotName))
             } }
         }
     }
@@ -1408,8 +1402,6 @@ struct ProviderPageView: View {
                 }
             } header: { InkBotSectionLabel {
                 Text(row.keys.count == 1 ? String(localized: "Key") : String(localized: "Keys"))
-            } } footer: { InkBotSectionFooter {
-                Text("Saved on \(HostWord.localizedPhrase), never in InkBot.")
             } }
         }
         if let account = row.account, !ProviderAccountsSection.shouldShow(for: row, model: model) {
@@ -1417,9 +1409,7 @@ struct ProviderPageView: View {
                 LabeledContent("Account", value: account.connected ? (account.detail.map(ProviderServerWords.label) ?? String(localized: "Signed In")) : String(localized: "Not Signed In"))
                     .inkBotRowPadding(4)
                     .accessibilityIdentifier("provider-page.account")
-            } footer: { InkBotSectionFooter {
-                Text("You sign in to \(row.originalName) on \(HostWord.localizedPhrase).")
-            } }
+            }
         }
     }
 

@@ -255,9 +255,6 @@ struct VoiceConversationPage: View {
             } header: { InkBotSectionLabel {
                 // Stress test 2026-10-28 #98, round 2 (both): every section on the page is named, not only the first.
                 Text("Help")
-            } } footer: { InkBotSectionFooter {
-                // UX study #112: one line under the row, not a paragraph above it; How Voice Works explains the rest.
-                Text(VoiceSettingsCatalog.conversationNote).accessibilityIdentifier("voice.settings.note")
             } }
             Section {
                 // Uniform 1-line rows in Live Words: details live in the section footer, accessibility hints, and Mac tooltips.
@@ -358,9 +355,6 @@ struct VoiceConversationPage: View {
                     .accessibilityIdentifier("voice.settings.send-on-release")
             } header: { InkBotSectionLabel {
                 Text("Microphone")
-            } } footer: { InkBotSectionFooter {
-                Text(VoiceSettingsCatalog.micNote(mode: .dictate, sendOnRelease: sendOnRelease))
-                    .accessibilityIdentifier("voice.settings.memo-note")
             } }
             Section {
                 ValueRow(title: String(localized: "Voice Diagnostics"), value: nil) {
@@ -371,8 +365,6 @@ struct VoiceConversationPage: View {
                 .accessibilityIdentifier("voice.settings.diagnostics")
             } header: { InkBotSectionLabel {
                 Text("Diagnostics")
-            } } footer: { InkBotSectionFooter {
-                Text(VoiceSettingsCatalog.diagnosticsHint)
             } }
         }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
@@ -406,13 +398,6 @@ struct VoiceFieldsPage: View {
     /// The Voice row's value: Automatic, or the installed voice picked for the iPhone's voice (tester).
     @State private var phoneVoiceLabel = PhoneVoicePreference.automatic
 
-    /// The gateway's Text to Speech fields show under the Voice choice (its footer says "the provider below").
-    private var hasProvider: Bool {
-        guard let store, store.config != nil else { return false }
-        let hidden = VoiceSettingsCatalog.hiddenNow(on: page, config: store.config)
-        return store.fields(page).contains { !hidden.contains($0.key) }
-    }
-
     var body: some View {
         List { Group {
             if readsReplies {
@@ -428,8 +413,6 @@ struct VoiceFieldsPage: View {
                 } header: { InkBotSectionLabel {
                     // Stress test 2026-10-28 #98, round 2 (both): named like the Voice section under it.
                     Text("Read Aloud")
-                } } footer: { InkBotSectionFooter {
-                    Text(VoiceSettingsCatalog.readRepliesHint)
                 } }
                 // This iPhone: which voice reads replies (§7.7). Never written to the gateway's tts.provider.
                 Section {
@@ -449,12 +432,14 @@ struct VoiceFieldsPage: View {
                     }
                 } header: { InkBotSectionLabel {
                     Text(String(localized: "Voice"))
-                } } footer: { InkBotSectionFooter {
-                    // Stress test 2026-10-28 #96, round 2 (both): one paragraph, not two.
-                    Text(PhoneVoiceChoice.footer(providerBelow: hasProvider,
-                                                 betterVoiceHint: suggestsBetterVoice ? PhoneVoiceWords.enhancedHint : nil))
-                        .accessibilityIdentifier(suggestsBetterVoice ? "voice.settings.enhanced-hint" : "voice.settings.reply-voice.footer")
-                } }
+                } } footer: {
+                    if suggestsBetterVoice {
+                        InkBotSectionFooter {
+                            Text(PhoneVoiceWords.enhancedHint)
+                                .accessibilityIdentifier("voice.settings.enhanced-hint")
+                        }
+                    }
+                }
                 // Which installed voice the iPhone's voice reads with: Automatic follows Spoken Content (as Speak does).
                 Section {
                     ValueRow(title: String(localized: "Voice"), value: phoneVoiceLabel) {
@@ -552,18 +537,13 @@ struct VoiceGatewayFields: View {
                     .accessibilityIdentifier("voice.settings.empty")
                 }
             }
-            // UX study #48 + row uniformity: grouped inset sections with uniform 1-line rows; field descriptions live in
-            // the section footer, accessibility hints, and Mac tooltips instead of inflating toggle rows to 3–4 lines.
             let sections = VoiceSettingsCatalog.sections(fields, key: \.key, closesSection: Self.hasFooter)
             ForEach(sections, id: \.first?.key) { section in
                 Section {
                     ForEach(section) { field in row(field) }
                 } header: {
                     if let firstHeader, section.first?.key == sections.first?.first?.key { InkBotSectionLabel { Text(firstHeader) } }
-                } footer: { InkBotSectionFooter {
-                    let notes = section.compactMap(\.description).filter { !$0.isEmpty }
-                    if !notes.isEmpty { Text(notes.joined(separator: " ")) }
-                } }
+                }
             }
         }
     }
@@ -665,13 +645,16 @@ struct ElevenLabsVoicePage: View {
                     .accessibilityIdentifier("config-editor.field")
             } header: { InkBotSectionLabel {
                 Text("Custom Voice ID")
-            } } footer: { InkBotSectionFooter {
+            } } footer: {
                 switch voices.phase {
-                case .unavailable: Text("Your gateway couldn’t list your ElevenLabs voices. Type a voice ID.")
-                case .loaded where voices.voices.isEmpty: Text("Your ElevenLabs account has no voices yet. Type a voice ID.")
-                default: Text("Pick one of your voices above, or type the ID of another ElevenLabs voice.")
+                case .unavailable:
+                    InkBotSectionFooter { Text("Your gateway couldn’t list your ElevenLabs voices. Type a voice ID.") }
+                case .loaded where voices.voices.isEmpty:
+                    InkBotSectionFooter { Text("Your ElevenLabs account has no voices yet. Type a voice ID.") }
+                default:
+                    EmptyView()
                 }
-            } }
+            }
         }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList()
@@ -733,10 +716,14 @@ struct WordFixesPage: View {
                     MacAddRowLabel(title: VoiceSettingsCatalog.addWordFixTitle + "…")
                 }
                 .accessibilityIdentifier("voice.word-fixes.add")
-            } footer: { InkBotSectionFooter {
-                Text(fixes.isEmpty ? VoiceSettingsCatalog.wordFixesEmpty : VoiceSettingsCatalog.wordFixesNote)
-                    .accessibilityIdentifier("voice.word-fixes.note")
-            } }
+            } footer: {
+                if fixes.isEmpty {
+                    InkBotSectionFooter {
+                        Text(VoiceSettingsCatalog.wordFixesEmpty)
+                            .accessibilityIdentifier("voice.word-fixes.note")
+                    }
+                }
+            }
             if !fixes.isEmpty {
                 Section {
                     Button("Remove All Word Fixes…", role: .destructive) { confirmingRemoveAll = true }
@@ -790,9 +777,7 @@ struct AddWordFixPage: View {
                     .autocorrectionDisabled()
                     .onSubmit { if canSave { save() } }
                     .accessibilityIdentifier("voice.word-fix.meant")
-            } footer: { InkBotSectionFooter {
-                Text(VoiceSettingsCatalog.addWordFixNote)
-            } }
+            }
             Section {
                 Button("Save") { save() }
                     .keyboardShortcut(.return, modifiers: .command)

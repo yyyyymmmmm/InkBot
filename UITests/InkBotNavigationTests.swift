@@ -1326,7 +1326,8 @@ final class InkBotNavigationTests: XCTestCase {
         XCTAssertEqual(input.frame.height, capped, accuracy: 2)
         app.buttons["composer.plus"].firstMatch.tap()
         XCTAssertTrue(app.buttons["composer.plus.files"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["composer.plus.dictate"].exists)
+        XCTAssertTrue(app.buttons["composer.plus.photos"].exists)
+        XCTAssertFalse(app.buttons["composer.plus.dictate"].exists, "dictation is not an entry in the Add panel")
         XCTAssertFalse(app.buttons["composer.plus.talk"].exists)
         XCTAssertFalse(app.buttons["composer.plus.memo"].exists)
     }

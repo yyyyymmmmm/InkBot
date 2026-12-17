@@ -50,8 +50,6 @@ struct ToolCallsSettingsView: View {
                 checkmarks(ToolCallStyle.allCases, selection: $style, title: \.title, detail: \.detail, id: "settings.tool-call-style")
             } header: { InkBotSectionLabel {
                 Text("Tool Call Style")
-            } } footer: { InkBotSectionFooter {
-                Text(Self.styleFooter)
             } }
             if style != .header {
                 Section {
@@ -59,8 +57,6 @@ struct ToolCallsSettingsView: View {
                             id: "settings.tool-calls-after-reply")
                 } header: { InkBotSectionLabel {
                     Text("Tool Calls After Reply")
-                } } footer: { InkBotSectionFooter {
-                    Text(Self.afterReplyFooter)
                 } }
             }
             if !DeviceWord.isMac && !inSheet {

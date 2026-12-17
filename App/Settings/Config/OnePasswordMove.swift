@@ -172,13 +172,7 @@ struct OnePasswordMoveView: View {
             if let why {
                 Text(why).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotRed)
             }
-        } footer: { InkBotSectionFooter {
-            #if targetEnvironment(macCatalyst)
-            Text("Click the box and fill it from 1Password, or type your password.")
-            #else
-            Text("Tap the box, then the key above the keyboard to fill it from 1Password.")
-            #endif
-        } }
+        }
         Section {
             Button("Find My Login", action: send)
                 .font(Font.inkBot(.body, weight: .semibold))

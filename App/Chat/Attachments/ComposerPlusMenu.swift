@@ -37,8 +37,10 @@ import UniformTypeIdentifiers
         return UIMenu(children: children)
     }
 
+    /// The Add panel lists Photos and Files as rows; Dictate keeps its place on the bar, not in this panel.
     func makeSheetParts() -> (tiles: [UIAction], rows: [UIAction]) {
-        (actions(elements([.pickers])), actions(elements([.paste, .tools])))
+        let rows = actions(elements([.paste, .tools])).filter { $0.accessibilityIdentifier != "composer.plus.dictate" }
+        return (actions(elements([.pickers])), rows)
     }
 
     /// Keep the active favorite visible. The full list is available in the model picker.
@@ -536,38 +538,18 @@ struct ComposerModelCard: Equatable {
         }
 
         private var sheetContent: some View {
-            VStack(spacing: dp(14)) {
-                header.padding(.bottom, dp(2))
-                if !tiles.isEmpty {
-                    HStack(spacing: dp(10)) {
-                        ForEach(Array(tiles.enumerated()), id: \.offset) { _, action in tile(action) }
-                    }
-                }
-                if tiles.contains(where: { $0.accessibilityIdentifier == Self.photosID }) {
-                    if canAttach {
-                        ComposerRecentPhotosView(limit: selection.limit) { identifiers, providers in
-                            withAnimation(InkBotMotion.reduced ? nil : .snappy) {
-                                selection.reconcile(identifiers)
-                                selectedProviders = providers
-                            }
-                            Haptics.play(.selection)
-                        }
-                            .frame(height: dp(148))
-                            .clipShape(RoundedRectangle(cornerRadius: dp(28), style: .continuous))
-                            .accessibilityIdentifier("composer.plus.recentPhotos")
-                    } else {
-                        Text(ComposerPlusMenu.limitNote).font(Font(InkBotFont.style(.footnote))).foregroundStyle(Color.inkBotMuted)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, dp(4))
-                    }
-                }
-                if !rows.isEmpty { card(rows) }
+            VStack(spacing: dp(InkBotSpacing.itemGap)) {
+                header.padding(.bottom, dp(InkBotSpace.s2))
+                if topStripVisible { topStrip }
+                let items = listItems
+                if !items.isEmpty { card(items) }
                 if let model = bridge.modelCard {
                     modelEntryCard(model)
                 }
             }
             .padding(.horizontal, SheetCloseDisc.inset)
             .padding(.top, SheetCloseDisc.inset)
-            .padding(.bottom, dp(20))
+            .padding(.bottom, dp(InkBotSpace.s20))
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bridge.fitContent($0) }
         }
@@ -610,105 +592,138 @@ struct ComposerModelCard: Equatable {
             .fixedSize(horizontal: false, vertical: true)
         }
 
-        /// [compact-composer] Model card at the foot of the + sheet: header row pairs the bot face, model name (and
-        /// active non-redundant badges) with the trailing All Models pill; full-width metadata underneath keeps long
-        /// provider, context, and plan details from truncating behind All Models; and the inline Thinking slider
-        /// underneath adjusts reasoning effort without leaving the sheet.
+        private var photosAction: UIAction? {
+            tiles.first { $0.accessibilityIdentifier == Self.photosID }
+        }
+
+        private var filesAction: UIAction? {
+            tiles.first { $0.accessibilityIdentifier == "composer.plus.files" }
+        }
+
+        private var cameraAction: UIAction? {
+            tiles.first { $0.accessibilityIdentifier == "composer.plus.camera" }
+        }
+
+        private var topStripVisible: Bool { cameraAction != nil || photosAction != nil }
+
+        /// Photos and Files are list rows under the strip; other tool rows follow. Dictate is left out of this panel.
+        private var listItems: [UIAction] {
+            [photosAction, filesAction].compactMap { $0 } + rows
+        }
+
+        /// Camera card first, then the horizontally scrolling recent-photo thumbnails, in one strip.
+        private var topStrip: some View {
+            HStack(spacing: dp(InkBotSpacing.controlGap)) {
+                if let cameraAction { cameraTile(cameraAction) }
+                if photosAction != nil { recentPhotosStrip }
+            }
+            .frame(height: dp(148))
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        @ViewBuilder private var recentPhotosStrip: some View {
+            if canAttach {
+                ComposerRecentPhotosView(limit: selection.limit) { identifiers, providers in
+                    withAnimation(InkBotMotion.reduced ? nil : .snappy) {
+                        selection.reconcile(identifiers)
+                        selectedProviders = providers
+                    }
+                    Haptics.play(.selection)
+                }
+                .frame(maxWidth: .infinity, minHeight: dp(148), maxHeight: dp(148))
+                .clipShape(RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous))
+                .accessibilityIdentifier("composer.plus.recentPhotos")
+            } else {
+                Text(ComposerPlusMenu.limitNote)
+                    .font(Font(InkBotFont.style(.footnote)))
+                    .foregroundStyle(Color.inkBotMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, dp(InkBotSpace.s4))
+            }
+        }
+
+        private var rowDivider: some View {
+            Divider()
+                .padding(.leading, dp(52))
+                .padding(.trailing, dp(InkBotSpacing.cardInset))
+        }
+
+        /// Every row shares the same icon slot, type and ink; the chevron marks the action.
+        private func rowIcon(_ image: UIImage?, tint: Color) -> some View {
+            Group {
+                if let image {
+                    Image(uiImage: image.withRenderingMode(.alwaysTemplate))
+                        .font(Font(InkBotFont.scaled(20, weight: .regular, like: .body)))
+                        .foregroundStyle(tint)
+                }
+            }
+            .frame(width: dp(24), height: dp(24))
+        }
+
+        private func rowLayout<Icon: View>(title: String, subtitle: String?, trailing: String?,
+                                           titleLineLimit: Int = 1,
+                                           @ViewBuilder icon: () -> Icon) -> some View {
+            HStack(spacing: dp(InkBotSpacing.itemGap)) {
+                icon()
+                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
+                    Text(title)
+                        .font(Font(InkBotFont.style(.body, weight: .medium, cap: 20)))
+                        .foregroundStyle(Color.inkBotLabel)
+                        .lineLimit(titleLineLimit)
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(Font(InkBotFont.style(.footnote, cap: 17)))
+                            .foregroundStyle(Color.inkBotMuted)
+                            .lineLimit(2)
+                    }
+                }
+                Spacer(minLength: dp(InkBotSpacing.controlGap))
+                if let trailing {
+                    Image(systemName: trailing)
+                        .font(Font(InkBotFont.scaled(13, weight: .semibold, like: .footnote)))
+                        .foregroundStyle(Color.inkBotMuted)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: dp(52), alignment: .leading)
+            .padding(.horizontal, dp(InkBotSpacing.cardInset))
+            .contentShape(Rectangle())
+        }
+
+        /// [compact-composer] Model card at the foot of the + sheet: one row for the active model, one for All
+        /// Models and the inline Thinking slider, in the same card and row styling as the attachment list above.
         @ViewBuilder private func modelEntryCard(_ model: ComposerModelCard) -> some View {
             VStack(spacing: 0) {
-                HStack(alignment: .center, spacing: dp(8)) {
-                    Button { bridge.openModel() } label: {
-                        HStack(spacing: dp(10)) {
-                            HeadImage(raw: model.headRaw, profile: model.profile, size: dp(32))
-                            HStack(spacing: dp(4)) {
-                                Text(model.name)
-                                    .font(Font(InkBotFont.style(.headline, cap: 22)))
-                                    .foregroundStyle(Color.inkBotLabel)
-                                    .lineLimit(2)
-                                    .minimumScaleFactor(0.85)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                if !model.showsThinkingSlider, let thinking = model.thinkingLabel, !thinking.isEmpty, !model.offline {
-                                    modelBadge(thinking, ink: .inkBotTint)
-                                }
-                                if model.fastOn, !model.offline {
-                                    modelBadge(String(localized: "Fast"), ink: .inkBotTint)
-                                }
-                                if model.yoloOn, !model.offline {
-                                    modelBadge("YOLO", ink: .inkBotOrange)
-                                }
-                            }
-                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                Button { bridge.openModel() } label: {
+                    let subtitle = modelRowSubtitle(model)
+                    rowLayout(title: model.name, subtitle: subtitle.isEmpty ? nil : subtitle,
+                              trailing: "chevron.right", titleLineLimit: 2) {
+                        if !model.offline, !model.providerSlug.isEmpty {
+                            ProviderLogoView(provider: model.providerSlug, modelId: model.modelId, size: dp(20))
+                                .frame(width: dp(24), height: dp(24))
+                        } else {
+                            rowIcon(UIImage(systemName: "cpu"), tint: Color.inkBotLabel)
                         }
-                        .padding(.leading, dp(14))
-                        .padding(.trailing, dp(4))
-                        .padding(.top, dp(12))
-                        .padding(.bottom, model.subtitleText.isEmpty ? dp(12) : dp(6))
-                        .frame(maxWidth: .infinity, minHeight: dp(48), alignment: .leading)
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(InkBotPressStyle(pressedFill: .inkBotFill3, disabled: 0.40))
-                    .accessibilityLabel(model.spokenLabel)
-                    .accessibilityHint("Opens thinking and model controls")
-                    .accessibilityIdentifier("composer.plus.model")
-
-                    Button { bridge.openAllModels() } label: {
-                        HStack(spacing: dp(4)) {
-                            Image(systemName: "magnifyingglass")
-                                .font(Font(InkBotFont.style(.footnote, weight: .semibold, cap: 15)))
-                            Text("All Models")
-                                .font(Font(InkBotFont.style(.footnote, weight: .semibold, cap: 16)))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(model.offline ? Color.inkBotMuted : Color.inkBotTintText)
-                        .padding(.horizontal, dp(10))
-                        .padding(.vertical, dp(8))
-                        .frame(minHeight: dp(34))
-                        .contentShape(Capsule())
-                    }
-                    .fixedSize()
-                    .buttonStyle(InkBotPressStyle(shrink: 0.96,
-                                              rest: model.offline ? Color.inkBotFill3.opacity(0.56) : Color.inkBotTint.opacity(0.18),
-                                              pressedFill: Color.inkBotTint.opacity(0.32),
-                                              radius: InkBotRadius.pill,
-                                              edge: model.offline ? Content.cardEdge : Color.inkBotTint.opacity(0.32),
-                                              disabled: 0.40))
-                    .padding(.trailing, dp(12))
-                    .padding(.top, dp(12))
-                    .padding(.bottom, model.subtitleText.isEmpty ? dp(12) : dp(6))
-                    .accessibilityLabel("All Models")
-                    .accessibilityHint("Browse and search every available model")
-                    .accessibilityIdentifier("composer.plus.allModels")
                 }
+                .buttonStyle(InkBotPressStyle(pressedFill: .inkBotFill3, disabled: 0.40))
+                .accessibilityLabel(model.spokenLabel)
+                .accessibilityHint("Opens thinking and model controls")
+                .accessibilityIdentifier("composer.plus.model")
 
-                if !model.subtitleText.isEmpty {
-                    Button { bridge.openModel() } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
-                            if !model.offline {
-                                ProviderLogoView(provider: model.providerSlug, modelId: model.modelId, size: dp(13))
-                                    .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - dp(2) }
-                            }
-                            Text(model.subtitleText)
-                                .font(Font(InkBotFont.style(.footnote, cap: 17)))
-                                .foregroundStyle(model.offline ? Color.inkBotOrange : Color.inkBotMuted)
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, dp(14))
-                        .padding(.top, dp(2))
-                        .padding(.bottom, dp(12))
-                        .contentShape(Rectangle())
+                rowDivider
+
+                Button { bridge.openAllModels() } label: {
+                    rowLayout(title: String(localized: "All Models"), subtitle: nil, trailing: "chevron.right") {
+                        rowIcon(UIImage(systemName: "magnifyingglass"), tint: Color.inkBotLabel)
                     }
-                    .buttonStyle(InkBotPressStyle(pressedFill: .inkBotFill3, disabled: 0.40))
-                    .accessibilityHidden(true)
                 }
+                .buttonStyle(InkBotPressStyle(pressedFill: .inkBotFill3, disabled: 0.40))
+                .accessibilityLabel("All Models")
+                .accessibilityHint("Browse and search every available model")
+                .accessibilityIdentifier("composer.plus.allModels")
 
                 if model.showsThinkingSlider {
-                    Rectangle()
-                        .fill(Content.cardEdge)
-                        .frame(height: InkBotShape.hairline)
-                        .padding(.horizontal, dp(14))
-
+                    rowDivider
                     ComposerThinkingBarView(
                         stops: model.efforts,
                         effort: model.effort,
@@ -717,54 +732,52 @@ struct ComposerModelCard: Equatable {
                         onCommit: { level in bridge.commitEffort(level) },
                         onDrive: { frame, beat, bar in bridge.driveMoved(frame, beat, from: bar) }
                     )
-                    .padding(.horizontal, dp(14))
-                    .padding(.top, dp(12))
-                    .padding(.bottom, dp(14))
+                    .padding(.horizontal, dp(InkBotSpacing.cardInset))
+                    .padding(.top, dp(InkBotSpace.s12))
+                    .padding(.bottom, dp(InkBotSpace.s14))
                 }
             }
-            .background(cardFill, in: RoundedRectangle(cornerRadius: dp(24), style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: dp(24), style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: dp(24), style: .continuous)
+            .background(cardFill, in: RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous)
                 .strokeBorder(Content.cardEdge, lineWidth: InkBotShape.hairline))
         }
 
-        private func modelBadge(_ text: String, ink: Color) -> some View {
-            Text(text)
-                .font(Font(InkBotFont.style(.caption2, weight: .semibold, cap: 14)))
-                .foregroundStyle(ink)
-                .padding(.horizontal, dp(8))
-                .padding(.vertical, dp(2))
-                .background(ink.opacity(0.18), in: Capsule())
-                .fixedSize()
+        private func modelRowSubtitle(_ model: ComposerModelCard) -> String {
+            var parts: [String] = []
+            if !model.offline, !model.showsThinkingSlider, let thinking = model.thinkingLabel, !thinking.isEmpty {
+                parts.append(thinking)
+            }
+            if !model.offline, model.fastOn { parts.append(String(localized: "Fast")) }
+            if !model.offline, model.yoloOn { parts.append("YOLO") }
+            if !model.subtitleText.isEmpty { parts.append(model.subtitleText) }
+            return parts.joined(separator: " · ")
         }
 
-        private func tile(_ action: UIAction) -> some View {
-            let face = VStack(spacing: dp(8)) {
+        private func cameraTile(_ action: UIAction) -> some View {
+            let face = VStack(spacing: dp(InkBotSpacing.fieldGap)) {
                 if let image = action.image {
                     Image(uiImage: image.withRenderingMode(.alwaysTemplate))
-                        .font(Font(InkBotFont.scaled(24, like: .body, cap: 30)))
-                        .foregroundStyle(Color.inkBotTint)
-                        .frame(height: dp(30))
+                        .font(Font(InkBotFont.scaled(20, weight: .regular, like: .body)))
+                        .foregroundStyle(Color.inkBotLabel)
+                        .frame(width: dp(24), height: dp(24))
                 }
                 Text(action.title)
-                    .font(Font(InkBotFont.style(.footnote, weight: .medium, cap: 17)))
+                    .font(Font(InkBotFont.style(.body, weight: .medium, cap: 20)))
                     .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: .infinity, minHeight: dp(86))
+            .padding(.horizontal, dp(InkBotSpace.s12))
+            .frame(width: dp(96), height: dp(148))
             .contentShape(Rectangle())
             return Button { bridge.perform(action) } label: { face }
-                .buttonStyle(InkBotPressStyle(rest: cardFill, pressedFill: .inkBotFill3, radius: dp(24), edge: Content.cardEdge, disabled: 0.40))
+                .buttonStyle(InkBotPressStyle(rest: cardFill, pressedFill: .inkBotFill3, radius: dp(InkBotRadius.card), edge: Content.cardEdge, disabled: 0.40))
                 .disabled(action.attributes.contains(.disabled))
                 .accessibilityLabel(action.title)
                 .accessibilityHint(action.accessibilityHint ?? action.subtitle ?? "")
                 .accessibilityIdentifier(action.accessibilityIdentifier ?? "")
-                .background {
-                    if action.accessibilityIdentifier == "composer.plus.camera" {
-                        CameraTileAnchor(bridge: bridge).allowsHitTesting(false)
-                    }
-                }
+                .background { CameraTileAnchor(bridge: bridge).allowsHitTesting(false) }
         }
 
         private var header: some View {
@@ -782,49 +795,30 @@ struct ComposerModelCard: Equatable {
         private func card(_ items: [UIAction]) -> some View {
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, element in
-                    if index > 0 { Divider().padding(.leading, dp(62)).padding(.trailing, dp(20)) }
+                    if index > 0 { rowDivider }
                     rowButton(element)
                 }
             }
-            .background(cardFill, in: RoundedRectangle(cornerRadius: dp(28), style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: dp(28), style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: dp(28), style: .continuous)
+            .background(cardFill, in: RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous)
                 .strokeBorder(Self.cardEdge, lineWidth: InkBotShape.hairline))
         }
 
         private func rowButton(_ action: UIAction) -> some View {
-            Button { bridge.perform(action) } label: {
-                row(title: action.title, subtitle: action.subtitle, image: action.image,
-                    trailing: action.state == .on ? "checkmark" : nil)
+            let destructive = action.attributes.contains(.destructive)
+            let ink = destructive ? Color.inkBotRed : Color.inkBotLabel
+            return Button { bridge.perform(action) } label: {
+                rowLayout(title: action.title, subtitle: action.subtitle,
+                          trailing: action.state == .on ? "checkmark" : "chevron.right") {
+                    rowIcon(action.image, tint: ink)
+                }
             }
             .buttonStyle(InkBotPressStyle(pressedFill: .inkBotFill3, disabled: 0.40))
             .disabled(action.attributes.contains(.disabled))
-            .foregroundStyle(action.attributes.contains(.destructive) ? Color.inkBotRed : Color.inkBotLabel)
+            .foregroundStyle(ink)
             .accessibilityHint(action.accessibilityHint ?? "")
             .accessibilityIdentifier(action.accessibilityIdentifier ?? "")
-        }
-
-        private func row(title: String, subtitle: String?, image: UIImage?, trailing: String?) -> some View {
-            HStack(spacing: dp(16)) {
-                if let image {
-                    Image(uiImage: image.withRenderingMode(.alwaysTemplate))
-                        .font(Font(InkBotFont.scaled(20, like: .body)))
-                        .frame(width: dp(30))
-                }
-                VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(title).font(Font(InkBotFont.style(.body)))
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle).font(Font(InkBotFont.style(.footnote))).foregroundStyle(Color.inkBotMuted)
-                    }
-                }
-                Spacer(minLength: 8)
-                if let trailing {
-                    Image(systemName: trailing).font(Font(InkBotFont.scaled(15, weight: .semibold, like: .body))).foregroundStyle(Color.inkBotMuted)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: dp(52), alignment: .leading)
-            .padding(.horizontal, dp(16))
-            .contentShape(Rectangle())
         }
 
     }

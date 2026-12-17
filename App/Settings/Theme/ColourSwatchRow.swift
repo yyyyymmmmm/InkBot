@@ -236,8 +236,6 @@ struct BotColourSection: View {
                 .inkBotRowPadding(4)
             } header: { InkBotSectionLabel {
                 Text("Messages")
-            } } footer: { InkBotSectionFooter {
-                Text(Self.note)
             } }
             .onAppear { choice = BotMessageColour.choice(account: account, profile: bot.id) }
         }

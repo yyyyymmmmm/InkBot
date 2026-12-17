@@ -71,11 +71,8 @@ struct BackupResetSection: View {
         } header: {
             if let headerTitle { InkBotSectionLabel { Text(headerTitle) } }
         } footer: { InkBotSectionFooter {
-            VStack(alignment: .leading, spacing: dp(6)) {
-                if let status = model.fileStatus {
-                    Text(status).foregroundStyle(Color.inkBotLabel).accessibilityIdentifier("settings.file-status")
-                }
-                Text("Exported files leave out keys, tokens and passwords.")
+            if let status = model.fileStatus {
+                Text(status).foregroundStyle(Color.inkBotLabel).accessibilityIdentifier("settings.file-status")
             }
         } }
     }
