@@ -336,26 +336,34 @@ struct SignInModelTests {
 
 @MainActor
 struct BotKindSegmentSwitchTests {
-    private final class Services: AppServices {
+    private final class Services: AppServices, RosterStateServices {
         var account: GatewayAccount? = .botsTestAccount
         var bots: [Bot] = []
         var sessions: [SessionSummary] = []
         var connection: ConnectionState = .ready
+        /// The roster has answered (`AppServices.botsLoaded`): false is still loading, the skeleton rows.
+        var loaded = true
+        var botsLoaded: Bool { loaded }
+        var rosterFailure: RosterFailure?
+        var rosterFailureWords: String?
+        var rosterUpdated: Date?
+        var rosterRefreshing = false
         var onBotsChange: (() -> Void)?
         var onSessionsChange: (() -> Void)?
         var onConnectionChange: (() -> Void)?
         func refreshBots() {}
         func refreshSessions() {}
+        func retryRoster() {}
         func chat(for bot: Bot) -> ChatSessionModel { UnavailableChat(title: bot.name, profile: bot.id, head: nil) }
         func chat(for session: SessionSummary) -> ChatSessionModel { UnavailableChat(title: session.title, profile: session.profile, head: nil) }
         func markRead(_ bot: Bot) {}
         func signOut() {}
     }
 
-    private func bot(_ id: String, minutes: Double = 0) -> Bot {
+    private func bot(_ id: String, minutes: Double = 0, pinned: Bool = false) -> Bot {
         Bot(id: id, name: id.capitalized, role: nil, preview: nil,
             lastActive: Date(timeIntervalSince1970: 1_800_000_000 - minutes * 60), isWorking: false,
-            unread: false, pinned: false, pinOrder: nil, sectionName: nil, hidden: false,
+            unread: false, pinned: pinned, pinOrder: nil, sectionName: nil, hidden: false,
             canonicalSessionId: nil, head: nil)
     }
 
@@ -363,19 +371,38 @@ struct BotKindSegmentSwitchTests {
         (0..<view.numberOfSections).reduce(0) { $0 + view.numberOfItems(inSection: $1) }
     }
 
-    @Test func switchingSegmentsKeepsTheListConsistent() async throws {
-        let services = Services()
-        services.bots = [bot("default"), bot("ada", minutes: 5)]
-        let list = BotsViewController(services: services) { _ in UIViewController() }
+    /// The list shown in a phone-sized window, laid out.
+    private func show(_ list: BotsViewController) throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        let navigation = UINavigationController(rootViewController: list)
-        window.rootViewController = navigation
+        window.rootViewController = UINavigationController(rootViewController: list)
         window.isHidden = false
         window.layoutIfNeeded()
         list.loadViewIfNeeded()
         window.layoutIfNeeded()
+        return window
+    }
+
+    /// The empty state drawn on the list's background, as its words (nil: none).
+    private func emptyTitle(_ list: BotsViewController) -> String? {
+        let shown = list.collectionView.backgroundView as? (any UIView & UIContentView)
+        return (BackdropState.unwrap(shown?.configuration) as? UIContentUnavailableConfiguration)?.text
+    }
+
+    private func descendant(_ view: UIView, id: String) -> UIView? {
+        if view.accessibilityIdentifier == id { return view }
+        for child in view.subviews {
+            if let found = descendant(child, id: id) { return found }
+        }
+        return nil
+    }
+
+    @Test func switchingSegmentsKeepsTheListConsistent() async throws {
+        let services = Services()
+        services.bots = [bot("default"), bot("ada", minutes: 5)]
+        let list = BotsViewController(services: services) { _ in UIViewController() }
+        let window = try show(list)
         defer { window.isHidden = true }
 
         for kind in [BotKindFilter.bots, .groups, .all] {
@@ -389,5 +416,114 @@ struct BotKindSegmentSwitchTests {
             }
         }
         #expect(rows(list.collectionView) == 2)
+    }
+
+    /// The empty state is the list's background, not the page's `contentUnavailableConfiguration`: UIKit's page state
+    /// sits in front of every subview and took the taps meant for the fixed header's All · Agents · Group Chats
+    /// segments, so Group Chats read as frozen.
+    @Test func emptyStateStandsBehindTheListAndTheSegmentsTakeTaps() throws {
+        defer { BotsFilterMemory.reset() }
+        let services = Services()
+        services.bots = [bot("default"), bot("ada", minutes: 5)]
+        let list = BotsViewController(services: services) { _ in UIViewController() }
+        let window = try show(list)
+        defer { window.isHidden = true }
+
+        list.setKind(.groups)
+        list.reload(animated: false)
+        window.layoutIfNeeded()
+        list.collectionView.layoutIfNeeded()
+        #expect(list.kind == .groups)
+        #expect(list.contentUnavailableConfiguration == nil)
+        #expect(list.collectionView.backgroundView != nil)
+        #expect(list.paneListIsEmpty)
+        #expect(emptyTitle(list) == String(localized: "No Group Chats"))
+        // The segments under the fixed header still get the touch where the empty state stands.
+        let segments = try #require(descendant(list.view, id: "bots.kind"))
+        #expect(segments.bounds.width > 0 && segments.bounds.height > 0)
+        let point = segments.convert(CGPoint(x: segments.bounds.midX, y: segments.bounds.midY), to: list.view)
+        let hit = list.view.hitTest(point, with: nil)
+        #expect(hit != nil && (hit === segments || hit?.isDescendant(of: segments) == true))
+        // Back to All: the state goes with its view.
+        list.setKind(.all)
+        list.reload(animated: false)
+        window.layoutIfNeeded()
+        #expect(list.collectionView.backgroundView == nil)
+        #expect(!list.paneListIsEmpty)
+    }
+
+    /// Show › Group Chats with none says so only once the roster has answered and the gateway is here: while the
+    /// first answer is on its way the skeleton rows stand in, and a failed or offline read says the read did not
+    /// arrive (with Try Again), never "No Group Chats".
+    @Test func groupsEmptyBlamesTheReadWhileLoadingOfflineOrFailed() throws {
+        defer { BotsFilterMemory.reset() }
+        // Offline.
+        let offline = Services()
+        offline.connection = .offline(reason: "waiting")
+        let a = BotsViewController(services: offline) { _ in UIViewController() }
+        a.loadViewIfNeeded()
+        a.setKind(.groups)
+        a.reload(animated: false)
+        #expect(a.kind == .groups)
+        #expect(emptyTitle(a) == RosterStateCopy.cantLoadTitle)
+        #expect(emptyTitle(a) != String(localized: "No Group Chats"))
+        // The last read failed.
+        let failed = Services()
+        failed.rosterFailure = RosterFailure(message: "no answer", busy: false, at: Date())
+        let b = BotsViewController(services: failed) { _ in UIViewController() }
+        b.loadViewIfNeeded()
+        b.setKind(.groups)
+        b.reload(animated: false)
+        #expect(emptyTitle(b) == RosterStateCopy.cantLoadTitle)
+        #expect(emptyTitle(b) != String(localized: "No Group Chats"))
+        // Still loading: skeleton rows stand in, no empty state over them.
+        let loading = Services()
+        loading.loaded = false
+        let c = BotsViewController(services: loading) { _ in UIViewController() }
+        c.loadViewIfNeeded()
+        c.setKind(.groups)
+        c.reload(animated: false)
+        #expect(c.collectionView.backgroundView == nil)
+        #expect(rows(c.collectionView) == RosterStateCopy.skeletonRows)
+        // Loaded and connected, with no rooms: now it is really "No Group Chats", on the list's background.
+        loading.loaded = true
+        c.reload(animated: false)
+        #expect(c.contentUnavailableConfiguration == nil)
+        #expect(emptyTitle(c) == String(localized: "No Group Chats"))
+    }
+
+    /// The one Agents block carries no "All Agents" heading beside the page's segments, and rows once folded under
+    /// that heading are still listed: a block with no heading cannot be folded, so an old id in `collapsed` hides
+    /// nothing. With pins beside it, it is named again ("Other Agents").
+    @Test func theOneAgentsBlockHasNoHeadingAndStaysListed() throws {
+        defer { BotsFilterMemory.reset() }
+        let services = Services()
+        services.bots = [bot("default"), bot("ada", minutes: 5)]
+        let list = BotsViewController(services: services) { _ in UIViewController() }
+        let window = try show(list)
+        defer { window.isHidden = true }
+        list.setKind(.all)
+        list.setGroupBy(.none)
+        list.reload(animated: false)
+        window.layoutIfNeeded()
+        list.collectionView.layoutIfNeeded()
+        #expect(list.kind == .all && list.groupBy == .none)
+        #expect(rows(list.collectionView) == 2)
+        #expect(list.collectionView.numberOfSections == 1)
+        // No heading over the one block...
+        let heading = list.collectionView.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: 0))
+        #expect(heading == nil)
+        // ...so folding it (an id left over in `collapsed`) leaves the rows listed, nothing hidden with no way back.
+        list.setSection(.everything, collapsed: true)
+        window.layoutIfNeeded()
+        #expect(rows(list.collectionView) == 2)
+
+        // A pinned bot beside it: now the block has a heading ("Other Agents") to tell the two apart.
+        services.bots = [bot("default", pinned: true), bot("ada", minutes: 5)]
+        list.reload(animated: false)
+        window.layoutIfNeeded()
+        list.collectionView.layoutIfNeeded()
+        let pinnedHeading = list.collectionView.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: 1))
+        #expect(pinnedHeading != nil)
     }
 }

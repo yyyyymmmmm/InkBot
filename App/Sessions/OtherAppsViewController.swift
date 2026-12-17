@@ -224,12 +224,21 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
             if !Theme.isDesktop { collectionView.collectionViewLayout.invalidateLayout() }
         }
         if rows.isEmpty {
+            // [bots-empty] The empty state is the list's background, not the page's `contentUnavailableConfiguration`
+            // (SessionsViewController's `showEmptyState`): UIKit keeps the page's state in a wrapper in front of every
+            // subview, where it took the touches meant for the page's bar. Wrapped for Soft Cards as Sessions does.
             var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
             empty.image = UIImage(systemName: "tray")
             empty.text = "No Chats From Other Apps"
-            contentUnavailableConfiguration = BackdropState.wrap(empty)   // [backdrop-cards]
-        } else {
-            contentUnavailableConfiguration = nil
+            guard let wrapped = BackdropState.wrap(empty) else { return }   // [backdrop-cards]
+            // The same state again keeps its view, as Sessions does.
+            if let shown = collectionView.backgroundView as? (any UIView & UIContentView), shown.supports(wrapped) {
+                shown.configuration = wrapped
+            } else {
+                collectionView.backgroundView = wrapped.makeContentView()
+            }
+        } else if collectionView.backgroundView != nil {
+            collectionView.backgroundView = nil
         }
     }
 

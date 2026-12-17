@@ -251,6 +251,10 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
     private var headerRowTops: [ObjectIdentifier: CGFloat] = [:]
     /// [project-unfold] How far the folder stood below its card's top (`ProjectCardHeader.topPad`).
     private var headerCardPads: [ObjectIdentifier: CGFloat] = [:]
+    /// [project-unfold] [soft-card-type] The section of the group folding now. A folded group draws no card of its own,
+    /// but the card it had stays in the layout (at the folded group's size) while it folds, so the change takes it up
+    /// under the header on the spring rather than adding or taking away a card, which UIKit fades (see `endUnfold`).
+    private var foldingCardSection: Int?
     /// [project-unfold] Until a group's spring settles, other changes wait (a reload mid-motion redrew every header on
     /// screen and kept the main thread from the frames of anything moved by SwiftUI), then come as one reload.
     private var folding = false
@@ -716,9 +720,13 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                                    extraBottom: folded ? 5 : self.isProjectSection(section) && !join.contains(.below) ? 3 : 0,
                                    width: environment.container.effectiveContentSize.width)
                 // [soft-card-type] A folded or empty group is its title alone: no card under it (owner 2026-12-17: a
-                // folded "Today > 8" still drew a 20 pt strip of empty card under its title).
+                // folded "Today > 8" still drew a 20 pt strip of empty card under its title). While the group folds, the
+                // card it has stays in the layout, at the folded group's size, so the change takes it up under the
+                // header on the spring and never adds or takes away a card (a card a change adds or takes away is
+                // faded by UIKit, which draws a dark grey veil of its shape over the list: see `BackdropCardLayout`).
+                // It is dropped once the spring settles (`endUnfold`).
                 if count == 0 {
-                    list.decorationItems.removeAll()
+                    if self.foldingCardSection != section { list.decorationItems.removeAll() }
                     if BackdropCards.on(self) { list.contentInsets.bottom = header ? BackdropCards.pad : 0 }
                 }
             }
@@ -1519,6 +1527,9 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         }
         layout.unfold = .init(section: section, oldSection: section, opening: opening,
                               count: snapshot.numberOfItems(inSection: sectionId), lip: lip, before: before)
+        // [soft-card-type] Its card stays in the layout while it folds (folded size when folded), so the change moves
+        // it on the spring instead of adding or taking it away (see `endUnfold`).
+        foldingCardSection = section
         unfoldRun += 1
         let run = unfoldRun
         folding = true
@@ -1896,6 +1907,13 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         unfoldMasks = []
         unfoldClock = nil
         headerMotion = nil
+        // [soft-card-type] A folded group draws no card of its own: the card the fold kept for it (at the folded group's
+        // size, under its header) goes now, with no animation (a card's disappearance is never faded; see
+        // `BackdropCardLayout`).
+        if foldingCardSection != nil {
+            foldingCardSection = nil
+            collectionView.collectionViewLayout.invalidateLayout()
+        }
     }
 
     private func toggleAllProjects() {

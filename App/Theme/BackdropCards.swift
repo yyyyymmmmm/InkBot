@@ -207,6 +207,29 @@ class BackdropCardLayout: UICollectionViewCompositionalLayout {
         return runs.isEmpty ? all : all + runs
     }
 
+    /// [soft-card-type] Owner 2026-12-17: opening a folded group ("Today > 8") showed a dark grey veil of its card's shape
+    /// over the list for a moment, then it lit up. A card is a decoration view, and a layout's own appearance animation
+    /// for a decoration view is a cross-fade of its alpha (the `initialLayoutAttributes…` below come back with alpha 0):
+    /// under full alpha a card's tint, blur or glass draws as a dark wash over the page (a `UIVisualEffectView` is never
+    /// meant to be faded at all). So a card never fades: appearing, it is whole at its place from its first frame, and
+    /// disappearing, it stays whole until the change takes it away. Its frame still moves on the change's spring (a
+    /// fold keeps the group's card in the layout, at the folded group's size, while it closes).
+    private static func isCard(_ kind: String) -> Bool { kind.hasPrefix(BackdropCards.kind) }
+
+    override func initialLayoutAttributesForAppearingDecorationElement(ofKind elementKind: String, at decorationIndexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+        let attributes = super.initialLayoutAttributesForAppearingDecorationElement(ofKind: elementKind, at: decorationIndexPath)
+        guard Self.isCard(elementKind), let attributes, let whole = attributes.copy() as? UICollectionViewLayoutAttributes else { return attributes }
+        whole.alpha = 1
+        return whole
+    }
+
+    override func finalLayoutAttributesForDisappearingDecorationElement(ofKind elementKind: String, at decorationIndexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+        let attributes = super.finalLayoutAttributesForDisappearingDecorationElement(ofKind: elementKind, at: decorationIndexPath)
+        guard Self.isCard(elementKind), let attributes, let whole = attributes.copy() as? UICollectionViewLayoutAttributes else { return attributes }
+        whole.alpha = 1
+        return whole
+    }
+
     /// Every run that `pieces` are part of, whole.
     private func runs(among pieces: [UICollectionViewLayoutAttributes]) -> [UICollectionViewLayoutAttributes] {
         var known: [Int: UICollectionViewLayoutAttributes] = [:]
@@ -450,6 +473,24 @@ class BackdropCardView: UICollectionReusableView {
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// [soft-card-type] A card is never faded: below full alpha its tint, blur or glass draws as a dark veil over what is
+    /// behind it (see `BackdropCardLayout`). Its layer takes no implicit animation of its opacity or transform from any
+    /// change (UIKit's or ours); its frame and height alone move, on the change's spring.
+    override func action(for layer: CALayer, forKey event: String) -> CAAction? {
+        switch event {
+        case "opacity", "transform", "onOrderIn", "onOrderOut": return NSNull()
+        default: return super.action(for: layer, forKey: event)
+        }
+    }
+
+    /// Whole the moment it is put in the list: any fade UIKit began for the card is dropped and its opacity is 1.
+    override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
+        super.apply(layoutAttributes)
+        guard alpha != 1 || layer.animation(forKey: "opacity") != nil else { return }
+        UIView.performWithoutAnimation { alpha = 1 }
+        layer.removeAnimation(forKey: "opacity")
+    }
 }
 
 nonisolated enum GroupedCardPolicy {

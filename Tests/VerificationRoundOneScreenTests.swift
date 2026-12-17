@@ -167,9 +167,13 @@ struct VerificationRoundOneListTests {
         list.loadViewIfNeeded()
         list.reload(animated: false)
         #expect(list.contentUnavailableConfiguration == nil)
+        #expect(list.collectionView.backgroundView == nil)
         #expect(list.collectionView.numberOfSections == 1 && list.collectionView.numberOfItems(inSection: 0) == 5)   // skeletons
         services.loaded = true
         list.reload(animated: false)
-        #expect(list.contentUnavailableConfiguration != nil)        // now it is really empty
+        // [bots-empty] Now it is really empty: the state stands behind the list, never on the page (where UIKit put it
+        // in front of the fixed header and took the taps meant for the All · Agents · Group Chats segments).
+        #expect(list.contentUnavailableConfiguration == nil)
+        #expect(list.collectionView.backgroundView != nil)
     }
 }

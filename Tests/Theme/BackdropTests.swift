@@ -446,4 +446,98 @@ import UIKit
         #expect(abs((first.frame.minY - list.bounds.minY) - bar - BackdropCards.topGap) < 0.75,
                 "first card stands \((first.frame.minY - list.bounds.minY) - bar) under the bar")
     }
+
+    /// [soft-card-type] A group's card never fades in or out. A fold adds the card of a group that opens and takes away
+    /// the card of the one that closes, and UIKit's own animation for a decoration view it adds or takes away is a fade
+    /// of its alpha (its `initialLayoutAttributesForAppearingDecorationElement` comes back with alpha 0): under full
+    /// alpha a card's tint, blur or glass draws as a dark grey veil of its shape over the list (owner 2026-12-17, a
+    /// folded "Today > 8" opening). So the card is whole from its first frame as it appears, and closing it stays in the
+    /// layout at the folded group's size (what `SessionsViewController` does while a group folds), the change taking it
+    /// up under the header on the spring: its frame moves, its opacity stays 1.
+    @Test func aCardNeverFadesWhenAGroupOpensOrCloses() async throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var count = 0, folding = false
+        let layout = BackdropCardLayout { _, environment in
+            var config = UICollectionLayoutListConfiguration(appearance: .plain)
+            config.headerMode = .supplementary
+            let list = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
+            BackdropCards.card(list, on: true, header: true, width: environment.container.effectiveContentSize.width)
+            if count == 0, !folding { list.decorationItems.removeAll() }
+            return list
+        }
+        let list = UICollectionView(frame: window.bounds, collectionViewLayout: layout)
+        list.register(UICollectionViewCell.self, forCellWithReuseIdentifier: "cell")
+        list.register(UICollectionReusableView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "header")
+        BackdropCards.register(in: layout)
+        window.addSubview(list)
+        let source = UICollectionViewDiffableDataSource<String, String>(collectionView: list) { view, path, _ in
+            view.dequeueReusableCell(withReuseIdentifier: "cell", for: path)
+        }
+        source.supplementaryViewProvider = { view, kind, path in
+            view.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: "header", for: path)
+        }
+        var snapshot = NSDiffableDataSourceSnapshot<String, String>()
+        snapshot.appendSections(["today"])
+        let reload: () -> Void = { source.apply(snapshot, animatingDifferences: false) }
+        reload()
+        list.layoutIfNeeded()
+        func cards() -> [BackdropCardView] { list.subviews.compactMap { $0 as? BackdropCardView }.filter { !$0.isHidden } }
+        func change(_ update: () -> Void) {
+            UIView.animate(springDuration: SessionsViewController.unfoldDuration, bounce: 0, options: [.allowUserInteraction]) {
+                update()
+                list.layoutIfNeeded()
+            }
+        }
+        // A folded group draws no card of its own.
+        #expect(cards().isEmpty)
+        // Opening: the card arrives whole at its place, never faded.
+        count = 8
+        snapshot.appendItems((0..<8).map { "row\($0)" })
+        change { source.apply(snapshot, animatingDifferences: true) }
+        let opened = try #require(cards().first)
+        #expect(opened.alpha == 1)
+        #expect(opened.layer.animation(forKey: "opacity") == nil, "the opening card was faded in")
+        let height = opened.frame.height
+        #expect(height > 100)
+        // Closing: the card stays in the layout at the folded group's size, whole, its frame taken up on the spring.
+        count = 0
+        folding = true
+        snapshot.deleteItems(snapshot.itemIdentifiers)
+        change { source.apply(snapshot, animatingDifferences: true) }
+        let closing = try #require(cards().first)
+        #expect(closing.alpha == 1)
+        #expect(closing.layer.animation(forKey: "opacity") == nil, "the closing card was faded out")
+        #expect(closing.frame.height < height)
+        #expect((closing.layer.animationKeys() ?? []).contains { $0.hasPrefix("position") || $0.hasPrefix("bounds") },
+                "the closing card's frame did not move on the spring")
+        // Settled: the folded group draws no card again.
+        folding = false
+        list.collectionViewLayout.invalidateLayout()
+        list.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+        list.layoutIfNeeded()
+        #expect(cards().isEmpty)
+    }
+
+    /// [soft-card-type] A card's own layer takes no implicit animation of its opacity (nor a transform): only its frame
+    /// and height move (see `BackdropCardView`).
+    @Test func aCardLayerNeverAnimatesItsOpacity() {
+        let card = BackdropCardView(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
+        #expect(card.action(for: card.layer, forKey: "opacity") is NSNull)
+        #expect(card.action(for: card.layer, forKey: "transform") is NSNull)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
+        window.addSubview(card)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        UIView.animate(withDuration: 0.3) {
+            card.alpha = 0
+            card.frame.origin.y += 40
+        }
+        // Its frame moves on the animation; its opacity does not animate (it is at 0 at once).
+        #expect(card.layer.animation(forKey: "opacity") == nil)
+        #expect(card.alpha == 0)
+        #expect((card.layer.animationKeys() ?? []).contains { $0.hasPrefix("position") || $0.hasPrefix("bounds") })
+    }
 }

@@ -47,7 +47,7 @@ import UIKit
     static func reset() { activity = .all; kind = .all }
 }
 
-final class BotsViewController: UIViewController, UICollectionViewDelegate, UISearchResultsUpdating, UIContextMenuInteractionDelegate {
+final class BotsViewController: UIViewController, UICollectionViewDelegate, UISearchResultsUpdating, UIContextMenuInteractionDelegate, PaneListEmptiness {
     private let services: any AppServices
     private let makeChat: (any ChatSessionModel) -> UIViewController
     /// Called when the roster changes (`services.onBotsChange`), even while the list is off screen: the tab controller
@@ -59,22 +59,56 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     #endif
 
     /// [m9/ipad] The placeholder beside the list drops "Choose an item" while the list is empty; it hears when that flips.
-    /// UIKit's `contentUnavailableConfiguration` can't be overridden (it lives in an extension), so writes go through here.
-    private var emptyConfiguration: (any UIContentConfiguration)? {
-        get { BackdropState.unwrap(contentUnavailableConfiguration) }
-        set {
-            let flipped = (contentUnavailableConfiguration == nil) != (newValue == nil)
-            #if targetEnvironment(macCatalyst)
-            // [mac] Mac polish #4: the right pane shows this state itself (the list is folded into the sidebar), so a
-            // change from one state to another (Couldn’t Load Bots to No Bots Yet, a new reason) reaches it too.
-            let changed = flipped || Self.words(of: BackdropState.unwrap(contentUnavailableConfiguration)) != Self.words(of: newValue)
-            #else
-            let changed = flipped
-            #endif
-            contentUnavailableConfiguration = BackdropState.wrap(newValue)   // [backdrop-cards] a soft card on Soft Cards
-            guard changed else { return }
-            NotificationCenter.default.post(name: DetailPlaceholderViewController.listStateChanged, object: self)
+    /// [bots-empty] The state the list shows when it has nothing: a search miss, no group chats, every bot hidden
+    /// ("All Bots Are Hidden"), no bots yet, or a read that did not arrive ("Couldn’t Load Bots"). The raw state, not
+    /// the wrapped card the list draws.
+    private var listEmptyState: (any UIContentConfiguration)?
+
+    /// [pane] UX study #89: the iPad's placeholder beside the list reads whether the list shows an empty state.
+    var paneListIsEmpty: Bool { isViewLoaded && listEmptyState != nil }
+
+    /// [bots-empty] Shows `state` behind the list (`collectionView.backgroundView`), never as the page's
+    /// `contentUnavailableConfiguration`: UIKit lays the page's state in a wrapper in front of every subview, where it
+    /// took every touch meant for the phone's fixed header — the Bots title and the All · Agents · Group Chats
+    /// segments (`pageHeader`). Group Chats then looked frozen while the tab bar below (outside this page) still
+    /// worked (SessionsViewController's `showEmptyState`, stress round 1). Behind the list it sits clear of the header
+    /// and the list can still be pulled to refresh. On the Mac the folded rail's pane mirrors the page's state
+    /// (`DetailPlaceholderViewController.followOnMac`), so there the wrapped state is still set on the page.
+    private func showEmptyState(_ state: (any UIContentConfiguration)?) {
+        let wrapped = BackdropState.wrap(state)   // [backdrop-cards] a soft card behind it on Soft Cards
+        #if targetEnvironment(macCatalyst)
+        contentUnavailableConfiguration = wrapped
+        #else
+        guard let wrapped else {
+            if collectionView.backgroundView != nil { collectionView.backgroundView = nil }
+            return
         }
+        // The same kind of state again keeps its view (a button in it is not swapped out under a finger).
+        if let shown = collectionView.backgroundView as? (any UIView & UIContentView), shown.supports(wrapped) {
+            shown.configuration = wrapped
+        } else {
+            collectionView.backgroundView = wrapped.makeContentView()
+        }
+        #endif
+    }
+
+    /// [bots-empty] Sets the list's empty state and tells the placeholder beside the list when that flips (or, on the
+    /// Mac, when one state stands for another). UIKit's `contentUnavailableConfiguration` can't be overridden (it
+    /// lives in an extension), so writes go through here.
+    private func setEmptyState(_ state: (any UIContentConfiguration)?) {
+        let old = listEmptyState
+        let flipped = (old == nil) != (state == nil)
+        #if targetEnvironment(macCatalyst)
+        // [mac] Mac polish #4: the right pane shows this state itself (the list is folded into the sidebar), so a
+        // change from one state to another (Couldn’t Load Bots to No Bots Yet, a new reason) reaches it too.
+        let changed = flipped || Self.words(of: old) != Self.words(of: state)
+        #else
+        let changed = flipped
+        #endif
+        listEmptyState = state
+        showEmptyState(state)
+        guard changed else { return }
+        NotificationCenter.default.post(name: DetailPlaceholderViewController.listStateChanged, object: self)
     }
 
     #if targetEnvironment(macCatalyst)
@@ -1607,8 +1641,20 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             sections = BotListLayout.flat(sections, loose: loose + filed.flatMap(\.rooms))
             if UIDevice.current.userInterfaceIdiom == .phone,
                let index = sections.firstIndex(where: { $0.id == .everything && $0.rooms.isEmpty }) {
-                sections[index].title = sections.contains { $0.id == .pinned }
-                    ? String(localized: "Other Agents") : String(localized: "All Agents")
+                // [bots-heading] "All Agents" over the one block read as a second entry to the same list beside the
+                // page's All · Agents · Group Chats segments: while the block is the only one drawn it has no heading
+                // (`title: nil`; nothing can be folded with no heading, `isFolded`). Pinned, Hidden or a section beside
+                // it name it: "Other Agents" beside pins, "All Agents" beside Hidden or a section alone.
+                let beside = sections.contains { section in
+                    switch section.id {
+                    case .tiles, .pinned, .hidden: return !section.bots.isEmpty || !section.rooms.isEmpty
+                    case .user, .groups, .groupSection: return true
+                    default: return false
+                    }
+                }
+                if beside {
+                    sections[index].title = sections.contains { $0.id == .pinned } ? String(localized: "Other Agents") : String(localized: "All Agents")
+                }
             }
         } else if kind != .groups || !filed.isEmpty,
                   let withRooms = BotListLayout.file(sections, loose: loose.filter { room in !pinnedRooms.contains { $0.id == room.id } },
@@ -1915,11 +1961,15 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             let others = BotListLayout.recentAgents(groups.flatMap(\.bots))
             groups.removeAll { !$0.bots.isEmpty || (!$0.meta.isHydrating && $0.meta.statusLabel == nil) }
             if !others.isEmpty {
-                let title = roster.pinnedBots.isEmpty ? String(localized: "All Agents") : String(localized: "Other Agents")
+                // [bots-heading] No "All Agents" heading over the one block: the page's segments already name it.
+                // Pinned, Hidden or another gateway's block beside it give it one.
+                let hasPins = !roster.pinnedBots.isEmpty || !roster.pinnedRooms.isEmpty
+                let beside = hasPins || !roster.hiddenBots.isEmpty || !roster.hiddenRooms.isEmpty || !groups.isEmpty
+                let title: String? = beside ? (hasPins ? String(localized: "Other Agents") : String(localized: "All Agents")) : nil
                 sections.append(BotListSection(id: .unassigned, title: title, bots: others.map(\.bot)))
                 snapshot.appendSections([.list(.unassigned)])
-                headerSections.insert(.unassigned)
-                if !collapsed.contains(.unassigned) {
+                if title != nil { headerSections.insert(.unassigned) }
+                if !isFolded(.unassigned) {
                     snapshot.appendItems(scopedItems(others.map { .bot($0.wireKey) }))
                 }
             }
@@ -1959,9 +2009,73 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                                   query: query, filtered: activity != .all, hiddenShown: !collapsed.contains(.hidden)) == .allHidden
     }
 
+    /// [groups] Show › Group Chats with none (docs/spec/3x-groups.md §7.10).
+    private func noGroupChatsState() -> UIContentUnavailableConfiguration {
+        var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
+        // At the largest text sizes the picture goes: the words and the button need the room (it ran under the token).
+        empty.image = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? nil : UIImage(systemName: "person.2")
+        empty.text = String(localized: "No Group Chats")
+        empty.secondaryText = String(localized: "A group chat lets 2 to 6 bots talk together.")
+        if services.account?.isOpenClaw != true,
+           let make = BotMenuHooks.newGroupChat, BotMenuHooks.newGroupChatDisabledReason?() == nil {
+            var button = UIButton.Configuration.inkBotPush()
+            button.title = String(localized: "New Group Chat")
+            empty.button = button
+            empty.buttonProperties.primaryAction = UIAction { [weak self] _ in if let self { make(self) } }
+        }
+        return empty
+    }
+
+    /// [offline] §4.3: "Couldn’t Load Bots" with a reason in words and Try Again; a raw code is never shown.
+    private func loadFailedState() -> UIContentUnavailableConfiguration {
+        var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
+        let failure = rosterStates?.rosterFailure
+        empty.image = UIImage(systemName: "exclamationmark.circle")
+        empty.text = RosterStateCopy.cantLoadTitle
+        empty.secondaryText = RosterStateCopy.cantLoadReason(connected: services.connection == .ready, busy: failure?.busy ?? false,
+                                                             words: rosterStates?.rosterFailureWords)
+        var retry = UIButton.Configuration.inkBotPush()
+        retry.title = RosterStateCopy.tryAgain
+        empty.button = retry
+        empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.retryFromNotice("failed") }
+        return empty
+    }
+
+    /// The list has answered and has no bot at all yet.
+    private func noBotsYetState() -> UIContentUnavailableConfiguration {
+        var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
+        empty.image = UIImage(systemName: "person.crop.circle.badge.plus")
+        empty.text = String(localized: "No Bots Yet")
+        if services.account?.isOpenClaw == true {
+            empty.secondaryText = String(localized: "Agents you create in OpenClaw appear here.")
+            if let organizer, organizer.editing?.isReadOnly == false {
+                var make = UIButton.Configuration.inkBotPush()
+                make.title = String(localized: "New Agent")
+                empty.button = make
+                empty.buttonProperties.primaryAction = UIAction { [weak organizer] _ in organizer?.newBot() }
+            }
+        } else if let organizer, organizer.editing?.isReadOnly == false {
+            // A bot can be made right here (the bar's + › New Bot); the button is that same flow.
+            empty.secondaryText = String(localized: "Give your first agent a role, then start a chat or add skills.")
+            var make = UIButton.Configuration.inkBotPush()
+            make.title = String(localized: "New Bot")
+            empty.button = make
+            empty.buttonProperties.primaryAction = UIAction { [weak organizer] _ in organizer?.newBot() }
+        } else {
+            empty.secondaryText = String(localized: "Bots you make in Hermes show up here.")
+        }
+        return empty
+    }
+
     private func updateEmptyState(bots: [Bot]) {
         var config: UIContentUnavailableConfiguration?
         let noResults = sections.first.map { $0.bots.isEmpty && $0.rooms.isEmpty } ?? true   // [groups] rooms count too
+        // [offline] §4.3: a read that failed, or a gateway that is away, is not an empty list: it says the read did
+        // not arrive (with Try Again), never "No Bots Yet" or "No Group Chats".
+        let failure = rosterStates?.rosterFailure
+        var offline = false
+        if case .offline = services.connection { offline = true }
+        let unreachable = failure != nil || offline
         if !query.isEmpty, noResults {
             var empty = UIContentUnavailableConfiguration.search().inkBotScaled()
             empty.secondaryText = String(localized: "Try an agent’s name, role or a word from a recent chat.")
@@ -1970,21 +2084,14 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             empty.button = clear
             empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.endSearchForPick() }
             config = empty
+        } else if showsSkeleton {
+            // [offline] §4.1: the first answer is still on its way and the list's skeleton rows stand in for it.
+            // Nothing is known to be missing yet: no "No Group Chats" or "No Bots Yet" stands over the skeleton.
+            config = nil
         } else if kind == .groups, activity == .all, roomsByID.isEmpty {
-            // [groups] Show › Group Chats with none (docs/spec/3x-groups.md §7.10).
-            var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
-            // At the largest text sizes the picture goes: the words and the button need the room (it ran under the token).
-            empty.image = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? nil : UIImage(systemName: "person.2")
-            empty.text = String(localized: "No Group Chats")
-            empty.secondaryText = String(localized: "A group chat lets 2 to 6 bots talk together.")
-            if services.account?.isOpenClaw != true,
-               let make = BotMenuHooks.newGroupChat, BotMenuHooks.newGroupChatDisabledReason?() == nil {
-                var button = UIButton.Configuration.inkBotPush()
-                button.title = String(localized: "New Group Chat")
-                empty.button = button
-                empty.buttonProperties.primaryAction = UIAction { [weak self] _ in if let self { make(self) } }
-            }
-            config = empty
+            // [groups] Show › Group Chats with none, once the roster has answered and the gateway is here: loading is
+            // the skeleton above, and a failed or offline read says so instead of blaming an empty list.
+            config = unreachable ? loadFailedState() : noGroupChatsState()
         } else if showsAllHidden(bots: bots) {
             // [morepages] 3x-morepages §6 (`S/ui-bots/roster-empty.tsx:18-19`).
             var empty = InkBotEmptyState.configuration(symbol: BotListEmpty.allHiddenSymbol, title: String(localized: "All Bots Are Hidden"),
@@ -1997,46 +2104,10 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 self?.setSection(.hidden, collapsed: false)
             }
             config = empty
-        } else if query.isEmpty, bots.isEmpty, !showsSkeleton, roomsByID.isEmpty || kind == .bots {
-            var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
-            // [offline] §4.3: "Couldn’t Load Bots" with a reason in words and Try Again; a raw code is never shown.
-            let failure = rosterStates?.rosterFailure
-            var offline = false
-            if case .offline = services.connection { offline = true }
-            if failure != nil || offline {
-                empty.image = UIImage(systemName: "exclamationmark.circle")
-                empty.text = RosterStateCopy.cantLoadTitle
-                empty.secondaryText = RosterStateCopy.cantLoadReason(connected: services.connection == .ready, busy: failure?.busy ?? false,
-                                                                     words: rosterStates?.rosterFailureWords)
-                var retry = UIButton.Configuration.inkBotPush()
-                retry.title = RosterStateCopy.tryAgain
-                empty.button = retry
-                empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.retryFromNotice("failed") }
-            } else {
-                empty.image = UIImage(systemName: "person.crop.circle.badge.plus")
-                empty.text = String(localized: "No Bots Yet")
-                if services.account?.isOpenClaw == true {
-                    empty.secondaryText = String(localized: "Agents you create in OpenClaw appear here.")
-                    if let organizer, organizer.editing?.isReadOnly == false {
-                        var make = UIButton.Configuration.inkBotPush()
-                        make.title = String(localized: "New Agent")
-                        empty.button = make
-                        empty.buttonProperties.primaryAction = UIAction { [weak organizer] _ in organizer?.newBot() }
-                    }
-                } else if let organizer, organizer.editing?.isReadOnly == false {
-                    // A bot can be made right here (the bar's + › New Bot); the button is that same flow.
-                    empty.secondaryText = String(localized: "Give your first agent a role, then start a chat or add skills.")
-                    var make = UIButton.Configuration.inkBotPush()
-                    make.title = String(localized: "New Bot")
-                    empty.button = make
-                    empty.buttonProperties.primaryAction = UIAction { [weak organizer] _ in organizer?.newBot() }
-                } else {
-                    empty.secondaryText = String(localized: "Bots you make in Hermes show up here.")
-                }
-            }
-            config = empty
+        } else if query.isEmpty, bots.isEmpty, roomsByID.isEmpty || kind == .bots {
+            config = unreachable ? loadFailedState() : noBotsYetState()
         }
-        emptyConfiguration = config
+        setEmptyState(config)
         #if targetEnvironment(macCatalyst)
         // [Mac AAA 2026-11-16] The pane's offline state follows the connection (`macOfflineState`).
         let offlineWords = macOfflineState?.text
@@ -2060,8 +2131,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         #if DEBUG
         if Self.debugOffline { offline = offline ?? "" }   // [Mac AAA 2026-11-17] tours: the state without a dead gateway
         #endif
-        guard let reason = offline, !services.bots.isEmpty, query.isEmpty,
-              contentUnavailableConfiguration == nil else { return nil }
+        // [bots-empty] The list's own state (now its background, not the page's `contentUnavailableConfiguration`):
+        // when it already says why (Couldn’t Load Bots with Try Again, every bot hidden), the pane does not talk over it.
+        guard let reason = offline, !services.bots.isEmpty, query.isEmpty, listEmptyState == nil else { return nil }
         let screen = OfflineCopy.screen(reason: reason, hasAddress: true)
         var state = InkBotEmptyState.configuration(symbol: ReconnectNotice.symbol(for: ""), title: screen.title, text: screen.recovery)
         var retry = UIButton.Configuration.inkBotPush()
