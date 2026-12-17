@@ -86,6 +86,14 @@ nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
         return InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(high ? heavier(base) : base)
     }
 
+    /// Liquid Glass supplies its own highlight; the opposite, ink-coloured hairline
+    /// keeps a pale card legible on a pale wallpaper without a second bright rim.
+    static let glassEdge = UIColor { @Sendable traits in
+        let base = traits.userInterfaceStyle == .dark ? InkBotAlpha.selected : InkBotAlpha.border
+        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
+        return InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(high ? heavier(base) : base)
+    }
+
     /// The next heavier stop of `InkBotAlpha.steps` above `alpha` (0.12 → 0.18, 0.24 → 0.32), for Increase Contrast.
     nonisolated static func heavier(_ alpha: CGFloat) -> CGFloat {
         InkBotAlpha.steps.first { $0 > alpha + 0.001 } ?? alpha
@@ -253,8 +261,7 @@ final class SoftCardSurface: UIView {
     /// [soft-card-style] What the surface is made of for each style (Theme › App Background › Soft Cards › Style):
     /// - Tinted: the blur, the page colour at the picture's density over it, the hairline.
     /// - Solid: the skin's grouped card colour, whole, and the hairline (a card on a picture of its own tone).
-    /// - Glass: Liquid Glass carrying the page colour at the same density (untinted glass failed 4.5:1 over a busy
-    ///   picture for bubbles); the glass draws its own edge.
+    /// - Glass: native Liquid Glass, a light theme tint, and a single pixel of ink at its edge.
     private func paint() {
         let style = SoftCard.style
         if style == .tinted {
@@ -273,13 +280,12 @@ final class SoftCardSurface: UIView {
             if blur.effect != nil { blur.effect = nil }
         }
         tint.isHidden = style == .glass
-        rim.isHidden = style == .glass
         switch style {
         case .tinted: tint.backgroundColor = SoftCard.tint(traitCollection, on: backdrop)
         case .solid: tint.backgroundColor = InkBotPalette.card.resolvedColor(with: traitCollection).withAlphaComponent(1)
         case .glass: break
         }
-        rim.layer.borderColor = SoftCard.edge.resolvedColor(with: traitCollection).cgColor
+        rim.layer.borderColor = (style == .glass ? SoftCard.glassEdge : SoftCard.edge).resolvedColor(with: traitCollection).cgColor
         let glassTint = style == .glass ? SoftCard.glassTint(traitCollection) : nil
         if style == .glass, glass == nil {
             let view = UIVisualEffectView(effect: nil)
@@ -339,6 +345,12 @@ final class SoftCardSurface: UIView {
     /// [soft-card-type] See `layoutSubviews`. The shadow follows the card's own corners: an open side is square.
     private func lift(radius: CGFloat, rounded: UIRectCorner) {
         guard bounds.width > 0, bounds.height > 0 else { return }
+        // The native material supplies the optical lift. Stacking the card shadow on
+        // it makes each floating section bloom, especially over a light wallpaper.
+        if SoftCard.style == .glass {
+            InkBotElevation.clear(self)
+            return
+        }
         InkBotElevation.apply(.card, to: self, radius: radius)
         guard layer.shadowOpacity > 0 else { return }
         layer.shadowPath = UIBezierPath(roundedRect: bounds, byRoundingCorners: rounded, cornerRadii: CGSize(width: radius, height: radius)).cgPath

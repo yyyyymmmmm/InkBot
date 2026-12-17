@@ -36,6 +36,45 @@ import UIKit
         #expect(SoftCardStyle.solid.shown(reduceTransparency: true) == .solid)
     }
 
+    @MainActor @Test func glassHairlineResolvesAgainstBothThemesAndStrengthensForContrast() {
+        for mode in [UIUserInterfaceStyle.light, .dark] {
+            func alpha(_ contrast: UIAccessibilityContrast) -> CGFloat {
+                let traits = UITraitCollection { $0.userInterfaceStyle = mode; $0.accessibilityContrast = contrast }
+                return SoftCard.glassEdge.resolvedColor(with: traits).cgColor.alpha
+            }
+            #expect(alpha(.normal) > 0)
+            #expect(alpha(.normal) <= InkBotAlpha.border)
+            #expect(alpha(.high) > alpha(.normal))
+        }
+    }
+
+    @MainActor @Test func liveGlassSelectionDropsOnlyTheExtraShadow() throws {
+        let backdrop = Backdrop.app
+        let previous = (backdrop.cards, backdrop.cardStyle)
+        defer { backdrop.setCards(previous.0, style: previous.1) }
+        let surface = SoftCardSurface(frame: CGRect(x: 0, y: 0, width: 320, height: 100))
+        func visibleEffects(in view: UIView) -> [UIVisualEffectView] {
+            guard !view.isHidden else { return [] }
+            if let effect = view as? UIVisualEffectView { return [effect] }
+            return view.subviews.flatMap { visibleEffects(in: $0) }
+        }
+        for pick: SoftCardStyle in [.solid, .glass, .tinted, .glass, .solid] {
+            backdrop.setCards(true, style: pick)
+            surface.setNeedsLayout()
+            surface.layoutIfNeeded()
+            let isGlass = pick.shown(reduceTransparency: InkBotAccessibility.reduceTransparency) == .glass
+            #expect(visibleEffects(in: surface).contains { $0.effect is UIGlassEffect } == isGlass)
+            #expect(surface.alpha == 1)
+            if isGlass {
+                #expect(surface.layer.shadowOpacity == 0)
+                #expect(surface.layer.shadowPath == nil)
+            } else if !Theme.isDesktop {
+                #expect(surface.layer.shadowOpacity > 0)
+                #expect(surface.layer.shadowPath != nil)
+            }
+        }
+    }
+
     @Test func aCalmPictureGetsTheLightestCard() {
         // Dark: a dark picture under the standard Dim, near-white words at 60 %.
         let density = SoftCard.density(picture: 0.02, dim: 0.45, page: 0.004, card: 0.004, ink: 0.9, inkAlpha: 0.6)
