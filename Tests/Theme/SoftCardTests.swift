@@ -16,6 +16,19 @@ import UIKit
         return max(a, b) / min(a, b)
     }
 
+    /// [soft-card-style] Glass is the standard card and stays nearly clear: a light page-colour veil (10 %), not the
+    /// 20–90 % density the Tinted card needs to hit 4.5:1; Reduce Transparency still turns it solid.
+    @Test @MainActor func glassCardIsALightVeilNotAWall() {
+        #expect(SoftCardStyle.standard == .glass)
+        for style in [UITraitCollection(userInterfaceStyle: .light), UITraitCollection(userInterfaceStyle: .dark)] {
+            var alpha: CGFloat = 0
+            SoftCard.glassTint(style).getRed(nil, green: nil, blue: nil, alpha: &alpha)
+            #expect(abs(Double(alpha) - Double(SoftCard.glassTintAlpha)) < 0.001)
+            #expect(Double(alpha) <= 0.15, "Glass carries only a light veil, not the Tinted density")
+        }
+        #expect(SoftCardStyle.glass.shown(reduceTransparency: true) == .solid)
+    }
+
     @Test func aCalmPictureGetsTheLightestCard() {
         // Dark: a dark picture under the standard Dim, near-white words at 60 %.
         let density = SoftCard.density(picture: 0.02, dim: 0.45, page: 0.004, card: 0.004, ink: 0.9, inkAlpha: 0.6)

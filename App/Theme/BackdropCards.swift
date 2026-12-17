@@ -609,9 +609,24 @@ nonisolated enum GroupedCardPolicy {
         let width = list.bounds.width
         // A table's picture is its background view, which a card must stand on; a SwiftUI list's is behind the list.
         let picture = (list as? UITableView)?.backgroundView
-        let edges = Self.edges(of: boxes.map { ($0.first, $0.last) }, noteExtra: noteExtra)
-        lift(on ? edges.first?.top : nil, in: list)
-        foot(on ? edges.last?.bottom : nil, in: list, read: list.bounds.maxY + dp(600))
+        // [soft-card-style] The card wraps the rows only: a section's title and its note stand on the picture, as the
+        // system's grouped lists and Liquid Glass draw them. `edges` still spaces the cards evenly; the clamp below
+        // keeps the card off the title and the note.
+        let spans = boxes.map { section -> (first: (End, CGFloat), last: (End, CGFloat)) in
+            guard let rows = section.cards else { return (section.first, section.last) }
+            return ((.rows, rows.minY), (.rows, rows.maxY))
+        }
+        let edges = Self.edges(of: spans, noteExtra: noteExtra)
+        let firstTop: CGFloat? = on ? boxes.first.flatMap { section in
+            guard let first = edges.first else { return nil }
+            return min(first.top, section.title?.minY ?? first.top)
+        } : nil
+        lift(firstTop, in: list)
+        let lastBottom: CGFloat? = on ? boxes.last.flatMap { section in
+            guard let last = edges.last else { return nil }
+            return max(last.bottom, section.note?.maxY ?? last.bottom)
+        } : nil
+        foot(lastBottom, in: list, read: list.bounds.maxY + dp(600))
         for (index, plate) in plates.enumerated() {
             guard index < boxes.count else { plate.isHidden = true; continue }
             let section = boxes[index]
@@ -621,7 +636,11 @@ nonisolated enum GroupedCardPolicy {
                 list.insertSubview(plate, aboveSubview: picture)
             }
             let all = [section.cards, section.title, section.note].compactMap { $0 }.reduce(CGRect.null) { $0.union($1) }
-            let top = edges[index].top, bottom = edges[index].bottom
+            var top = edges[index].top, bottom = edges[index].bottom
+            let clearance = Self.rim / 2
+            if let title = section.title { top = max(top, title.maxY + clearance) }
+            if let note = section.note { bottom = min(bottom, note.minY - clearance) }
+            if bottom < top { bottom = top }
             // `side` from the list's edges, as the plain lists' cards. A table's section is as wide as the table.
             let edge = section.cards ?? all
             let inset = edge.minX > 1

@@ -147,27 +147,28 @@ import UIKit
         #expect(!app.cards && suite.object(forKey: "hqn.appBackground.cards") == nil, "Reset turns it off")
     }
 
-    /// [soft-card-style] Soft Cards › Style: Tinted (the first cards) until another is picked, stored only when it isn't
-    /// Tinted, kept on the app's background only, gone with Reset; a value this build doesn't know reads as Tinted.
-    @Test func softCardStyleIsTintedUntilPicked() {
+    /// [soft-card-style] Soft Cards › Style: Glass is the standard now (Liquid Glass, barely tinted); Tinted and Solid
+    /// are stored picks; the standard is not stored, kept on the app's background only, gone with Reset; a value this
+    /// build doesn't know reads as the standard.
+    @Test func softCardStyleIsGlassUntilPicked() {
         let (suite, folder) = fresh()
         let app = Backdrop(place: .app, defaults: suite, folder: folder)
-        #expect(app.cardStyle == .tinted, "everyone who had Soft Cards on keeps the cards they had")
-        app.setCardStyle(.glass)
-        #expect(suite.string(forKey: "hqn.appBackground.cardStyle") == "glass")
-        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .glass)
+        #expect(app.cardStyle == .glass, "Liquid Glass is the standard card")
+        app.setCardStyle(.tinted)
+        #expect(suite.string(forKey: "hqn.appBackground.cardStyle") == "tinted")
+        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .tinted)
         app.setCardStyle(.solid)
         #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .solid)
-        app.setCardStyle(.tinted)
+        app.setCardStyle(.glass)
         #expect(suite.object(forKey: "hqn.appBackground.cardStyle") == nil, "the standard is not stored")
         let chats = Backdrop(place: .chats, defaults: suite, folder: folder)
         chats.setCardStyle(.solid)
-        #expect(chats.cardStyle == .tinted && suite.object(forKey: "hqn.chatBackground.cardStyle") == nil, "chats have no Soft Cards")
+        #expect(chats.cardStyle == .glass && suite.object(forKey: "hqn.chatBackground.cardStyle") == nil, "chats have no Soft Cards")
         suite.set("velvet", forKey: "hqn.appBackground.cardStyle")
-        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .tinted, "an unknown style is the standard")
-        app.setCardStyle(.glass)
+        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .glass, "an unknown style is the standard")
+        app.setCardStyle(.tinted)
         app.reset()
-        #expect(app.cardStyle == .tinted && suite.object(forKey: "hqn.appBackground.cardStyle") == nil, "Reset puts Tinted back")
+        #expect(app.cardStyle == .glass && suite.object(forKey: "hqn.appBackground.cardStyle") == nil, "Reset puts Glass back")
     }
 
     /// [soft-card-style] Glass cards are solid under Reduce Transparency, as Glass bubbles are; the others draw as picked.

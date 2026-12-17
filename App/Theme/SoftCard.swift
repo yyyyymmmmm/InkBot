@@ -27,12 +27,14 @@ nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
     /// The skin's own grouped card colour, as a grouped page's rows draw it on a plain page: the picture shows only
     /// between the cards.
     case solid
-    /// Liquid Glass carrying the theme's page colour, only as much of it as this picture needs (`SoftCard.density`).
+    /// Liquid Glass with only a light veil of the theme's page colour (`SoftCard.glassTintAlpha`): the system reads the
+    /// picture itself, so the glass stays see-through instead of carrying the 20–90 % the Tinted card needs.
     case glass
     /// iOS's plain blur of the picture under the theme's page colour at that density (the first Soft Cards).
     case tinted
 
-    static let standard = SoftCardStyle.tinted
+    /// [soft-card-style] Liquid Glass is the standard card now; Tinted and Solid stay as the picks (and the fallback).
+    static let standard = SoftCardStyle.glass
 
     /// A stored value: nothing, or one this build doesn't know, is the standard.
     init(stored: String?) { self = stored.flatMap(SoftCardStyle.init(rawValue:)) ?? .standard }
@@ -71,6 +73,15 @@ nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
     static let rowPressed = UIColor { @Sendable traits in InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(0.08) }
     static let edge = UIColor { @Sendable traits in
         InkBotPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.09 : 0.06)
+    }
+
+    /// [soft-card-style] How much of the page colour a Glass card carries: only a light veil (10 %), not the 20–90 %
+    /// the Tinted card needs for contrast — the system's Liquid Glass and the picture itself do the work.
+    nonisolated static let glassTintAlpha: CGFloat = 0.10
+
+    /// The light page-colour veil a Glass card carries, for `traits` (Light or Dark, the skin).
+    static func glassTint(_ traits: UITraitCollection) -> UIColor {
+        InkBotPalette.page.resolvedColor(with: traits).withAlphaComponent(glassTintAlpha)
     }
 
     /// The theme's page colour at the density this picture needs, for `traits` (Light or Dark, the skin).
@@ -248,7 +259,7 @@ final class SoftCardSurface: UIView {
         case .glass: break
         }
         rim.layer.borderColor = SoftCard.edge.resolvedColor(with: traitCollection).cgColor
-        let glassTint = style == .glass ? SoftCard.tint(traitCollection, on: backdrop) : nil
+        let glassTint = style == .glass ? SoftCard.glassTint(traitCollection) : nil
         if style == .glass, glass == nil {
             let view = UIVisualEffectView(effect: nil)
             view.isUserInteractionEnabled = false
