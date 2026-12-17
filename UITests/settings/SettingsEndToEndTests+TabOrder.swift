@@ -298,13 +298,12 @@ extension SettingsEndToEndTests {
         XCTAssertTrue(app.buttons["settings.tab-order"].waitForExistence(timeout: 5), "back on Appearance")
         app.navigationBars.buttons.element(boundBy: 0).tap()   // [appearance-groups] Back to Settings
         let magnifier = app.navigationBars.buttons["settings.search"]
-        XCTAssertTrue(magnifier.waitForExistence(timeout: 5), "back on Settings")
+        let search = app.searchFields["settings.search"]
+        XCTAssertTrue(waitUntil(timeout: 5) { search.exists || magnifier.exists }, "back on Settings")
         for words in ["artifacts tab", "kanban"] {
-            if !app.searchFields["settings.search"].exists { magnifier.tap() }
-            let search = app.searchFields["settings.search"]
+            if !search.exists { magnifier.tap() }
             XCTAssertTrue(search.waitForExistence(timeout: 5), "the search field")
-            search.tap()
-            search.typeText(words)
+            search.clearAndType(words)
             let result = app.buttons["settings.result.app:kanban"]
             XCTAssertTrue(result.waitForExistence(timeout: 5), "\(words) finds Kanban Tab")
             XCTAssertTrue(result.label.contains("Kanban Tab") && result.label.contains("Tabs"), "it says which page: \(result.label)")

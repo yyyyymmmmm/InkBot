@@ -477,11 +477,12 @@ extension SettingsEndToEndTests {
     @MainActor func testG8_SearchLandsOnAFieldAndResetWritesDefaults() throws {
         let app = launchSignedIn()
         openSettings(app)
-        let magnifier = app.navigationBars.buttons["settings.search"]
-        XCTAssertTrue(magnifier.waitForExistence(timeout: 5), "the magnifier (the field folds away)")
-        magnifier.tap()
         let search = app.searchFields["settings.search"]
+        let magnifier = app.navigationBars.buttons["settings.search"]
+        let inlineSearch = search.exists
+        if !inlineSearch { magnifier.tap() }
         XCTAssertTrue(search.waitForExistence(timeout: 5), "the search field")
+        search.tap()
         search.typeText("approval timeout")
         let result = app.buttons["settings.result.field:approvals.timeout"]
         XCTAssertTrue(result.waitForExistence(timeout: 5), "one result")
@@ -492,16 +493,19 @@ extension SettingsEndToEndTests {
         back(app)
         XCTAssertTrue(appears(app.buttons["config-field.approvals.timeout"], app, "search-landed-page"), "its page under it")
         back(app)
-        XCTAssertTrue(appears(magnifier, app, "search-after-back"), "back on Settings")
-
-        magnifier.tap()
-        XCTAssertTrue(appears(search, app, "search-reopened"), "the field opens again after a result")
-        search.typeText("zzzz")
-        XCTAssertTrue(app.staticTexts["settings.search-empty"].waitForExistence(timeout: 3) || app.descendants(matching: .any)["settings.search-empty"].exists)
+        if inlineSearch {
+            XCTAssertTrue(appears(search, app, "search-after-back"))
+            XCTAssertEqual(search.value as? String, "approval timeout")
+            XCTAssertTrue(result.waitForExistence(timeout: 5), "back restores the previous results")
+        } else {
+            XCTAssertTrue(appears(magnifier, app, "search-after-back"))
+            magnifier.tap()
+            XCTAssertTrue(appears(search, app, "search-reopened"))
+        }
+        search.clearAndType("zzzz")
+        XCTAssertTrue(app.descendants(matching: .any)["settings.search-empty"].waitForExistence(timeout: 3))
         shot(app, "settings-search-empty")
-        // The ✕ beside the field ends the search.
-        let frame = search.frame
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.maxX + 34, dy: frame.midY)).tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@ OR label BEGINSWITH %@", "Cancel", "取消")).firstMatch.tap()
         XCTAssertTrue(appears(app.buttons["settings.gateway-card"], app, "search-ended"), "the list is back")
 
         openSettingsRow(app, "backup-reset")

@@ -1123,8 +1123,8 @@ extension TalkEndToEndTests {
         // Settings search finds none of them either.
         settingsBack(app)
         let magnifier = app.navigationBars.buttons["settings.search"]
-        XCTAssertTrue(magnifier.waitForExistence(timeout: 6))
         let search = app.searchFields["settings.search"]
+        XCTAssertTrue(search.exists || magnifier.waitForExistence(timeout: 6))
         for word in ["wake", "gpt", "voice chat mode", "client direct"] {
             if !search.exists { magnifier.tap() }
             XCTAssertTrue(search.waitForExistence(timeout: 4))

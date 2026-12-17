@@ -555,37 +555,43 @@ final class InkBotNavigationTests: XCTestCase {
         #endif
     }
 
-    @MainActor func testSettingsSearchOpensInTitle() throws {
+    @MainActor func testSettingsSearchKeepsDirectoryAndSeparatesClearCancelAndClose() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone search layout only") }
         let app = try listDemo()
         app.buttons["inkbot.navigation"].firstMatch.tap()
         let settings = app.buttons["inkbot.drawer.settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.tap()
-        let lens = app.navigationBars.buttons["settings.search"].firstMatch
-        XCTAssertTrue(lens.waitForExistence(timeout: 6))
-        let y = lens.frame.midY
-        taskScreenshot(app, "settings-collapsed")
-        let common = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.common.")).firstMatch
-        for pass in 0..<2 {
-            lens.tap()
-            let field = app.descendants(matching: .any).matching(NSPredicate(
-                format: "identifier == %@ AND (elementType == %d OR elementType == %d)",
-                "settings.search", XCUIElement.ElementType.searchField.rawValue, XCUIElement.ElementType.textField.rawValue
-            )).firstMatch
-            XCTAssertTrue(field.waitForExistence(timeout: 4))
-            XCTAssertTrue(common.waitForExistence(timeout: 4))
-            XCTAssertEqual(field.frame.midY, y, accuracy: 55)
-            let empty = app.descendants(matching: .any)["settings.search-empty"].firstMatch
-            XCTAssertFalse(empty.exists)
-            if pass == 0 { taskScreenshot(app, "settings-suggestions") }
+
+        let field = app.searchFields["settings.search"]
+        let close = app.buttons["settings.close"]
+        let directory = app.buttons["settings.gateway-card"]
+        let noResults = app.descendants(matching: .any)["settings.search-empty"].firstMatch
+        let cancel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@ OR label BEGINSWITH %@", "Cancel", "取消")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        XCTAssertTrue(close.exists)
+        XCTAssertTrue(directory.isHittable)
+        XCTAssertGreaterThan(field.frame.midY, close.frame.midY, "Search is below the normal navigation bar")
+        for _ in 0..<2 {
+            field.tap()
+            XCTAssertTrue(cancel.waitForExistence(timeout: 4))
+            XCTAssertFalse(close.exists, "Only search's Cancel is offered while focused")
+            XCTAssertTrue(directory.isHittable, "Focusing an empty search must not discard the settings directory")
+            XCTAssertFalse(noResults.exists)
             field.typeText("zzzzzz")
-            XCTAssertTrue(empty.waitForExistence(timeout: 4))
-            XCTAssertTrue(common.waitForExistence(timeout: 4), "No results still offers common settings")
-            if pass == 0 { taskScreenshot(app, "settings-expanded") }
-            app.buttons["settings.search.cancel"].firstMatch.tap()
-            XCTAssertTrue(lens.waitForExistence(timeout: 4))
-            XCTAssertTrue(field.waitForNonExistence(timeout: 4))
-            XCTAssertTrue(empty.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(noResults.waitForExistence(timeout: 4))
+            XCTAssertFalse(directory.isHittable)
+
+            let clear = field.buttons.firstMatch
+            XCTAssertTrue(clear.waitForExistence(timeout: 3), "The native field exposes a separate clear action")
+            clear.tap()
+            XCTAssertTrue(noResults.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(directory.isHittable, "Clearing the query restores the full list")
+            XCTAssertTrue(cancel.exists, "Clearing text must not end search")
+            cancel.tap()
+            XCTAssertTrue(cancel.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(field.isHittable, "Cancelling search returns to Settings instead of closing it")
+            XCTAssertTrue(close.isHittable)
         }
     }
 

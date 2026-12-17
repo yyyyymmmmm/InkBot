@@ -75,7 +75,9 @@ final class SettingsRootModel {
             if oldValue != query { markedSearchID = nil }
         }
     }
+    let usesNativePhoneSearch = UIDevice.current.userInterfaceIdiom == .phone
     var phoneSearching = false
+    var hasSearchQuery: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private(set) var recentSearchIDs: [String] = []
     private var recentKey: String { "settings.recent.v1." + (services.account?.id ?? "local") }
     private var recentAccountKey: String?
@@ -86,26 +88,17 @@ final class SettingsRootModel {
         phoneSearching = true
     }
 
-    /// Only suggest routes in this account's live index. Alternate labels pointing to a
-    /// single page (for example, Theme and Appearance) should only occupy one row.
-    static func suggestions(in entries: [SettingsSearchEntry], recentIDs: [String])
-        -> (recent: [SettingsSearchEntry], common: [SettingsSearchEntry]) {
+    /// Resolve recent destinations in this gateway's current index. Never replay actions or aliases of the same page.
+    static func recentDestinations(in entries: [SettingsSearchEntry], ids: [String]) -> [SettingsSearchEntry] {
         var seen = Set<SettingsSearchEntry.Target>()
         var recent: [SettingsSearchEntry] = []
-        for id in recentIDs {
+        for id in ids {
             guard let entry = entries.first(where: { $0.id == id }) else { continue }
             if case .action = entry.target { continue }
             if seen.insert(entry.target).inserted { recent.append(entry) }
             if recent.count == 3 { break }
         }
-        var common: [SettingsSearchEntry] = []
-        for id in ["appearance", "config:model", "openclaw:models", "notifications", "sounds", "chat", "row:language", "more:usage"] {
-            guard let entry = entries.first(where: { $0.target == .root(id) && ($0.isPage || id == "row:language") }),
-                  seen.insert(entry.target).inserted else { continue }
-            common.append(entry)
-            if common.count == 3 { break }
-        }
-        return (recent, common)
+        return recent
     }
 
     func clearRecentSearches() {
@@ -559,157 +552,24 @@ final class SettingsRootModel {
     }
 }
 
-// The navigation bar proposes its available width, including after rotation.
-private final class SettingsSearchTitleView: UIView {
-    override var intrinsicContentSize: CGSize { CGSize(width: 1000, height: 44) }
-    init(_ bar: UIView) {
-        super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
-        bar.frame = bounds
-        bar.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        addSubview(bar)
-    }
-    required init?(coder: NSCoder) { fatalError() }
-}
-
-// https://stringers.io/motion/code/swiftui/morphing-search-filter-pill.swift
-private struct SearchSpring {
-    var x: Double = 0
-    var v: Double = 0
-    var target: Double = 0
-    var k: Double
-    var c: Double
-
-    init(_ x: Double = 0, k: Double, c: Double) {
-        self.x = x; self.target = x; self.k = k; self.c = c
-    }
-
-    mutating func step(_ dt: Double) {
-        let n = 4
-        let h = dt / Double(n)
-        for _ in 0..<n {
-            let a = -k * (x - target) - c * v
-            v += a * h
-            x += v * h
-        }
-    }
-}
-
-@Observable private final class SettingsSearchMotion: NSObject {
-    var expand = SearchSpring(k: 250, c: 21)
-    var pressL = SearchSpring(k: 520, c: 26)
-    var pressR = SearchSpring(k: 520, c: 26)
-    var isOpen: Bool { expand.target > 0.5 }
-    @ObservationIgnored private var link: CADisplayLink?
-    @ObservationIgnored private var last: Double = 0
-    @ObservationIgnored private var completion: (() -> Void)?
-
-    func setExpanded(_ open: Bool, immediate: Bool = false, completion: (() -> Void)? = nil) {
-        self.completion = completion
-        expand.target = open ? 1 : 0
-        if open { pressL.v = -2.6 } else { pressR.v = -2.6 }
-        if immediate || InkBotMotion.reduced { finish(); return }
-        guard link == nil else { return }
-        last = 0
-        let display = CADisplayLink(target: self, selector: #selector(step))
-        display.add(to: .main, forMode: .common)
-        link = display
-    }
-
-    @objc private func step(_ display: CADisplayLink) {
-        if last == 0 { last = display.timestamp }
-        let dt = min(max(display.timestamp - last, 0), 1.0 / 30.0)
-        last = display.timestamp
-        expand.step(dt)
-        pressL.step(dt)
-        pressR.step(dt)
-        if InkBotMotion.reduced || (abs(expand.x - expand.target) < 0.001 && abs(expand.v) < 0.02) { finish() }
-    }
-
-    private func finish() {
-        link?.invalidate()
-        link = nil
-        expand = SearchSpring(expand.target, k: 250, c: 21)
-        pressL = SearchSpring(k: 520, c: 26)
-        pressR = SearchSpring(k: 520, c: 26)
-        let done = completion
-        completion = nil
-        done?()
-    }
-}
-
-private struct SettingsPillField: UIViewRepresentable {
-    let field: UISearchTextField
-    func makeUIView(context: Context) -> UISearchTextField {
-        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        return field
-    }
-    func updateUIView(_ uiView: UISearchTextField, context: Context) {}
-}
-
-private struct SettingsSearchPill: View {
-    let motion: SettingsSearchMotion
-    let field: UISearchTextField
-    let cancel: () -> Void
-
-    var body: some View {
-        let e = motion.expand.x
-        let ec = min(1, max(0, e))
-        let cross = min(1, max(0, (ec - 0.5) / 0.5))
-        GeometryReader { box in
-            let span = max(0, box.size.width - 98)
-            // Grow the cancel slot with the field so a hidden button never pushes the lens left.
-            HStack(spacing: 10 * ec) {
-                HStack(spacing: 0) {
-                    Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
-                    SettingsPillField(field: field)
-                        .padding(.trailing, 10)
-                        .offset(x: -6 - (1 - ec) * 14)
-                        .opacity(min(1, max(0, (ec - 0.25) / 0.6)))
-                }
-                .frame(width: max(44, 44 + span * e), height: 44)
-                .clipShape(Capsule())
-                .inkBotGlassEffect(in: Capsule())
-                .scaleEffect(1 + motion.pressL.x * (1 - 0.6 * ec))
-                Button(action: cancel) {
-                    Image(systemName: "xmark")
-                        .rotationEffect(.degrees((1 - e) * -90))
-                        .scaleEffect(0.55 + 0.45 * ec)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .accessibilityLabel(String(localized: "Cancel"))
-                .accessibilityIdentifier("settings.search.cancel")
-                .buttonStyle(.plain)
-                .inkBotPickGlass(false, in: Circle())
-                .scaleEffect(1 + motion.pressR.x * ec)
-                .opacity(cross)
-                .frame(width: 44 * ec)
-                .allowsHitTesting(motion.isOpen)
-            }
-            .foregroundStyle(Color.inkBotLabel)
-            .frame(width: box.size.width, height: box.size.height, alignment: .trailing)
-        }
-        .frame(height: 44)
-    }
-}
-
-final class SettingsRootController: UIHostingController<InkBotScaledRoot<SettingsRootView>>, UISearchResultsUpdating, KeySearchable {
+final class SettingsRootController: UIHostingController<InkBotScaledRoot<SettingsRootView>>, UISearchResultsUpdating, UISearchControllerDelegate, KeySearchable {
     let router: SettingsRouter
     let model: SettingsRootModel
     let actions: SettingsFileActions
     var isSheetRoot = false
     private var timer: Timer?
-    /// The search field folds behind a magnifier at the top right (owner: a field always under the title floated
-    /// over the scrolling list), as on the other list pages.
-    private let phoneSearch = SettingsSearchMotion()
-    private var phoneField: UISearchTextField?
-    private var searchField: UISearchTextField { phoneField ?? search.searchBar.searchTextField }
-    private var storedButtons: [UIBarButtonItem]?
-    private var storedLeft: [UIBarButtonItem]?
-    private var storedTitleMode: UINavigationItem.LargeTitleDisplayMode = .automatic
-    private var storedBack = false
-    private var searchCapsule: PageBarCapsule!
-    private var search: UISearchController { searchCapsule.searchController! }
+    private var searchCapsule: PageBarCapsule?
+    private var phoneSearch: UISearchController?
+    private var phoneSettingsClose: UIBarButtonItem?
+    private var searchField: UISearchTextField? {
+        (phoneSearch ?? searchCapsule?.searchController)?.searchBar.searchTextField
+    }
+
+    private enum PhoneSearchNavigation {
+        case opening(SettingsSearchEntry.Target)
+        case returnToResults
+    }
+    private var phoneSearchNavigation: PhoneSearchNavigation?
     private weak var searchKeyHost: UIViewController?
     private lazy var searchKeys: [UIKeyCommand] = [
         UIKeyCommand(input: UIKeyCommand.inputUpArrow, modifierFlags: [], action: #selector(UISearchTextField.inkBotSettingsResultKey(_:))),
@@ -731,81 +591,111 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         if services.account?.isOpenClaw == true && !DeviceWord.isMac { OCLookBar.mark(navigationItem) }
         actions.onStatus = { [weak model] in model?.fileStatus = $0 }
         actions.onResetting = { [weak model] in model?.resetting = $0 }
-        model.openResult = { [weak self] target in
-            self?.endSearch { [weak self] in self?.open(target: target) }
-        }
+        model.openResult = { [weak self] target in self?.openSearchResult(target) }
         title = String(localized: "Settings")
         navigationItem.largeTitleDisplayMode = DeviceWord.isMac ? .always : .never
-        // The iOS search field over the whole settings index (`IosSettingsList`), unfolded by the magnifier.
-        // [mac] Stress test 2026-10-28 #66: beside More's own magnifier the field says what it searches.
-        searchCapsule = PageBarCapsule.search(on: self, page: "settings", placeholder: DeviceWord.isMac ? String(localized: "Search Settings") : String(localized: "Search"),
-                                              updater: self)
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            let field = UISearchTextField()
-            field.placeholder = String(localized: "Search Settings")
-            field.accessibilityIdentifier = "settings.search"
-            field.accessibilityTraits.insert(.searchField)
-            field.autocapitalizationType = .none
-            field.autocorrectionType = .no
-            field.returnKeyType = .search
-            field.clearButtonMode = .whileEditing
-            field.borderStyle = .none
-            field.backgroundColor = .clear
-            field.leftView = nil
-            field.addTarget(self, action: #selector(phoneQueryChanged), for: .editingChanged)
-            phoneField = field
-            searchCapsule.searchItem?.primaryAction = UIAction(image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in
-                self?.openSearchFromKeyboard()
-            }
-            searchCapsule.searchItem?.accessibilityLabel = String(localized: "Search Settings")
+        if model.usesNativePhoneSearch {
+            let search = UISearchController(searchResultsController: nil)
+            search.delegate = self
+            search.searchResultsUpdater = self
+            search.hidesNavigationBarDuringPresentation = false
+            search.obscuresBackgroundDuringPresentation = false
+            search.searchBar.placeholder = String(localized: "Search Settings")
+            search.searchBar.searchTextField.autocorrectionType = .no
+            navigationItem.preferredSearchBarPlacement = .stacked
+            navigationItem.searchBarPlacementAllowsToolbarIntegration = false
+            navigationItem.searchBarPlacementAllowsExternalIntegration = false
+            navigationItem.hidesSearchBarWhenScrolling = false
+            navigationItem.searchController = search
+            definesPresentationContext = true
+            phoneSearch = search
+        } else {
+            let capsule = PageBarCapsule.search(on: self, page: "settings", placeholder: DeviceWord.isMac ? String(localized: "Search Settings") : String(localized: "Search"),
+                                               updater: self)
+            navigationItem.rightBarButtonItems = [capsule.searchItem].compactMap { $0 }
+            searchCapsule = capsule
         }
-        search.searchBar.autocapitalizationType = .none
-        search.searchBar.searchTextField.accessibilityIdentifier = "settings.search"
-        let field = searchField
+        guard let field = searchField else { return }
+        field.autocapitalizationType = .none
+        field.accessibilityIdentifier = "settings.search"
         field.addTarget(self, action: #selector(syncSearchKeys), for: [.editingDidBegin, .editingChanged, .editingDidEnd])
         objc_setAssociatedObject(field, &Self.keyboardOwnerKey, WeakSettingsRoot(self), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         field.addTarget(self, action: #selector(openMarkedResult), for: .editingDidEndOnExit)
-        navigationItem.rightBarButtonItems = [searchCapsule.searchItem].compactMap { $0 }
-    }
-
-    @objc private func phoneQueryChanged() {
-        model.query = phoneField?.text ?? ""
-        syncSearchKeys()
     }
 
     func openSearchFromKeyboard() {
-        guard let field = phoneField else { searchCapsule.openSearch(); return }
-        if navigationItem.titleView == nil {
-            storedButtons = navigationItem.rightBarButtonItems
-            storedLeft = navigationItem.leftBarButtonItems
-            storedBack = navigationItem.hidesBackButton
-            storedTitleMode = navigationItem.largeTitleDisplayMode
-            navigationItem.largeTitleDisplayMode = .never
-            navigationItem.hidesBackButton = true
-            navigationItem.rightBarButtonItems = nil
-            navigationItem.leftBarButtonItems = nil
-            let motion = phoneSearch
-            let bar = UIHostingConfiguration {
-                SettingsSearchPill(motion: motion, field: field) { [weak self] in self?.endSearch() }
-            }.margins(.all, 0).makeContentView()
-            navigationItem.titleView = SettingsSearchTitleView(bar)
-        }
-        model.beginPhoneSearch()
-        phoneSearch.setExpanded(true)
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.phoneSearch.isOpen else { return }
-            self.phoneField?.becomeFirstResponder()
+        if let phoneSearch {
+            phoneSearch.isActive = true
+            phoneSearch.searchBar.searchTextField.becomeFirstResponder()
+        } else {
+            searchCapsule?.openSearch()
         }
     }
 
     func updateSearchResults(for searchController: UISearchController) {
-        searchCapsule.updateSearchState()
+        if searchController === phoneSearch {
+            guard searchController.isActive, phoneSearchNavigation == nil else { return }
+        } else {
+            searchCapsule?.updateSearchState()
+        }
         model.query = searchController.searchBar.text ?? ""
         syncSearchKeys()
     }
 
+    func willPresentSearchController(_ searchController: UISearchController) {
+        guard searchController === phoneSearch else { return }
+        model.beginPhoneSearch()
+        // The standard search cancel, not the settings sheet's Close, is the visible exit while searching.
+        if phoneSettingsClose != nil { navigationItem.leftBarButtonItem = nil }
+    }
+
+    func didDismissSearchController(_ searchController: UISearchController) {
+        guard searchController === phoneSearch, !searchController.isActive else { return }
+        if let phoneSettingsClose { navigationItem.leftBarButtonItem = phoneSettingsClose }
+        switch phoneSearchNavigation {
+        case .opening(let target):
+            routePhoneSearchResult(target)
+        case .returnToResults:
+            break
+        case nil:
+            resetPhoneSearch()
+        }
+    }
+
+    private func resetPhoneSearch() {
+        phoneSearchNavigation = nil
+        model.phoneSearching = false
+        model.query = ""
+        phoneSearch?.searchBar.text = ""
+    }
+
+    private func openSearchResult(_ target: SettingsSearchEntry.Target) {
+        guard let phoneSearch else {
+            endSearch { [weak self] in self?.open(target: target) }
+            return
+        }
+        guard phoneSearchNavigation == nil else { return }
+        if phoneSearch.isActive {
+            // Let UIKit complete its dismissal before pushing; do not clear the query or unmount either list.
+            phoneSearchNavigation = .opening(target)
+            phoneSearch.isActive = false
+        } else {
+            routePhoneSearchResult(target)
+        }
+    }
+
+    private func routePhoneSearchResult(_ target: SettingsSearchEntry.Target) {
+        open(target: target)
+        if let stack = navigationController, stack.topViewController !== self, model.hasSearchQuery {
+            phoneSearchNavigation = .returnToResults
+        } else {
+            // An in-place row or a dialog is a destination too, but has no detail-page back navigation.
+            resetPhoneSearch()
+        }
+    }
+
     /// A result opened: the search ends (as the web clears its field) and the page is pushed.
-    func endSearch(then: (() -> Void)? = nil) {
+    private func endSearch(then: (() -> Void)? = nil) {
         #if targetEnvironment(macCatalyst)
         if model.twoColumn {   // the column's own field: nothing to dismiss
             model.query = ""
@@ -814,25 +704,7 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
             return
         }
         #endif
-        if let phoneField {
-            model.phoneSearching = false
-            phoneField.resignFirstResponder()
-            phoneField.text = ""
-            model.query = ""
-            guard phoneSearch.isOpen else { then?(); return }
-            phoneSearch.setExpanded(false, immediate: then != nil) { [weak self] in
-                guard let self else { return }
-                self.navigationItem.titleView = nil
-                self.navigationItem.largeTitleDisplayMode = self.storedTitleMode
-                self.navigationItem.hidesBackButton = self.storedBack
-                self.navigationItem.leftBarButtonItems = self.storedLeft
-                self.navigationItem.rightBarButtonItems = self.storedButtons
-                self.storedLeft = nil
-                self.storedButtons = nil
-                then?()
-            }
-            return
-        }
+        guard let search = searchCapsule?.searchController else { then?(); return }
         search.searchBar.text = ""
         let wasActive = search.isActive
         search.isActive = false
@@ -863,8 +735,12 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
             navigationItem.inkBotPlaceClose(close)
             navigationItem.largeTitleDisplayMode = .never
             #else
-            if phoneField != nil { navigationItem.leftBarButtonItem = close }
-            else { navigationItem.rightBarButtonItems = [close] + (navigationItem.rightBarButtonItems ?? []) }
+            if model.usesNativePhoneSearch {
+                phoneSettingsClose = close
+                navigationItem.leftBarButtonItem = close
+            } else {
+                navigationItem.rightBarButtonItems = [close] + (navigationItem.rightBarButtonItems ?? [])
+            }
             navigationItem.largeTitleDisplayMode = .never
             #endif
         }
@@ -901,7 +777,7 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
     /// The navigation bar can host the field outside this page's responder chain.
     /// Attach the commands where the active text field actually lives.
     @objc private func syncSearchKeys() {
-        let field = searchField
+        guard let field = searchField else { return }
         var host: UIViewController?
         if field.isFirstResponder, field.markedTextRange == nil, !model.query.isEmpty {
             var ancestor: UIResponder? = field
@@ -915,7 +791,7 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
     }
 
     fileprivate func performSearchKey(_ input: String?) {
-        guard searchField.markedTextRange == nil else { return }
+        guard let searchField, searchField.markedTextRange == nil else { return }
         switch input {
         case UIKeyCommand.inputUpArrow: _ = model.moveSearchMark(by: -1)
         case UIKeyCommand.inputDownArrow: _ = model.moveSearchMark(by: 1)
@@ -925,7 +801,7 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
     }
 
     @objc private func openMarkedResult() {
-        guard searchField.markedTextRange == nil,
+        guard let searchField, searchField.markedTextRange == nil,
               let result = model.markedResult(in: model.searchResults) else { return }
         model.chooseResult(result)
     }
@@ -1068,7 +944,7 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         #if targetEnvironment(macCatalyst)
         noteMoreBeside()   // [mac] stress test #66
         #endif
-        searchCapsule.restoreIfTyped()
+        searchCapsule?.restoreIfTyped()
         if router.navigation == nil { router.navigation = navigationController }
         model.refresh()
         model.start()
@@ -1084,6 +960,15 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         timer.tolerance = 0.75
         RunLoop.main.add(timer, forMode: .default)
         self.timer = timer
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard case .returnToResults = phoneSearchNavigation, let phoneSearch else { return }
+        phoneSearchNavigation = nil
+        phoneSearch.searchBar.text = model.query
+        phoneSearch.isActive = true
+        // Restore results without stealing focus or popping the keyboard back over them.
     }
 
     /// Also used by More when it has just installed this root and its SwiftUI list is not on screen yet.
@@ -1378,8 +1263,51 @@ struct SettingsRootView: View {
                 }
             }
             .background(Color(uiColor: InkBotPalette.paneGroupedPage).ignoresSafeArea())
+        } else if model.usesNativePhoneSearch {
+            phoneLists
         } else {
             list
+        }
+    }
+
+    private var phoneLists: some View {
+        let showingResults = model.phoneSearching && model.hasSearchQuery
+        return ZStack {
+            ScrollViewReader { proxy in
+                List {
+                    mainSections
+                    if model.phoneSearching && !showingResults && !model.recentSearchIDs.isEmpty {
+                        recentSearchSection()
+                    }
+                }
+                .inkBotSettingsList()
+                .refreshable { await model.refreshDirectory() }
+                .accessibilityIdentifier("settings.list")
+                .onChange(of: model.revealed) { _, row in
+                    guard let row else { return }
+                    InkBotMotion.withAnimation { proxy.scrollTo(row, anchor: .center) }
+                }
+            }
+            .opacity(showingResults ? 0 : 1)
+            .allowsHitTesting(!showingResults)
+            .accessibilityHidden(showingResults)
+
+            // Both lists keep their identity: cancel and back do not rebuild either scroll view.
+            ScrollViewReader { proxy in
+                List {
+                    if model.hasSearchQuery {
+                        searchSection
+                    }
+                }
+                .inkBotSettingsList()
+                .accessibilityIdentifier("settings.search.results")
+                .onChange(of: model.markedSearchID) { _, id in
+                    if let id { proxy.scrollTo(id) }
+                }
+            }
+            .opacity(showingResults ? 1 : 0)
+            .allowsHitTesting(showingResults)
+            .accessibilityHidden(!showingResults)
         }
     }
 
@@ -1388,11 +1316,7 @@ struct SettingsRootView: View {
             List {
                 Group {
                     if model.query.trimmingCharacters(in: .whitespaces).isEmpty {
-                        if model.phoneSearching {
-                            searchSuggestions()
-                        } else {
-                            mainSections
-                        }
+                        mainSections
                     } else {
                         searchSection
                     }
@@ -1453,14 +1377,6 @@ struct SettingsRootView: View {
                     }
                         .buttonStyle(.plain).foregroundStyle(Color.inkBotTint)
                         .accessibilityIdentifier("settings.recent.clear")
-                }
-            }
-        }
-        if !common.isEmpty {
-            Section("Common Settings") {
-                ForEach(common) { entry in
-                    Button { model.chooseResult(entry) } label: { searchFace(entry) }
-                        .accessibilityIdentifier("settings.common." + entry.id)
                 }
             }
         }
@@ -1529,7 +1445,6 @@ struct SettingsRootView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("settings.search-empty")
                 }
-                searchSuggestions(includeRecent: false)
             }
         } else {
             Section {

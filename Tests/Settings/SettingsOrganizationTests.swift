@@ -152,19 +152,14 @@ import UIKit
         }
     }
 
-    @Test func suggestedDestinationsAreAvailableDistinctAndNeverReplayFileActions() {
-        let recentIDs = ["missing", "action:reset", "app:theme", "page:appearance", "section:model"]
-        let suggestions = SettingsRootModel.suggestions(in: SettingsSearch.index(), recentIDs: recentIDs)
-        #expect(suggestions.recent.map(\.target) == [.root("appearance"), .root("config:model")])
-        let all = suggestions.recent + suggestions.common
-        #expect(suggestions.common.count == 3)
-        #expect(Set(all.map(\.target)).count == all.count)
-        let claw = SettingsRootModel.suggestions(in: SettingsSearch.openClawIndex(connected: true), recentIDs: recentIDs)
-        #expect(claw.common.contains { $0.target == .root("openclaw:models") })
-        #expect(!(claw.recent + claw.common).contains { $0.target == .root("config:model") })
-        let disconnected = SettingsRootModel.suggestions(in: SettingsSearch.openClawIndex(connected: false), recentIDs: [])
-        #expect(!disconnected.common.contains { $0.target == .root("openclaw:models") })
-        #expect(disconnected.common.contains { $0.target == .root("appearance") })
+    @Test func recentDestinationsAreAvailableDistinctAndNeverReplayFileActions() {
+        let ids = ["missing", "action:reset", "app:theme", "page:appearance", "section:model"]
+        let hermes = SettingsRootModel.recentDestinations(in: SettingsSearch.index(), ids: ids)
+        #expect(hermes.map(\.target) == [.root("appearance"), .root("config:model")])
+        let clawIndex = SettingsSearch.openClawIndex(connected: true)
+        let claw = SettingsRootModel.recentDestinations(in: clawIndex, ids: ids)
+        #expect(!claw.contains { $0.target == .root("config:model") })
+        #expect(SettingsRootModel.recentDestinations(in: clawIndex, ids: []).isEmpty)
     }
 
     @Test func settingsSearchUsesTheSameSymbolsAsTheDestination() {
