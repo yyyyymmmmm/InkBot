@@ -7,18 +7,37 @@ import Testing
 
     private func status(connected: Bool = true, writable: Bool = true, checked: Bool = true, busy: Bool = false,
                         plugins: Bool = true, catalog: Bool = true, verified: Set<String>? = nil,
-                        changes: Int = 0, blocked: Bool = false) -> InkBotDeploymentStatus {
+                        changes: Int = 0, blocked: Bool = false, known: Bool = true) -> InkBotDeploymentStatus {
         InkBotDeploymentStatus(connected: connected, writeAllowed: writable, checked: checked, busy: busy,
                                pluginInventoryOK: plugins, catalogOK: catalog, expectedPlugins: ids,
-                               verifiedPlugins: verified ?? ids, changes: changes, actionBlocked: blocked)
+                               verifiedPlugins: verified ?? ids, changes: changes, actionBlocked: blocked, knownFeatures: known)
     }
 
     @Test func incompleteReadWinsOverGreenAndCount() {
-        #expect(status(catalog: false) == .needsCheck)
-        #expect(status(catalog: false, changes: 4) == .needsCheck)
-        #expect(status(plugins: false, verified: []) == .needsCheck)
-        #expect(status(blocked: true) == .needsCheck)
-        #expect(status(checked: false) == .needsCheck)
+        #expect(status(catalog: false) == .needsCheck(hasKnownFeatures: true))
+        #expect(status(catalog: false, changes: 4) == .needsCheck(hasKnownFeatures: true))
+        #expect(status(plugins: false, verified: [], known: false) == .needsCheck(hasKnownFeatures: false))
+        #expect(status(blocked: true) == .needsCheck(hasKnownFeatures: true))
+        #expect(status(checked: false) == .needsCheck(hasKnownFeatures: false))
+    }
+
+    @Test func pendingAlwaysOffersReadOnlyRecheckBeforeActionablePluginsOrSkills() {
+        let allPending = status(verified: [], changes: 3, blocked: true, known: false)
+        let partlyKnown = status(catalog: false, changes: 4)
+        #expect(allPending == .needsCheck(hasKnownFeatures: false))
+        #expect(partlyKnown == .needsCheck(hasKnownFeatures: true))
+        #expect(allPending.primaryAction(pluginChanges: 0, hasSkills: true) == .recheck)
+        #expect(partlyKnown.primaryAction(pluginChanges: 3, hasSkills: true) == .recheck)
+        #expect(status(checked: false).primaryAction(pluginChanges: 3, hasSkills: true) == .recheck)
+        #expect(status(connected: false).primaryAction(pluginChanges: 0, hasSkills: false) == .recheck)
+    }
+
+    @Test func knownStatusesKeepTheirSinglePrimaryAction() {
+        #expect(status(changes: 3).primaryAction(pluginChanges: 2, hasSkills: true) == .reviewPlugins(2))
+        #expect(status(changes: 1).primaryAction(pluginChanges: 0, hasSkills: true) == .reviewSkills)
+        #expect(status().primaryAction(pluginChanges: 0, hasSkills: false) == .checkUpdates)
+        #expect(status(busy: true).primaryAction(pluginChanges: 1, hasSkills: true) == .progress)
+        #expect(status(writable: false).primaryAction(pluginChanges: 1, hasSkills: true) == .none)
     }
 
     @Test func knownResultsOnly() {

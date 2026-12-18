@@ -1064,7 +1064,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             background.backgroundColor = BackdropCards.on(self) ? .clear : InkBotPalette.page
             header.backgroundConfiguration = background
         }
-        let libraryCell = UICollectionView.CellRegistration<SoftCardListCell, Item> { [weak self] cell, _, item in
+        let libraryCell = UICollectionView.CellRegistration<InkBotLibraryCell, Item> { [weak self] cell, _, item in
             self?.configureLibraryCell(cell, item: item)
         }
         dataSource = UICollectionViewDiffableDataSource<Section, Item>(collectionView: collectionView) { [weak self] cv, path, item in
@@ -1370,7 +1370,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         return nil
     }
 
-    private func configureLibraryCell(_ cell: UICollectionViewListCell, item: Item) {
+    private func configureLibraryCell(_ cell: InkBotLibraryCell, item: Item) {
         let record: ArtifactRecord
         var picture: UIImage?
         var waiting = false
@@ -1414,16 +1414,25 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 }
             }
         }.margins(.vertical, 0).margins(.horizontal, inset).minSize(width: 0)
-        cell.configurationUpdateHandler = { cell, state in
-            var background = UIBackgroundConfiguration.clear()
-            background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
-            if card {
-                background.cornerRadius = 16
-                background.strokeColor = InkBotPalette.separator
-                background.strokeWidth = 1
+        cell.configurationUpdateHandler = { [weak self] cell, state in
+            guard let cell = cell as? InkBotLibraryCell else { return }
+            let pressed = state.isHighlighted || state.isSelected
+            // List mode already has its section backing. Only grid tiles own a surface.
+            if card, let self, self.isPhoneLibrary, BackdropCards.on(self) {
+                cell.showTileSurface(pressed: pressed)
+            } else {
+                cell.clearTileSurface()
+                var background = UIBackgroundConfiguration.clear()
+                background.backgroundColor = pressed ? InkBotPalette.cellPressed : .clear
+                if card {
+                    background.cornerRadius = InkBotLibraryCell.tileRadius
+                    background.strokeColor = InkBotPalette.separator
+                    background.strokeWidth = 1
+                }
+                cell.backgroundConfiguration = background
             }
-            cell.backgroundConfiguration = background
         }
+        cell.setNeedsUpdateConfiguration()
     }
 
     private func configureThumbnail(_ cell: UICollectionViewCell, _ record: ArtifactRecord) {
@@ -2787,6 +2796,60 @@ private struct InkBotDocumentIcon: View {
 
 /// Library previews use only the existing, permission-checked cache. A document without
 /// a thumbnail shows its file type instead of simulated document content.
+private final class InkBotLibraryCell: SoftCardListCell {
+    static let tileRadius: CGFloat = 16
+
+    private final class TileBacking: UIView {
+        private let surface = SoftCardSurface()
+        let pressed = UIView()
+
+        init() {
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            accessibilityElementsHidden = true
+            surface.radius = InkBotLibraryCell.tileRadius
+            pressed.backgroundColor = InkBotPalette.cellPressed
+            pressed.layer.cornerRadius = InkBotLibraryCell.tileRadius
+            pressed.layer.cornerCurve = .continuous
+            addSubview(surface)
+            addSubview(pressed)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            surface.frame = bounds
+            pressed.frame = bounds
+        }
+    }
+
+    private var tileBacking: TileBacking?
+
+    func showTileSurface(pressed: Bool) {
+        let backing = tileBacking ?? TileBacking()
+        tileBacking = backing
+        if backgroundView !== backing {
+            backgroundConfiguration = nil
+            backgroundView = backing
+        }
+        backing.pressed.isHidden = !pressed
+    }
+
+    func clearTileSurface() {
+        if let tileBacking, backgroundView === tileBacking {
+            backgroundView = nil
+        }
+        tileBacking?.pressed.isHidden = true
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        clearTileSurface()
+    }
+}
+
 private struct InkBotLibraryItem: View {
     static let previewHeight: CGFloat = 88
     let record: ArtifactRecord

@@ -187,6 +187,9 @@ struct CapabilitiesView: View {
     /// [mac] Stress test 2026-10-28 round 9: opened from Settings (Skills, Tools, Plugins), so its rows are the
     /// Settings pages' rows (`inkBotMacForm(settings:)`); More's Capabilities keeps its own.
     var settingsPage = false
+    @State private var allowsDirectoryCards = false
+
+    private var sharesDirectoryBackdrop: Bool { model.tab != .tools && !Theme.isDesktop }
 
     private var connectorTitle: String {
         guard let servers = model.servers else { return String(localized: "Connected") }
@@ -214,6 +217,7 @@ struct CapabilitiesView: View {
     }
 
     private var directory: some View {
+        let _ = Theme.touch()
         let searching = !model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return VStack(spacing: 0) {
             if !searching {
@@ -221,19 +225,33 @@ struct CapabilitiesView: View {
                     .padding(.horizontal, dp(20))
                     .padding(.vertical, dp(10))
             }
-            if model.tab == .connectors {
-                // Keep discovery's category and scroll position while searching across both tabs.
-                directoryList(search: false)
-                    .opacity(searching ? 0 : 1)
-                    .allowsHitTesting(!searching)
-                    .accessibilityHidden(searching)
-                    .overlay { if searching { directoryList(search: true) } }
+            if sharesDirectoryBackdrop {
+                directoryResults(searching: searching).clipped()
             } else {
-                directoryList(search: searching)
+                directoryResults(searching: searching)
             }
         }
         .id(model.profile)
-        .background(Color.inkBotGroupedPage.ignoresSafeArea())
+        .background {
+            if sharesDirectoryBackdrop {
+                PageBackdropLayer(allowsCards: $allowsDirectoryCards, directorySearch: searching).ignoresSafeArea()
+            } else {
+                Color.inkBotGroupedPage.ignoresSafeArea()
+            }
+        }
+    }
+
+    @ViewBuilder private func directoryResults(searching: Bool) -> some View {
+        if model.tab == .connectors {
+            // Keep discovery's category and scroll position while searching across both tabs.
+            directoryList(search: false)
+                .opacity(searching ? 0 : 1)
+                .allowsHitTesting(!searching)
+                .accessibilityHidden(searching)
+                .overlay { if searching { directoryList(search: true) } }
+        } else {
+            directoryList(search: searching)
+        }
     }
 
     private func directoryList(search: Bool) -> some View {
@@ -252,7 +270,7 @@ struct CapabilitiesView: View {
         .contentMargins(.horizontal, dp(20), for: .scrollContent)
         .contentMargins(.top, dp(10), for: .scrollContent)
         #endif
-        .inkBotGroupedPage()
+        .inkBotGroupedPage(parentAllowsCards: sharesDirectoryBackdrop ? allowsDirectoryCards : nil)
         .accessibilityIdentifier("capabilities.list")
         .refreshable { await model.refresh() }
     }

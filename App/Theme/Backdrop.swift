@@ -1056,9 +1056,13 @@ nonisolated(unsafe) private var pageBackdropKey: UInt8 = 0
 /// where none is drawn (a sheet, or while the picture is made).
 struct PageBackdropLayer: UIViewRepresentable {
     @Binding var allowsCards: Bool
+    // Non-nil when the directory owns the backdrop. Search can add a second list to the same page.
+    var directorySearch: Bool? = nil
+
     func makeUIView(context: Context) -> UIView {
         let holder = Holder()
         holder.permission = $allowsCards
+        holder.directory = directorySearch != nil
         holder.backgroundColor = InkBotPalette.groupedPage
         let backdrop = BackdropView(place: .app, frame: holder.bounds)
         backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -1083,6 +1087,13 @@ struct PageBackdropLayer: UIViewRepresentable {
         var permission: Binding<Bool>?
         weak var backdrop: BackdropView?
         weak var list: UICollectionView?
+        var directory = false
+        private let directoryLists = NSHashTable<UICollectionView>.weakObjects()
+
+        func refreshLists() {
+            BackdropPlates.refresh(list)
+            directoryLists.allObjects.forEach { BackdropPlates.refresh($0) }
+        }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -1096,23 +1107,45 @@ struct PageBackdropLayer: UIViewRepresentable {
                     guard let self, self.window != nil else { return }
                     let allowed = self.backdrop?.allowsPage == true
                     if self.permission?.wrappedValue != allowed { self.permission?.wrappedValue = allowed }
+                    if self.directory {
+                        guard let owner = sequence(first: self as UIResponder, next: \.next)
+                            .first(where: { $0 is UIViewController }) as? UIViewController else { return }
+                        for list in Self.lists(in: owner.view, depth: 16) {
+                            if !self.directoryLists.contains(list) {
+                                self.directoryLists.add(list)
+                                self.attach(list)
+                            }
+                        }
+                        self.refreshLists()
+                        return
+                    }
                     guard self.list == nil else { BackdropPlates.refresh(self.list); return }
                     var ancestor = self.superview
                     for _ in 0..<6 {
                         guard let current = ancestor else { return }
                         if let list = Self.firstList(in: current, depth: 6) {
                             self.list = list
-                            BackdropPlates.attach(to: list,
-                                ink: { [weak self] in self?.backdrop?.pageInk?.style ?? .unspecified },
-                                allowsCards: { [weak self] in self?.backdrop?.allowsPage == true }) { [weak self] in
-                                self?.backdrop?.showsPicture == true
-                            }
+                            self.attach(list)
                             return
                         }
                         ancestor = current.superview
                     }
                 }
             }
+        }
+
+        private func attach(_ list: UICollectionView) {
+            BackdropPlates.attach(to: list,
+                ink: { [weak self] in self?.backdrop?.pageInk?.style ?? .unspecified },
+                allowsCards: { [weak self] in self?.backdrop?.allowsPage == true }) { [weak self] in
+                self?.backdrop?.showsPicture == true
+            }
+        }
+
+        private static func lists(in view: UIView, depth: Int) -> [UICollectionView] {
+            if let list = view as? UICollectionView { return [list] }
+            guard depth > 0 else { return [] }
+            return view.subviews.flatMap { lists(in: $0, depth: depth - 1) }
         }
 
         private static func firstList(in view: UIView, depth: Int) -> UICollectionView? {

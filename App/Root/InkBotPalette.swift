@@ -834,6 +834,8 @@ extension Color {
 // background is hidden and the skin's grouped colour is drawn. Rows keep iOS's cards, so they keep its press highlight
 // (the web keeps iOS's cells under a skin too: phone-ios-tokens.css:113).
 private struct GroupedPageModifier: ViewModifier {
+    // Some fixed-header directories put this list over a wallpaper owned by the whole page.
+    var parentAllowsCards: Bool?
     @State private var allowsCards = false
     @Environment(\.inkBotGlassSheet) private var glassSheet
     @Environment(\.inkBotChatLead) private var chatLead
@@ -881,7 +883,8 @@ private struct GroupedPageModifier: ViewModifier {
             // draws above its section.
             // [backdrop] Theme › App Background: the picture behind the page (its layer keeps the grouped colour in a sheet).
             let backdrop = Backdrop.app.shows
-            let cards = GroupedCardPolicy.active(enabled: Backdrop.app.cards, desktop: Theme.isDesktop, allowed: allowsCards)
+            let cards = GroupedCardPolicy.active(enabled: Backdrop.app.cards, desktop: Theme.isDesktop,
+                                                 allowed: parentAllowsCards ?? allowsCards)
             let needsHost = backdrop || Backdrop.app.cards
             // [macpass-chat] A form page in a Mac sheet (Settings' model chooser) paints the sheet's page itself: the
             // system's own background there left white bands across the sheet in light, in the gaps between sections
@@ -894,11 +897,12 @@ private struct GroupedPageModifier: ViewModifier {
             let macCanvasGrouped = false
             #endif
             content
-                .scrollContentBackground(system && !needsHost && !sheetForm && !macCanvasGrouped ? .automatic : .hidden)
+                .scrollContentBackground(parentAllowsCards == nil && system && !needsHost && !sheetForm && !macCanvasGrouped ? .automatic : .hidden)
                 .background {
                     // 2026-11-02 theme audit: the skin's page runs up under the bar too; a `.background { }` view
                     // stops at the safe area, which left iOS's black (or white) strip behind the clock and title.
-                    if needsHost { PageBackdropLayer(allowsCards: $allowsCards).ignoresSafeArea() }
+                    if parentAllowsCards != nil { Color.clear }
+                    else if needsHost { PageBackdropLayer(allowsCards: $allowsCards).ignoresSafeArea() }
                     else if macCanvasGrouped { Color(uiColor: InkBotPalette.paneGroupedPage).ignoresSafeArea() }
                     else if !system { Color.inkBotGroupedPage.ignoresSafeArea() }
                     else if sheetForm { Color(uiColor: InkBotPalette.sheetPage).ignoresSafeArea() }
@@ -967,7 +971,9 @@ extension View {
     func inkBotSheetRows() -> some View { modifier(SheetRowsModifier()) }
 
     /// Put on every grouped `List` / `Form` (scripts/desktoplook-migrate.py adds it and checks none is missing).
-    func inkBotGroupedPage() -> some View { modifier(GroupedPageModifier()) }
+    func inkBotGroupedPage(parentAllowsCards: Bool? = nil) -> some View {
+        modifier(GroupedPageModifier(parentAllowsCards: parentAllowsCards))
+    }
 
     /// A menu picker in a grouped row: its value and chevrons in the secondary grey, as Bot Info's Mute Notifications
     /// and the task sheet's rows draw theirs (UX study 2026-10-19 #102: some menu rows were blue, some grey).

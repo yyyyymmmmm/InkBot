@@ -235,7 +235,8 @@ private struct PluginPlan: Identifiable {
             changes: actionablePlugins.count + eligible.count,
             actionBlocked: shouldRecheck || plugins.contains {
                 ["restart", "blocked"].contains($0.state) || ($0.installedVersion != nil && $0.releaseVersion == nil)
-            } || entries.contains { $0.state == "blocked" }
+            } || entries.contains { $0.state == "blocked" },
+            knownFeatures: plugins.contains { ["current", "missing", "update", "disabled"].contains($0.state) }
         )
     }
     private var availablePromptIDs: Set<String> {
@@ -310,9 +311,8 @@ private struct PluginPlan: Identifiable {
                 }
             }
         }
-        .inkBotGroupedPage()
         .inkBotSettingsList(settingsPage: true)
-        .safeAreaInset(edge: .bottom) { overviewActionBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { overviewActionBar }
         .task {
             history = readHistory()
             if checked == nil || visitedCatalog { visitedCatalog = false; await refresh() }
@@ -510,7 +510,7 @@ private struct PluginPlan: Identifiable {
         }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList(settingsPage: true)
-        .safeAreaInset(edge: .bottom) { actionBar }
+        .safeAreaInset(edge: .bottom) { actionBar() }
     }
 
     private var moreList: some View {
@@ -527,12 +527,12 @@ private struct PluginPlan: Identifiable {
         }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList(settingsPage: true)
-        .safeAreaInset(edge: .bottom) { actionBar }
+        .safeAreaInset(edge: .bottom) { actionBar() }
     }
 
-    @ViewBuilder private var actionBar: some View {
+    @ViewBuilder private func actionBar(compact: Bool = false) -> some View {
         if busy || !chosen.isEmpty {
-            HStack(spacing: 12) {
+            let controls = HStack(spacing: 12) {
                 if busy {
                     ProgressView()
                     VStack(alignment: .leading, spacing: 4) {
@@ -558,7 +558,11 @@ private struct PluginPlan: Identifiable {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding().background(.regularMaterial)
+            if compact {
+                controls.padding(.horizontal, dp(20)).padding(.vertical, dp(6))
+            } else {
+                controls.padding().background(.regularMaterial)
+            }
         }
     }
 
@@ -607,7 +611,8 @@ private struct PluginPlan: Identifiable {
         case .checking: transfer.scope == historyKey ? String(localized: "Updating extensions") : String(localized: "Checking…")
         case .disconnected: String(localized: "Gateway not ready")
         case .readOnly: String(localized: "Read-only gateway")
-        case .needsCheck: String(localized: "Partly to verify")
+        case .needsCheck(let hasKnownFeatures):
+            hasKnownFeatures ? String(localized: "Partly to verify") : String(localized: "Features not yet verified")
         case .changes(let count): String(localized: "\(count) changes available")
         case .ready: String(localized: "All features ready")
         case .noChanges: String(localized: "No updates found")
@@ -619,7 +624,9 @@ private struct PluginPlan: Identifiable {
         case .checking: String(localized: "The current step is shown below.")
         case .disconnected: String(localized: "Make sure the gateway is connected; after switching accounts, reopen this page.")
         case .readOnly: String(localized: "The current connection or profile is not writable; check the gateway and admin permissions.")
-        case .needsCheck: String(localized: "Some results are not yet verified. Check again before retrying a change.")
+        case .needsCheck(let hasKnownFeatures):
+            hasKnownFeatures ? String(localized: "Some results are not yet verified. Check again before retrying a change.")
+                : String(localized: "No feature status has been verified yet. Check again before making changes.")
         case .changes: String(localized: "Review the changes and target before continuing.")
         case .ready: String(localized: "The running services and the skills and templates catalog were checked.")
         case .noChanges: String(localized: "No changes are available for the selected agent.")
@@ -644,44 +651,49 @@ private struct PluginPlan: Identifiable {
     }
 
     @ViewBuilder private var overviewActionBar: some View {
-        if busy {
-            actionBar
-        } else if !allowsWrites && currentScope != nil {
-            EmptyView()
-        } else {
-            VStack(spacing: 5) {
-                if shouldRecheck || !pluginInventoryOK || checked == nil ||
-                    (overviewState == .needsCheck && actionablePlugins.isEmpty && (!catalogOK || eligible.isEmpty)) {
-                    Button { Task { await recheck() } } label: {
-                        Text("Check again").frame(maxWidth: .infinity, minHeight: 28)
-                    }.buttonStyle(.borderedProminent).accessibilityIdentifier("inkbot.deployment.recheck")
-                    if shouldRecheck || checked != nil {
-                        Text("Checks status without installing again.").font(Font.inkBot(.footnote))
-                            .foregroundStyle(Color.inkBotLabel2)
+        let action = overviewState.primaryAction(pluginChanges: actionablePlugins.count, hasSkills: !eligible.isEmpty)
+        if action == .progress {
+            actionBar(compact: true)
+        } else if action != .none {
+            Group {
+                switch action {
+                case .recheck:
+                    overviewButton("Check again", identifier: "inkbot.deployment.recheck") {
+                        Task { await recheck() }
                     }
-                } else if !actionablePlugins.isEmpty {
-                    Button { let items = actionablePlugins; Task { await preparePlan(items) } } label: {
-                        Text("Review \(actionablePlugins.count) plugin changes").frame(maxWidth: .infinity, minHeight: 28)
-                    }.buttonStyle(.borderedProminent).disabled(!writable)
-                        .accessibilityIdentifier("inkbot.deployment.installAll")
-                    if !eligible.isEmpty {
-                        Text("Review skills separately in Skills & Templates.").font(Font.inkBot(.footnote))
-                            .foregroundStyle(Color.inkBotLabel2)
-                    }
-                } else if !eligible.isEmpty {
-                    Button {
+                    .accessibilityHint(Text("Checks status without installing again."))
+                case .reviewPlugins(let count):
+                    overviewButton("Review \(count) plugin changes", identifier: "inkbot.deployment.installAll") {
+                        let items = actionablePlugins
+                        Task { await preparePlan(items) }
+                    }.disabled(!writable)
+                case .reviewSkills:
+                    overviewButton("Review skills", identifier: "inkbot.deployment.reviewSkills") {
                         selected.formUnion(recommended)
                         showingSkills = true
-                    } label: {
-                        Text("Review skills").frame(maxWidth: .infinity, minHeight: 28)
-                    }.buttonStyle(.borderedProminent).accessibilityIdentifier("inkbot.deployment.reviewSkills")
-                } else {
-                    Button { Task { await recheck() } } label: {
-                        Text("Check for updates").frame(maxWidth: .infinity, minHeight: 28)
-                    }.buttonStyle(.borderedProminent)
+                    }
+                case .checkUpdates:
+                    overviewButton("Check for updates", identifier: "inkbot.deployment.checkUpdates") {
+                        Task { await recheck() }
+                    }
+                case .progress, .none:
+                    EmptyView()
                 }
-            }.padding().background(.regularMaterial)
+            }
+            .padding(.horizontal, dp(20))
+            .padding(.vertical, dp(6))
         }
+    }
+
+    private func overviewButton(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderedProminent)
+        .accessibilityIdentifier(identifier)
     }
 
     private func preparePlan(_ items: [InkBotPluginDeployment.Item]) async {

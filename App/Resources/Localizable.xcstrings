@@ -51,6 +51,26 @@
         }
       }
     },
+    "Features not yet verified": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "功能尚未核实"
+          }
+        }
+      }
+    },
+    "No feature status has been verified yet. Check again before making changes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "功能状态都还没核实。请先重新检查，再决定是否继续。"
+          }
+        }
+      }
+    },
     "Review the changes and target before continuing.": {
       "localizations": {
         "zh-Hans": {
