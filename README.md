@@ -2,7 +2,7 @@
 
 InkBot 是连接 Hermes Agent 和 OpenClaw 的原生客户端。你可以在手机上继续会话、切换智能体、管理定时任务，并从资料库找回对话产物。模型、任务和工具由所连接的服务提供。
 
-[下载 v0.1.0](https://github.com/yyyyymmmmm/InkBot/releases/tag/v0.1.0) · [安装与连接](docs/getting-started.md) · [版本记录](CHANGELOG.md) · [文档中心](docs/README.md)
+[下载最新版](https://github.com/yyyyymmmmm/InkBot/releases/latest) · [安装与连接](docs/getting-started.md) · [版本记录](CHANGELOG.md) · [文档中心](docs/README.md)
 
 ## 选择使用方式
 

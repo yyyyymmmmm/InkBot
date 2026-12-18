@@ -4,7 +4,7 @@
 
 ## 1. 获取与校验
 
-从[私有发布页](https://github.com/yyyyymmmmm/InkBot/releases/tag/v0.1.0)下载同名的 `.ipa` 和 `.ipa.sha256` 文件。把两者放在同一目录，在该目录的 Mac 终端执行以下命令。
+从[GitHub 发布页](https://github.com/yyyyymmmmm/InkBot/releases/latest)下载同名的 `.ipa` 和 `.ipa.sha256` 文件。把两者放在同一目录，在该目录的 Mac 终端执行以下命令。
 
 ```sh
 shasum -a 256 -c InkBot-0.1.0-7-*-Unsigned.ipa.sha256

@@ -1,6 +1,6 @@
 # InkBot 文档中心
 
-适用于 [v0.1.0](https://github.com/yyyyymmmmm/InkBot/releases/tag/v0.1.0) · Apple 构建 7 · 2026 年 12 月 16 日
+适用于 [最新 iOS 发布](https://github.com/yyyyymmmmm/InkBot/releases/latest)
 
 ## 使用与管理
 
