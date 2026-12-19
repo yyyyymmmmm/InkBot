@@ -307,8 +307,10 @@ final class TrayTileView: UIView {
         name.isHidden = isPhoto
         detail.isHidden = isPhoto
         if !isPhoto {
-            icon.image = UIImage(systemName: a.kind == .link ? "link" : MediaKinds.glyph(MediaKinds.kind(ofName: a.name)),
-                                 withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(18), weight: .medium))
+            icon.contentMode = a.kind == .link ? .center : .scaleAspectFit
+            icon.image = a.kind == .link
+                ? UIImage(systemName: "link", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(18), weight: .medium))
+                : MediaKinds.icon(MediaKinds.kind(ofName: a.name), fileName: a.name)
             name.text = a.kind == .link ? LinkText.display(a.name) : a.name
             detail.text = detailText
         }

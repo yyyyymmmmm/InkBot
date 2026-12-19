@@ -1076,7 +1076,8 @@ struct OpenClawAgentFilesView: View {
                         ForEach(model.primaryIdentityFiles) { file in
                             Button { open(.core(file.name)) } label: {
                                 OCRow(file.name, subtitle: subtitle(file), chevron: true) {
-                                    OCRowIcon(systemName: file.missing ? "doc.badge.plus" : "doc.text", tone: file.missing ? .warn : .accent)
+                                    if file.missing { OCRowIcon(systemName: "doc.badge.plus", tone: .warn) }
+                                    else { MediaKindIcon(kind: MediaKinds.kind(ofName: file.name), fileName: file.name, size: dp(28)) }
                                 } trailing: {
                                     if model.openingFile == file.name { ProgressView().controlSize(.small) }
                                     else if file.missing { OCChip(String(localized: "missing"), tone: .warn) }
@@ -1181,7 +1182,8 @@ struct OpenClawAgentFilesView: View {
                             }
                         } label: {
                             OCRow(entry.name, subtitle: subtitle(entry), chevron: true, leading: {
-                                OCRowIcon(systemName: entry.isDirectory ? "folder.fill" : "doc", tone: entry.isDirectory ? .accent : .neutral)
+                                if entry.isDirectory { OCRowIcon(systemName: "folder.fill", tone: .accent) }
+                                else { MediaKindIcon(kind: MediaKinds.kind(ofName: entry.name), fileName: entry.name, size: dp(28)) }
                             }, trailing: {
                                 if model.openingFile == entry.path { ProgressView().controlSize(.small) }
                             })

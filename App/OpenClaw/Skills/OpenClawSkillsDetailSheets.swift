@@ -638,7 +638,7 @@ struct OpenClawLibraryEditorContent: View {
                     if isOpen { openFiles.remove(path) } else { openFiles.insert(path) }
                 } label: {
                     HStack(spacing: dp(8)) {
-                        Image(systemName: "doc").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
+                        MediaKindIcon(kind: MediaKinds.kind(ofName: path), fileName: path, size: dp(20))
                         Text(path)
                             .font(OCLook.mono)
                             .foregroundStyle(Color.inkBotLabel)

@@ -1,6 +1,4 @@
-// [file-kinds] The shared file-family taxonomy: every extension the app lists lands in exactly one family, the
-// families cover InkBot's and oneday-app's tables together, and each kind has one glyph, color and badge word used by
-// chat attachments, the resource library and the Files lists.
+// The shared extension taxonomy and its rendered artwork.
 
 import Testing
 import UIKit
@@ -61,21 +59,58 @@ struct MediaKindsTests {
         #expect(kind("noextension") == .other)
     }
 
-    @Test func everyKindHasOneGlyphColorAndBadgeWord() {
-        let glyphs = MediaKinds.Kind.allCases.map { MediaKinds.glyph($0) }
-        #expect(Set(glyphs).count == MediaKinds.Kind.allCases.count)
-        #expect(glyphs.allSatisfy { !$0.isEmpty })
-        let colors = MediaKinds.Kind.allCases.map { MediaKinds.color($0) }
-        #expect(colors.allSatisfy { $0.cgColor.alpha == 1 })
-        let tags = MediaKinds.Kind.allCases.map { MediaKinds.badgeWord(fileName: "file", kind: $0) }
-        #expect(tags.allSatisfy { !$0.isEmpty && $0.count <= 4 })
+    @Test func paletteDependsOnSuffixNotFamily() {
+        let groups: [(MediaKinds.IconPalette, [String])] = [
+            (.red, ["pdf", "ppt", "pptx", "key"]), (.green, ["xls", "xlsx", "csv"]),
+            (.orange, ["zip", "rar", "gzip", "ai"]), (.blue, ["gz", "ods", "docx", "xyz", "file"])
+        ]
+        for (expected, suffixes) in groups {
+            for suffix in suffixes {
+                #expect(MediaKinds.IconPalette(suffix: suffix) == expected)
+            }
+        }
     }
 
-    @Test func badgeWordKeepsShortRealExtensions() {
-        #expect(MediaKinds.badgeWord(fileName: "report.docx", kind: .word) == "DOCX")
-        #expect(MediaKinds.badgeWord(fileName: "photo.jpeg", kind: .image) == "JPEG")
-        // A long extension falls back to the family's word instead of squeezing the badge.
-        #expect(MediaKinds.badgeWord(fileName: "doc.pages", kind: .word) == "DOC")
-        #expect(MediaKinds.badgeWord(fileName: "noextension", kind: .pdf) == "PDF")
+    @Test func iconLabelsUseTheLastSuffix() {
+        #expect(MediaKinds.iconLabel(.word, fileName: "report.DOCX") == "docx")
+        #expect(MediaKinds.iconLabel(.archive, fileName: "bundle.tar.GZ") == "gz")
+        #expect(MediaKinds.iconLabel(.other, fileName: "https://example.org/a.XYZ?q=.pdf") == "xyz")
+        #expect(MediaKinds.iconLabel(.text, fileName: "notes.markdown") == "markd…")
+        #expect(MediaKinds.iconLabel(.slides, fileName: nil) == "ppt")
+        for name in ["README", ".env", "empty.", "", "dir.pdf/file", "x." + String(repeating: "x", count: 100)] {
+            #expect(MediaKinds.iconLabel(.other, fileName: name) == "file")
+        }
+    }
+
+    @MainActor @Test func fileArtworkIsOriginalAndFoldersStaySymbols() throws {
+        for kind in MediaKinds.Kind.allCases where kind != .folder {
+            let image = try #require(MediaKinds.icon(kind))
+            #expect(image.size == CGSize(width: 40, height: 40))
+            #expect(image.renderingMode == .alwaysOriginal)
+            #expect(!image.isSymbolImage)
+        }
+        #expect(MediaKinds.icon(.folder, fileName: "folder.pdf")?.isSymbolImage == true)
+    }
+
+    @Test func backgroundRenderingCachesByNormalizedLabel() async throws {
+        let first = await Task.detached { MediaKinds.icon(.code, fileName: "a.SWIFT") }.value
+        let image = try #require(first)
+        let same = MediaKinds.icon(.code, fileName: "b.swift")
+        let other = try #require(MediaKinds.icon(.code, fileName: "a.json"))
+        #expect(image === same)
+        #expect(image.pngData() != other.pngData())
+    }
+
+    @MainActor @Test func libraryPrefersPictureThenQuickLookThenFallback() {
+        let picture = UIImage(), thumbnail = UIImage()
+        var requested = false
+        func quickLook() -> UIImage { requested = true; return thumbnail }
+        let first = InkBotLibraryMetadata.preview(picture, quickLook: quickLook())
+        #expect(first === picture)
+        #expect(!requested)
+        let second = InkBotLibraryMetadata.preview(nil, quickLook: quickLook())
+        #expect(second === thumbnail)
+        #expect(requested)
+        #expect(InkBotLibraryMetadata.preview(nil, quickLook: nil) == nil)
     }
 }

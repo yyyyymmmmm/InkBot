@@ -134,7 +134,7 @@ internal sealed class InspectorFiles : Grid
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(entry.IsDirectory ? W.Glyph("", 14, W.Accent) : W.Glyph(MediaKinds.Glyph(MediaKinds.Kind(entry.Name)), 14, W.Secondary));
+        grid.Children.Add(entry.IsDirectory ? W.Glyph("\uE8B7", 14, W.Accent) : FileIcon.Create(entry.Name, 18));
         var name = W.Text(entry.Name, 13);
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);

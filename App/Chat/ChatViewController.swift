@@ -231,6 +231,68 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var composerNoticesGap: NSLayoutConstraint!
     private var composerNoticesCollapsed: NSLayoutConstraint!
     private var inkHeader: InkBotChatIdentity?
+    private var inkPhase: String?
+    private var stepsMenu: UIMenu?
+    private weak var stepsMenuBase: UIMenu?
+
+    /// Only the current conversation owns this phase. A roster's working bit may
+    /// belong to another session. Never copy command arguments into the title.
+    private static func identityToolAction(for live: LiveChatSession) -> String? {
+        let anchor = live.turnAnchorIndex()
+        guard live.turn.busy, live.turn.waitingForOwner == nil, anchor < live.messages.count,
+              let reply = live.messages[(anchor + 1)...].last(where: { $0.role == .assistant }),
+              let tool = reply.parts.reversed().compactMap({ part -> ToolCall? in
+                  guard case .tool(let call) = part, call.state == .running else { return nil }
+                  return call
+              }).first else { return nil }
+
+        let key: String.LocalizationValue
+        switch tool.name {
+        case "web_search": key = "Searching the web…"
+        case "x_search", "session_search", "session_search_recall": key = "Searching…"
+        case "read_file": key = "Reading a file…"
+        case "web_extract", "read_terminal": key = "Reading…"
+        case "terminal", "execute_code", "browser_exec": key = "Running code…"
+        default: return nil
+        }
+        return String(localized: key)
+    }
+
+    static func identityPhase(for session: any ChatSessionModel) -> String? {
+        guard let text = session.statusText, !text.isEmpty else { return nil }
+        if let live = session as? LiveChatSession {
+            guard live.statusIsWork(includingSummary: true) else { return nil }
+            if live.turn.compacting { return String(localized: "Summarizing…") }
+            if let action = identityToolAction(for: live) { return action }
+        } else {
+            guard session.isRunning, session.connection == .ready else { return nil }
+        }
+        // Demo sessions publish the English source strings, even in a localized UI.
+        if text == String(localized: "Thinking…") || text == "Thinking…" { return String(localized: "Thinking…") }
+        if text == String(localized: "Writing…") || text == "Writing…" { return String(localized: "Replying…") }
+        return String(localized: "Working…")
+    }
+
+    private func identityMenu() -> UIMenu? {
+        let base = titleView.menu
+        guard inkPhase != nil, ToolCallSettings.style == .header,
+              (session as? ChatActivityProviding)?.statusIsWorking == true else {
+            stepsMenu = nil
+            return base
+        }
+        if let stepsMenu, stepsMenuBase === base { return stepsMenu }
+        let steps = UIAction(title: String(localized: "Show Steps"), image: UIImage(systemName: "list.bullet")) { [weak self] _ in
+            self?.activity.openStepsSheet(forMessage: nil)
+        }
+        stepsMenuBase = base
+        if let base {
+            stepsMenu = base.replacingChildren([steps] + base.children)
+        } else {
+            let info = UIAction(title: String(localized: "Chat Info")) { [weak self] _ in self?.onTitleTap?() }
+            stepsMenu = UIMenu(children: [steps, info])
+        }
+        return stepsMenu
+    }
     private var inkIdentitySnapshot = ChatHeaderIdentitySnapshot()
     private var inkHeaderInset: CGFloat = 0
     private var inkSourceCompact: Bool?
@@ -314,6 +376,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                                                     loaded: tabs.services.botsLoaded) else {
             if let header = inkHeader {
                 inkHeader = nil
+                refreshStatusPresentation()
                 tableView.panGestureRecognizer.removeTarget(self, action: #selector(trackInkHeaderPan(_:)))
                 placeholder.identityInHeader = false
                 applyChatLook()
@@ -335,6 +398,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         } else {
             header = InkBotChatIdentity { [weak self] in self?.onTitleTap?() }
             inkHeader = header
+            refreshStatusPresentation()
             // The compact capsule is under the native bar, which receives its own touches.
             for target in [header, header.barTarget] as [UIView] {
                 target.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(trackInkHeaderPan(_:))))
@@ -358,9 +422,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let origin = view.window.map { view.convert($0.bounds, from: $0).minY + $0.safeAreaInsets.top }
             ?? max(0, area.top - additionalSafeAreaInsets.top - navigation.navigationBar.bounds.height)
         let width = max(0, view.bounds.width - area.left - area.right)
-        let identityHeight = InkBotHeaderMetrics.height(compact: folded)
+        let identityHeight = InkBotHeaderMetrics.chatHeight(compact: folded, active: inkPhase != nil)
         header.frame = CGRect(x: area.left, y: origin, width: width, height: identityHeight)
-        header.update(bot: bot, services: tabs.services, compact: folded, menu: titleView.menu)
+        header.update(bot: bot, services: tabs.services, compact: folded, menu: identityMenu(), phase: inkPhase)
         let reserve = max(0, header.frame.maxY - (area.top - additionalSafeAreaInsets.top))
         let delta = reserve - inkHeaderInset
         if abs(delta) > 0.5 {
@@ -2546,7 +2610,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         super.viewDidLayoutSubviews()
         // The guide can finish a keyboard animation during the constraint pass,
         // after viewWillLayoutSubviews read the previous frame.
-        if let inkHeader, inkHeader.bounds.height != InkBotHeaderMetrics.height(compact: inkCompact) {
+        if let inkHeader, inkHeader.bounds.height != InkBotHeaderMetrics.chatHeight(compact: inkCompact, active: inkPhase != nil) {
             layoutInkIdentity()
         }
         composer.followPosition()
@@ -4444,6 +4508,28 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         return show
     }
 
+    func refreshStatusPresentation(reconnectShown: Bool? = nil) {
+        let reconnectShown = reconnectShown ?? reconnectWordsShown()
+        let phase = inkHeader == nil ? nil : Self.identityPhase(for: session)
+        if inkPhase != phase {
+            inkPhase = phase
+            viewIfLoaded?.setNeedsLayout()
+        }
+        activity.identityShowsWork = phase != nil
+        var statusText = session.statusText == HeaderLink.reconnecting && !reconnectShown ? nil : session.statusText   // [connect-fast]
+        // [toolnow] At the Bottom: what the bot is doing shows once, under the typing dots, not in the pill as well.
+        if ToolCallSettings.style == .bottom, (session as? LiveChatSession)?.statusIsWork() == true { statusText = nil }
+        // [openclaw-look] The docked approval card says it already: no "Waiting for your approval" over the top bubble.
+        if docksLiveApprovals, !approvalCard.isHidden, approvalCard.hasContent, statusText == NeedsInput.approval.statusText {
+            statusText = nil
+        }
+        if phase != nil { statusText = nil }
+        statusPill.set(statusText)
+        placeholder.topClearance = statusText == nil ? 0 : ChatMetrics.introBelowStatus
+        updateNoticeTop()
+        updateTopEdgeReach()
+    }
+
     private func applyState() {
         if chatUnavailable { composer.viewOnlyReason = Self.goneReason }
         let wasRunning = composer.isRunning && roomChrome == nil
@@ -4494,17 +4580,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             }
         }
         noteFirstUsableComposer()
-        var statusText = session.statusText == HeaderLink.reconnecting && !reconnectShown ? nil : session.statusText   // [connect-fast]
-        // [toolnow] At the Bottom: what the bot is doing shows once, under the typing dots, not in the pill as well.
-        if ToolCallSettings.style == .bottom, (session as? LiveChatSession)?.statusIsWork() == true { statusText = nil }
-        // [openclaw-look] The docked approval card says it already: no "Waiting for your approval" over the top bubble.
-        if docksLiveApprovals, !approvalCard.isHidden, approvalCard.hasContent, statusText == NeedsInput.approval.statusText {
-            statusText = nil
-        }
-        statusPill.set(statusText)
-        placeholder.topClearance = statusText == nil ? 0 : ChatMetrics.introBelowStatus
-        updateNoticeTop()
-        updateTopEdgeReach()
+        refreshStatusPresentation(reconnectShown: reconnectShown)
         // MENUS (spec 1x §7.1): ☰ is off only while signed out (offline it still opens: cached list or the error).
         if case .signedOut = session.connection { composer.commandsEnabled = false } else { composer.commandsEnabled = true }
         // [composer-expand] The bar is always two rows (owner 2026-11-01), so its model bubble reads the chat's model when

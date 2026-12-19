@@ -6,14 +6,19 @@ extension ComposerUITests {
         let field = app.textViews["composer.text"]
         field.typeText("draft stays here")
         app.buttons["composer.plus"].tap()
-        XCTAssertTrue(app.staticTexts["Add context"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Add"].waitForExistence(timeout: 8))
         let photos = app.buttons["composer.plus.photos"]
         XCTAssertTrue(photos.exists)
         XCTAssertFalse(app.buttons["composer.plus.prompts"].exists)
         let camera = app.buttons["composer.plus.camera"], files = app.buttons["composer.plus.files"]
         XCTAssertTrue(camera.exists && files.exists)
-        XCTAssertLessThan(camera.frame.maxY, photos.frame.minY, "the Camera card sits in the top strip above the list rows")
-        XCTAssertEqual(photos.frame.midX, files.frame.midX, accuracy: 1, "Photos and Files are list rows of one card")
+        XCTAssertEqual(camera.frame.width, camera.frame.height, accuracy: 1)
+        XCTAssertLessThan(camera.frame.maxY, photos.frame.minY)
+        XCTAssertEqual(photos.label, "All Photos")
+        XCTAssertEqual(photos.frame.midX, files.frame.midX, accuracy: 1)
+        XCTAssertEqual(photos.frame.width, files.frame.width, accuracy: 1)
+        let paste = app.buttons["composer.plus.paste"]
+        if paste.exists { XCTAssertGreaterThan(paste.frame.midY, files.frame.midY) }
         XCTAssertLessThan(photos.frame.midY, files.frame.midY)
         XCTAssertFalse(app.buttons["composer.plus.dictate"].exists, "dictation is not an entry in the Add panel")
         XCTAssertFalse(app.buttons["composer.plus.link"].exists)
@@ -29,7 +34,7 @@ extension ComposerUITests {
         }
         IPad.shot(app, "composer-add-context", in: self)
         app.buttons["Close"].tap()
-        XCTAssertTrue(IPad.waitUntil(timeout: 5) { !app.staticTexts["Add context"].exists })
+        XCTAssertTrue(IPad.waitUntil(timeout: 5) { !app.staticTexts["Add"].exists })
         XCTAssertEqual(field.value as? String, "draft stays here")
     }
 
@@ -38,7 +43,7 @@ extension ComposerUITests {
     @MainActor func testContextSheetRecentPhotoAttaches() throws {
         let (_, app) = try start()
         app.buttons["composer.plus"].tap()
-        XCTAssertTrue(app.staticTexts["Add context"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Add"].waitForExistence(timeout: 8))
         let privacyOK = app.buttons["OK"]
         if privacyOK.waitForExistence(timeout: 6) { privacyOK.tap(); Thread.sleep(forTimeInterval: 2) }
         let strip = app.descendants(matching: .any)["composer.plus.recentPhotos"]
@@ -46,12 +51,16 @@ extension ComposerUITests {
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         if !photo.waitForExistence(timeout: 15) { print(app.debugDescription) }
         XCTAssertTrue(photo.exists, "a recent photo shows in the row")
+        let camera = app.buttons["composer.plus.camera"].frame
+        XCTAssertEqual(camera.midY, photo.frame.midY, accuracy: 2)
+        XCTAssertEqual(camera.width, photo.frame.width, accuracy: 2)
+        XCTAssertEqual(camera.height, photo.frame.height, accuracy: 2)
         IPad.shot(app, "composer-add-context-photos", in: self)
         photo.tap()
         let confirm = app.buttons["composer.plus.attachPhotos"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
-        XCTAssertTrue(IPad.waitUntil(timeout: 8) { !app.staticTexts["Add context"].exists }, "the sheet closes on a pick")
+        XCTAssertTrue(IPad.waitUntil(timeout: 8) { !app.staticTexts["Add"].exists }, "the sheet closes on a pick")
         XCTAssertTrue(app.buttons["composer.tray.tile.0"].waitForExistence(timeout: 20), "the photo is in the tray")
         IPad.shot(app, "composer-recent-photo-in-tray", in: self)
     }
@@ -71,7 +80,7 @@ extension ComposerUITests {
             let background = pictured ? ["-InkBotDebugChatBackground", picture.path, "-InkBotDebugChatBackgroundDim", "0"] : []
             let (_, app) = try start(arguments: background + ["-InkBotDebugAppearance", mode])
             app.buttons["composer.plus"].tap()
-            let title = app.staticTexts["Add context"]
+            let title = app.staticTexts["Add"]
             XCTAssertTrue(title.waitForExistence(timeout: 8))
             let privacyOK = app.buttons["OK"]
             if privacyOK.waitForExistence(timeout: 5) { privacyOK.tap() }
@@ -102,35 +111,17 @@ extension ComposerUITests {
         }
     }
 
-    /// [compact-composer] The inline Thinking slider sits under the model info row inside the + sheet's Model card
-    /// and drags cleanly without dismissing the sheet.
-    @MainActor func testPlusSheetThinkingSlider() throws {
-        let (account, app) = try start(arguments: ["-InkBotDebugModelPanelSample", "YES"])
+    @MainActor func testPlusSheetExcludesModelControlsAndScreen() throws {
+        let (_, app) = try start(arguments: ["-InkBotDebugModelPanelSample", "YES"])
         app.buttons["composer.plus"].tap()
         XCTAssertTrue(app.staticTexts["Add"].waitForExistence(timeout: 8), "the Compact + sheet opens")
         let privacyOK = app.buttons["OK"]
         if privacyOK.waitForExistence(timeout: 3) { privacyOK.tap() }
 
-        let model = app.buttons["composer.plus.model"]
-        let bar = app.descendants(matching: .any)["composer.plus.thinking"]
-        XCTAssertTrue(model.waitForExistence(timeout: 8), "the model info row shows")
-        XCTAssertTrue(bar.waitForExistence(timeout: 8), "the thinking slider sits under the model info")
-        if !bar.isHittable { model.swipeUp() }
-        XCTAssertGreaterThan(bar.frame.minY, model.frame.maxY - 2, "thinking slider is placed below the model info")
-        XCTAssertTrue(IPad.waitUntil(timeout: 3) { (bar.value as? String ?? "").hasPrefix("High") },
-                      "slider opens at High (\(bar.value ?? "nil"))")
-        IPad.shot(app, "plus-sheet-thinking-initial", in: self)
-
-        // Drag right along the bar to the top level; the sheet stays put and sends config.set reasoning.
-        let middle = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -17))
-        middle.press(forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 200, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.2)
-        XCTAssertTrue(IPad.waitUntil(timeout: 8) {
-            self.calls(account, "config.set").filter { $0["key"] as? String == "reasoning" }.compactMap { $0["value"] as? String }.last == "ultra"
-        }, "a drag right settles on the top level")
-        XCTAssertTrue(app.staticTexts["Add"].exists, "the + sheet stays open while dragging the thinking slider")
-        XCTAssertTrue(IPad.waitUntil(timeout: 3) { (bar.value as? String ?? "").hasPrefix("Ultra") },
-                      "slider reflects Ultra (\(bar.value ?? "nil"))")
-        IPad.shot(app, "plus-sheet-thinking-ultra", in: self)
+        XCTAssertTrue(app.buttons["composer.plus.files"].waitForExistence(timeout: 8))
+        for id in ["composer.plus.model", "composer.plus.allModels", "composer.plus.thinking", "chat.more.screen"] {
+            XCTAssertFalse(app.descendants(matching: .any)[id].exists, id)
+        }
     }
 
     /// A strip of the sheet right of its ✕, left of every title: the sheet's own surface.

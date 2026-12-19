@@ -351,7 +351,7 @@ final class WorkspacePage: UITableViewController {
         row.secondaryTextProperties.font = InkBotFont.preferred(.caption1)
         row.secondaryTextProperties.color = InkBotPalette.label2
         row.secondaryTextProperties.numberOfLines = lines
-        row.image = UIImage(systemName: entry.isDirectory ? "folder" : MediaKinds.glyph(MediaKinds.kind(ofName: entry.name)))
+        row.image = MediaKinds.icon(entry.isDirectory ? .folder : MediaKinds.kind(ofName: entry.name), fileName: entry.name)
         row.imageProperties.tintColor = InkBotPalette.label
         row.imageProperties.reservedLayoutSize = CGSize(width: dp(36), height: dp(36))
         row.imageProperties.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: dp(24), weight: .regular)
@@ -384,7 +384,7 @@ final class WorkspacePage: UITableViewController {
             // [mac] Stress test 2026-10-31: the look's body, as Chat Info's rows have; the system's value cell kept
             // 17 pt, so under the Desktop Look this sheet's rows were a size bigger than every other sheet's.
             row.textProperties.font = panel ? InspectorLook.textFont : InkBotFont.preferred(.body)
-            row.image = UIImage(systemName: entry.isDirectory ? "folder" : MediaKinds.glyph(MediaKinds.kind(ofName: entry.name)))
+            row.image = MediaKinds.icon(entry.isDirectory ? .folder : MediaKinds.kind(ofName: entry.name), fileName: entry.name)
             row.imageProperties.tintColor = entry.isDirectory ? .tintColor : ChatPalette.label2
             row.imageProperties.reservedLayoutSize = CGSize(width: InkBotFont.scaled(22), height: 0)
             row.directionalLayoutMargins.top = panel ? 8 : 6
@@ -655,7 +655,7 @@ final class WorkspaceTextPage: UIViewController {
             config.secondaryText = MenusError.text(error)
             return config
         }
-        config.image = UIImage(systemName: "doc")
+        config.image = MediaKinds.icon(MediaKinds.kind(ofName: title ?? ""), fileName: title)
         config.text = String(localized: "Not a Text File")
         guard let openElsewhere else {
             config.secondaryText = String(localized: "This file can’t be shown as text.")

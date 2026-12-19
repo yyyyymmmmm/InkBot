@@ -251,8 +251,7 @@ struct OpenClawSessionFilesTab: View {
             Task { await model.openSessionFile(file, inSheet: !wide) }
         } label: {
             HStack(spacing: dp(10)) {
-                Image(systemName: file.isDirectory ? "folder" : "doc")
-                    .font(Font.inkBot(.footnote))
+                MediaKindIcon(kind: file.isDirectory ? .folder : MediaKinds.kind(ofName: file.name), fileName: file.name, size: dp(20))
                     .foregroundStyle(file.activity == nil ? Color.inkBotLabel2 : OCColor.accentText)
                     .frame(width: dp(20))
                     .accessibilityHidden(true)

@@ -237,8 +237,7 @@ struct BotArtifactsSection: View {
                                     Image(uiImage: picture).resizable().scaledToFill()
                                 }
                             } else {
-                                Image(systemName: ArtifactRowView.glyph(record))
-                                    .inkBotSymbolFont(20, weight: .light, cap: 30).foregroundStyle(Color.inkBotLabel3)
+                                ArtifactRowView.icon(record, size: dp(32))
                             }
                         }
                 }
@@ -262,9 +261,7 @@ struct BotArtifactsSection: View {
 
     private func row(_ record: ArtifactRecord) -> some View {
         HStack(spacing: dp(12)) {
-            Image(systemName: ArtifactRowView.glyph(record))
-                .inkBotSymbolFont(15, cap: 22)
-                .foregroundStyle(Color.inkBotTint)
+            ArtifactRowView.icon(record, size: dp(26))
                 .frame(width: dp(32), height: dp(32))
                 .background(RoundedRectangle(cornerRadius: InkBotShape.radius(8, .card), style: .continuous).fill(Color.inkBotFill3))
             VStack(alignment: .leading, spacing: 1) {

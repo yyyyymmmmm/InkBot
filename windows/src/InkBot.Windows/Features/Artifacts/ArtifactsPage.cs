@@ -557,11 +557,9 @@ public sealed partial class ArtifactsPage : Page, IKeyRefreshing
         {
             Width = 36, Height = 36, CornerRadius = new CornerRadius(8), Background = Look.Brush("ControlAltFillColorSecondaryBrush"),
             Child = busy ? new ProgressRing { IsActive = true, Width = 18, Height = 18 }
-                : new FontIcon
-                {
-                    Glyph = missing && record.Kind == ArtifactKind.Image ? "\uE783" : ArtifactActions.Glyph(ArtifactPageWords.Glyph(record)),
-                    FontSize = 17, Foreground = Look.Brush(missing ? "TextFillColorTertiaryBrush" : "AccentTextFillColorPrimaryBrush"),
-                },
+                : missing && record.Kind == ArtifactKind.Image ? new FontIcon { Glyph = "\uE783", FontSize = 17 }
+                : record.Kind == ArtifactKind.Link ? new FontIcon { Glyph = "\uE71B", FontSize = 17 }
+                : FileIcon.Create(record.Value, 30),
         };
         var name = new TextBlock
         {

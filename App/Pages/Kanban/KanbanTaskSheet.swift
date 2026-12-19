@@ -700,9 +700,7 @@ struct KanbanTaskView: View {
                             HStack(spacing: panel ? dp(10) : dp(12)) {
                                 ZStack {
                                     iconBox.fill(Color.inkBotTint.opacity(0.12))
-                                    Image(systemName: Self.fileSymbol(attachment.filename))
-                                        .font(panel ? Font.inkBot(.caption, weight: .medium) : Font.inkBot(.subheadline, weight: .medium))
-                                        .foregroundStyle(Color.inkBotTint)
+                                    MediaKindIcon(kind: MediaKinds.kind(ofName: attachment.filename), fileName: attachment.filename, size: panel ? dp(20) : dp(24))
                                 }
                                 .frame(width: panel ? dp(24) : dp(28), height: panel ? dp(24) : dp(28))
                                 VStack(alignment: .leading, spacing: 1) {
@@ -1207,19 +1205,6 @@ struct KanbanTaskView: View {
     }
 
     /// An attachment's symbol, by its kind of file.
-    private static func fileSymbol(_ name: String) -> String {
-        switch (name as NSString).pathExtension.lowercased() {
-        case "png", "jpg", "jpeg", "gif", "heic", "webp": return "photo"
-        case "pdf": return "doc.richtext"
-        case "md", "txt", "rtf": return "doc.text"
-        case "csv", "xlsx", "numbers": return "tablecells"
-        case "zip", "gz", "tar": return "doc.zipper"
-        case "mov", "mp4", "m4v": return "film"
-        case "mp3", "m4a", "wav": return "waveform"
-        default: return "doc"
-        }
-    }
-
     /// Scrolls the focused field's box (the comment field with Post and Start Over, or the description editor) to sit
     /// above the keyboard, once the keyboard has risen.
     private func reveal(_ field: Field?, _ proxy: ScrollViewProxy, animated: Bool = true, delay: Double = 0.35) {

@@ -126114,6 +126114,36 @@
         }
       }
     },
+    "Searching the web\u2026": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在搜索网页…"
+          }
+        }
+      }
+    },
+    "Reading a file\u2026": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取文件…"
+          }
+        }
+      }
+    },
+    "Running code…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在运行代码…"
+          }
+        }
+      }
+    },
     "Running code": {
       "localizations": {
         "zh-Hans": {

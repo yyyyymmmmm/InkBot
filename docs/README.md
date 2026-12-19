@@ -10,7 +10,7 @@
 | 判断某项能力是否需要插件 | [扩展与更新](extensions.md) |
 | 确认智能体正在查看的桌面 | [电脑与屏幕来源](design/computer-targets.md) |
 | 理解定时任务分组和状态 | [iPhone 任务页](design/iphone-tasks.md) |
-| 了解版本变化和验证范围 | [版本记录](../CHANGELOG.md) · [本次更新](updates/2026-12-16.md) |
+| 了解版本变化和验证范围 | [版本记录](../CHANGELOG.md) · [本次更新](updates/2026-12-20-local-changes.md) · [历史更新说明](updates/2026-12-16.md) |
 
 ## 开发与维护
 

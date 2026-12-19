@@ -19,6 +19,9 @@ import UIKit
     private var shelfSides: [NSLayoutConstraint] = []
     private var sideInset: CGFloat = ChatMetrics.composerSideDown
     private let statusTap = UIControl()
+    var identityShowsWork = false {
+        didSet { if identityShowsWork != oldValue { updateStatusTap() } }
+    }
     private var installed = false
     private var attached = false
     private var settingsObserver: NSObjectProtocol?
@@ -641,6 +644,9 @@ import UIKit
         guard let chat else { return }
         invalidateCards()
         chat.activityRebuildAll()
+        chat.refreshStatusPresentation()
+        // The phase may be unchanged while the Show Steps action moves in or out.
+        chat.viewIfLoaded?.setNeedsLayout()
         updateStatusTap()
     }
 
@@ -907,7 +913,7 @@ import UIKit
     // MARK: In Header (§10.4)
 
     private func updateStatusTap() {
-        let on = ToolCallSettings.style == .header && (provider?.statusIsWorking ?? false)
+        let on = !identityShowsWork && ToolCallSettings.style == .header && (provider?.statusIsWorking ?? false)
         statusTap.isHidden = !on
         statusTap.accessibilityLabel = String(localized: "\(chat?.session.statusText ?? String(localized: "Working")). Show Steps")
     }

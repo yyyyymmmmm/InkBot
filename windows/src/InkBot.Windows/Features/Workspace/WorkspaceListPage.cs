@@ -431,7 +431,7 @@ public abstract class WorkspaceListPage : Page
         var kind = WorkspaceRoot.KindWord(entry.Name, entry.IsDirectory);
         var grid = RowGrid(index, "workspace.entry." + entry.Name, $"{entry.Name}, {kind}");
         grid.Tag = entry;
-        var glyph = entry.IsDirectory ? W.Glyph("", 15, W.Accent) : W.Glyph(MediaKinds.Glyph(MediaKinds.Kind(entry.Name)), 15, W.Secondary);
+        Microsoft.UI.Xaml.FrameworkElement glyph = entry.IsDirectory ? W.Glyph("\uE8B7", 15, W.Accent) : FileIcon.Create(entry.Name, 20);
         Grid.SetColumn(glyph, 0);
         grid.Children.Add(glyph);
         var name = W.Text(entry.Name, 14);

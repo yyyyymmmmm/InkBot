@@ -96,7 +96,8 @@ import UIKit
         let bottomHidden = list.bottomEdgeEffect.isHidden
         ListBarAppearance.clipListBelowFixedHeader(list)
         let clip = try #require(host.mask)
-        #expect(host.topEdgeEffect.isHidden)
+        let scrollHost = try #require(host as? UIScrollView)
+        #expect(scrollHost.topEdgeEffect.isHidden)
         #expect(list.frame == originalFrame && list.contentInset == originalInset)
         #expect(list.bottomEdgeEffect.isHidden == bottomHidden)
         #expect(host !== wallpaper.superview, "the stationary wallpaper remains outside the clipping host")

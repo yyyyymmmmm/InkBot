@@ -105,8 +105,9 @@ final class MacFileRowCell: UITableViewCell {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     /// `columns`: each trailing column's words and width, left to right (at most two).
-    func set(symbol: String, tint: UIColor, name: NSAttributedString, columns: [(NSAttributedString, MacFilesTable.Column)], busy: Bool, fullPath: String? = nil, additions: NSAttributedString? = nil) {
-        icon.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: MacFilesTable.text))
+    func set(image: UIImage?, tint: UIColor, name: NSAttributedString, columns: [(NSAttributedString, MacFilesTable.Column)], busy: Bool, fullPath: String? = nil, additions: NSAttributedString? = nil) {
+        icon.contentMode = image?.isSymbolImage == true ? .center : .scaleAspectFit
+        icon.image = image?.isSymbolImage == true ? image?.applyingSymbolConfiguration(UIImage.SymbolConfiguration(font: MacFilesTable.text)) : image
         icon.tintColor = tint
         icon.isHidden = busy
         if busy { spinner.startAnimating() } else { spinner.stopAnimating() }

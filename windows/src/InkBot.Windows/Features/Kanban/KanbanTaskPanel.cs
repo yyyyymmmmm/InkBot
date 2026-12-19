@@ -1375,7 +1375,7 @@ internal sealed class KanbanTaskPanel : UserControl, IKanbanDetailHost
                 Height = 28,
                 CornerRadius = new CornerRadius(7),
                 Background = AccentWash(0.11),
-                Child = new FontIcon { Glyph = FileGlyph(a.Filename), FontSize = 14, Foreground = Accent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Child = FileIcon.Create(a.Filename, 20),
             };
             row.Children.Add(iconTile);
             var info = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
@@ -1440,17 +1440,6 @@ internal sealed class KanbanTaskPanel : UserControl, IKanbanDetailHost
         }
         return menu;
     }
-
-    private static string FileGlyph(string name) => Path.GetExtension(name).TrimStart('.').ToLowerInvariant() switch
-    {
-        "png" or "jpg" or "jpeg" or "gif" or "heic" or "webp" => "",
-        "pdf" => "",
-        "csv" or "xlsx" or "numbers" => "",
-        "zip" or "gz" or "tar" => "",
-        "mov" or "mp4" or "m4v" => "",
-        "mp3" or "m4a" or "wav" => "",
-        _ => "",
-    };
 
     private void Details(KanbanTask task)
     {

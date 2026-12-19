@@ -1,7 +1,6 @@
 import UIKit
 
-// One file in a bubble or a reply (docs/spec/1x-attachments.md §7.3, §10): a 40 pt circle with the kind's glyph
-// (white 22 % in your bubble, tint 15 % in a bot's), the name (up to 2 lines, middle-truncated) and a detail line
+// One file in a bubble or reply: original artwork, a two-line name and a detail line
 // ("PDF · 2.4 MB", "Downloading… 40 %", "Cancelled", "Uploading… 40 %"), 12 pt above and below (owner: wrapping rows
 // get real padding). A tap opens it (download, then Quick Look); a second tap while it downloads cancels.
 
@@ -17,9 +16,10 @@ final class FileRowView: UIControl {
 
     private let circle = UIView()
     private let glyph = UIImageView()
-    private let paperSheet = PaperAttachmentThumb()
     private let name = UILabel()
     private let detail = UILabel()
+    private let affordance = UIImageView(image: UIImage(systemName: "arrow.up.right"))
+    private let card = UIView()
     private var progressToken: TransferProgressCenter.Token?
     private var downloadToken: TransferProgressCenter.Token?
     private var itemObservation: AttachmentCenter.Observation?
@@ -30,14 +30,16 @@ final class FileRowView: UIControl {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        card.isUserInteractionEnabled = false
+        card.isHidden = true
+        card.layer.cornerCurve = .continuous
+        addSubview(card)
         circle.isUserInteractionEnabled = false
         circle.layer.cornerCurve = .continuous
         addSubview(circle)
         glyph.contentMode = .center
         glyph.isUserInteractionEnabled = false
         addSubview(glyph)
-        paperSheet.isHidden = true
-        addSubview(paperSheet)
         name.numberOfLines = 2
         name.lineBreakMode = .byTruncatingMiddle
         name.isUserInteractionEnabled = false
@@ -46,6 +48,9 @@ final class FileRowView: UIControl {
         detail.lineBreakMode = .byTruncatingTail
         detail.isUserInteractionEnabled = false
         addSubview(detail)
+        affordance.contentMode = .center
+        affordance.isUserInteractionEnabled = false
+        addSubview(affordance)
         addTarget(self, action: #selector(tapped), for: .touchUpInside)
         #if targetEnvironment(macCatalyst)
         // [refine 2026-12-08] Removed the row-wide fill under the pointer ([mac] Feel list B). The detail line lifts
@@ -56,7 +61,7 @@ final class FileRowView: UIControl {
         isContextMenuInteractionEnabled = true
         isAccessibilityElement = true
         accessibilityTraits = .button
-        registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (view: FileRowView, _) in view.recolor() }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, UITraitAccessibilityContrast.self]) { (view: FileRowView, _) in view.recolor() }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -94,22 +99,22 @@ final class FileRowView: UIControl {
         let linkRow = row.item.attachment.kind == .link
         let folderRow = row.item.attachment.kind == .folder
         let kind: MediaKinds.Kind = folderRow ? .folder : MediaKinds.kind(ofName: row.item.attachment.name)
-        let usesPaper = !linkRow && !folderRow && !Theme.isDesktop
-        circle.isHidden = usesPaper
-        glyph.isHidden = usesPaper
-        paperSheet.isHidden = !usesPaper
-        if usesPaper {
-            let sheetH = min(row.circle.height - 2, dp(36))
-            let sheetW = (sheetH * 0.80).rounded()
-            paperSheet.frame = CGRect(
-                x: row.circle.midX - sheetW / 2,
-                y: row.circle.midY - sheetH / 2,
-                width: sheetW,
-                height: sheetH
-            ).integral
-            paperSheet.configure(fileName: row.item.attachment.name, kind: kind)
+        let resource = linkRow || folderRow
+        let ordinaryFile = row.item.attachment.kind == .file
+        #if targetEnvironment(macCatalyst)
+        card.isHidden = true
+        #else
+        card.isHidden = !ordinaryFile
+        #endif
+        card.frame = bounds.insetBy(dx: MediaLayout.cardInset, dy: MediaLayout.cardInset)
+        card.layer.cornerRadius = MacIdiom.pt(10)
+        circle.isHidden = !resource
+        glyph.contentMode = resource ? .center : .scaleAspectFit
+        if resource {
+            glyph.image = UIImage(systemName: linkRow ? "link" : "folder",
+                                  withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(17), weight: .medium))
         } else {
-            glyph.image = UIImage(systemName: linkRow ? "link" : MediaKinds.glyph(kind), withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(17), weight: .medium))
+            glyph.image = MediaKinds.icon(kind, fileName: row.item.attachment.name)
         }
         name.font = MediaLayout.nameFont(style)
         name.text = row.item.attachment.name
@@ -117,6 +122,8 @@ final class FileRowView: UIControl {
         name.frame = row.name
         detail.font = MediaLayout.detailFont(style)
         detail.frame = row.detail
+        affordance.frame = row.affordance
+        affordance.isHidden = row.affordance.isEmpty
         isEnabled = row.item.attachment.kind != .folder
         recolor()
         observeUpload(row.item)
@@ -126,6 +133,10 @@ final class FileRowView: UIControl {
     }
 
     func prepareForReuse() {
+        card.isHidden = true
+        card.layer.borderWidth = 0
+        card.backgroundColor = .clear
+        affordance.isHidden = true
         progressToken = nil
         downloadToken = nil
         itemObservation = nil
@@ -136,26 +147,22 @@ final class FileRowView: UIControl {
 
     private func recolor() {
         guard let layout else { return }
-        if layout.mine {
-            // [paper-ink] Your words' own ink: white on a tint bubble, dark on a light one (Paper's paper box).
-            circle.backgroundColor = ChatPalette.meText.resolvedColor(with: traitCollection).withAlphaComponent(0.24)
-            glyph.tintColor = ChatPalette.meText
-            name.textColor = ChatPalette.meText
-            detail.textColor = hovering ? ChatPalette.meText : ChatPalette.meTime
-        } else {
-            let tint = item.map { Self.familyColor($0.attachment) } ?? ChatPalette.tintText
-            circle.backgroundColor = tint.withAlphaComponent(0.18)
-            glyph.tintColor = tint
-            name.textColor = ChatPalette.label
-            detail.textColor = hovering ? ChatPalette.label : ChatPalette.label2
-        }
-    }
+        let primary = layout.mine ? ChatPalette.meText : ChatPalette.label
+        let ink = primary.resolvedColor(with: traitCollection)
+        let highContrast = traitCollection.accessibilityContrast == .high
+        let fill: CGFloat = layout.mine ? 0.08 : 0.055
+        let rim: CGFloat = layout.mine ? 0.12 : 0.10
+        card.backgroundColor = ink.withAlphaComponent(highContrast ? fill + 0.025 : fill)
+        card.layer.borderColor = ink.withAlphaComponent(highContrast ? rim + 0.10 : rim).cgColor
+        card.layer.borderWidth = card.isHidden ? 0 : 0.5
 
-    /// [file-kinds] A file row's glyph takes its family color (links keep the app tint, folders their blue).
-    private static func familyColor(_ attachment: MessageAttachment) -> UIColor {
-        if attachment.kind == .link { return ChatPalette.tintText }
-        if attachment.kind == .folder { return MediaKinds.color(.folder) }
-        return MediaKinds.color(MediaKinds.kind(ofName: attachment.name))
+        // Template links and folders follow the bubble; document artwork keeps its original colors.
+        let tint = layout.mine ? ink : ChatPalette.tint.resolvedColor(with: traitCollection)
+        circle.backgroundColor = tint.withAlphaComponent(0.18)
+        glyph.tintColor = tint
+        name.textColor = primary
+        detail.textColor = hovering ? primary : (layout.mine ? ChatPalette.meTime : ChatPalette.label2)
+        affordance.tintColor = (layout.mine ? ChatPalette.meTime : ChatPalette.label2).resolvedColor(with: traitCollection)
     }
 
     private var baseDetail: String { item?.detail ?? "" }
@@ -246,66 +253,5 @@ final class FileRowView: UIControl {
     override func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
         guard let menu = host?.fileRowMenu(self) else { return nil }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu }
-    }
-}
-
-/// Sand miniature paper-sheet thumbnail for file/document attachments (`--sand-fill-attachment-paper`):
-/// crisp white page with subtle hairline border, contact shadow, faint ink lines, and a compact file-type tag.
-private final class PaperAttachmentThumb: UIView {
-    private let lines: [UIView] = (0..<3).map { _ in UIView() }
-    private let badge = UILabel()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isUserInteractionEnabled = false
-        backgroundColor = UIColor.white
-        layer.cornerRadius = 6
-        layer.cornerCurve = .continuous
-        layer.borderWidth = 0.5
-        layer.borderColor = UIColor(red: 28 / 255, green: 28 / 255, blue: 28 / 255, alpha: 0.18).cgColor
-        // [refine 2026-12-08] Mac: the paper thumbnail keeps its hairline as its one edge; the contact shadow under
-        // it is not drawn there. The iPhone keeps both.
-        if !DeviceWord.isMac {
-            layer.shadowColor = UIColor.black.cgColor
-            layer.shadowOpacity = 0.18
-            layer.shadowRadius = 2.5
-            layer.shadowOffset = CGSize(width: 0, height: 1)
-        }
-        for line in lines {
-            line.backgroundColor = UIColor(red: 28 / 255, green: 28 / 255, blue: 28 / 255, alpha: 0.24)
-            line.layer.cornerRadius = 2
-            line.isUserInteractionEnabled = false
-            addSubview(line)
-        }
-        badge.font = InkBotFont.face(ofSize: 7, weight: .bold)
-        badge.textAlignment = .left
-        badge.lineBreakMode = .byClipping
-        badge.isUserInteractionEnabled = false
-        addSubview(badge)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    func configure(fileName: String, kind: MediaKinds.Kind) {
-        // [file-kinds] Tag and color come from the shared taxonomy (MediaKinds / MediaKindStyle), never a local switch.
-        badge.text = MediaKinds.badgeWord(fileName: fileName, kind: kind)
-        badge.textColor = MediaKinds.color(kind)
-        setNeedsLayout()
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let w = bounds.width
-        let h = bounds.height
-        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
-        let padX: CGFloat = 4
-        let innerW = max(0, w - 2 * padX)
-        let widths: [CGFloat] = [0.88, 0.68, 0.78]
-        var y: CGFloat = 5
-        for (i, line) in lines.enumerated() {
-            line.frame = CGRect(x: padX, y: y, width: (innerW * widths[i]).rounded(), height: 2)
-            y += 4.5
-        }
-        badge.frame = CGRect(x: padX, y: max(y, h - 12), width: innerW, height: 9)
     }
 }

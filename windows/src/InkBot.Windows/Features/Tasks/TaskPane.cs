@@ -550,8 +550,9 @@ internal sealed class TaskPane : UserControl
                 mGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 mGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                var glyph = item.IsLink ? "\uE71B" : item.IsFile ? "\uE8A5" : "\uE70B";
-                mGrid.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14, Foreground = Secondary, VerticalAlignment = VerticalAlignment.Center });
+                mGrid.Children.Add(!item.IsLink && item.IsFile
+                    ? FileIcon.Create(item.Ref, 18)
+                    : new FontIcon { Glyph = item.IsLink ? "\uE71B" : "\uE70B", FontSize = 14, Foreground = Secondary, VerticalAlignment = VerticalAlignment.Center });
 
                 var mInfo = new StackPanel { Spacing = 1 };
                 mInfo.Children.Add(Text(string.IsNullOrWhiteSpace(item.Title) ? item.Ref : item.Title, 13, bold: true, wrap: false));

@@ -1398,7 +1398,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         }
         let source = record.profile.map { PagesNames.botName($0, bots: services?.bots ?? []) } ?? record.sessionTitle
         let card = libraryCards
-        if picture == nil { picture = documentPicture(record) }
+        picture = InkBotLibraryMetadata.preview(picture, quickLook: documentPicture(record))
         let contents = InkBotLibraryItem(record: record, source: source, image: picture, grid: card,
                                           snippet: snippets[record.id],
                                           pinned: pinned, busy: waiting || openingRow == record.id, failed: failed)
@@ -2471,18 +2471,13 @@ struct ArtifactRowView: View {
 
     private var edged: Bool { edge != nil && !card && !DeviceWord.isMac && !typeSize.isAccessibilitySize }
 
-    /// [file-kinds] The glyph comes from the shared taxonomy: the same family symbol as chat attachments and Files.
-    static func glyph(_ record: ArtifactRecord) -> String {
-        if record.kind == .link { return "link" }
-        if record.kind == .image { return "photo" }   // [pins] a pinned picture listed as a row
-        return MediaKinds.glyph(MediaKinds.kind(forExtension: ArtifactFiles.fileExtension(record.value)))
-    }
-
-    /// [file-kinds] The glyph's family color; links keep the app's tint, a picture row the image family color.
-    static func glyphTint(_ record: ArtifactRecord) -> Color {
-        if record.kind == .link { return Color.inkBotTint }
-        if record.kind == .image { return Color(uiColor: MediaKinds.color(.image)) }
-        return Color(uiColor: MediaKinds.color(MediaKinds.kind(forExtension: ArtifactFiles.fileExtension(record.value))))
+    @ViewBuilder static func icon(_ record: ArtifactRecord, size: CGFloat) -> some View {
+        if record.kind == .link {
+            Image(systemName: "link").foregroundStyle(Color.inkBotTint)
+        } else {
+            let kind: MediaKinds.Kind = record.kind == .image ? .image : MediaKinds.kind(forExtension: ArtifactFiles.fileExtension(record.value))
+            MediaKindIcon(kind: kind, fileName: record.value, size: size)
+        }
     }
 
     var body: some View {
@@ -2491,8 +2486,9 @@ struct ArtifactRowView: View {
             ZStack {
                 RoundedRectangle(cornerRadius: InkBotShape.radius(10, .card), style: .continuous).fill(Color.inkBotFill3)   // Mac polish #118
                 if busy { ProgressView() }
-                else { Image(systemName: missing && record.kind == .image ? "photo.badge.exclamationmark" : Self.glyph(record))
-                    .inkBotSymbolFont(Density.compact ? 16 : 17, cap: 28).foregroundStyle(missing ? Color.inkBotLabel3 : Self.glyphTint(record)) }
+                else if missing && record.kind == .image {
+                    Image(systemName: "photo.badge.exclamationmark").foregroundStyle(Color.inkBotLabel3)
+                } else { Self.icon(record, size: Density.ios(30, 24)) }
             }
             // [ui-sizing 2026-11-09] A 36 pt icon (30 in Compact) × UI Scale, as Tasks' and Jobs' rows: the 44 pt icon and
             // ⋯ made a one-line name's row 64 pt.
@@ -2703,82 +2699,11 @@ extension ArtifactsViewController {
 }
 #endif
 
-/// Fixed format colors keep document marks recognizable across themes. Only the
-/// preview surface uses the current appearance. No bundled icons are required.
-private struct InkBotDocumentIcon: View {
-    let record: ArtifactRecord
-    let height: CGFloat
-
-    private enum Mark {
-        case text(String)
-        case symbol(String)
-    }
-
-    private var style: (mark: Mark, paper: UInt32, fold: UInt32) {
-        if record.kind == .image { return (.symbol("photo.fill"), 0x7D6BC4, 0x6655AC) }
-        let ext = ArtifactFiles.fileExtension(record.value)
-        if record.kind == .link { return (.symbol("link"), 0x167BA8, 0x116388) }
-        switch ext {
-        case "pdf": return (.text("PDF"), 0xD93A3A, 0xB92C2C)
-        case "doc", "docx", "docm", "odt", "rtf", "pages": return (.text("W"), 0x4A7DC9, 0x3A67AB)
-        case "xls", "xlsx", "xlsm", "ods", "numbers": return (.text("X"), 0x35A05A, 0x2A8549)
-        case "csv", "tsv": return (.text(ext.uppercased()), 0x278952, 0x206F45)
-        case "ppt", "pptx", "pptm", "odp", "key": return (.text("P"), 0xE2703A, 0xC75B2C)
-        case "md", "mdx", "markdown": return (.text("MD"), 0x5267A6, 0x394F8F)
-        case "txt", "text", "log": return (.text(ext == "log" ? "LOG" : "TXT"), 0x64748B, 0x52627A)
-        case "html", "htm", "css", "scss", "js", "jsx", "ts", "tsx", "vue", "swift", "py", "sh", "rb",
-             "go", "rs", "java", "kt", "c", "h", "cpp", "cs", "php", "sql", "json", "jsonl", "yaml", "yml",
-             "toml", "xml", "ipynb", "dart", "lua": return (.text("</>"), 0x248D81, 0x1B746B)
-        case "zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar": return (.text(ext.uppercased()), 0xA97B2F, 0x8F6624)
-        case "mp3", "wav", "ogg", "opus", "m4a", "flac", "m2a": return (.symbol("music.note"), 0xC94F6D, 0xAB3E58)
-        case "mp4", "mov", "avi", "mkv", "webm", "3gp": return (.symbol("play.fill"), 0x5856D6, 0x4644B8)
-        default:
-            let mark: Mark = (1...4).contains(ext.count) ? .text(ext.uppercased()) : .symbol("text.alignleft")
-            return (mark, 0x737986, 0x595F6C)
-        }
-    }
-
-    private func color(_ rgb: UInt32) -> Color {
-        Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
-    }
-
-    var body: some View {
-        let type = style
-        let width = height * 0.78
-        let fold = height * 0.24
-        return ZStack {
-            RoundedRectangle(cornerRadius: width * 0.13, style: .continuous)
-                .fill(color(type.paper))
-                .overlay(alignment: .topTrailing) {
-                    color(type.fold).frame(width: fold, height: fold)
-                }
-                .clipShape(Path { path in
-                    path.move(to: .zero)
-                    path.addLine(to: CGPoint(x: width - fold, y: 0))
-                    path.addLine(to: CGPoint(x: width, y: fold))
-                    path.addLine(to: CGPoint(x: width, y: height))
-                    path.addLine(to: CGPoint(x: 0, y: height))
-                    path.closeSubpath()
-                })
-            Group {
-                switch type.mark {
-                case .text(let label):
-                    Text(verbatim: label)
-                        .font(Font.inkBotSystem(size: height * (label.count > 2 ? 0.205 : 0.30), weight: .bold, design: .rounded))
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                case .symbol(let name):
-                    Image(systemName: name).font(Font.inkBotSystem(size: height * 0.30, weight: .bold))
-                }
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, width * 0.075)
-            .padding(.top, fold * 0.55)
-        }
-        .frame(width: width, height: height)
-    }
-}
-
 @MainActor enum InkBotLibraryMetadata {
+    static func preview(_ picture: UIImage?, quickLook: @autoclosure () -> UIImage?) -> UIImage? {
+        picture ?? quickLook()
+    }
+
     private static let relative: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = Locale(identifier: Bundle.main.preferredLocalizations.first == "zh-Hans" ? "zh_Hans_CN" : "en_US")
@@ -2876,23 +2801,6 @@ private struct InkBotLibraryItem: View {
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    private var listSymbol: (name: String, tint: Color) {
-        switch record.kind {
-        case .image: return ("photo", .inkBotTintText)
-        case .link: return ("link", .inkBotTintText)
-        case .file:
-            switch ArtifactFiles.fileExtension(record.value) {
-            case "xls", "xlsx", "xlsm", "ods", "numbers", "csv", "tsv": return ("tablecells", .inkBotGreen)
-            case "pdf": return ("doc.richtext", .inkBotRed)
-            case "ppt", "pptx", "pptm", "odp", "key": return ("rectangle.on.rectangle", .inkBotOrange)
-            case "zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar": return ("doc.zipper", .inkBotLabel2)
-            case "mp3", "wav", "ogg", "opus", "m4a", "flac", "m2a": return ("music.note", .inkBotTintText)
-            case "mp4", "mov", "avi", "mkv", "webm", "3gp": return ("film", .inkBotTintText)
-            default: return ("doc", .inkBotTintText)
-            }
-        }
-    }
-
     private var preview: some View {
         let shape = RoundedRectangle(cornerRadius: InkBotRadius.control, style: .continuous)
         return ZStack {
@@ -2907,14 +2815,7 @@ private struct InkBotLibraryItem: View {
                 Text(verbatim: snippet).font(Font.inkBot(.caption)).lineLimit(5).foregroundColor(.inkBotLabel2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(10)
             } else if !busy {
-                if record.kind == .file && listSymbol.name != "music.note" && listSymbol.name != "film" {
-                    InkBotDocumentIcon(record: record, height: grid ? 64 : 37)
-                } else {
-                    let symbol = listSymbol
-                    Image(systemName: symbol.name == "music.note" ? "waveform" : symbol.name)
-                        .font(Font.inkBotSystem(size: grid ? 34 : 18, weight: .medium))
-                        .foregroundStyle(symbol.tint)
-                }
+                ArtifactRowView.icon(record, size: grid ? 64 : 37)
             }
             if busy { ProgressView() }
         }

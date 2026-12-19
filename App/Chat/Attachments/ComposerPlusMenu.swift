@@ -39,7 +39,11 @@ import UniformTypeIdentifiers
 
     /// The Add panel lists Photos and Files as rows; Dictate keeps its place on the bar, not in this panel.
     func makeSheetParts() -> (tiles: [UIAction], rows: [UIAction]) {
-        let rows = actions(elements([.paste, .tools])).filter { $0.accessibilityIdentifier != "composer.plus.dictate" }
+        let rows = actions(elements([.paste, .tools]))
+            .filter {
+                $0.accessibilityIdentifier != "composer.plus.dictate"
+                    && $0.accessibilityIdentifier != "chat.more.screen"
+            }
         return (actions(elements([.pickers])), rows)
     }
 
@@ -209,10 +213,7 @@ import UniformTypeIdentifiers
     }
 }
 
-/// [compact-composer] The active model card shown at the foot of the Compact + sheet (prime thumb zone): tapping the
-/// left summary pushes Thinking & Controls in place on iPhone (or opens the model panel on iPad), the trailing
-/// All Models pill opens the full searchable catalog in 2 taps, and the Thinking slider underneath lets you adjust
-/// reasoning effort inline.
+/// Model summary shared by the title menu and the native Mac + menu.
 struct ComposerModelCard: Equatable {
     struct Favorite: Equatable, Identifiable {
         var model: ModelChoice
@@ -235,12 +236,6 @@ struct ComposerModelCard: Equatable {
     var profile: String
     var offline: Bool
     var favorites: [Favorite] = []
-    var efforts: [String] = []
-    var effort: String = ""
-
-    /// Shown under the model info row whenever the active model offers multiple thinking levels to slide between.
-    var showsThinkingSlider: Bool { efforts.count > 1 }
-
     var subtitleText: String {
         if offline { return String(localized: "Offline") }
         return [provider, contextSummary, weeklySummary].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
@@ -310,11 +305,9 @@ struct ComposerModelCard: Equatable {
     let bridge: Bridge
 
     init(tiles: [UIAction], rows: [UIAction], canAttach: Bool,
-         modelCard: ComposerModelCard? = nil,
          remaining: Int = AttachmentStaging.maxPerPick,
          onPhoto: @escaping ([NSItemProvider]) -> Void) {
         let bridge = Bridge()
-        bridge.setInitialModelCard(modelCard)
         self.bridge = bridge
         super.init(rootView: Content(tiles: tiles, rows: rows, canAttach: canAttach, bridge: bridge, onPhoto: onPhoto,
                                     selection: PhotoSelection(remaining: remaining)))
@@ -351,103 +344,13 @@ struct ComposerModelCard: Equatable {
             }
         }
     }
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        backdropVisible = true
-    }
-
-    override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
-        backdropVisible = false
-        if let sky = backdrop {
-            backdrop = nil
-            InkBotMotion.animate(InkBotMotion.fade, changes: { sky.alpha = 0 }, completion: { _ in sky.removeFromSuperview() })
-        }
-    }
-
-    /// [thinking-drive] Places and updates the drive's sky right behind the + sheet while dragging the inline Thinking bar.
-    func driveMoved(_ frame: ThinkingFrame, _ beat: ThinkingBeat?, from bar: ThinkingBar) {
-        guard backdropVisible, !isBeingDismissed, !(navigationController?.isBeingDismissed ?? false) else { return }
-        guard bar.drive != .calm, !Theme.isDesktop else { return }
-        if backdrop == nil {
-            let activeSheet = navigationController?.sheetPresentationController ?? sheetPresentationController
-            guard let container = activeSheet?.containerView else { return }
-            var top: UIView = navigationController?.view ?? view
-            while let above = top.superview, above !== container { top = above }
-            guard top.superview === container else { return }
-            let sky = ThinkingBackdrop(drive: bar.drive)
-            sky.extendedRange = false
-            sky.frame = container.bounds
-            sky.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            container.insertSubview(sky, belowSubview: top)
-            backdrop = sky
-        }
-        guard let backdrop, backdrop.window != nil else { return }
-        if let beat { return backdrop.beat(beat, frame) }
-        let sheetView = navigationController?.view ?? view!
-        backdrop.render(frame,
-                        knob: bar.convert(frame.knob, to: backdrop),
-                        card: sheetView.convert(sheetView.bounds, to: backdrop),
-                        cardRadius: ModelCardSheet.radius)
-    }
-
     private var watchesStyle = false
-    private var backdrop: ThinkingBackdrop?
-    private var backdropVisible = false
 
     @MainActor @Observable final class Bridge {
         @ObservationIgnored weak var controller: UIViewController?
         @ObservationIgnored var onCamera: (() -> Void)?
-        @ObservationIgnored var onModel: (() -> Void)?
-        @ObservationIgnored var onAllModels: (() -> Void)?
-        @ObservationIgnored var onSetEffort: ((String) async -> Void)?
-        @ObservationIgnored var modelCardProvider: (() -> ComposerModelCard?)?
         @ObservationIgnored weak var cameraTile: UIView?
         @ObservationIgnored private(set) var fittedHeight: CGFloat = 500
-        @ObservationIgnored private var effortGeneration = 0
-        @ObservationIgnored private var committedEffort: String?
-        var modelCard: ComposerModelCard?
-
-        func setInitialModelCard(_ card: ComposerModelCard?) {
-            modelCard = card
-            committedEffort = card?.effort
-        }
-        func refreshModelCard() {
-            if let next = modelCardProvider?() {
-                modelCard = next
-                committedEffort = next.effort
-            }
-        }
-        func previewEffort(_ level: String) {
-            guard var card = modelCard else { return }
-            card.effort = level
-            card.thinkingLabel = (!card.efforts.isEmpty && !level.isEmpty && level != "none")
-                ? ModelNames.effortLabel(level) : nil
-            modelCard = card
-        }
-        func commitEffort(_ level: String) {
-            previewEffort(level)
-            guard level != committedEffort, let onSetEffort else { return }
-            committedEffort = level
-            effortGeneration += 1
-            let generation = effortGeneration
-            Task { @MainActor [weak self] in
-                await onSetEffort(level)
-                guard let self, self.effortGeneration == generation else { return }
-                self.refreshModelCard()
-            }
-        }
-        func driveMoved(_ frame: ThinkingFrame, _ beat: ThinkingBeat?, from bar: ThinkingBar) {
-            (controller as? ComposerContextSheet)?.driveMoved(frame, beat, from: bar)
-        }
-        func openModel() {
-            Haptics.play(.selection)
-            onModel?()
-        }
-        func openAllModels() {
-            Haptics.play(.selection)
-            onAllModels?()
-        }
         @ObservationIgnored private(set) var contentHeight: CGFloat = 0
         @ObservationIgnored private(set) var attachmentHeight: CGFloat = 0
 
@@ -516,17 +419,19 @@ struct ComposerModelCard: Equatable {
             _selectedProviders = State(initialValue: selectedProviders)
         }
 
-        /// The tiles' and the card's fill and thin edge: the sheets' frosted card (`InkBotPalette.sheetCard`, `glassEdge`), as
-        /// Commands' rows ([popup-consistency] owner 2026-11-19: every pop-up the lighter grey glass of Commands).
-        private var cardFill: Color { Color(uiColor: InkBotPalette.sheetCard) }
-        static let cardEdge = Color(uiColor: InkBotPalette.glassEdge)
+        private var usesChinese: Bool { Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true }
+        private var tileRadius: CGFloat { dp(12) }
+        private var stripGap: CGFloat { dp(InkBotSpacing.controlGap) }
+        private var iconWidth: CGFloat { dp(34) }
 
         static let photosID = "composer.plus.photos"
 
         var body: some View {
             VStack(spacing: 0) {
-                ScrollView { sheetContent }
-                    .scrollBounceBehavior(.basedOnSize)
+                GeometryReader { viewport in
+                    ScrollView { sheetContent(width: viewport.size.width) }
+                        .scrollBounceBehavior(.basedOnSize)
+                }
                 attachmentConfirmation
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bridge.fitAttachment($0) }
             }
@@ -537,17 +442,27 @@ struct ComposerModelCard: Equatable {
             .inkBotGlassSheetPage()
         }
 
-        private var sheetContent: some View {
-            VStack(spacing: dp(InkBotSpacing.itemGap)) {
-                header.padding(.bottom, dp(InkBotSpace.s2))
-                if topStripVisible { topStrip }
+        private func sheetContent(width: CGFloat) -> some View {
+            let inset = width < 370 ? SheetCloseDisc.inset : dp(20)
+            let side = max(dp(64), min(dp(112), floor((width - 2 * inset - 3 * stripGap) / 4)))
+            return VStack(alignment: .leading, spacing: 0) {
+                header.padding(.bottom, dp(12))
+                if topStripVisible {
+                    if canAttach, photosAction != nil {
+                        Text(usesChinese ? "最近照片" : "Recent Photos")
+                            .font(Font(InkBotFont.style(.footnote)))
+                            .foregroundStyle(Color.inkBotMuted)
+                            .padding(.bottom, dp(8))
+                    }
+                    topStrip(side: side).padding(.bottom, dp(InkBotSpace.s20))
+                }
                 let items = listItems
-                if !items.isEmpty { card(items) }
-                if let model = bridge.modelCard {
-                    modelEntryCard(model)
+                if !items.isEmpty {
+                    if topStripVisible { Divider() }
+                    actionRows(items)
                 }
             }
-            .padding(.horizontal, SheetCloseDisc.inset)
+            .padding(.horizontal, inset)
             .padding(.top, SheetCloseDisc.inset)
             .padding(.bottom, dp(InkBotSpace.s20))
             .fixedSize(horizontal: false, vertical: true)
@@ -585,7 +500,6 @@ struct ComposerModelCard: Equatable {
                     }
                     .padding(.horizontal, SheetCloseDisc.inset)
                     .padding(.vertical, dp(12))
-                    .background { Color(uiColor: InkBotPalette.sheetCard).ignoresSafeArea(edges: .bottom) }
                     .transition(InkBotMotion.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -612,16 +526,15 @@ struct ComposerModelCard: Equatable {
         }
 
         /// Camera card first, then the horizontally scrolling recent-photo thumbnails, in one strip.
-        private var topStrip: some View {
-            HStack(spacing: dp(InkBotSpacing.controlGap)) {
-                if let cameraAction { cameraTile(cameraAction) }
-                if photosAction != nil { recentPhotosStrip }
+        private func topStrip(side: CGFloat) -> some View {
+            HStack(spacing: stripGap) {
+                if let cameraAction { cameraTile(cameraAction, side: side) }
+                if photosAction != nil { recentPhotosStrip(side: side) }
             }
-            .frame(height: dp(148))
             .frame(maxWidth: .infinity, alignment: .leading)
         }
 
-        @ViewBuilder private var recentPhotosStrip: some View {
+        @ViewBuilder private func recentPhotosStrip(side: CGFloat) -> some View {
             if canAttach {
                 ComposerRecentPhotosView(limit: selection.limit) { identifiers, providers in
                     withAnimation(InkBotMotion.reduced ? nil : .snappy) {
@@ -630,8 +543,8 @@ struct ComposerModelCard: Equatable {
                     }
                     Haptics.play(.selection)
                 }
-                .frame(maxWidth: .infinity, minHeight: dp(148), maxHeight: dp(148))
-                .clipShape(RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous))
+                .frame(maxWidth: .infinity, minHeight: side, maxHeight: side)
+                .clipShape(RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
                 .accessibilityIdentifier("composer.plus.recentPhotos")
             } else {
                 Text(ComposerPlusMenu.limitNote)
@@ -644,11 +557,10 @@ struct ComposerModelCard: Equatable {
 
         private var rowDivider: some View {
             Divider()
-                .padding(.leading, dp(52))
-                .padding(.trailing, dp(InkBotSpacing.cardInset))
+                .padding(.leading, iconWidth + dp(InkBotSpacing.itemGap))
         }
 
-        /// Every row shares the same icon slot, type and ink; the chevron marks the action.
+        /// Every row shares the same icon slot, type and ink; only picker rows disclose another page.
         private func rowIcon(_ image: UIImage?, tint: Color) -> some View {
             Group {
                 if let image {
@@ -657,7 +569,7 @@ struct ComposerModelCard: Equatable {
                         .foregroundStyle(tint)
                 }
             }
-            .frame(width: dp(24), height: dp(24))
+            .frame(width: iconWidth, height: dp(24))
         }
 
         private func rowLayout<Icon: View>(title: String, subtitle: String?, trailing: String?,
@@ -682,79 +594,14 @@ struct ComposerModelCard: Equatable {
                     Image(systemName: trailing)
                         .font(Font(InkBotFont.scaled(13, weight: .semibold, like: .footnote)))
                         .foregroundStyle(Color.inkBotMuted)
+                        .accessibilityHidden(true)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: dp(52), alignment: .leading)
-            .padding(.horizontal, dp(InkBotSpacing.cardInset))
+            .frame(maxWidth: .infinity, minHeight: dp(58), alignment: .leading)
             .contentShape(Rectangle())
         }
 
-        /// [compact-composer] Model card at the foot of the + sheet: one row for the active model, one for All
-        /// Models and the inline Thinking slider, in the same card and row styling as the attachment list above.
-        @ViewBuilder private func modelEntryCard(_ model: ComposerModelCard) -> some View {
-            VStack(spacing: 0) {
-                Button { bridge.openModel() } label: {
-                    let subtitle = modelRowSubtitle(model)
-                    rowLayout(title: model.name, subtitle: subtitle.isEmpty ? nil : subtitle,
-                              trailing: "chevron.right", titleLineLimit: 2) {
-                        if !model.offline, !model.providerSlug.isEmpty {
-                            ProviderLogoView(provider: model.providerSlug, modelId: model.modelId, size: dp(20))
-                                .frame(width: dp(24), height: dp(24))
-                        } else {
-                            rowIcon(UIImage(systemName: "cpu"), tint: Color.inkBotLabel)
-                        }
-                    }
-                }
-                .buttonStyle(InkBotPressStyle(pressedFill: .inkBotFill3, disabled: 0.40))
-                .accessibilityLabel(model.spokenLabel)
-                .accessibilityHint("Opens thinking and model controls")
-                .accessibilityIdentifier("composer.plus.model")
-
-                rowDivider
-
-                Button { bridge.openAllModels() } label: {
-                    rowLayout(title: String(localized: "All Models"), subtitle: nil, trailing: "chevron.right") {
-                        rowIcon(UIImage(systemName: "magnifyingglass"), tint: Color.inkBotLabel)
-                    }
-                }
-                .buttonStyle(InkBotPressStyle(pressedFill: .inkBotFill3, disabled: 0.40))
-                .accessibilityLabel("All Models")
-                .accessibilityHint("Browse and search every available model")
-                .accessibilityIdentifier("composer.plus.allModels")
-
-                if model.showsThinkingSlider {
-                    rowDivider
-                    ComposerThinkingBarView(
-                        stops: model.efforts,
-                        effort: model.effort,
-                        isEnabled: !model.offline,
-                        onPreview: { level in bridge.previewEffort(level) },
-                        onCommit: { level in bridge.commitEffort(level) },
-                        onDrive: { frame, beat, bar in bridge.driveMoved(frame, beat, from: bar) }
-                    )
-                    .padding(.horizontal, dp(InkBotSpacing.cardInset))
-                    .padding(.top, dp(InkBotSpace.s12))
-                    .padding(.bottom, dp(InkBotSpace.s14))
-                }
-            }
-            .background(cardFill, in: RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous)
-                .strokeBorder(Content.cardEdge, lineWidth: InkBotShape.hairline))
-        }
-
-        private func modelRowSubtitle(_ model: ComposerModelCard) -> String {
-            var parts: [String] = []
-            if !model.offline, !model.showsThinkingSlider, let thinking = model.thinkingLabel, !thinking.isEmpty {
-                parts.append(thinking)
-            }
-            if !model.offline, model.fastOn { parts.append(String(localized: "Fast")) }
-            if !model.offline, model.yoloOn { parts.append("YOLO") }
-            if !model.subtitleText.isEmpty { parts.append(model.subtitleText) }
-            return parts.joined(separator: " · ")
-        }
-
-        private func cameraTile(_ action: UIAction) -> some View {
+        private func cameraTile(_ action: UIAction, side: CGFloat) -> some View {
             let face = VStack(spacing: dp(InkBotSpacing.fieldGap)) {
                 if let image = action.image {
                     Image(uiImage: image.withRenderingMode(.alwaysTemplate))
@@ -763,16 +610,16 @@ struct ComposerModelCard: Equatable {
                         .frame(width: dp(24), height: dp(24))
                 }
                 Text(action.title)
-                    .font(Font(InkBotFont.style(.body, weight: .medium, cap: 20)))
+                    .font(Font(InkBotFont.style(.footnote, weight: .medium, cap: 17)))
                     .foregroundStyle(Color.inkBotLabel)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, dp(InkBotSpace.s12))
-            .frame(width: dp(96), height: dp(148))
+            .padding(.horizontal, dp(4))
+            .frame(width: side, height: side)
             .contentShape(Rectangle())
             return Button { bridge.perform(action) } label: { face }
-                .buttonStyle(InkBotPressStyle(rest: cardFill, pressedFill: .inkBotFill3, radius: dp(InkBotRadius.card), edge: Content.cardEdge, disabled: 0.40))
+                .buttonStyle(InkBotPressStyle(rest: Color(uiColor: InkBotPalette.sheetCard), pressedFill: .inkBotFill3, radius: tileRadius, disabled: 0.40))
                 .disabled(action.attributes.contains(.disabled))
                 .accessibilityLabel(action.title)
                 .accessibilityHint(action.accessibilityHint ?? action.subtitle ?? "")
@@ -792,25 +639,24 @@ struct ComposerModelCard: Equatable {
                 }
         }
 
-        private func card(_ items: [UIAction]) -> some View {
+        private func actionRows(_ items: [UIAction]) -> some View {
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, element in
                     if index > 0 { rowDivider }
                     rowButton(element)
                 }
             }
-            .background(cardFill, in: RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: dp(InkBotRadius.card), style: .continuous)
-                .strokeBorder(Self.cardEdge, lineWidth: InkBotShape.hairline))
         }
 
         private func rowButton(_ action: UIAction) -> some View {
             let destructive = action.attributes.contains(.destructive)
             let ink = destructive ? Color.inkBotRed : Color.inkBotLabel
+            let photos = action.accessibilityIdentifier == Self.photosID
+            let opensPicker = photos || action.accessibilityIdentifier == "composer.plus.files"
+            let title = photos ? (usesChinese ? "全部照片" : "All Photos") : action.title
             return Button { bridge.perform(action) } label: {
-                rowLayout(title: action.title, subtitle: action.subtitle,
-                          trailing: action.state == .on ? "checkmark" : "chevron.right") {
+                rowLayout(title: title, subtitle: action.subtitle,
+                          trailing: action.state == .on ? "checkmark" : (opensPicker ? "chevron.forward" : nil)) {
                     rowIcon(action.image, tint: ink)
                 }
             }
@@ -820,7 +666,6 @@ struct ComposerModelCard: Equatable {
             .accessibilityHint(action.accessibilityHint ?? "")
             .accessibilityIdentifier(action.accessibilityIdentifier ?? "")
         }
-
     }
 }
 
@@ -871,7 +716,6 @@ struct ComposerModelCard: Equatable {
             resize(to: .model)
         } else {
             activePage = .context
-            context.bridge.refreshModelCard()
             resize(to: .context)
         }
     }
@@ -907,83 +751,6 @@ struct ComposerModelCard: Equatable {
         if InkBotMotion.reduced { UIView.performWithoutAnimation(changes) }
         else { sheet.animateChanges(changes) }
         sheet.inkBotGlassPage()
-    }
-}
-
-/// Hosts `ThinkingBar` inside the SwiftUI `+` sheet's Model card so it keeps the exact track, knob,
-/// comets, Thinking Drive shaders, haptics, and sheet-pan arbitration as `ModelPanelView`.
-private struct ComposerThinkingBarView: UIViewRepresentable {
-    let stops: [String]
-    let effort: String
-    let isEnabled: Bool
-    let onPreview: (String) -> Void
-    let onCommit: (String) -> Void
-    let onDrive: (ThinkingFrame, ThinkingBeat?, ThinkingBar) -> Void
-
-    final class Coordinator: NSObject {
-        var onPreview: (String) -> Void
-        var onCommit: (String) -> Void
-        var onDrive: (ThinkingFrame, ThinkingBeat?, ThinkingBar) -> Void
-
-        init(onPreview: @escaping (String) -> Void,
-             onCommit: @escaping (String) -> Void,
-             onDrive: @escaping (ThinkingFrame, ThinkingBeat?, ThinkingBar) -> Void) {
-            self.onPreview = onPreview
-            self.onCommit = onCommit
-            self.onDrive = onDrive
-        }
-
-        @objc func levelChanged(_ sender: ThinkingBar) {
-            guard let level = sender.level else { return }
-            onPreview(level)
-        }
-
-        @objc func levelCommitted(_ sender: ThinkingBar) {
-            guard let level = sender.level else { return }
-            onCommit(level)
-        }
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onPreview: onPreview, onCommit: onCommit, onDrive: onDrive)
-    }
-
-    func makeUIView(context: Context) -> ThinkingBar {
-        let bar = ThinkingBar()
-        bar.accessibilityIdentifier = "composer.plus.thinking"
-        bar.stops = stops
-        bar.setStop(stops.firstIndex(of: effort) ?? 0, animated: false)
-        bar.isEnabled = isEnabled
-        bar.addTarget(context.coordinator, action: #selector(Coordinator.levelChanged(_:)), for: .valueChanged)
-        bar.addTarget(context.coordinator, action: #selector(Coordinator.levelCommitted(_:)), for: .primaryActionTriggered)
-        bar.onDrive = { [weak coordinator = context.coordinator, weak bar] frame, beat in
-            guard let coordinator, let bar else { return }
-            coordinator.onDrive(frame, beat, bar)
-        }
-        return bar
-    }
-
-    func updateUIView(_ uiView: ThinkingBar, context: Context) {
-        context.coordinator.onPreview = onPreview
-        context.coordinator.onCommit = onCommit
-        context.coordinator.onDrive = onDrive
-        if uiView.stops != stops {
-            uiView.stops = stops
-            uiView.invalidateIntrinsicContentSize()
-        }
-        if uiView.isEnabled != isEnabled {
-            uiView.isEnabled = isEnabled
-        }
-        let targetIndex = stops.firstIndex(of: effort) ?? 0
-        if !uiView.isTracking, uiView.stop != targetIndex {
-            uiView.setStop(targetIndex, animated: uiView.window != nil)
-        }
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ThinkingBar, context: Context) -> CGSize? {
-        let width = proposal.width ?? uiView.bounds.width
-        guard width > 0 else { return nil }
-        return CGSize(width: width, height: uiView.preferredHeight(width: width))
     }
 }
 

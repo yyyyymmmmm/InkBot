@@ -117,20 +117,5 @@ internal static class ArtifactActions
         return await SafeDialog.ShowAsync(root, dialog) == ContentDialogResult.Primary;
     }
 
-    /// Segoe Fluent Icons for the Mac's SF Symbols (`ArtifactPageWords.Glyph`).
-    public static string Glyph(string symbol) => symbol switch
-    {
-        "link" => "\uE71B",
-        "photo" => "\uEB9F",
-        "safari" => "\uE774",
-        "doc.text" => "\uE8A5",
-        "doc.richtext" => "\uEA90",
-        "tablecells" => "\uE80A",
-        "music.note" => "\uE8D6",
-        "film" => "\uE8B2",
-        "doc.zipper" => "\uE7B8",
-        _ => "\uE7C3",
-    };
-
     public static void Log(string text) => AppLog.Note("artifacts", text);
 }

@@ -56,7 +56,7 @@ struct PhotoSelectionTests {
         #expect(selection.identifiers == ["b", "c", "a"])
     }
 
-    @MainActor @Test func confirmationReservesSpaceAndThinkingRemainsReachable() async throws {
+    @MainActor @Test func confirmationReservesSpaceAndLastRowRemainsReachable() async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         let container = UIViewController()
@@ -82,11 +82,6 @@ struct PhotoSelectionTests {
             for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
                 for count in [0, 1, AttachmentStaging.maxPerPick] {
                     let bridge = ComposerContextSheet.Bridge()
-                    bridge.setInitialModelCard(ComposerModelCard(
-                        name: "Opus 5.5", provider: "Anthropic", thinkingLabel: "High",
-                        fastOn: false, yoloOn: false, contextSummary: "1M context", weeklySummary: "62% left",
-                        headRaw: nil, profile: "default", offline: false,
-                        efforts: ["low", "medium", "high"], effort: "high"))
                     var selection = PhotoSelection(remaining: AttachmentStaging.maxPerPick)
                     selection.reconcile((0..<count).map { "demo-\($0)" })
                     let rows = (0..<5).map { index in UIAction(title: "Demo action \(index)") { _ in } }
@@ -118,12 +113,9 @@ struct PhotoSelectionTests {
                     scroll.setContentOffset(CGPoint(x: 0, y: max(-scroll.adjustedContentInset.top,
                         scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom)), animated: false)
                     try await Task.sleep(for: .milliseconds(50))
-                    let thinking = try #require(descendant(ThinkingBar.self, in: host.view))
-                    let thinkingFrame = thinking.convert(thinking.bounds, to: host.view)
-                    #expect(thinkingFrame.height > 0)
-                    #expect(thinkingFrame.minY >= viewport.minY - 1)
-                    #expect(thinkingFrame.maxY <= viewport.maxY + 1,
-                            "Scrolling to the bottom reveals the full Thinking row above Attach")
+                    #expect(descendant(ThinkingBar.self, in: host.view) == nil)
+                    let bottom = scroll.convert(CGPoint(x: 0, y: scroll.contentSize.height), to: host.view).y
+                    #expect(bottom <= viewport.maxY + 1, "The final action scrolls above Attach")
                     host.willMove(toParent: nil)
                     host.view.removeFromSuperview()
                     host.removeFromParent()

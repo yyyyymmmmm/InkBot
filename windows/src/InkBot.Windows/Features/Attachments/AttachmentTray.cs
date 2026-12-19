@@ -242,7 +242,6 @@ internal sealed class AttachmentTray
             {
                 _face.Width = double.NaN;
                 _face.Height = 64;
-                var kind = a.IsLink ? MediaKind.Other : MediaKinds.Kind(a.Name);
                 var grid = new Grid { ColumnSpacing = 10, Padding = new Thickness(12, 12, 14, 12), MinWidth = 160, MaxWidth = 240 };
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -250,7 +249,7 @@ internal sealed class AttachmentTray
                 {
                     Width = 40, Height = 40, CornerRadius = new CornerRadius(10), Background = Res<Brush>("SubtleFillColorTertiaryBrush"),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Child = new FontIcon { Glyph = a.IsLink ? "" : MediaKinds.Glyph(kind), FontSize = 18 },
+                    Child = a.IsLink ? new FontIcon { Glyph = "\uE71B", FontSize = 18 } : FileIcon.Create(a.Name, 32),
                 });
                 var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 words.Children.Add(new TextBlock

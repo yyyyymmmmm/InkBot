@@ -905,10 +905,7 @@ private struct OpenClawSessionDiffTab: View {
                     model.selectedDiff = file
                 } label: {
                     HStack(spacing: dp(10)) {
-                        Image(systemName: "doc")
-                            .font(Font.inkBot(.footnote))
-                            .foregroundStyle(wide && shownFile?.id == file.id ? OCColor.accentText : Color.inkBotLabel2)
-                            .accessibilityHidden(true)
+                        MediaKindIcon(kind: MediaKinds.kind(ofName: file.path), fileName: file.path, size: dp(20))
                         let layout = typeSize.isAccessibilitySize
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(6)))
                             : AnyLayout(HStackLayout(spacing: dp(10)))

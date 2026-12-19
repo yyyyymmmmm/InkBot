@@ -8,6 +8,11 @@ enum InkBotHeaderMetrics {
     static let compactAvatar: CGFloat = 32
     static let plate: CGFloat = 30
     static let expandedIdentity = avatar - 2 + plate
+    static let activePlate: CGFloat = 48
+
+    static func chatHeight(compact: Bool, active: Bool) -> CGFloat {
+        height(compact: compact) + (active && !compact ? activePlate - plate : 0)
+    }
 
     static func height(compact: Bool) -> CGFloat { compact ? 52 : 84 }
 }
@@ -275,7 +280,7 @@ enum InkBotHeaderMetrics {
     private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     private(set) var addButton = UIButton(type: .system)
     private(set) var secondaryButton = UIButton(type: .system)
-    private let identity = InkBotIdentityButton()
+    private let identity = InkBotIdentityButton(listAccessories: nil)
     var arrivalAvatar: UIView? { isHidden || identity.faceHidden ? nil : identity.avatar }
     private var gatewaySwitcher: GatewayTitleSwitcher?
     private let titleText: String
@@ -677,6 +682,38 @@ enum InkBotHeaderMetrics {
     }
 }
 
+/// Only list headers display gateway and picker accessories.
+@MainActor final class InkBotListIdentityAccessories {
+    private let dot = UIView()
+    private let chevron = UIImageView(image: UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold)))
+
+    func install(in content: UIView) {
+        content.addSubview(dot)
+        chevron.tintColor = InkBotPalette.label2
+        content.addSubview(chevron)
+    }
+
+    func update(_ connection: ConnectionState) {
+        switch connection {
+        case .ready: dot.backgroundColor = InkBotPalette.green
+        case .connecting, .reconnecting: dot.backgroundColor = InkBotPalette.orange
+        case .offline, .signedOut: dot.backgroundColor = InkBotPalette.label3
+        }
+    }
+
+    func trailing(available: CGFloat) -> CGFloat {
+        chevron.isHidden = available < 78
+        return chevron.isHidden ? 24 : 42
+    }
+
+    func place(in plate: CGRect, after name: CGRect) {
+        chevron.frame = CGRect(x: plate.width - 21, y: plate.midY - 5, width: 11, height: 10)
+        dot.isHidden = name.width < 20
+        dot.frame = CGRect(x: name.maxX + 6, y: plate.midY - 3.5, width: 7, height: 7)
+        dot.layer.cornerRadius = dot.bounds.height / 2
+    }
+}
+
 /// The same account-aware bot identity is used on the list and in its conversation.
 @MainActor final class InkBotIdentityButton: UIButton {
     private let face = HeadView(frame: .zero)
@@ -688,7 +725,27 @@ enum InkBotHeaderMetrics {
         return UIVisualEffectView(effect: glass)
     }()
     private let botName = UILabel()
-    private let dot = UIView()
+    private var phaseLabel: UILabel?
+
+    private func setPhase(_ phase: String?) {
+        guard let phase, listAccessories == nil else {
+            phaseLabel?.removeFromSuperview()
+            phaseLabel = nil
+            return
+        }
+        if phaseLabel == nil {
+            let label = UILabel()
+            label.textAlignment = .center
+            label.textColor = InkBotPalette.label2
+            label.lineBreakMode = .byTruncatingTail
+            label.adjustsFontForContentSizeCategory = true
+            label.isAccessibilityElement = false
+            namePlate.contentView.addSubview(label)
+            phaseLabel = label
+        }
+        phaseLabel?.text = phase
+    }
+    private let listAccessories: InkBotListIdentityAccessories?
     private var faceStamp: FaceStamp?
 
     private struct FaceStamp: Equatable {
@@ -698,10 +755,10 @@ enum InkBotHeaderMetrics {
         let working: Bool
     }
 
-    private let chevron = UIImageView(image: UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold)))
     fileprivate var faceHidden: Bool { face.isHidden }
 
-    init() {
+    init(listAccessories: InkBotListIdentityAccessories?) {
+        self.listAccessories = listAccessories
         super.init(frame: .zero)
         accessibilityIdentifier = "inkbot.identity"
         namePlate.cornerConfiguration = .uniformCorners(radius: .fixed(12))
@@ -715,9 +772,11 @@ enum InkBotHeaderMetrics {
         avatar.addSubview(feather)
         face.onPhotoVisibilityChanged = { [weak self] in self?.refreshAvatar() }
         namePlate.contentView.addSubview(botName)
-        namePlate.contentView.addSubview(dot)
-        chevron.tintColor = InkBotPalette.label2
-        namePlate.contentView.addSubview(chevron)
+        if let listAccessories {
+            listAccessories.install(in: namePlate.contentView)
+        } else {
+            botName.textAlignment = .center
+        }
         botName.textColor = InkBotPalette.label
         botName.lineBreakMode = .byTruncatingTail
         botName.adjustsFontForContentSizeCategory = true
@@ -726,7 +785,8 @@ enum InkBotHeaderMetrics {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func configure(bot: Bot?, services: any AppServices) {
+    func configure(bot: Bot?, services: any AppServices, phase: String? = nil) {
+        setPhase(phase)
         let name = bot?.name ?? String(localized: "Bots")
         botName.text = name
         face.isHidden = bot == nil
@@ -744,15 +804,17 @@ enum InkBotHeaderMetrics {
         } else {
             faceStamp = nil
         }
+        listAccessories?.update(services.connection)
         let state: String
         switch services.connection {
-        case .ready: dot.backgroundColor = InkBotPalette.green; state = String(localized: "Connected")
-        case .connecting: dot.backgroundColor = InkBotPalette.orange; state = String(localized: "Connecting…")
-        case .reconnecting: dot.backgroundColor = InkBotPalette.orange; state = String(localized: "Reconnecting…")
-        case .offline, .signedOut: dot.backgroundColor = InkBotPalette.label3; state = String(localized: "Offline")
+        case .ready: state = String(localized: "Connected")
+        case .connecting: state = String(localized: "Connecting…")
+        case .reconnecting: state = String(localized: "Reconnecting…")
+        case .offline, .signedOut: state = String(localized: "Offline")
         }
         accessibilityLabel = name
-        accessibilityValue = String(localized: "Gateway") + " " + state
+        let gateway = String(localized: "Gateway") + " " + state
+        accessibilityValue = phaseLabel?.text.map { $0 + ", " + gateway } ?? gateway
     }
 
     private func refreshAvatar() {
@@ -780,42 +842,50 @@ enum InkBotHeaderMetrics {
         let slots: CGFloat = UIDevice.current.userInterfaceIdiom == .phone ? 2 : 3
         let centered = width - 2 * (inset + action * slots + 4)
         let available = compact ? max(action, min(220, centered)) : min(160, max(action, width - 2 * inset))
-        botName.font = InkBotFont.scaled(15, weight: .semibold, like: .subheadline, cap: 23,
-                                     category: traitCollection.preferredContentSizeCategory)
-        let textWidth = ceil(botName.intrinsicContentSize.width)
+        let active = phaseLabel != nil
+        let category = traitCollection.preferredContentSizeCategory
+        botName.font = InkBotFont.scaled(15, weight: .semibold, like: .subheadline,
+                                        cap: active ? (compact ? 17 : 19) : 23, category: category)
+        phaseLabel?.font = InkBotFont.scaled(13, like: .footnote, cap: compact ? 14 : 16, category: category)
+        let textWidth = ceil(max(botName.intrinsicContentSize.width, phaseLabel?.intrinsicContentSize.width ?? 0))
         let leading = compact && side > 0 ? side + 12 : 12
-        let showIcon = available >= leading + 78
-        let trailing: CGFloat = showIcon ? 42 : 24
+        let trailing = listAccessories?.trailing(available: available - leading) ?? 12
         let pillWidth = min(available, max(action, textWidth + leading + trailing))
         let identityWidth = max(pillWidth, side)
-        frame = CGRect(x: (width - identityWidth) / 2, y: 0, width: identityWidth,
-                       height: compact ? action : InkBotHeaderMetrics.expandedIdentity)
+        let plateY = compact ? 0 : InkBotHeaderMetrics.expandedIdentity - InkBotHeaderMetrics.plate
+        let plateHeight = compact ? action : (active ? InkBotHeaderMetrics.activePlate : InkBotHeaderMetrics.plate)
+        frame = CGRect(x: (width - identityWidth) / 2, y: 0, width: identityWidth, height: plateY + plateHeight)
         avatar.frame = CGRect(x: compact ? 6 : (identityWidth - side) / 2, y: compact ? (action - side) / 2 : 0,
                             width: side, height: side)
         face.frame = avatar.bounds
         feather.frame = avatar.bounds
         namePlate.cornerConfiguration = compact ? .capsule() : .uniformCorners(radius: .fixed(12))
-        namePlate.frame = CGRect(x: (identityWidth - pillWidth) / 2, y: compact ? 0 : InkBotHeaderMetrics.expandedIdentity - InkBotHeaderMetrics.plate,
-                                 width: pillWidth, height: compact ? action : InkBotHeaderMetrics.plate)
+        namePlate.frame = CGRect(x: (identityWidth - pillWidth) / 2, y: plateY, width: pillWidth, height: plateHeight)
         let room = max(0, pillWidth - leading - trailing)
-        botName.frame = CGRect(x: leading, y: 0, width: room, height: namePlate.bounds.height)
-        chevron.isHidden = !showIcon
-        chevron.frame = CGRect(x: pillWidth - 21, y: namePlate.bounds.midY - 5, width: 11, height: 10)
-        dot.isHidden = room < 20
-        dot.frame = CGRect(x: botName.frame.maxX + 6, y: namePlate.bounds.midY - 3.5, width: 7, height: 7)
-        dot.layer.cornerRadius = dot.bounds.height / 2
+        if let phaseLabel {
+            let titleHeight = ceil(botName.font.lineHeight)
+            let phaseHeight = ceil(phaseLabel.font.lineHeight)
+            let gap: CGFloat = compact ? 0 : 1
+            let y = (namePlate.bounds.height - titleHeight - phaseHeight - gap) / 2
+            botName.frame = CGRect(x: leading, y: y, width: room, height: titleHeight)
+            phaseLabel.frame = CGRect(x: leading, y: botName.frame.maxY + gap, width: room, height: phaseHeight)
+        } else {
+            botName.frame = CGRect(x: leading, y: 0, width: room, height: namePlate.bounds.height)
+        }
+        listAccessories?.place(in: namePlate.bounds, after: botName.frame)
     }
 }
 
 /// Draw the list's identity at the same safe-area origin beneath the transparent
 /// navigation bar. UIKit keeps ownership of back gestures and trailing actions.
 @MainActor final class InkBotChatIdentity: UIView {
-    let identity = InkBotIdentityButton()
+    let identity = InkBotIdentityButton(listAccessories: nil)
     // Forward touches intercepted by the native bar to the same title action.
     let barTarget = UIButton(type: .custom)
     private var lastCompact: Bool?
     private var lastWidth: CGFloat = 0
     private var lastName: String?
+    private var lastPhase: String?
     private var lastType: UIContentSizeCategory?
 
     init(onTap: @escaping () -> Void) {
@@ -839,14 +909,16 @@ enum InkBotHeaderMetrics {
         identity.place(in: bounds.width, compact: compact)
     }
 
-    func update(bot: Bot, services: any AppServices, compact: Bool, menu: UIMenu?) {
-        identity.configure(bot: bot, services: services)
+    func update(bot: Bot, services: any AppServices, compact: Bool, menu: UIMenu?, phase: String? = nil) {
+        identity.configure(bot: bot, services: services, phase: phase)
+        identity.accessibilityHint = menu == nil ? String(localized: "Chat Info") : String(localized: "Shows a menu")
         for button in [identity, barTarget] where button.menu !== menu {
             button.menu = menu
             button.showsMenuAsPrimaryAction = menu != nil
         }
         let category = traitCollection.preferredContentSizeCategory
-        if lastWidth != bounds.width || lastCompact != compact || lastName != bot.name || lastType != category {
+        if lastWidth != bounds.width || lastCompact != compact || lastName != bot.name || lastType != category || lastPhase != phase {
+            lastPhase = phase
             lastWidth = bounds.width
             lastCompact = compact
             lastName = bot.name

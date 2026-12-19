@@ -2752,7 +2752,7 @@ final class LiveChatSession: ChatSessionModel {
     /// [toolnow] The header words say what the turn is doing (a step, "Thinking…", "Writing…", another process's
     /// "Working…"), not the link, a question, a wake-up, a wait or a summary (`computeStatus`'s order). Under At the
     /// Bottom the row under the typing dots says it, so the pill doesn't (owner, 2026-10-28: the step showed twice).
-    func statusIsWork() -> Bool {
+    func statusIsWork(includingSummary: Bool = false) -> Bool {
         switch connection {
         case .offline, .reconnecting, .signedOut: return false
         case .connecting where everReady: return false
@@ -2761,7 +2761,7 @@ final class LiveChatSession: ChatSessionModel {
         if promptStatusText != nil { return false }
         if resumeStartedAt != nil, case .ready = connection, runtimeSessionId == nil, !turn.busy { return false }
         guard turn.busy else { return externalWork != nil }
-        return turn.waitingForOwner == nil && !turn.compacting
+        return turn.waitingForOwner == nil && (includingSummary || !turn.compacting)
     }
 
     /// Header words (spec 06 §4.1, R:src/ui-kit/bot-status.ts): link state first, then what the turn is doing.

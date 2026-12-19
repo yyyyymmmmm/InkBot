@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Hermes.Core.Artifacts;
+using Hermes.Core.Attachments;
 using Hermes.Core.Net;
 
 namespace Hermes.Core.Tests;
@@ -608,9 +609,24 @@ public class ArtifactFilesTests
         Assert.False(ArtifactFiles.OpensAsText(ArtifactFiles.Opening(Record("/a/log.txt")), 3 << 20));
         Assert.True(ArtifactFiles.OpensAsText(ArtifactFiles.Opening(Record("/a/log.txt")), 300));
         Assert.Equal("cpp", ArtifactFiles.Language("h"));
-        Assert.Equal("doc.richtext", ArtifactPageWords.Glyph(Record("/a/report.pdf")));
-        Assert.Equal("tablecells", ArtifactPageWords.Glyph(Record("/a/export.csv")));
-        Assert.Equal("safari", ArtifactPageWords.Glyph(Record("/a/index.html")));
+    }
+
+    [Theory]
+    [InlineData("report.PDF", "pdf", FileIconTone.Red)]
+    [InlineData("deck.pptx", "pptx", FileIconTone.Red)]
+    [InlineData("export.csv", "csv", FileIconTone.Green)]
+    [InlineData("sheet.ODS", "ods", FileIconTone.Green)]
+    [InlineData("bundle.tar.GZ", "gz", FileIconTone.Orange)]
+    [InlineData("index.html", "html", FileIconTone.Blue)]
+    [InlineData("notes.Markdown", "markdown", FileIconTone.Blue)]
+    [InlineData("custom.XYZ", "xyz", FileIconTone.Blue)]
+    [InlineData(@"C:\v1.2\README", "", FileIconTone.Blue)]
+    [InlineData(".env", "", FileIconTone.Blue)]
+    [InlineData("draft#2.PDF", "pdf", FileIconTone.Red)]
+    [InlineData("https://example.org/a.JPG?token=x.zip#b", "jpg", FileIconTone.Blue)]
+    public void FileIconUsesLastExtension(string name, string extension, FileIconTone tone)
+    {
+        Assert.Equal((extension, tone), MediaKinds.FileIcon(name));
     }
 
     [Fact]

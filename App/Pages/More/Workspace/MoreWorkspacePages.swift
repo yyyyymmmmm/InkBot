@@ -937,7 +937,7 @@ final class MoreWorkspaceController: UITableViewController {
             let cell = fileCell(indexPath)
             cell.kindNeed = tableKindNeed
             let kind = MediaKinds.kindWord(entry.name, isDirectory: entry.isDirectory)
-            cell.set(symbol: entry.isDirectory ? "folder" : MediaKinds.glyph(MediaKinds.kind(ofName: entry.name)),
+            cell.set(image: MediaKinds.icon(entry.isDirectory ? .folder : MediaKinds.kind(ofName: entry.name), fileName: entry.name),
                      tint: entry.isDirectory ? InkBotPalette.tint : InkBotPalette.label2,
                      name: NSAttributedString(string: entry.name, attributes: [.font: MacFilesTable.name, .foregroundColor: InkBotPalette.label]),
                      columns: [(NSAttributedString(string: kind, attributes: [.font: MacFilesTable.text, .foregroundColor: InkBotPalette.label2]),
@@ -971,7 +971,7 @@ final class MoreWorkspaceController: UITableViewController {
                 additions = NSAttributedString(string: plus, attributes: [.font: font, .foregroundColor: ChatPalette.green])
                 lines = NSAttributedString(string: minus, attributes: [.font: font, .foregroundColor: InkBotPalette.red])
             }
-            cell.set(symbol: MoreWorkspaceRoot.statusSymbol(change.status),
+            cell.set(image: UIImage(systemName: MoreWorkspaceRoot.statusSymbol(change.status)),
                      tint: deleted ? InkBotPalette.red : added ? ChatPalette.green : InkBotPalette.orange,
                      name: name,
                      columns: [(NSAttributedString(string: change.statusName, attributes: [.font: MacFilesTable.text, .foregroundColor: InkBotPalette.label2]),
@@ -1022,7 +1022,7 @@ final class MoreWorkspaceController: UITableViewController {
                     row.textProperties.color = InkBotPalette.label
                     row.textProperties.numberOfLines = 1                     // [mac] Mac polish #113: the kind beside it, as the chat's Files
                     row.textProperties.lineBreakMode = .byTruncatingMiddle
-                    row.image = UIImage(systemName: entry.isDirectory ? "folder" : MediaKinds.glyph(MediaKinds.kind(ofName: entry.name)))
+                    row.image = MediaKinds.icon(entry.isDirectory ? .folder : MediaKinds.kind(ofName: entry.name), fileName: entry.name)
                     row.imageProperties.tintColor = entry.isDirectory ? InkBotPalette.tint : InkBotPalette.label2
                     row.imageProperties.reservedLayoutSize = CGSize(width: InkBotFont.scaled(22), height: 0)
                     row.directionalLayoutMargins.top = config.directionalLayoutMargins.top
@@ -1886,10 +1886,7 @@ private struct WorkspaceFileTile: View {
                     if let image {
                         Image(uiImage: image).resizable().scaledToFill()
                     } else {
-                        Image(systemName: entry.isDirectory ? "folder" : MediaKinds.glyph(kind))
-                            .symbolRenderingMode(.monochrome)
-                            .font(Font.inkBot(.largeTitle))
-                            .foregroundStyle(Color.inkBotLabel2)
+                        MediaKindIcon(kind: kind, fileName: entry.name, size: dp(40)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: dp(12), style: .continuous))

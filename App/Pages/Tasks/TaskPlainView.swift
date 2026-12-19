@@ -857,7 +857,11 @@ struct TaskPlainView: View {
             ForEach(Array(made.enumerated()), id: \.element.id) { index, item in
                 Button { model.open(item) } label: {
                     TaskGridRow(last: index == made.count - 1 && !adds) {
-                        Image(systemName: TodoSheetView.madeLook(item).symbol).foregroundStyle(Color.inkBotLabel2)
+                        if item.kind == "file" {
+                            MediaKindIcon(kind: MediaKinds.kind(ofName: item.ref), fileName: item.ref, size: dp(22))
+                        } else {
+                            Image(systemName: item.kind == "link" ? "link" : "note.text").foregroundStyle(Color.inkBotLabel2)
+                        }
                     } text: {
                         HStack(spacing: dp(8)) {
                             Text(TaskPlainView.fileName(item)).foregroundStyle(Color.inkBotLabel).lineLimit(1).truncationMode(.middle)

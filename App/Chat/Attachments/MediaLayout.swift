@@ -52,6 +52,8 @@ nonisolated struct FileRowLayout: @unchecked Sendable {
     var name: CGRect
     var nameLines: Int
     var detail: CGRect
+    /// Quiet trailing open affordance; zero-sized on desktop and non-file resource rows.
+    var affordance: CGRect = .zero
     var mine: Bool
 }
 
@@ -156,6 +158,9 @@ nonisolated enum MediaLayout {
     static let rowPadV: CGFloat = MacIdiom.pt(12)
     static let rowLead: CGFloat = MacIdiom.pt(12)
     static let rowTrail: CGFloat = MacIdiom.pt(12)
+    static let cardInset: CGFloat = MacIdiom.pt(6)
+    static let affordanceSize: CGFloat = MacIdiom.pt(16)
+    static let affordanceGap: CGFloat = MacIdiom.pt(8)
     static let circle: CGFloat = MacIdiom.pt(40)
     static let circleGap: CGFloat = MacIdiom.pt(10)
     static let rowGap: CGFloat = MacIdiom.half(4)
@@ -172,8 +177,18 @@ nonisolated enum MediaLayout {
     /// The width a row wants for its words (one-line name or detail), before capping.
     static func naturalRowWidth(_ item: FileItem, style: ChatStyle, reserve: CGFloat = 0) -> CGFloat {
         let name = ceil((item.attachment.name as NSString).size(withAttributes: [.font: nameFont(style)]).width)
-        let detail = ceil((item.detail as NSString).size(withAttributes: [.font: detailFont(style)]).width) + reserve
-        return rowLead + circle + circleGap + max(name, detail) + rowTrail
+        let detail = ceil((item.detail as NSString).size(withAttributes: [.font: detailFont(style)]).width)
+        let trailing = rowHasAffordance(item) ? affordanceSize + affordanceGap : 0
+        return rowLead + circle + circleGap + max(name, detail + trailing + reserve) + rowTrail
+    }
+
+    /// Only ordinary files get a quiet open affordance. Links and folders retain their existing compact resource row.
+    static func rowHasAffordance(_ item: FileItem) -> Bool {
+        #if targetEnvironment(macCatalyst)
+        false
+        #else
+        item.attachment.kind == .file
+        #endif
     }
 
     /// One row at `width` (12 pt top/bottom padding, name up to 2 lines, detail under it; spec §7.3). `reserve`: room
@@ -181,7 +196,8 @@ nonisolated enum MediaLayout {
     static func row(_ item: FileItem, at origin: CGPoint, width: CGFloat, mine: Bool, style: ChatStyle, reserve: CGFloat = 0) -> FileRowLayout {
         let nameFont = nameFont(style), detailFont = detailFont(style)
         let textX = rowLead + circle + circleGap
-        let textW = max(20, width - textX - rowTrail)
+        let affordanceWidth = rowHasAffordance(item) ? affordanceSize + affordanceGap : 0
+        let textW = max(20, width - textX - rowTrail - affordanceWidth)
         let line = ceil(nameFont.lineHeight)
         let measured = (item.attachment.name as NSString).boundingRect(with: CGSize(width: textW, height: .greatestFiniteMagnitude),
                                                                        options: [.usesLineFragmentOrigin],
@@ -194,11 +210,15 @@ nonisolated enum MediaLayout {
         let rowH = rowPadV + contentH + rowPadV
         let circleY = rowPadV + (contentH - circle) / 2
         let textY = rowPadV + (contentH - textH) / 2
+        let detailWidth = max(0, textW - reserve)
+        let affordance = rowHasAffordance(item)
+            ? CGRect(x: textX + textW + affordanceGap, y: textY + (textH - affordanceSize) / 2,
+                     width: affordanceSize, height: affordanceSize) : .zero
         return FileRowLayout(item: item, frame: CGRect(x: origin.x, y: origin.y, width: width, height: ceil(rowH)),
                              circle: CGRect(x: rowLead, y: circleY, width: circle, height: circle),
                              name: CGRect(x: textX, y: textY, width: textW, height: nameH), nameLines: lines,
-                             detail: CGRect(x: textX, y: textY + nameH + dp(2), width: max(0, textW - reserve), height: detailH),
-                             mine: mine)
+                             detail: CGRect(x: textX, y: textY + nameH + dp(2), width: detailWidth, height: detailH),
+                             affordance: affordance, mine: mine)
     }
 
     /// Rows stacked from `y` (4 pt apart) at `width`; the last one keeps `lastReserve` for the time.

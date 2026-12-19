@@ -71,43 +71,20 @@ private extension AttachmentPrepareError {
     private func presentContextSheet() {
         guard let screen, screen.presentedViewController == nil else { return }
         let parts = plusMenu.makeSheetParts()
-        let modelCard = screen.menus?.composerModelCard()
         let sheet = ComposerContextSheet(tiles: parts.tiles, rows: parts.rows, canAttach: canAttach,
-                                         modelCard: modelCard,
                                          remaining: AttachmentStaging.maxPerMessage - count) { [weak self] providers in
             guard let self, self.canAttach else { return }
             let remaining = AttachmentStaging.maxPerMessage - self.count
             self.importSources(providers.prefix(remaining).map { AttachmentPickerCoordinator.librarySource($0) })
         }
-        sheet.bridge.modelCardProvider = { [weak screen] in screen?.menus?.composerModelCard() }
-        sheet.bridge.onSetEffort = { [weak screen] level in
-            await screen?.menus?.setEffort(level)
-        }
-        screen.menus?.warmUpModels { [weak sheet] in sheet?.bridge.refreshModelCard() }
         if !UIDevice.current.userInterfaceIdiom.inkBotPadLike {
             let navigation = ComposerContextNavigation(context: sheet)
             sheet.bridge.onCamera = { [weak self, weak navigation] in
                 guard let self, self.canAttach, let navigation else { return }
                 self.pickers.pushCamera(in: navigation)
             }
-            sheet.bridge.onModel = { [weak screen, weak navigation] in
-                guard let screen, let navigation else { return }
-                screen.menus?.pushModelSheet(in: navigation)
-            }
-            sheet.bridge.onAllModels = { [weak screen, weak navigation] in
-                guard let screen, let navigation else { return }
-                navigation.dismiss(animated: true) { screen.menus?.presentModelSheet(query: nil) }
-            }
             screen.present(navigation, animated: true)
         } else {
-            sheet.bridge.onModel = { [weak screen, weak sheet] in
-                guard let screen, let sheet else { return }
-                sheet.dismiss(animated: true) { screen.menus?.presentModelPanel() }
-            }
-            sheet.bridge.onAllModels = { [weak screen, weak sheet] in
-                guard let screen, let sheet else { return }
-                sheet.dismiss(animated: true) { screen.menus?.presentModelSheet(query: nil) }
-            }
             screen.present(sheet, animated: true)
         }
     }

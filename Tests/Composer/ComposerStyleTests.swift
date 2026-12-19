@@ -93,7 +93,9 @@ import UIKit
             let item = UIAction(title: "Phone", attributes: .disabled) { _ in }
             item.accessibilityIdentifier = "phone"
             let hidden = UIAction(title: "Hidden", attributes: .hidden) { _ in }
-            return [UIMenu(children: [UIMenu(children: [item, hidden])])]
+            let watch = UIAction(title: "Watch Screen") { _ in }
+            watch.accessibilityIdentifier = "chat.more.screen"
+            return [UIMenu(children: [UIMenu(children: [item, hidden, watch])])]
         }
         menu.register(.prompts) {
             let item = UIAction(title: "Prompts") { _ in }
@@ -106,7 +108,9 @@ import UIKit
         let compact = menu.makeSheetParts()
         #expect(compact.tiles.compactMap(\.accessibilityIdentifier) == attachments)
         #expect(compact.rows.compactMap(\.accessibilityIdentifier) == shared)
+        #expect(compact.rows.contains { $0.accessibilityIdentifier == "chat.more.screen" } == false)
         #expect(compact.rows.first { $0.accessibilityIdentifier == "phone" }?.attributes.contains(.disabled) == true)
+        #expect(menu.makeMenu().children.contains { $0.accessibilityIdentifier == "chat.more.screen" })
 
     }
 
@@ -143,7 +147,7 @@ import UIKit
         #expect(offline.spokenLabel.contains("Offline"))
     }
 
-    @Test func modelCardPushesInsidePlusSheetNavigationWithBackAndRefreshesOnPop() async throws {
+    @Test func embeddedModelSheetNavigatesBackToContext() async throws {
 
         let presenter = UIViewController()
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -152,21 +156,11 @@ import UIKit
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
 
-        let initialCard = ComposerModelCard(name: "Opus 5.5", provider: "Anthropic", thinkingLabel: "High",
-                                            fastOn: false, yoloOn: false, contextSummary: "18% context",
-                                            weeklySummary: "62% left", headRaw: nil, profile: "default", offline: false)
-        let updatedCard = ComposerModelCard(name: "Sonnet 5", provider: "Anthropic", thinkingLabel: "Medium",
-                                            fastOn: true, yoloOn: false, contextSummary: "18% context",
-                                            weeklySummary: "62% left", headRaw: nil, profile: "default", offline: false)
-        var currentCard = initialCard
-
-        let context = ComposerContextSheet(tiles: [], rows: [], canAttach: false, modelCard: initialCard) { _ in }
-        context.bridge.modelCardProvider = { currentCard }
+        let context = ComposerContextSheet(tiles: [], rows: [], canAttach: false) { _ in }
         let navigation = ComposerContextNavigation(context: context)
 
         var closedCount = 0
-        context.bridge.onModel = { [weak navigation] in
-            guard let navigation else { return }
+        func openModel() {
             let actions = ModelPanelActions(
                 state: { ModelPanelModel.debugSample },
                 pick: { _ in },
@@ -188,7 +182,7 @@ import UIKit
         presenter.present(navigation, animated: false)
         try await Task.sleep(for: .milliseconds(500))
 
-        context.bridge.openModel()
+        openModel()
         try await Task.sleep(for: .milliseconds(500))
 
         #expect(navigation.viewControllers.count == 2)
@@ -199,16 +193,12 @@ import UIKit
             ((view as? UIButton).map { [$0] } ?? []) + view.subviews.flatMap { allButtons(in: $0) }
         }
         let back = try #require(allButtons(in: pushed.view).first { $0.accessibilityIdentifier == "model.panel.back" })
-        #expect(back.accessibilityLabel == "Back")
-
-        // Simulate a model change before popping back to +; the card refreshes automatically.
-        currentCard = updatedCard
+        #expect(back.accessibilityLabel == String(localized: "Back"))
         back.sendActions(for: .touchUpInside)
         try await Task.sleep(for: .milliseconds(500))
 
         #expect(navigation.topViewController === context)
         #expect(navigation.sheetPresentationController?.selectedDetentIdentifier?.rawValue == "context-fit")
-        #expect(context.bridge.modelCard == updatedCard)
         #expect(closedCount == 1)
     }
 
@@ -240,41 +230,6 @@ import UIKit
                                      weeklySummary: "62% left", headRaw: nil, profile: "default", offline: false,
                                      favorites: [favorites[0], favorites[4]])
         #expect(card.compactStatusSummary == "Opus 5.5 · High · YOLO")
-    }
-
-    @Test func plusSheetStaysSlimSingleRowWithoutDuplicateFavoriteDock() async throws {
-
-        let opus = ModelChoice(id: "claude-opus-5-5", name: "Opus 5.5", provider: "anthropic", providerName: "Anthropic")
-        let sonnet = ModelChoice(id: "claude-sonnet-5", name: "Sonnet 5", provider: "anthropic", providerName: "Anthropic")
-        let favOpus = ComposerModelCard.Favorite(model: opus, label: "Opus 5.5", provider: "Anthropic", current: true)
-        let favSonnet = ComposerModelCard.Favorite(model: sonnet, label: "Sonnet 5", provider: "Anthropic", current: false)
-
-        let cardNoFavs = ComposerModelCard(name: "Opus 5.5", provider: "Anthropic", providerSlug: "anthropic",
-                                           modelId: opus.id, thinkingLabel: "High", fastOn: false, yoloOn: false,
-                                           contextSummary: "14% context", weeklySummary: nil, headRaw: nil,
-                                           profile: "default", offline: false, favorites: [])
-        let cardWithFavs = ComposerModelCard(name: "Opus 5.5", provider: "Anthropic", providerSlug: "anthropic",
-                                             modelId: opus.id, thinkingLabel: "High", fastOn: false, yoloOn: false,
-                                             contextSummary: "14% context", weeklySummary: nil, headRaw: nil,
-                                             profile: "default", offline: false, favorites: [favOpus, favSonnet])
-
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        defer { window.isHidden = true }
-
-        let sheetA = ComposerContextSheet(tiles: [], rows: [], canAttach: false, modelCard: cardNoFavs) { _ in }
-        window.rootViewController = sheetA
-        window.makeKeyAndVisible()
-        try await Task.sleep(for: .milliseconds(250))
-        let heightWithoutFavs = sheetA.bridge.fittedHeight
-
-        let sheetB = ComposerContextSheet(tiles: [], rows: [], canAttach: false, modelCard: cardWithFavs) { _ in }
-        window.rootViewController = sheetB
-        try await Task.sleep(for: .milliseconds(250))
-        let heightWithFavs = sheetB.bridge.fittedHeight
-
-        #expect(abs(heightWithFavs - heightWithoutFavs) < 2,
-                "Favorites no longer expand the + sheet with a duplicate pills dock (lives in the top pill menu)")
     }
 
     @Test func macPlusMenuCapsFavoritesWithoutOverflowSubmenu() throws {
@@ -459,15 +414,7 @@ import UIKit
         #expect(title.menu != nil)
     }
 
-    @Test func twoTapAllModelsWorksFromPlusBridgeAndModelPanelHeader() {
-
-        // + sheet Bridge routes its All Models pill action directly.
-        let sheet = ComposerContextSheet(tiles: [], rows: [], canAttach: false, modelCard: nil) { _ in }
-        var plusAllModelsOpened = 0
-        sheet.bridge.onAllModels = { plusAllModelsOpened += 1 }
-        sheet.bridge.openAllModels()
-        #expect(plusAllModelsOpened == 1)
-
+    @Test func twoTapAllModelsWorksFromModelPanelHeader() {
         // Compact mode: tapping ModelPanel's model header opens All Models directly instead of a nested dropdown menu.
         var panelAllModelsOpened = 0
         var panelHandedOff = false
@@ -497,6 +444,7 @@ import UIKit
         #expect(ModelNames.headerBadgeName("gemini-3-flash-preview", provider: "gemini") == "Flash 3")
         #expect(ModelNames.headerBadgeName("google/gemini-3-pro-preview", provider: "openrouter") == "Pro 3")
         #expect(ModelNames.headerBadgeName("gemini-2.5-flash-lite", provider: "gemini") == "Flash Lite 2.5")
+
         #expect(ModelNames.headerBadgeName("gemini-2.5-pro-preview-tts", provider: "gemini") == "Pro 2.5")
         #expect(ModelNames.headerBadgeName("gemini-3", provider: "gemini") == "Gemini 3")
         #expect(ModelNames.headerBadgeName("gemini-4-neon", provider: "gemini") == "Neon 4")
@@ -555,7 +503,7 @@ import UIKit
                 "Long session titles are still allowed to grow past the model-subtitle cap")
     }
 
-    @Test func plusSheetShowsThinkingSliderUnderModelInfoAndCommitsEffort() async throws {
+    @Test func addSheetExcludesModelControlsEvenWithModelSlot() async throws {
 
         func findThinkingBar(in view: UIView) -> ThinkingBar? {
             if let bar = view as? ThinkingBar { return bar }
@@ -569,95 +517,15 @@ import UIKit
         let window = UIWindow(windowScene: scene)
         defer { window.isHidden = true }
 
-        let withoutEfforts = ComposerModelCard(name: "GPT 6.2 Sol", provider: "ChatGPT or Codex Subscription",
-                                               providerSlug: "openai-codex", modelId: "gpt-6.2-sol",
-                                               thinkingLabel: nil, fastOn: false, yoloOn: false,
-                                               contextSummary: nil, weeklySummary: nil, headRaw: nil,
-                                               profile: "default", offline: false, efforts: [], effort: "")
-        #expect(!withoutEfforts.showsThinkingSlider)
-
-        let sheetNoSlider = ComposerContextSheet(tiles: [], rows: [], canAttach: false, modelCard: withoutEfforts) { _ in }
-        window.rootViewController = sheetNoSlider
-        window.makeKeyAndVisible()
-        try await Task.sleep(for: .milliseconds(250))
-        #expect(findThinkingBar(in: sheetNoSlider.view) == nil)
-        let heightWithoutSlider = sheetNoSlider.bridge.fittedHeight
-
-        var cardWithEfforts = withoutEfforts
-        cardWithEfforts.thinkingLabel = "Medium"
-        cardWithEfforts.efforts = ["none", "low", "medium", "high", "xhigh"]
-        cardWithEfforts.effort = "medium"
-        #expect(cardWithEfforts.showsThinkingSlider)
-
-        var committed: [String] = []
-        let sheet = ComposerContextSheet(tiles: [], rows: [], canAttach: false, modelCard: cardWithEfforts) { _ in }
-        sheet.bridge.onSetEffort = { level in committed.append(level) }
-        window.rootViewController = sheet
-        try await Task.sleep(for: .milliseconds(250))
-
-        let bar = try #require(findThinkingBar(in: sheet.view))
-        #expect(bar.accessibilityIdentifier == "composer.plus.thinking")
-        #expect(bar.stops == ["none", "low", "medium", "high", "xhigh"])
-        #expect(bar.level == "medium")
-        #expect(bar.isEnabled)
-        #expect(sheet.bridge.fittedHeight > heightWithoutSlider + 40,
-                "Adding the thinking slider expands the fitted sheet height")
-
-        // Stepping up updates both the live badge on the model card and commits the new effort.
-        bar.accessibilityIncrement()
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(bar.level == "high")
-        #expect(sheet.bridge.modelCard?.effort == "high")
-        #expect(sheet.bridge.modelCard?.thinkingLabel == "High")
-        #expect(committed == ["high"])
-
-        // Previewing "none" clears the thinking badge; committing the same level again does not duplicate calls.
-        sheet.bridge.previewEffort("none")
-        #expect(sheet.bridge.modelCard?.thinkingLabel == nil)
-        sheet.bridge.commitEffort("high")
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(committed == ["high"])
-
-        // Offline disables the inline thinking bar.
-        var offlineCard = cardWithEfforts
-        offlineCard.offline = true
-        sheet.bridge.modelCard = offlineCard
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(!bar.isEnabled)
-    }
-
-    @Test func plusSheetExpandsBeyondDefaultDetentWithPasteRowLongModelInfoAndThinkingSlider() async throws {
-
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        defer { window.isHidden = true }
-
-        let card = ComposerModelCard(
-            name: "Gemini 4 Neon",
-            provider: "Google AI Ultra plan",
-            providerSlug: "gemini",
-            modelId: "gemini-4-neon",
-            thinkingLabel: "Medium",
-            fastOn: false,
-            yoloOn: false,
-            contextSummary: "10% context",
-            weeklySummary: "62% left",
-            headRaw: nil,
-            profile: "default",
-            offline: false,
-            efforts: ["none", "low", "medium", "high", "xhigh"],
-            effort: "medium"
-        )
         let menu = ComposerPlusMenu()
         menu.register(.pickers) {
             [ComposerPlusMenu.pickers(count: 0, camera: {}, photos: {}, files: {}, hasCamera: true)]
         }
-        let sheet = ComposerContextSheet(
-            tiles: menu.makeSheetParts().tiles,
-            rows: ["Paste Image", "Link…", "Prompts", "Commands"].map { UIAction(title: $0) { _ in } },
-            canAttach: true,
-            modelCard: card
-        ) { _ in }
+        menu.register(.model) { [UIAction(title: "Model") { _ in }] }
+        let parts = menu.makeSheetParts()
+        #expect(parts.rows.isEmpty)
+        #expect(parts.tiles.compactMap(\.accessibilityIdentifier) == ["composer.plus.camera", "composer.plus.photos", "composer.plus.files"])
+        let sheet = ComposerContextSheet(tiles: parts.tiles, rows: parts.rows, canAttach: false) { _ in }
         let navigation = ComposerContextNavigation(context: sheet)
         let presenter = UIViewController()
         window.rootViewController = presenter
@@ -665,7 +533,8 @@ import UIKit
         presenter.present(navigation, animated: false)
         try await Task.sleep(for: .milliseconds(350))
 
-        #expect(sheet.bridge.fittedHeight > 540,
-                "Sheet grows past the 500 pt initial detent instead of compressing the model info (got \(sheet.bridge.fittedHeight))")
+        #expect(findThinkingBar(in: sheet.view) == nil)
+        #expect(sheet.bridge.fittedHeight == sheet.bridge.contentHeight)
+        #expect(sheet.bridge.contentHeight > 0)
     }
 }

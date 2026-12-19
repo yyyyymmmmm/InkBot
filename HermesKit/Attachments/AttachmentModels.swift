@@ -270,27 +270,6 @@ nonisolated enum MediaKinds {
         }
     }
 
-    /// The row glyph (SF Symbol, spec §7.6): the same family symbol in chat attachments, the library and Files.
-    static func glyph(_ kind: Kind) -> String {
-        switch kind {
-        case .image: return "photo"
-        case .video: return "film"
-        case .audio: return "music.note"
-        case .pdf: return "doc.richtext"
-        case .word: return "doc.text.fill"
-        case .slides: return "play.rectangle"
-        case .table: return "tablecells"
-        case .text: return "doc.text"
-        case .code: return "chevron.left.forwardslash.chevron.right"
-        case .web: return "safari"
-        case .archive: return "doc.zipper"
-        case .app: return "shippingbox"
-        case .document: return "book"
-        case .folder: return "folder"
-        case .other: return "doc"
-        }
-    }
-
     /// "PDF", "JPEG"…: the short type word for a detail line.
     static func typeWord(_ name: String) -> String? {
         let e = ext(name)

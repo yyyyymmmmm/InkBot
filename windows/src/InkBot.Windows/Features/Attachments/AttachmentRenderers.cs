@@ -292,11 +292,11 @@ internal static class AttachmentRenderers
             {
                 Width = 40, Height = 40, CornerRadius = new CornerRadius(20), VerticalAlignment = VerticalAlignment.Center,
                 Background = mine ? new SolidColorBrush(Windows.UI.Color.FromArgb(56, 255, 255, 255)) : new SolidColorBrush(Accent(0.15)),
-                Child = new FontIcon
+                Child = a.Kind is AttachmentKind.Link or AttachmentKind.Folder ? new FontIcon
                 {
-                    Glyph = a.Kind == AttachmentKind.Link ? "" : MediaKinds.Glyph(a.MediaKind), FontSize = 17,
+                    Glyph = a.Kind == AttachmentKind.Link ? "\uE71B" : "\uE8B7", FontSize = 17,
                     Foreground = mine ? new SolidColorBrush(Colors.White) : accent,
-                },
+                } : FileIcon.Create(a.Name, 34),
             };
             Root.Children.Add(circle);
             var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };

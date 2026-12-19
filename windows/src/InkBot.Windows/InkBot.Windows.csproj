@@ -53,6 +53,8 @@
     <Content Include="..\..\..\App\Resources\Assets.xcassets\InkCompanions\**\*.png"
              Link="Assets\InkCompanions\%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\..\App\Resources\Licenses\licenses.json"
+             Link="Assets\Licenses\licenses.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -31,11 +31,15 @@ internal static class Look
 
     /// The empty or failed state of a page or viewer: a glyph, a title, words, and up to two buttons.
     public static StackPanel State(string glyph, string title, string? words, (string Text, Action Act)? primary = null,
+        (string Text, Action Act)? secondary = null) =>
+        State(new FontIcon { Glyph = glyph, FontSize = 40, Foreground = Brush("TextFillColorTertiaryBrush") }, title, words, primary, secondary);
+
+    public static StackPanel State(UIElement icon, string title, string? words, (string Text, Action Act)? primary = null,
         (string Text, Action Act)? secondary = null)
     {
         var panel = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             MaxWidth = 420, Margin = new Thickness(24) };
-        panel.Children.Add(new FontIcon { Glyph = glyph, FontSize = 40, Foreground = Brush("TextFillColorTertiaryBrush") });
+        panel.Children.Add(icon);
         var head = Text(title, 18, semibold: true);
         head.TextAlignment = TextAlignment.Center;
         head.HorizontalAlignment = HorizontalAlignment.Center;

@@ -28,9 +28,17 @@ import Testing
         })
         menus.slotItems[.browser] = { [UIAction(title: "Watch Browser", handler: { _ in })] }
 
+        #if !targetEnvironment(macCatalyst)
+        #expect(chat.attachments == nil)
+        #expect(actions(menus.moreMenuElements()).filter { $0.accessibilityIdentifier == "chat.more.screen" }.count == 1)
+        chat.loadViewIfNeeded()
+        try #require(chat.attachments != nil)
+        #expect(!menus.composerToolActions().contains { $0.accessibilityIdentifier == "chat.more.screen" })
+        #endif
         for kind in [ScreenKind.unknown, .live, .screenshots] {
             rig.holds.rememberKind(kind, rig.account)
             let rows = actions(menus.moreMenuElements())
+            #expect(rows.filter { $0.accessibilityIdentifier == "chat.more.screen" }.count == 1)
             let watch = try #require(rows.first { $0.accessibilityIdentifier == "chat.more.screen" })
             #expect(watch.title == kind.menuTitle)
             #expect(watch.image?.isEqual(UIImage(systemName: kind.symbol)) == true)

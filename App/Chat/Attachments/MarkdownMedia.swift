@@ -106,22 +106,20 @@ nonisolated enum MarkdownMedia {
         return ref(destination: s, title: "", image: false)
     }
 
-    /// A 13 pt glyph (photo / film / waveform / doc) and a thin space before an inline media link.
+    /// Inline artwork and a thin space before a media link.
     static func glyph(_ ref: MediaRef, font: UIFont, color: UIColor) -> NSAttributedString {
-        let symbol: String
+        let kind: MediaKinds.Kind
         switch ref.kind {
-        case .image: symbol = "photo"
-        case .video: symbol = "film"
-        case .audio: symbol = "waveform"
-        case .file: symbol = MediaKinds.glyph(MediaKinds.kind(ofName: ref.attachment.name))
+        case .image: kind = .image
+        case .video: kind = .video
+        case .audio: kind = .audio
+        case .file: kind = MediaKinds.kind(ofName: ref.attachment.name)
         }
-        let config = UIImage.SymbolConfiguration(pointSize: MacIdiom.half(13), weight: .regular)
-        guard let image = UIImage(systemName: symbol, withConfiguration: config)?.withTintColor(color, renderingMode: .alwaysOriginal) else {
-            return NSAttributedString()
-        }
+        guard let image = MediaKinds.icon(kind, fileName: ref.attachment.name) else { return NSAttributedString() }
         let attachment = NSTextAttachment(image: image)
         let h = font.capHeight
-        attachment.bounds = CGRect(x: 0, y: (h - image.size.height) / 2, width: image.size.width, height: image.size.height)
+        let side = MacIdiom.half(16)
+        attachment.bounds = CGRect(x: 0, y: (h - side) / 2, width: side, height: side)
         let out = NSMutableAttributedString(attachment: attachment)
         out.append(NSAttributedString(string: "\u{2009}", attributes: [.font: font]))
         return out

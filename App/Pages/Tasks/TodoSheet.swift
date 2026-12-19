@@ -1027,21 +1027,6 @@ struct TodoSheetView: View {
         }
     }
 
-    static func madeLook(_ made: TodoMade) -> (symbol: String, color: Color) {
-        switch made.kind {
-        case "file":
-            let blue = Color.inkBotTint
-            switch (made.ref as NSString).pathExtension.lowercased() {
-            case "png", "jpg", "jpeg", "heic", "gif", "webp": return ("photo.fill", blue)
-            case "pdf": return ("doc.richtext.fill", blue)
-            case "csv", "xlsx", "xls", "numbers", "tsv": return ("tablecells.fill", blue)
-            default: return ("doc.text.fill", blue)
-            }
-        case "link": return ("link", Color.inkBotGreen)
-        default: return ("note.text", Color.inkBotOrange)
-        }
-    }
-
     static func madeDetail(_ made: TodoMade) -> String {
         switch made.kind {
         case "file": return (made.ref as NSString).lastPathComponent

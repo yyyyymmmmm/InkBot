@@ -139,7 +139,7 @@ internal sealed partial class ArtifactFileWindow : Window
         ArtifactOpeningKind.Text => new ArtifactTextView(false, ct => File.ReadAllTextAsync(path, ct)) { Title = name },
         // [WIN-FILE-DELIMITED] The Artifacts page's own Show of a .csv or .tsv: its table when it reads, else as before.
         _ when DelimitedFile.Read(path, name) is { } sheet => new DelimitedTableView(sheet, name),
-        _ => Look.State("\uE7C3", name, $"{Size(path)}. Windows opens it in its own app.",
+        _ => Look.State(FileIcon.Create(name, 40), name, $"{Size(path)}. Windows opens it in its own app.",
             (FileWindowWords.OpenIn(DefaultApp(path)), () => _ = OpenInDefaultAppAsync(path, name, null))),
     };
 

@@ -198,7 +198,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         #if targetEnvironment(macCatalyst)
         let slots: [Slot] = [.browser, .screen, .phone]
         #else
-        let slots: [Slot] = [.screen, .phone]
+        let slots: [Slot] = [.phone]
         #endif
         return slots.flatMap { slotItems[$0]?() ?? [] }.compactMap { $0 as? UIAction }
     }
@@ -221,6 +221,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         }
         out += openClawRows()
         out += slotItems[.browser]?() ?? []
+        out += slotItems[.screen]?() ?? []
         if screen?.attachments == nil {
             out += toolRows()
             out += composerToolActions()
@@ -375,7 +376,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
 
     // MARK: Model (spec 1x §4.6)
 
-    /// [compact-composer] Summary shown on the Model card inside the Compact + sheet (and in the Mac + menu).
+    /// Model summary for the title menu and the Mac + menu.
     func composerModelCard() -> ComposerModelCard? {
         context?.warmUp()
         guard let screen, switcher != nil, let state = modelPanelState() else { return nil }
@@ -394,8 +395,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
                                  fastOn: state.fastSupported && state.fastOn, yoloOn: state.yolo,
                                  contextSummary: contextSummary, weeklySummary: weeklySummary,
                                  headRaw: screen.session.head, profile: screen.session.profile, offline: state.offline,
-                                 favorites: ComposerModelCard.makeFavorites(from: state.favorites),
-                                 efforts: state.efforts, effort: state.effort)
+                                 favorites: ComposerModelCard.makeFavorites(from: state.favorites))
     }
 
     /// [compact-composer] Summary and opener for "Chats with <Bot>" in a bot's own chat on iPhone/iPad (available even
@@ -447,18 +447,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         }])
     }
 
-    /// [compact-composer] Ensures the chat's model catalog is fresh when + opens so favorited models hydrate live.
-    func warmUpModels(onReady: @escaping @MainActor () -> Void) {
-        guard let context else { return }
-        context.warmUp()
-        guard !context.offline, context.cache.fresh(context.key) == nil else { return }
-        Task { @MainActor in
-            _ = try? await context.load()
-            onReady()
-        }
-    }
-
-    /// [compact-composer] One-click model switch from the + sheet's favorite pills or Mac + menu.
+    /// One-click model switch from the title or Mac + menu.
     func pickFavoriteModel(_ model: ModelChoice) {
         guard let switcher, let screen else { return }
         Task { @MainActor [weak screen] in
@@ -468,8 +457,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         }
     }
 
-    /// [compact-composer] Sets this chat's thinking effort directly from the + sheet's Thinking slider.
-    func setEffort(_ level: String) async {
+    private func setEffort(_ level: String) async {
         guard let switcher, let screen else { return }
         await quickThinkingSaves?.saves.task?.value
         let saved = await switcher.setReasoning(level)
@@ -478,28 +466,6 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         #endif
         screen.composer.refreshModelChip()
         screen.refreshModelChrome()
-    }
-
-    /// [compact-composer] Pushes the full Model controls sheet inside the + sheet's navigation container on iPhone.
-    func pushModelSheet(in navigation: ComposerContextNavigation) {
-        quickThinking?.close()
-        guard modelPanel == nil, let screen, let switcher, context != nil else { return }
-        if let context, !context.offline, context.cache.fresh(context.key) == nil {
-            Task { _ = try? await context.load() }
-        }
-        let actions = modelPanelActions(screen: screen, switcher: switcher, closed: { [weak self] _ in
-            self?.modelPanel = nil
-        })
-        guard let built = ModelPanelView.makeEmbeddedSheet(from: screen.composer.modelChip,
-                                                           face: (screen.session.head, screen.session.profile),
-                                                           actions: actions,
-                                                           onBack: { [weak navigation] in
-                                                               navigation?.popViewController(animated: true)
-                                                           }) else { return }
-        modelPanel = built.panel
-        navigation.pushViewController(built.sheet, animated: true)
-        AppLog.trace("chatui", "model panel pushed inside + sheet \(AppLog.tag(logScope))")
-        Task { _ = await ModelsDevCache.shared.load() }
     }
 
     // MARK: Model panel (owner 2026-10-31)

@@ -179,26 +179,6 @@ public static class ArtifactPageWords
     public static string TileSpoken(ArtifactRecord r, bool hosted) =>
         hosted ? $"{r.Label}, on another site, {r.SessionTitle}" : $"{r.Label}, {r.SessionTitle}";
 
-    /// A row's kind tile (`ArtifactRowView.glyph`): the SF Symbol's name, mapped to a Segoe glyph by the app.
-    public static string Glyph(ArtifactRecord record)
-    {
-        if (record.Kind == ArtifactKind.Link) return "link";
-        if (record.Kind == ArtifactKind.Image) return "photo";
-        return ArtifactFiles.FileExtension(record.Value) switch
-        {
-            "html" or "htm" => "safari",
-            "md" or "markdown" or "mdx" or "txt" or "text" or "log" or "json" or "jsonl" or "yaml" or "yml" or "toml" or "xml"
-                or "py" or "js" or "ts" or "swift" or "sh" or "rb" or "go" or "rs" or "java" or "kt" or "c" or "h" or "cpp"
-                or "css" or "sql" => "doc.text",
-            "pdf" => "doc.richtext",
-            "csv" or "tsv" or "xlsx" or "xls" or "ods" => "tablecells",
-            "mp3" or "wav" or "ogg" or "opus" or "m4a" or "flac" or "m2a" => "music.note",
-            "mp4" or "mov" or "avi" or "mkv" or "webm" or "3gp" => "film",
-            "zip" or "tar" or "gz" or "tgz" or "bz2" or "xz" or "7z" or "rar" => "doc.zipper",
-            _ => "doc",
-        };
-    }
-
     /// The text viewer's words (ArtifactTextViewController.swift).
     public const string Preview = "Preview", Source = "Source", TryAgain = "Try Again", CouldntOpenFile = "Couldn’t Open This File",
         OpenInWindow = "Open in Window", OpenInDefaultApp = "Open in Default App", NotPlainText = "This file isn’t plain text.";
