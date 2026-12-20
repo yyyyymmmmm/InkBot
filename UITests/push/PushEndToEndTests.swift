@@ -446,268 +446,114 @@ final class PushEndToEndTests: XCTestCase {
         }
     }
 
-    // MARK: 8. [device-access] Settings › Device Access: switches reach the add-on, a bot's lookup wakes the app and
-    // comes back with only the shared details, in the foreground and from the background; all off stops sharing
+    // MARK: 8. Reviewing access must not grant access or trigger a permission prompt.
 
     @MainActor func test8_DeviceAccessContacts() throws {
         try account.control("/__fixture/push", ["plugin": "ready"])
-        try account.control("/__fixture/device/setup", [:])   // Contacts allowed, Ann Fixture added (before launch)
         launch(extra: ["-InkBotDebugResetDeviceAccess", "YES"])
         dismissSetupOffer()
-        ensurePermission()   // the simulator takes a push only for an app allowed to notify
         openDeviceAccess()
-        XCTAssertTrue(waitUntil(timeout: 10) { self.deviceGatewayLabel().contains("Ready") }, "the add-on takes it: \(deviceGatewayLabel())")
-        attach("device-0-kinds")
+        XCTAssertTrue(app.staticTexts["device-access.allowed.empty"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches.firstMatch.exists)
+        XCTAssertFalse(app.buttons["device-access.connection"].exists)
         openDeviceKind("contacts")
-        for field in ["phone", "email", "birthday", "address"] {
-            XCTAssertEqual(app.switches["device-access.contacts.\(field)"].value as? String, "0", "\(field) starts off")
+        XCTAssertTrue(app.staticTexts["device-access.contacts.details"].label.contains("You choose"))
+        XCTAssertFalse(app.switches.firstMatch.exists)
+        backToDeviceAccess()
+        openDevicePage("manage")
+        XCTAssertFalse(app.buttons["device-access.revoke-all"].exists)
+        let requests = app.switches["device-access.requests"].firstMatch
+        XCTAssertTrue(requests.waitForExistence(timeout: 5))
+        XCTAssertEqual(requests.value as? String, "1")
+        for expected in ["0", "1"] {
+            requests.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            XCTAssertTrue(waitUntil(timeout: 5) { requests.value as? String == expected })
+            backToDeviceAccess()
+            openDevicePage("manage")
+            XCTAssertEqual(requests.value as? String, expected)
         }
-        XCTAssertTrue(deviceShares().isEmpty, "nothing is told before anything is shared")
-        attach("device-1-all-off")
-
-        tapDeviceSwitch("device-access.contacts.phone")
-        tapDeviceSwitch("device-access.contacts.email")
-        XCTAssertTrue(waitUntil(timeout: 10) { self.sharedContacts() == ["phone": true, "email": true, "birthday": false, "address": false] },
-                      "the add-on hears exactly what is on: \(deviceShares())")
-        attach("device-2-phone-email")
-
-        // A bot asks for more than is shared, with the app on screen: the wake-up push runs it at once.
-        let first = try XCTUnwrap(try account.control("/__fixture/device", ["op": "contacts.search", "wake": true,
-            "args": ["query": "Ann Fixture", "fields": ["phone", "email", "birthday"]]])["id"] as? String)
-        XCTAssertTrue(waitUntil(timeout: 20) { self.deviceRequest(first)["status"] as? String == "done" }, "answered: \(deviceRequest(first))")
-        let person = try XCTUnwrap(((deviceRequest(first)["result"] as? [String: Any])?["contacts"] as? [[String: Any]])?.first)
-        XCTAssertEqual(person["name"] as? String, "Ann Fixture")
-        XCTAssertEqual(person["organization"] as? String, "Fixture Works")
-        XCTAssertNotNil(person["phones"], "phone numbers are shared")
-        XCTAssertNotNil(person["emails"], "email addresses are shared")
-        XCTAssertNil(person["birthday"], "a birthday was asked but isn't shared")
-        XCTAssertNil(person["addresses"], "addresses weren't asked and aren't shared")
-
-        // From the background (iOS gives a silent push a short time): the same, woken.
-        goHome()
-        let second = try XCTUnwrap(try account.control("/__fixture/device", ["op": "contacts.search", "wake": true,
-            "args": ["query": "ann@fixture.example"]])["id"] as? String)
-        if waitUntil(timeout: 30, { self.deviceRequest(second)["status"] as? String == "done" }) {
-            let found = ((deviceRequest(second)["result"] as? [String: Any])?["contacts"] as? [[String: Any]]) ?? []
-            XCTAssertEqual(found.first?["name"] as? String, "Ann Fixture", "found by email from the background")
-        } else {
-            // The simulator may hold a background push back, as iOS can: then the next open answers it.
-            app.activate()
-            XCTAssertTrue(waitUntil(timeout: 20) { self.deviceRequest(second)["status"] as? String == "done" },
-                          "answered once the app is back on screen: \(deviceRequest(second))")
-        }
-        if app.state != .runningForeground { app.activate() }
-
-        // A request for something unknown is refused by the phone itself.
-        let unknown = try XCTUnwrap(try account.control("/__fixture/device", ["op": "photos.list", "wake": true, "args": [:]])["id"] as? String)
-        XCTAssertTrue(waitUntil(timeout: 20) { self.deviceRequest(unknown)["status"] as? String == "unavailable" }, "\(deviceRequest(unknown))")
-
-        // Everything off: the gateway is told to stop asking.
-        XCTAssertTrue(app.collectionViews["device-access.contacts.list"].waitForExistence(timeout: 10), "still on Contacts")
-        tapDeviceSwitch("device-access.contacts.phone")
-        tapDeviceSwitch("device-access.contacts.email")
-        XCTAssertTrue(waitUntil(timeout: 10) { self.deviceShares().isEmpty && !self.deviceForgotten().isEmpty }, "all off stops sharing")
-        attach("device-3-all-off-again")
+        openDevicePage("connection")
     }
 
-    // MARK: 9. [device-access] The pages in every look (screenshots): the kinds, Contacts, Location and Recent Requests
+    // MARK: 9. [device-access] The pages in every look (screenshots): the kinds, Contacts, Location and Access History
 
     @MainActor func test9_DeviceAccessInEveryLook() throws {
         try account.control("/__fixture/push", ["plugin": "ready"])
-        try account.control("/__fixture/device/setup", ["grants": ["location-always"]])
         for (desktop, dark) in [(false, false), (false, true), (true, false), (true, true)] {
             let look = (desktop ? "desktop" : "ios") + (dark ? "-dark" : "-light")
             launch(extra: ["-InkBotDebugResetDeviceAccess", "YES", "-InkBotDebugDesktopLook", desktop ? "YES" : "NO",
                            "-hqn.appearance", dark ? "dark" : "light"])
             dismissSetupOffer()
             openDeviceAccess()
-            openDeviceKind("contacts")
-            tapDeviceSwitch("device-access.contacts.phone")
-            tapDeviceSwitch("device-access.contacts.birthday")
-            attach("device-look-contacts-" + look)
-            backToDeviceAccess()
-            openDeviceKind("location")
-            tapDeviceRow("device-access.location.city")
-            attach("device-look-location-" + look)
-            backToDeviceAccess()
-            XCTAssertTrue(waitUntil(timeout: 10) { self.deviceGatewayLabel().contains("On") }, "\(deviceGatewayLabel())")
             attach("device-look-kinds-" + look)
-            let recent = app.descendants(matching: .any)["device-access.recent"]
-            XCTAssertTrue(recent.waitForExistence(timeout: 5))
-            recent.tap()
-            XCTAssertTrue(app.descendants(matching: .any)["device-access.recent.empty"].waitForExistence(timeout: 5), "no requests yet")
+            for kind in ["contacts", "location"] {
+                openDeviceKind(kind)
+                attach("device-look-" + kind + "-" + look)
+                backToDeviceAccess()
+            }
+            openDevicePage("manage")
+            attach("device-look-manage-" + look)
+            backToDeviceAccess()
+            openDevicePage("recent")
+            XCTAssertTrue(app.staticTexts["device-access.recent.empty"].waitForExistence(timeout: 5))
             attach("device-look-recent-" + look)
             app.terminate()
         }
     }
 
-    // MARK: 10. [device-access] Every other kind the Simulator has: reminders, calendar, location, photos, alarms and
-    // drafts, each switched on in its own page, asked by a bot and answered within the switches; Recent Requests lists them
+    // MARK: 10. Only requestable kinds have detail pages. Protected data has no controls.
 
     @MainActor func test10_DeviceAccessKinds() throws {
         try account.control("/__fixture/push", ["plugin": "ready"])
-        try account.control("/__fixture/device/setup", ["grants": ["reminders", "calendar", "photos", "location-always"],
-                                                         "location": "41.8781,-87.6298", "photo": true])
         launch(extra: ["-InkBotDebugResetDeviceAccess", "YES"])
         dismissSetupOffer()
-        ensurePermission()
         openDeviceAccess()
-        XCTAssertTrue(waitUntil(timeout: 10) { self.deviceGatewayLabel().contains("Ready") }, "0.1.21 takes every kind: \(deviceGatewayLabel())")
-
-        openDeviceKind("reminders")
-        tapDeviceSwitch("device-access.reminders.read")
-        tapDeviceSwitch("device-access.reminders.write")
-        attach("kinds-1-reminders")
-        backToDeviceAccess()
-        openDeviceKind("calendar")
-        tapDeviceSwitch("device-access.calendar.read")
-        tapDeviceSwitch("device-access.calendar.write")
-        backToDeviceAccess()
-        openDeviceKind("location")
-        tapDeviceRow("device-access.location.city")
-        attach("kinds-2-location-city")
-        backToDeviceAccess()
-        openDeviceKind("photos")
-        tapDeviceSwitch("device-access.photos.find")
-        tapDeviceSwitch("device-access.photos.send")
-        backToDeviceAccess()
-        openDeviceKind("drafts")
-        tapDeviceSwitch("device-access.drafts.email")
-        backToDeviceAccess()
-        openDeviceKind("alarms")
-        tapDeviceSwitch("device-access.alarms.set")
-        allowSystemAlert()
-        let alarmsOn = waitUntil(timeout: 5) { self.app.switches["device-access.alarms.set"].value as? String == "1" }
-        attach("kinds-3-alarms")
-        backToDeviceAccess()
-        XCTAssertTrue(waitUntil(timeout: 10) {
-            let access = self.deviceShares().values.first?["access"] as? [String: [String: Bool]] ?? [:]
-            return access["reminders"] == ["read": true, "write": true] && access["calendar"] == ["read": true, "write": true]
-                && access["location"] == ["city": true, "address": false, "exact": false, "locked": false]
-                && access["photos"] == ["find": true, "send": true] && access["drafts"] == ["email": true, "text": false]
-        }, "the add-on hears each kind's switches: \(deviceShares())")
-        attach("kinds-4-root")
-
-        // Reminders: add one, tick it off, find it.
-        let added = try ask("reminders.create", ["title": "Fixture milk", "due": "2026-11-02T09:00", "priority": "high"])
-        let reminder = try XCTUnwrap(result(added)["reminder"] as? [String: Any], "\(added)")
-        XCTAssertEqual(reminder["title"] as? String, "Fixture milk")
-        XCTAssertEqual(reminder["priority"] as? String, "high")
-        let reminderId = try XCTUnwrap(reminder["id"] as? String)
-        let ticked = try ask("reminders.update", ["id": reminderId, "completed": true])
-        XCTAssertEqual((result(ticked)["reminder"] as? [String: Any])?["completed"] as? Bool, true, "\(ticked)")
-        let listed = try ask("reminders.list", ["search": "Fixture milk", "include_completed": true])
-        XCTAssertGreaterThanOrEqual(result(listed)["count"] as? Int ?? 0, 1, "\(listed)")
-
-        // Calendar: add an event and find it.
-        let event = try ask("calendar.create", ["title": "Fixture lunch", "start": "2026-11-02T12:00", "location": "Fixture Café"])
-        XCTAssertEqual((result(event)["event"] as? [String: Any])?["title"] as? String, "Fixture lunch", "\(event)")
-        let events = try ask("calendar.list", ["start": "2026-11-02", "end": "2026-11-03", "search": "Fixture lunch"])
-        XCTAssertGreaterThanOrEqual(result(events)["count"] as? Int ?? 0, 1, "\(events)")
-
-        // Location: exact asked, City shared: the city, never coordinates.
-        let place = try ask("location.get", ["precision": "exact"])
-        XCTAssertEqual(place["status"] as? String, "done", "\(place)")
-        XCTAssertEqual(result(place)["precision"] as? String, "city")
-        XCTAssertNil(result(place)["coordinates"], "City shared: no coordinates")
-        XCTAssertNil((result(place)["place"] as? [String: Any])?["address"], "City shared: no street")
-
-        // Photos: find the invented photo, then fetch it: the JPEG goes up before the answer.
-        let photos = try ask("photos.search", ["limit": 5])
-        let photo = try XCTUnwrap((result(photos)["photos"] as? [[String: Any]])?.first, "\(photos)")
-        let fetched = try ask("photos.get", ["id": photo["id"] as? String ?? "", "max_pixels": 400])
-        XCTAssertEqual(fetched["status"] as? String, "done", "\(fetched)")
-        let file = try XCTUnwrap(fetched["file"] as? [String: Any], "the photo came up as a file")
-        XCTAssertEqual(file["type"] as? String, "image/jpeg")
-        XCTAssertEqual(file["jpeg"] as? Bool, true)
-        XCTAssertGreaterThan(file["bytes"] as? Int ?? 0, 100)
-
-        // Drafts: an email waits on the phone; a text isn't shared, and the phone says so.
-        let email = try ask("drafts.create", ["kind": "email", "to": ["ann@fixture.example"], "subject": "Fixture", "body": "Hello from the fixture"])
-        XCTAssertEqual(result(email)["draft"] as? String, "waiting", "\(email)")
-        let text = try ask("drafts.create", ["kind": "text", "to": ["+1 555 0100"], "body": "Hi"])
-        XCTAssertEqual(text["status"] as? String, "unavailable", "\(text)")
-
-        // Alarms & Timers (AlarmKit asks on the Simulator too): a timer, listed, then cancelled.
-        if alarmsOn {
-            let timer = try ask("alarms.timer", ["seconds": 600, "label": "Fixture tea"])
-            let timerId = try XCTUnwrap((result(timer)["timer"] as? [String: Any])?["id"] as? String, "\(timer)")
-            let alarms = try ask("alarms.list", [:])
-            XCTAssertTrue((result(alarms)["alarms"] as? [[String: Any]] ?? []).contains { $0["id"] as? String == timerId }, "\(alarms)")
-            let cancelled = try ask("alarms.cancel", ["id": timerId])
-            XCTAssertEqual(result(cancelled)["cancelled"] as? String, timerId, "\(cancelled)")
-        } else {
-            attach("kinds-alarms-not-allowed")
+        for kind in ["calendar", "reminders", "alarms", "drafts", "photos", "contacts", "location"] {
+            openDeviceKind(kind)
+            let detail = app.staticTexts["device-access.\(kind).details"]
+            XCTAssertTrue(detail.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.switches.firstMatch.exists)
+            switch kind {
+            case "photos", "contacts": XCTAssertTrue(detail.label.contains("You choose"))
+            case "location": XCTAssertTrue(detail.label.contains("city once"))
+            case "drafts": XCTAssertTrue(detail.label.contains("tap Send"))
+            default: break
+            }
+            backToDeviceAccess()
         }
-
-        // Recent Requests lists what bots asked (newest first), with the asking bot.
-        let recent = app.descendants(matching: .any)["device-access.recent"]
-        XCTAssertTrue(recent.waitForExistence(timeout: 5))
-        recent.tap()
-        XCTAssertTrue(app.collectionViews["device-access.recent.list"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "finance")).firstMatch.waitForExistence(timeout: 5),
-                      "a row names the bot that asked")
-        attach("kinds-5-recent")
-
-        // The email draft waits on the Drafts page until it's sent or deleted.
-        backToDeviceAccess()
-        openDeviceKind("drafts")
-        let waiting = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "device-access.draft.")).firstMatch
-        XCTAssertTrue(waiting.waitForExistence(timeout: 5), "the email draft is listed under Waiting for You")
-        XCTAssertTrue(waiting.label.contains("ann@fixture.example"), waiting.label)
-        attach("kinds-6-drafts-waiting")
+        revealDeviceRow("device-access.system")
+        let protected = app.descendants(matching: .any)["device-access.protected"].firstMatch
+        XCTAssertTrue(protected.exists)
+        XCTAssertFalse(app.buttons["device-access.protected"].exists)
+        for kind in ["health", "motion", "music"] {
+            XCTAssertFalse(app.buttons["device-access.kind.\(kind)"].exists)
+        }
     }
 
-    /// One bot request through the fixture (the app on screen: the wake-up runs it at once); the request when it ends.
-    @MainActor private func ask(_ op: String, _ args: [String: Any]) throws -> [String: Any] {
-        let id = try XCTUnwrap(try account.control("/__fixture/device", ["op": op, "args": args, "wake": true, "profile": "finance"])["id"] as? String)
-        XCTAssertTrue(waitUntil(timeout: 25) { (self.deviceRequest(id)["status"] as? String ?? "pending") != "pending" }, "\(op) answered")
-        return deviceRequest(id)
+    @MainActor private func revealDeviceRow(_ id: String) {
+        let row = app.buttons[id].firstMatch
+        for _ in 0..<5 where !row.exists || !row.isHittable { app.swipeUp(velocity: .slow) }
+        for _ in 0..<5 where !row.exists || !row.isHittable { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(row.exists && row.isHittable, id)
     }
 
-    private func result(_ request: [String: Any]) -> [String: Any] { request["result"] as? [String: Any] ?? [:] }
+    @MainActor private func openDevicePage(_ page: String) {
+        let id = "device-access.\(page)"
+        revealDeviceRow(id)
+        app.buttons[id].firstMatch.tap()
+        XCTAssertTrue(app.collectionViews["\(id).list"].waitForExistence(timeout: 5))
+    }
 
     @MainActor private func openDeviceKind(_ kind: String) {
-        let row = app.descendants(matching: .any)["device-access.kind.\(kind)"]
-        let list = app.collectionViews["device-access.list"]
-        for _ in 0..<4 where !row.isHittable { list.swipeUp() }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "Device Access lists \(kind)")
-        row.tap()
-        XCTAssertTrue(app.collectionViews["device-access.\(kind).list"].waitForExistence(timeout: 5), "\(kind) opens")
+        let id = "device-access.kind.\(kind)"
+        revealDeviceRow(id)
+        app.buttons[id].firstMatch.tap()
+        XCTAssertTrue(app.collectionViews["device-access.\(kind).list"].waitForExistence(timeout: 5))
     }
 
     @MainActor private func backToDeviceAccess() {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.collectionViews["device-access.list"].waitForExistence(timeout: 5), "back on Device Access")
-    }
-
-    @MainActor private func tapDeviceRow(_ id: String) {
-        let row = app.descendants(matching: .any)[id]
-        XCTAssertTrue(row.waitForExistence(timeout: 5), id)
-        row.tap()
-        allowDeviceAccessConsent()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
-    }
-
-    /// The first switch of a kind asks "Share … With Your Bots?" before iOS's own permission does
-    /// (App/DeviceAccess/DeviceAccessSettingsView.swift); Allow, so the rest of the flow runs as before.
-    @MainActor private func allowDeviceAccessConsent() {
-        let alert = app.alerts["device-access.consent"]
-        guard alert.waitForExistence(timeout: 1) else { return }
-        alert.buttons["Allow"].tap()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-    }
-
-    /// iOS's own permission alert (AlarmKit's has no simctl grant): Allow when it shows.
-    @MainActor private func allowSystemAlert() {
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let alert = springboard.alerts.firstMatch
-        guard alert.waitForExistence(timeout: 5) else { return }
-        for title in ["Allow", "OK", "Continue"] where alert.buttons[title].exists {
-            alert.buttons[title].tap()
-            break
-        }
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
     }
 
     @MainActor private func openDeviceAccess() {
@@ -722,33 +568,13 @@ final class PushEndToEndTests: XCTestCase {
             settingsRow.tap()
             if app.buttons["settings.gateway-card"].waitForExistence(timeout: 3) { break }
         }
+        revealDeviceRow("settings.config.safety")
+        app.buttons["settings.config.safety"].firstMatch.tap()
+        revealDeviceRow("settings.device-access")
         let row = app.buttons["settings.device-access"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "Settings has Device Access")
         row.tap()
         XCTAssertTrue(app.collectionViews["device-access.list"].waitForExistence(timeout: 5), "Settings › Device Access opens")
-    }
-
-    @MainActor private func tapDeviceSwitch(_ id: String) {
-        let toggle = app.switches[id]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5), id)
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        allowDeviceAccessConsent()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
-    }
-
-    @MainActor private func deviceGatewayLabel() -> String {
-        let row = app.descendants(matching: .any)["device-access.gateway"]
-        return row.exists ? row.label : ""
-    }
-
-    private func deviceState() -> [String: Any] { (try? account.control("/__fixture/device")) ?? [:] }
-    private func deviceShares() -> [String: [String: Any]] { deviceState()["shares"] as? [String: [String: Any]] ?? [:] }
-    private func deviceForgotten() -> [String] { deviceState()["forgotten"] as? [String] ?? [] }
-    private func sharedContacts() -> [String: Bool] {
-        (deviceShares().values.first?["access"] as? [String: Any])?["contacts"] as? [String: Bool] ?? [:]
-    }
-    private func deviceRequest(_ id: String) -> [String: Any] {
-        (deviceState()["requests"] as? [String: [String: Any]])?[id] ?? [:]
     }
 
     /// `reset`: false keeps the sign-in and what the app remembers (a second launch of the same install).

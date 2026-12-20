@@ -1,10 +1,7 @@
-// [device-access] The Photos side of Device Access: `photos.search` (PhotoKit's own predicate, `near` filtered by
-// distance over a bounded newest-first window) and `photos.get` (one JPEG, fit and sized under PhotosAccess's limits).
-// Never reads the whole library: a search stops once it has enough matches, `near` scans at most 2000 assets.
-
+// [device-access] PhotoKit is for explicit searches only. A near filter never exports coordinates.
+import ImageIO
 import Foundation
 import Photos
-import Synchronization
 import UIKit
 
 nonisolated enum PhotosLookup {
@@ -32,21 +29,14 @@ nonisolated enum PhotosLookup {
             if matches.count == plan.limit { more = true; stop.pointee = true; return }
             matches.append(summary(for: asset))
         }
-        return .list("photos", matches.map(\.wire), more: more)
+        return .list("photos", matches.map(searchResult), more: more)
     }
 
-    @concurrent static func get(_ request: DeviceAccess.Request) async -> DeviceAccess.Answer {
-        guard let plan = DeviceAccess.photoGetPlan(request) else { return .failed("A photo id is needed.") }
-        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [plan.id], options: nil).firstObject else {
-            return .failed("That photo can’t be found.")
-        }
-        guard !Task.isCancelled, let image = await image(for: asset, maxPixels: plan.maxPixels) else {
-            return .failed("That photo couldn’t be opened.")
-        }
-        guard let data = jpegData(image) else { return .failed("That photo couldn’t be opened.") }
-        let name = DeviceAccess.photoFileName(asset.creationDate ?? .now)
-        return DeviceAccess.Answer(status: .done, result: ["photo": summary(for: asset).wire],
-                                   file: .init(data: data, type: "image/jpeg", name: name))
+    /// The shared wire type can encode a place. Suppress it even if a future search supplies one.
+    static func searchResult(_ summary: DeviceAccess.PhotoSummary) -> JSONValue {
+        var result = summary
+        result.place = nil
+        return result.wire
     }
 
     // MARK: PhotoKit
@@ -73,54 +63,31 @@ nonisolated enum PhotosLookup {
         let isVideo = asset.mediaType == .video
         let isScreenshot = asset.mediaSubtypes.contains(.photoScreenshot)
         let isLive = asset.mediaSubtypes.contains(.photoLive)
-        let place = asset.location.map { (latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
         return DeviceAccess.PhotoSummary(id: asset.localIdentifier, date: asset.creationDate,
                                          kind: DeviceAccess.photoKind(isScreenshot: isScreenshot, isLive: isLive, isVideo: isVideo),
                                          width: asset.pixelWidth, height: asset.pixelHeight,
                                          durationS: (isVideo || isLive) && asset.duration > 0 ? asset.duration : nil,
-                                         favorite: asset.isFavorite, place: place)
+                                         favorite: asset.isFavorite, place: nil)
     }
 
-    /// The full-size (or live) image, fit to `maxPixels`; a video asset gives its poster frame. Cancelling the
-    /// surrounding task cancels PhotoKit's own request too.
-    private static func image(for asset: PHAsset, maxPixels: Int) async -> UIImage? {
-        let fitted = DeviceAccess.fittedPixelSize(width: asset.pixelWidth, height: asset.pixelHeight, longestSide: maxPixels)
-        let targetSize = CGSize(width: fitted.width, height: fitted.height)
-        let options = PHImageRequestOptions()
-        options.deliveryMode = .highQualityFormat
-        options.isNetworkAccessAllowed = true
-        options.resizeMode = .exact
-        let box = Mutex<PHImageRequestID?>(nil)
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                let id = PHImageManager.default().requestImage(for: asset, targetSize: targetSize, contentMode: .aspectFit, options: options) { image, _ in
-                    continuation.resume(returning: image)
-                }
-                box.withLock { $0 = id }
+    /// Bake in orientation, then render into a fresh sRGB buffer. No source metadata, filename or asset ID.
+    static func selectedImage(_ input: CGImageSource, maxPixels: Int) -> DeviceAccess.Answer {
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: maxPixels]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(input, 0, options as CFDictionary),
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return .failed("That photo couldn’t be opened.") }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        guard let pixels = context.makeImage() else { return .failed("That photo couldn’t be opened.") }
+        let copy = UIImage(cgImage: pixels)
+        for quality: CGFloat in [0.85, 0.65, 0.45, 0.25] {
+            if let data = copy.jpegData(compressionQuality: quality), data.count < jpegCeiling {
+                return DeviceAccess.Answer(status: .done, file: .init(data: data, type: "image/jpeg", name: "photo.jpg"))
             }
-        } onCancel: {
-            if let id = box.withLock({ $0 }) { PHImageManager.default().cancelImageRequest(id) }
         }
-    }
-
-    /// JPEG under `jpegCeiling`: lower quality first, then a smaller copy if that still isn't enough.
-    private static func jpegData(_ image: UIImage) -> Data? {
-        var quality = 0.85
-        var data = image.jpegData(compressionQuality: quality)
-        while let current = data, current.count > jpegCeiling, quality > 0.3 {
-            quality -= 0.15
-            data = image.jpegData(compressionQuality: quality)
-        }
-        guard let current = data, current.count > jpegCeiling else { return data }
-        let scale = sqrt(Double(jpegCeiling) / Double(current.count))
-        guard let smaller = resized(image, scale: scale) else { return data }
-        return smaller.jpegData(compressionQuality: 0.7) ?? data
-    }
-
-    private static func resized(_ image: UIImage, scale: Double) -> UIImage? {
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        guard size.width >= 1, size.height >= 1 else { return nil }
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        return .failed("That photo couldn’t be shared.")
     }
 }

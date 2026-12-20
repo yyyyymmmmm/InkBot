@@ -5,12 +5,12 @@
 // with about 30 seconds to answer: a handler answers within `DeviceAccessCenter.answerSeconds`, or the center
 // answers "took too long" for it. Logs say what kind of request it was and how it ended, never what was asked or found.
 
-import Foundation
+import UIKit
 
 enum DeviceAccessPermission: Equatable, Sendable {
-    /// Allowed (for Photos and Contacts: all of them).
+    /// Allowed, or no persistent grant needed.
     case allowed
-    /// Allowed for part (selected photos or contacts; Location while using the app).
+    /// Allowed for part (selected photos; Location while using the app).
     case limited
     case notAsked
     case denied
@@ -52,31 +52,64 @@ enum DeviceAccessHandlers {
     }
 }
 
-/// Contacts (ContactsLookup does the work off the main thread).
+/// Each request needs a fresh selection, not an address book grant.
 enum ContactsAccess: DeviceAccessHandler {
     static let kind = DeviceAccess.Kind.contacts
-
-    static var permission: DeviceAccessPermission {
-        switch ContactsLookup.permission {
-        case .allowed: .allowed
-        case .limited: .limited
-        case .notAsked: .notAsked
-        case .denied: .denied
-        }
-    }
-
-    static func requestPermission(turningOn key: String) async -> Bool { await ContactsLookup.requestPermission() }
-
-    static var permissionNote: String? {
-        switch ContactsLookup.permission {
-        case .limited: String(localized: "\(AppIdentity.current.displayName) can see only the contacts you chose in \(DeviceWord.settingsApp).")
-        case .allowed where !DeviceWord.isMac: String(localized: "In \(DeviceWord.settingsApp) you can also limit \(AppIdentity.current.displayName) to selected contacts.")
-        default: nil
-        }
-    }
+    static var permission: DeviceAccessPermission { .allowed }
+    static func requestPermission(turningOn key: String) async -> Bool { true }
 
     static func answer(_ request: DeviceAccess.Request, scopes: Set<String>) async -> DeviceAccess.Answer {
+        guard request.op == "contacts.search" else { return .unavailable(DeviceAccess.unknownWords) }
         guard let plan = DeviceAccess.contactsPlan(request, shared: scopes) else { return .failed("Nothing to look up.") }
-        return await ContactsLookup.search(plan.query, fields: plan.fields)
+        let asked = request.strings("fields")
+        let fields = plan.fields.filter { asked.isEmpty || asked.contains($0.rawValue) }
+        guard !fields.isEmpty else { return .unavailable(DeviceAccess.notAllowedWords(.contacts)) }
+        return await ContactsLookup(fields: fields).pick()
+    }
+}
+
+/// Both system pickers have weak delegates. Retain the session through cancellation and resolve only once,
+/// including on swipe dismissal or when the center times out during an iCloud download.
+@MainActor class DeviceSelection: NSObject, UIAdaptivePresentationControllerDelegate {
+    private weak var picker: UIViewController?
+    private var pending: CheckedContinuation<DeviceAccess.Answer, Never>?
+    var loading: Progress?
+
+    func present(_ controller: UIViewController) async -> DeviceAccess.Answer {
+        guard let window = UIApplication.shared.inkBotKeyWindow, window.windowScene?.activationState == .foregroundActive,
+              var host = window.rootViewController else { return .unavailable("Open the app to choose.") }
+        while let next = host.presentedViewController { host = next }
+        guard !host.isBeingDismissed, !(host is UIAlertController), host.viewIfLoaded?.window != nil else {
+            return .unavailable("The picker can’t be opened right now.")
+        }
+        let answer = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                pending = continuation
+                guard !Task.isCancelled else { cancel(); return }
+                picker = controller
+                controller.presentationController?.delegate = self
+                host.present(controller, animated: true)
+                if controller.presentingViewController == nil { cancel() }
+            }
+        } onCancel: {
+            Task { @MainActor in self.cancel() }
+        }
+        return Task.isCancelled ? .unavailable("Selection cancelled.") : answer
+    }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) { cancel() }
+
+    func cancel() {
+        guard pending != nil else { return }
+        loading?.cancel()
+        if let picker, !picker.isBeingDismissed { picker.dismiss(animated: true) }
+        finish(.unavailable("Selection cancelled."))
+    }
+
+    func finish(_ answer: DeviceAccess.Answer) {
+        let continuation = pending
+        pending = nil
+        loading = nil
+        continuation?.resume(returning: answer)
     }
 }

@@ -1,14 +1,75 @@
-// [v0.23.6] Cron Inbox (`inbox.list` / `inbox.read`): view scheduled job deliveries, toggle read/unread,
-// and open any finished run to continue in place (or inspect a still-running run view-only until it finishes).
-
 import SwiftUI
 import UIKit
 
+extension AIInbox {
+    /// A nil profile is account-wide. Only explicit detail actions can open chat or a job.
+    func open(from host: UIViewController, profile: String? = nil, jobs: JobsViewController? = nil,
+              makeChat: @escaping (any ChatSessionModel) -> UIViewController) {
+        guard isCurrent, let navigation = (host as? UINavigationController) ?? host.navigationController else { return }
+        let pages = MainTabController.current?.pages
+        let scheduler = jobs ?? (pages?.services === services ? pages?.jobs ?? pages?.makeJobs() : nil)
+        let controller = CronInboxViewController(inbox: self, profile: profile, jobs: scheduler) { [weak self, weak navigation] row in
+            guard let self, self.isCurrent, let services = self.services, let navigation else { return }
+            syncApprovals()
+            guard let current = items.first(where: { $0.id == row.id }) else { return }
+            let session: SessionSummary
+            if let run = current.run {
+                guard !run.running else { return }
+                session = CronInboxAPI.sessionSummary(for: run)
+            } else {
+                guard let id = current.storedSessionId, !id.isEmpty, !current.profile.isEmpty else { return }
+                session = SessionSummary(id: id, profile: current.profile, title: name(for: current.profile),
+                                         preview: nil, lastActive: current.date, source: nil, unread: false, isRunning: true)
+            }
+            let chat = makeChat(services.chat(for: session))
+            chat.navigationItem.largeTitleDisplayMode = .never
+            ChatViewController.push(chat, on: navigation) {}
+        }
+        navigation.pushViewController(controller, animated: true)
+    }
+}
+
 final class CronInboxViewController: UIHostingController<CronInboxView> {
-    init(store: CronInboxStore, profile: String?, onOpen: @escaping (CronInboxItem) -> Void) {
-        super.init(rootView: CronInboxView(store: store, profile: profile, onOpen: onOpen))
-        title = String(localized: "Inbox")
+    convenience init(store: CronInboxStore, profile: String?, onOpen: @escaping (CronInboxItem) -> Void) {
+        self.init(inbox: AIInbox(store: store, profile: profile), profile: AIInbox.owner(profile), jobs: nil) { item in
+            if let run = item.run { onOpen(run) }
+        }
+    }
+
+    init(inbox: AIInbox, profile: String?, jobs: JobsViewController?, onOpen: @escaping (AIInbox.Item) -> Void) {
+        super.init(rootView: CronInboxView(inbox: inbox, profile: profile))
+        rootView.show = { [weak self] item in
+            guard let self, let nav = self.navigationController, nav.topViewController === self else { return }
+            let detail = AIInboxDetail(inbox: inbox, id: item.id, canViewJob: jobs != nil, onOpen: onOpen) { [weak self] run in
+                guard let self, inbox.isCurrent, let jobs else { return false }
+                return await jobs.openInboxJob(run, from: self)
+            }
+            let host = UIHostingController(rootView: detail)
+            host.title = String(localized: "Notification")
+            host.navigationItem.largeTitleDisplayMode = .never
+            nav.pushViewController(host, animated: true)
+            if item.unread { Task { await inbox.setRead(item, read: true) } }
+        }
+        title = String(localized: "AI Notifications")
         navigationItem.largeTitleDisplayMode = .never
+        updateFilter()
+    }
+
+    private func updateFilter() {
+        let filter = rootView.filter
+        let choices = CronInboxView.Filter.allCases.filter { $0 != .approvals || rootView.inbox.services != nil }
+        let menu = UIMenu(children: choices.map { choice in
+            UIAction(title: choice.title, state: filter == choice ? .on : .off) { [weak self] _ in
+                self?.rootView.filter = choice
+                self?.updateFilter()
+            }
+        })
+        let symbol = filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+        let button = UIBarButtonItem(image: UIImage(systemName: symbol), menu: menu)
+        button.accessibilityIdentifier = "cron-inbox.filter"
+        button.accessibilityLabel = String(localized: "Filter")
+        button.accessibilityValue = filter.title
+        navigationItem.rightBarButtonItem = button
     }
 
     @MainActor @preconcurrency required dynamic init?(coder aDecoder: NSCoder) {
@@ -17,163 +78,150 @@ final class CronInboxViewController: UIHostingController<CronInboxView> {
 }
 
 struct CronInboxView: View {
-    enum Filter: String, CaseIterable {
-        case all = "All"
-        case unread = "Unread"
+    enum Filter: CaseIterable {
+        case all, unread, action, scheduled, approvals, archived
 
-        var displayLabel: String {
+        var title: String {
             switch self {
             case .all: String(localized: "All")
             case .unread: String(localized: "Unread")
+            case .action: String(localized: "Needs Action")
+            case .scheduled: String(localized: "Scheduled Tasks")
+            case .approvals: String(localized: "Approvals")
+            case .archived: String(localized: "Archived")
+            }
+        }
+
+        func includes(_ item: AIInbox.Item) -> Bool {
+            if item.archived { return self == .archived }
+            switch self {
+            case .all: return true
+            case .unread: return item.unread
+            case .action: return item.needsAction
+            case .scheduled: return item.run != nil
+            case .approvals: return item.run == nil
+            case .archived: return false
             }
         }
     }
 
-    let store: CronInboxStore
+    let inbox: AIInbox
     let profile: String?
-    let onOpen: (CronInboxItem) -> Void
-
-    @State private var filter: Filter = .all
-
-    private var visible: [CronInboxItem] {
-        switch filter {
-        case .all: store.items
-        case .unread: store.items.filter(\.unread)
-        }
-    }
+    var filter: Filter = .all
+    var show: (AIInbox.Item) -> Void = { _ in }
+    @Environment(\.scenePhase) var phase
 
     var body: some View {
+        let visible = inbox.items.filter { (profile == nil || $0.profile == profile) && filter.includes($0) }
         List {
-            Section {
-                InkBotSegmentedPicker(String(localized: "Filter"), options: [
-                    (title: Filter.all.displayLabel, value: Filter.all),
-                    (title: store.unreadCount > 0 ? String(localized: "Unread (\(store.unreadCount))") : Filter.unread.displayLabel, value: Filter.unread),
-                ], selection: $filter)
-                .inkBotRowPadding(4)
-                .accessibilityIdentifier("cron-inbox.filter")
+            if inbox.failed(profile: profile) {
+                InkBotBanner(tone: .danger, title: String(localized: "Couldn’t Load Inbox"),
+                             actionTitle: String(localized: "Try Again"), onAction: { Task { await inbox.refresh(profile: profile) } })
             }
-
-            if let error = store.loadError, store.items.isEmpty {
-                Section {
-                    VStack(alignment: .leading, spacing: dp(6)) {
-                        Text("Couldn’t Load Inbox")
-                            .font(Font.inkBot(.headline))
-                            .foregroundStyle(Color.inkBotLabel)
-                        Text(error)
-                            .font(Font.inkBot(.footnote))
-                            .foregroundStyle(Color.inkBotLabel2)
-                    }
-                    .padding(.vertical, dp(6))
-                }
-            } else if visible.isEmpty {
-                Section {
-                    VStack(alignment: .leading, spacing: dp(6)) {
-                        Text(filter == .unread ? "All Caught Up" : "No Inbox Deliveries Yet")
-                            .font(Font.inkBot(.headline))
-                            .foregroundStyle(Color.inkBotLabel)
-                        Text(filter == .unread
-                             ? "You have no unread scheduled job deliveries."
-                             : "Scheduled jobs delivering to Inbox will appear here.")
-                            .font(Font.inkBot(.footnote))
-                            .foregroundStyle(Color.inkBotLabel2)
-                    }
-                    .padding(.vertical, dp(8))
-                }
-            } else {
-                Section {
-                    ForEach(visible) { item in
-                        Button {
-                            if item.unread {
-                                Task { await store.setRead(sessionId: item.sessionId, read: true, profile: item.profile) }
-                            }
-                            onOpen(item)
-                        } label: {
-                            CronInboxRow(item: item)
-                        }
-                        .springSwipeActions(edge: .leading, onFullSwipe: {
-                            Task { await store.setRead(sessionId: item.sessionId, read: item.unread, profile: item.profile) }
-                        }) {
-                            Button(SwipeTitle.short(item.unread ? String(localized: "Mark Read") : String(localized: "Mark Unread"))) {
-                                Task { await store.setRead(sessionId: item.sessionId, read: item.unread, profile: item.profile) }
-                            }
-                            .tint(Color.inkBotTint)
-                            .accessibilityLabel(item.unread ? "Mark Read" : "Mark Unread")
-                        }
-                        .contextMenu {
-                            Button(item.unread ? "Mark Read" : "Mark Unread",
-                                   systemImage: item.unread ? "envelope.open" : "envelope.badge") {
-                                Task { await store.setRead(sessionId: item.sessionId, read: item.unread, profile: item.profile) }
-                            }
-                        }
-                        .accessibilityIdentifier("cron-inbox.row.\(item.sessionId)")
+            if !inbox.failedReads.isEmpty { AIInboxReadError(inbox: inbox) }
+            Section {
+                if visible.isEmpty {
+                    if inbox.loading(profile: profile) { ProgressView() }
+                    else if !inbox.failed(profile: profile) {
+                        Text(filter == .unread ? String(localized: "All Caught Up") : String(localized: "No Notifications"))
+                            .font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
+                ForEach(visible) { item in
+                    AIInboxRow(item: item, inbox: inbox) { show(item) }
+                }
+            } header: {
+                if filter != .all { Text(filter.title) }
             }
         }
         .settingsList()
-        .refreshable {
-            await store.refresh(profile: profile)
-        }
-        .task {
-            await store.refresh(profile: profile)
+        .refreshable { await inbox.refresh(profile: profile) }
+        .task(id: phase) {
+            guard phase == .active else { return }
+            await inbox.refresh(profile: profile)
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                inbox.syncApprovals()
+            }
         }
         .accessibilityIdentifier("cron-inbox.list")
     }
 }
 
-private struct CronInboxRow: View {
-    let item: CronInboxItem
+struct AIInboxReadError: View {
+    let inbox: AIInbox
+    var body: some View {
+        InkBotBanner(tone: .danger, title: String(localized: "Couldn’t Update Read Status"),
+                     actionTitle: String(localized: "Try Again"), onAction: { Task { await inbox.retryReads() } })
+    }
+}
 
-    private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let f = RelativeDateTimeFormatter()
-        f.unitsStyle = .abbreviated
-        return f
-    }()
-
-    private var timeLabel: String {
-        guard item.deliveredAt > 0 else { return "" }
-        return Self.relativeFormatter.localizedString(for: item.deliveredDate, relativeTo: Date())
+extension AIInbox.Item {
+    var headline: String {
+        if !preview.isEmpty { return preview }
+        return run?.jobName ?? String(localized: "Approval needed")
     }
 
-    var body: some View {
-        HStack(alignment: .top, spacing: dp(10)) {
-            Circle()
-                .fill(item.unread ? Color.inkBotTint : Color.clear)
-                .frame(width: dp(8), height: dp(8))
-                .padding(.top, dp(6))
-                .accessibilityHidden(true)
+    @MainActor func source(in inbox: AIInbox) -> String {
+        var parts = [run == nil ? String(localized: "Approvals") : String(localized: "Scheduled Run")]
+        if let run, !preview.isEmpty { parts.append(run.jobName) }
+        if !profile.isEmpty { parts.append(inbox.name(for: profile)) }
+        if run?.running == true { parts.append(String(localized: "Running")) }
+        return parts.joined(separator: " · ")
+    }
 
-            VStack(alignment: .leading, spacing: dp(4)) {
-                HStack(spacing: dp(6)) {
-                    Text(item.jobName)
-                        .font(Font.inkBot(.body, weight: item.unread ? .semibold : .regular))
-                        .foregroundStyle(Color.inkBotLabel)
-                        .lineLimit(1)
-                    if item.running {
-                        Text("Running")
-                            .font(Font.inkBot(.caption2, weight: .semibold))
-                            .foregroundStyle(Color.inkBotLabel2)
+    var archiveLabel: String { archived ? String(localized: "Unarchive") : String(localized: "Archive") }
+    var actionLabel: String { needsAction ? String(localized: "Clear Needs Action") : String(localized: "Needs Action") }
+    var readLabel: String { unread ? String(localized: "Mark Read") : String(localized: "Mark Unread") }
+}
+
+private struct AIInboxRow: View {
+    let item: AIInbox.Item
+    let inbox: AIInbox
+    let show: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private func toggleRead() { Task { await inbox.setRead(item, read: item.unread) } }
+
+    var body: some View {
+        Button(action: show) {
+            HStack(alignment: .top, spacing: dp(10)) {
+                Circle().fill(item.unread ? Color.inkBotTint : Color.clear)
+                    .frame(width: dp(8), height: dp(8)).padding(.top, dp(6)).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: dp(4)) {
+                    Text(item.headline).font(Font.inkBot(.body, weight: item.unread ? .semibold : .regular))
+                        .foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 3)
+                    Text(item.source(in: inbox)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                    layout {
+                        if let date = item.date { Text(date, style: .relative) }
+                        if item.needsAction { Label("Needs Action", systemImage: "flag.fill") }
                     }
-                    Spacer(minLength: 4)
-                    if !timeLabel.isEmpty {
-                        Text(timeLabel)
-                            .font(Font.inkBot(.caption))
-                            .foregroundStyle(Color.inkBotLabel2)
-                            .monospacedDigit()
-                    }
+                    .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
                 }
-                if !item.preview.isEmpty {
-                    Text(item.preview)
-                        .font(Font.inkBot(.footnote))
-                        .foregroundStyle(Color.inkBotLabel2)
-                        .lineLimit(2)
-                }
+                Spacer(minLength: 0)
             }
+            .padding(.vertical, dp(4)).contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
         }
-        .padding(.vertical, dp(4))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(item.jobName + (item.unread ? String(localized: ", unread") : "")
-                            + (item.running ? String(localized: ", running") : "")
-                            + (item.preview.isEmpty ? "" : ", \(item.preview)"))
+        .accessibilityValue(item.unread ? String(localized: "Unread") : "")
+        .accessibilityActions { actions }
+        .contextMenu { actions }
+        .springSwipeActions(edge: .leading, onFullSwipe: toggleRead) {
+            Button(SwipeTitle.short(item.readLabel), action: toggleRead).tint(Color.inkBotTint).accessibilityLabel(item.readLabel)
+        }
+        .springSwipeActions(edge: .trailing, onFullSwipe: { inbox.toggleArchive(item) }) {
+            Button(SwipeTitle.short(item.archiveLabel)) { inbox.toggleArchive(item) }
+                .tint(Color.inkBotTint).accessibilityLabel(item.archiveLabel)
+        }
+        .accessibilityIdentifier("cron-inbox.row.\(item.run?.sessionId ?? item.id)")
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button(item.readLabel, systemImage: item.unread ? "envelope.open" : "envelope.badge", action: toggleRead)
+        if item.run != nil {
+            Button(item.actionLabel, systemImage: item.needsAction ? "flag.slash" : "flag") { inbox.toggleAction(item) }
+        }
+        Button(item.archiveLabel, systemImage: item.archived ? "tray" : "archivebox") { inbox.toggleArchive(item) }
     }
 }

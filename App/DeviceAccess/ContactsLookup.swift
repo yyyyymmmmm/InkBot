@@ -1,74 +1,60 @@
-// [device-access] The Contacts side of Device Access: iOS's permission, and one lookup by name, email address or phone
-// number that returns only the details switched on (DeviceAccess.check cut them). Never reads the whole address book
-// for a bot: Contacts' own predicates find the matches, at most DeviceAccess.maxMatches of them.
-
+// [device-access] Let ContactsUI search locally. Only the tapped property crosses the picker boundary.
 import Contacts
-import Foundation
+import ContactsUI
 
-nonisolated enum ContactsLookup {
-    enum Permission: Sendable { case allowed, limited, notAsked, denied }
+@MainActor final class ContactsLookup: DeviceSelection, CNContactPickerDelegate {
+    private let fields: Set<DeviceAccess.ContactField>
 
-    static var permission: Permission {
-        switch CNContactStore.authorizationStatus(for: .contacts) {
-        case .authorized: .allowed
-        case .limited: .limited
-        case .notDetermined: .notAsked
-        default: .denied
-        }
-    }
+    init(fields: Set<DeviceAccess.ContactField>) { self.fields = fields }
 
-    /// Asks once (the first Contacts switch turned on); true when reading is allowed (all or selected contacts).
-    static func requestPermission() async -> Bool {
-        if permission == .notAsked { _ = try? await CNContactStore().requestAccess(for: .contacts) }
-        return permission == .allowed || permission == .limited
-    }
-
-    /// Off the main thread: Contacts reads its database synchronously.
-    @concurrent static func search(_ query: String, fields: Set<DeviceAccess.ContactField>) async -> DeviceAccess.Answer {
-        guard permission == .allowed || permission == .limited else { return .unavailable(DeviceAccess.notAllowedWords(.contacts)) }
-        let store = CNContactStore()
-        var keys: [CNKeyDescriptor] = [CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
-                                       CNContactOrganizationNameKey as CNKeyDescriptor]
-        if fields.contains(.phone) { keys.append(CNContactPhoneNumbersKey as CNKeyDescriptor) }
-        if fields.contains(.email) { keys.append(CNContactEmailAddressesKey as CNKeyDescriptor) }
-        if fields.contains(.birthday) { keys.append(CNContactBirthdayKey as CNKeyDescriptor) }
-        if fields.contains(.address) { keys.append(CNContactPostalAddressesKey as CNKeyDescriptor) }
-        let predicate: NSPredicate = switch DeviceAccess.kind(of: query) {
-        case .email: CNContact.predicateForContacts(matchingEmailAddress: query)
-        case .phone: CNContact.predicateForContacts(matching: CNPhoneNumber(stringValue: query))
-        case .name: CNContact.predicateForContacts(matchingName: query)
-        }
-        let found: [CNContact]
-        do {
-            found = try store.unifiedContacts(matching: predicate, keysToFetch: keys)
-        } catch {
-            return .failed("Contacts couldn’t be read.")
-        }
-        let people = found.prefix(DeviceAccess.maxMatches).map { contact(from: $0, fields: fields) }
-        return .contacts(Array(people), more: found.count > DeviceAccess.maxMatches)
-    }
-
-    private static func contact(from person: CNContact, fields: Set<DeviceAccess.ContactField>) -> DeviceAccess.Contact {
-        let name = CNContactFormatter.string(from: person, style: .fullName) ?? ""
-        var out = DeviceAccess.Contact(name: name.isEmpty ? person.organizationName : name, organization: name.isEmpty ? "" : person.organizationName)
-        if fields.contains(.phone) {
-            out.phones = person.phoneNumbers.map { DeviceAccess.Labeled(label: label($0.label), value: $0.value.stringValue) }
-        }
-        if fields.contains(.email) {
-            out.emails = person.emailAddresses.map { DeviceAccess.Labeled(label: label($0.label), value: $0.value as String) }
-        }
-        if fields.contains(.birthday) { out.birthday = DeviceAccess.birthday(person.birthday) }
-        if fields.contains(.address) {
-            out.addresses = person.postalAddresses.map { item in
-                let text = CNPostalAddressFormatter.string(from: item.value, style: .mailingAddress)
-                    .split(whereSeparator: \.isNewline).joined(separator: ", ")
-                return DeviceAccess.Labeled(label: label(item.label), value: text)
+    func pick() async -> DeviceAccess.Answer {
+        let picker = CNContactPickerViewController()
+        picker.delegate = self
+        picker.displayedPropertyKeys = fields.map { field in
+            switch field {
+            case .phone: CNContactPhoneNumbersKey
+            case .email: CNContactEmailAddressesKey
+            case .address: CNContactPostalAddressesKey
+            case .birthday: CNContactBirthdayKey
             }
         }
-        return out
+        picker.predicateForSelectionOfContact = NSPredicate(value: false)
+        return await present(picker)
     }
 
-    private static func label(_ raw: String?) -> String {
-        raw.map { CNLabeledValue<NSString>.localizedString(forLabel: $0) } ?? ""
+    func contactPickerDidCancel(_ picker: CNContactPickerViewController) {
+        finish(.unavailable("No contact detail selected."))
+    }
+
+    func contactPicker(_ picker: CNContactPickerViewController, didSelect property: CNContactProperty) {
+        guard let contact = Self.selection(key: property.key, value: property.value, fields: fields) else {
+            finish(.unavailable("That contact detail isn’t shared."))
+            return
+        }
+        finish(.contacts([contact], more: false))
+    }
+
+    // Don't read the parent contact, even for a name. Custom labels can also contain private information.
+    static func selection(key: String, value: Any?, fields: Set<DeviceAccess.ContactField>) -> DeviceAccess.Contact? {
+        var out = DeviceAccess.Contact(name: "")
+        switch key {
+        case CNContactPhoneNumbersKey where fields.contains(.phone):
+            guard let number = (value as? CNPhoneNumber)?.stringValue, !number.isEmpty else { return nil }
+            out.phones = [.init(label: "", value: number)]
+        case CNContactEmailAddressesKey where fields.contains(.email):
+            guard let email = value as? String, !email.isEmpty else { return nil }
+            out.emails = [.init(label: "", value: email)]
+        case CNContactBirthdayKey where fields.contains(.birthday):
+            guard let birthday = DeviceAccess.birthday(value as? DateComponents) else { return nil }
+            out.birthday = birthday
+        case CNContactPostalAddressesKey where fields.contains(.address):
+            guard let address = value as? CNPostalAddress else { return nil }
+            let text = CNPostalAddressFormatter.string(from: address, style: .mailingAddress)
+                .split(whereSeparator: \.isNewline).joined(separator: ", ")
+            guard !text.isEmpty else { return nil }
+            out.addresses = [.init(label: "", value: text)]
+        default: return nil
+        }
+        return out
     }
 }

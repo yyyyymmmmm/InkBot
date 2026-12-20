@@ -55,6 +55,8 @@ final class JobEditorModel {
 
     private(set) var targets: [DeliveryTarget] = []
     private(set) var targetsState = LoadState.loading
+    private var choosingTargets = false
+    @ObservationIgnored private var deliveryChosen = false
     private(set) var providers: [JobModelProvider] = []
     private(set) var modelsState = LoadState.loading
     private(set) var saving = false
@@ -212,12 +214,29 @@ final class JobEditorModel {
         !isOpenClaw && blueprint == nil && targets.contains { $0.id == JobDelivery.inbox }
     }
 
-    var deliversToInbox: Bool {
-        get { JobDelivery.parse(form.deliver).contains(JobDelivery.inbox) }
-        set {
-            guard newValue != deliversToInbox, !newValue || canDeliverToInbox else { return }
-            toggleDelivery(JobDelivery.inbox)
+    var offersBotChats: Bool {
+        !isOpenClaw && targets.contains { $0.id.hasPrefix("bot-chat:") }
+    }
+
+    private func canAddDelivery(_ id: String) -> Bool {
+        if id == JobDelivery.inbox { return canDeliverToInbox }
+        if id.hasPrefix("bot-chat:") { return !isOpenClaw && targets.contains { $0.id == id && $0.homeTargetSet } }
+        return true
+    }
+
+    /// Only a new draft follows changing bot capabilities. Never migrate saved jobs or other routes.
+    private func reconcileDelivery() {
+        guard !isEdit, !saving, form.blueprintKey == nil else { return }
+        if deliveryChosen {
+            guard targetsState != .loading else { return }
+            for id in JobDelivery.parse(form.deliver) where !canAddDelivery(id) {
+                form.deliver = JobDelivery.pick(form.deliver, id)
+            }
+            return
         }
+        guard form.deliver == baseline.deliver else { return }
+        form.deliver = canDeliverToInbox ? JobDelivery.inbox : JobDelivery.fallback
+        baseline.deliver = form.deliver
     }
 
     /// The gateway stores the icon as a prefix. Keep an untouched legacy name byte-for-byte.
@@ -296,6 +315,9 @@ final class JobEditorModel {
     /// A tap on a "Send Results To" row (`JobDelivery.pick`). False when nothing changed (Run History Only tapped again).
     @discardableResult
     func toggleDelivery(_ id: String) -> Bool {
+        // An unlisted saved destination may still be removed, never newly selected.
+        guard canAddDelivery(id) || JobDelivery.parse(form.deliver).contains(id) else { return false }
+        deliveryChosen = true // Even a second tap on Run History Only before targets arrive is intentional.
         let next = JobDelivery.pick(form.deliver, id)
         guard !JobDelivery.same(next, form.deliver) else { return false }
         form.deliver = next
@@ -311,6 +333,7 @@ final class JobEditorModel {
     func chooseBlueprint(_ key: String?) {
         guard key != form.blueprintKey else { return }
         form.blueprintKey = key
+        reconcileDelivery()
         form.slots = key.flatMap { key in blueprints.first { $0.key == key } }.map(Self.seededSlots) ?? [:]
         failure = nil
         failedField = nil
@@ -323,6 +346,8 @@ final class JobEditorModel {
         form.profile = profile
         targets = []
         targetsState = .loading
+        choosingTargets = true
+        reconcileDelivery()
         if moved { baseline = form }
         Task { await load() }
     }
@@ -353,8 +378,9 @@ final class JobEditorModel {
     var isComplete: Bool { validate() == nil }
     /// The form differs from how it opened (closing asks first).
     var isDirty: Bool { form != baseline }
-    /// Create: complete. Save: complete and something to send.
-    var canSave: Bool { !saving && isComplete && (isEdit ? updates() != nil : true) }
+    private var waitingForDelivery: Bool { choosingTargets && !isEdit && !isOpenClaw && form.blueprintKey == nil }
+    /// Create: complete with the destination resolved. Save: complete and something to send.
+    var canSave: Bool { !saving && !waitingForDelivery && isComplete && (isEdit ? updates() != nil : true) }
 
     // MARK: What is sent
 
@@ -477,22 +503,33 @@ final class JobEditorModel {
         loadGeneration += 1
         let generation = loadGeneration, profile = form.profile
         targetsState = targets.isEmpty ? .loading : targetsState
+        choosingTargets = true
         async let targetsRead: [DeliveryTarget]? = try? store.deliveryTargets(profile: profile)
         async let modelsRead: [JobModelProvider]? = scriptOnly ? [] : (try? store.modelProviders(profile: profile))
         if !isEdit { Task { await store.loadBlueprints(profile: profile); self.blueprintsArrived(profile) } }
         if case .edit(let job) = mode { Task { await self.refreshJob(job) } }
-        let (gotTargets, gotModels) = await (targetsRead, modelsRead)
+        let gotTargets = await targetsRead
         guard generation == loadGeneration, profile == form.profile else { return }
         if let gotTargets { targets = gotTargets; targetsState = .loaded } else { targets = []; targetsState = .failed }
+        choosingTargets = false
+        reconcileDelivery()
+        let gotModels = await modelsRead
+        guard generation == loadGeneration, profile == form.profile else { return }
         // [provider-manager] The owner's provider and model names, hidden models left out.
         if let gotModels { providers = gotModels.applying(ProviderPrefs.active); modelsState = .loaded } else { providers = []; modelsState = .failed }
     }
 
     func reloadTargets() async {
-        let profile = form.profile
-        guard let got = try? await store.deliveryTargets(profile: profile), profile == form.profile else { return }
+        guard !choosingTargets else { return }
+        let profile = form.profile, generation = loadGeneration
+        choosingTargets = true
+        let read = try? await store.deliveryTargets(profile: profile)
+        guard generation == loadGeneration, profile == form.profile else { return }
+        choosingTargets = false
+        guard let got = read else { return }
         targets = got
         targetsState = .loaded
+        reconcileDelivery()
     }
 
     func reloadModels() async {
@@ -509,6 +546,7 @@ final class JobEditorModel {
         let pristine = form == baseline
         form.blueprintKey = nil
         form.slots = [:]
+        reconcileDelivery()
         if pristine { baseline = form }
     }
 
@@ -540,7 +578,7 @@ final class JobEditorModel {
 
     /// Sends the form once: a second call while one is on its way does nothing.
     func save() async -> Outcome {
-        guard !saving else { return .failed }
+        guard !saving, !waitingForDelivery else { return .failed }
         if let invalid = validate() { fail(invalid); return .failed }
         failure = nil
         failedField = nil

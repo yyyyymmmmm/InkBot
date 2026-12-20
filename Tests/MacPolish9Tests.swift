@@ -56,13 +56,12 @@ import UIKit
         #expect(!DeviceAccessCenter.onScreen(.unattached))
     }
 
-    // MARK: #142 Device Access's device words (the iPhone's, unchanged)
+    // MARK: #142 Device Access disclosures
 
     @Test func iPhoneKeepsItsDeviceAccessWords() {
-        let app = AppIdentity.current.displayName
-        #expect(DeviceAccessKindView.lockedFooter == "With While Locked on, a bot can ask while \(app) is closed or this iPhone is locked. iOS asks you to allow Location “Always”, and now and then reminds you that \(app) used it in the background.")
-        #expect(DeviceAccess.Kind.drafts.footer.hasSuffix("nothing is sent until you tap Send."))
-        #expect(DeviceAccessConsent.message(.drafts).contains("nothing is sent until you tap Send"))
+        #expect(DeviceGrantPrompt.disclosure("location.get") == String(localized: "Share your location or a city you enter."))
+        #expect(DeviceAccess.Kind.drafts.footer == String(localized: "Your bots can write an email or a text message for you. It waits on this \(DeviceWord.name) as a draft: nothing is sent until you \(DeviceWord.tap) Send."))
+        #expect(DeviceGrantPrompt.disclosure("drafts.create") == String(localized: "Review the draft before sending and share its status."))
     }
 }
 

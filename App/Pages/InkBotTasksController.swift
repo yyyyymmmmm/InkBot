@@ -837,9 +837,9 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         statusButton.setImage(UIImage(systemName: status == .enabled ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill"), for: .normal)
     }
 
-    private var scheduleInbox: CronInboxStore? {
+    private var scheduleInbox: AIInbox? {
         guard schedules, canRefresh, !jobs.store.account.isOpenClaw else { return nil }
-        return jobs.ensureInboxStore()
+        return jobs.notificationInbox
     }
 
     private func refreshScheduleInbox() {
@@ -847,11 +847,11 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
     }
 
     private func updateInboxHeader() {
-        guard let inbox = scheduleInbox, Self.showsInbox(source: phoneSource, query: query, supported: inbox.supported) else {
+        guard Self.showsInbox(source: phoneSource, query: query, supported: scheduleInbox != nil) else {
             if list.tableHeaderView === inboxButton { list.tableHeaderView = nil }
             return
         }
-        inboxButton.display(unread: inbox.unreadCount)
+        inboxButton.display(unread: jobs.inboxUnreadCount)
         let size = CGSize(width: list.bounds.width, height: max(44, InkBotListMetrics.height) + BackdropCards.topGap)
         if list.tableHeaderView !== inboxButton || inboxButton.frame.size != size {
             inboxButton.frame.size = size
@@ -1111,9 +1111,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         let version = observation
         withObservationTracking {
             _ = jobs.store.dismissedFailures
-            let inbox = scheduleInbox
-            _ = inbox?.supported
-            _ = inbox?.unreadCount
+            if scheduleInbox != nil { _ = jobs.inboxUnreadCount }
             _ = jobs.store.runInFlight
             _ = jobs.store.stillRunning
             _ = jobs.store.jobs

@@ -107,6 +107,8 @@ nonisolated struct SessionListInput: Sendable {
     var liveUnderProjects = false
     /// A pushed project has room for a decision section before the pinned chats.
     var projectRowsOpenPages = false
+    /// Only the mobile Projects directory. Other lists can link to the same projects as pages.
+    var inlineProjects = false
     /// OpenClaw gateway: uses OpenClaw's untitled Main Chat top slot + Adaptive Zones / Custom Groups pipeline.
     var openClaw = false
     var openClawGroups: [OpenClawCustomGroup] = []
@@ -923,7 +925,7 @@ nonisolated enum SessionListPipeline {
                     }
                 }
             }
-            guard !filtered else { return group }
+            guard !filtered || (input.inlineProjects && isProject(group.id)) else { return group }
             // [sessions-layout] A project is folded until opened; any other group until closed. [sessions-fresh] Group By
             // Recent's Pinned draws its newest few until See All. [sessions-collapse] It closes too (owner 2026-11-11:
             // "collapse all of the categories on the sessions page for every view").
@@ -933,6 +935,16 @@ nonisolated enum SessionListPipeline {
                     ? !input.openGroups.contains(group.id) || input.collapsedGroups.contains(group.id)
                 : input.collapsedGroups.contains(group.id)
             let first = group.id == newId ? newFirstRows : freshPinned ? freshPinnedRows : projectFirstRows
+            if !closed, input.inlineProjects, input.prefs.groupBy == .project, let project = projectKey(group.id) {
+                // Keep the selected sort within each run. A project pin never becomes a global pin.
+                let pins = input.projectPins[project] ?? []
+                var pinned = [SessionSummary](), rest = [SessionSummary]()
+                for var row in group.sessions {
+                    row.projectPinned = pins.contains(key(row))
+                    if row.pinned || row.projectPinned { pinned.append(row) } else { rest.append(row) }
+                }
+                group.sessions = pinned + rest
+            }
             if folds(group), closed {
                 group.collapsed = true
                 // [sessions-shape] Owner 2026-11-18 ("an additional click to end up to your final destination"): on the

@@ -328,6 +328,36 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         }
     }
     private let list = DrawerList(frame: .zero, style: .plain)
+    private lazy var inboxRow = DrawerInboxRow { [weak self] in self?.openInbox() }
+
+    private func openInbox() {
+        guard let source = inboxRow.inbox, source.isCurrent,
+              let origin = tabs?.selectedViewController as? UINavigationController,
+              let page = origin.topViewController, !(page is CronInboxViewController) else { return }
+        // The floating drawer must detach before the push. Back belongs to the original stack, not Tools.
+        choose { [weak origin, weak page] tabs in
+            guard let origin, let page, tabs.selectedViewController === origin, origin.topViewController === page,
+                  tabs.drawerInbox.inbox === source, source.isCurrent else { return }
+            // A list push would replace an open iPad detail instead of preserving it for Back.
+            if let split = tabs.split, split.isDouble, !split.detailIsEmpty {
+                guard !(split.detail.topViewController is CronInboxViewController) else { return }
+                split.dismissInkBotPanels()
+                source.open(from: split.detail, makeChat: tabs.makeChat)
+            } else {
+                source.open(from: origin, makeChat: tabs.makeChat)
+            }
+        }
+    }
+
+    private func placeInbox() {
+        let header = inboxRow.inbox == nil || !matchesInbox ? nil : inboxRow
+        let size = CGSize(width: list.bounds.width, height: list.rowHeight)
+        guard list.tableHeaderView !== header || (header != nil && inboxRow.frame.size != size) else { return }
+        inboxRow.frame.size = size
+        list.tableHeaderView = header
+    }
+
+    private var matchesInbox = true
     let heading = UILabel()
     let search = UITextField()
     private let searchSurface = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
@@ -390,6 +420,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self, UITraitUserInterfaceStyle.self]) {
             (owner: InkBotDrawerController, previous: UITraitCollection) in
             owner.updateFonts()
+            owner.placeInbox()
             if previous.preferredContentSizeCategory != owner.traitCollection.preferredContentSizeCategory {
                 owner.list.reloadData()
             }
@@ -562,6 +593,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         guard !list.bounds.isEmpty else { return }
+        placeInbox()
         let top: CGFloat = 0
         let bottom = max(0, panel.bounds.height - footer.frame.minY) + 40
         let previous = list.contentInset
@@ -611,6 +643,10 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         let query = (search.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         isFiltering = !query.isEmpty
         func matches(_ title: String) -> Bool { query.isEmpty || title.localizedStandardContains(query) }
+        let inbox = tabs.drawerInbox.inbox
+        inboxRow.bind(inbox?.isCurrent == true ? inbox : nil)
+        matchesInbox = matches(String(localized: "Inbox"))
+        placeInbox()
         let current = tabs.selectedViewController?.tabBarItem.tag
         let archiveActive = current == InkBotTab.sessions.rawValue && tabs.sessionsViewController.store?.statusChip == .done
         var primary: [Entry] = tabs.placedTabs.compactMap { page in

@@ -1,6 +1,4 @@
-// [device-access] Calendar for Device Access: the pure plans and shapes (HermesKit/Device/DeviceAccess+Calendar.swift),
-// and a live round trip against the Simulator's own Calendar when this Mac/Simulator has granted it (skipped
-// otherwise, so it never fails on a Simulator without Calendar access).
+// [device-access] Calendar plans, privacy and editor outcomes without reading or changing device data.
 
 import EventKit
 import Foundation
@@ -47,10 +45,10 @@ import Testing
         #expect(explicit.location == "InkBot" && explicit.calendar == "Work")
     }
 
-    @Test func matchesTitleLocationOrNotesCaseInsensitively() {
+    @Test func matchesOnlyTitleCaseInsensitively() {
         #expect(DeviceAccess.calendarMatches(title: "Standup", location: nil, notes: nil, query: "stand"))
-        #expect(DeviceAccess.calendarMatches(title: "Call", location: "InkBot Office", notes: nil, query: "hq"))
-        #expect(DeviceAccess.calendarMatches(title: "Call", location: nil, notes: "bring the deck", query: "DECK"))
+        #expect(!DeviceAccess.calendarMatches(title: "Call", location: "InkBot Office", notes: nil, query: "office"))
+        #expect(!DeviceAccess.calendarMatches(title: "Call", location: nil, notes: "bring the deck", query: "DECK"))
         #expect(!DeviceAccess.calendarMatches(title: "Call", location: "InkBot", notes: "deck", query: "milk"))
     }
 
@@ -75,29 +73,25 @@ import Testing
         #expect(full.object?["location"] == "InkBot" && full.object?["notes"] == "bring the deck")
     }
 
-    // MARK: Live (the Simulator's own Calendar; skipped unless this run has full access)
+    @Test func editorRequiresWriteScopeAndOnlyAcknowledgesSave() async {
+        let create = request("calendar.create", ["title": "Draft", "start": "2026-11-01"])
+        let denied = await CalendarAccess.answer(create, scopes: ["read"])
+        #expect(denied.status == .unavailable)
+        #expect(CalendarAccess.editorAnswer(saved: false).status != .done)
+        #expect(CalendarAccess.editorAnswer(saved: true) == .done(["saved": true]))
+    }
 
-    @Test func liveCreateAndListARealEvent() async throws {
-        guard CalendarAccess.permission == .allowed else { return }   // no grant on this Simulator: nothing to verify
-        let title = "InkBot test \(UUID().uuidString.prefix(8))"
-
-        let create = await CalendarAccess.answer(request("calendar.create", ["title": .string(title), "start": "2026-11-01T09:00",
-                                                                               "end": "2026-11-01T09:30"]), scopes: ["write"])
-        #expect(create.status == .done)
-        let createdId = try #require(create.result["event"]?.object?["id"]?.string)
-        #expect(create.result["event"]?.object?["title"] == .string(title))
-
-        defer {
-            // Clean up directly through EventKit: the bot contract has no delete op.
-            if let event = EventKitAccess.store.event(withIdentifier: createdId) {
-                try? EventKitAccess.store.remove(event, span: .thisEvent, commit: true)
-            }
-        }
-
-        let list = await CalendarAccess.answer(request("calendar.list", ["start": "2026-11-01", "end": "2026-11-02",
-                                                                           "search": .string(title)]), scopes: ["read"])
-        #expect(list.status == .done)
-        let foundIt = list.result["events"]?.array?.contains { $0.object?["id"]?.string == createdId } ?? false
-        #expect(foundIt)
+    @Test func listOnlySharesScheduleFieldsAndSearchesTitle() throws {
+        let store = EKEventStore()
+        defer { withExtendedLifetime(store) {} }
+        let event = EKEvent(eventStore: store)
+        event.title = "Workshop"
+        event.startDate = Date(timeIntervalSinceReferenceDate: 0)
+        event.endDate = event.startDate.addingTimeInterval(3600)
+        event.notes = "private"
+        event.location = "private"
+        #expect(CalendarWork.item(event, search: "private") == nil)
+        let row = try #require(CalendarWork.item(event, search: "SHOP")?.object)
+        #expect(Set(row.keys) == ["title", "start", "end", "all_day"])
     }
 }

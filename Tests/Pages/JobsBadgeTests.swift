@@ -143,12 +143,11 @@ import Testing
     }
 
     @Test func theFooterSaysWhatCountsAndWhenItClears() {
-        #expect(SettingsWords.jobsBadgeFooter(.whenFixed) == SettingsWords.jobsBadgeLead
-                + " When Fixed keeps the count until the problem clears. You can also dismiss a failed run in Jobs.")
-        #expect(SettingsWords.jobsBadgeFooter(.whenSeen) == SettingsWords.jobsBadgeLead
-                + " When Seen: the number clears once you open Jobs, and a job counts again if it fails or runs late again.")
-        #expect(SettingsWords.jobsBadgeLead.contains("Paused jobs never count."))
-        #expect(JobsBadgeClear.allCases.map(\.title) == ["When Fixed", "When Seen"])
+        let lead = String(localized: "The red number on Jobs counts the jobs under Needs Attention: a failed run, a late run or an error. Paused jobs never count.")
+        #expect(SettingsWords.jobsBadgeLead == lead)
+        #expect(SettingsWords.jobsBadgeFooter(.whenFixed) == String(localized: "\(lead) When Fixed keeps the count until the problem clears. You can also dismiss a failed run in Jobs."))
+        #expect(SettingsWords.jobsBadgeFooter(.whenSeen) == String(localized: "\(lead) When Seen: the number clears once you open Jobs, and a job counts again if it fails or runs late again."))
+        #expect(JobsBadgeClear.allCases.map(\.title) == [String(localized: "When Fixed"), String(localized: "When Seen")])
     }
 
     // MARK: The store
@@ -177,13 +176,14 @@ import Testing
             PagesCache.flush()
             try? FileManager.default.removeItem(at: directory)
         }
-        let client = PagesFakeClient { request in
+        let respond: PagesFakeClient.Responder = { request in
             guard request.path == JobsStore.listPath else { return .object([:]) }
             return .array(["otto", "ivy"].map { bot in
                 ["id": "a", "profile": .string(bot), "state": "scheduled", "last_status": "error",
                  "last_error": "Timed out", "last_run_at": "2026-11-20T11:00:00Z", "next_run_at": "2026-11-21T09:00:00Z"]
             })
         }
+        let client = PagesFakeClient(account: account, respond)
         let store = JobsStore(client: client, account: account, directory: directory)
         store.readOnlyGateway = true
         await store.refresh()
@@ -206,7 +206,7 @@ import Testing
         let again = JobsStore(client: client, account: account, directory: directory)
         #expect(again.hasList && again.jobs == original, "the cached run history is intact before a read")
         #expect(again.attention(item, now: now).dismissed)
-        let elsewhere = JobsStore(client: client, account: other, directory: nil)
+        let elsewhere = JobsStore(client: PagesFakeClient(account: other, respond), account: other, directory: nil)
         #expect(!elsewhere.attention(item, now: now).dismissed)
         again.setFailuresDismissed(false, for: [failure])
         #expect(again.attentionCount(clear: .whenFixed, now: now) == 2)
@@ -233,8 +233,9 @@ import Testing
         let other = GatewayAccount(id: "http://127.0.0.1:9735|badge-\(UUID().uuidString)", baseURL: URL(string: "http://127.0.0.1:9735")!,
                                    kind: .password, username: "badge", label: "badge fixture")
         defer { for a in [account, other] { UserDefaults.standard.removeObject(forKey: JobsBadge.seenKey(a)) } }
-        let client = PagesFakeClient { request in request.path == JobsStore.listPath ? Self.list() : .object([:]) }
+        let respond: PagesFakeClient.Responder = { request in request.path == JobsStore.listPath ? Self.list() : .object([:]) }
 
+        let client = PagesFakeClient(account: account, respond)
         let store = JobsStore(client: client, account: account, directory: nil)
         await store.refresh()
         #expect(store.jobs.count == 3)
@@ -248,7 +249,7 @@ import Testing
         let again = JobsStore(client: client, account: account, directory: nil)
         await again.refresh()
         #expect(again.attentionCount(clear: .whenSeen, now: now) == 0, "a relaunch remembers what was seen")
-        let elsewhere = JobsStore(client: client, account: other, directory: nil)
+        let elsewhere = JobsStore(client: PagesFakeClient(account: other, respond), account: other, directory: nil)
         await elsewhere.refresh()
         #expect(elsewhere.attentionCount(clear: .whenSeen, now: now) == 1, "another account's list hasn't been seen")
 
@@ -262,7 +263,8 @@ import Testing
         defer { UserDefaults.standard.removeObject(forKey: JobsBadge.seenKey(account)) }
         let old = (0..<JobsBadge.seenLimit).map { "old-\($0)" }
         UserDefaults.standard.set(old, forKey: JobsBadge.seenKey(account))
-        let client = PagesFakeClient { request in request.path == JobsStore.listPath ? Self.list() : .object([:]) }
+        let respond: PagesFakeClient.Responder = { request in request.path == JobsStore.listPath ? Self.list() : .object([:]) }
+        let client = PagesFakeClient(account: account, respond)
         let store = JobsStore(client: client, account: account, directory: nil)
         await store.refresh()
         store.markAttentionSeen(now: now)

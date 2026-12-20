@@ -6,6 +6,7 @@
 
 import EventKit
 import Foundation
+import UIKit
 
 /// A value to send across a continuation that isn't itself `Sendable` (EventKit's own classes aren't marked so, but
 /// are safe to read on whichever thread a completion handler calls back on).
@@ -31,13 +32,13 @@ nonisolated enum EventKitAccess {
         if EKEventStore.authorizationStatus(for: .reminder) == .notDetermined { _ = try? await store.requestFullAccessToReminders() }
         // Raw EventKit status: `DeviceAccessPermission`'s Equatable conformance is main-actor isolated.
         let status = EKEventStore.authorizationStatus(for: .reminder)
-        return status == .fullAccess || status == .writeOnly
+        return status == .fullAccess
     }
 
     @concurrent static func requestEvents() async -> Bool {
         if EKEventStore.authorizationStatus(for: .event) == .notDetermined { _ = try? await store.requestFullAccessToEvents() }
         let status = EKEventStore.authorizationStatus(for: .event)
-        return status == .fullAccess || status == .writeOnly
+        return status == .fullAccess
     }
 }
 
@@ -54,30 +55,100 @@ enum RemindersAccess: DeviceAccessHandler {
     }
 
     static func answer(_ request: DeviceAccess.Request, scopes: Set<String>) async -> DeviceAccess.Answer {
-        await RemindersWork.answer(request)
-    }
-}
-
-/// Off the main thread: EventKit's fetch, save and calendar lookups are synchronous under the hood.
-nonisolated enum RemindersWork {
-    private static var store: EKEventStore { EventKitAccess.store }
-
-    @concurrent static func answer(_ request: DeviceAccess.Request) async -> DeviceAccess.Answer {
         guard !Task.isCancelled else { return .failed("Cancelled.") }
-        // Raw EventKit status, not `DeviceAccessPermission`: that type's Equatable conformance is main-actor
-        // isolated (the project's default), and this work runs off the main actor.
-        let status = EKEventStore.authorizationStatus(for: .reminder)
-        guard status == .fullAccess || status == .writeOnly else { return .unavailable(DeviceAccess.notAllowedWords(.reminders)) }
+        guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else {
+            return .unavailable(DeviceAccess.notAllowedWords(kind))
+        }
         switch request.op {
-        case "reminders.list": return await list(request, writeOnly: status == .writeOnly)
-        case "reminders.create": return create(request)
-        case "reminders.update": return update(request)
+        case "reminders.list" where scopes.contains("read"):
+            return await RemindersWork.list(request)
+        case "reminders.create", "reminders.update":
+            guard scopes.contains("write") else { return .unavailable(DeviceAccess.notAllowedWords(kind)) }
+            guard let review = await RemindersWork.preview(request) else {
+                return .failed("Check the reminder, list and requested changes.")
+            }
+            let action = review.previous == nil ? String(localized: "Add") : String(localized: "Update")
+            let title = String(localized: "Reminder") + " · " + action
+            let bot = DeviceAccessCenter.shared.botName(request.bot)
+            var lines = [String(localized: "Account") + ": " + review.account,
+                         String(localized: "List") + ": " + review.list,
+                         review.next.preview(previous: review.previous)]
+            if !bot.isEmpty { lines.insert(String(localized: "Agent") + ": " + bot, at: 0) }
+            guard !Task.isCancelled,
+                  await EventKitReview().confirm(title: title, message: lines.joined(separator: "\n"), action: action),
+                  !Task.isCancelled, UIApplication.shared.applicationState == .active,
+                  DeviceAccessCenter.shared.settings.scopes(.reminders).contains("write") else { return .failed("Cancelled.") }
+            return await RemindersWork.save(request, approved: review)
         default: return .unavailable(DeviceAccess.unknownWords)
         }
     }
+}
 
-    private static func list(_ request: DeviceAccess.Request, writeOnly: Bool) async -> DeviceAccess.Answer {
-        guard !writeOnly else { return .unavailable("Reminders needs Full Access in \(DeviceWord.settingsApp) to be seen.") }
+/// Only values, never live EventKit objects, cross the human review interval.
+nonisolated struct ReminderFields: Equatable, Sendable {
+    var title: String
+    var notes: String?
+    var due: DateComponents?
+    var priority: Int
+    var completed: Bool
+
+    func applying(_ change: DeviceAccess.ReminderUpdatePlan) -> Self {
+        var next = self
+        if let title = change.title { next.title = title }
+        if let notes = change.notes { next.notes = notes }
+        if let due = change.due {
+            next.due = due.map { DeviceAccess.reminderDueComponents($0, hasTime: change.dueHasTime) }
+        }
+        if let priority = change.priority { next.priority = priority.ekPriority }
+        if let completed = change.completed { next.completed = completed }
+        return next
+    }
+
+    private var dueText: String {
+        guard let due = DeviceAccess.reminderDue(due) else { return String(localized: "No Due Date") }
+        return due.date.formatted(date: .abbreviated, time: due.hasTime ? .standard : .omitted)
+    }
+
+    private var priorityText: String {
+        switch DeviceAccess.ReminderPriority(ekPriority: priority) {
+        case .high: String(localized: "High")
+        case .medium: String(localized: "Medium")
+        case .low: String(localized: "Low")
+        case .none: String(localized: "None")
+        }
+    }
+
+    private var completedText: String { completed ? String(localized: "Yes") : String(localized: "No") }
+
+    func preview(previous: Self?) -> String {
+        func row(_ label: String, _ old: String?, _ new: String) -> String {
+            let before = old.map { $0 == new ? "" : "\($0) → " } ?? ""
+            return "\(label): \(before)\(new)"
+        }
+        var lines = [row(String(localized: "Title"), previous?.title, title),
+                     row(String(localized: "Due"), previous?.dueText, dueText),
+                     row(String(localized: "Priority"), previous?.priorityText, priorityText)]
+        if let previous { lines.append(row(String(localized: "Completed"), previous.completedText, completedText)) }
+        if let notes, notes != previous?.notes {
+            lines.append(row(String(localized: "Notes"), previous?.notes, notes))
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
+private nonisolated struct ReminderReview: Equatable, Sendable {
+    let listID: String
+    let list: String
+    let account: String
+    let modified: Date?
+    let previous: ReminderFields?
+    let next: ReminderFields
+}
+
+nonisolated enum RemindersWork {
+    private static var store: EKEventStore { EventKitAccess.store }
+
+    @concurrent static func list(_ request: DeviceAccess.Request) async -> DeviceAccess.Answer {
         let plan = DeviceAccess.reminderListPlan(request)
         var all = await fetch(store.predicateForIncompleteReminders(withDueDateStarting: plan.dueAfter, ending: plan.dueBefore, calendars: nil))
         if plan.includeCompleted {
@@ -95,49 +166,73 @@ nonisolated enum RemindersWork {
         return .list("reminders", items, more: matched.count > plan.limit, extra: ["lists": .array(lists.map { JSONValue.string($0) })])
     }
 
-    private static func create(_ request: DeviceAccess.Request) -> DeviceAccess.Answer {
-        guard let plan = DeviceAccess.reminderCreatePlan(request) else { return .failed("A reminder needs a “title.”") }
-        let reminder = EKReminder(eventStore: store)
-        reminder.title = plan.title
-        reminder.notes = plan.notes
-        reminder.priority = plan.priority.ekPriority
-        if let due = plan.due {
-            let components = DeviceAccess.reminderDueComponents(due, hasTime: plan.dueHasTime)
-            reminder.dueDateComponents = components
-            // iOS requires a start date alongside a due date, or saving fails.
-            reminder.startDateComponents = components
-        }
-        guard let calendar = targetList(plan.list) ?? store.defaultCalendarForNewReminders() else {
-            return .failed("There’s no reminders list to add to.")
-        }
-        reminder.calendar = calendar
-        do { try store.save(reminder, commit: true) } catch { return .failed("The reminder couldn’t be saved.") }
-        return .done(["reminder": wire(reminder)])
-    }
-
-    private static func update(_ request: DeviceAccess.Request) -> DeviceAccess.Answer {
-        guard let plan = DeviceAccess.reminderUpdatePlan(request) else { return .failed("An “id” is needed.") }
-        guard let reminder = store.calendarItem(withIdentifier: plan.id) as? EKReminder else { return .failed("That reminder wasn’t found.") }
-        if let title = plan.title { reminder.title = title }
-        if let notes = plan.notes { reminder.notes = notes }
-        if let due = plan.due {
-            if let date = due {
-                let components = DeviceAccess.reminderDueComponents(date, hasTime: plan.dueHasTime)
-                reminder.dueDateComponents = components
-                if reminder.startDateComponents == nil { reminder.startDateComponents = components }
+    /// Resolve twice using independent stores: neither the default list nor an existing target can
+    /// silently change while the alert is up. Only the second, matching snapshot can be committed.
+    private static func resolve(_ request: DeviceAccess.Request, in store: EKEventStore) -> (ReminderReview, EKReminder)? {
+        guard !Task.isCancelled, EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { return nil }
+        if let due = request.args["due"], !due.isNull, request.date("due") == nil { return nil }
+        let reminder: EKReminder
+        let list: EKCalendar
+        let previous: ReminderFields?
+        let next: ReminderFields
+        switch request.op {
+        case "reminders.create":
+            guard let plan = DeviceAccess.reminderCreatePlan(request) else { return nil }
+            if let name = plan.list {
+                let matches = store.calendars(for: .reminder).filter { $0.title.caseInsensitiveCompare(name) == .orderedSame }
+                guard matches.count == 1, let match = matches.first else { return nil }
+                list = match
             } else {
-                reminder.dueDateComponents = nil
+                guard let target = store.defaultCalendarForNewReminders() else { return nil }
+                list = target
             }
+            reminder = EKReminder(eventStore: store)
+            previous = nil
+            next = ReminderFields(title: plan.title, notes: plan.notes,
+                                  due: plan.due.map { DeviceAccess.reminderDueComponents($0, hasTime: plan.dueHasTime) },
+                                  priority: plan.priority.ekPriority, completed: false)
+        case "reminders.update":
+            guard let plan = DeviceAccess.reminderUpdatePlan(request),
+                  let target = store.calendarItem(withIdentifier: plan.id) as? EKReminder,
+                  let calendar = target.calendar else { return nil }
+            list = calendar
+            reminder = target
+            let old = ReminderFields(title: target.title ?? "", notes: target.notes, due: target.dueDateComponents,
+                                     priority: Int(target.priority), completed: target.isCompleted)
+            previous = old
+            next = old.applying(plan)
+            guard next != old else { return nil }
+        default: return nil
         }
-        if let completed = plan.completed { reminder.isCompleted = completed }
-        if let priority = plan.priority { reminder.priority = priority.ekPriority }
-        do { try store.save(reminder, commit: true) } catch { return .failed("The reminder couldn’t be saved.") }
-        return .done(["reminder": wire(reminder)])
+        guard list.allowsContentModifications else { return nil }
+        let review = ReminderReview(listID: list.calendarIdentifier, list: list.title, account: list.source?.title ?? "",
+                                    modified: previous == nil ? nil : reminder.lastModifiedDate, previous: previous, next: next)
+        if previous == nil { reminder.calendar = list }
+        return (review, reminder)
     }
 
-    private static func targetList(_ name: String?) -> EKCalendar? {
-        guard let name else { return nil }
-        return store.calendars(for: .reminder).first { $0.title.caseInsensitiveCompare(name) == .orderedSame && $0.allowsContentModifications }
+    @concurrent fileprivate static func preview(_ request: DeviceAccess.Request) async -> ReminderReview? {
+        resolve(request, in: EKEventStore())?.0
+    }
+
+    @concurrent fileprivate static func save(_ request: DeviceAccess.Request, approved: ReminderReview) async -> DeviceAccess.Answer {
+        let store = EKEventStore()
+        guard let (review, reminder) = resolve(request, in: store), review == approved else {
+            return .failed("The reminder or list changed. Review it again.")
+        }
+        let old = review.previous, next = review.next
+        if old?.title != next.title { reminder.title = next.title }
+        if old?.notes != next.notes { reminder.notes = next.notes }
+        if old?.priority != next.priority { reminder.priority = next.priority }
+        if old?.due != next.due {
+            reminder.dueDateComponents = next.due
+            if reminder.startDateComponents == nil { reminder.startDateComponents = next.due }
+        }
+        if let old, old.completed != next.completed { reminder.isCompleted = next.completed }
+        guard !Task.isCancelled, EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { return .failed("Cancelled.") }
+        do { try store.save(reminder, commit: true) } catch { return .failed("The reminder couldn’t be saved.") }
+        // A write grant isn't a read grant: don't echo existing notes or any other stored details.
+        return .done(["reminder": .object(["id": .string(reminder.calendarItemIdentifier)])])
     }
 
     /// `fetchReminders(matching:)` is completion-based; wrapped in a continuation (EventKit's own async work).

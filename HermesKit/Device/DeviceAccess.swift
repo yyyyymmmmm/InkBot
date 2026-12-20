@@ -328,6 +328,9 @@ nonisolated enum DeviceAccess {
         var args: [String: JSONValue] = [:]
         /// The bot that asked (its profile name; "" for the main bot or an older add-on).
         var bot = ""
+        /// Gateway envelope only. Tool arguments cannot identify a recipient or a scheduled task.
+        var provider = ""
+        var taskID = ""
 
         var kind: Kind? { DeviceAccess.operations[op]?.kind }
 
@@ -357,7 +360,19 @@ nonisolated enum DeviceAccess {
                let data = try? JSONSerialization.data(withJSONObject: raw), let value = try? JSONValue.parse(data) {
                 args = value.object ?? [:]
             }
-            return Request(id: id, op: String(op.prefix(40)), args: args, bot: String((item["profile"] as? String ?? "").prefix(64)))
+            // Never truncate an identity into another grant's key or downgrade a malformed task to chat.
+            let taskKeys = ["task_id", "taskID", "taskId"].filter { item[$0] != nil }
+            guard taskKeys.count <= 1 else { return nil }
+            var taskID = ""
+            if let key = taskKeys.first {
+                guard let value = item[key] as? String, value.count <= 256,
+                      value == value.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+                taskID = value
+            }
+            let bot = item["profile"] as? String ?? ""
+            let provider = item["provider"] as? String ?? ""
+            guard bot.count <= 64, provider.count <= 256 else { return nil }
+            return Request(id: id, op: String(op.prefix(40)), args: args, bot: bot, provider: provider, taskID: taskID)
         }
     }
 

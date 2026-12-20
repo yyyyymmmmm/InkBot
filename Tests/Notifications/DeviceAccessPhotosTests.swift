@@ -1,8 +1,10 @@
 // [device-access] Photos for Device Access: the pure plan/formatting rules (HermesKit/Device/DeviceAccess+Photos.swift),
-// and a live round trip against this Simulator's own photo library (passes without exercising anything when this
-// install hasn't been granted Photos access).
+// and one-time image sharing with a synthetic source instead of the user's library.
 
 import Foundation
+import ImageIO
+import UIKit
+import UniformTypeIdentifiers
 import Testing
 @testable import InkBot
 
@@ -60,12 +62,12 @@ import Testing
         #expect(DeviceAccess.photoKind(isScreenshot: false, isLive: false, isVideo: false) == "photo")
     }
 
-    @Test func summaryWireRoundsPlaceAndOmitsWhatsMissing() {
+    @Test func searchNeverSendsPlace() {
         let summary = DeviceAccess.PhotoSummary(id: "X", date: nil, kind: "photo", width: 10, height: 20, durationS: nil,
                                                 favorite: true, place: (37.33332, -122.03123))
-        let wire = summary.wire
+        let wire = PhotosLookup.searchResult(summary)
         #expect(wire["id"]?.string == "X" && wire["favorite"]?.bool == true && wire["date"] == nil && wire["duration_s"] == nil)
-        #expect(wire["place"]?["latitude"]?.double == 37.333 && wire["place"]?["longitude"]?.double == -122.031)
+        #expect(wire["place"] == nil && wire["latitude"] == nil && wire["longitude"] == nil)
     }
 
     @Test func fileNameIsTheDay() throws {
@@ -73,22 +75,33 @@ import Testing
         #expect(DeviceAccess.photoFileName(date.date) == "photo-2026-11-01.jpg")
     }
 
-    // MARK: Live (this Simulator's own library)
-
-    @Test func liveSearchAndGetAgainstThisSimulatorsLibrary() async throws {
-        guard PhotosAccess.permission == .allowed || PhotosAccess.permission == .limited else { return }
-        let search = await PhotosAccess.answer(request(["limit": 5]), scopes: ["find"])
-        guard search.status == .done, let photos = search.result["photos"]?.array, let first = photos.first else { return }
-        let firstId = try #require(first["id"]?.string)
-        let get = await PhotosAccess.answer(request(["id": .string(firstId)], op: "photos.get"), scopes: ["send"])
-        #expect(get.status == .done)
-        let file = try #require(get.file)
-        #expect(file.type == "image/jpeg" && file.data.count > 0 && file.data.count < 3 * 1024 * 1024)
+    @Test func searchAndSendNeverGrantEachOther() async {
+        let search = await PhotosAccess.answer(request(), scopes: ["send"])
+        let send = await PhotosAccess.answer(request(["id": "X"], op: "photos.get"), scopes: ["find"])
+        #expect(search.status == .unavailable && search.result.isEmpty)
+        #expect(send.status == .unavailable && send.file == nil)
+        #expect(await PhotosAccess.requestPermission(turningOn: "send"))
     }
 
-    @Test func liveGetOfAnUnknownIdFails() async {
-        guard PhotosAccess.permission == .allowed || PhotosAccess.permission == .limited else { return }
-        let get = await PhotosAccess.answer(request(["id": "not-a-real-id"], op: "photos.get"), scopes: ["send"])
-        #expect(get.status == .failed)
+    @Test func selectionSendsOnlyResizedPixels() throws {
+        let source = NSMutableData()
+        let dest = try #require(CGImageDestinationCreateWithData(source as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil))
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 160, height: 80)).image { _ in }
+        let metadata: [CFString: Any] = [kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 10.0, kCGImagePropertyGPSLatitudeRef: "N"],
+                                        kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFArtist: "fixture"]]
+        CGImageDestinationAddImage(dest, try #require(image.cgImage), metadata as CFDictionary)
+        #expect(CGImageDestinationFinalize(dest))
+        let input = try #require(CGImageSourceCreateWithData(source as CFData, nil))
+        let original = try #require(CGImageSourceCopyPropertiesAtIndex(input, 0, nil) as? [CFString: Any])
+        #expect(original[kCGImagePropertyGPSDictionary] != nil)
+        let answer = PhotosLookup.selectedImage(input, maxPixels: 64)
+        let file = try #require(answer.file)
+        #expect(answer.status == .done && answer.result.isEmpty)
+        #expect(file.type == "image/jpeg" && file.name == "photo.jpg" && file.data.count < 3 * 1024 * 1024)
+        let output = try #require(CGImageSourceCreateWithData(file.data as CFData, nil))
+        let properties = try #require(CGImageSourceCopyPropertiesAtIndex(output, 0, nil) as? [CFString: Any])
+        #expect(properties[kCGImagePropertyPixelWidth] as? Int == 64)
+        #expect(properties[kCGImagePropertyGPSDictionary] == nil)
+        #expect((properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any])?[kCGImagePropertyTIFFArtist] == nil)
     }
 }

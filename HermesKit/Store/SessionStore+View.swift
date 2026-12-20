@@ -402,12 +402,13 @@ extension SessionStore {
     /// The list as it is drawn: pool → filter → pinned → sort → group (`SessionListPipeline`). `botNames`: Group By
     /// Bot's headers.
     func listGroups(order: [String] = [], botNames: [String: String] = [:], now: Date = Date(),
-                    calendar: Calendar = .current, displayPrefs: SessionsViewPrefs? = nil) -> [SessionGroup] {
+                    calendar: Calendar = .current, displayPrefs: SessionsViewPrefs? = nil,
+                    inlineProjects: Bool = false) -> [SessionGroup] {
         let view = displayPrefs ?? self.view
         return SessionListPipeline.groups(SessionListInput(live: sessions, archived: archivedSessions, prefs: view, botFilter: botFilter,
                                                     projectsByProfile: displayProjectsByProfile, projects: projectEntries(order: order, bot: botFilter),
                                                     outside: outsideRows,
-                                                    collapsedGroups: collapsedGroups, openGroups: shownOpenGroups, keepNew: keepNew,
+                                                    collapsedGroups: collapsedGroups, openGroups: inlineProjects ? openGroups : shownOpenGroups, keepNew: keepNew,
                                                     expandedGroups: expandedGroups[groupScope] ?? [],
                                                     chatOrder: device.chatOrder, projectOrder: device.projectOrder,
                                                     botOrder: device.botGroupOrder, favoriteProjects: Set(device.favoriteProjects),
@@ -421,6 +422,7 @@ extension SessionStore {
                                                     projectPRState: projectPRFilter.flatMap { view.projectFilter == [$0.key] && isCodingProject($0.key) ? $0.state : nil },
                                                     projectPipelineBucket: projectPipelineFilter.flatMap { view.projectFilter == [$0.key] && isCodingProject($0.key) ? $0.bucket : nil },
                                                     liveUnderProjects: false, projectRowsOpenPages: projectRowsOpenPages,
+                                                    inlineProjects: inlineProjects,
                                                     openClaw: account.isOpenClaw, openClawGroups: openClawGroups,
                                                     automations: account.isOpenClaw ? cronSessions : [],
                                                     now: now, calendar: calendar))

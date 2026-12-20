@@ -18,11 +18,15 @@ nonisolated final class PagesFakeClient: GatewayClient, Sendable {
     }
     typealias Responder = @Sendable (Request) async throws -> JSONValue
 
-    let account = GatewayAccount(id: "http://127.0.0.1:9735|pages", baseURL: URL(string: "http://127.0.0.1:9735")!, kind: .password,
+    let account: GatewayAccount
+    private static let defaultAccount = GatewayAccount(id: "http://127.0.0.1:9735|pages", baseURL: URL(string: "http://127.0.0.1:9735")!, kind: .password,
                                  username: "pages", label: "pages fixture")
     private let state = Mutex<(log: [Request], responder: Responder)>(([], { _ in .object([:]) }))
 
-    init(_ responder: @escaping Responder = { _ in .object([:]) }) { state.withLock { $0.responder = responder } }
+    init(account: GatewayAccount = PagesFakeClient.defaultAccount, _ responder: @escaping Responder = { _ in .object([:]) }) {
+        self.account = account
+        state.withLock { $0.responder = responder }
+    }
 
     func respond(_ responder: @escaping Responder) { state.withLock { $0.responder = responder } }
     var log: [Request] { state.withLock { $0.log } }

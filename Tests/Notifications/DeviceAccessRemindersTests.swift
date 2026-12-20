@@ -1,6 +1,4 @@
-// [device-access] Reminders for Device Access: the pure plans and shapes (HermesKit/Device/DeviceAccess+Reminders.swift),
-// and a live round trip against the Simulator's own Reminders when this Mac/Simulator has granted it (skipped
-// otherwise, so it never fails on a Simulator without Reminders access).
+// [device-access] Reminder plans and local review without touching the user's reminders.
 
 import EventKit
 import Foundation
@@ -92,31 +90,42 @@ import Testing
         #expect(dayBody["notes"] == "2%" && dayBody["completed"] == true && dayBody["completed_at"] != nil)
     }
 
-    // MARK: Live (the Simulator's own Reminders; skipped unless this run has full access)
-
-    @Test func liveCreateListUpdateAndCleanUpARealReminder() async throws {
-        guard RemindersAccess.permission == .allowed else { return }   // no grant on this Simulator: nothing to verify
-        let title = "InkBot test \(UUID().uuidString.prefix(8))"
-
-        let create = await RemindersAccess.answer(request("reminders.create", ["title": .string(title), "priority": "low"]), scopes: ["write"])
-        #expect(create.status == .done)
-        let createdId = try #require(create.result["reminder"]?.object?["id"]?.string)
-        #expect(create.result["reminder"]?.object?["title"] == .string(title))
-
-        defer {
-            // Clean up directly through EventKit: the bot contract has no delete op.
-            if let reminder = EventKitAccess.store.calendarItem(withIdentifier: createdId) as? EKReminder {
-                try? EventKitAccess.store.remove(reminder, commit: true)
-            }
+    @Test func updateReviewShowsTheOldTargetAndEachChangedValue() throws {
+        let change = try #require(DeviceAccess.reminderUpdatePlan(request("reminders.update", [
+            "id": "fixture", "title": "New title", "notes": "New notes", "due": .null,
+            "priority": "high", "completed": true
+        ])))
+        let old = ReminderFields(title: "Old title", notes: "Old notes", due: DateComponents(year: 2026, month: 11, day: 1),
+                                 priority: 5, completed: false)
+        let next = old.applying(change)
+        #expect(next.due == nil && next.completed && next.priority == 1)
+        let preview = next.preview(previous: old)
+        for text in ["Old title", "New title", "Old notes", "New notes", String(localized: "No Due Date"),
+                     String(localized: "High"), String(localized: "Yes")] {
+            #expect(preview.contains(text))
         }
+    }
 
-        let list = await RemindersAccess.answer(request("reminders.list", ["search": .string(title)]), scopes: ["read"])
-        #expect(list.status == .done)
-        let foundIt = list.result["reminders"]?.array?.contains { $0.object?["id"]?.string == createdId } ?? false
-        #expect(foundIt)
+    @Test func completionReviewKeepsExistingFieldsAndNamesItsTarget() throws {
+        let change = try #require(DeviceAccess.reminderUpdatePlan(request("reminders.update", ["id": "x", "completed": true])))
+        let old = ReminderFields(title: "Review draft", notes: "Unchanged", due: DateComponents(year: 2026, month: 11, day: 1),
+                                 priority: 3, completed: false)
+        let next = old.applying(change)
+        #expect(next.due == old.due && next.notes == old.notes && next.priority == old.priority)
+        #expect(next.preview(previous: old).contains(old.title))
+    }
 
-        let update = await RemindersAccess.answer(request("reminders.update", ["id": .string(createdId), "completed": true]), scopes: ["write"])
-        #expect(update.status == .done)
-        #expect(update.result["reminder"]?.object?["completed"] == true)
+    @Test func cancelledReviewCannotApprove() async {
+        let review = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await EventKitReview().confirm(title: "Test", message: "Draft", action: "Add")
+        }
+        let approved = await review.value
+        #expect(!approved)
+    }
+
+    @Test func missingWriteScopeStopsBeforeAnyLookup() async {
+        let answer = await RemindersAccess.answer(request("reminders.update", ["id": "x", "completed": true]), scopes: ["read"])
+        #expect(answer.status == .unavailable)
     }
 }

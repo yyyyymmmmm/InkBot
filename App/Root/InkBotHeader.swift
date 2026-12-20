@@ -276,6 +276,7 @@ enum InkBotHeaderMetrics {
     private var secondaryItem: UIBarButtonItem?
     private let toolsGlass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
     private let menuButton = UIButton(configuration: .glass())
+    private(set) lazy var inboxDot = DrawerInboxDot(button: menuButton)
     private let searchButton = InkBotToolButton(type: .system)
     private let openSearch: () -> Void
     private weak var sourceMenu: UIMenu?
@@ -529,6 +530,7 @@ enum InkBotHeaderMetrics {
         showing = true
         returningToTop = false
         if let tabs = host?.tabBarController as? MainTabController {
+            tabs.drawerInbox.attach(inboxDot)
             collapsed = tabs.inkBotHeaderCollapsed
         }
         refreshIdentity()

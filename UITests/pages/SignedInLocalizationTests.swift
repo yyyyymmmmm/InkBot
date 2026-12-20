@@ -193,7 +193,7 @@ final class SignedInLocalizationTests: XCTestCase {
         audit("settings.chat-row", in: app, children: ["工具调用"])
         audit("settings.notifications", in: app)
         tapVisible("settings.config.safety", in: app)
-        audit("settings.device-access", in: app, children: ["contacts", "location", "reminders", "calendar", "alarms", "photos", "health", "motion", "music", "drafts"].map { "device-access.kind.\($0)" } + ["device-access.recent"])
+        audit("settings.device-access", in: app, children: ["calendar", "reminders", "alarms", "drafts", "photos", "contacts", "location"].map { "device-access.kind.\($0)" } + ["device-access.recent", "device-access.manage"])
         XCTAssertFalse(app.buttons["settings.proactivity-beta"].exists)
     }
 

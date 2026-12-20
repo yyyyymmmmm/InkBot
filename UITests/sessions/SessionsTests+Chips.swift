@@ -4,6 +4,37 @@
 import XCTest
 
 extension SessionsTests {
+    @MainActor func test40a_DisplayModesKeepTheRealSessionListAndScope() throws {
+        var app = launch(projectPages: true)
+        func choose(_ mode: String) {
+            app.buttons["sessions.filter"].tap()
+            let menu = app.buttons["sessions.display"].firstMatch
+            XCTAssertTrue(menu.waitForExistence(timeout: 5))
+            menu.tap()
+            let action = app.buttons["sessions.display." + mode].firstMatch
+            XCTAssertTrue(action.waitForExistence(timeout: 5))
+            action.tap()
+        }
+        XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
+        choose("split")
+        let rail = app.scrollViews["sessions.agentRail"]
+        XCTAssertTrue(rail.waitForExistence(timeout: 5))
+        XCTAssertEqual(rail.frame.width, 72, accuracy: 0.5)
+        XCTAssertGreaterThanOrEqual(app.collectionViews["sessions.list"].frame.minX, rail.frame.maxX - 0.5)
+        app.buttons["sessions.agentRail.bot.research"].tap()
+        XCTAssertTrue(waitUntil(6) { self.order(app) == ["s-trip", "s-recipes"] })
+        app.terminate()
+        app = launch(keepView: true, projectPages: true)
+        XCTAssertTrue(app.buttons["sessions.agentRail.all"].waitForExistence(timeout: 10))
+        app.buttons["sessions.agentRail.all"].tap()
+        XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
+        choose("tree")
+        XCTAssertTrue(waitUntil(5) { !app.buttons["sessions.agentRail.all"].exists })
+        XCTAssertTrue(row(app, "s-garden").exists)
+        choose("list")
+        XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 5))
+    }
+
     @MainActor func test40_FixedSwitchAndScopeMenu() throws {
         let app = launch()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
@@ -240,6 +271,23 @@ extension SessionsTests {
         XCTAssertTrue(waitUntil(8) { !scope.exists && website.exists })
     }
 
+    @MainActor func testProjectDirectorySearchRestoresDisclosures() throws {
+        let app = launch(projectPages: true, extra: ["-InkBotDebugSessionsGroupBy", "project"])
+        XCTAssertTrue(header(app, "Website").waitForExistence(timeout: 15))
+        openProject(app, "Website")
+        XCTAssertTrue(row(app, "s-budget").waitForExistence(timeout: 6))
+        XCTAssertFalse(row(app, "s-trip").exists)
+        openSessionSearch(app)
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Lisbon")
+        XCTAssertTrue(row(app, "s-trip").waitForExistence(timeout: 8), "Results include folded Reading")
+        if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap() }
+        else { field.buttons["Clear text"].firstMatch.tap() }
+        XCTAssertTrue(waitUntil(6) { self.row(app, "s-budget").exists && !self.row(app, "s-trip").exists })
+        XCTAssertTrue((header(app, "Website").value as? String)?.hasPrefix("Expanded") == true)
+    }
+
     @MainActor func testProjectDirectoryPlusStartsChat() throws {
         let app = launch(projectPages: true, extra: ["-InkBotDebugSessionsGroupBy", "project"])
         let plus = app.buttons["sessions.project.quickNew.Website"]
@@ -387,12 +435,12 @@ extension SessionsTests {
                        "what needs you first: Website's unread reply, Reading's working chat, then App")
         XCTAssertTrue(nothingPicked(app), "nothing is picked")
         shot(app, "P1-project-pills")
-        // [sessions-ux] A project's row opens its page, as its pill does (it opened in place); the lit pill shows the list again.
+        // Details opens the same page as the pill; the lit pill shows the list again.
         let websiteRow = header(app, "Website")
         XCTAssertTrue(websiteRow.waitForExistence(timeout: 6), "Website's row")
         reveal(app, websiteRow)
-        websiteRow.tap()
-        XCTAssertTrue(app.cells["sessions.projectPage"].waitForExistence(timeout: 6), "the row opens the project's page")
+        app.buttons["sessions.project.details.Website"].tap()
+        XCTAssertTrue(app.cells["sessions.projectPage"].waitForExistence(timeout: 6), "Details opens the project's page")
         XCTAssertTrue(waitUntil(6) { pills[0].isSelected && !self.nothingPicked(app) }, "and lights its pill")
         onScreen(app, pills[0]).tap()
         XCTAssertTrue(waitUntil(6) { self.nothingPicked(app) && !app.cells["sessions.projectPage"].exists }, "the lit pill: the list again")
@@ -580,13 +628,13 @@ extension SessionsTests {
             app.buttons["All Bots"].firstMatch.tap()
         } else { tapChip(app, "research") }
         XCTAssertTrue(waitUntil(6) { self.nothingPicked(app) })
-        // The directory row opens the page. Back returns to every project.
+        // Directory details open the page. Back returns to every project.
         tapSide(app, toProjects)
         XCTAssertTrue(waitUntil(6) { toProjects.isSelected })
         let website = header(app, "Website")
         XCTAssertTrue(website.waitForExistence(timeout: 6))
         reveal(app, website)
-        website.tap()
+        app.buttons["sessions.project.details.Website"].tap()
         XCTAssertTrue(page.waitForExistence(timeout: 6), "Website's page")
         edgeSwipe()
         XCTAssertTrue(waitUntil(6) { !page.exists && toProjects.isSelected && self.nothingPicked(app) && self.headers(app).contains("Website") },
@@ -616,7 +664,7 @@ extension SessionsTests {
         let reading = header(app, "Reading")
         XCTAssertTrue(reading.waitForExistence(timeout: 6))
         reveal(app, reading)
-        reading.tap()
+        app.buttons["sessions.project.details.Reading"].tap()
         XCTAssertTrue(page.waitForExistence(timeout: 6), "Reading's page")
         edgeSwipe()
         XCTAssertTrue(waitUntil(6) { onProjectsList() }, "back to every project, not the Bots side (\(headers(app)))")
@@ -652,21 +700,31 @@ extension SessionsTests {
         XCTAssertTrue(waitUntil(8) { self.headers(app).contains("Today") && !self.headers(app).contains("Recent") }, "\(headers(app))")
         XCTAssertTrue(headers(app).contains { $0.hasPrefix("Yesterday") || $0.hasPrefix("This Week") }, "an earlier day too (\(headers(app)))")
         shot(app, "D1-bots-days")
-        // The Projects side: Website's unread chat and Reading's working one under their projects; App, quiet, is one row.
+        // Even projects with live chats start folded. Opening one leaves its siblings alone.
         tapSide(app, toProjects)
         XCTAssertTrue(toBots.waitForExistence(timeout: 8))
+        let website = header(app, "Website")
+        XCTAssertTrue(website.waitForExistence(timeout: 8))
+        XCTAssertTrue(waitUntil(6) { (website.value as? String)?.hasPrefix("Collapsed") == true && self.order(app).isEmpty })
+        openProject(app, "Website")
+        XCTAssertTrue(row(app, "s-budget").waitForExistence(timeout: 6))
+        XCTAssertFalse(app.cells["sessions.projectPage"].exists)
+        openProject(app, "Reading")
         XCTAssertTrue(waitUntil(8) { self.order(app) == ["s-budget", "s-trip"] }, "the live chats alone (\(order(app)))")
         XCTAssertEqual(rows(under: "Website", app), ["s-budget"])
         XCTAssertEqual(rows(under: "Reading", app), ["s-trip"])
         XCTAssertTrue(rows(under: "App", app).isEmpty, "a quiet project is its row alone")
         shot(app, "D2-projects-live")
-        // The project's name still opens its page.
+        reveal(app, website)
+        website.tap()
+        XCTAssertTrue(waitUntil(6) { self.order(app) == ["s-trip"] })
+        // Returning from Details keeps the same disclosure state.
         reveal(app, header(app, "Reading"))
-        header(app, "Reading").tap()
+        app.buttons["sessions.project.details.Reading"].tap()
         XCTAssertTrue(app.cells["sessions.projectPage"].waitForExistence(timeout: 6), "Reading's page")
         let pill = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sessions.chip.project.' AND selected == true")).firstMatch
         onScreen(app, pill).tap()
-        XCTAssertTrue(waitUntil(6) { !app.cells["sessions.projectPage"].exists && self.order(app) == ["s-budget", "s-trip"] }, "\(order(app))")
+        XCTAssertTrue(waitUntil(6) { !app.cells["sessions.projectPage"].exists && self.order(app) == ["s-trip"] }, "\(order(app))")
         // One tap on a live chat opens it.
         row(app, "s-trip").tap()
         XCTAssertTrue(waitUntil(8) { !app.collectionViews["sessions.list"].isHittable || app.navigationBars.buttons.firstMatch.exists }, "the chat opens")

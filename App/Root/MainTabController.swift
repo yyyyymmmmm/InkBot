@@ -9,6 +9,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     private var reminderObserver: NSObjectProtocol?   // [addon-reminder]
     let services: any AppServices
     let inkBotDrawer = InkBotDrawerPresentation()
+    let drawerInbox = DrawerInboxMonitor()
     // A window keeps the same identity height as the user switches primary lists.
     var inkBotHeaderCollapsed = false
     // [m2/settings] Rebuilt for a gateway switch (`installTabs`): every per-account tab owner is made again for the new
@@ -203,7 +204,10 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     /// The tabs for the signed-in account. `fresh`: a gateway switch — the list screens are made again (an open chat, a
     /// search, collapsed sections and anything else held for the old account go with them) and the selected tab stays.
     func installTabs(fresh: Bool) {
-        if fresh { inkBotDrawer.close(animated: false) }
+        if fresh {
+            inkBotDrawer.close(animated: false)
+            drawerInbox.update(force: true)
+        }
         if fresh || sideChatAccount != services.account?.id {
             openClawSideChatModels.removeAll()
             sideChatOrder.removeAll()
@@ -607,6 +611,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         inkBotDrawer.install(on: self)
+        drawerInbox.sourceChanged = { [weak self] in self?.inkBotDrawer.refresh() }
         view.backgroundColor = InkBotPalette.panePage
         applyTabBarAppearance()
         NotificationCenter.default.addObserver(self, selector: #selector(themeDidChange), name: Theme.didChange, object: nil)
@@ -697,8 +702,14 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         if fresh { StartupTimings.shared.markOnce("launch.freshListVisible") }
     }
 
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        drawerInbox.stop()
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        if !DeviceWord.isMac, let pages = services as? any PagesServices { drawerInbox.start(pages) }
         StartupTimings.shared.markOnce("launch.tabsVisible")
         noteVisibleLaunchList()
         if view.isUserInteractionEnabled, view.window?.isKeyWindow == true {
@@ -716,6 +727,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     func connectionDidChange() {
         botsViewController.setNeedsReload(animated: true)
         pages?.connectionChanged()
+        drawerInbox.update()
         InkBotHeader.refresh(in: services)
         inkBotDrawer.refresh()
         #if targetEnvironment(macCatalyst)
@@ -740,7 +752,10 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
             self.chromeRefreshNeedsBots = false
             self.chromeRefreshNeedsProjects = false
             self.updateBadges()
-            if runBots { InkBotHeader.refresh(in: self.services) }
+            if runBots {
+                self.drawerInbox.update()
+                InkBotHeader.refresh(in: self.services)
+            }
             self.inkBotDrawer.refresh()
             #if targetEnvironment(macCatalyst)
             if let split = self.split, split.isViewLoaded {

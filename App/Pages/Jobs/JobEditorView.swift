@@ -64,12 +64,6 @@ struct JobEditorView: View {
                             }
                         }.jobCard(cardGutter)
                     }
-                    if model.canDeliverToInbox {
-                        Section {
-                            Toggle("Send results to Inbox", isOn: $model.deliversToInbox)
-                                .accessibilityIdentifier("job.editor.inbox")
-                        }.jobCard(cardGutter)
-                    }
                     scheduleSection.id("job.editor.when")
                     if model.showsBotRow { botSection }
                     if results != nil, model.bots.count > 1 {
@@ -79,9 +73,9 @@ struct JobEditorView: View {
                         }
                         .jobCard(cardGutter)
                     }
+                    deliverySection.id("job.editor.deliver")
                     advancedSection
                     if advanced {
-                        deliverySections.id("job.editor.deliver")
                         if model.showsModelRow { modelSection }
                         if model.isOpenClaw { openClawOptionsSection }
                         if !model.isEdit { runNowSection.id("job.editor.end") }
@@ -111,7 +105,7 @@ struct JobEditorView: View {
             .task {
                 // Screenshots: -InkBotPagesJobScroll when|deliver|end (PagesDebug).
                 guard let place = UserDefaults.standard.string(forKey: "InkBotPagesJobScroll") else { return }
-                if place == "deliver" || place == "end" { advanced = true }
+                if place == "end" { advanced = true }
                 try? await Task.sleep(for: .seconds(1.5))
                 proxy.scrollTo("job.editor.\(place)", anchor: place == "end" ? .bottom : .top)
             }
@@ -536,6 +530,7 @@ struct JobEditorView: View {
 
     /// A row's mark: Run History's clock, a platform's own mark, a bot's face.
     private func deliveryIcon(_ id: String) -> AnyView {
+        if id == JobDelivery.inbox { return AnyView(JobSymbolTile(symbol: "tray", size: 28)) }
         if id == JobDelivery.fallback {
             return AnyView(JobSymbolTile(symbol: "clock.arrow.circlepath", size: 28))
         }
@@ -556,19 +551,19 @@ struct JobEditorView: View {
     }
 
     private func deliveryRow(_ row: DeliveryRow) -> some View {
-        JobCheckRow(title: deliveryTitle(row), note: row.note, checked: row.checked, enabled: row.selectable,
+        JobCheckRow(title: row.title, note: row.note, checked: row.checked, enabled: row.selectable,
                     icon: deliveryIcon(row.id), identifier: "job.editor.deliver.\(row.id)") {
             if model.toggleDelivery(row.id) { PagesHaptics.selection() }
         }
     }
 
     @ViewBuilder
-    private var deliverySections: some View {
+    private var deliverySection: some View {
         let groups = model.deliveryGroups
         Section {
-            ForEach(groups.places) { row in
-                if row.id != JobDelivery.inbox || !model.canDeliverToInbox { deliveryRow(row) }
-            }
+            ForEach(groups.places.filter { $0.id == JobDelivery.inbox }) { deliveryRow($0) }
+            ForEach(groups.bots) { deliveryRow($0) }
+            ForEach(groups.places.filter { $0.id != JobDelivery.inbox }) { deliveryRow($0) }
             if model.targetsState == .loading { loadingRow }
         } header: { JobHeader {
             Text(String(localized: "Send Results To"))
@@ -576,6 +571,18 @@ struct JobEditorView: View {
             VStack(alignment: .leading, spacing: dp(4)) {
                 if model.targetsState == .failed {
                     placesFailed.accessibilityIdentifier("job.editor.deliver.failed")
+                } else if model.targetsState == .loaded {
+                    if model.isOpenClaw {
+                        Text("OpenClaw doesn’t support Inbox or bot chat delivery.")
+                    } else {
+                        if !model.canDeliverToInbox {
+                            Text("This gateway doesn’t offer Inbox delivery for this bot.")
+                                .accessibilityIdentifier("job.editor.deliver.no-inbox")
+                        }
+                        if !model.offersBotChats {
+                            Text("This gateway lists no bot chats for delivery.")
+                        }
+                    }
                 }
                 if let note = JobDelivery.needsHomeNote(groups.needsHome) {
                     Text(note).accessibilityIdentifier("job.editor.deliver.needs-home")
@@ -584,16 +591,6 @@ struct JobEditorView: View {
             }
         }.jobGlassInk() }
         .jobCard(cardGutter)
-        if !groups.bots.isEmpty {
-            Section {
-                ForEach(groups.bots) { deliveryRow($0) }
-            } header: { JobHeader {
-                Text(String(localized: "Bot Chats"))
-            } } footer: { InkBotSectionFooter {
-                Text(String(localized: "The bot gets each result in its chat and can act on it."))
-            }.jobGlassInk() }
-            .jobCard(cardGutter)
-        }
     }
 
     /// The places to deliver to didn't load. [mac] There is no pull to refresh with a mouse: a Try Again button instead.

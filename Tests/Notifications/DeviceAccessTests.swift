@@ -25,8 +25,8 @@ import Testing
         #expect(contacts == ["phone": true, "email": true, "birthday": false, "address": false])
         #expect(settings.wire["reminders"] as? [String: Bool] == ["read": true, "write": false])
         #expect(settings.wire["health"] as? [String: Bool] == ["steps": false, "sleep": false, "workouts": false, "heart": false])
-        #expect(settings.summary(.contacts) == "Phone, Email" && settings.summary(.reminders) == "See" && settings.summary(.photos) == "Off")
-        #expect(settings.rowSummary == "2 On")
+        #expect(settings.summary(.contacts) == [String(localized: "Phone"), String(localized: "Email")].joined(separator: ", ") && settings.summary(.reminders) == String(localized: "See") && settings.summary(.photos) == String(localized: "Off"))
+        #expect(settings.rowSummary == String(localized: "\(2) On"))
     }
 
     @Test func build550sContactsStillLoad() throws {
@@ -46,7 +46,7 @@ import Testing
         #expect(settings.precision == "exact" && settings.scopes(.location) == ["exact", "locked"])
         #expect(settings.wire["location"] as? [String: Bool] == ["city": true, "address": true, "exact": true, "locked": true],
                 "the add-on hears exact as city, address and exact")
-        #expect(settings.summary(.location) == "Exact, While Locked")
+        #expect(settings.summary(.location) == String(localized: "\(String(localized: "Exact")), While Locked"))
         settings.set(.location, "exact", on: false)
         #expect(settings.precision == nil && !settings.shares(.location) && !settings.has(.location, "locked"))
     }
@@ -64,6 +64,77 @@ import Testing
         #expect(requests[0].strings("fields") == ["phone", "ssn"] && requests[0].kind == .contacts)
         #expect(requests[1].op == "photos.list" && requests[1].kind == nil)
         #expect(requests[2].int("limit") == 5 && requests[2].hasTime("start") == false && requests[2].date("start") != nil)
+    }
+
+    @Test func recipientMetadataComesOnlyFromTheEnvelope() throws {
+        var item: [String: Any] = ["id": id, "op": "reminders.list", "profile": "otto",
+                                   "args": ["provider": "other", "task_id": "other", "taskID": "other"]]
+        let legacy = try #require(DeviceAccess.requests(["requests": [item]]).first)
+        let once = try #require(DeviceGrant.candidate(legacy, owner: "gateway"))
+        #expect(once.provider.isEmpty && once.taskID.isEmpty)
+        #expect(!once.canRemember && !once.matches(once))
+        item["provider"] = "service"
+        item["task_id"] = "job"
+        let trusted = try #require(DeviceAccess.requests(["requests": [item]]).first)
+        #expect(trusted.provider == "service" && trusted.taskID == "job")
+        item["task_id"] = 123
+        #expect(DeviceAccess.requests(["requests": [item]]).isEmpty)
+    }
+
+    private func grant(_ op: String, _ args: [String: JSONValue] = [:], task: String = "") -> DeviceGrant? {
+        DeviceGrant.candidate(.init(id: id, op: op, args: args, bot: "otto", provider: "service", taskID: task),
+                              owner: "gateway")
+    }
+
+    @Test func grantsBindTheWholeRecipientAndReadScope() throws {
+        let saved = try #require(grant("reminders.list"))
+        let decoded = try JSONDecoder().decode(DeviceGrant.self, from: JSONEncoder().encode(saved))
+        let next = try #require(grant("reminders.list"))
+        #expect(decoded.id != next.id && decoded.matches(next))
+        let keys: [WritableKeyPath<DeviceGrant, String>] = [\.owner, \.bot, \.provider, \.taskID, \.op]
+        for key in keys {
+            var changed = next
+            changed[keyPath: key] = "different"
+            #expect(!saved.matches(changed))
+        }
+        var broader = next
+        broader.scopes.insert("write")
+        #expect(!broader.canRemember && !saved.matches(broader))
+        #expect(grant("calendar.list")?.canRemember == true)
+        if DeviceAccess.Kind.alarms.available { #expect(grant("alarms.list")?.canRemember == true) }
+        for op in DeviceAccess.changingOps { #expect(grant(op, ["kind": "email"])?.canRemember != true) }
+    }
+
+    @Test func taskGrantsCannotReuseChatOrExpandTheirReadWindow() throws {
+        let task = try #require(grant("reminders.list", task: "job"))
+        let chat = try #require(grant("reminders.list"))
+        #expect(task.canRemember && !task.matches(chat))
+        #expect(grant("reminders.list", ["include_completed": true], task: "job") == nil)
+        #expect(grant("reminders.create", task: "job") == nil)
+        #expect(grant("alarms.list", task: "job") == nil)
+        #expect(grant("calendar.list", task: "job") == nil, "The handler defaults to a week")
+        let day = try #require(Calendar.current.dateInterval(of: .day, for: .now))
+        var args: [String: JSONValue] = ["start": .string(DeviceAccess.stamp(day.start)),
+                                         "end": .string(DeviceAccess.stamp(day.end))]
+        #expect(grant("calendar.list", args, task: "job")?.canRemember == true)
+        args["end"] = .string(DeviceAccess.stamp(day.end.addingTimeInterval(1)))
+        #expect(grant("calendar.list", args, task: "job") == nil)
+    }
+
+    @Test func oneTimeScopesAreNarrowerThanLegacySwitches() {
+        let settings = DeviceGrant.capabilities
+        #expect(settings.contacts == [.phone, .email] && settings.scopes(.location) == ["city"])
+        for op in ["health.summary", "motion.activity", "music.now", "music.control", "unknown"] {
+            #expect(grant(op) == nil)
+        }
+        #expect(grant("contacts.search", ["fields": ["birthday"]]) == nil)
+        #expect(grant("contacts.search", ["fields": ["phone"]])?.scopes == ["phone"])
+        #expect(grant("location.get", ["locked": true]) == nil)
+        #expect(grant("location.get", ["precision": "exact"]) == nil)
+        #expect(grant("location.get")?.scopes == ["city"])
+        #expect(grant("photos.search")?.scopes == ["find"])
+        #expect(grant("photos.get")?.scopes == ["send"])
+        #expect(grant("drafts.create", ["kind": "email"])?.scopes == ["email"])
     }
 
     @Test func thisPhoneChecksEveryRequestAgainstItsSwitches() {
@@ -86,17 +157,18 @@ import Testing
 
     /// Audit 09-12: what bots hear names this device and this app, never "this phone" on a Mac or iPad.
     @Test func botWordsNameThisDevice() {
-        #expect(DeviceAccess.offWords(.contacts) == "Contacts sharing is off on this \(DeviceWord.name).")
+        #expect(DeviceAccess.offWords(.contacts) == "\(DeviceAccess.Kind.contacts.title) sharing is off on this \(DeviceWord.name).")
         #expect(DeviceAccess.notAllowedWords(.photos).hasPrefix(AppIdentity.current.displayName + " isn’t allowed"))
         #expect(DeviceAccess.scopeOffWords(.reminders, ["write"]).hasSuffix("is off on this \(DeviceWord.name)."))
     }
 
-    /// Audit 09-14: drafts come to the device and alarms are set on it; the other kinds go up when a bot asks.
+    /// Audit 09-14: the request explains what is shared or changed for each operation.
     @Test func consentSaysWhichWayThingsGo() {
-        #expect(DeviceAccessConsent.message(.contacts).hasPrefix("Your Contacts will be sent to your Hermes gateway"))
-        #expect(!DeviceAccessConsent.message(.drafts).contains("will be sent"))
-        #expect(DeviceAccessConsent.message(.drafts).contains("nothing is sent until you tap Send"))
-        #expect(DeviceAccessConsent.message(.alarms).contains("set alarms and timers"))
+        #expect(DeviceGrantPrompt.disclosure("contacts.search") == String(localized: "Share only the contact details you select."))
+        #expect(DeviceGrantPrompt.disclosure("drafts.create") == String(localized: "Review the draft before sending and share its status."))
+        for op in ["alarms.set", "alarms.timer"] {
+            #expect(DeviceGrantPrompt.disclosure(op) == String(localized: "Set an alarm or timer and share the result."))
+        }
     }
 
     /// Audit 09-8 and 09-9: a wake-up's requests fit its background time; a late one that changes something may
@@ -146,10 +218,11 @@ import Testing
     }
 
     @Test func recentRequestsSayWhatWasAskedInAFewWords() {
-        #expect(DeviceAccess.describe(request("contacts.search", ["query": "Ann"])) == "Look up “Ann”")
-        #expect(DeviceAccess.describe(request("location.get", ["precision": "city"])) == "Location (city)")
-        #expect(DeviceAccess.describe(request("alarms.timer", ["seconds": 600])) == "Timer 10 min")
-        #expect(DeviceAccess.describe(request("drafts.create", ["kind": "text", "to": ["Ann"]])) == "Text draft to Ann")
+        #expect(DeviceAccess.describe(request("contacts.search", ["query": "Ann"])) == String(localized: "Look up “\("Ann")”"))
+        let city = String(localized: "City")
+        #expect(DeviceAccess.describe(request("location.get", ["precision": "city"])) == String(localized: "Location (\(city))"))
+        #expect(DeviceAccess.describe(request("alarms.timer", ["seconds": 600])) == String(localized: "Timer \(10) min"))
+        #expect(DeviceAccess.describe(request("drafts.create", ["kind": "text", "to": ["Ann"]])) == String(localized: "Text draft to \("Ann")"))
         #expect(DeviceAccess.describe(request("photos.list")) == "photos.list")
     }
 

@@ -31,7 +31,8 @@ struct JobEditorModelTests {
     ]]
 
     /// A gateway that answers the editor's reads and echoes writes.
-    nonisolated static func gateway(job: JSONValue = JobEditorModelTests.job(), write: (@Sendable (PagesFakeClient.Request) async throws -> JSONValue)? = nil)
+    nonisolated static func gateway(job: JSONValue = JobEditorModelTests.job(), delivery: JSONValue = JobEditorModelTests.targets,
+                                    write: (@Sendable (PagesFakeClient.Request) async throws -> JSONValue)? = nil)
         -> PagesFakeClient {
         PagesFakeClient { request in
             if request.method != "GET" {
@@ -39,7 +40,7 @@ struct JobEditorModelTests {
                 return ["id": "made", "name": "Made", "profile": .string(request.query["profile"] ?? "")]
             }
             switch request.path {
-            case "/api/cron/delivery-targets": return targets
+            case "/api/cron/delivery-targets": return delivery
             case "/api/model/options": return models
             case "/api/cron/blueprints": return JobBlueprintTests.catalog
             case "/api/cron/jobs": return .array([job])
@@ -76,17 +77,17 @@ struct JobEditorModelTests {
 
     @Test func aNewJobStartsDailyLocalDefaultModelAndIncomplete() {
         let (model, _) = creator()
-        #expect(model.title == "New Job" && model.actionTitle == "Create")
+        #expect(model.title == String(localized: "New Job") && model.actionTitle == String(localized: "Create"))
         #expect(model.form.frequency == .daily && model.form.schedule == "0 9 * * *" && model.form.deliver == "local" && model.form.model == nil)
         #expect(!model.isDirty && !model.isComplete && !model.canSave)
-        #expect(model.validate() == "Prompt is required.")
+        #expect(model.validate() == String(localized: "Prompt is required."))
         model.form.prompt = "  \n "
-        #expect(model.validate() == "Prompt is required.", "only whitespace is no prompt")
+        #expect(model.validate() == String(localized: "Prompt is required."), "only whitespace is no prompt")
         model.setFrequency(.custom)
         model.setCustomSchedule("  ")
-        #expect(model.validate() == "Prompt and schedule are required.")
+        #expect(model.validate() == String(localized: "Prompt and schedule are required."))
         model.form.prompt = "Do it"
-        #expect(model.validate() == "Schedule is required.")
+        #expect(model.validate() == String(localized: "Schedule is required."))
         model.setCustomSchedule("every 2h")
         #expect(model.isComplete && model.canSave && model.isDirty)
         #expect(model.showsBotRow && model.showsModelRow)
@@ -121,24 +122,82 @@ struct JobEditorModelTests {
         #expect(model.updates() == ["name": "Morning mail"])
     }
 
-    @Test func inboxSwitchUsesOnlyAdvertisedDeliveryAndPreservesOtherTargets() async {
+    nonisolated static let inboxTargets: JSONValue = ["targets": [["id": "inbox"], ["id": "bot-chat:research"], ["id": "telegram"]]]
+
+    @Test func newJobDefaultsToAdvertisedInboxUnlessDeliveryWasChosen() async {
+        let (model, _) = creator(client: Self.gateway(delivery: Self.inboxTargets))
+        #expect(!model.toggleDelivery("inbox"))
+        #expect(!model.toggleDelivery("bot-chat:research"))
+        await model.load()
+        #expect(model.canDeliverToInbox && model.offersBotChats && !model.isDirty)
+        #expect(model.createBody()["deliver"] == "inbox")
+        #expect(!model.toggleDelivery("bot-chat:unlisted"))
+        model.toggleDelivery("bot-chat:research")
+        model.toggleDelivery("local")
+        await model.reloadTargets()
+        #expect(model.createBody()["deliver"] == "local")
+        #expect(model.deliveryGroups.bots.allSatisfy { !$0.checked })
+
+        let (early, _) = creator(client: Self.gateway(delivery: Self.inboxTargets))
+        early.toggleDelivery("local")
+        await early.load()
+        #expect(early.form.deliver == "local")
+    }
+
+    @Test func switchingBotKeepsOtherRoutesButDropsUnavailableDraftTargets() async throws {
         let client = PagesFakeClient { request in
-            if request.path == "/api/cron/delivery-targets" { return ["targets": [["id": "inbox"], ["id": "telegram"]]] }
-            return [:]
+            guard request.path == "/api/cron/delivery-targets" else { return [:] }
+            return request.query["profile"] == "research" ? Self.targets : Self.inboxTargets
         }
         let (model, _) = creator(client: client)
-        model.deliversToInbox = true
-        #expect(!model.canDeliverToInbox && !model.deliversToInbox)
         await model.load()
-        #expect(model.canDeliverToInbox && !model.deliversToInbox)
-        model.deliversToInbox = true
-        model.deliversToInbox = true
-        #expect(model.createBody()["deliver"] == "inbox")
+        model.toggleDelivery("bot-chat:research")
         model.toggleDelivery("telegram")
-        model.deliversToInbox = false
-        #expect(model.createBody()["deliver"] == "telegram")
         model.chooseProfile("research")
-        #expect(!model.canDeliverToInbox)
+        for _ in 0..<100 where model.targetsState == .loading { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.targetsState == .loaded && !model.canDeliverToInbox && !model.offersBotChats)
+        #expect(model.createBody()["deliver"] == "telegram")
+    }
+
+    @Test func inboxAndBotChatRoundTripThroughCreateAndEdit() async throws {
+        let (model, client) = creator(client: Self.gateway(delivery: Self.inboxTargets), profile: "research")
+        model.form.prompt = "Read the feeds"
+        await model.load()
+        #expect(model.isDirty)
+        model.toggleDelivery("bot-chat:research")
+        model.toggleDelivery("telegram")
+        #expect(await model.save() == .created("research|made"))
+        let posted = try #require(client.log.first { $0.method == "POST" }?.body?["deliver"])
+        #expect(posted == "inbox,bot-chat:research,telegram")
+
+        let json = Self.job(["deliver": posted])
+        let (edit, writes) = editor(json, client: Self.gateway(job: json, delivery: Self.inboxTargets))
+        await edit.load()
+        #expect(edit.updates() == nil)
+        #expect(edit.deliveryGroups.places.filter(\.checked).map(\.id) == ["inbox", "telegram"])
+        #expect(edit.deliveryGroups.bots.filter(\.checked).map(\.id) == ["bot-chat:research"])
+        edit.toggleDelivery("inbox")
+        #expect(await edit.save() == .saved)
+        let put = try #require(writes.log.first { $0.method == "PUT" }?.body)
+        #expect(put == ["updates": ["deliver": "bot-chat:research,telegram"]])
+        let updated = try #require(put["updates"]?["deliver"])
+        let (reopened, _) = editor(Self.job(["deliver": updated]))
+        await reopened.load()
+        #expect(reopened.deliveryGroups.bots.first?.checked == true)
+        #expect(reopened.updates() == nil)
+    }
+
+    @Test func advertisedInboxDoesNotRewriteExistingDelivery() async {
+        for route in ["local", "local,telegram", "telegram:-100123:7,custom:room"] {
+            let json = Self.job(["deliver": .string(route)])
+            let (edit, _) = editor(json, client: Self.gateway(job: json, delivery: Self.inboxTargets))
+            await edit.load()
+            #expect(edit.form.deliver == route)
+            edit.form.name = "Renamed"
+            #expect(edit.updates() == ["name": "Renamed"])
+            edit.toggleDelivery("inbox")
+            #expect(JobDelivery.parse(edit.form.deliver) == JobDelivery.parse(route).filter { $0 != "local" } + ["inbox"])
+        }
     }
 
     @Test func createBodyHasNoEmptyNameAndNoModelKeysByDefault() {
@@ -197,7 +256,11 @@ struct JobEditorModelTests {
         model.setFrequency(.custom)
         model.setCustomSchedule("banana")
         #expect(await model.save() == .failed)
-        #expect(model.failure == "Invalid schedule 'banana'. Use:")
+        let detail = "'banana'. Use:"
+        let expected = Bundle.main.preferredLocalizations.first == "zh-Hans"
+            ? String(localized: "Invalid schedule: \(detail)")
+            : "Invalid schedule 'banana'. Use:"
+        #expect(model.failure == expected)
         #expect(model.scheduleRejected && model.failureTick == 1)
         #expect(model.form.prompt == "Do it" && model.form.schedule == "banana" && model.canSave)
         model.setCustomSchedule("banana")
@@ -207,12 +270,13 @@ struct JobEditorModelTests {
     }
 
     @Test func refusalsArePlainWords() {
-        #expect(JobsStore.editReason(httpError(400, "")) == "The gateway did not say why.")
-        #expect(JobsStore.editReason(HTTPError(status: 500, body: "<html><body>Bad Gateway</body></html>")) == "The gateway did not say why.")
-        #expect(JobsStore.editReason(HTTPError(status: 503, body: "")) == "The gateway did not say why.")
+        let noReason = String(localized: "The gateway did not say why.")
+        #expect(JobsStore.editReason(httpError(400, "")) == noReason)
+        #expect(JobsStore.editReason(HTTPError(status: 500, body: "<html><body>Bad Gateway</body></html>")) == noReason)
+        #expect(JobsStore.editReason(HTTPError(status: 503, body: "")) == noReason)
         #expect(JobsStore.editReason(HTTPError(status: 502, body: "")) == JobsStore.slowAnswer, "an edge timeout: the write may have landed")
-        #expect(JobsStore.editReason(HTTPError(status: 422, body: #"{"detail":[{"type":"missing","loc":["body","schedule"]}]}"#)) == "The gateway did not say why.")
-        #expect(JobsStore.editReason(HTTPError(status: 400, body: #"{"detail":{"code":7}}"#)) == "The gateway did not say why.")
+        #expect(JobsStore.editReason(HTTPError(status: 422, body: #"{"detail":[{"type":"missing","loc":["body","schedule"]}]}"#)) == noReason)
+        #expect(JobsStore.editReason(HTTPError(status: 400, body: #"{"detail":{"code":7}}"#)) == noReason)
         let long = JobsStore.editReason(httpError(400, String(repeating: "word ", count: 80)))
         #expect(long.count <= 200 && long.hasSuffix("…"))
         #expect(JobsStore.editReason(httpError(404, "Not Found")) == JobsStore.missingRoute, "a Hermes without the route")
@@ -254,7 +318,7 @@ struct JobEditorModelTests {
         let (model, _) = creator(client: client)
         await model.load()
         #expect(model.targetsState == .failed && model.modelsState == .failed && model.blueprints.isEmpty)
-        #expect(model.deliveryRows.map(\.title) == ["Run History Only"])
+        #expect(model.deliveryRows.map(\.title) == [JobDelivery.localLabel])
         model.form.prompt = "Do it"
         #expect(await model.save() == .created("default|made"))
     }
@@ -277,7 +341,7 @@ struct JobEditorModelTests {
     @Test func aBlueprintWaitsForItsRequiredFieldsAndLeavesOutABlankOptionalOne() {
         let watch = Blueprint.list(JobBlueprintTests.catalog)[1]
         let (model, _) = creator(blueprint: watch)
-        #expect(!model.isComplete && model.validate() == "Fill in every field.")
+        #expect(!model.isComplete && model.validate() == String(localized: "Fill in every field."))
         model.setSlot("item", "PS5 at example.com")
         #expect(model.isComplete)
         #expect(model.blueprintValues() == ["item": "PS5 at example.com", "condition": "the all-in price drops below my target", "interval_h": "6"])
@@ -301,7 +365,11 @@ struct JobEditorModelTests {
         let client = Self.gateway { _ in throw httpError(422, "422: invalid time '25:00' — use HH:MM (24h)") }
         let (model, _) = creator(client: client, blueprint: Blueprint.list(JobBlueprintTests.catalog)[0])
         #expect(await model.save() == .failed)
-        #expect(model.failure == "invalid time '25:00' — use HH:MM (24h)")
+        let time = "25:00"
+        let expected = Bundle.main.preferredLocalizations.first == "zh-Hans"
+            ? String(localized: "Invalid time '\(time)' — use HH:MM (24h)")
+            : "invalid time '25:00' — use HH:MM (24h)"
+        #expect(model.failure == expected)
         #expect(model.failedField == "time")
         model.setSlot("time", "09:00")
         #expect(model.failedField == nil)
@@ -311,7 +379,7 @@ struct JobEditorModelTests {
         let client = Self.gateway { _ in throw httpError(404, "Unknown blueprint: morning-brief") }
         let (model, _) = creator(client: client, blueprint: Blueprint.list(JobBlueprintTests.catalog)[0])
         #expect(await model.save() == .failed)
-        #expect(model.failure == "This blueprint is no longer available.")
+        #expect(model.failure == String(localized: "This blueprint is no longer available."))
         try await Task.sleep(for: .milliseconds(100))
         #expect(client.logLines.contains("GET /api/cron/blueprints?profile=default"))
     }
@@ -326,7 +394,7 @@ struct JobEditorModelTests {
 
     @Test func anOpenedJobIsNotDirtyAndSaveWaitsForAChange() {
         let (model, _) = editor()
-        #expect(model.title == "Edit Job" && model.actionTitle == "Save")
+        #expect(model.title == String(localized: "Edit Job") && model.actionTitle == String(localized: "Save"))
         #expect(model.form.name == "Morning mail" && model.form.frequency == .weekdays && model.form.deliver == "local,telegram")
         #expect(!model.isDirty && model.isComplete && !model.canSave && model.updates() == nil)
         #expect(!model.showsBotRow, "a job cannot move between bots")
@@ -432,7 +500,7 @@ struct JobEditorModelTests {
         model.store.onJobRemoved = { key in removed.withLock { $0.append(key) } }
         model.form.name = "Mail"
         #expect(await model.save() == .failed)
-        #expect(model.failure == "This job no longer exists.")
+        #expect(model.failure == String(localized: "This job no longer exists."))
         #expect(removed.withLock { $0 } == ["research|j1"])
     }
 
@@ -455,7 +523,7 @@ struct JobEditorModelTests {
         let (model, _) = creator(client: client)
         model.form.prompt = "Do it"
         #expect(await model.save() == .failed)
-        #expect(model.failure == "The gateway is taking a while. Check the list before trying again.")
+        #expect(model.failure == String(localized: "The gateway is taking a while. Check the list before trying again."))
         try await Task.sleep(for: .milliseconds(100))
         #expect(client.logLines.contains { $0.hasPrefix("GET /api/cron/jobs?") }, "it may have landed: the list shows the truth")
         #expect(client.log.filter { $0.method == "POST" }.count == 1, "never retried by itself")

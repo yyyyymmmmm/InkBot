@@ -195,7 +195,8 @@ extension AppModel {
             }
         }
         push.sync()
-        DeviceAccessCenter.shared.accountReady()     // [device-access] this gateway hears what this phone shares
+        DeviceAccessCenter.shared.gatewayName = account.baseURL.host ?? "Hermes"
+        DeviceAccessCenter.shared.accountReady()
         PluginUpdateFlow.shared.afterLaunch(model: self)   // [plugin-updates] which plugins have an update
     }
 
@@ -277,7 +278,9 @@ extension AppModel {
     /// A switch that didn't happen (the next gateway couldn't be made current): push talks to the current one again.
     func notificationsResume() {
         guard let client else { return }
-        PushRegistrar.shared.call = Self.pushCall(client)
+        PushRegistrar.shared.call = client.capabilities.contains(.pushRelay) ? Self.pushCall(client) : nil
+        DeviceAccessCenter.shared.gatewayName = client.account.baseURL.host ?? "Hermes"
+        DeviceAccessCenter.shared.accountReady()
         refreshInkBotCards()
         PushRegistrar.shared.sync()
         viewingBeat.poke()   // [viewing]
@@ -291,6 +294,7 @@ extension AppModel {
         cardDeclaration?.cancel()
         cancelPendingAlert()
         NotificationHub.shared.clear()
+        DeviceAccessCenter.shared.leaving(call: stored.map { Self.pushCall($0, vault: signIn.store.vault) })
         PushRegistrar.shared.call = nil
         guard let stored else { return }
         let owner = PushPolicy.owner(url: stored.url, username: stored.username)
@@ -319,9 +323,11 @@ extension AppModel {
         let leaving = push.owner
         // Audit 14-1: that gateway's own saved session, taken before a sign-out removes it from this phone.
         let stored = account.flatMap { signIn.store.stored($0) }
+        let removal = DeviceAccessCenter.shared.leaving()
+        if signingOut, let leaving { DeviceAccessCenter.shared.forget(leaving) }
         if leaving != nil {
             await PushRegistrar.withBudget(seconds: 4) { await push.unregister() }
-            await PushRegistrar.withBudget(seconds: 2) { await DeviceAccessCenter.shared.leaving() }   // [device-access]
+            await PushRegistrar.withBudget(seconds: 2) { _ = await removal?.value }
         }
         if signingOut { push.clear() }
         push.call = nil
@@ -344,6 +350,7 @@ extension AppModel {
         let leaving = push.owner
         let leavingAccount = account
         let stored = leavingAccount.flatMap { signIn.store.stored($0) }
+        DeviceAccessCenter.shared.leaving()
         push.call = nil
         NotificationHub.shared.viewing = nil
         NotificationHub.shared.viewingStored = nil
@@ -351,7 +358,6 @@ extension AppModel {
         let canRemove = stored?.hasSession == true && !sharesGateway(stored!, leaving: leavingAccount)
         let call = canRemove ? stored.map { Self.pushCall($0, vault: signIn.store.vault, persisted: true) } : nil
         Task { @MainActor in
-            await PushRegistrar.withBudget(seconds: 2) { await DeviceAccessCenter.shared.leaving() }
             if let call {
                 await push.removeDevice(from: leaving, call: call)
             }
@@ -388,6 +394,7 @@ extension AppModel {
     /// A saved gateway removed from this phone (not the one in use).
     func notificationsForget(_ account: GatewayAccount, stored: StoredAccount?) async {
         let owner = PushPolicy.owner(url: stored?.url ?? account.baseURL.absoluteString, username: stored?.username ?? account.username ?? "")
+        DeviceAccessCenter.shared.forget(owner)
         // Sent with its own session, before its sign-out ends that session.
         await PushRegistrar.shared.forget(owner, call: stored.map { Self.pushCall($0, vault: signIn.store.vault) })
     }

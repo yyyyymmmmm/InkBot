@@ -24,7 +24,7 @@ extension SessionsTests {
         XCTAssertTrue(app.buttons["sessions.project.quickNew.Field Guide"].waitForExistence(timeout: 6))
         XCTAssertTrue(waitUntil(10) { (guide.value as? String)?.contains("Needs you") == true })
         shot(app, "directory")
-        guide.tap()
+        app.buttons["sessions.project.details.Field Guide"].tap()
         let page = app.cells["sessions.projectPage"]
         XCTAssertTrue(page.waitForExistence(timeout: 8))
         let question = row(app, "cover")
@@ -160,7 +160,7 @@ extension SessionsTests {
         let website = header(app, "Website")
         XCTAssertTrue(website.waitForExistence(timeout: 6))
         reveal(app, website)
-        website.tap()
+        app.buttons["sessions.project.details.Website"].tap()
         let page = app.cells["sessions.projectPage"]
         XCTAssertTrue(page.waitForExistence(timeout: 6))
         let title = page.buttons["sessions.projectPage.switch"]

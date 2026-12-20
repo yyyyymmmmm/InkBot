@@ -44,9 +44,8 @@
 // - `-InkBotDebugOpenSettings YES`      More › Settings pushed once the app is up
 // - `-InkBotDebugOpenAppearance YES`    [appearance-groups] Appearance's page: over Settings with -InkBotDemoLists and
 //                                   -InkBotDebugOpenSettings; with -InkBotDebugOpenTheme, alone in the sheet (no Theme over it)
-// - `-InkBotDebugOpenDeviceAccess health[.<group>]`   [health-all-types] with -InkBotDemoLists and -InkBotDebugOpenSettings:
-//                                   Device Access › Health (and that group's page) pushed over Settings (screenshots);
-//                                   `-InkBotDebugHealthOn <group or type key>,…` switches those on first, without asking iOS
+// - `-InkBotDebugOpenDeviceAccess <kind>` with -InkBotDemoLists and -InkBotDebugOpenSettings:
+//                                   opens the kind’s settings. Legacy health[.<group>] targets show the protected row.
 // - `-InkBotDebugOpenNotifications YES` open Settings › Notifications once the app is up (screenshots)
 // - `-InkBotDebugOpenVoice conversation|speech|transcription`   [voice picker] open that Settings › Voice page (screenshots)
 // - `-InkBotDebugOwnerPath <w>`         [mac] a window <w> wide (screen points), the sidebar opened and folded, then
@@ -197,21 +196,14 @@ enum ThemeDebugHooks {
         }
     }
 
-    /// [health-all-types] `-InkBotDebugOpenDeviceAccess health[.<group>]`: Device Access, then Health (and a group's page).
+    /// Health & Fitness is a protected row on Device Access, not a detail page.
     private static func openDeviceAccess(on stack: UINavigationController?) {
         guard let stack, let target = UserDefaults.standard.string(forKey: "InkBotDebugOpenDeviceAccess"),
               let kind = DeviceAccess.Kind(rawValue: String(target.split(separator: ".").first ?? "")) else { return }
-        for name in (UserDefaults.standard.string(forKey: "InkBotDebugHealthOn") ?? "").split(separator: ",").map(String.init) {
-            let keys = HealthCatalog.Category(rawValue: name).map(DeviceAccess.Settings.healthKeys) ?? [name]
-            DeviceAccessCenter.shared.set(.health, Set(keys), on: true)
-        }
         let access = DeviceAccessSettingsController()
         stack.pushViewController(access, animated: false)
+        guard kind != .health else { return }
         stack.pushViewController(DeviceAccessKindController(kind: kind, model: access.model), animated: false)
-        let group = target.split(separator: ".").dropFirst().first.flatMap { HealthCatalog.Category(rawValue: String($0)) }
-        if kind == .health, let group {
-            stack.pushViewController(DeviceAccessHealthCategoryController(category: group, model: access.model), animated: false)
-        }
     }
 
     /// [backdrop] `-InkBotDemoChat` with `-InkBotDebugOpenTheme YES`: the Theme page over the demo list, so its chat options
@@ -228,6 +220,12 @@ enum ThemeDebugHooks {
                 }
                 guard let tabs = tabs(in: root) else { return }
                 let settings = SettingsRootController(services: tabs.services)
+                if UserDefaults.standard.string(forKey: "InkBotDebugOpenDeviceAccess") != nil,
+                   let stack = tabs.selectedViewController as? UINavigationController {
+                    stack.pushViewController(settings, animated: false)
+                    openDeviceAccess(on: stack)
+                    return
+                }
                 tabs.botsViewController.navigationController?.pushViewController(settings, animated: false)
                 openDeviceAccess(on: tabs.botsViewController.navigationController)
                 // Shared Chat settings, with demo-only services, for shortcut UI approval captures.

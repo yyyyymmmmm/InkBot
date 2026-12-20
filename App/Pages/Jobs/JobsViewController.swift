@@ -63,9 +63,11 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         DesktopBars.markThin(item)   // [mac] Stress test 2026-10-28 #58: as heavy as the magnifier beside it
         return item
     }()
-    // [v0.23.6] Cron Inbox button: hidden until the gateway answers `inbox.list` (older gateways returning `-32601` stay hidden).
-    private var inboxStore: CronInboxStore?
-    private var inboxProfile: String?
+    // Approvals are independent of inbox.list support.
+    var notificationInbox: AIInbox? {
+        guard let services, services.gateway === store.client else { return nil }
+        return AIInbox.shared(for: services)
+    }
     private lazy var inboxItem: UIBarButtonItem = {
         let item = UIBarButtonItem(image: UIImage(systemName: "tray"), primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
@@ -196,7 +198,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
     }
 
     private func updateScopeBar() {
-        let barExtras = inboxStore?.supported == true ? [inboxItem, addItem] : [addItem]
+        let barExtras = notificationInbox != nil ? [inboxItem, addItem] : [addItem]
         scopeItem.update(scope: scope, bots: services?.bots ?? [], on: navigationItem, extra: barExtras, search: searchCapsule?.searchItem)
     }
 
@@ -460,7 +462,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
            searchCapsule?.isSearchShown != true {
             let offersButton = (emptyConfiguration as? UIContentUnavailableConfiguration)?.button != nil
             var items: [UIBarButtonItem] = offersButton ? [] : [addItem]
-            if inboxStore?.supported == true { items.insert(inboxItem, at: 0) }
+            if notificationInbox != nil { items.insert(inboxItem, at: 0) }
             if navigationItem.rightBarButtonItems ?? [] != items { navigationItem.rightBarButtonItems = items }
         }
         skeleton.update(waiting: !store.hasList && store.loading)
@@ -584,27 +586,19 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
     }
 
     private func pulledToRefresh() {
-        let inbox = ensureInboxStore(), profile = currentInboxProfile()
+        let inbox = notificationInbox, profile = currentInboxProfile()
         pull.refresh(collectionView) { [store] in
             await store.refresh()
-        } companion: {
+        } companion: { [weak self] in
             await inbox?.refresh(profile: profile)
+            self?.updateInboxItem()
         }
     }
 
-    // MARK: [v0.23.6] Cron Inbox
+    // MARK: AI notifications
 
-    func ensureInboxStore() -> CronInboxStore? {
-        guard let client = services?.gateway, client === store.client else { return nil }
-        let profile = currentInboxProfile()
-        if let existing = inboxStore, inboxProfile == profile, existing.client === client {
-            return existing
-        }
-        let created = CronInboxStore(client: client)
-        created.onChange = { [weak self] in self?.setNeedsReload() }
-        inboxProfile = profile
-        inboxStore = created
-        return created
+    var inboxUnreadCount: Int {
+        notificationInbox?.unreadCount(profile: currentInboxProfile()) ?? 0
     }
 
     private func currentInboxProfile() -> String? {
@@ -613,29 +607,43 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
     }
 
     func refreshInbox() {
-        guard let store = ensureInboxStore() else { return }
+        guard let inbox = notificationInbox else { return }
         let profile = currentInboxProfile()
-        Task { await store.refresh(profile: profile) }
+        Task { [weak self] in
+            await inbox.refresh(profile: profile)
+            self?.updateInboxItem()
+        }
     }
 
     private func updateInboxItem() {
-        let unread = inboxStore?.unreadCount ?? 0
+        let unread = inboxUnreadCount
         inboxItem.image = UIImage(systemName: unread > 0 ? "tray.full.fill" : "tray")
         inboxItem.accessibilityLabel = unread > 0 ? String(localized: "Inbox, \(unread) unread") : String(localized: "Inbox")
     }
 
     func openInbox(from host: UIViewController) {
-        guard let store = ensureInboxStore(), let navigation = host.navigationController else { return }
-        let profile = currentInboxProfile()
-        let vc = CronInboxViewController(store: store, profile: profile) { [weak self, weak navigation] item in
-            guard let self, let services = self.services, services.gateway === self.store.client,
-                  let nav = navigation else { return }
-            let summary = CronInboxAPI.sessionSummary(for: item)
-            let chat = self.makeChat(services.chat(for: summary))
-            chat.navigationItem.largeTitleDisplayMode = .never
-            ChatViewController.push(chat, on: nav) {}
+        notificationInbox?.open(from: host, profile: currentInboxProfile(), jobs: self, makeChat: makeChat)
+    }
+
+    /// A global notification may belong to a bot outside the schedule list's current scope.
+    /// Resolve it without changing that scope or selecting a namesake on another bot.
+    func openInboxJob(_ run: CronInboxItem, from host: UIViewController) async -> Bool {
+        guard let services, services.gateway === store.client, let nav = host.navigationController,
+              let source = nav.topViewController, !run.jobId.isEmpty else { return false }
+        let target: JobsViewController
+        if store.scope == PagesScope.all || store.scope == run.profile {
+            target = self
+        } else {
+            let scoped = JobsStore(client: store.client, account: store.account, directory: nil, scope: run.profile)
+            scoped.readOnlyGateway = store.readOnlyGateway
+            target = JobsViewController(store: scoped, scope: scope, services: services, makeChat: makeChat)
         }
-        navigation.pushViewController(vc, animated: true)
+        let key = run.profile + "|" + run.jobId
+        if target.store.job(key: key) == nil { await target.store.refresh() }
+        guard services.gateway === store.client, nav.topViewController === source, !Task.isCancelled,
+              let job = target.store.job(key: key), job.owner == run.profile, job.id == run.jobId else { return false }
+        target.openDetail(key, from: host)
+        return true
     }
 
     // MARK: Search

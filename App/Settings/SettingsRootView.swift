@@ -1643,7 +1643,7 @@ struct SettingsRootView: View {
             DeviceWord.isMac ? Theme.shared.state.skin.label : Theme.shared.state.skin.label + " · " + AppearanceSetting.shown.title
         case .notifications: model.notificationsSummary
         case .sounds: SoundsHapticsPage.summary(model: model)
-        case .deviceAccess: DeviceAccessCenter.shared.settings.rowSummary
+        case .deviceAccess: DeviceAccessCenter.shared.requestsEnabled ? nil : String(localized: "Paused")
         case .capabilities: CapabilitiesIssues.moreStatus()?.text ?? PluginUpdateReminder.shared.hubValue
         case .about where !DeviceWord.isMac: AboutView.appVersion
         default: nil

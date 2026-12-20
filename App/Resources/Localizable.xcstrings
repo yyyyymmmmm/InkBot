@@ -1,6 +1,368 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Access History": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访问记录"
+          }
+        }
+      }
+    },
+    "Agents can prepare an email or text. You review it and tap Send yourself.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体可以起草邮件或短信，由你检查并发送。"
+          }
+        }
+      }
+    },
+    "Allow Agent Requests": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许智能体请求访问"
+          }
+        }
+      }
+    },
+    "Answered (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已响应（%lld）"
+          }
+        }
+      }
+    },
+    "Ask When Needed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按需询问"
+          }
+        }
+      }
+    },
+    "City Only · Once": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅城市 · 仅此一次"
+          }
+        }
+      }
+    },
+    "Health & Fitness": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "健康与健身"
+          }
+        }
+      }
+    },
+    "Manage Agent Access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理智能体授权"
+          }
+        }
+      }
+    },
+    "No agent has access yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未授权任何智能体。"
+          }
+        }
+      }
+    },
+    "No requests yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无访问请求。"
+          }
+        }
+      }
+    },
+    "Other Access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他访问"
+          }
+        }
+      }
+    },
+    "Pausing requests keeps existing grants and doesn’t change system permissions.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停请求会保留已有授权，不会更改系统权限。"
+          }
+        }
+      }
+    },
+    "Protected · Unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受保护 · 暂不可用"
+          }
+        }
+      }
+    },
+    "Push Registration": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推送注册"
+          }
+        }
+      }
+    },
+    "Revoke Access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销授权"
+          }
+        }
+      }
+    },
+    "Revoke All Access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销全部授权"
+          }
+        }
+      }
+    },
+    "Revoke access for all agents?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销所有智能体的授权？"
+          }
+        }
+      }
+    },
+    "System Permissions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统权限"
+          }
+        }
+      }
+    },
+    "Task: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务：%@"
+          }
+        }
+      }
+    },
+    "When an agent needs access, you can review the request and decide whether to allow it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体需要访问时，你可以查看请求并决定是否允许。"
+          }
+        }
+      }
+    },
+    "You Choose": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由你选择"
+          }
+        }
+      }
+    },
+    "You Send": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由你发送"
+          }
+        }
+      }
+    },
+    "You can share your city once per request. Agents don’t get your precise location.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次仅分享所在城市，不提供精确位置。"
+          }
+        }
+      }
+    },
+    "You choose which contacts to share each time. Agents can’t browse your address book.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次由你选择要分享的联系人，智能体无法浏览通讯录。"
+          }
+        }
+      }
+    },
+    "You choose which photos to share each time. Agents can’t browse your library.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次由你选择要分享的照片，智能体无法浏览图库。"
+          }
+        }
+      }
+    },
+    "sessions.display": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display Mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示方式"
+          }
+        }
+      }
+    },
+    "sessions.display.list": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "List"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列表"
+          }
+        }
+      }
+    },
+    "sessions.display.split": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split View"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分栏"
+          }
+        }
+      }
+    },
+    "sessions.display.tree": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tree"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "树状"
+          }
+        }
+      }
+    },
+    "sessions.tree.collapse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse child chats"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起子会话"
+          }
+        }
+      }
+    },
+    "sessions.tree.expand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand child chats"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开子会话"
+          }
+        }
+      }
+    },
+    "sessions.tree.level": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Level %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %lld 层"
+          }
+        }
+      }
+    },
     "Use two gateway addresses": {
       "localizations": {
         "zh-Hans": {
@@ -12785,6 +13147,146 @@
         }
       }
     },
+    "AI Notifications": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 通知"
+          }
+        }
+      }
+    },
+    "Ask a Follow-Up": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续追问"
+          }
+        }
+      }
+    },
+    "Clear Needs Action": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消「需要处理」标记"
+          }
+        }
+      }
+    },
+    "Couldn’t Load Result": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载结果"
+          }
+        }
+      }
+    },
+    "Couldn’t Update Read Status": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法更新已读状态"
+          }
+        }
+      }
+    },
+    "Needs Action": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要处理"
+          }
+        }
+      }
+    },
+    "No Notifications": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无通知"
+          }
+        }
+      }
+    },
+    "No Result Available": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无结果"
+          }
+        }
+      }
+    },
+    "Notification Unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知不可用"
+          }
+        }
+      }
+    },
+    "Scheduled Task Unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定时任务不可用"
+          }
+        }
+      }
+    },
+    "View Scheduled Task": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看原定时任务"
+          }
+        }
+      }
+    },
+    "OpenClaw doesn’t support Inbox or bot chat delivery.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenClaw 不支持将结果发送至收件箱或智能体聊天。"
+          }
+        }
+      }
+    },
+    "This gateway doesn’t offer Inbox delivery for this bot.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前网关不支持将此智能体的结果发送至收件箱。"
+          }
+        }
+      }
+    },
+    "This gateway lists no bot chats for delivery.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前网关没有可接收结果的智能体聊天。"
+          }
+        }
+      }
+    },
     "Couldn’t Load Inbox": {
       "localizations": {
         "zh-Hans": {
@@ -18184,7 +18686,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发送结果至"
+            "value": "结果发送至"
           }
         }
       }
@@ -34321,7 +34823,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 个未读"
+            "value": "%lld 条未读"
           }
         }
       }
@@ -37275,7 +37777,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "智能体对话（%@）"
+            "value": "智能体聊天（%@）"
           }
         }
       }

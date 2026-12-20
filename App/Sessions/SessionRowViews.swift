@@ -76,6 +76,8 @@ struct SessionRowView: View {
     var onMore: (() -> Void)? = nil
     var phoneList = false
     var turnFailure: String? = nil
+    var treeRow: SessionTree.Row? = nil
+    var toggleBranch: (() -> Void)? = nil
     @State private var over = false
     private var showsHover: Bool {
         guard onMore != nil, !busy else { return false }
@@ -141,7 +143,38 @@ struct SessionRowView: View {
         return Text("\(from)\(Text(" · ").foregroundStyle(Color.inkBotLabel3))\(Text(preview).foregroundStyle(Color.inkBotLabel2))")
     }
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if let branch = treeRow, branch.hasChildren || branch.depth > 0 {
+            HStack(spacing: 0) {
+                if branch.hasChildren, let toggleBranch {
+                    Button(action: toggleBranch) {
+                        Image(systemName: branch.isExpanded ? "chevron.down" : "chevron.forward")
+                            .font(Font.inkBot(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.inkBotLabel2)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(branch.isExpanded
+                        ? String(localized: "sessions.tree.collapse", defaultValue: "Collapse child chats")
+                        : String(localized: "sessions.tree.expand", defaultValue: "Expand child chats"))
+                    .accessibilityValue(displayTitle)
+                    .accessibilityIdentifier("sessions.tree.toggle." + session.id)
+                } else if branch.depth > 0 {
+                    Image(systemName: "arrow.turn.down.forward")
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotLabel3)
+                        .accessibilityHidden(true)
+                }
+                content.accessibilityHint(String(localized: "sessions.tree.level", defaultValue: "Level \(branch.depth + 1)"))
+            }
+            .padding(.leading, CGFloat(min(branch.depth, large ? 2 : 4)) * 10)
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         Group {
             if onMore != nil {
                 rowBody
@@ -1247,6 +1280,7 @@ struct SessionProjectSummary {
     var digestState: SessionProjectState = .quiet
     var onQuickNewChat: (() -> Void)? = nil
     var onPickBotNewChat: (() -> Void)? = nil
+    var onDetails: (() -> Void)? = nil
     var pathSuffix: String?
     var inFavoritesSection = false
     var showPreview = true
@@ -1452,9 +1486,26 @@ struct SessionDateHeaderView: View {
             }
             .modifier(ProjectHeaderMenu(onLook: onLook, onSettings: onSettings, onRename: onRename, onNewChat: onNewChat, onDelete: onDelete, order: order))
             .accessibilityIdentifier("sessions.header")        // [sessions-m9] UI tests read the groups in order
-            // The row opens its page. Give the trailing action its own hit area and VoiceOver focus.
+            // Sibling controls, not children of the disclosure's tap target or VoiceOver element.
             .overlay(alignment: .trailing) {
-                if fold?.opensPage == true, let summary, let start = summary.onQuickNewChat {
+                if let summary, let details = summary.onDetails {
+                    Button(action: details) {
+                        Image(systemName: "info.circle")
+                            .font(Font.inkBot(.body))
+                            .foregroundStyle(Color.inkBotLabel2)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Details")
+                    .accessibilityValue([title, summary.pathSuffix].compactMap { $0 }.joined(separator: ", "))
+                    .accessibilityHint("Opens the project.")
+                    .accessibilityIdentifier("sessions.project.details.\(title)")
+                    .padding(.trailing, ProjectCard.pageTrailing + (summary.onQuickNewChat == nil ? 0 : 44))
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if let summary, fold?.opensPage == true || summary.onDetails != nil, let start = summary.onQuickNewChat {
                     Button(action: start) {
                         Image(systemName: "plus")
                             .font(Font.inkBot(.callout, weight: .medium))
@@ -1819,7 +1870,8 @@ struct SessionDateHeaderView: View {
         // [project-sections] An open section says its count here (a closed one's is in its name, as every group's).
         if let tally, fold?.collapsed != true { parts.append(tally == 1 ? "1 chat" : "\(tally) chats") }
         if let summary {
-            if fold?.opensPage == true {
+            if fold?.opensPage == true || summary.onDetails != nil {
+                if summary.onDetails != nil { parts.append(SessionHeaderFold.countWords(total: summary.total, unread: summary.unread)) }
                 if order?.favorite == true { parts.append(String(localized: "Favorite")) }
                 if let status = summary.statusWords { parts.append(status) }
                 if let preview = summary.preview { parts.append(preview) }

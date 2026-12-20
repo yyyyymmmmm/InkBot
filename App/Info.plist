@@ -77,25 +77,24 @@
 	</dict>
 	<key>NSFaceIDUsageDescription</key><string>$(HQ_DISPLAY_NAME) uses Face ID to unlock the Terminal before it opens a shell on your computer.</string>
 	<key>NSCameraUsageDescription</key><string>$(HQ_DISPLAY_NAME) uses the camera to take photos for chats and scan gateway setup QR codes.</string>
-	<key>NSPhotoLibraryUsageDescription</key><string>$(HQ_DISPLAY_NAME) opens your photos so you can attach them to a chat or use one as a bot’s picture, and finds photos for a bot if you switch that on in Settings › Device Access.</string>
+	<key>NSPhotoLibraryUsageDescription</key><string>Search photos by date when requested. You choose the image to share separately.</string>
 	<key>NSMicrophoneUsageDescription</key><string>$(HQ_DISPLAY_NAME) uses the microphone for voice memos, dictation and voice conversations you start.</string>
 	<key>NSLocalNetworkUsageDescription</key><string>$(HQ_DISPLAY_NAME) discovers and connects to Hermes and OpenClaw gateways on your local network or Tailscale.</string>
 	<key>NSBonjourServices</key><array><string>_openclaw-gw._tcp</string></array>
 	<!-- [device-access] Settings › Device Access › Contacts: a bot looks one person up, with only the details shared. -->
-	<key>NSContactsUsageDescription</key><string>$(HQ_DISPLAY_NAME) looks someone up in your contacts when a bot asks, with only the details you share in Settings › Device Access.</string>
+	<key>NSContactsUsageDescription</key><string>Choose the contact detail to share for this request.</string>
 	<!-- [device-access] Every other kind (hermes-hq-push 0.9.21): only what is switched on in Settings › Device Access. -->
-	<key>NSLocationWhenInUseUsageDescription</key><string>$(HQ_DISPLAY_NAME) tells a bot where you are when it asks, only as precisely as you choose in Settings › Device Access.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>With While Locked on in Settings › Device Access, $(HQ_DISPLAY_NAME) can tell a bot where you are while the app is closed, only as precisely as you choose there.</string>
-	<key>NSRemindersFullAccessUsageDescription</key><string>$(HQ_DISPLAY_NAME) lets a bot see, add and complete your reminders when you switch that on in Settings › Device Access.</string>
-	<key>NSCalendarsFullAccessUsageDescription</key><string>$(HQ_DISPLAY_NAME) lets a bot see your events, and add new ones if you allow it, in Settings › Device Access.</string>
-	<key>NSAlarmKitUsageDescription</key><string>$(HQ_DISPLAY_NAME) sets alarms and timers when a bot asks, if you switch that on in Settings › Device Access.</string>
+	<key>NSLocationWhenInUseUsageDescription</key><string>Use your location to share your city for requests such as local weather. You can enter a city instead.</string>
+	<key>NSRemindersFullAccessUsageDescription</key><string>Find reminders you ask about and save changes you confirm.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key><string>Find events in the requested date range to answer questions about your schedule.</string>
+	<key>NSAlarmKitUsageDescription</key><string>Set alarms and timers you request, such as a morning wake-up alarm.</string>
 	<!-- [app-store-review] HealthLookup.swift requests `toShare: []`: HQ Native only reads Health. The update usage
 	     description is still here because an App Store upload with the HealthKit entitlement requires it (2026-11-01,
 	     4619af35); it says the app never writes to Health. -->
-	<key>NSHealthShareUsageDescription</key><string>$(HQ_DISPLAY_NAME) gives a bot summaries of only the Health data you switch on in Settings › Device Access. It never changes your Health data.</string>
-	<key>NSHealthUpdateUsageDescription</key><string>$(HQ_DISPLAY_NAME) only reads the Health data you choose to share with your bots in Settings › Device Access. It never writes to Health.</string>
-	<key>NSMotionUsageDescription</key><string>$(HQ_DISPLAY_NAME) tells a bot whether you’re walking, driving or still, and your steps, if you switch that on in Settings › Device Access.</string>
-	<key>NSAppleMusicUsageDescription</key><string>$(HQ_DISPLAY_NAME) tells a bot what’s playing and plays music from your library when you allow it in Settings › Device Access.</string>
+	<key>NSHealthShareUsageDescription</key><string>Read only health metrics you select, such as steps, to show your activity.</string>
+	<key>NSHealthUpdateUsageDescription</key><string>Save activity entries you confirm to Health.</string>
+	<key>NSMotionUsageDescription</key><string>Use motion data to show your activity, such as your daily steps.</string>
+	<key>NSAppleMusicUsageDescription</key><string>Find songs in your library for playback.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>$(HQ_DISPLAY_NAME) saves images from your chats to Photos when you ask it to.</string>
 	<!-- [live-words] LiveWords.swift (SpeechAnalyzer): memos and Talk turn speech into text on this phone, never sent anywhere for recognition. -->
 	<key>NSSpeechRecognitionUsageDescription</key><string>$(HQ_DISPLAY_NAME) turns what you say in voice memos and Talk into text on your iPhone, so you can see your words as you speak.</string>

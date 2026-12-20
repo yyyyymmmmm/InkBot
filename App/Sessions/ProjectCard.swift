@@ -982,8 +982,7 @@ struct ProjectCardHeader: View {
     /// name, a star, a count, a caret, a time and a ⋯). The Mac's row that opens a page is quieter: the folder without
     /// its box, no caret, and a trailing ⋯ under the pointer. A click on the row opens the page.
     private var quiet: Bool { DeviceWord.isMac && opensPage && !large }
-    /// Only page-opening projects get the directory layout. Inline groups keep their fold controls.
-    private var directoryRow: Bool { opensPage && !summary.ownGroup }
+    private var directoryRow: Bool { (opensPage || summary.onDetails != nil) && !summary.ownGroup }
     private var standardRow: Bool { directoryRow && (!Density.compact || large) }
     private var showsNestedCard: Bool { directoryRow && summary.hasNested && !ProjectCard.soft && !carded }
     private var hoverMenu: Bool { quiet && menuSpot && !directoryRow }
@@ -1027,6 +1026,13 @@ struct ProjectCardHeader: View {
 
     var body: some View {
         HStack(alignment: large ? .top : .center, spacing: standardRow ? dp(10) : ProjectCard.columnGap) {
+            if summary.onDetails != nil {
+                Image(systemName: summary.collapsed ? "chevron.forward" : "chevron.down")
+                    .font(Font.inkBot(.caption2, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel2)
+                    .frame(width: dp(12), height: large ? boxSize : nil)
+                    .accessibilityHidden(true)
+            }
             folder
                 .animation(motion, value: carded)   // motion-ok: nil unless a fold's unfold runs (reload skips it under Reduce Motion)
                 .geometryGroup()   // [project-unfold] its move down is the list's: only what changes inside it animates
@@ -1121,6 +1127,12 @@ struct ProjectCardHeader: View {
                         .foregroundStyle(dropTarget ? Color.inkBotTint : Color.inkBotLabel)
                         .lineLimit(large ? 3 : 1)
                         .truncationMode(.middle)
+                    if summary.onDetails != nil {
+                        Text("\(summary.total)")
+                            .font(Font.inkBot(.footnote)).monospacedDigit()
+                            .foregroundStyle(Color.inkBotLabel2)
+                            .fixedSize()
+                    }
                     if favorite && !summary.inFavoritesSection {
                         Image(systemName: "star.fill")
                             .font(Font.inkBot(.caption2))
@@ -1154,6 +1166,7 @@ struct ProjectCardHeader: View {
                     }
                 }
             }
+            if summary.onDetails != nil { Color.clear.frame(width: 44, height: 44) }
             if summary.onQuickNewChat != nil {
                 // The independently focusable button is overlaid by SessionDateHeaderView.
                 Color.clear.frame(width: DeviceWord.isMac ? dp(28) : 44, height: DeviceWord.isMac ? dp(30) : 44)

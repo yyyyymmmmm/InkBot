@@ -948,7 +948,16 @@ extension AppModel: SessionsServices {}
         guard let store else { return }
         // [project-pins] On a project's page: a chat pinned there alone unpins there; with Pins Stay in Project on, an
         // unpinned chat pins there alone. A chat pinned everywhere still unpins everywhere (it says so wherever it is).
-        if onProjectPage, let key = drawerProjectKey ?? host?.projectPageKey {
+        let project: String?
+        if onProjectPage {
+            project = drawerProjectKey ?? host?.projectPageKey
+        } else if let host, surface === host, host.isProjectDirectory, host.inlineProjects {
+            project = SessionProjects.key(projectId: session.projectId, cwd: session.cwd, profile: session.profile,
+                                          projectsByProfile: store.displayProjectsByProfile)
+        } else {
+            project = nil
+        }
+        if let key = project {
             if session.projectPinned || (!session.pinned && store.isProjectPinsLocal(key)) {
                 Haptics.play(.selection)
                 store.setProjectPinned(session, project: key, !session.projectPinned)

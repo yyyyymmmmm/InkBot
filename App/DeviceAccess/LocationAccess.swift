@@ -1,8 +1,4 @@
-// [device-access] Location for Device Access (docs/device-access.md): CoreLocation's permission, a one-shot fix
-// (works from the background after a silent push, with Always authorization and the While Locked switch), and
-// reverse geocoding with MapKit's MKReverseGeocodingRequest (iOS 26; CLGeocoder is deprecated as of this OS in favor
-// of it). Location is available on the Mac too (CoreLocation and MapKit both are); it just can't be asked for while
-// the app is in the background there either.
+// [device-access] After consent, share a typed city or a single foreground Core Location fix.
 
 import CoreLocation
 import Foundation
@@ -14,8 +10,7 @@ enum LocationAccess: DeviceAccessHandler {
 
     static var permission: DeviceAccessPermission {
         switch LocationCenter.shared.status {
-        case .authorizedAlways: .allowed
-        case .authorizedWhenInUse: .limited
+        case .authorizedAlways, .authorizedWhenInUse: .allowed
         case .notDetermined: .notAsked
         default: .denied // .denied, .restricted
         }
@@ -23,52 +18,140 @@ enum LocationAccess: DeviceAccessHandler {
 
     static var permissionNote: String? {
         let center = LocationCenter.shared
-        var notes: [String] = []
-        // Audit 09-7: with iOS's Precise Location off, iOS hands out only a rough position (a few km).
-        if center.approximate, center.status == .authorizedAlways || center.status == .authorizedWhenInUse {
-            notes.append("Precise Location is off for \(AppIdentity.current.displayName) in \(DeviceWord.settingsApp), so Street Address and Exact Location are only approximate.")
-        }
-        if center.status == .authorizedWhenInUse {
-            notes.append("In \(DeviceWord.settingsApp) you can allow Location “Always” so While Locked can turn on.")
-        }
-        return notes.isEmpty ? nil : notes.joined(separator: " ")
+        guard permission == .allowed, center.approximate else { return nil }
+        return "Precise Location is off for \(AppIdentity.current.displayName) in \(DeviceWord.settingsApp), so Street Address and Exact Location are only approximate."
     }
 
-    /// city/address/exact ask When In Use (true once it's that or better); locked asks Always (iOS shows the
-    /// upgrade prompt only once; true only once it's actually Always).
+    // A settings switch alone must never trigger the system prompt.
     static func requestPermission(turningOn key: String) async -> Bool {
-        let center = LocationCenter.shared
-        guard center.status != .denied, center.status != .restricted else { return false }
-        if key == "locked" {
-            if center.status == .notDetermined { _ = await center.requestAlways() }
-            if center.status == .authorizedWhenInUse { _ = await center.requestAlways() }
-            return center.status == .authorizedAlways
+        foreground && ["city", "address", "exact"].contains(key) && permission == .allowed
+    }
+
+    private static var foreground: Bool {
+        !Task.isCancelled && DeviceAccessCenter.appOpen && UIApplication.shared.applicationState == .active
+    }
+
+    static func precision(_ asked: String?, scopes: Set<String>) -> String? {
+        let level = asked == "exact" || asked == "address" ? asked : "city"
+        return DeviceAccess.locationPrecision(asked: level, scopes: scopes)
+    }
+
+    static func accuracy(for precision: String) -> CLLocationAccuracy {
+        switch precision {
+        case "exact": kCLLocationAccuracyBest
+        case "address": kCLLocationAccuracyNearestTenMeters
+        default: kCLLocationAccuracyReduced
         }
-        if center.status == .notDetermined { _ = await center.requestWhenInUse() }
-        return center.status == .authorizedWhenInUse || center.status == .authorizedAlways
     }
 
     static func answer(_ request: DeviceAccess.Request, scopes: Set<String>) async -> DeviceAccess.Answer {
-        guard let precision = DeviceAccess.locationPrecision(asked: request.string("precision", max: 10), scopes: scopes) else {
+        guard let precision = Self.precision(request.string("precision", max: 10), scopes: scopes) else {
             return .unavailable(DeviceAccess.offWords(.location))
         }
+        let closed = DeviceAccess.Answer.unavailable("Location needs \(DeviceAccess.app) open on the \(DeviceWord.name).")
+        guard foreground else { return closed }
+        let saved = savedCity()
+        if permission != .allowed || (precision == "city" && saved != nil) {
+            let choice = await chooseSource(saved: saved, canLocate: permission != .denied)
+            guard foreground else { return closed }
+            switch choice {
+            case .manual(let text):
+                return manualCity(text) ?? .unavailable("No city was entered.")
+            case .forget:
+                forgetCity()
+                return .unavailable("The saved city was removed. No location was shared.")
+            case .cancel: return .unavailable("No location was shared.")
+            case .device: break
+            }
+        }
         let center = LocationCenter.shared
-        guard center.status == .authorizedAlways || center.status == .authorizedWhenInUse else {
-            return .unavailable(DeviceAccess.notAllowedWords(.location))
-        }
-        if !DeviceAccessCenter.appOpen {   // [mac] Mac polish #26: a Mac window behind another app's counts as open
-            guard scopes.contains("locked") else {
-                return .unavailable("Location needs \(DeviceAccess.app) open on the \(DeviceWord.name) (While Locked is off).")
-            }
-            // While Locked is on but iOS was later set back to While Using: a background fix would only fail.
-            guard center.status == .authorizedAlways else {
-                return .unavailable("Location needs \(DeviceAccess.app) open on the \(DeviceWord.name) (Location isn’t set to Always).")
+        if center.status == .notDetermined {
+            _ = await center.requestWhenInUse()
+            // System permission UI can leave the app inactive briefly after the delegate callback.
+            for _ in 0..<20 where UIApplication.shared.applicationState == .inactive && !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(50))
             }
         }
-        switch await center.fix(timeout: 15) {
+        guard foreground else { return closed }
+        guard permission == .allowed else { return .unavailable(DeviceAccess.notAllowedWords(.location)) }
+        let fix = await center.fix(accuracy: accuracy(for: precision), timeout: 15)
+        guard foreground, permission == .allowed else { return closed }
+        switch fix {
         case .failed(let message): return .failed(message)
-        case .found(let location): return await Self.result(for: location, precision: precision, approximate: center.approximate)
+        case .found(let location):
+            let answer = await result(for: location, precision: precision, approximate: center.approximate)
+            guard foreground, permission == .allowed else { return closed }
+            return answer
         }
+    }
+
+    private static let cityKey = "deviceAccess.manualCity"
+
+    static func savedCity(in defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: cityKey)
+    }
+
+    static func forgetCity(in defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: cityKey)
+    }
+
+    static func manualCity(_ text: String, defaults: UserDefaults = .standard) -> DeviceAccess.Answer? {
+        let city = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !city.isEmpty, city.count <= 100, city.rangeOfCharacter(from: .newlines) == nil else { return nil }
+        defaults.set(city, forKey: cityKey)
+        return .done(["precision": "city", "source": "manual", "place": .object(["city": .string(city)])])
+    }
+
+    private enum Source: Sendable { case manual(String), device, forget, cancel }
+
+    private static func chooseSource(saved: String?, canLocate: Bool) async -> Source {
+        // The preceding consent alert may still be dismissing.
+        for _ in 0..<20 {
+            guard foreground else { return .cancel }
+            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .first { $0.activationState == .foregroundActive && $0.keyWindow != nil }
+            if let host = FailureAlert.topmost(scene?.keyWindow?.rootViewController),
+               !(host is UIAlertController), host.presentedViewController == nil, host.viewIfLoaded?.window != nil {
+                return await presentChoice(on: host, saved: saved, canLocate: canLocate)
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return .cancel
+    }
+
+    private static func presentChoice(on host: UIViewController, saved: String?, canLocate: Bool) async -> Source {
+        let alert = UIAlertController(title: String(localized: "Share a City"), message: String(localized: "Enter a city for weather or other local requests. Save & Share stores it on this device and shares only the city, without using Location Services."), preferredStyle: .alert)
+        alert.addTextField { field in
+            field.placeholder = String(localized: "City")
+            field.text = saved
+            field.clearButtonMode = .whileEditing
+            field.autocapitalizationType = .words
+        }
+        let (choices, continuation) = AsyncStream<Source>.makeStream(bufferingPolicy: .bufferingOldest(1))
+        defer {
+            continuation.finish()
+            if alert.presentingViewController != nil && !alert.isBeingDismissed { alert.dismiss(animated: false) }
+        }
+        alert.addAction(UIAlertAction(title: String(localized: "Save & Share"), style: .default) { [weak alert] _ in
+            continuation.yield(.manual(alert?.textFields?.first?.text ?? ""))
+        })
+        if canLocate {
+            alert.addAction(UIAlertAction(title: String(localized: "Use Current Location"), style: .default) { _ in continuation.yield(.device) })
+        }
+        if saved != nil {
+            alert.addAction(UIAlertAction(title: String(localized: "Forget Saved City"), style: .destructive) { _ in continuation.yield(.forget) })
+        }
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in continuation.yield(.cancel) })
+        host.present(alert, animated: true)
+        let monitor = Task { @MainActor in
+            while foreground && alert.presentingViewController != nil {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            continuation.finish()
+        }
+        defer { monitor.cancel() }
+        var iterator = choices.makeAsyncIterator()
+        return await iterator.next() ?? .cancel
     }
 
     private static func result(for location: CLLocation, precision: String, approximate: Bool) async -> DeviceAccess.Answer {
@@ -123,6 +206,14 @@ enum LocationAccess: DeviceAccessHandler {
     override init() {
         super.init()
         manager.delegate = self
+        NotificationCenter.default.addObserver(self, selector: #selector(stopFix), name: UIApplication.didEnterBackgroundNotification, object: nil)
+    }
+
+    @objc private func stopFix() {
+        guard let pending = locationPending else { return }
+        manager.stopUpdatingLocation()
+        locationPending = nil
+        pending.finish(.failed("Location requires the app to stay open."))
     }
 
     var status: CLAuthorizationStatus { manager.authorizationStatus }
@@ -132,13 +223,6 @@ enum LocationAccess: DeviceAccessHandler {
     func requestWhenInUse() async -> CLAuthorizationStatus {
         guard status == .notDetermined else { return status }
         return await waitForAuthorizationChange { self.manager.requestWhenInUseAuthorization() }
-    }
-
-    /// From not determined, this shows the base prompt (landing on When In Use, not Always: iOS never offers Always
-    /// on the first ask). From When In Use, it shows the once-only upgrade prompt.
-    func requestAlways() async -> CLAuthorizationStatus {
-        guard status != .denied, status != .restricted else { return status }
-        return await waitForAuthorizationChange { self.manager.requestAlwaysAuthorization() }
     }
 
     private func waitForAuthorizationChange(timeout: Double = 30, _ ask: @MainActor () -> Void) async -> CLAuthorizationStatus {
@@ -169,21 +253,23 @@ enum LocationAccess: DeviceAccessHandler {
     }
 
     /// One fix, or why not, within `timeout` seconds (cancelled and its late answer dropped past it).
-    func fix(timeout: Double) async -> LocationFix {
-        guard CLLocationManager.locationServicesEnabled() else { return .failed("Location Services is off on this device.") }
+    func fix(accuracy: CLLocationAccuracy, timeout: Double) async -> LocationFix {
         return await withCheckedContinuation { continuation in
             let pending = Pending(continuation)
             if let previous = locationPending {
                 previous.finish(.failed("A newer location request replaced this one."))
             }
             locationPending = pending
-            manager.desiredAccuracy = kCLLocationAccuracyBest
+            manager.desiredAccuracy = accuracy
             manager.requestLocation()
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(timeout))
                 guard !pending.done else { return }
                 pending.finish(.failed("The \(DeviceWord.name) took too long to get your location."))
-                if self.locationPending === pending { self.locationPending = nil }
+                if self.locationPending === pending {
+                    self.manager.stopUpdatingLocation()
+                    self.locationPending = nil
+                }
             }
         }
     }
@@ -204,7 +290,7 @@ enum LocationAccess: DeviceAccessHandler {
     }
 }
 
-/// `fix(timeout:)`'s answer. Not `Result<CLLocation, String>`: `Result`'s failure side has to be an `Error`, and a
+/// A one-shot fix. Not `Result<CLLocation, String>`: `Result`'s failure side has to be an `Error`, and a
 /// plain message is plainer to read at the call site. `@unchecked`: CLLocation isn't marked Sendable, but it's an
 /// immutable snapshot of a fix, safe to read from anywhere.
 private enum LocationFix: @unchecked Sendable {

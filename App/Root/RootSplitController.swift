@@ -100,6 +100,7 @@ final class RootSplitController: UIViewController {
     private func installTabletBar() {
         tabletBar.accessibilityIdentifier = "pane.toolbar"
         tabletBar.backgroundColor = InkBotPalette.page
+        tabs.drawerInbox.attach(DrawerInboxDot(button: navigationToggle))
         navigationToggle.accessibilityIdentifier = "pane.navigationToggle"
         navigationToggle.setImage(UIImage(systemName: "sidebar.leading"), for: .normal)
         navigationToggle.addAction(UIAction { [weak self] _ in self?.toggleInkBotNavigation() }, for: .touchUpInside)

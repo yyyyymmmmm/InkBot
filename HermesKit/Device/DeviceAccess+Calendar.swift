@@ -43,10 +43,9 @@ nonisolated extension DeviceAccess {
                                    calendar: request.string("calendar"))
     }
 
-    /// Case-insensitive: `query` is found in the title, the location or the notes (`calendar.list`'s `search`).
-    static func calendarMatches(title: String, location: String?, notes: String?, query: String) -> Bool {
-        let q = query.lowercased()
-        return title.lowercased().contains(q) || (location?.lowercased().contains(q) ?? false) || (notes?.lowercased().contains(q) ?? false)
+    /// Search only the title so private notes and locations cannot influence results.
+    static func calendarMatches(title: String, location _: String?, notes _: String?, query: String) -> Bool {
+        title.localizedCaseInsensitiveContains(query)
     }
 
     /// `calendar.list`'s own rule: notes cut to 500 characters.

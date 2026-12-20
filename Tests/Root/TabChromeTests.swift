@@ -88,7 +88,7 @@ import UIKit
                 }
             }
             overlay.onChange?(false)
-            let fallback = UITabBarAppearance().stackedLayoutAppearance.normal.badgeBackgroundColor
+            let fallback = InkBotPalette.tintFill
             #expect(tabs.tabBar.standardAppearance.stackedLayoutAppearance.normal.badgeBackgroundColor == fallback)
             #expect(tabs.tabBar.scrollEdgeAppearance?.stackedLayoutAppearance.normal.badgeBackgroundColor == fallback)
         }
@@ -111,7 +111,7 @@ import UIKit
         }
         #expect(tabs.controller(for: .sessions)?.tabBarItem.badgeValue == "2", "VoiceOver and custom bars retain the count")
         overlay.onChange?(false)
-        let defaultColor = UITabBarAppearance().stackedLayoutAppearance.normal.badgeBackgroundColor
+        let defaultColor = InkBotPalette.tintFill
         #expect(tabs.tabBar.standardAppearance.stackedLayoutAppearance.normal.badgeBackgroundColor == defaultColor)
         #expect(tabs.tabBar.scrollEdgeAppearance?.stackedLayoutAppearance.normal.badgeBackgroundColor == defaultColor)
     }
@@ -162,7 +162,7 @@ import UIKit
         #expect(KeyCommands.canGoBack(tabs))
         let back = KeyCommands.viewItems().compactMap { $0 as? UIMenu }.flatMap(\.children).compactMap { $0 as? UIKeyCommand }
             .first { $0.action == KeyCommands.back }
-        #expect(back?.input == "[" && back?.modifierFlags == .command && back?.title == "Back")
+        #expect(back?.input == "[" && back?.modifierFlags == .command && back?.title == String(localized: "Back"))
         KeyCommands.escapeGoBack(tabs)
         #expect(stack.viewControllers.count == 1)
         #expect(!KeyCommands.canGoBack(tabs))

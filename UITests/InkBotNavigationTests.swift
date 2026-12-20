@@ -1792,6 +1792,27 @@ final class InkBotNavigationTests: XCTestCase {
         XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 6))
     }
 
+    @MainActor func testDrawerInboxReturnsToSessions() throws {
+        let app = try listDemo()
+        let menu = app.buttons["inkbot.navigation"].firstMatch
+        let row = app.buttons["inkbot.drawer.inbox"].firstMatch
+        let front = app.buttons["inkbot.drawer.front"].firstMatch
+        XCTAssertFalse(app.buttons["sessions.inbox"].exists)
+        XCTAssertFalse(row.exists)
+        menu.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertEqual(row.label, "收件箱")
+        XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+        XCTAssertTrue(front.exists)
+        row.tap()
+        XCTAssertTrue(app.buttons["cron-inbox.filter"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(front.exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.collectionViews["sessions.list"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        XCTAssertFalse(front.exists)
+    }
+
     @MainActor func testSessionSwipeClosesForDrawer() throws {
         let app = try listDemo()
         let row = app.cells["session-row-demo-chat-0"].firstMatch

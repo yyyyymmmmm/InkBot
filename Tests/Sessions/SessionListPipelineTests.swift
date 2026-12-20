@@ -27,6 +27,39 @@ import Testing
         return SessionListPipeline.groups(input)
     }
 
+    @Test func inlineProjectsFoldIndependentlyWithinBotAndStatusFilters() {
+        let projects: [String: [SessionProject]] = ["default": ["a", "b", "c"].map {
+            SessionProject(id: $0, label: $0.uppercased(), root: "/p/\($0)", paths: ["/p/\($0)"])
+        }]
+        let entries = SessionProjects.menuEntries(projects, order: ["default"])
+        let rows = (0..<7).map {
+            Self.chat("a\($0)", ago: Double($0 + 1) * 60, status: .unread, pinned: $0 == 6, cwd: "/p/a")
+        } + [Self.chat("b", status: .unread, cwd: "/p/b"), Self.chat("other", profile: "other", cwd: "/p/a")]
+        func groups(open: Set<String> = [], more: Set<String> = [], filtered: Bool = false) -> [SessionGroup] {
+            Self.run(rows) {
+                $0.projectsByProfile = projects; $0.projects = entries
+                $0.prefs.groupBy = .project; $0.botFilter = "default"
+                $0.inlineProjects = true; $0.projectRowsOpenPages = true
+                $0.openGroups = open; $0.expandedGroups = more
+                $0.projectPins = ["/p/a": [SessionListPipeline.key(rows[5])]]
+                if filtered { $0.prefs.statusFilter = [.unread] }
+            }
+        }
+        let a = "project-/p/a", b = "project-/p/b", c = "project-/p/c"
+        #expect(groups().allSatisfy { $0.collapsed && $0.sessions.isEmpty })
+        #expect(groups(open: [c]).contains { $0.id == c && !$0.collapsed && $0.total == 0 })
+        let both = groups(open: [a, b])
+        let first = both.first { $0.id == a }
+        #expect(first?.sessions.map(\.id) == ["a5", "a6", "a0", "a1", "a2"])
+        #expect(first?.sessions.first?.projectPinned == true)
+        #expect(first?.more == 2)
+        #expect(both.contains { $0.id == b && $0.sessions.map(\.id) == ["b"] })
+        let filtered = groups(open: [a], more: [a], filtered: true)
+        #expect(filtered.contains { $0.id == a && $0.expanded && $0.sessions.count == 7 })
+        #expect(filtered.contains { $0.id == b && $0.collapsed && $0.sessions.isEmpty })
+        #expect(!filtered.contains { $0.id == c })
+    }
+
     @Test func archiveShortcutShowsOnlyArchivedChatsAndLeavesPreferencesIntact() {
         var archived = Self.chat("archived")
         archived.archived = true
@@ -50,7 +83,7 @@ import Testing
     @Test func defaultIsPinnedThenDateGroupsNewestFirst() {
         let groups = Self.run([Self.chat("old", ago: 86_400 * 40), Self.chat("new", ago: 60), Self.chat("pin", ago: 86_400 * 3, pinned: true),
                                Self.chat("mid", ago: 3_600)])
-        #expect(groups.first?.id == "pinned" && groups.first?.title == "Pinned")
+        #expect(groups.first?.id == "pinned" && groups.first?.title == String(localized: "Pinned"))
         #expect(Self.ids(groups) == ["pin", "new", "mid", "old"])
         #expect(groups.dropFirst().allSatisfy { !$0.title.isEmpty })
         #expect(!SessionListPipeline.isFlat(SessionsViewPrefs()))
@@ -121,9 +154,9 @@ import Testing
         #expect(ChatSource.label("home_lab-bot") == "Home Lab Bot")
         #expect(ChatSource.mark("telegram").mark == .brand("telegram") && ChatSource.mark("telegram").color == 0x26A5E4)
         #expect(ChatSource.mark("slack").mark == .letter("S") && ChatSource.mark("zulip").mark == .letter("Z"))
-        #expect(ChatSource.folderLabel("oneshot") == "One-off Runs" && ChatSource.folderLabel("telegram") == "Telegram")
+        #expect(ChatSource.folderLabel("oneshot") == String(localized: "One-off Runs") && ChatSource.folderLabel("telegram") == "Telegram")
         #expect(ChatSource.hasFolder("oneshot") && ChatSource.hasFolder("telegram") && !ChatSource.hasFolder("tool"))
-        #expect(ChatSource.folderLabel("cron") == "Scheduled Runs" && ChatSource.hasFolder("cron") && ChatSource.origin(source: "cron", handoffPlatform: nil, handoffState: nil) == nil)
+        #expect(ChatSource.folderLabel("cron") == String(localized: "Scheduled Runs") && ChatSource.hasFolder("cron") && ChatSource.origin(source: "cron", handoffPlatform: nil, handoffState: nil) == nil)
         #expect(ChatSource.origin(source: "oneshot", handoffPlatform: nil, handoffState: nil) == nil)
         #expect(ChatSource.origin(source: "Telegram", handoffPlatform: nil, handoffState: nil) == "telegram")
         #expect(ChatSource.origin(source: "desktop", handoffPlatform: "discord", handoffState: "completed") == "discord")
@@ -139,7 +172,7 @@ import Testing
         let created = Self.run([a, b]) { $0.prefs.sortBy = .created }
         #expect(Self.ids(created) == ["b", "a"])
         // [sessions-shape] Recent by the day it was started.
-        #expect(created.map(\.id) == [Self.today, "recent-week"] && created.map(\.title) == ["Yesterday", "This Week"])
+        #expect(created.map(\.id) == [Self.today, "recent-week"] && created.map(\.title) == [String(localized: "Yesterday"), String(localized: "This Week")])
     }
 
     /// [sessions-fresh] Sort By Status under Group By Recent ranks the one Recent run by status, then recency (date
@@ -160,7 +193,7 @@ import Testing
         let pinned = Self.run(rows + [Self.chat("pin-idle", ago: 10, pinned: true), Self.chat("pin-working", ago: day * 20, status: .working, pinned: true)]) {
             $0.prefs.sortBy = .status
         }
-        #expect(pinned.map(\.title) == ["Working", "Pinned", "Recent"])
+        #expect(pinned.map(\.title) == [String(localized: "Working"), String(localized: "Pinned"), String(localized: "Recent")])
         #expect(pinned[0].sessions.map(\.id) == ["working-now", "working-old", "pin-working"])
         #expect(pinned[1].sessions.map(\.id) == ["pin-idle"])
     }
@@ -172,7 +205,7 @@ import Testing
         #expect(tokens.map(\.id) == ["pinned", SessionListPipeline.flatId] && tokens[1].title.isEmpty)
         #expect(Self.ids(tokens) == ["pin", "big", "small", "none"])
         let cost = Self.run(rows) { $0.prefs.sortBy = .cost; $0.prefs.groupBy = .status }
-        #expect(cost.map(\.title) == ["Pinned", ""])                                   // Group By is ignored under a ranked sort
+        #expect(cost.map(\.title) == [String(localized: "Pinned"), ""])                // Group By is ignored under a ranked sort
         #expect(Self.ids(cost) == ["pin", "big", "small", "none"])
         var prefs = SessionsViewPrefs()
         prefs.sortBy = .cost
@@ -192,10 +225,10 @@ import Testing
                     Self.chat("d", ago: 20, status: .unread)]
         let groups = Self.run(rows) { $0.prefs.groupBy = .status }
         // [sessions-layout] The unread chat and the one waiting on you sit in New for You, above the status groups.
-        #expect(groups.map(\.title) == [SessionListPipeline.newTitle, "Working", "Done"])
+        #expect(groups.map(\.title) == [SessionListPipeline.newTitle, String(localized: "Working"), String(localized: "Done")])
         #expect(groups.map(\.id) == [SessionListPipeline.newId, "status-working", "status-done"])
         #expect(groups.map { $0.sessions.map(\.id) } == [["d", "c"], ["b"], ["a"]])
-        #expect(Self.run([Self.chat("a")]) { $0.prefs.groupBy = .status }.map(\.title) == ["Done"])
+        #expect(Self.run([Self.chat("a")]) { $0.prefs.groupBy = .status }.map(\.title) == [String(localized: "Done")])
     }
 
     private static let projects: [String: [SessionProject]] = [
@@ -206,7 +239,7 @@ import Testing
 
     @Test func groupByProjectOrdersByNewestChatWithHomeLast() {
         let entries = SessionProjects.menuEntries(Self.projects, order: ["default", "research"])
-        #expect(entries.map(\.label) == ["Reading", "Site", "Home"])                    // one entry per folder, named by the first bot
+        #expect(entries.map(\.label) == ["Reading", "Site", String(localized: "Home")]) // one entry per folder, named by the first bot
         #expect(entries.map(\.key) == ["/home/hermes/reading", "/home/hermes/site", SessionProjects.homeKey])
         let rows = [Self.chat("home-new", ago: 5), Self.chat("site", ago: 100, cwd: "/home/hermes/site/src"),
                     Self.chat("reading", ago: 50, cwd: "/home/hermes/reading"),
@@ -215,7 +248,7 @@ import Testing
             $0.prefs.groupBy = .project; $0.projectsByProfile = Self.projects; $0.projects = entries
             $0.openGroups = Set(entries.map { SessionListPipeline.projectPrefix + $0.key })
         }
-        #expect(groups.map(\.title) == ["Reading", "Site", "Home"])
+        #expect(groups.map(\.title) == ["Reading", "Site", String(localized: "Home")])
         #expect(groups[0].sessions.map(\.id) == ["reading", "reading-r"])
         #expect(groups.last?.sessions.map(\.id) == ["home-new"])
     }
@@ -235,7 +268,7 @@ import Testing
             }
         }
         let groups = run()
-        #expect(groups.map(\.title) == ["Site", "Reading", "Side Gig", "Home"])
+        #expect(groups.map(\.title) == ["Site", "Reading", "Side Gig", String(localized: "Home")])
         #expect(groups.first { $0.title == "Side Gig" }.map { $0.sessions.isEmpty && $0.total == 0 } == true)
         #expect(!run { $0.prefs.statusFilter = [.unread] }.contains { $0.title == "Side Gig" })
         #expect(!run { $0.prefs.projectFilter = ["/home/hermes/site"] }.contains { $0.title == "Side Gig" })
@@ -287,9 +320,9 @@ import Testing
         input.prefs.groupBy = .project
         input.favoriteProjects = ["/a", "/b"]
         input.favoriteOrder = ["/b", "/a"]
-        #expect(SessionListPipeline.groups(input).map(\.title) == ["/b", "/a", "Home", "/c", "/d"])
+        #expect(SessionListPipeline.groups(input).map(\.title) == ["/b", "/a", String(localized: "Home"), "/c", "/d"])
         input.projectOrder = ["/d", "/a", "/b", "/c"]
-        #expect(SessionListPipeline.groups(input).map(\.title) == ["/a", "/b", "Home", "/d", "/c"])
+        #expect(SessionListPipeline.groups(input).map(\.title) == ["/a", "/b", String(localized: "Home"), "/d", "/c"])
     }
 
     /// [sessions-shape] Group By Recent's Projects is a shortcut: the starred projects (the newest two while none is
@@ -343,7 +376,7 @@ import Testing
         let mine = run("default")
         #expect(mine.map(\.id) == ["pinned", "project-/home/hermes/site", homeId, Self.today])
         let home = mine[2]
-        #expect(home.title == "Home" && home.collapsed && home.sessions.isEmpty)
+        #expect(home.title == String(localized: "Home") && home.collapsed && home.sessions.isEmpty)
         #expect(home.total == 2 && home.unread == 1 && home.profiles == ["default"] && home.whole == nil)   // the pinned one counts; no "of N"
         #expect(home.latestTitle == "loose" && !home.favorite)
         #expect(mine[1].whole == 1)                                                              // a project still says its whole
@@ -375,22 +408,22 @@ import Testing
         // The row's page: Home kept to the bot (the Projects side with the bot still picked).
         let page = run("default") { $0.prefs.pills = .projects; $0.prefs.projectFilter = [SessionProjects.homeKey] }
         #expect(page.map(\.id) == ["page", "state-pinned", "state-active"])
-        #expect(page[0].pageKey == SessionProjects.homeKey && page[0].latestTitle == "Home" && page[0].total == 2 && page[0].profiles == ["default"])
+        #expect(page[0].pageKey == SessionProjects.homeKey && page[0].latestTitle == String(localized: "Home") && page[0].total == 2 && page[0].profiles == ["default"])
         #expect(page[1].sessions.map(\.id) == ["loose-pin"] && page[2].sessions.map(\.id) == ["loose"])
         // Without the bot it is every bot's, as the Projects side's Home has been.
         let whole = run(nil) { $0.prefs.pills = .projects; $0.prefs.projectFilter = [SessionProjects.homeKey] }
         #expect(Set(Self.ids(whole)) == ["loose", "loose-pin", "theirs"])
         // Home's line on its page: what it is and whose, never its key as a folder nor a stray branch.
-        #expect(ProjectPageHeader.meta(folder: SessionProjects.homeKey, branch: "main", bots: ["Otto"]) == "No project · Otto")
-        #expect(ProjectPageHeader.meta(folder: SessionProjects.homeKey, branch: nil, bots: []) == "No project")
+        #expect(ProjectPageHeader.meta(folder: SessionProjects.homeKey, branch: "main", bots: ["Otto"]) == String(localized: "No project") + " · Otto")
+        #expect(ProjectPageHeader.meta(folder: SessionProjects.homeKey, branch: nil, bots: []) == String(localized: "No project"))
         // The Mac's pop-up button over that page says Home (it had no pill to name, so it said All Projects).
         let labels = [(key: "/home/hermes/site", label: "Site")]
-        #expect(SessionsHeaderModel.scopeTitle(projects: true, pickedProjects: [SessionProjects.homeKey], labels: labels, bot: "Otto") == "Home")
+        #expect(SessionsHeaderModel.scopeTitle(projects: true, pickedProjects: [SessionProjects.homeKey], labels: labels, bot: "Otto") == String(localized: "Home"))
         #expect(SessionsHeaderModel.scopeTitle(projects: true, pickedProjects: ["/home/hermes/site"], labels: labels, bot: nil) == "Site")
-        #expect(SessionsHeaderModel.scopeTitle(projects: true, pickedProjects: [], labels: labels, bot: nil) == "All Projects")
-        #expect(SessionsHeaderModel.scopeTitle(projects: true, pickedProjects: ["/gone"], labels: labels, bot: nil) == "All Projects")
+        #expect(SessionsHeaderModel.scopeTitle(projects: true, pickedProjects: [], labels: labels, bot: nil) == String(localized: "All Projects"))
+        #expect(SessionsHeaderModel.scopeTitle(projects: true, pickedProjects: ["/gone"], labels: labels, bot: nil) == String(localized: "All Projects"))
         #expect(SessionsHeaderModel.scopeTitle(projects: false, pickedProjects: [], labels: labels, bot: "Otto") == "Otto")
-        #expect(SessionsHeaderModel.scopeTitle(projects: false, pickedProjects: [], labels: labels, bot: nil) == "All Bots")
+        #expect(SessionsHeaderModel.scopeTitle(projects: false, pickedProjects: [], labels: labels, bot: nil) == String(localized: "All Bots"))
         // Bot scope dropdown sorts bots by urgency (Needs You -> Working -> New -> Quiet), keeping roster order within each tier.
         let head = Head.resolve(nil, profile: "default")
         let roster = [
@@ -456,7 +489,7 @@ import Testing
         }
         var groups = run()
         #expect(groups.map(\.id) == ["recent-today", "recent-yesterday", "recent-week", "recent-older"])
-        #expect(groups.map(\.title) == ["Today", "Yesterday", "This Week", "Older"])
+        #expect(groups.map(\.title) == [String(localized: "Today"), String(localized: "Yesterday"), String(localized: "This Week"), String(localized: "Older")])
         #expect(groups.map { $0.sessions.map(\.id) } == [["now", "earlier"], ["yesterday"], ["week", "week2"], []])
         #expect(groups[3].collapsed && groups[3].total == 2 && groups.allSatisfy { SessionListPipeline.folds($0) })
         groups = run { $0.openGroups = [SessionListPipeline.recentOlderId]; $0.collapsedGroups = ["recent-today"] }
@@ -469,7 +502,7 @@ import Testing
         #expect(run { $0.prefs.statusFilter = [.idle] }.allSatisfy { !$0.collapsed })
         // Sort By Status, or Manual: one Recent.
         #expect(run { $0.prefs.sortBy = .status }.map(\.id) == [SessionListPipeline.recentId])
-        #expect(run { $0.prefs.sortBy = .manual }.map(\.title) == ["Recent"])
+        #expect(run { $0.prefs.sortBy = .manual }.map(\.title) == [String(localized: "Recent")])
     }
 
     /// [sessions-shape] On the Projects side (a project's row opens its page) a closed project keeps its live chats
@@ -523,7 +556,7 @@ import Testing
         #expect(recent[4].sessions.map(\.id) == ["b", "c", "home"])
 
         let byProject = run(.project)
-        #expect(byProject.map(\.title) == ["A", "B", "C", "Home"])
+        #expect(byProject.map(\.title) == ["A", "B", "C", String(localized: "Home")])
         #expect(byProject[0].sessions.map(\.id) == ["a"] && byProject.last?.sessions.map(\.id) == ["home-pin", "home"])
 
         // Every chat pinned: the project is still listed, and Home with its pinned chat alone under Group By Project.
@@ -558,7 +591,7 @@ import Testing
         #expect(closed[0].collapsed && closed[0].sessions.isEmpty && closed[0].more == 0 && closed[0].total == 5)
         let projects = closed[1]
         // [bot-home] Home is counted with them, as under Group By Project below.
-        #expect(projects.collapsed && projects.title == "Projects" && projects.total == 3 && projects.unread == 1)
+        #expect(projects.collapsed && projects.title == String(localized: "Projects") && projects.total == 3 && projects.unread == 1)
         #expect(SessionListPipeline.folds(projects))
         #expect(!closed[2].collapsed)
         // Group By Project: every project (Home's too) under the one closed header.
@@ -603,7 +636,7 @@ import Testing
         #expect(!newScope.matches(waiting, projectsByProfile: Self.projects))
         #expect(unrelated.allSatisfy { !needsScope.matches($0, projectsByProfile: Self.projects) && !newScope.matches($0, projectsByProfile: Self.projects) })
         #expect(!SessionSearchScope().isScoped)
-        #expect(SessionSearchScope(projects: [Self.site]).fieldWords(botName: nil).placeholder == "Search this project")
+        #expect(SessionSearchScope(projects: [Self.site]).fieldWords(botName: nil).placeholder == String(localized: "Search this project"))
     }
 
     @Test func projectSearchFollowsTheCodingBucketAndAutoDoneRule() {
@@ -742,7 +775,7 @@ import Testing
             }
         }
         var page = run()
-        #expect(page.map(\.id) == ["page", "state-active", "state-done"] && page.map(\.title) == ["", "Active", "Done"])
+        #expect(page.map(\.id) == ["page", "state-active", "state-done"] && page.map(\.title) == ["", String(localized: "Active"), String(localized: "Done")])
         #expect(page[1].sessions.map(\.id) == ["back", "a"])
         #expect(page[2].collapsed && page[2].sessions.isEmpty && page[2].total == 2)
         #expect(run { $0.statusChip = .new }.map(\.id) == ["page", "state-active"])     // [page-count-chips] narrowed: no Done
@@ -779,7 +812,7 @@ import Testing
         }
         let page = run()
         #expect(page.map(\.id) == ["page", "state-pinned", "state-active"])
-        #expect(page.map(\.title) == ["", "Pinned", "Active"])
+        #expect(page.map(\.title) == ["", String(localized: "Pinned"), String(localized: "Active")])
         #expect(page[1].sessions.map(\.id) == ["f"] && page[2].sessions.map(\.id) == ["b", "c", "a", "e"])   // "g": research has no Site project
         #expect(page.dropFirst().map(\.total) == [1, 4])
         let head = page[0]
@@ -1021,7 +1054,7 @@ import Testing
                 ["state-needs", "state-new", "state-working", "state-earlier"])
         #expect(ids(split) == ["state-needs": ["s1"], "state-new": ["s0", "s3"], "state-working": ["s2"],
                                "state-earlier": ["s4"]])
-        #expect(split.first { $0.id == "state-new" }?.title == "New")
+        #expect(split.first { $0.id == "state-new" }?.title == String(localized: "New"))
         #expect(SessionListPipeline.pageSectionState("state-needs") == .needsYou)
         #expect(SessionListPipeline.pageSectionState("state-new") == .ready)
         #expect(SessionListPipeline.pageSectionState("state-working") == .working)
@@ -1390,7 +1423,7 @@ extension SessionListPipelineTests {
         for rule in [ProjectAutoDone(), ProjectAutoDone(days: 3), ProjectAutoDone(onMerge: true), ProjectAutoDone(days: 14, onMerge: true)] {
             #expect(ProjectAutoDone(raw: rule.raw) == rule)
         }
-        #expect(ProjectAutoDone.title(days: nil) == "Never" && ProjectAutoDone.title(days: 7) == "After 7 Days")
+        #expect(ProjectAutoDone.title(days: nil) == String(localized: "Never") && ProjectAutoDone.title(days: 7) == String(localized: "After \(7) Days"))
     }
 
     /// Mirrors the Windows SessionsPipelineTests fixture. A held chat stays in the list without inflating the count.
@@ -1545,7 +1578,7 @@ extension SessionListPipelineTests {
     @Test func displayTitleHidesRawMediaFileLines() {
         let memo = SessionSummary(id: "m", profile: "default", title: "MEDIA:\"/Users/me/.hermes/voice-1.m4a\"",
                                   preview: nil, lastActive: nil, source: nil, unread: false, isRunning: false)
-        #expect(SessionListPipeline.displayTitle(memo) == "Voice Memo")
+        #expect(SessionListPipeline.displayTitle(memo) == String(localized: "Voice Memo"))
 
         let imageWithWords = SessionSummary(id: "i", profile: "default", title: "MEDIA:\"/Users/me/photo.png\"",
                                             preview: "Receipt for January", lastActive: nil, source: nil, unread: false, isRunning: false)
@@ -1553,7 +1586,7 @@ extension SessionListPipelineTests {
 
         let fileOnly = SessionSummary(id: "f", profile: "default", title: "MEDIA:\"/Users/me/report.pdf\"",
                                       preview: nil, lastActive: nil, source: nil, unread: false, isRunning: false)
-        #expect(SessionListPipeline.displayTitle(fileOnly) == "Attachment")
+        #expect(SessionListPipeline.displayTitle(fileOnly) == String(localized: "Attachment"))
 
         let normal = SessionSummary(id: "n", profile: "default", title: "Kitchen layout",
                                     preview: "Three quotes", lastActive: nil, source: nil, unread: false, isRunning: false)
