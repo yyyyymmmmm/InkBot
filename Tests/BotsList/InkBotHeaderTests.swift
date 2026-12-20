@@ -129,7 +129,7 @@ struct InkBotHeaderTests {
         header.willAppear(false)
         let identity = try #require(header.subviews.first { $0.accessibilityIdentifier == "inkbot.identity" })
         for width: CGFloat in [320, 390, 430] {
-            header.frame = CGRect(x: 0, y: 0, width: width, height: 84)
+            header.frame = CGRect(x: 0, y: 0, width: width, height: 100)
             header.layoutIfNeeded()
             #expect(abs(identity.frame.midX - width / 2) <= 1)
             let add = header.addButton.convert(header.addButton.bounds, to: header)
@@ -262,7 +262,7 @@ struct InkBotHeaderTests {
                     #expect(button.frame.height == 44)
                 } else {
                     #expect(name.frame.midX + plate.frame.minX == button.avatar.frame.midX)
-                    #expect(height == 102)
+                    #expect(height == 118)
                 }
                 detail.update(bot: bot("ivy"), services: services, compact: compact, menu: nil)
                 #expect(status.superview == nil)
@@ -280,7 +280,7 @@ struct InkBotHeaderTests {
         let current = bot("ivy")
         let menu = UIMenu(children: [UIAction(title: current.name) { _ in }])
         let detail = InkBotChatIdentity(onTap: {})
-        detail.frame = CGRect(x: 0, y: 0, width: 390, height: 84)
+        detail.frame = CGRect(x: 0, y: 0, width: 390, height: 100)
         for compact in [false, true] {
             services.connection = compact ? .signedOut(reason: "Test") : .ready
             detail.update(bot: current, services: services, compact: compact, menu: menu)
@@ -306,7 +306,7 @@ struct InkBotHeaderTests {
             for width: CGFloat in [320, 390, 402, 430, 600] {
                 for compact in [false, true] {
                     source.place(in: width, compact: compact)
-                    detail.frame = CGRect(x: 0, y: 0, width: width, height: compact ? 52 : 84)
+                    detail.frame = CGRect(x: 0, y: 0, width: width, height: compact ? 52 : 100)
                     detail.update(bot: current, services: services, compact: compact, menu: nil)
                     #expect(source.frame.midX == width / 2)
                     #expect(detail.identity.frame.midX == source.frame.midX)
@@ -314,11 +314,11 @@ struct InkBotHeaderTests {
                     #expect(detail.identity.avatar.frame.size == source.avatar.frame.size)
                     #expect(detail.identity.accessibilityLabel == current.name)
                     #expect(detail.identity.accessibilityValue == source.accessibilityValue)
-                    #expect(detail.identity.frame.height == (compact ? 44 : 80))
+                    #expect(detail.identity.frame.height == (compact ? 44 : 96))
                     let avatar = detail.identity.avatar
                     let face = try #require(avatar.subviews.first { $0 is HeadView })
                     #expect(face.frame == avatar.bounds)
-                    #expect(face.frame.width == (compact ? 32 : 52))
+                    #expect(face.frame.width == (compact ? 32 : 68))
                     let plate = try #require(detail.identity.subviews.compactMap { $0 as? UIVisualEffectView }.first)
                     let listPlate = try #require(source.subviews.first { $0 is UIVisualEffectView })
                     #expect(plate.frame.height == (compact ? 44 : 30))

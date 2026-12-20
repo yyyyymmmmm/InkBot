@@ -131,7 +131,7 @@ nonisolated enum NousSessionKeepAlive {
             guard stored.isNous, let tokens = stored.nous, tokens.canRenew else { continue }
             let live = await renewals.latest(tokens)
             guard live.needsKeepAlive(after: interval, now: now) else { continue }
-            guard let base = URL(string: stored.url), GatewayAddress.reachable(base) else { continue }
+            guard let base = URL(string: stored.url), stored.routes != nil || GatewayAddress.reachable(base) else { continue }
             let probe = makeProbe?(stored) ?? AccountProbe(stored: stored, vault: vault, renewals: renewals)
             if let answer = try? await probe.keepAlive(olderThan: interval), case .session = answer { refreshed += 1 }
             probe.close()

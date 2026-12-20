@@ -204,6 +204,9 @@ extension View {
         let _ = Theme.touch()
         let themed = Theme.usesInkBotPalette && !Theme.isDesktop && !Backdrop.app.shows
         self.listRowBackground(themed ? Color(uiColor: InkBotPalette.paneCard) : nil)
+            .listRowInsets(.horizontal, dp(SettingsListMetrics.rowInset))
+            // Keep the system's one-pixel separators between rows, not around sections.
+            .listRowSeparatorTint(Color.inkBotStroke)
         #endif
     }
 }

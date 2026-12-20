@@ -1,7 +1,7 @@
 import UIKit
 import XCTest
 
-/// Drives the same global Cards control as the phone, without credentials or a live gateway.
+/// Old card preferences must not bring back the picker or hide wallpaper controls.
 final class SoftCardStyleTests: XCTestCase {
     @MainActor private func keep(_ name: String, from app: XCUIApplication) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
@@ -19,8 +19,8 @@ final class SoftCardStyleTests: XCTestCase {
                                "-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES",
                                "-InkBotDebugDesktopLook", "NO", "-InkBotDebugSkin", "ios",
                                "-InkBotDebugAppearance", mode, "-hqn.appearance", mode,
-                               "-InkBotDebugAppBackground", "doodleTravel", "-InkBotDebugAppBackgroundCards", "YES",
-                               "-InkBotDebugAppBackgroundCardStyle", "tinted"]
+                               "-InkBotDebugAppBackground", "doodleTravel",
+                               "-hqn.appBackground.cards", "YES", "-hqn.appBackground.cardStyle", "glass"]
         app.launch()
 
         let menu = app.buttons["inkbot.navigation"].firstMatch
@@ -34,33 +34,28 @@ final class SoftCardStyleTests: XCTestCase {
         XCTAssertTrue(backgrounds.isHittable)
         backgrounds.tap()
 
-        let picker = app.segmentedControls.containing(.button, identifier: "Glass").firstMatch
-        for _ in 0..<8 where !(picker.exists && picker.isHittable) { app.swipeUp() }
-        XCTAssertTrue(picker.waitForExistence(timeout: 5), "Global Cards control")
-        XCTAssertEqual(picker.buttons.allElementsBoundByIndex.map(\.label), ["Off", "Tinted", "Glass", "Solid"])
-        for style in ["Solid", "Off", "Tinted", "Glass"] {
-            let segment = picker.buttons[style]
-            segment.tap()
-            XCTAssertTrue(segment.wait(for: \.isSelected, toEqual: true, timeout: 3), style)
-        }
-        XCTAssertTrue(app.staticTexts["theme.backgroundCardStyleLine"].firstMatch.label == "Liquid Glass cards")
+        XCTAssertTrue(app.sliders["theme.backgroundDim"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["theme.backgroundBlur"].firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any)["theme.backgroundCards"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["theme.backgroundCardStyleLine"].firstMatch.exists)
+        XCTAssertFalse(app.segmentedControls.containing(.button, identifier: "Glass").firstMatch.exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let close = app.buttons["settings.close"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5))
-        keep("settings-global-glass-" + mode, from: app)
+        keep("settings-wallpaper-" + mode, from: app)
         close.tap()
         let drawer = app.buttons["inkbot.drawer.front"].firstMatch
         if drawer.waitForExistence(timeout: 3) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         }
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
-        keep("list-global-glass-" + mode, from: app)
+        keep("list-wallpaper-" + mode, from: app)
         #else
         throw XCTSkip("Uses an isolated phone simulator demo.")
         #endif
     }
 
-    @MainActor func testGlobalGlassInLight() throws { try exercise(mode: "light") }
-    @MainActor func testGlobalGlassInDark() throws { try exercise(mode: "dark") }
+    @MainActor func testLegacyCardsStayOffInLight() throws { try exercise(mode: "light") }
+    @MainActor func testLegacyCardsStayOffInDark() throws { try exercise(mode: "dark") }
 }

@@ -51,7 +51,7 @@ final class Backdrop {
         let photo: String, preset: String, color: String, dim: String, blur: String, sameAsApp: String, cards: String
         /// [openclaw-chat] Chats only: the OpenClaw Look's contour lines, stored only when they are turned off.
         let lookLines: String
-        /// [soft-card-style] `SoftCardStyle`'s raw value, stored only when it isn't Tinted.
+        /// Legacy card keys are kept only for Reset.
         let cardStyle: String
         init(_ prefix: String) {
             photo = prefix + ".photo"
@@ -84,11 +84,8 @@ final class Backdrop {
     private(set) var blur: Bool
     /// Chats only: they draw the app's picture instead of their own.
     private(set) var sameAsApp: Bool
-    /// [backdrop-cards] App only, off until turned on (owner 2026-11-12: "a toggle so people can cut it in only if they
-    /// want it"): the lists' sections and the grouped pages' titles and notes stand on soft cards over the picture.
-    private(set) var cards: Bool
-    /// [soft-card-style] How the soft cards are filled (App only): Solid, Glass or Tinted, as Chat Bubbles' Style.
-    private(set) var cardStyle: SoftCardStyle
+    /// Always use the original cards-off layout, regardless of saved preferences.
+    let cards = false
     /// [openclaw-chat] Chats only, on until turned off (owner 2026-12-08): the faint contour lines the OpenClaw Look
     /// draws behind a chat (`BackdropLines`). The Native look and the Hermes side never draw them.
     private(set) var lookLines: Bool
@@ -120,8 +117,6 @@ final class Backdrop {
         self.source = restoreWallpaper && app == nil ? source : nil
         dim = Self.clampedDim(defaults.object(forKey: keys.dim), place: place)
         blur = (defaults.object(forKey: keys.blur) as? NSNumber)?.boolValue ?? false
-        cards = place == .app && ((defaults.object(forKey: keys.cards) as? NSNumber)?.boolValue ?? false)
-        cardStyle = place == .app ? SoftCardStyle(stored: defaults.string(forKey: keys.cardStyle)) : .standard
         sameAsApp = place == .chats
         lookLines = place == .chats && ((defaults.object(forKey: keys.lookLines) as? NSNumber)?.boolValue ?? true)
     }
@@ -328,8 +323,6 @@ final class Backdrop {
         keys.all.forEach(defaults.removeObject(forKey:))
         dim = Self.defaultDim(place)
         blur = false
-        cards = false
-        cardStyle = .standard
         sameAsApp = place == .chats
         lookLines = place == .chats
         removeFiles(keeping: nil)
@@ -345,26 +338,6 @@ final class Backdrop {
         dim = percent
         if percent == Self.defaultDim(place) { defaults.removeObject(forKey: keys.dim) } else { defaults.set(percent, forKey: keys.dim) }
         changed()
-    }
-
-    /// [backdrop-cards] Soft Cards (the app's background only).
-    func setCards(_ on: Bool, style: SoftCardStyle? = nil) {
-        let next = style ?? cardStyle
-        guard place == .app, on != cards || next != cardStyle else { return }
-        if on != cards {
-            cards = on
-            if on { defaults.set(true, forKey: keys.cards) } else { defaults.removeObject(forKey: keys.cards) }
-        }
-        if next != cardStyle {
-            cardStyle = next
-            if next == .standard { defaults.removeObject(forKey: keys.cardStyle) } else { defaults.set(next.rawValue, forKey: keys.cardStyle) }
-            AppLog.trace("backdrop", "soft card style: \(next.rawValue)")
-        }
-        changed()
-    }
-
-    func setCardStyle(_ style: SoftCardStyle) {
-        setCards(cards, style: style)
     }
 
     /// [openclaw-chat] The OpenClaw Look's contour lines behind chats. Stored only when off: on is the standard.

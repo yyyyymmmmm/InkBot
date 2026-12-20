@@ -3,6 +3,15 @@ import UIKit
 @testable import InkBot
 
 @MainActor @Suite struct SettingsTileTests {
+    @Test func settingsListColumnsMatchSearch() {
+        let iconLeading = SettingsListMetrics.pageInset + SettingsListMetrics.rowInset
+        #expect(SettingsListMetrics.pageInset == 16)
+        #expect(iconLeading == 32)
+        #expect(SettingsListMetrics.iconSlot == 24)
+        #expect(iconLeading + SettingsListMetrics.iconSlot + SettingsListMetrics.iconGap == 68)
+        #expect(SettingsListMetrics.minimumRowHeight == 56)
+    }
+
     @Test func everySettingsSymbolHasAValidOutlineInBothModes() {
         let symbols = [
             "circle.lefthalf.filled", "paintpalette", "paintbrush", "desktopcomputer", "circle.righthalf.filled",

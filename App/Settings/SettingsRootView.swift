@@ -1210,11 +1210,10 @@ private struct AppLanguageRow: View {
 struct SettingsIndexIcon: View {
     let symbol: String
     @Environment(\.colorScheme) private var scheme
-    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 28
     @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 19
 
     var body: some View {
-        let width = InkBotFont.scaled(iconWidth)
+        let width = DeviceWord.isMac ? MacIcon.rowColumn : dp(SettingsListMetrics.iconSlot)
         Image(systemName: SettingsRowLabel.outline(symbol, dark: scheme == .dark))
             .symbolRenderingMode(.monochrome)
             .symbolVariant(.none)
@@ -1273,10 +1272,13 @@ struct SettingsRootView: View {
         return ZStack {
             ScrollViewReader { proxy in
                 List {
-                    mainSections
-                    if model.phoneSearching && !showingResults && !model.recentSearchIDs.isEmpty {
-                        recentSearchSection()
+                    Group {
+                        mainSections
+                        if model.phoneSearching && !showingResults && !model.recentSearchIDs.isEmpty {
+                            recentSearchSection()
+                        }
                     }
+                    .inkBotMacSettingsRowInsets()
                 }
                 .inkBotSettingsList()
                 .refreshable { await model.refreshDirectory() }
@@ -1294,7 +1296,7 @@ struct SettingsRootView: View {
             ScrollViewReader { proxy in
                 List {
                     if model.hasSearchQuery {
-                        searchSection
+                        searchSection.inkBotMacSettingsRowInsets()
                     }
                 }
                 .inkBotSettingsList()
@@ -1321,7 +1323,6 @@ struct SettingsRootView: View {
                 }
                 .inkBotMacSettingsRowInsets()
             }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             #if !targetEnvironment(macCatalyst)
             .refreshable { await model.refreshDirectory() }
@@ -1391,7 +1392,7 @@ struct SettingsRootView: View {
     }
 
     private func searchFace(_ entry: SettingsSearchEntry, showContext: Bool = false) -> some View {
-        HStack(spacing: dp(12)) {
+        HStack(spacing: dp(SettingsListMetrics.iconGap)) {
             if typeSize < .accessibility3 {
                 SettingsIndexIcon(symbol: SettingsDestination.searchSymbol(for: entry.target))
             }
@@ -1669,17 +1670,24 @@ extension View {
     }
 }
 
-// Use the available column width, including in split view and compact sheets.
+nonisolated enum SettingsListMetrics {
+    static let pageInset = InkBotSpace.s16
+    static let rowInset = InkBotSpacing.cardInset
+    static let iconSlot = InkBotSpace.s24
+    static let iconGap = InkBotSpacing.itemGap
+    static let minimumRowHeight: CGFloat = 56
+    // The native header contributes its own line and bottom padding, and grows with Dynamic Type.
+    static let sectionSpacing = InkBotSpacing.itemGap
+}
+
 #if !targetEnvironment(macCatalyst)
 private struct SettingsListSpacing: ViewModifier {
-    @State private var side = InkBotSpacing.inset(InkBotSpacing.narrowWidth)
-
     func body(content: Content) -> some View {
         content
-            .listSectionSpacing(dp(InkBotSpacing.sectionGap))
+            .environment(\.defaultMinListRowHeight, dp(SettingsListMetrics.minimumRowHeight))
+            .listSectionSpacing(dp(SettingsListMetrics.sectionSpacing))
             .contentMargins(.top, dp(InkBotSpacing.itemGap), for: .scrollContent)
-            .contentMargins(.horizontal, dp(side), for: .scrollContent)
-            .settingsColumnInset($side)
+            .contentMargins(.horizontal, dp(SettingsListMetrics.pageInset), for: .scrollContent)
             .scrollDismissesKeyboard(.interactively)
             // The edges are the system's scroll edge effects: automatic, shown as rows pass under the bars.
     }
@@ -2189,7 +2197,6 @@ struct SettingsRowLabel: View {
     var subtitle: String? = nil
     var value: String?
     var valueColor: Color?
-    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 28
     @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 19
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.inkBotSourceListRows) private var sourceList
@@ -2232,10 +2239,10 @@ struct SettingsRowLabel: View {
             Label {
                 titleText
             } icon: {
-                let width = DeviceWord.isMac ? MacIcon.rowColumn : InkBotFont.scaled(iconWidth)
+                let width = DeviceWord.isMac ? MacIcon.rowColumn : dp(SettingsListMetrics.iconSlot)
                 let capHalf = InkBotFont.preferred(.body).capHeight / 2
                 if symbol == "app.badge" {
-                    WornAppIcon(side: DeviceWord.isMac ? width : max(width, dp(32)))
+                    WornAppIcon(side: width)
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + capHalf }
                         .alignmentGuide(.lastTextBaseline) { $0[VerticalAlignment.center] + capHalf }
                 } else if let systemImage {
@@ -2256,8 +2263,20 @@ struct SettingsRowLabel: View {
                     Color.clear.frame(width: width, height: 1).accessibilityHidden(true)
                 }
             }
-            // [mac-idiom] Its own gap (`titleText`), not the app-wide one (`InkBotMacLabelGap`).
+            #if targetEnvironment(macCatalyst)
             .labelStyle(.titleAndIcon)
+            #else
+            .labelStyle(SettingsRowLabelStyle())
+            #endif
+        }
+    }
+}
+
+private struct SettingsRowLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: dp(SettingsListMetrics.iconGap)) {
+            configuration.icon
+            configuration.title.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
     }
 }

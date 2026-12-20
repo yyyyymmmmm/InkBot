@@ -28,9 +28,6 @@
 // - `-InkBotDebugChatBackgroundDim <percent>`, `-InkBotDebugChatBackgroundBlur YES|NO`  its Dim and Blur (and `…AppBackground…`)
 // - `-InkBotDebugChatBackgroundSame YES|NO` Chat Background's Use App Background
 // - `-InkBotDebugChatBackgroundLines YES|NO` [openclaw-chat] the OpenClaw Look's contour lines behind chats (on until set)
-// - `-InkBotDebugAppBackgroundCards YES|NO` [backdrop-cards] App Background's Soft Cards
-// - `-InkBotDebugFlipCardsAt <seconds>`  [backdrop-cards] Soft Cards flips that long after launch (live relayout)
-// - `-InkBotDebugAppBackgroundCardStyle solid|glass|tinted` [soft-card-style] Soft Cards › Style
 // - `-InkBotDebugChatBackgroundPick <path>` Your Own Photo takes that file instead of opening a system picker (UI tests)
 // - `-InkBotDebugThemeBackground YES`   with -InkBotDebugOpenTheme, Backgrounds opens instead ([theme-pages] its own page)
 // - `-InkBotDebugNoThemeFile YES`       the installer behaves as if the bundled theme file were missing (stress item 11)
@@ -138,12 +135,6 @@ enum ThemeDebugHooks {
             }
             if defaults.object(forKey: "InkBotDebug\(name)Dim") != nil { defaults.set(defaults.integer(forKey: "InkBotDebug\(name)Dim"), forKey: keys.dim) }
             if defaults.object(forKey: "InkBotDebug\(name)Blur") != nil { defaults.set(defaults.bool(forKey: "InkBotDebug\(name)Blur"), forKey: keys.blur) }
-            // [backdrop-cards] `-InkBotDebugAppBackgroundCards YES|NO`: Soft Cards.
-            if defaults.object(forKey: "InkBotDebug\(name)Cards") != nil { defaults.set(defaults.bool(forKey: "InkBotDebug\(name)Cards"), forKey: keys.cards) }
-            // [soft-card-style] `-InkBotDebugAppBackgroundCardStyle solid|glass|tinted`: Soft Cards › Style.
-            if let style = defaults.string(forKey: "InkBotDebug\(name)CardStyle").flatMap(SoftCardStyle.init(rawValue:)) {
-                if style == .standard { defaults.removeObject(forKey: keys.cardStyle) } else { defaults.set(style.rawValue, forKey: keys.cardStyle) }
-            }
         }
         if defaults.object(forKey: "InkBotDebugChatBackgroundSame") != nil {
             defaults.set(defaults.bool(forKey: "InkBotDebugChatBackgroundSame"), forKey: Backdrop.keys(.chats).sameAsApp)
@@ -180,9 +171,6 @@ enum ThemeDebugHooks {
             }
             return
         }
-        // [backdrop-cards] `-InkBotDebugFlipCardsAt <seconds>`: Soft Cards flips then, as its switch does (pages update live).
-        let flipAt = UserDefaults.standard.double(forKey: "InkBotDebugFlipCardsAt")
-        if flipAt > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + flipAt) { Backdrop.app.setCards(!Backdrop.app.cards) } }
         let notifications = UserDefaults.standard.bool(forKey: "InkBotDebugOpenNotifications")
         guard notifications || UserDefaults.standard.bool(forKey: "InkBotDebugOpenTheme") else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + (notifications ? 4.0 : 1.0)) {

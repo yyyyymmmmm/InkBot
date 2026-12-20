@@ -362,6 +362,93 @@ struct BotFacesTests {
 
     // MARK: the view (uses the app's shared registry)
 
+    @Test func chatAvatarTracksPhotoAndPixelAcrossPhases() async throws {
+        let (store, _) = await loadedStore(["ivy": PhotoTest.photoA])
+        BotFaces.shared.use(store)
+        defer { BotFaces.shared.use(nil); store.stop() }
+        let services = TabRecordingServices()
+        services.account = .botsTestAccount
+        let bot = Bot(id: "ivy", name: "InkBot", role: nil, preview: nil, lastActive: nil, isWorking: false,
+                      unread: false, pinned: false, pinOrder: nil, sectionName: nil, hidden: false,
+                      canonicalSessionId: nil, head: .object(["theme": .string("shape"), "inkCompanion": .string("Pixel"),
+                                                             "color": .string("teal")]))
+        var taps = 0
+        let detail = InkBotChatIdentity { taps += 1 }
+        let button = detail.identity
+        let avatar = button.avatar
+        let plate = try #require(button.subviews.compactMap { $0 as? UIVisualEffectView }.first)
+        let face = try #require(avatar.subviews.compactMap { $0 as? HeadView }.first)
+        services.bots = [bot]
+        let host = UIViewController()
+        defer { withExtendedLifetime(host) {} }
+        host.view.frame = CGRect(x: 0, y: 0, width: 320, height: 640)
+        let list = InkBotHeader(host: host, services: services, scrollView: nil, title: "Demo",
+                                search: {}, add: nil, secondary: nil)
+        list.willAppear(false)
+        let source = try #require(list.subviews.compactMap { $0 as? InkBotIdentityButton }.first)
+        let changes: [String?] = [PhotoTest.photoA, PhotoTest.photoB, nil, PhotoTest.photoA]
+        for (index, dataURL) in changes.enumerated() {
+            let photo = dataURL != nil
+            if index > 0 {
+                // A live replacement must not need a new header or a width change.
+                let old = BotFaces.shared.photo(for: "ivy")
+                await store.adopt("ivy", dataURL: dataURL)
+                if photo {
+                    await BotsTest.waitUntil(.seconds(5)) {
+                        guard let current = BotFaces.shared.photo(for: "ivy") else { return false }
+                        return current !== old
+                    }
+                    #expect(BotFaces.shared.photo(for: "ivy") !== old)
+                }
+                detail.layoutIfNeeded()
+                list.layoutIfNeeded()
+                #expect(avatar.clipsToBounds == photo)
+                #expect(source.avatar.clipsToBounds == photo)
+            }
+            for width: CGFloat in [430, 402, 390, 370, 369, 320] {
+                list.frame = CGRect(x: 0, y: 0, width: width, height: InkBotHeaderMetrics.height(compact: false))
+                list.layoutIfNeeded()
+                button.traitOverrides.preferredContentSizeCategory = width == 320 ? .accessibilityExtraExtraExtraLarge : .large
+                button.updateTraitsIfNeeded()
+                for phase: String? in [nil, "Working…"] {
+                    let height = InkBotHeaderMetrics.chatHeight(compact: false, active: phase != nil)
+                    detail.frame = CGRect(x: 0, y: 0, width: width, height: height)
+                    detail.update(bot: bot, services: services, compact: false, menu: nil, phase: phase)
+                    detail.layoutIfNeeded()
+                    #expect(button.frame.maxY <= height)
+                    #expect(button.frame.midX == width / 2)
+                    #expect(avatar.frame.midX == plate.frame.midX)
+                    #expect(source.frame.midX == width / 2)
+                    #expect(source.avatar.frame.midX == source.bounds.midX)
+                    #expect(source.avatar.bounds.size == avatar.bounds.size)
+                    #expect(source.avatar.layer.cornerRadius == avatar.layer.cornerRadius)
+                    #expect(source.avatar.frame.minY == avatar.frame.minY)
+                    #expect(avatar.frame.minY >= 0)
+                    #expect(avatar.bounds.size == (photo ? CGSize(width: 68, height: 68) : CGSize(width: 72, height: 54)))
+                    #expect(avatar.layer.cornerRadius == (photo ? 34 : 0))
+                    #expect(plate.frame.minY - avatar.frame.maxY == (photo ? -2 : 2))
+                    #expect(face.showsPhoto == photo)
+                    if photo {
+                        let image = try #require(face.subviews.compactMap { $0 as? UIImageView }.first)
+                        #expect(face.frame == avatar.bounds)
+                        #expect(image.frame == face.bounds)
+                        #expect(image.image === BotFaces.shared.photo(for: "ivy", accountId: services.account?.id))
+                    } else {
+                        #expect(abs(face.bounds.width * 369 / 384 - 72) < 1)
+                        #expect(abs(face.bounds.height * 276 / 384 - 54) < 1)
+                    }
+                    #expect(button.point(inside: avatar.center, with: nil))
+                    for label in plate.contentView.subviews.compactMap({ $0 as? UILabel }) {
+                        #expect(label.frame.minY + plate.frame.minY >= avatar.frame.maxY)
+                        #expect(label.frame.maxY <= plate.bounds.height)
+                    }
+                }
+            }
+        }
+        detail.barTarget.sendActions(for: .primaryActionTriggered)
+        #expect(taps == 1)
+    }
+
     @Test func aHeadViewShowsThePhotoOnlyThroughTheProfileEntryPoint() async {
         let (store, _) = await loadedStore(["ivy": PhotoTest.photoA, "default": PhotoTest.mirror])
         BotFaces.shared.use(store)

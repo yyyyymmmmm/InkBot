@@ -57,7 +57,22 @@ import UIKit
     /// Which sign-in buttons to show for the typed address (spec 01 §4.1). Never sends credentials.
     /// [cf-access] `access`: the address's Cloudflare Access token, when the form holds one.
     func probe(_ address: String, access: CloudflareAccess? = nil) async -> ProbeResult {
-        await SignInFlows.probe(address, access: access)
+        if let base = try? GatewayAddress.validated(GatewayAddress.normalizeOpenClawTyped(address)) {
+            let choices = savedRoutes(at: base)
+            if let routes = choices.first {
+                guard choices.count == 1 else { return .unknown }
+                let routing = GatewayRouting()
+                routing.configure(base: base, routes: routes)
+                await routing.resolve()
+                guard let target = routing.active else { return .unknown }
+                return await SignInFlows.probe(target.absoluteString, access: target == base ? access : nil)
+            }
+        }
+        return await SignInFlows.probe(address, access: access)
+    }
+
+    private func savedRoutes(at base: URL) -> Set<GatewayRoutes> {
+        Set(store.accounts.filter { $0.baseURL == base }.compactMap { store.stored($0)?.routes })
     }
 
     /// [cf-access] The Cloudflare Access token saved with a gateway at this address, for the form to start from
@@ -72,6 +87,16 @@ import UIKit
     /// with it: its client is ended here and the caller asks `client(for:)` for the new one.
     func setAccess(_ access: CloudflareAccess?, for account: GatewayAccount) throws -> Bool {
         guard try store.setAccess(access, for: account) else { return false }
+        discardClient(for: account)
+        return true
+    }
+
+    func setRoutes(_ routes: GatewayRoutes?, for account: GatewayAccount) throws {
+        try store.setRoutes(routes, for: account)
+        discardClient(for: account)
+    }
+
+    private func discardClient(for account: GatewayAccount) {
         if let activeClient, activeClient.account.id == account.id {
             activeClient.shutdown()
             self.activeClient = nil
@@ -79,7 +104,6 @@ import UIKit
         if let pooled = pooledClients.removeValue(forKey: account.id) {
             pooled.shutdown()
         }
-        return true
     }
 
     // MARK: Sign in
@@ -92,10 +116,14 @@ import UIKit
             throw GatewayFailure.missingFields
         }
         let base = try GatewayAddress.validated(GatewayAddress.normalizeTyped(address))
-        guard GatewayAddress.reachable(base) else { throw GatewayFailure.tailscaleOff }
+        let key = GatewayAddress.accountKey(url: base.absoluteString, username: user)
+        let routes = store.accounts.lazy.compactMap { self.store.stored($0) }.first { $0.key == key }?.routes
+        if routes == nil, base.scheme != "https", !savedRoutes(at: base).isEmpty { throw GatewayFailure.insecureURL }
+        guard routes != nil || GatewayAddress.reachable(base) else { throw GatewayFailure.tailscaleOff }
         try beginSignIn()
         defer { signingIn = false }
         let transport = HTTPTransport(headers: access?.headers ?? [:])
+        transport.routing.configure(base: base, routes: routes)
         do {
             let (provider, cookies) = try await SignInFlows.passwordSignIn(base: base, username: user, password: password, transport: transport)
             let stored = StoredAccount(url: base.absoluteString, username: user, cookies: cookies, provider: provider,
@@ -121,18 +149,26 @@ import UIKit
                         access: CloudflareAccess? = nil) async throws -> GatewayAccount {
         guard !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw GatewayFailure.missingFields }
         let base = try GatewayAddress.validated(GatewayAddress.normalizeTyped(address))
-        guard GatewayAddress.reachable(base) else { throw GatewayFailure.tailscaleOff }
+        let choices = savedRoutes(at: base)
+        guard choices.count <= 1 else { throw GatewayFailure.invalidDestination }
+        let routes = choices.first
+        guard routes != nil || GatewayAddress.reachable(base) else { throw GatewayFailure.tailscaleOff }
         try beginSignIn()
         defer { signingIn = false }
         let transport = HTTPTransport(cookies: false, headers: access?.headers ?? [:])
+        transport.routing.configure(base: base, routes: routes)
         do {
             // [own-login] "nous", or the gateway's own login provider (self-hosted OIDC) when it has no Nous one.
             let provider = try await SignInFlows.nousStatus(base: base, transport: transport)
-            let outcome = try await NousSignIn.run(gateway: base, provider: provider, browser: browser, relay: relay)
+            let destination = transport.routing.active ?? base
+            // The Access browser was initialized with the original origin's service token.
+            guard access == nil || destination == base else { throw GatewayFailure.invalidDestination }
+            let outcome = try await NousSignIn.run(gateway: destination, provider: provider, browser: browser, relay: relay)
             let tokens = try await SignInFlows.redeemNous(base: base, code: outcome.code, verifier: outcome.verifier,
                                                           provider: provider, transport: transport)
-            let candidate = StoredAccount(url: base.absoluteString, username: StoredAccount.nousUsername(userId: tokens.userId),
+            var candidate = StoredAccount(url: base.absoluteString, username: StoredAccount.nousUsername(userId: tokens.userId),
                                           label: Self.accountLabel(label), nous: tokens, access: access)   // [onboarding] the optional Name
+            candidate.routes = routes
             // Check the bearer (renewing first if it is already due), then save the pair the gateway now honours.
             // `persisted: false` and an isolated `NousRenewals`: a throw-away check never shares flights with or wipes a
             // saved session of the same Nous account.
@@ -469,6 +505,7 @@ import UIKit
             let transport: HTTPTransport
             if let live = client as? LiveGatewayClient { transport = live.httpTransport } else {
                 transport = HTTPTransport(headers: stored.accessHeaders)
+                transport.routing.configure(base: leaving.baseURL, routes: stored.routes)
                 transport.installCookies(stored.cookies ?? [])
             }
             let base = leaving.baseURL
@@ -520,6 +557,7 @@ import UIKit
         await NousRenewals.shared.forgetUnsaved(stored.key)
         if account.kind == .password, let cookies = stored.cookies, !cookies.isEmpty {
             let transport = HTTPTransport(headers: stored.accessHeaders)
+            transport.routing.configure(base: account.baseURL, routes: stored.routes)
             transport.installCookies(cookies)
             _ = await withSignOutBudget { await SignInFlows.logout(base: account.baseURL, transport: transport) }
             transport.invalidate()

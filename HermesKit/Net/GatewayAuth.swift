@@ -71,6 +71,7 @@ actor GatewayAuth {
         self.persisted = persisted
         self.logContext = logContext
         self.cookieLedger = Locked(stored.cookies ?? [])
+        transport.routing.configure(base: base, routes: stored.routes)
         self.base = base
         self.key = stored.key
         self.kind = stored.isNous ? .nous : .password
@@ -230,7 +231,7 @@ actor GatewayAuth {
         if let ssh = stored.ssh {
             guard tunnels.isOwned(savedLocalPort: ssh.localPort) else { throw GatewayFailure.ssh(.portBusy) }
         }
-        guard GatewayAddress.reachable(base) else { throw GatewayFailure.tailscaleOff }
+        guard transport.routing.reachable(base) else { throw GatewayFailure.tailscaleOff }
     }
 
     /// Nous: the bearer and no cookies, applied at send time so a retry carries the renewed token.
@@ -252,6 +253,7 @@ actor GatewayAuth {
 
     /// The request as this account sends it (proactive Nous renewal, then cookies or the bearer), and the bearer sent.
     func prepareTransfer(_ request: URLRequest) async throws -> (URLRequest, String?) {
+        await transport.routing.resolve()
         try ensureUsable()
         try await renewIfDue()
         return (try decorate(request), stored.nous?.accessToken)
@@ -260,6 +262,7 @@ actor GatewayAuth {
     /// A transfer's answer: its cookies are noted; true when the caller should send it again (a first 401 on an
     /// /api/ route written by Hermes, after one single-flight refresh).
     func finishTransfer(_ response: HTTPURLResponse, body: Data? = nil, request: URLRequest, sentAccess: String?, retried: Bool) async throws -> Bool {
+        if kind == .password { transport.acceptRoutedCookies(response, request: request) }
         if closed { throw GatewayFailure.connectionChanged }
         let route = route(of: request.url)
         if persisted, !verified, (200..<300).contains(response.statusCode), Self.isAuthenticatedAPI(route) {

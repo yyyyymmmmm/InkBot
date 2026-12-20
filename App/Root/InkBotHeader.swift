@@ -4,17 +4,19 @@ import UIKit
 /// The gap below a collapsed row keeps scrolling content clear of its glass.
 enum InkBotHeaderMetrics {
     static let action: CGFloat = 44
-    static let avatar: CGFloat = 52
+    static let avatar: CGFloat = 68
+    static let bird = CGSize(width: 72, height: 54)
+    static let overlap: CGFloat = 2
     static let compactAvatar: CGFloat = 32
     static let plate: CGFloat = 30
-    static let expandedIdentity = avatar - 2 + plate
+    static let expandedIdentity = avatar - overlap + plate
     static let activePlate: CGFloat = 48
 
     static func chatHeight(compact: Bool, active: Bool) -> CGFloat {
         height(compact: compact) + (active && !compact ? activePlate - plate : 0)
     }
 
-    static func height(compact: Bool) -> CGFloat { compact ? 52 : 84 }
+    static func height(compact: Bool) -> CGFloat { compact ? 52 : expandedIdentity + 4 }
 }
 
 /// A page scoped to a single agent. A locked destination keeps the same context
@@ -426,6 +428,9 @@ enum InkBotHeaderMetrics {
         configure(button, symbol: adding ? "plus" : "ellipsis",
                   label: item.accessibilityLabel ?? custom?.accessibilityLabel ?? item.title,
                   id: item.accessibilityIdentifier ?? custom?.accessibilityIdentifier)
+        if !adding, item.menu == nil, custom?.menu == nil, let image = item.primaryAction?.image ?? item.image {
+            button.setImage(image, for: .normal)
+        }
         if let menu = item.menu ?? custom?.menu {
             button.menu = menu
             button.showsMenuAsPrimaryAction = true
@@ -478,8 +483,10 @@ enum InkBotHeaderMetrics {
             secondaryButton.accessibilityIdentifier = item.accessibilityIdentifier ?? custom?.accessibilityIdentifier
             secondaryButton.isEnabled = item.isEnabled
             secondaryButton.isHidden = item.isHidden
-            secondaryButton.accessibilityLabel = titleText + " · " + String(localized: "More")
-            secondaryButton.accessibilityHint = item.accessibilityLabel ?? custom?.accessibilityLabel ?? item.title
+            let label = item.accessibilityLabel ?? custom?.accessibilityLabel ?? item.title
+            let direct = item.primaryAction != nil && item.menu == nil && custom?.menu == nil
+            secondaryButton.accessibilityLabel = direct ? label : titleText + " · " + String(localized: "More")
+            secondaryButton.accessibilityHint = direct ? nil : label
             secondaryButton.accessibilityValue = custom?.accessibilityValue
             if let menu = item.menu ?? custom?.menu, sourceMenu !== menu {
                 sourceMenu = menu
@@ -505,7 +512,7 @@ enum InkBotHeaderMetrics {
         } else if searchButton.superview == nil {
             toolsGlass.contentView.addSubview(searchButton)
         }
-        if phone && !phoneHasMore { secondaryButton.isHidden = true }
+        if phone && !phoneHasMore && secondaryItem?.primaryAction == nil { secondaryButton.isHidden = true }
     }
 
     private func refreshIdentity() {
@@ -818,6 +825,7 @@ enum InkBotHeaderMetrics {
     }
 
     private func refreshAvatar() {
+        superview?.setNeedsLayout()
         let custom = face.showsPhoto || Head.parse(faceStamp?.head) != nil
         let update = {
             self.feather.alpha = custom ? 0 : 1
@@ -836,7 +844,12 @@ enum InkBotHeaderMetrics {
     func place(in width: CGFloat, compact: Bool) {
         let inset = InkBotSpacing.inset(width)
         let action = InkBotHeaderMetrics.action
-        let side = face.isHidden ? 0 : (compact ? InkBotHeaderMetrics.compactAvatar : InkBotHeaderMetrics.avatar)
+        let expanded = !compact && !face.isHidden
+        let photo = expanded && face.showsPhoto
+        let bird = expanded && !photo && face.head.companion == .pixel && face.alpha > 0
+        let standard = compact ? InkBotHeaderMetrics.compactAvatar : InkBotHeaderMetrics.avatar
+        let side: CGFloat = face.isHidden ? 0 : (bird ? InkBotHeaderMetrics.bird.width : standard)
+        let overlap: CGFloat = expanded && !bird ? InkBotHeaderMetrics.overlap : 0
         // Keep the capsule centred even when the list has one more button than
         // chat, including when a call is available.
         let slots: CGFloat = UIDevice.current.userInterfaceIdiom == .phone ? 2 : 3
@@ -855,9 +868,22 @@ enum InkBotHeaderMetrics {
         let plateY = compact ? 0 : InkBotHeaderMetrics.expandedIdentity - InkBotHeaderMetrics.plate
         let plateHeight = compact ? action : (active ? InkBotHeaderMetrics.activePlate : InkBotHeaderMetrics.plate)
         frame = CGRect(x: (width - identityWidth) / 2, y: 0, width: identityWidth, height: plateY + plateHeight)
-        avatar.frame = CGRect(x: compact ? 6 : (identityWidth - side) / 2, y: compact ? (action - side) / 2 : 0,
-                            width: side, height: side)
-        face.frame = avatar.bounds
+        // Keep the capsule fixed when a photo loads or is removed. The bird sits just above it.
+        let avatarHeight = bird ? InkBotHeaderMetrics.bird.height : side
+        let avatarY = compact ? (action - side) / 2 : (bird ? plateY - 2 - avatarHeight : 0)
+        avatar.frame = CGRect(x: compact ? 6 : (identityWidth - side) / 2, y: avatarY,
+                              width: side, height: avatarHeight)
+        avatar.clipsToBounds = photo
+        avatar.layer.cornerRadius = photo ? side / 2 : 0
+        if bird {
+            // InkPixel bodies occupy 369 × 276 pixels of a transparent 384-square canvas.
+            // Scale the square uniformly, snapping to device pixels for nearest-neighbour drawing.
+            let scale = max(1, traitCollection.displayScale)
+            let canvas = (side * 384 / 369 * scale).rounded() / scale
+            face.frame = avatar.bounds.insetBy(dx: (side - canvas) / 2, dy: (avatar.bounds.height - canvas) / 2)
+        } else {
+            face.frame = avatar.bounds
+        }
         feather.frame = avatar.bounds
         namePlate.cornerConfiguration = compact ? .capsule() : .uniformCorners(radius: .fixed(12))
         namePlate.frame = CGRect(x: (identityWidth - pillWidth) / 2, y: plateY, width: pillWidth, height: plateHeight)
@@ -866,11 +892,11 @@ enum InkBotHeaderMetrics {
             let titleHeight = ceil(botName.font.lineHeight)
             let phaseHeight = ceil(phaseLabel.font.lineHeight)
             let gap: CGFloat = compact ? 0 : 1
-            let y = (namePlate.bounds.height - titleHeight - phaseHeight - gap) / 2
+            let y = max(overlap, (namePlate.bounds.height - titleHeight - phaseHeight - gap) / 2)
             botName.frame = CGRect(x: leading, y: y, width: room, height: titleHeight)
             phaseLabel.frame = CGRect(x: leading, y: botName.frame.maxY + gap, width: room, height: phaseHeight)
         } else {
-            botName.frame = CGRect(x: leading, y: 0, width: room, height: namePlate.bounds.height)
+            botName.frame = CGRect(x: leading, y: overlap, width: room, height: namePlate.bounds.height - overlap)
         }
         listAccessories?.place(in: namePlate.bounds, after: botName.frame)
     }
@@ -906,7 +932,12 @@ enum InkBotHeaderMetrics {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let compact = lastCompact else { return }
+        placeIdentity(compact: compact)
+    }
+
+    private func placeIdentity(compact: Bool) {
         identity.place(in: bounds.width, compact: compact)
+        barTarget.frame.size = CGSize(width: compact ? identity.bounds.width : min(80, identity.bounds.width), height: 44)
     }
 
     func update(bot: Bot, services: any AppServices, compact: Bool, menu: UIMenu?, phase: String? = nil) {
@@ -923,8 +954,7 @@ enum InkBotHeaderMetrics {
             lastCompact = compact
             lastName = bot.name
             lastType = category
-            identity.place(in: bounds.width, compact: compact)
-            barTarget.frame.size = CGSize(width: compact ? identity.bounds.width : min(80, identity.bounds.width), height: 44)
+            placeIdentity(compact: compact)
         }
     }
 }

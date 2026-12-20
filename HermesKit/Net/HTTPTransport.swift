@@ -6,6 +6,8 @@ import Foundation
 import Synchronization
 
 nonisolated final class HTTPTransport: Sendable {
+    let routing = GatewayRouting()
+    private let headers: [String: String]
     let bulk: URLSession
     let control: URLSession
     /// The account's own cookie jar (the ephemeral configuration's private store), shared by both pools.
@@ -22,7 +24,8 @@ nonisolated final class HTTPTransport: Sendable {
     init(cookies: Bool = true, headers: [String: String] = [:], sshRoute: SSHTunnelRoute? = nil) {
         self.sshRoute = sshRoute
         let config = URLSessionConfiguration.ephemeral
-        if !headers.isEmpty { config.httpAdditionalHeaders = headers }
+        self.headers = headers
+        config.urlCredentialStorage = nil
         config.timeoutIntervalForRequest = 30
         config.urlCache = nil
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -73,18 +76,24 @@ nonisolated final class HTTPTransport: Sendable {
     }
 
     private func prepareRequest(_ request: URLRequest) throws(GatewayFailure) -> URLRequest {
-        guard let sshRoute else { return request }
-        return try sshRoute.tunnels.authorizeRequest(request, forSavedPort: sshRoute.savedLocalPort)
+        var prepared = try routing.prepare(request, jar: jar)
+        // Access service tokens are scoped to the original origin, never a second host.
+        if prepared.url?.host == request.url?.host, prepared.url?.port == request.url?.port {
+            for (field, value) in headers { prepared.setValue(value, forHTTPHeaderField: field) }
+        }
+        guard let sshRoute else { return prepared }
+        return try sshRoute.tunnels.authorizeRequest(prepared, forSavedPort: sshRoute.savedLocalPort)
     }
 
     private func send(_ request: URLRequest, pool: Pool, ceiling: Int) async throws -> (Data, HTTPURLResponse) {
+        await routing.resolve()
         let prepared = try prepareRequest(request)
         let session = pool == .control ? control : bulk
         let made: URLSessionDataTask? = invalidated.withLock { dead in dead ? nil : session.dataTask(with: prepared) }
         guard let task = made else { throw GatewayFailure.connectionChanged }
         let collector = TransportDelegate.Collector(ceiling: ceiling, session: session)
         let delegate = self.delegate
-        return try await withTaskCancellationHandler {
+        let result = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<(Data, HTTPURLResponse), Error>) in
                 collector.continuation = continuation
                 // Atomically verify the transport has not been invalidated, register the collector, and resume the task
@@ -115,6 +124,17 @@ nonisolated final class HTTPTransport: Sendable {
                 taken.continuation = nil
                 cont.resume(throwing: CancellationError())
             }
+        }
+        acceptRoutedCookies(result.1, request: request)
+        return result
+    }
+
+    func acceptRoutedCookies(_ response: HTTPURLResponse, request: URLRequest) {
+        guard routing.active != nil, request.httpShouldHandleCookies, let source = request.url,
+              let value = response.value(forHTTPHeaderField: "Set-Cookie"), let jar else { return }
+        let original = routing.cookieURL(source)
+        for cookie in HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": value], for: original) {
+            jar.setCookies([cookie], for: original, mainDocumentURL: original)
         }
     }
 
@@ -166,7 +186,7 @@ nonisolated final class HTTPTransport: Sendable {
     // MARK: Cookies
 
     func cookies(for url: URL) -> [SavedCookie] {
-        GatewayCookies.matching(in: jar, for: url).map(SavedCookie.init)
+        GatewayCookies.matching(in: jar, for: routing.cookieURL(url)).map(SavedCookie.init)
     }
 
     /// Replaces the jar's contents with saved cookies.

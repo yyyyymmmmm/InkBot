@@ -138,17 +138,14 @@ struct GatewayCardWrapTests {
         #expect(abs(narrowInitial - narrowSettled) < 0.5,
                 "narrow gateway card initial height (\(narrowInitial)) must equal settled height (\(narrowSettled))")
 
-        // Also check Settings root list (`SettingsRootController`) and More with App Background + Soft Cards on.
+        // Also check Settings root list (`SettingsRootController`) and More with App Background on.
         let previousPreset: BackdropPreset? = {
             if case .preset(let preset) = Backdrop.app.source { return preset }
             return nil
         }()
-        let previousCards = Backdrop.app.cards
         Backdrop.app.setPreset(.aurora)
-        Backdrop.app.setCards(true)
         defer {
             if let previousPreset { Backdrop.app.setPreset(previousPreset) } else { Backdrop.app.clear() }
-            Backdrop.app.setCards(previousCards)
         }
 
         let softMore = MoreViewController(sections: { sections })
@@ -178,7 +175,7 @@ struct GatewayCardWrapTests {
             let rowMinY = try #require(softList.collectionViewLayout.layoutAttributesForItem(at: firstWorkspacePath)?.frame.minY)
             let screenY = rowMinY - softList.contentOffset.y
             #expect(screenY > softPrevY + 2.5,
-                    "Soft Cards More list must scroll up smoothly without snapping (was \(softPrevY), now \(screenY) at offset \(softOffset))")
+                    "Wallpaper More list must scroll up smoothly without snapping (was \(softPrevY), now \(screenY) at offset \(softOffset))")
             softPrevY = screenY
         }
 

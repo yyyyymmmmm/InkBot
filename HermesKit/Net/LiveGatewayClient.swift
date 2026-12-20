@@ -56,7 +56,7 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
         self.connection = connection
         let (stream, continuation) = AsyncStream.makeStream(of: GatewayConnection.Command.self, bufferingPolicy: .unbounded)
         self.commands = continuation
-        self.pathWatcher = watchNetwork ? PathWatcher { change in continuation.yield(.path(change)) } : nil
+        self.pathWatcher = watchNetwork ? PathWatcher(watchLAN: transport.routing.automatic) { change in continuation.yield(.path(change)) } : nil
 
         let events = eventHub, states = stateHub, retries = retryHub
         // Weak: the auth must not keep its connection (and that its auth) alive after the client is gone.
@@ -274,7 +274,8 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     // ticket per socket, as the web app's native shell minted one for every sibling socket. Not the /api/ws lane.
     func pluginSocket(path: String, query: [URLQueryItem]) async throws -> URLSessionWebSocketTask {
         if closed.value { throw GatewayFailure.connectionChanged }
-        guard GatewayAddress.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
+        await transport.routing.resolve()
+        guard transport.routing.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
         let ticket = try await auth.mintTicket(timeout: .seconds(10))
         if closed.value { throw GatewayFailure.connectionChanged }
         guard let url = BrowserWire.socketURL(base: account.baseURL, path: path, query: query, ticket: ticket) else {
@@ -291,7 +292,8 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     // ticket per socket, as for a plugin socket. `VoiceWire.socketURL` only builds addresses under `/api/audio/`.
     func voiceSocket(path: String, query: [URLQueryItem]) async throws -> URLSessionWebSocketTask {
         if closed.value { throw GatewayFailure.connectionChanged }
-        guard GatewayAddress.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
+        await transport.routing.resolve()
+        guard transport.routing.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
         let ticket = try await auth.mintTicket(timeout: .seconds(10))
         if closed.value { throw GatewayFailure.connectionChanged }
         guard let url = VoiceWire.socketURL(base: account.baseURL, path: path, query: query, ticket: ticket) else {
@@ -309,7 +311,8 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     // refused without dialling.
     func displaySocket(path: String, ticket: String) async throws -> any ScreenSocketing {
         if closed.value { throw GatewayFailure.connectionChanged }
-        guard GatewayAddress.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
+        await transport.routing.resolve()
+        guard transport.routing.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
         guard let url = ScreenWire.displaySocketURL(base: account.baseURL, path: path, ticket: ticket) else {
             throw GatewayFailure.invalidURL
         }
@@ -322,7 +325,8 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     // socket, as for a plugin socket. `TerminalWire.socketURL` builds only that one address.
     func terminalSocket(query: [URLQueryItem]) async throws -> any TerminalSocketing {
         if closed.value { throw GatewayFailure.connectionChanged }
-        guard GatewayAddress.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
+        await transport.routing.resolve()
+        guard transport.routing.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
         let ticket = try await auth.mintTicket(timeout: .seconds(10))
         if closed.value { throw GatewayFailure.connectionChanged }
         guard let url = TerminalWire.socketURL(base: account.baseURL, query: query, ticket: ticket, path: TerminalWire.path) else {
@@ -338,7 +342,8 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     // socket, as for Terminal and plugin sockets. `KanbanEventsWire.socketURL` builds only that one address.
     func kanbanEventsSocket(query: [URLQueryItem]) async throws -> any KanbanEventsSocketing {
         if closed.value { throw GatewayFailure.connectionChanged }
-        guard GatewayAddress.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
+        await transport.routing.resolve()
+        guard transport.routing.reachable(account.baseURL) else { throw GatewayFailure.tailscaleOff }
         let ticket = try await auth.mintTicket(timeout: .seconds(10))
         if closed.value { throw GatewayFailure.connectionChanged }
         guard let url = KanbanEventsWire.socketURL(base: account.baseURL, query: query, ticket: ticket) else {
@@ -508,12 +513,18 @@ nonisolated final class PathWatcher: @unchecked Sendable { // State lives on `qu
     private var latest: String?
     private var pendingWork: DispatchWorkItem?
 
-    init(report: @escaping @Sendable (PathChange) -> Void) { self.report = report }
+    private let watchLAN: Bool
+    private var settledPath: NWPath?
+
+    init(watchLAN: Bool = false, report: @escaping @Sendable (PathChange) -> Void) {
+        self.watchLAN = watchLAN
+        self.report = report
+    }
 
     func start() {
         monitor.pathUpdateHandler = { [weak self] path in
             let names = path.availableInterfaces.filter { path.usesInterfaceType($0.type) }.map { "\($0.type)" }
-            self?.updated(PathChange.signature(satisfied: path.status == .satisfied, interfaces: names))
+            self?.updated(PathChange.signature(satisfied: path.status == .satisfied, interfaces: names), path: path)
         }
         monitor.start(queue: queue)
     }
@@ -521,13 +532,16 @@ nonisolated final class PathWatcher: @unchecked Sendable { // State lives on `qu
     func stop() { monitor.cancel() }
 
     /// On `queue`.
-    private func updated(_ signature: String) {
+    private func updated(_ signature: String, path: NWPath) {
         latest = signature
-        guard settled != nil else { settled = signature; return }
+        guard settled != nil else { settled = signature; settledPath = path; return }
         pendingWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, let current = self.latest else { return }
-            let change = PathChange.between(self.settled, current)
+            var change = PathChange.between(self.settled, current)
+            // Two Wi-Fi networks can have the same interface types.
+            if self.watchLAN, change == .none, path.status == .satisfied, self.settledPath != path { change = .verify }
+            self.settledPath = path
             self.settled = current
             if change != .none { self.report(change) }
         }

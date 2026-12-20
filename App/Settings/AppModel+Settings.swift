@@ -471,6 +471,20 @@ extension AppModel: SettingsServices {
     /// [cf-access] The gateway in use: its Cloudflare Access service token (public issue #37).
     var cloudflareAccess: CloudflareAccess? { account.flatMap { signIn.store.stored($0)?.access } }
 
+    var supportsGatewayRoutes: Bool {
+        guard let account, let stored = signIn.store.stored(account) else { return false }
+        return !stored.isOpenClaw && stored.ssh == nil
+    }
+
+    var gatewayRoutes: GatewayRoutes? { account.flatMap { signIn.store.stored($0)?.routes } }
+
+    func setGatewayRoutes(_ routes: GatewayRoutes?, accountID: String) throws {
+        guard let account, account.id == accountID else { throw GatewayFailure.connectionChanged }
+        try signIn.setRoutes(routes, for: account)
+        activateSwitched(account)
+        settingsHub.accountsChanged()
+    }
+
     /// [cf-access] Saves or clears it, then connects again so every request carries it (or no longer does).
     func setCloudflareAccess(_ access: CloudflareAccess?) throws {
         guard let account, try signIn.setAccess(access, for: account) else { return }

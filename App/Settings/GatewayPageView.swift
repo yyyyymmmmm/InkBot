@@ -432,6 +432,83 @@ final class GatewayPageController: UIHostingController<InkBotScaledRoot<GatewayP
     }
 }
 
+private struct GatewayRouteSection: View {
+    let app: AppModel
+    let accountID: String
+    @State private var saved: GatewayRoutes?
+    @State private var enabled: Bool
+    @State private var mode: GatewayRoutes.Mode
+    @State private var lan: String
+    @State private var remote: String
+    @State private var failed = false
+
+    init(app: AppModel, account: GatewayAccount) {
+        self.app = app
+        accountID = account.id
+        let routes = app.gatewayRoutes
+        _saved = State(initialValue: routes)
+        _enabled = State(initialValue: routes != nil)
+        _mode = State(initialValue: routes?.mode ?? .automatic)
+        _lan = State(initialValue: routes?.lan.absoluteString ?? "")
+        _remote = State(initialValue: routes?.remote.absoluteString ?? (account.baseURL.scheme == "https" ? account.baseURL.absoluteString : ""))
+    }
+
+    var body: some View {
+        let draft = enabled ? GatewayRoutes(lan: lan, remote: remote, mode: mode) : nil
+        Section {
+            Toggle("Use two gateway addresses", isOn: $enabled)
+                .tint(Color.inkBotTint)
+                .accessibilityIdentifier("gateway.routes.enabled")
+            if enabled {
+                Picker("Gateway routing", selection: $mode) {
+                    Text("Prefer LAN automatically").tag(GatewayRoutes.Mode.automatic)
+                    Text("LAN only").tag(GatewayRoutes.Mode.lanOnly)
+                    Text("Remote only").tag(GatewayRoutes.Mode.remoteOnly)
+                }
+                address("LAN address", text: $lan, id: "gateway.routes.lan")
+                address("Remote address", text: $remote, id: "gateway.routes.remote")
+                if draft == nil {
+                    Text("Enter two different HTTPS or WSS addresses.")
+                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
+                }
+            }
+            if enabled || saved != nil {
+                Button("Save and reconnect") {
+                    do {
+                        try app.setGatewayRoutes(draft, accountID: accountID)
+                        saved = draft
+                        failed = false
+                        Haptics.play(.success)
+                    } catch {
+                        failed = true
+                        Haptics.play(.error)
+                    }
+                }
+                .disabled((enabled && draft == nil) || draft == saved)
+                .accessibilityIdentifier("gateway.routes.save")
+            }
+            if failed { Text("Couldn’t save gateway addresses. Try again.").foregroundStyle(Color.inkBotRed) }
+        } footer: {
+            if enabled {
+                InkBotSectionFooter {
+                    Text("Only enter addresses you trust for the same gateway. Both can receive your session. Automatic mode checks the LAN on Wi-Fi or Ethernet before using the remote address.")
+                }
+            } else if saved != nil {
+                InkBotSectionFooter { Text("Use the original address after saving.") }
+            }
+        }
+    }
+
+    private func address(_ label: LocalizedStringKey, text: Binding<String>, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(Font.inkBot(.subheadline, weight: .semibold))
+            TextField(label, text: text, prompt: Text(verbatim: "https://…"))
+                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .accessibilityIdentifier(id)
+        }
+    }
+}
+
 struct GatewayPageView: View {
     @Bindable var model: GatewayPageModel
 
@@ -524,6 +601,10 @@ struct GatewayPageView: View {
             }
 
             connectionSettings
+
+            if let app = model.services as? AppModel, let account = model.current?.account, app.supportsGatewayRoutes {
+                GatewayRouteSection(app: app, account: account).id(account.id)
+            }
 
             if model.canShowAllGateways {
                 Section {

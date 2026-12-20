@@ -28,8 +28,6 @@ enum BackdropWords {
 
     static var appNote: String { String(localized: "Behind Sessions, Bots, Jobs, More, Settings and the pages they open. Wash blends the page color over it so rows stay readable. Set on this \(DeviceWord.name) only.") }
     static var chatNote: String { String(localized: "Behind every chat. Wash blends the page color over it so text and dividers stay readable. Set on this \(DeviceWord.name) only.") }
-    /// [backdrop-cards]
-    static var cardsNote: String { String(localized: "Cards lay a theme-matched backing behind each list so text stays readable. With Reduce Transparency on, Glass cards are solid.") }
     static var sameNote: String { String(localized: "Chats show the app’s picture, with their own Wash and Blur.") }
     /// Added under the preview while the Hermes Look is on, which keeps its plain pages.
     // [openclaw-themes] The look's name follows the side.
@@ -43,38 +41,6 @@ enum BackgroundPageController {
         let page = SettingsPageController(title: BackdropWords.title(place), BackgroundPage(place: place))
         page.view.accessibilityIdentifier = "settings.background.\(place.rawValue)"
         return page
-    }
-}
-
-/// Unified 4-way Soft Cards mode (`Off | Tinted | Glass | Solid`) for App Background.
-private enum CardChoice: String, Hashable, CaseIterable {
-    case off, tinted, glass, solid
-
-    var title: String {
-        switch self {
-        case .off: String(localized: "Off")
-        case .tinted: String(localized: "Tinted")
-        case .glass: String(localized: "Glass")
-        case .solid: String(localized: "Solid")
-        }
-    }
-
-    var caption: String {
-        switch self {
-        case .off: String(localized: "Text straight on wallpaper")
-        case .tinted: String(localized: "Soft theme-tinted blur")
-        case .glass: String(localized: "Liquid Glass cards")
-        case .solid: String(localized: "Opaque theme cards")
-        }
-    }
-
-    static func current(for backdrop: Backdrop) -> CardChoice {
-        guard backdrop.cards else { return .off }
-        return switch backdrop.cardStyle {
-        case .tinted: .tinted
-        case .glass: .glass
-        case .solid: .solid
-        }
     }
 }
 
@@ -139,14 +105,14 @@ struct BackgroundPage: View {
         let dim = Int((draftDim ?? Double(backdrop.dim)).rounded())
         let side = DeviceWord.isMac ? dp(20) : dp(columnInset)
         VStack(spacing: 0) {
-            // Pinned preview + live Wash / Blur / Cards strip so every adjustment is visible in real time.
+            // Keep the wallpaper preview and its adjustments together.
             VStack(spacing: dp(10)) {
                 BackdropPreview(place: place, dim: dim)
                     .clipShape(RoundedRectangle(cornerRadius: dp(16), style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: dp(16), style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
                     .accessibilityIdentifier("theme.backgroundPreview")
 
-                if place == .app || backdrop.drawn != nil {
+                if backdrop.drawn != nil {
                     controlsCard(dim: dim)
                 }
 
@@ -201,83 +167,49 @@ struct BackgroundPage: View {
     }
 
     private func controlsCard(dim: Int) -> some View {
-        VStack(alignment: .leading, spacing: dp(10)) {
-            if backdrop.drawn != nil {
-                // Compact Wash slider + Blur pill in one row.
-                HStack(spacing: dp(10)) {
-                    Text("Wash")
-                        .font(Font.inkBot(.subheadline, weight: .medium))
-                        .foregroundStyle(Color.inkBotLabel)
-                    Slider(value: Binding(get: { draftDim ?? Double(backdrop.dim) }, set: { value in
-                        if Int(value.rounded()) / 10 != dim / 10 { Haptics.play(.selection) }
-                        draftDim = value
-                        if !dragging { finishDim() }
-                    }), in: Double(Backdrop.dimRange.lowerBound)...Double(Backdrop.dimRange.upperBound)) {
-                        Text("Wash")
-                    } onEditingChanged: { editing in
-                        dragging = editing
-                        if !editing { finishDim() }
-                    }
-                    .tint(Color.inkBotTintFill)
-                    .accessibilityLabel("Wash")
-                    .accessibilityValue("\(dim) percent")
-                    .accessibilityIdentifier("theme.backgroundDim")
-
-                    Text("\(dim)%")
-                        .font(Font.inkBot(.footnote))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.inkBotLabel2)
-                        .frame(minWidth: dp(34), alignment: .trailing)
-                        .accessibilityHidden(true)
-
-                    if !backdrop.drawnIsSolid {
-                        Button {
-                            Haptics.play(.selection)
-                            backdrop.setBlur(!backdrop.blur)
-                        } label: {
-                            Text("Blur")
-                                .font(Font.inkBot(.footnote, weight: .semibold))
-                                .foregroundStyle(backdrop.blur ? Color.inkBotOnTintFill : Color.inkBotLabel)
-                                .padding(.horizontal, dp(12))
-                                .padding(.vertical, dp(6))
-                                .background(backdrop.blur ? Color.inkBotTintFill : Color.inkBotFill3, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Blur")
-                        .accessibilityAddTraits(backdrop.blur ? [.isButton, .isSelected] : .isButton)
-                        .accessibilityIdentifier("theme.backgroundBlur")
-                    }
-                }
+        // Compact Wash slider + Blur pill in one row.
+        HStack(spacing: dp(10)) {
+            Text("Wash")
+                .font(Font.inkBot(.subheadline, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel)
+            Slider(value: Binding(get: { draftDim ?? Double(backdrop.dim) }, set: { value in
+                if Int(value.rounded()) / 10 != dim / 10 { Haptics.play(.selection) }
+                draftDim = value
+                if !dragging { finishDim() }
+            }), in: Double(Backdrop.dimRange.lowerBound)...Double(Backdrop.dimRange.upperBound)) {
+                Text("Wash")
+            } onEditingChanged: { editing in
+                dragging = editing
+                if !editing { finishDim() }
             }
+            .tint(Color.inkBotTintFill)
+            .accessibilityLabel("Wash")
+            .accessibilityValue("\(dim) percent")
+            .accessibilityIdentifier("theme.backgroundDim")
 
-            // Unified 1-row Cards picker (Off | Tinted | Glass | Solid) on App Background.
-            if place == .app {
-                let choice = CardChoice.current(for: backdrop)
-                VStack(alignment: .leading, spacing: dp(6)) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Cards")
-                            .font(Font.inkBot(.subheadline, weight: .medium))
-                            .foregroundStyle(Color.inkBotLabel)
-                        Spacer(minLength: 8)
-                        Text(choice == .off && backdrop.drawn == nil ? choice.title : choice.caption)
-                            .font(Font.inkBot(.caption))
-                            .foregroundStyle(Color.inkBotLabel2)
-                            .accessibilityIdentifier("theme.backgroundCardStyleLine")
-                    }
-                    InkBotSegmentedPicker(String(localized: "Cards"), options: CardChoice.allCases.map { ($0.title, $0) },
-                                      selection: Binding(get: { CardChoice.current(for: backdrop) }, set: { next in
-                                          guard next != CardChoice.current(for: backdrop) else { return }
-                                          Haptics.play(.selection)
-                                          switch next {
-                                          case .off: backdrop.setCards(false)
-                                          case .tinted: backdrop.setCards(true, style: .tinted)
-                                          case .glass: backdrop.setCards(true, style: .glass)
-                                          case .solid: backdrop.setCards(true, style: .solid)
-                                          }
-                                      }), ticks: false, wholeLabels: true)
-                        .labelsHidden()
-                        .accessibilityIdentifier("theme.backgroundCards")
+            Text("\(dim)%")
+                .font(Font.inkBot(.footnote))
+                .monospacedDigit()
+                .foregroundStyle(Color.inkBotLabel2)
+                .frame(minWidth: dp(34), alignment: .trailing)
+                .accessibilityHidden(true)
+
+            if !backdrop.drawnIsSolid {
+                Button {
+                    Haptics.play(.selection)
+                    backdrop.setBlur(!backdrop.blur)
+                } label: {
+                    Text("Blur")
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(backdrop.blur ? Color.inkBotOnTintFill : Color.inkBotLabel)
+                        .padding(.horizontal, dp(12))
+                        .padding(.vertical, dp(6))
+                        .background(backdrop.blur ? Color.inkBotTintFill : Color.inkBotFill3, in: Capsule())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Blur")
+                .accessibilityAddTraits(backdrop.blur ? [.isButton, .isSelected] : .isButton)
+                .accessibilityIdentifier("theme.backgroundBlur")
             }
         }
         .padding(.horizontal, dp(14))
@@ -639,16 +571,7 @@ private struct BackdropPreview: View {
         // were cut off. The picture fills whatever that is.
         Group {
             if place == .app {
-                // [soft-cards] The sample rows on their soft card while Soft Cards is on, as the lists draw them.
-                if backdrop.cards, image != nil {
-                    AppRowsPreview()
-                        .padding(.vertical, BackdropCards.pad)
-                        .background(SoftCardBackground())
-                        .padding(.horizontal, BackdropCards.side)
-                        .padding(.vertical, dp(12))
-                } else {
-                    AppRowsPreview()
-                }
+                AppRowsPreview()
             } else {
                 let state = Theme.shared.state
                 VStack(spacing: dp(10)) {

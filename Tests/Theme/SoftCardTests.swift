@@ -16,13 +16,9 @@ import UIKit
         return max(a, b) / min(a, b)
     }
 
-    /// [soft-card-type] The standard card is the theme's own card colour (a standard material for the content layer,
-    /// per Apple's HIG on Liquid Glass); its hairline rim is a visible step of ink. Glass stays a pick and keeps its
-    /// light veil; Reduce Transparency still turns it solid.
     @Test @MainActor func standardCardIsTheThemesCardColourNotGlass() {
         #expect(SoftCardStyle.standard == .solid)
-        #expect(SoftCardStyle(stored: nil) == .solid)
-        #expect(SoftCardStyle(stored: "glass") == .glass)
+        #expect(SoftCard.style == .solid)
         for style in [UITraitCollection(userInterfaceStyle: .light), UITraitCollection(userInterfaceStyle: .dark)] {
             var ink: CGFloat = 0
             SoftCard.edge.resolvedColor(with: style).getRed(nil, green: nil, blue: nil, alpha: &ink)
@@ -32,8 +28,6 @@ import UIKit
             #expect(abs(Double(alpha) - Double(SoftCard.glassTintAlpha)) < 0.001)
             #expect(Double(alpha) <= 0.15, "Glass carries only a light veil")
         }
-        #expect(SoftCardStyle.glass.shown(reduceTransparency: true) == .solid)
-        #expect(SoftCardStyle.solid.shown(reduceTransparency: true) == .solid)
     }
 
     @MainActor @Test func glassHairlineResolvesAgainstBothThemesAndStrengthensForContrast() {
@@ -48,30 +42,20 @@ import UIKit
         }
     }
 
-    @MainActor @Test func liveGlassSelectionDropsOnlyTheExtraShadow() throws {
-        let backdrop = Backdrop.app
-        let previous = (backdrop.cards, backdrop.cardStyle)
-        defer { backdrop.setCards(previous.0, style: previous.1) }
+    @MainActor @Test func independentSurfaceStaysSolidWithSingleShadow() {
         let surface = SoftCardSurface(frame: CGRect(x: 0, y: 0, width: 320, height: 100))
         func visibleEffects(in view: UIView) -> [UIVisualEffectView] {
             guard !view.isHidden else { return [] }
             if let effect = view as? UIVisualEffectView { return [effect] }
             return view.subviews.flatMap { visibleEffects(in: $0) }
         }
-        for pick: SoftCardStyle in [.solid, .glass, .tinted, .glass, .solid] {
-            backdrop.setCards(true, style: pick)
-            surface.setNeedsLayout()
-            surface.layoutIfNeeded()
-            let isGlass = pick.shown(reduceTransparency: InkBotAccessibility.reduceTransparency) == .glass
-            #expect(visibleEffects(in: surface).contains { $0.effect is UIGlassEffect } == isGlass)
-            #expect(surface.alpha == 1)
-            if isGlass {
-                #expect(surface.layer.shadowOpacity == 0)
-                #expect(surface.layer.shadowPath == nil)
-            } else if !Theme.isDesktop {
-                #expect(surface.layer.shadowOpacity > 0)
-                #expect(surface.layer.shadowPath != nil)
-            }
+        surface.setNeedsLayout()
+        surface.layoutIfNeeded()
+        #expect(!visibleEffects(in: surface).contains { $0.effect is UIGlassEffect || $0.effect is UIBlurEffect })
+        #expect(surface.alpha == 1)
+        if !Theme.isDesktop {
+            #expect(surface.layer.shadowOpacity > 0)
+            #expect(surface.layer.shadowPath != nil)
         }
     }
 

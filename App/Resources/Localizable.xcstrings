@@ -1,6 +1,116 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Use two gateway addresses": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用双地址"
+          }
+        }
+      }
+    },
+    "Gateway routing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网关线路"
+          }
+        }
+      }
+    },
+    "Prefer LAN automatically": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动（内网优先）"
+          }
+        }
+      }
+    },
+    "LAN only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅内网"
+          }
+        }
+      }
+    },
+    "Remote only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅外网"
+          }
+        }
+      }
+    },
+    "Remote address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外网地址"
+          }
+        }
+      }
+    },
+    "Save and reconnect": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存并重新连接"
+          }
+        }
+      }
+    },
+    "Enter two different HTTPS or WSS addresses.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入两个不同的 HTTPS 或 WSS 地址。"
+          }
+        }
+      }
+    },
+    "Only enter addresses you trust for the same gateway. Both can receive your session. Automatic mode checks the LAN on Wi-Fi or Ethernet before using the remote address.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请只填写同一个网关的可信地址。两个地址都可能收到登录凭据。自动模式会在无线或有线局域网中先检测内网，不可用时再走外网。"
+          }
+        }
+      }
+    },
+    "Couldn’t save gateway addresses. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存网关地址，请重试。"
+          }
+        }
+      }
+    },
+    "Use the original address after saving.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存后将恢复使用原地址。"
+          }
+        }
+      }
+    },
     "Gateway not ready": {
       "localizations": {
         "zh-Hans": {
@@ -341,6 +451,10 @@
         }
       }
     },
+    "Select Items": {"localizations": {"zh-Hans":{"stringUnit":{"state":"translated","value":"选择项目"}}}},
+    "Send to Assistant": {"localizations": {"zh-Hans":{"stringUnit":{"state":"translated","value":"发给助手"}}}},
+    "inkbot.iphone.library.selection-count": {"localizations": {"zh-Hans":{"stringUnit":{"state":"translated","value":"已选 %lld 项"}}}},
+    "inkbot.iphone.tasks.title": {"localizations": {"zh-Hans":{"stringUnit":{"state":"translated","value":"任务"}}}},
     "inkbot.iphone.library.add-to-draft": {
       "localizations": {
         "zh-Hans": {

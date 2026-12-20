@@ -125,14 +125,17 @@ import UIKit
         var state = ThemeTable.current.state
         state.desktopLook = false
         try ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
-            // Owner 2026-11-16: tried 16 pt, kept 26.
-            #expect(ChatMetrics.composerSideDown == 26)
+            #if !targetEnvironment(macCatalyst)
+            #expect(ChatMetrics.sideInset == 16)
+            #expect(ChatMetrics.composerSideDown == ChatMetrics.sideInset)
+            #expect(ChatMetrics.composerSideUp == ChatMetrics.sideInset)
+            #endif
             let composer = ComposerView(frame: CGRect(x: 0, y: 0, width: 402, height: 180))
             composer.layoutIfNeeded()
             func labels(_ view: UIView) -> [UILabel] {
                 (view as? UILabel).map { [$0] } ?? view.subviews.flatMap { labels($0) }
             }
-            let hint = try #require(labels(composer).first { $0.text == "Message" })
+            let hint = try #require(labels(composer).first { $0.text == composer.placeholder })
             for mode in [UIUserInterfaceStyle.light, .dark] {
                 let traits = UITraitCollection(userInterfaceStyle: mode)
                 #expect(hint.textColor.resolvedColor(with: traits) == ChatPalette.label2.resolvedColor(with: traits))

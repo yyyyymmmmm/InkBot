@@ -331,8 +331,8 @@ struct TalkBarLayoutTests {
         if let saved { defaults.set(saved, forKey: TalkBarView.listenHintKey) } else { defaults.removeObject(forKey: TalkBarView.listenHintKey) }
     }
 
-    /// Screen widths 320, 375 (SE), 402 (17 Pro) and 440 (Pro Max), less the composer's 26 pt sides.
-    private static let widths: [CGFloat] = [320, 375, 402, 440].map { $0 - 2 * 26 }   // ChatMetrics.composerSideDown, standard look
+    /// Use the active theme's composer inset for each screen width.
+    private static var widths: [CGFloat] { [320, 375, 402, 440].map { $0 - 2 * ChatMetrics.composerSideDown } }
 
     @Test(arguments: [false, true])
     func controlsPerStateAndNothingOutside(desktop: Bool) {
@@ -395,17 +395,17 @@ struct TalkBarLayoutTests {
             let bar = TalkBarView(name: "Inbox")
             bar.render(view(.listening), muted: false, problem: nil, elapsed: 1)
             laidOut(bar, width: Self.widths[2])
-            #expect(bar.debugStatus == "Go ahead. It sends when you pause.")
+            #expect(bar.debugStatus == String(localized: "Go ahead. It sends when you pause."))
             #expect(!bar.debugStripShown, "in the row, not on a line of its own")
             #expect(outside(bar) == nil)
             #expect(!TalkBarView.listenHintSeen)
             bar.render(view(.transcribing), muted: false, problem: nil, elapsed: 4)
             #expect(TalkBarView.listenHintSeen, "stored once the first turn ends")
             bar.render(view(.listening), muted: false, problem: nil, elapsed: 9)
-            #expect(bar.debugStatus == "Listening")
+            #expect(bar.debugStatus == String(localized: "Listening"))
             let next = TalkBarView(name: "Inbox")
             next.render(view(.listening), muted: false, problem: nil, elapsed: 1)
-            #expect(next.debugStatus == "Listening", "a later conversation never shows it")
+            #expect(next.debugStatus == String(localized: "Listening"), "a later conversation never shows it")
         }
     }
 
@@ -419,9 +419,9 @@ struct TalkBarLayoutTests {
             bar.render(view(.listening), muted: false, problem: nil, elapsed: 3)
             laidOut(bar, width: Self.widths[1])
             coordinator.setLoudspeaker(true)
-            #expect(bar.debugSpeaker.on && bar.debugSpeaker.label == "Speaker" && !bar.debugSpeaker.picker)
+            #expect(bar.debugSpeaker.on && bar.debugSpeaker.label == String(localized: "Speaker") && !bar.debugSpeaker.picker)
             coordinator.setLoudspeaker(false)
-            #expect(!bar.debugSpeaker.on && bar.debugSpeaker.value == "Off", "the earpiece")
+            #expect(!bar.debugSpeaker.on && bar.debugSpeaker.value == String(localized: "Off"), "the earpiece")
             TalkRouteButton.debugRoute = (.other, "BluetoothA2DPOutput", "AirPods Pro")
             bar.route.refresh()
             laidOut(bar, width: Self.widths[1])
@@ -466,7 +466,7 @@ struct TalkBarLayoutTests {
             bar.updateTraitsIfNeeded()
             for problem in [nil, "Voice Playback Failed."] as [String?] {
                 bar.render(view(.speaking), muted: false, problem: problem, elapsed: 82)
-                laidOut(bar, width: 323)
+                laidOut(bar, width: window.bounds.width - 2 * ChatMetrics.composerSideDown)
                 #expect(bar.debugControls.stacked)
                 #expect(outside(bar) == nil)
                 let (box, end, _, _) = bar.debugEnd

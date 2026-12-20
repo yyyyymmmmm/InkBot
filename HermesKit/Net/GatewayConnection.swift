@@ -382,7 +382,7 @@ actor GatewayConnection {
             if published, socket != nil { return }
             if backgroundClosed { throw GatewayFailure.paused }
             if !networkUp { throw GatewayFailure.offline }
-            if !GatewayAddress.reachable(base) { throw GatewayFailure.tailscaleOff }
+            if !transport.routing.reachable(base) { throw GatewayFailure.tailscaleOff }
             if ContinuousClock.now >= deadline { throw out.failure.value ?? GatewayFailure.timeout }
             callerWantsSocket()
             let id = nextWaiter
@@ -523,6 +523,8 @@ actor GatewayConnection {
             // check. No separate `/api/auth/me` first: a restored session that is refused fails the ticket (401 →
             // one refresh → 401/403 = signed out), and an address that isn't Hermes fails it too (GatewayAuth.mintTicket).
             var stepBegan = ContinuousClock.now
+            await transport.routing.resolve()
+            guard alive(epoch) else { return }
             try await tunnelUp()
             steps.tunnel = stepBegan.duration(to: .now)
             guard alive(epoch) else { return }
@@ -597,7 +599,7 @@ actor GatewayConnection {
     /// [connect-fast] Throws `tailscaleOff` only once the tunnel has stayed off for `timing.tunnelWait` (a phone back
     /// from the background sees the tunnel's interface a beat late). Not an outage: no wait when it is up.
     private func tunnelUp() async throws {
-        let base = self.base
+        let base = transport.routing.active ?? self.base
         guard await tunnelComesUp(within: timing.tunnelWait, { GatewayAddress.reachable(base) }) else { throw GatewayFailure.tailscaleOff }
     }
 
@@ -646,6 +648,7 @@ actor GatewayConnection {
         guard epoch == socketEpoch else { return }
         out.offline.gate?.dialFailed()       // [offline] §6.1
         if let quick, retryAfter == nil { return quickRedial(floor: quick) }
+        if failure.isNoAnswer || failure == .tls || failure == .unavailable || failure == .tailscaleOff { transport.routing.lanFailed() }
         scheduleReconnect(after: failure, retryAfter: retryAfter)
     }
 
@@ -664,6 +667,7 @@ actor GatewayConnection {
         guard epoch == socketEpoch, socket != nil, !socketReady else { return }
         lastDialFailure = .now
         handshakeEnded("timeout")                 // [diagnostics]
+        transport.routing.lanFailed()
         out.failure.set(.timeout)
         closeSocket(code: .goingAway)
         out.offline.gate?.dialFailed()       // [offline] §6.1
@@ -839,6 +843,7 @@ actor GatewayConnection {
             closeSocket(code: .goingAway)
         }
         out.failure.set(failure)
+        if failure.isNoAnswer || failure == .tls || failure == .unavailable { transport.routing.lanFailed() }
         scheduleReconnect(after: failure, retryAfter: retryAfter)
     }
 
@@ -1397,7 +1402,9 @@ actor GatewayConnection {
     }
 
     private func pathChanged(_ change: PathChange) {
-        switch change {
+        let auto = transport.routing.automatic
+        if auto, change != .none { transport.routing.pathChanged() }
+        switch auto && change == .verify ? PathChange.replaced : change {
         case .none:
             return
         case .lost:

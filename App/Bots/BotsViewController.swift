@@ -364,11 +364,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         pageHeader.backgroundColor = InkBotPalette.listPanel
         pageHeader.accessibilityIdentifier = "bots.pageHeader"
         pageTitleLabel.text = String(localized: "Bots")
-        pageTitleLabel.font = InkBotListMetrics.headingFont
         pageTitleLabel.textColor = InkBotPalette.label
         pageTitleLabel.accessibilityTraits = .header
         pageTitleLabel.accessibilityIdentifier = "bots.pageTitle"
-        pageTitleLabel.adjustsFontForContentSizeCategory = true
         pageHeader.addSubview(pageTitleLabel)
         kindSegments.control.accessibilityIdentifier = "bots.kind"
         kindSegments.control.addAction(UIAction { [weak self] _ in
@@ -386,24 +384,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     private func layoutPageHeader() {
         guard showsPageHeader, pageHeaderInstalled else { return }
-        let systemTop = max(0, view.safeAreaInsets.top - additionalSafeAreaInsets.top)
-        let inkHeight = inkHeader?.isHidden == false ? (inkHeader?.height ?? 0) : 0
-        let width = view.bounds.width
-        guard width > 0 else { return }
-        let inset = InkBotListMetrics.inset(width)
-        let titleHeight = InkBotListMetrics.headingHeight
-        let titleTop = InkBotSpacing.titleGap
-        let segmentTop = titleTop + titleHeight + InkBotSpacing.controlGap
-        let segmentHeight = InkBotListMetrics.height
-        let height = segmentTop + segmentHeight
-        let frame = CGRect(x: 0, y: systemTop + inkHeight, width: width, height: height)
-        if pageHeader.frame != frame { pageHeader.frame = frame }
-        let titleFrame = CGRect(x: inset, y: titleTop, width: max(0, width - 2 * inset), height: titleHeight)
-        if pageTitleLabel.frame != titleFrame { pageTitleLabel.frame = titleFrame }
-        let stripFrame = CGRect(x: 0, y: segmentTop, width: width, height: segmentHeight)
-        if kindSegments.frame != stripFrame { kindSegments.frame = stripFrame }
-        let total = inkHeight + height
-        if abs(additionalSafeAreaInsets.top - total) > 0.5 { additionalSafeAreaInsets.top = total }
+        guard let layout = InkBotCategoryLayout(host: self, header: inkHeader) else { return }
+        layout.layout(title: pageTitleLabel, segments: kindSegments)
+        layout.place(pageHeader, in: self, height: kindSegments.frame.maxY)
     }
 
     override func viewDidLoad() {
@@ -492,7 +475,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             let header = InkBotHeader(host: self, services: services, scrollView: collectionView,
                                       title: String(localized: "Bots"),
                                       search: { [weak self] in self?.bar?.openSearch() },
-                                      add: bar.composeItem, secondary: bar.filterItem)
+                                      add: bar.composeItem, secondary: bar.filterItem, reservesInset: !showsPageHeader)
             header.bindGateways(titleSwitcher)
             inkHeader = header
         }
@@ -560,8 +543,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 self.collectionView.collectionViewLayout.invalidateLayout()
             }
         }
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: BotsViewController, previous) in
-            vc.pageTitleLabel.font = InkBotListMetrics.headingFont
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self]) { (vc: BotsViewController, previous) in
             vc.view.setNeedsLayout()
             if previous.preferredContentSizeCategory.isAccessibilityCategory
                 != vc.traitCollection.preferredContentSizeCategory.isAccessibilityCategory {

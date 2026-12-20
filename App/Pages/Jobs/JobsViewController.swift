@@ -65,9 +65,11 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
     }()
     // [v0.23.6] Cron Inbox button: hidden until the gateway answers `inbox.list` (older gateways returning `-32601` stay hidden).
     private var inboxStore: CronInboxStore?
+    private var inboxProfile: String?
     private lazy var inboxItem: UIBarButtonItem = {
         let item = UIBarButtonItem(image: UIImage(systemName: "tray"), primaryAction: UIAction { [weak self] _ in
-            self?.openInbox()
+            guard let self else { return }
+            self.openInbox(from: self)
         })
         item.accessibilityLabel = String(localized: "Inbox")
         item.accessibilityIdentifier = "jobs.inbox"
@@ -592,13 +594,15 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     // MARK: [v0.23.6] Cron Inbox
 
-    private func ensureInboxStore() -> CronInboxStore? {
-        guard let client = services?.gateway else { return nil }
-        if let existing = inboxStore, ObjectIdentifier(existing.client as AnyObject) == ObjectIdentifier(client as AnyObject) {
+    func ensureInboxStore() -> CronInboxStore? {
+        guard let client = services?.gateway, client === store.client else { return nil }
+        let profile = currentInboxProfile()
+        if let existing = inboxStore, inboxProfile == profile, existing.client === client {
             return existing
         }
         let created = CronInboxStore(client: client)
         created.onChange = { [weak self] in self?.setNeedsReload() }
+        inboxProfile = profile
         inboxStore = created
         return created
     }
@@ -608,7 +612,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         return effective == PagesScope.all ? nil : effective
     }
 
-    private func refreshInbox() {
+    func refreshInbox() {
         guard let store = ensureInboxStore() else { return }
         let profile = currentInboxProfile()
         Task { await store.refresh(profile: profile) }
@@ -620,11 +624,12 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         inboxItem.accessibilityLabel = unread > 0 ? String(localized: "Inbox, \(unread) unread") : String(localized: "Inbox")
     }
 
-    private func openInbox() {
-        guard let store = ensureInboxStore(), let navigation = navigationController else { return }
+    func openInbox(from host: UIViewController) {
+        guard let store = ensureInboxStore(), let navigation = host.navigationController else { return }
         let profile = currentInboxProfile()
-        let vc = CronInboxViewController(store: store, profile: profile) { [weak self] item in
-            guard let self, let services = self.services, let nav = self.navigationController else { return }
+        let vc = CronInboxViewController(store: store, profile: profile) { [weak self, weak navigation] item in
+            guard let self, let services = self.services, services.gateway === self.store.client,
+                  let nav = navigation else { return }
             let summary = CronInboxAPI.sessionSummary(for: item)
             let chat = self.makeChat(services.chat(for: summary))
             chat.navigationItem.largeTitleDisplayMode = .never

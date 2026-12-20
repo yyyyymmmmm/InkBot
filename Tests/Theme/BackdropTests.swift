@@ -35,15 +35,19 @@ import UIKit
         ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
     }
 
-    @Test func selectingCardsWithoutWallpaperPublishesOnce() {
-        let (app, _, suite, folder) = pair()
-        let before = app.revision
-        app.setCards(true, style: .glass)
-        #expect(app.revision == before + 1)
-        app.setCards(true, style: .glass)
-        #expect(app.revision == before + 1)
-        let restored = Backdrop(place: .app, defaults: suite, folder: folder, restoreWallpaper: false)
-        #expect(restored.cards && restored.cardStyle == .glass && restored.drawn == nil)
+    @Test func legacyGlassCardsDoNotOverrideWallpaperSettings() {
+        let (suite, folder) = fresh()
+        let app = Backdrop(place: .app, defaults: suite, folder: folder)
+        app.setPreset(.aurora)
+        app.setBlur(true)
+        suite.set(true, forKey: "hqn.appBackground.cards")
+        suite.set("glass", forKey: "hqn.appBackground.cardStyle")
+        let restored = Backdrop(place: .app, defaults: suite, folder: folder)
+        #expect(!restored.cards)
+        #expect(restored.source == .preset(.aurora) && restored.blur)
+        restored.reset()
+        #expect(suite.object(forKey: "hqn.appBackground.cards") == nil)
+        #expect(suite.object(forKey: "hqn.appBackground.cardStyle") == nil)
     }
 
     @Test func dateHeadingStaysOutsideTheCard() {
@@ -60,8 +64,8 @@ import UIKit
         BackdropCards.card(sized, on: true, header: true)
         #expect(sized.decorationItems.first?.contentInsets.top == 32)
         // [soft-card-type] Page margin and narrow-page margin per docs/InkBot-视觉设计规范.md §01/§02.
-        #expect(BackdropCards.side == 20 && BackdropCards.gap == 12 && BackdropCards.topGap == 12)
-        #expect(BackdropCards.side(for: 390) == 20 && BackdropCards.side(for: 320) == 12)
+        #expect(BackdropCards.side == 16 && BackdropCards.gap == 12 && BackdropCards.topGap == 12)
+        #expect(BackdropCards.side(for: 390) == 16 && BackdropCards.side(for: 320) == 12)
     }
 
     @Test func ordinaryListsRequireAnInstalledPage() {
@@ -190,56 +194,13 @@ import UIKit
         #expect(files(folder).isEmpty && suite.string(forKey: "hqn.chatBackground.photo") == nil, "a picture of the app's deletes the photo")
     }
 
-    /// [backdrop-cards] Soft Cards: off until turned on, kept on the app's background only, gone with Reset.
-    @Test func softCardsAreOffUntilTurnedOn() {
-        let (suite, folder) = fresh()
-        let app = Backdrop(place: .app, defaults: suite, folder: folder)
-        #expect(!app.cards, "off for everyone who never turned it on")
-        app.setCards(true)
-        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cards)
-        let chats = Backdrop(place: .chats, defaults: suite, folder: folder)
-        chats.setCards(true)
-        #expect(!chats.cards && suite.object(forKey: "hqn.chatBackground.cards") == nil, "chats have no Soft Cards")
-        app.setCards(false)
-        #expect(suite.object(forKey: "hqn.appBackground.cards") == nil, "off is not stored")
-        app.setCards(true)
-        app.reset()
-        #expect(!app.cards && suite.object(forKey: "hqn.appBackground.cards") == nil, "Reset turns it off")
-    }
-
-    /// [soft-card-type] Soft Cards › Style: Solid (the theme's card colour, on the card's rim and shadow) is the
-    /// standard; Tinted and Glass are stored picks; the standard is not stored, kept on the app's background only,
-    /// gone with Reset; a value this build doesn't know reads as the standard.
-    @Test func softCardStyleIsSolidUntilPicked() {
-        let (suite, folder) = fresh()
-        let app = Backdrop(place: .app, defaults: suite, folder: folder)
-        #expect(app.cardStyle == .solid, "the theme's card colour is the standard card")
-        app.setCardStyle(.tinted)
-        #expect(suite.string(forKey: "hqn.appBackground.cardStyle") == "tinted")
-        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .tinted)
-        app.setCardStyle(.glass)
-        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .glass)
-        #expect(suite.string(forKey: "hqn.appBackground.cardStyle") == "glass")
-        app.setCardStyle(.solid)
-        #expect(suite.object(forKey: "hqn.appBackground.cardStyle") == nil, "the standard is not stored")
-        let chats = Backdrop(place: .chats, defaults: suite, folder: folder)
-        chats.setCardStyle(.tinted)
-        #expect(chats.cardStyle == .solid && suite.object(forKey: "hqn.chatBackground.cardStyle") == nil, "chats have no Soft Cards")
-        suite.set("velvet", forKey: "hqn.appBackground.cardStyle")
-        #expect(Backdrop(place: .app, defaults: suite, folder: folder).cardStyle == .solid, "an unknown style is the standard")
-        app.setCardStyle(.tinted)
-        app.reset()
-        #expect(app.cardStyle == .solid && suite.object(forKey: "hqn.appBackground.cardStyle") == nil, "Reset puts Solid back")
-    }
-
-    /// [soft-card-style] Glass cards are solid under Reduce Transparency, as Glass bubbles are; the others draw as picked.
-    @Test func glassCardsAreSolidUnderReduceTransparency() {
-        #expect(SoftCardStyle.glass.shown(reduceTransparency: true) == .solid)
-        #expect(SoftCardStyle.glass.shown(reduceTransparency: false) == .glass)
-        for style in [SoftCardStyle.solid, .tinted] {
-            #expect(style.shown(reduceTransparency: true) == style && style.shown(reduceTransparency: false) == style)
-        }
-        #expect(SoftCardStyle.allCases.map(\.title) == [String(localized: "Solid"), String(localized: "Glass"), String(localized: "Tinted")], "in Chat Bubbles' order")
+    @Test func cardsStayOffWithoutWallpaper() {
+        let (app, chats, suite, folder) = pair()
+        #expect(!app.cards && !chats.cards)
+        suite.set(true, forKey: "hqn.appBackground.cards")
+        suite.set("tinted", forKey: "hqn.appBackground.cardStyle")
+        let restored = Backdrop(place: .app, defaults: suite, folder: folder, restoreWallpaper: false)
+        #expect(!restored.cards && restored.drawn == nil)
     }
 
     @Test func dimAndBlurAreStoredOnlyWhenNotStandard() {
@@ -425,10 +386,7 @@ import UIKit
         #expect(!view.showsPicture)
     }
 
-    /// [soft-card-type] Owner 2026-12-17 (Settings › Personalization & Memory): a SwiftUI grouped page's cards hug its
-    /// rows' cell frames by `rim`. The room a footer note takes in the list's section spacing stays outside the cards;
-    /// the single-row last card is one row tall plus `rim` at each end; and the first card starts `topGap` under the bar.
-    @Test func groupedSubpageCardsHugTheirRowsAndStartUnderTheBar() async throws {
+    @Test func groupedSubpageKeepsRowsWithoutSoftCards() async throws {
         struct Subpage: View {
             var body: some View {
                 List {
@@ -449,9 +407,6 @@ import UIKit
                 .inkBotSettingsList()
             }
         }
-        let previousCards = Backdrop.app.cards
-        Backdrop.app.setCards(true)
-        defer { Backdrop.app.setCards(previousCards) }
         let host = UIHostingController(rootView: Subpage())
         host.title = String(localized: "Personalization & Memory")
         let nav = PageChrome.navigation(UIViewController())
@@ -468,32 +423,15 @@ import UIKit
             return nil
         }
         let list = try #require(findList(in: nav.view))
-        // The plates are placed on the turn after the list is attached, and again as its layout settles.
-        var cards: [SoftCardSurface] = []
         for _ in 0..<30 {
             try await Task.sleep(for: .milliseconds(40))
             nav.view.layoutIfNeeded()
-            cards = list.subviews.compactMap { $0 as? SoftCardSurface }.filter { !$0.isHidden }.sorted { $0.frame.minY < $1.frame.minY }
-            if cards.count == 2 { break }
+            if list.numberOfSections == 2 && list.visibleCells.count >= 5 { break }
         }
-        let attributes = list.collectionViewLayout.layoutAttributesForElements(in: list.bounds) ?? []
-        let cells = attributes.filter { $0.representedElementCategory == .cell }
-        let firstRows = cells.filter { $0.indexPath.section == 0 }.map(\.frame).reduce(CGRect.null) { $0.union($1) }
-        let lastRow = try #require(cells.first { $0.indexPath.section == 1 }?.frame)
-        let rim = BackdropPlates.rim
-        #expect(cards.count == 2)
-        let first = try #require(cards.first), last = try #require(cards.last)
-        // The first card hugs the four rows by `rim`, not the note's room under them.
-        #expect(abs(first.frame.minY - (firstRows.minY - rim)) < 0.5, "first card top \(first.frame.minY) vs rows \(firstRows.minY)")
-        #expect(abs(first.frame.maxY - (firstRows.maxY + rim)) < 0.5, "first card foot \(first.frame.maxY) vs rows \(firstRows.maxY)")
-        // The single-row last card is its row plus `rim` at each end.
-        #expect(abs(last.frame.minY - (lastRow.minY - rim)) < 0.5, "last card top \(last.frame.minY) vs row \(lastRow.minY)")
-        #expect(abs(last.frame.maxY - (lastRow.maxY + rim)) < 0.5, "last card foot \(last.frame.maxY) vs row \(lastRow.maxY)")
-        #expect(abs(last.frame.height - (lastRow.height + 2 * rim)) < 0.5, "single-row card is \(last.frame.height) for a \(lastRow.height) row")
-        // The first card stands `topGap` under the bar (the bar's foot is `adjustedContentInset.top` less the room `lift` moved the list).
-        let bar = list.adjustedContentInset.top - list.contentInset.top
-        #expect(abs((first.frame.minY - list.bounds.minY) - bar - BackdropCards.topGap) < 0.75,
-                "first card stands \((first.frame.minY - list.bounds.minY) - bar) under the bar")
+        #expect(list.numberOfSections == 2)
+        #expect(list.visibleCells.count >= 5)
+        #expect(!BackdropCards.live)
+        #expect(!list.subviews.contains { $0 is SoftCardSurface && !$0.isHidden })
     }
 
     /// [soft-card-type] A group's card never fades in or out. A fold adds the card of a group that opens and takes away

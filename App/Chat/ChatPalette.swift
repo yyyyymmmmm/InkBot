@@ -249,19 +249,22 @@ nonisolated enum ChatMetrics {
         guard DeviceWord.isMac else { return state.boxComposer ? 40 : 44 }
         return MacIdiom.pt(state.boxComposer ? 51 : 54)
     }
-    // [desktoplook] UX study #200: keyboard down, the Desktop Look's box (drawn 4 pt outside the row) meets the
-    // message column's 16 pt gutter; the standard look keeps 26 (owner 2026-11-16 tried 16 and kept 26).
+    // The standard iOS composer follows the message column with or without the keyboard.
+    // The Desktop Look's box draws 4 pt outside the row.
     // [mac] Stress test 2026-10-28 #53: in the iOS look on the Mac the composer (and the Talk card and docked cards on
     // its edges) starts at the bubbles' 16 pt, so the three line up; the Desktop Look's box already does (20 − 4).
     // [breathing-room] On the Mac both follow the column. Each look draws its field about 4 pt outside the row (the
     // Desktop Look's one box, the iOS look's capsule), so the row sits 4 pt inside the column and the edge lands on it.
     @MainActor static var composerSideDown: CGFloat {
-        DeviceWord.isMac ? sideInset + MacIdiom.pt(4) : Theme.boxComposer ? 20 : 12
+        DeviceWord.isMac ? sideInset + MacIdiom.pt(4) : Theme.boxComposer ? 20 : sideInset
     }
     // [desktoplook] Over the keys the Desktop Look's box (drawn 4 pt outside the row, 3 pt below it) lines up with the
     // keyboard's keys, 7 pt in, and keeps 11 pt clear of the keyboard's round top (owner 2026-10-20: the box sat on the
     // curve and its corners clashed with the keyboard's).
-    @MainActor static var composerSideUp: CGFloat { Theme.boxComposer ? 11 : 12 }
+    @MainActor static var composerSideUp: CGFloat {
+        if Theme.boxComposer { return 11 }
+        return DeviceWord.isMac ? 12 : sideInset
+    }
     /// [mac] Exact Sand 16 pt margin above the window's foot.
     static let composerBottomDown: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 16 : 21) : 29
     @MainActor static var composerBottomUp: CGFloat { Theme.boxComposer ? 14 : 8 }

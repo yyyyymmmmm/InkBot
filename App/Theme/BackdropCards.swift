@@ -17,10 +17,9 @@ import UIKit
 @MainActor enum BackdropCards {
     static let kind = "hqn.backdropCard"
     /// From the page's edges to the card, and from the card to the next section's.
-    /// [soft-card-type] 20 pt, the page margin of `docs/InkBot-视觉设计规范.md` §01 and the `contentMargins` of every
-    /// grouped page: the rows stand 16 pt in from the card's edge, as §01's card padding reads.
-    static let side: CGFloat = MacIdiom.pt(20)
-    /// [soft-card-type] docs/InkBot-视觉设计规范.md §01: a page's side margin is 20 pt, and 12 pt under 370 pt wide.
+    /// Align grouped content with the search field and navigation controls.
+    static let side: CGFloat = MacIdiom.pt(16)
+    /// Keep a compact gutter under 370 pt wide.
     static func side(for width: CGFloat) -> CGFloat {
         width < InkBotSpacing.narrowWidth ? MacIdiom.pt(12) : side
     }

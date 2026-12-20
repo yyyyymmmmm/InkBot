@@ -89,6 +89,7 @@ nonisolated struct ShareAccount: @unchecked Sendable {
     /// [ssh] The gateway is reached through an SSH tunnel the app holds (`StoredAccount.ssh`): its address is this
     /// device's loopback, which answers only while the app itself is running.
     var overSSH = false
+    var requiresRouteSelection = false
 }
 
 /// Sign in with Nous: `NousTokens` as the Keychain item stores it, the same JSON keys. Portal rotates the refresh token
@@ -182,9 +183,17 @@ nonisolated enum ShareAccounts {
         }
         guard let entry, let url = entry["url"] as? String, let username = entry["username"] as? String else { return nil }
         let cookies = (entry["cookies"] as? [[String: Any]]) ?? []
+        // The extension has no live route selector. Only reuse its canonical jar on a permitted TLS
+        // endpoint: the remote fallback in automatic mode, or the explicitly selected fixed address.
+        var requiresRouteSelection = entry["routes"] != nil
+        if let routes = entry["routes"] as? [String: Any], let mode = routes["mode"] as? String,
+           ["automatic", "lanOnly", "remoteOnly"].contains(mode), url.hasPrefix("https://"),
+           routes[mode == "lanOnly" ? "lan" : "remote"] as? String == url {
+            requiresRouteSelection = false
+        }
         return ShareAccount(key: ShareRules.accountKey(url: url, username: username), url: url, username: username,
                             cookies: cookies, nous: ShareNous(entry["nous"]), access: CloudflareAccess(entry: entry),
-                            overSSH: entry["ssh"] is [String: Any])
+                            overSSH: entry["ssh"] is [String: Any], requiresRouteSelection: requiresRouteSelection)
     }
 
     /// A build-89 item: one account with a password and no list. The app migrates it; the extension never touches it.

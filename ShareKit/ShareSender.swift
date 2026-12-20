@@ -134,6 +134,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
                         inExtension: Bool = Bundle.main.bundleURL.pathExtension == "appex") throws -> ShareAccount {
         guard let data = try keychain.read() else { throw ShareFailure.signedOut }
         guard let account = ShareAccounts.current(in: data) else { throw ShareFailure.signedOut }
+        guard !account.requiresRouteSelection else { throw ShareFailure.needsApp }
         if ShareAccounts.isLegacyPasswordItem(data) { throw ShareFailure.needsApp }       // build 89: the app migrates it
         guard !account.cookies.isEmpty || account.nous != nil else { throw ShareFailure.signedOut }
         // [ssh] The tunnel lives in the app's process. In the extension its address answers nothing (or, with the
@@ -549,6 +550,7 @@ nonisolated final class ShareSender: NSObject, URLSessionTaskDelegate, @unchecke
         } else {
             guard let data = try keychain.read(), let saved = ShareAccounts.current(in: data), saved.key == account?.key,
                   !saved.cookies.isEmpty, !ShareAccounts.sameCookies(saved.cookies, persisted) else { throw ShareFailure.sessionEnded }
+            guard !saved.requiresRouteSelection else { throw ShareFailure.needsApp }
             account = saved
             persisted = saved.cookies
             install(saved.cookies)

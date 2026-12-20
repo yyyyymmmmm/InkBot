@@ -209,6 +209,7 @@ nonisolated struct OpenClawCredentials: Codable, Sendable, Hashable {
 /// One saved account (the web app's `Credentials`, minus the password, which is never persisted).
 nonisolated struct StoredAccount: Codable, Sendable, Hashable {
     var url: String
+    var routes: GatewayRoutes? = nil
     /// Password accounts: the typed username. Nous accounts: "nous:" + user id. OpenClaw accounts: "openclaw".
     var username: String
     var cookies: [SavedCookie]? = nil
@@ -264,8 +265,10 @@ nonisolated struct StoredAccount: Codable, Sendable, Hashable {
 
     /// What a refused session leaves behind: the prefilled sign-in form's address and username.
     var withoutSession: StoredAccount {
-        StoredAccount(url: url, username: username, provider: provider, label: label, access: access,
+        var account = StoredAccount(url: url, username: username, provider: provider, label: label, access: access,
                       engine: isOpenClaw ? .openclaw : nil, ssh: ssh)   // [cf-access] [ssh] kept
+        account.routes = routes
+        return account
     }
 
     static func nousUsername(userId: String) -> String { "nous:" + userId }
@@ -287,6 +290,7 @@ nonisolated struct SavedAccounts: Codable, Sendable, Hashable {
         var account = account
         let key = account.key
         if account.label == nil { account.label = accounts.first { $0.key == key }?.label }
+        if account.routes == nil, !account.isOpenClaw, account.ssh == nil { account.routes = self.account(key)?.routes }
         accounts.removeAll { $0.key == key }
         accounts.insert(account, at: 0)
         current = key

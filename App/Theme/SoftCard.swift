@@ -1,29 +1,10 @@
-// [soft-cards] The one material of Soft Cards (Theme › Backgrounds › App Background › Soft Cards). Owner 2026-11-12,
-// after the first build: "This needs a TON of work to be something we can actually release proudly." The first cards
-// were near-solid slabs of the card colour (78 %) that hid the picture they were chosen for, in three makes (a card, a
-// lighter plate behind grouped pages' cards, SwiftUI's own material for loose lines), with boxes inside boxes.
-//
-// The same day: "These need to always match the theme that is currently used … Must be subtle - only to make things more
-// legible."
-//
-// Now every backing is this surface and nothing nests. It is the theme's own page seen through frosted glass, no more:
-// - the picture softened behind it (iOS's plain blur, which has no colour of its own; the Desktop Look's bars are made
-//   the same way, DesktopFrost.swift), so line drawings and photo detail do not run through words;
-// - the theme's page colour over that (the colour Dim lays over the picture, so a card is a little more Dim where the
-//   words are), only as dense as this picture needs for the faintest words on it (label 2) to read at 4.5:1
-//   (`SoftCard.density`): a calm or dimmed picture gets a card that is barely there, a bright photo in the dark a
-//   denser one;
-// - a hairline edge in the theme's ink, so a card on a picture of its own tone still has a shape;
-// - the grouped cards' corners (`InkBotShape`).
+// Shared content surfaces use the solid theme colour. Wallpaper cards are disabled.
 
 import SwiftUI
 import UIKit
 
-/// [soft-card-style] Owner 2026-11-15: "settings to change the appearance of the soft cards … pick from similar background
-/// types like we have for the text bubbles." Theme › Backgrounds › App Background › Soft Cards › Style, the same three
-/// as Chat Bubbles › Style. Tinted is the card the switch has always drawn (the picture softened under the theme's page
-/// colour), so turning Soft Cards on still looks as it did; Solid and Glass are new.
-nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
+/// Internal rendering variants only; no persisted or user-selectable style.
+nonisolated enum SoftCardStyle: Sendable, Hashable {
     /// The skin's own grouped card colour, as a grouped page's rows draw it on a plain page: the picture shows only
     /// between the cards.
     case solid
@@ -33,34 +14,8 @@ nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
     /// iOS's plain blur of the picture under the theme's page colour at that density (the first Soft Cards).
     case tinted
 
-    /// [soft-card-type] The standard card is the theme's own card colour, as a grouped page's rows draw it, on the
-    /// card's hairline rim and `InkBotElevation.card` shadow. Apple's HIG keeps Liquid Glass to the control layer
-    /// ("Don't use Liquid Glass in the content layer") and draws content cards in standard materials; Tinted and
-    /// Glass stay as the two picks.
+    /// Independent surfaces keep the theme's solid content colour.
     static let standard = SoftCardStyle.solid
-
-    /// A stored value: nothing, or one this build doesn't know, is the standard.
-    init(stored: String?) { self = stored.flatMap(SoftCardStyle.init(rawValue:)) ?? .standard }
-
-    var title: String {
-        switch self {
-        case .solid: String(localized: "Solid")
-        case .glass: String(localized: "Glass")
-        case .tinted: String(localized: "Tinted")
-        }
-    }
-
-    /// The line under the picker about the style picked (as Chat Bubbles' `styleLine`).
-    var line: String {
-        switch self {
-        case .solid: String(localized: "Solid: your theme’s card color, the picture only between the cards.")
-        case .glass: String(localized: "Glass: Liquid Glass in your theme’s colors.")
-        case .tinted: String(localized: "Tinted: the picture softened in your theme’s color, only as strong as it needs.")
-        }
-    }
-
-    /// As the cards draw it: Glass is solid under Reduce Transparency, as Glass bubbles are.
-    func shown(reduceTransparency: Bool) -> SoftCardStyle { self == .glass && reduceTransparency ? .solid : self }
 }
 
 @MainActor enum SoftCard {
@@ -116,8 +71,7 @@ nonisolated enum SoftCardStyle: String, Sendable, Hashable, CaseIterable {
         return InkBotPalette.page.resolvedColor(with: traits).withAlphaComponent(CGFloat(density(traits, on: backdrop)))
     }
 
-    /// [soft-card-style] The style the cards draw just now.
-    static var style: SoftCardStyle { Backdrop.app.cardStyle.shown(reduceTransparency: InkBotAccessibility.reduceTransparency) }
+    static let style: SoftCardStyle = .standard
 
     static func density(_ traits: UITraitCollection, on backdrop: Backdrop = .app) -> Double {
         let dark = traits.userInterfaceStyle == .dark
@@ -296,9 +250,8 @@ final class SoftCardSurface: UIView {
         }
         glass?.isHidden = style != .glass
         if let glass, let glassTint, paintedGlassTint != glassTint || glass.effect == nil {
-            let effect = UIGlassEffect(style: .regular)
-            effect.tintColor = glassTint
-            glass.effect = effect
+            if glass.effect == nil { glass.effect = UIBlurEffect(style: .systemUltraThinMaterial) }
+            glass.contentView.backgroundColor = glassTint
         }
         paintedGlassTint = glassTint
         // The shadow's depth (light or dark) is read when the card lays out again.
@@ -329,12 +282,9 @@ final class SoftCardSurface: UIView {
         if open.contains(.bottom) { frame.size.height += radius + 2 }
         rim.frame = frame
         rim.layer.cornerRadius = radius
-        rim.layer.borderWidth = line
-        // [soft-card-style] The glass rounds itself (its edge light follows its own corners): it too runs off an open
-        // side, so only the card's clipping squares it there.
+        rim.layer.borderWidth = SoftCard.style == .glass ? 0.5 : line
         if let glass {
             glass.frame = frame
-            glass.cornerConfiguration = shape == .capsule && open.isEmpty ? .capsule() : .corners(radius: .fixed(radius))
         }
         // [soft-card-type] A card stands a step over the picture, as iOS's grouped cards do: a soft key shadow
         // (`InkBotElevation.card`), flat on the Desktop Look. [contrast] Under Increase Contrast it keeps that light
@@ -345,14 +295,13 @@ final class SoftCardSurface: UIView {
     /// [soft-card-type] See `layoutSubviews`. The shadow follows the card's own corners: an open side is square.
     private func lift(radius: CGFloat, rounded: UIRectCorner) {
         guard bounds.width > 0, bounds.height > 0 else { return }
-        // The native material supplies the optical lift. Stacking the card shadow on
-        // it makes each floating section bloom, especially over a light wallpaper.
-        if SoftCard.style == .glass {
-            InkBotElevation.clear(self)
-            return
-        }
         InkBotElevation.apply(.card, to: self, radius: radius)
         guard layer.shadowOpacity > 0 else { return }
+        if SoftCard.style == .glass {
+            layer.shadowOpacity = 0.15
+            layer.shadowRadius = 15
+            layer.shadowOffset = CGSize(width: 0, height: 4)
+        }
         layer.shadowPath = UIBezierPath(roundedRect: bounds, byRoundingCorners: rounded, cornerRadii: CGSize(width: radius, height: radius)).cgPath
     }
 }

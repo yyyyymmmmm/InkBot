@@ -3,6 +3,15 @@ import UIKit
 @testable import InkBot
 
 struct ArtifactLibrarySelectionTests {
+    @Test func sweepUsesDisplayOrderAndRestoresMarksOnReversal() {
+        let baseline = ArtifactLibrarySelection(loaded: ["pin", "b", "a", "c"], marked: ["pin", "c"])
+        #expect(baseline.swept(from: "b", to: "c") == Set(["pin", "b", "a", "c"]))
+        #expect(baseline.swept(from: "b", to: "b") == Set(["pin", "b", "c"]))
+        #expect(baseline.swept(from: "c", to: "a") == Set(["pin"]))
+        #expect(baseline.swept(from: "c", to: "pin").isEmpty)
+        #expect(baseline.swept(from: "b", to: "gone") == Set(["pin", "c"]))
+    }
+
     @Test func equalCountsDoNotMakeDifferentFilesSelected() {
         let selection = ArtifactLibrarySelection(loaded: ["b", "c"], marked: ["a", "b"])
         #expect(selection.selected == ["b"])

@@ -995,9 +995,12 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         func find(_ words: String) -> [SettingsSearchEntry] { SettingsSearch.results(words, in: SettingsSearch.appRows) }
         #expect(find("chat background").first?.target == .root("background:app"))
         #expect(find("wallpaper").map(\.target).contains(.root("background:app")))
+        for query in ["soft cards", "glass cards", "卡片", "玻璃卡片"] {
+            #expect(!find(query).contains { $0.target == .root("background:app") || $0.target == .root("appearance") })
+        }
         #expect(find("skin").first?.target == .root("appearance"))
         #expect(AppearanceRows.contains(AppearanceRows.desktopLook) == DeviceWord.isMac)
-        for retired in ["row:reply-bubbles", "row:density", "tab-order", "tab-order:kanban", "background:app", "backgrounds", "chat-bubbles", "row:top-edge", "row:working-ring", "row:thinking-drive"] {
+        for retired in ["row:reply-bubbles", "row:density", "tab-order", "tab-order:kanban", "backgrounds", "chat-bubbles", "row:top-edge", "row:working-ring", "row:thinking-drive"] {
             #expect(!SettingsSearch.appRows.contains { $0.target == .root(retired) })
             #expect(!AppearanceRows.contains(retired))
         }

@@ -177,7 +177,7 @@ nonisolated enum SignInFlows {
     /// One control-pool request with `Accept: application/json` (no auto-refresh, no retry).
     static func control(_ base: URL, _ path: String, method: String = "GET", body: Data? = nil, timeout: TimeInterval = signInTimeout,
                         transport: HTTPTransport) async throws -> (Int, Data) {
-        guard GatewayAddress.reachable(base) else { throw GatewayFailure.tailscaleOff }
+        guard transport.routing.reachable(base) else { throw GatewayFailure.tailscaleOff }
         var request = URLRequest(url: try GatewayAddress.endpoint(base: base, path: path), timeoutInterval: timeout)
         request.httpMethod = method
         request.httpBody = body
