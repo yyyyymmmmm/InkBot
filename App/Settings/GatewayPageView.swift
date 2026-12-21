@@ -450,7 +450,7 @@ private struct GatewayRouteSection: View {
         _enabled = State(initialValue: routes != nil)
         _mode = State(initialValue: routes?.mode ?? .automatic)
         _lan = State(initialValue: routes?.lan.absoluteString ?? "")
-        _remote = State(initialValue: routes?.remote.absoluteString ?? (account.baseURL.scheme == "https" ? account.baseURL.absoluteString : ""))
+        _remote = State(initialValue: routes?.remote.absoluteString ?? account.baseURL.absoluteString)
     }
 
     var body: some View {
@@ -468,7 +468,7 @@ private struct GatewayRouteSection: View {
                 address("LAN address", text: $lan, id: "gateway.routes.lan")
                 address("Remote address", text: $remote, id: "gateway.routes.remote")
                 if draft == nil {
-                    Text("Enter two different HTTPS or WSS addresses.")
+                    Text("Enter two different HTTP or HTTPS addresses.")
                         .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
                 }
             }
@@ -491,7 +491,7 @@ private struct GatewayRouteSection: View {
         } footer: {
             if enabled {
                 InkBotSectionFooter {
-                    Text("Only enter addresses you trust for the same gateway. Both can receive your session. Automatic mode checks the LAN on Wi-Fi or Ethernet before using the remote address.")
+                    Text("Only enter addresses you trust for the same gateway. Both can receive your session. HTTP is not encrypted. Automatic mode checks the LAN on Wi-Fi or Ethernet before using the remote address.")
                 }
             } else if saved != nil {
                 InkBotSectionFooter { Text("Use the original address after saving.") }
@@ -502,7 +502,7 @@ private struct GatewayRouteSection: View {
     private func address(_ label: LocalizedStringKey, text: Binding<String>, id: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(Font.inkBot(.subheadline, weight: .semibold))
-            TextField(label, text: text, prompt: Text(verbatim: "https://…"))
+            TextField(label, text: text, prompt: Text(verbatim: "http://… / https://…"))
                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityIdentifier(id)
         }

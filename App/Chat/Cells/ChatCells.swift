@@ -716,10 +716,86 @@ final class BubbleShapeView: UIView {
     }
 }
 
+private final class ReceiptMark: UIView {
+    static let trailingRoom: CGFloat = 32
+    private let icon = UIImageView()
+    private let first = CAShapeLayer()
+    private let second = CAShapeLayer()
+
+    init() {
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+        icon.contentMode = .scaleAspectFit
+        addSubview(icon)
+        for tick in [first, second] {
+            tick.fillColor = nil
+            tick.lineWidth = 1.4
+            tick.lineCap = .round
+            tick.lineJoin = .round
+            layer.addSublayer(tick)
+        }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, UITraitAccessibilityContrast.self]) { (view: ReceiptMark, _) in
+            view.setNeedsLayout()
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let h = min(10, bounds.height)
+        icon.frame = CGRect(x: bounds.midX - h / 2, y: bounds.midY - h / 2, width: h, height: h)
+        let x = bounds.midX - 7, y = bounds.midY
+        let rise = min(3, h / 2 - 1)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for tick in [first, second] {
+            let offset: CGFloat = tick === first ? 0 : 4
+            let path = UIBezierPath()
+            path.move(to: CGPoint(x: x + (tick === first ? 0 : 6.5), y: y + (tick === first ? 0 : rise / 2)))
+            path.addLine(to: CGPoint(x: x + offset + 4, y: y + rise))
+            path.addLine(to: CGPoint(x: x + offset + 10, y: y - rise))
+            tick.path = path.cgPath
+            tick.strokeColor = tintColor.resolvedColor(with: traitCollection).cgColor
+        }
+        CATransaction.commit()
+    }
+
+    func display(_ state: ChatReceipt, from previous: ChatReceipt?) {
+        let double: Bool
+        switch state {
+        case .processing, .answered: double = true
+        default: double = false
+        }
+        let symbol = state == .pending ? "clock" : "exclamationmark.circle.fill"
+        icon.image = state == .pending || state == .failed ? UIImage(systemName: symbol) : nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        first.isHidden = icon.image != nil
+        second.isHidden = !double
+        CATransaction.commit()
+        if !double { second.removeAllAnimations() }
+        if double, previous == .accepted || previous == .pending, !InkBotMotion.reduced {
+            let draw = CABasicAnimation(keyPath: "strokeEnd")
+            draw.fromValue = 0
+            draw.toValue = 1
+            draw.duration = 0.18
+            draw.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            second.add(draw, forKey: "draw")
+        }
+        setNeedsLayout()
+    }
+}
+
 final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     static let reuse = "bubble"
     private let isStandIn: Bool
     private let bubble = SpokenLabelView()
+    private(set) var receiptMessageID: String?
+    private var receipt: ChatReceipt?
+    private var receiptMark: ReceiptMark?
+    private var receiptOverPhoto = false
     private let shape: BubbleShapeView
     private var blockViews: [BlockView] = []
     #if targetEnvironment(macCatalyst)
@@ -860,9 +936,13 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override func configure(_ row: ChatRow, layout: RowLayout) {
+        if rowId != row.id || receiptMessageID != row.messageId { updateReceipt(nil) }
         super.configure(row, layout: layout)
         guard case .bubble(let b) = layout.content, case .bubble(let spec) = row.kind else { return }
         mine = b.mine
+        receiptMessageID = mine && !isStandIn ? row.messageId : nil
+        receiptOverPhoto = b.mediaOnly
+        if receiptMessageID == nil { updateReceipt(nil) }
         copyText = b.copyText
         spokenMarkdown = spec.markdown
         spokenSpeaker = spec.speaker
@@ -953,7 +1033,9 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
             if InkBotAccessibility.buttonShapes { showMoreLook[.underlineStyle] = NSUnderlineStyle.single.rawValue }
             showMoreLabel.attributedText = NSAttributedString(string: String(localized: "Show More"), attributes: showMoreLook)
             let lineH = style.timeLineHeight
-            showMoreLabel.frame = CGRect(x: dp(10), y: frame.height - ChatMetrics.timeBottom - lineH, width: max(0, frame.width - dp(20)), height: lineH)
+            // Keep the label and its plate clear of the mark even at accessibility sizes.
+            let available = b.mine ? min(frame.width, b.frame.width - frame.minX - ReceiptMark.trailingRoom) : frame.width
+            showMoreLabel.frame = CGRect(x: dp(10), y: frame.height - ChatMetrics.timeBottom - lineH, width: max(0, available - dp(20)), height: lineH)
             let wordsW = min(showMoreLabel.frame.width, ceil(showMoreLabel.attributedText?.size().width ?? 0))
             showMorePlate.frame = CGRect(x: 10 - 6, y: showMoreLabel.frame.minY - dp(2), width: wordsW + 12, height: lineH + dp(4))
             showMorePlate.layer.cornerRadius = showMorePlate.frame.height / 2
@@ -961,6 +1043,7 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
             showMore.isHidden = true
         }
         configureSender(b, style: style)   // [groups]
+        positionReceipt()
         // VoiceOver: "You said:" / "<Bot> said:" once per message (spec 03 §10), then the text.
         // [transcript] A reply is read as its words, not its Markdown (docs/spec/3x-transcript.md §9.1, L300).
         // [perf] Label, value (`Calendar`/`DateFormatter`), and custom actions (file link scans) are built lazily only
@@ -969,8 +1052,9 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         let pending = spec.pending
         let valueDate = spec.time ?? spec.spokenTime
         let fallbackTimeText = b.timeText
-        let valueBuilder: () -> String? = {
-            pending ? String(localized: "Sending") : valueDate.map(Self.spokenWhen) ?? fallbackTimeText
+        let valueBuilder: () -> String? = { [weak self] in
+            if let status = self?.spokenReceipt { return status }
+            return pending ? String(localized: "Sending") : valueDate.map(Self.spokenWhen) ?? fallbackTimeText
         }
         bubble.spokenValue = valueBuilder
         let hasShowMore = b.showMoreFrame != nil
@@ -1149,8 +1233,74 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         }
     }
 
+    private var spokenReceipt: String? {
+        switch receipt {
+        case .pending: return String(localized: "Sending")
+        case .accepted: return String(localized: "Sent")
+        case .processing: return String(localized: "Working")
+        case .failed: return String(localized: "Failed")
+        case .answered(let date) where date.timeIntervalSinceNow > -1.2: return String(localized: "Answered")
+        default: return nil
+        }
+    }
+
+    // The mark lives in the existing bottom padding, never in the text run or the swipe-to-peek gutter.
+    private func positionReceipt() {
+        guard let mark = receiptMark else { return }
+        let pad = min(ChatMetrics.bubblePadV, MediaLayout.rowPadV)
+        let height: CGFloat = receiptOverPhoto ? 16 : min(10, pad - 1)
+        let width: CGFloat = receiptOverPhoto ? 22 : 15
+        let bottom: CGFloat = receiptOverPhoto ? 10 : min(2, pad - height)
+        let inset = receiptOverPhoto ? width + 12 : ReceiptMark.trailingRoom
+        mark.frame = CGRect(x: bubble.bounds.width - inset,
+                            y: bubble.bounds.height - bottom - height, width: width, height: height)
+        mark.backgroundColor = receiptOverPhoto ? UIColor.black.withAlphaComponent(0.55) : .clear
+        mark.layer.cornerRadius = height / 2
+        mark.tintColor = receipt == .failed ? ChatPalette.red : (receiptOverPhoto ? .white : ChatPalette.meTime)
+        bubble.bringSubviewToFront(mark)
+    }
+
+    func updateReceipt(_ value: ChatReceipt?) {
+        let next = receiptMessageID == nil ? nil : value
+        guard receipt != next else { return }
+        let previous = receipt
+        receipt = next
+        receiptMark?.layer.removeAnimation(forKey: "answerFade")
+        guard let next else {
+            receiptMark?.removeFromSuperview()
+            receiptMark = nil
+            return
+        }
+        if case .answered(let date) = next, date.timeIntervalSinceNow <= -1.2 {
+            receiptMark?.removeFromSuperview()
+            receiptMark = nil
+            return
+        }
+        let mark = receiptMark ?? ReceiptMark()
+        if receiptMark == nil {
+            receiptMark = mark
+            bubble.addSubview(mark)
+        }
+        positionReceipt()
+        mark.layer.opacity = 1
+        mark.display(next, from: previous)
+        if case .answered(let date) = next {
+            // Use the session's absolute deadline even after reuse, a covered screen or a delayed apply.
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 1
+            fade.toValue = 0
+            fade.beginTime = mark.layer.convertTime(CACurrentMediaTime(), from: nil) + date.timeIntervalSinceNow + 1
+            fade.duration = 0.2
+            fade.fillMode = .backwards
+            mark.layer.opacity = 0
+            mark.layer.add(fade, forKey: "answerFade")
+        }
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
+        updateReceipt(nil)
+        receiptMessageID = nil
         settleReply(animated: false)
         peekProgress = 0
         peekTimeLabel.alpha = 0

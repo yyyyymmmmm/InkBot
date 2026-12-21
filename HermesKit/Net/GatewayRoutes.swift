@@ -10,16 +10,16 @@ nonisolated struct GatewayRoutes: Codable, Hashable, Sendable {
     let mode: Mode
 
     init?(lan: String, remote: String, mode: Mode) {
-        func secure(_ text: String) -> URL? {
+        func explicitAddress(_ text: String) -> URL? {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard ["https://", "wss://"].contains(where: { trimmed.lowercased().hasPrefix($0) }),
+            guard ["http://", "https://", "ws://", "wss://"].contains(where: { trimmed.lowercased().hasPrefix($0) }),
                   !trimmed.contains("\\"), !trimmed.contains(where: { $0.isWhitespace }),
-                  let url = try? GatewayAddress.validated(GatewayAddress.normalizeOpenClawTyped(trimmed)),
-                  url.scheme == "https", url.standardized == url, (1...65535).contains(url.port ?? 443),
+                  let url = try? GatewayAddress.validatedRoute(GatewayAddress.normalizeOpenClawTyped(trimmed)),
+                  url.standardized == url, (1...65535).contains(url.port ?? (url.scheme == "https" ? 443 : 80)),
                   !url.path(percentEncoded: false).split(separator: "/").contains("..") else { return nil }
             return url
         }
-        guard let local = secure(lan), let external = secure(remote), local != external else { return nil }
+        guard let local = explicitAddress(lan), let external = explicitAddress(remote), local != external else { return nil }
         self.lan = local
         self.remote = external
         self.mode = mode
@@ -41,14 +41,15 @@ nonisolated struct GatewayRoutes: Codable, Hashable, Sendable {
         let path = original.path(percentEncoded: true)
         guard original.host == base.host, original.port == base.port, original.user == nil, original.password == nil,
               original.fragment == nil, socket || original.scheme == base.scheme,
-              path.hasPrefix(prefix + "/"), destination.scheme == "https" else { throw .invalidDestination }
+              path.hasPrefix(prefix + "/"), destination.scheme == "https" || destination.scheme == "http"
+        else { throw .invalidDestination }
         let suffix = String(path.dropFirst(prefix.count)) + (original.query(percentEncoded: true).map { "?" + $0 } ?? "")
         let url = try GatewayAddress.endpoint(base: destination, path: suffix)
         if !socket { return url }
         var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        parts?.scheme = "wss"
-        guard let secured = parts?.url else { throw .invalidDestination }
-        return secured
+        parts?.scheme = destination.scheme == "https" ? "wss" : "ws"
+        guard let socketURL = parts?.url else { throw .invalidDestination }
+        return socketURL
     }
 }
 
@@ -66,12 +67,21 @@ nonisolated final class GatewayRouting: Sendable {
     var automatic: Bool { state.withLock { $0?.routes.mode == .automatic } }
     var active: URL? { state.withLock { $0?.selected } }
 
-    // Even a legacy HTTP identity uses only secure transport while dual routing is enabled.
-    // Match Secure cookies without ever dropping the cookie's Secure attribute.
-    func cookieURL(_ original: URL) -> URL {
+    // Persistence keeps the full canonical jar; transport matching uses the actual hop's scheme.
+    func cookieStorageURL(_ original: URL) -> URL {
         guard state.withLock({ $0 != nil }), var parts = URLComponents(url: original, resolvingAgainstBaseURL: false) else { return original }
         parts.scheme = "https"
         return parts.url ?? original
+    }
+
+    static func cookieURL(_ original: URL, via destination: URL) -> URL? {
+        guard var parts = URLComponents(url: original, resolvingAgainstBaseURL: false) else { return nil }
+        switch destination.scheme {
+        case "https", "wss": parts.scheme = "https"
+        case "http", "ws": parts.scheme = "http"
+        default: return nil
+        }
+        return parts.url
     }
 
     func reachable(_ base: URL) -> Bool {
@@ -100,6 +110,25 @@ nonisolated final class GatewayRouting: Sendable {
         }
     }
 
+    struct Hop: Equatable, Sendable {
+        let generation: Int
+        let selected: URL?
+    }
+
+    var hop: Hop? {
+        state.withLock { $0.map { Hop(generation: $0.generation, selected: $0.selected) } }
+    }
+
+    func fallback(after hop: Hop) -> Bool {
+        state.withLock {
+            guard let current = $0, current.generation == hop.generation,
+                  current.selected == hop.selected, current.routes.mode == .automatic,
+                  current.selected == current.routes.lan else { return false }
+            $0?.selected = current.routes.remote
+            return true
+        }
+    }
+
     func lanFailed() {
         state.withLock {
             guard let current = $0, current.routes.mode == .automatic, current.selected == current.routes.lan else { return }
@@ -123,8 +152,8 @@ nonisolated final class GatewayRouting: Sendable {
         }
     }
 
-    // A Wi-Fi interface is not an identity. Require system TLS hostname verification on the probe AND
-    // every actual request (including after DNS changes); never send a cookie, bearer or Access header here.
+    // An HTTP probe checks reachability, not identity; HTTPS keeps system TLS verification.
+    // Never send a cookie, bearer or Access header here.
     private static func probeLAN(_ base: URL) async -> Bool {
         (try? await untilDeadline(.now + .seconds(2), late: { GatewayFailure.timeout }) {
             let monitor = NWPathMonitor()
@@ -154,13 +183,16 @@ nonisolated final class GatewayRouting: Sendable {
         guard let target = current.selected, let original = request.url else { throw .connectionChanged }
         guard GatewayAddress.reachable(target) else { throw .tailscaleOff }
         var result = request
-        result.url = try GatewayRoutes.redirect(original, from: current.base, to: target)
+        let destination = try GatewayRoutes.redirect(original, from: current.base, to: target)
+        result.url = destination
         if target == current.routes.lan { result.allowsCellularAccess = false }
         if request.httpShouldHandleCookies {
-            let canonical = cookieURL(original)
             result.httpShouldHandleCookies = false
-            if let cookies = jar?.cookies(for: canonical), !cookies.isEmpty {
-                result.setValue(HTTPCookie.requestHeaderFields(with: cookies)["Cookie"], forHTTPHeaderField: "Cookie")
+            if let canonical = Self.cookieURL(original, via: destination), let cookies = jar?.cookies(for: canonical) {
+                let eligible = cookies.filter { canonical.scheme == "https" || !$0.isSecure }
+                if !eligible.isEmpty {
+                    result.setValue(HTTPCookie.requestHeaderFields(with: eligible)["Cookie"], forHTTPHeaderField: "Cookie")
+                }
             }
         }
         return result

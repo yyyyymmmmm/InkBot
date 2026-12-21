@@ -27,7 +27,9 @@ struct TurnState {
     var generatingTool: String?
     var providerWait: String?
     var compacting = false
-    var lastEventAt: Date?
+    // Dispatch writes this after its stale-frame guards. Two frames can share a clock tick.
+    private(set) var eventRevision = 0
+    var lastEventAt: Date? { didSet { eventRevision &+= 1 } }
     /// The turn's own user bubble (displayed id): set by our send, by the inflight graft on a mid-turn open, nil for a
     /// turn this phone didn't start (another device, a server-drained queue). Scopes the turn instead of "last user row".
     var userAnchorId: String?
@@ -148,6 +150,10 @@ nonisolated struct QueuedMessage: Identifiable, Hashable, Sendable, Codable {
     var clientLabel: String? = nil
 }
 
+enum ChatReceipt: Equatable {
+    case pending, accepted, processing, failed, answered(Date)
+}
+
 final class LiveChatSession: ChatSessionModel {
     /// [presence] Requests sent with a title for their bubble (`MainBotRequest.queue`): the title outlives the reply's
     /// transcript read (HermesKit/Presence/SentTitles.swift).
@@ -241,6 +247,118 @@ final class LiveChatSession: ChatSessionModel {
     /// [threads] Sends this chat has taken (`prompt.submit` accepted): a thread that took a busy chat's words takes the
     /// next ones too, until the chat takes a send itself.
     private(set) var acceptedSends = 0
+    /// Session-local, never inferred from history, running state, or elapsed time.
+    private(set) var receipts: [String: ChatReceipt] = [:]
+
+    private struct ReceiptTurn {
+        var admission: String?
+        var queued = false
+        var startedAdmission: String?
+        var userRow: Int?
+        var firstText: Date?
+        var active = false
+    }
+    private var receiptTurns: [String: ReceiptTurn] = [:]
+
+    private func setReceipt(_ id: String, _ state: ChatReceipt?) {
+        guard receipts[id] != state else { return }
+        receipts[id] = state
+        switch state {
+        case .pending: receiptTurns[id] = ReceiptTurn()
+        case .accepted, .processing: break
+        case .answered, .failed, nil: receiptTurns[id] = nil
+        }
+        changes.markState()
+    }
+
+    private func acceptReceipt(_ id: String, admission: String?, queued: Bool) {
+        guard receipts[id] == .pending, var evidence = receiptTurns[id] else { return }
+        evidence.admission = admission
+        evidence.queued = queued
+        receiptTurns[id] = evidence
+        setReceipt(id, .accepted)
+        // A live start or even the whole reply can beat the RPC response.
+        publishActivity(id, evidence)
+    }
+
+    private func publishActivity(_ id: String, _ evidence: ReceiptTurn) {
+        guard evidence.active, receipts[id] != .pending, let index = indexById[id] else { return }
+        let row = messages[index].rowId
+        if let expected = evidence.admission, let actual = evidence.startedAdmission, actual != expected { return }
+        if let expected = row, let actual = evidence.userRow, actual != expected { return }
+        if evidence.queued {
+            guard (evidence.admission != nil && evidence.admission == evidence.startedAdmission)
+                || (row != nil && row == evidence.userRow) else { return }
+        }
+        setReceipt(id, evidence.firstText.map(ChatReceipt.answered) ?? .processing)
+    }
+
+    /// Only live frames that passed dispatch's runtime, sequence and generation checks.
+    /// Capture the old anchor for a terminal: folding it can immediately drain the FIFO.
+    private func receiveLive(_ event: GatewayEvent) {
+        let previous = turn.eventRevision
+        let revision = terminalRevision
+        let anchor = turn.userAnchorId
+        let blocked = turn.submitHeld || turn.interrupted || turn.reportingHelper
+            || turn.waitingForOwner != nil || turn.preparingSendId != nil
+        receive(event)
+        guard turn.eventRevision != previous else { return }
+        let terminal = event.type == "message.complete"
+        guard let id = terminal ? anchor : turn.userAnchorId, var evidence = receiptTurns[id] else { return }
+        let p = event.payload
+        if terminal {
+            guard !blocked, revision != terminalRevision, p["status"]?.string != "error",
+                  p["status"]?.string != "interrupted" else { return }
+        } else {
+            guard !turn.interrupted, !turn.submitHeld, !turn.reportingHelper,
+                  turn.waitingForOwner == nil, turn.preparingSendId == nil else { return }
+        }
+        let admission = event.admissionId ?? p["admission_id"]?.nonEmptyString
+        let row = p["persisted_turn"]?["user_row_id"]?.positiveInt ?? p["user_row_id"]?.positiveInt
+        if event.type != "message.start", let admission, let expected = evidence.admission,
+           admission != expected { return }
+        switch event.type {
+        case "message.start":
+            if admission != evidence.startedAdmission || row != evidence.userRow {
+                evidence.startedAdmission = admission
+                evidence.userRow = nil
+                evidence.firstText = nil
+            }
+        case "message.delta", "message.complete":
+            guard p["display_kind"]?.string != "hidden",
+                  !ChatText.trimmed(Self.coerceText(p["text"])).isEmpty else { return }
+            if let admission, let started = evidence.startedAdmission, admission != started { return }
+            if let row, let expected = indexById[id].flatMap({ messages[$0].rowId }), row != expected { return }
+            if evidence.firstText == nil { evidence.firstText = Date() }
+        case "reasoning.delta", "reasoning.available", "thinking.delta", "message.interim",
+             "tool.generating", "tool.start", "tool.complete": break
+        default: return
+        }
+        evidence.active = true
+        if let admission { evidence.startedAdmission = admission }
+        if let row { evidence.userRow = row }
+        receiptTurns[id] = evidence
+        publishActivity(id, evidence)
+    }
+
+    /// Busy submissions move out of the local FIFO during the RPC's success branch.
+    /// A pending-list snapshot alone is never an ACK.
+    private func finishInlineSubmission(_ queueID: String) {
+        let id = "local-user-" + queueID
+        guard receipts[id] == .pending, !queuedMessages.contains(where: { $0.id == queueID }) else { return }
+        // A concurrent pending snapshot can itself remove the local item, even on an
+        // RPC timeout. In that race we can't prove an ACK from the outbox transition.
+        guard submittingRevision == serverQueueRevision else { setReceipt(id, nil); return }
+        if let item = serverAdmissions.first(where: { $0.inputId == "hq-" + id }) {
+            acceptReceipt(id, admission: item.id, queued: true)
+        } else if turn.userAnchorId == id, let admission = activeAdmissionId {
+            receiptTurns[id]?.startedAdmission = admission
+            receiptTurns[id]?.active = true
+            acceptReceipt(id, admission: admission, queued: true)
+        } else {
+            setReceipt(id, nil)
+        }
+    }
     /// `4064 Profile '<name>' does not exist.`: the roster is stale — refetch `/api/profiles`, never retry (04 §1.4).
     var onRosterStale: (() -> Void)?
     /// The open failed with nothing to show (03 §4.7): the screen shows an error state with Retry (`start()` again).
@@ -314,7 +432,13 @@ final class LiveChatSession: ChatSessionModel {
     var typedSteerChain: Task<Void, Never>?
     var typedSteerCount = 0
     /// One authority handoff at a time. The local row remains stashed until acceptance is known.
-    var submittingQueueId: String?
+    private var submittingRevision = 0
+    var submittingQueueId: String? {
+        didSet {
+            if submittingQueueId != nil { submittingRevision = serverQueueRevision }
+            else if let oldValue { finishInlineSubmission(oldValue) }
+        }
+    }
     var refusedBusyQueueId: String?
     var queueTransitionsDuringSubmit: Set<String> = []
     var serverAdmissions: [PendingAdmission] = []
@@ -326,7 +450,14 @@ final class LiveChatSession: ChatSessionModel {
     /// ⌘Return: the next send queues behind a running reply instead of going into it (read once by `send`).
     var queuesNextSend = false
     var queuedMessages: [QueuedMessage] = [] {
-        didSet { if queuedMessages != oldValue { stashQueue() } }
+        didSet {
+            guard queuedMessages != oldValue else { return }
+            for item in oldValue where item.isInlineFollowUp && item.id != submittingQueueId
+                && !queuedMessages.contains(where: { $0.id == item.id }) && receipts[item.bubbleID] == .pending {
+                setReceipt(item.bubbleID, nil)
+            }
+            stashQueue()
+        }
     }
     /// Stop parks the queue (it no longer drains by itself); Send Now, a send while idle or queueing a fresh message
     /// resumes it (the web: `enqueueQueuedPrompt` unparks, store/composer-queue.ts).
@@ -956,7 +1087,7 @@ final class LiveChatSession: ChatSessionModel {
         eventTask = Task { [weak self] in
             for await event in events {
                 guard let self else { return }
-                self.receive(event)
+                self.receiveLive(event)
             }
         }
         let states = client.connectionStates()
@@ -1512,6 +1643,7 @@ final class LiveChatSession: ChatSessionModel {
             AppLog.trace("send", "queued \(AppLog.tag(qid)) in \(logIds): busy=\(turn.busy), \(queuedMessages.count) ahead, attachments=\(attachments.count)")
             queuedMessages.append(QueuedMessage(id: qid, text: text, attachments: attachments, display: display,
                                                 queuedOffline: defersForLink && !inline ? true : nil))
+            if inline { setReceipt("local-user-" + qid, .pending) }
             changes.markState()
             scheduleFlush()
             if serverQueueHeld && !defersForLink { resumeServerQueue() }
@@ -1564,6 +1696,7 @@ final class LiveChatSession: ChatSessionModel {
         var bubble = ChatMessage(id: localId, role: .user, parts: [.text(shown)], timestamp: Date(), rowId: nil)
         bubble.isPending = true
         if PhoneResultMessage.bubble(forStored: text) != nil { bubble.phoneResultText = text }
+        setReceipt(localId, .pending)
         appendMessage(bubble)
         if !attachments.isEmpty { noteLocalAttachments(localId, attachments) }                              // [attachments]
         let draftScopeAfter = draftScope
@@ -1984,6 +2117,10 @@ final class LiveChatSession: ChatSessionModel {
                 if self.liveVoiceHiddenIds.contains(localId) { self.liveVoiceHiddenRowIds.insert(row) }
             }
         }
+        if epoch == stopEpoch, let index = indexById[localId], messages[index].error == nil {
+            acceptReceipt(localId, admission: result["admission_id"]?.nonEmptyString,
+                          queued: result["status"]?.string == "queued")
+        }
         if let idx = indexById[localId], VoiceChatRecord.isRecord(messages[idx].plainText) {
             confirmVoiceRecordFold(for: messages[idx].plainText)
         }
@@ -2351,6 +2488,7 @@ final class LiveChatSession: ChatSessionModel {
         AppLog.trace("send", "check delivery \(AppLog.tag(messageId)) in \(logIds): \(found ? "delivered (mark cleared)" : "not in the newest \(page.rows.count) rows") (by \(message.rowId != nil ? "row id" : "text after row \(knownRow)"))")
         if found {
             updateMessage(messageId) { m in m.error = nil }
+            if receipts[messageId] == .failed { setReceipt(messageId, nil) }
             clearLostSend(messageId)                    // [sessions-m9]
             scheduleFlush()
             startRefresh(force: true)
@@ -2369,6 +2507,7 @@ final class LiveChatSession: ChatSessionModel {
         AppLog.trace("turn", "stop pressed \(logIds): stream \(AppLog.tag(turn.streamId)), anchor \(AppLog.tag(turn.userAnchorId)), queued=\(queuedMessages.count), uploads waiting=\(inFlightAttachments.values.flatMap { $0 }.count)")
         invalidateIdleProbe()
         stopEpoch += 1
+        if let id = turn.userAnchorId, receiptTurns[id] != nil { setReceipt(id, nil) }
         holdQueueOnInterrupt = holdQueue
         // Superseded sends withdraw via their epoch check. Their timers must never wake the
         // waiter installed by a subsequent Stop → Send.
@@ -2565,18 +2704,25 @@ final class LiveChatSession: ChatSessionModel {
 
     func rebuildIndex() {
         indexById.removeAll(keepingCapacity: true)
-        for (i, m) in messages.enumerated() { indexById[m.id] = i }
+        for (i, m) in messages.enumerated() {
+            indexById[m.id] = i
+            if m.role == .user, m.error != nil, m.isLocal, m.error == Self.unconfirmedMark {
+                setReceipt(m.id, .failed)
+            }
+        }
     }
 
     func appendMessage(_ message: ChatMessage) {
         messages.append(message)
         indexById[message.id] = messages.count - 1
+        if message.role == .user, message.error == Self.unconfirmedMark { setReceipt(message.id, .failed) }
         changes.append(message.id)
     }
 
     func removeMessage(_ id: String) {
         guard let index = indexById[id] else { return }
         messages.remove(at: index)
+        setReceipt(id, nil)
         metaById[id] = nil
         rebuildIndex()
         changes.remove(id)
@@ -2591,6 +2737,7 @@ final class LiveChatSession: ChatSessionModel {
         guard !m.sameContent(as: before) else { return }
         m.revision = before.revision + 1
         messages[index] = m
+        if m.role == .user, m.error == Self.unconfirmedMark { setReceipt(id, .failed) }
         changes.update(id)
     }
 

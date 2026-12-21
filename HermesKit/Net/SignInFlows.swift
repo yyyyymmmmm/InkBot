@@ -60,7 +60,12 @@ nonisolated enum SignInFlows {
     /// OpenClaw `/healthz`, then `.unknown` / `.silent`.
     static func probe(_ address: String, access: CloudflareAccess? = nil) async -> ProbeResult {
         let normalized = GatewayAddress.normalizeOpenClawTyped(address)
-        guard let base = try? GatewayAddress.validated(normalized), GatewayAddress.reachable(base),
+        guard let base = try? GatewayAddress.validated(normalized) else { return .unknown }
+        return await probe(validatedBase: base, access: access)
+    }
+
+    static func probe(validatedBase base: URL, access: CloudflareAccess? = nil) async -> ProbeResult {
+        guard GatewayAddress.reachable(base),
               let url = try? GatewayAddress.endpoint(base: base, path: SettingsAuthPath.status) else { return .unknown }
         let headers = access?.headers ?? [:]
         let plain = HTTPTransport(cookies: false, headers: headers)

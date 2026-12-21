@@ -2750,6 +2750,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         claimLandsNext()   // [notify] a kept screen, shown again for a tapped alert
         applyChatColour()   // [bot-colour] the face may have changed while this chat was covered
         viewOnScreen = true
+        refreshReceipts()
         repairLayouts()
         (session as? LiveChatSession)?.covered = false   // [784] uncovered: read again
         if attached { activity.setAttached(true) }     // [activity] uncovered by a pop: this chat's polls run again
@@ -4169,12 +4170,16 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             chat.delegate = self
             chat.configure(row, layout: layouts[indexPath.row])
         }
-        if let bubble = cell as? ChatBubbleCell { bubble.setFind(findController?.highlight(forRow: row.id)) }   // MENUS: Find
+        if let bubble = cell as? ChatBubbleCell {
+            bubble.setFind(findController?.highlight(forRow: row.id))   // MENUS: Find
+            refreshReceipt(bubble)
+        }
         if let chat = cell as? ChatBaseCell { chat.setSpoken(isSpoken(row)) }   // [talk] the reply being read aloud
         return cell
     }
 
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
+        if let bubble = cell as? ChatBubbleCell { refreshReceipt(bubble) }
         // A cell hidden as its row was deleted (`apply`) that the table prepared ahead for another row shows again.
         if cell.alpha < 1 { cell.alpha = 1 }
         // A reply taller than the screen draws only the text near it (positioned now, before the first draw).
@@ -4328,6 +4333,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             // Indices shift now; pending touches resolve by id at the flush.
             model.rebuildOldest(input(), added: count)
         case .state:
+            refreshReceipts()
             applyState()
             // The waiting capsule depends on isRunning.
             pendingNewest = true
@@ -4958,6 +4964,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     /// `shown`: the rows `d` was made against (`model.shown` then); every row and layout here comes from it.
     private func apply(_ d: ChatRowDiff, shown: ArraySlice<ChatRow>) {
+        defer { refreshReceipts() }
         if d.isEmpty { return }
         defer { repairLayouts() }
         let span = MainTrail.begin("chat.apply")          // [diagnostics] build 292
@@ -5270,6 +5277,18 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     // MARK: Send lift (spec 06 §5.2)
 
+    // Acknowledgement can precede insertion or arrive mid-lift. Read the session by the
+    // configured message ID, not a table index that may already belong to a different row.
+    private func refreshReceipt(_ cell: ChatBubbleCell) {
+        guard let id = cell.receiptMessageID else { return }
+        cell.updateReceipt((session as? LiveChatSession)?.receipts[id])
+    }
+
+    private func refreshReceipts() {
+        guard viewOnScreen, isViewLoaded else { return }
+        for case let cell as ChatBubbleCell in tableView.visibleCells { refreshReceipt(cell) }
+    }
+
     /// A send waiting for its bubble's first apply: the message and where the draft's text was drawn (view coordinates).
     private var pendingLift: (messageId: String, source: CGRect, at: CFTimeInterval)?
 
@@ -5437,6 +5456,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if let index = rows.firstIndex(where: { $0.id == l.rowId }),
            let cell = tableView.cellForRow(at: IndexPath(row: index, section: 0)) { cell.contentView.isHidden = false }
         if l.drivesOffset, following, glideLink == nil, streamLink == nil { tableView.contentOffset.y = minOffset }
+        refreshReceipts()
         releaseHeadroom()
         updateBottomEdge()
         updateJumpButton()

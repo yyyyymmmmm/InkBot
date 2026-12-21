@@ -65,7 +65,7 @@ import UIKit
                 routing.configure(base: base, routes: routes)
                 await routing.resolve()
                 guard let target = routing.active else { return .unknown }
-                return await SignInFlows.probe(target.absoluteString, access: target == base ? access : nil)
+                return await SignInFlows.probe(validatedBase: target, access: target == base ? access : nil)
             }
         }
         return await SignInFlows.probe(address, access: access)

@@ -35,12 +35,21 @@ nonisolated enum GatewayAddress {
     /// userinfo, query or fragment; non-empty host; http or https; http only for hosts the user controls. Returns the
     /// address as stored: lowercase scheme and host, no trailing `/`.
     static func validated(_ raw: String) throws(GatewayFailure) -> URL {
+        try validated(raw, explicitRoute: false)
+    }
+
+    /// Both endpoints of an explicitly configured dual route may opt into cleartext.
+    static func validatedRoute(_ raw: String) throws(GatewayFailure) -> URL {
+        try validated(raw, explicitRoute: true)
+    }
+
+    private static func validated(_ raw: String, explicitRoute: Bool) throws(GatewayFailure) -> URL {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: text), url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
               let host = url.host(percentEncoded: false), !host.isEmpty,
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
               text.lowercased().hasPrefix(scheme + "://") else { throw .invalidURL }
-        guard scheme == "https" || cleartextAllowed(host: host) else { throw .insecureURL }
+        guard scheme == "https" || explicitRoute || cleartextAllowed(host: host) else { throw .insecureURL }
         // scheme://authority[/path] with the scheme and authority lowercased; trailing slashes trimmed.
         let rest = text.dropFirst(scheme.count + 3)
         let authorityEnd = rest.firstIndex(of: "/") ?? rest.endIndex

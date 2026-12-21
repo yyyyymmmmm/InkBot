@@ -77,17 +77,20 @@ nonisolated final class HTTPTransport: Sendable {
 
     private func prepareRequest(_ request: URLRequest) throws(GatewayFailure) -> URLRequest {
         var prepared = try routing.prepare(request, jar: jar)
-        // Access service tokens are scoped to the original origin, never a second host.
-        if prepared.url?.host == request.url?.host, prepared.url?.port == request.url?.port {
+        // Access service tokens are scoped to the original origin, including its scheme.
+        if prepared.url?.scheme == request.url?.scheme,
+           prepared.url?.host == request.url?.host, prepared.url?.port == request.url?.port {
             for (field, value) in headers { prepared.setValue(value, forHTTPHeaderField: field) }
         }
         guard let sshRoute else { return prepared }
         return try sshRoute.tunnels.authorizeRequest(prepared, forSavedPort: sshRoute.savedLocalPort)
     }
 
-    private func send(_ request: URLRequest, pool: Pool, ceiling: Int) async throws -> (Data, HTTPURLResponse) {
+    private func send(_ request: URLRequest, pool: Pool, ceiling: Int, allowFallback: Bool = true) async throws -> (Data, HTTPURLResponse) {
         await routing.resolve()
+        let hop = routing.hop
         let prepared = try prepareRequest(request)
+        guard hop == routing.hop else { throw GatewayFailure.connectionChanged }
         let session = pool == .control ? control : bulk
         let made: URLSessionDataTask? = invalidated.withLock { dead in dead ? nil : session.dataTask(with: prepared) }
         guard let task = made else { throw GatewayFailure.connectionChanged }
@@ -125,15 +128,38 @@ nonisolated final class HTTPTransport: Sendable {
                 cont.resume(throwing: CancellationError())
             }
         }
+        // Reachability alone doesn't prove the session works on LAN.
+        let path = request.url?.path ?? ""
+        let handshake = path.hasSuffix(SettingsAuthPath.authWsTicket) || path.hasSuffix(SettingsAuthPath.authMe)
+        let status = result.1.statusCode
+        if status == 401 || (status == 403 && handshake) {
+            guard hop == routing.hop else { throw GatewayFailure.connectionChanged }
+            if let hop, routing.fallback(after: hop) {
+                guard allowFallback, handshake || request.httpMethod == "GET" else {
+                    throw GatewayFailure.connectionChanged
+                }
+                return try await send(request, pool: pool, ceiling: ceiling, allowFallback: false)
+            }
+        }
+        guard hop == routing.hop else {
+            if handshake { throw GatewayFailure.connectionChanged }
+            return result
+        }
         acceptRoutedCookies(result.1, request: request)
         return result
     }
 
     func acceptRoutedCookies(_ response: HTTPURLResponse, request: URLRequest) {
         guard routing.active != nil, request.httpShouldHandleCookies, let source = request.url,
+              let destination = response.url, let original = GatewayRouting.cookieURL(source, via: destination),
               let value = response.value(forHTTPHeaderField: "Set-Cookie"), let jar else { return }
-        let original = routing.cookieURL(source)
+        let secure = original.scheme == "https"
+        let protected = secure ? [] : (jar.cookies ?? []).filter(\.isSecure)
         for cookie in HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": value], for: original) {
+            // A cleartext response cannot set Secure cookies or replace one in the shared jar.
+            if !secure, cookie.isSecure || protected.contains(where: {
+                $0.name == cookie.name && $0.domain == cookie.domain && $0.path == cookie.path
+            }) { continue }
             jar.setCookies([cookie], for: original, mainDocumentURL: original)
         }
     }
@@ -186,7 +212,7 @@ nonisolated final class HTTPTransport: Sendable {
     // MARK: Cookies
 
     func cookies(for url: URL) -> [SavedCookie] {
-        GatewayCookies.matching(in: jar, for: routing.cookieURL(url)).map(SavedCookie.init)
+        GatewayCookies.matching(in: jar, for: routing.cookieStorageURL(url)).map(SavedCookie.init)
     }
 
     /// Replaces the jar's contents with saved cookies.

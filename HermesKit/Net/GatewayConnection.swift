@@ -641,11 +641,11 @@ actor GatewayConnection {
 
     private func dialFailed(_ failure: GatewayFailure, epoch: Int, retryAfter: TimeInterval? = nil, quick: Duration? = nil) {
         if failure == .connectionChanged, shutDown || signedOut != nil { return }
+        guard epoch == socketEpoch else { return }
         lastDialFailure = .now
         out.failure.set(failure)
         AppLog.note("socket", "dial failed: \(failure.code)")
         if failure.isRejection { return becomeSignedOut(failure) }
-        guard epoch == socketEpoch else { return }
         out.offline.gate?.dialFailed()       // [offline] §6.1
         if let quick, retryAfter == nil { return quickRedial(floor: quick) }
         if failure.isNoAnswer || failure == .tls || failure == .unavailable || failure == .tailscaleOff { transport.routing.lanFailed() }

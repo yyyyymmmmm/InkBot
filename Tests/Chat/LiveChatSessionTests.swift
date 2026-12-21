@@ -172,6 +172,7 @@ struct LiveChatSessionTests {
         s.turnEndReadDelay = .milliseconds(400)
         #expect(await h.open())
         _ = await waitUntil { s.olderTask == nil }
+        #expect(s.receipts.isEmpty)
 
         let frames = try ChatFixtures.frames("perf-turn-frames.json")
         let ack = try #require(frames.first { $0["id"] != nil })["result"]!
@@ -187,7 +188,10 @@ struct LiveChatSessionTests {
         #expect(s.isRunning)
         #expect(s.statusText == "Thinking…")
         #expect(h.lastUser?.isPending == true)
+        let acceptedID = try #require(h.lastUser?.id)
+        #expect(s.receipts[acceptedID] == .pending)
         #expect(await waitUntil { h.lastUser?.isPending == false })
+        #expect(s.receipts[acceptedID] == .accepted)
         let submit = try #require(h.client.calls("prompt.submit").first)
         // [authority] Each send names its own request id (sent only to a gateway-hosted session authority).
         var sent = try #require(submit.params.object)
@@ -197,8 +201,11 @@ struct LiveChatSessionTests {
 
         let events = frames.filter { $0["method"]?.string == "event" }
         await h.emit(Array(events.prefix(4)))       // start, delta, tool.start, tool.complete
+        let receipt = try #require(s.receipts[acceptedID])
+        guard case .answered = receipt else { Issue.record("Expected first visible delta"); return }
         #expect(s.isRunning)
         await h.emit(Array(events.dropFirst(4)))
+        #expect(s.receipts[acceptedID] == receipt)
 
         let reply = try #require(h.assistant)
         #expect(texts(reply) == ["Let me ", "run ", "three ", "steps. All done."])
@@ -597,6 +604,33 @@ struct LiveChatSessionTests {
     /// answers `queued` + `forwarded` (no row id: the gateway writes the row), the gateway may finish the desktop's own
     /// reply first, then only `message.start` and `message.complete` are relayed (no deltas). The bubble is sent, the
     /// chat waits through the quiet stretch, and the reply shows once.
+    @Test func queuedReceiptWaitsForItsOwnTurnAndFormalText() async throws {
+        let h = try ChatHarness()
+        try h.setPage("24", "perf-page-latest-24.json")
+        let s = h.make()
+        #expect(await h.open())
+        h.client.onCall { method, _ in
+            if method == "prompt.submit" { return ["status": "queued", "admission_id": "mine"] }
+            return [:]
+        }
+        s.send("queued")
+        let id = try #require(h.lastUser?.id)
+        #expect(await waitUntil { s.receipts[id] == .accepted })
+        await h.emit([h.event("message.start", ["admission_id": "other"]),
+                      h.event("message.delta", ["text": "not mine"])])
+        #expect(s.receipts[id] == .accepted)
+        await h.emit([h.event("message.start", ["admission_id": "mine"], seq: 10)])
+        await h.emit([h.event("message.delta", ["text": "stale"], seq: 9),
+                      h.event("message.delta", ["text": "foreign"], sid: "different-runtime")])
+        #expect(s.receipts[id] == .processing)
+        await h.emit([h.event("reasoning.delta", ["text": "checking"]),
+                      h.event("message.interim", ["text": "progress"]),
+                      h.event("message.delta", ["text": " "])])
+        #expect(s.receipts[id] == .processing)
+        await h.emit([h.event("message.delta", ["text": "first reply"])])
+        guard case .answered = s.receipts[id] else { Issue.record("Missing reply receipt"); return }
+    }
+
     @Test func aSendForwardedToTheGatewayWaitsQuietlyAndShowsItsReplyOnce() async throws {
         let h = try ChatHarness()
         try h.setPage("24", "perf-page-latest-24.json")
@@ -617,8 +651,11 @@ struct LiveChatSessionTests {
         #expect(s.sendFailure == nil)
         #expect(!s.messages.contains { $0.error != nil })
         #expect(s.messages.filter { $0.role == .user && $0.plainText == "from my phone" }.count == 1)
-        await h.emit([h.event("message.start")])
+        let id = try #require(h.lastUser?.id)
+        #expect(s.receipts[id] == .accepted)
+        await h.emit([h.event("message.start", ["admission_id": "adm-1"])])
         await h.emit([h.event("message.complete", ["text": "THE ANSWER", "status": "complete"])])
+        guard case .answered = s.receipts[id] else { Issue.record("Missing complete receipt"); return }
         #expect(await waitUntil { s.messages.contains { $0.role == .assistant && $0.plainText.contains("THE ANSWER") } })
         #expect(s.messages.filter { $0.plainText.contains("THE ANSWER") }.count == 1)
         #expect(!s.messages.contains { $0.error != nil })
@@ -825,6 +862,7 @@ struct LiveChatSessionTests {
         }
         s.send("two")
         #expect(await waitUntil { h.drafts.count == 2 })
+        #expect(s.receipts.isEmpty)
 
         h.client.onCall { method, _ in
             if method == "prompt.submit" { throw URLError(.networkConnectionLost) }
@@ -837,6 +875,8 @@ struct LiveChatSessionTests {
         #expect(h.client.calls("prompt.submit").count == before + 1)   // never auto-resent
         #expect(h.lastUser?.plainText == "three")
         #expect(h.lastUser?.isPending == false)
+        let failedID = try #require(h.lastUser?.id)
+        #expect(s.receipts[failedID] == .failed)
         #expect(h.drafts.count == 2)
 
         // "Check" (read-only): the gateway did store it.
@@ -846,6 +886,7 @@ struct LiveChatSessionTests {
         let delivered = await s.checkDelivery(h.lastUser!.id)
         #expect(delivered == true)
         #expect(await waitUntil { h.lastUser?.error == nil })
+        #expect(s.receipts[failedID] == nil)   // Check resolves uncertainty, never replays acceptance.
         #expect(h.client.calls("prompt.submit").count == before + 1)
     }
 
