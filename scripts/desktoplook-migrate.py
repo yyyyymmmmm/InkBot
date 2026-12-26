@@ -119,7 +119,10 @@ def add_grouped_page(text):
             out.extend(inner.split("\n"))
         if j > i:
             out.append(lines[j])
-        if GROUPED not in chain and ".settingsList()" not in chain:
+        # A directory may inherit its parent's backdrop. It already has the page
+        # modifier and applying a second copy changes margins and section spacing.
+        grouped = re.search(r"\.inkBotGroupedPage\(\s*(?:parentAllowsCards:|\))", chain)
+        if not grouped and ".settingsList()" not in chain:
             out.append("%s%s   // [desktoplook] the page follows the skin" % (match.group(1), GROUPED))
         i = j + 1
     return "\n".join(out)

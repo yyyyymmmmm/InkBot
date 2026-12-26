@@ -4,6 +4,50 @@ import UIKit
 @testable import InkBot
 
 struct MoreSearchTests {
+    @MainActor @Test func changingTabsRemovesOnlyThePhoneSearchPage() {
+        let tabs = UITabBarController()
+        let list = UIViewController()
+        let tool = UIViewController()
+        let search = UIViewController()
+        let source = UINavigationController(rootViewController: list)
+        let destination = UINavigationController(rootViewController: UIViewController())
+        tabs.setViewControllers([source, destination], animated: false)
+        tabs.selectedViewController = source
+        source.setViewControllers([list, tool, search], animated: false)
+
+        MoreSearchUI.finishTabChange(from: search, navigation: source, tabs: tabs)
+        #expect(source.topViewController === search)
+        tabs.selectedViewController = destination
+        MoreSearchUI.finishTabChange(from: search, navigation: source, tabs: tabs)
+        MoreSearchUI.finishTabChange(from: search, navigation: source, tabs: tabs)
+        #expect(source.viewControllers.count == 2)
+        #expect(source.topViewController === tool)
+        #expect(tabs.selectedViewController === destination)
+    }
+
+    @MainActor @Test func pushedDetailKeepsSearchAndPreventsASecondOpenFromTheDepartingPage() {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let tabs = UITabBarController()
+        let search = UIViewController()
+        let detail = UIViewController()
+        let source = UINavigationController(rootViewController: search)
+        let destination = UINavigationController(rootViewController: UIViewController())
+        tabs.setViewControllers([source, destination], animated: false)
+        tabs.selectedViewController = source
+        #expect(MorePages.activeStack(from: search) === source)
+        source.pushViewController(detail, animated: false)
+        #expect(MorePages.activeStack(from: search) == nil)
+        #expect(MorePages.activeStack(from: detail) === source)
+        tabs.selectedViewController = destination
+        #expect(MorePages.activeStack(from: detail) == nil)
+        MoreSearchUI.finishTabChange(from: search, navigation: source, tabs: tabs)
+        #expect(source.topViewController === detail)
+        tabs.selectedViewController = source
+        source.popViewController(animated: false)
+        #expect(source.topViewController === search)
+        #expect(MorePages.activeStack(from: search) === source)
+    }
+
     @Test func foldingMatchesFoundationForEveryASCIIByteAndMixedScripts() {
         let ascii = (0...127).map { "  A \(Unicode.Scalar($0)!) b\(Unicode.Scalar($0)!)\t " }
         for text in ascii + ["\r\n \t", "Café İSTANBUL", "e\u{301} Straße", "👩🏽‍💻\u{a0}中文"] {
@@ -41,6 +85,52 @@ struct MoreSearchTests {
     static let bots = [Item(id: "default", title: "Hermes", detail: "Bot"), Item(id: "research", title: "Research", detail: "Bot", keywords: ["research", "reads papers"]),
                        Item(id: "web", title: "Webster", detail: "Bot")]
     static let sessions = (1...9).map { Item(id: "s\($0)", title: "Web scrape \($0)", detail: "Research") }
+
+    @Test func phoneWorkspaceSearchUsesVisibleNamesAndRoutesByRecordKey() {
+        var first = CronJob(id: "daily")
+        first.name = "daily-report"
+        first.profile = "default"
+        first.prompt = "private-prompt"
+        var second = first
+        second.profile = "otto"
+        var unnamed = first
+        unnamed.name = nil
+        let file = ArtifactRecord(id: "report-file", kind: .file, value: "/project-notes/Report.md", href: "",
+                                  label: "Weekly summary", sessionId: "s1", profile: "otto",
+                                  sessionTitle: "Review", timestamp: 1)
+        var link = file
+        link.id = "external"
+        link.kind = .link
+        let snapshot = SearchWorkspace(jobs: [first, second, unnamed], files: [file, link])
+        let names = [Item(id: "otto", title: "Another bot", accountId: "other", profile: "otto"),
+                     Item(id: "otto", title: "Otto", accountId: "current", profile: "otto")]
+        let items = snapshot.destinations(bots: names, account: "current")
+        #expect(items.count == 3)
+        #expect(items.first(where: { $0.destination == .job(second.key) })?.detail.contains("Otto") == true)
+        #expect(!items.contains(where: { $0.detail.contains("Another bot") }))
+        #expect(MoreSearch.rank(items, query: "daily report").map(\.destination) == [.job(first.key), .job(second.key)])
+        #expect(MoreSearch.rank(items, query: "Report.md").first?.destination == .file(file.id))
+        #expect(MoreSearch.rank(items, query: "weekly").first?.destination == .file(file.id))
+        #expect(MoreSearch.rank(items, query: "project-notes").isEmpty)
+        #expect(MoreSearch.rank(items, query: "private-prompt").isEmpty)
+        #expect(!SearchWorkspace.includesPage(QuickTileStore.rowID))
+        #expect(SearchWorkspace.includesPage("files"))
+    }
+
+    @Test func replacingCachedWorkDoesNotReuseThePreviousRoute() {
+        var job = CronJob(id: "first")
+        job.name = "Review"
+        let before = SearchWorkspace(jobs: [job])
+        job.id = "replacement"
+        let after = SearchWorkspace(jobs: [job])
+        #expect(before != after)
+        let warm = MoreSearch.Index(before.destinations())
+        let refreshed = MoreSearch.Index(after.destinations(), previous: warm)
+        let query = MoreSearch.Query("Review")
+        #expect(refreshed.group(.goTo, query)?.rows.first?.destination == .job(job.key))
+        let removed = MoreSearch.Index(SearchWorkspace().destinations(), previous: refreshed)
+        #expect(removed.group(.goTo, query) == nil)
+    }
 
     @Test func incrementalRankingKeepsFirstIDsAndStableBuckets() {
         let source = [Item(id: "0", title: "Other"), Item(id: "0", title: "Cafe"),
@@ -114,7 +204,15 @@ struct MoreSearchTests {
             #expect(rows.first?.detail == "Settings › Appearance")
         }
         #expect(results("Contour Lines", look: false).isEmpty)
-        #expect(results("Chat Background", look: false).first?.detail == "Settings › Backgrounds")
+        let native = results("Chat Background", look: false)
+        #expect(native.first?.id == "app:chat-background")
+        #expect(native.first?.title == "App Background")
+        #expect(native.first?.detail == "Settings › Appearance")
+        for look in [false, true] {
+            let entries = SettingsSearch.openClawIndex(connected: false, openClawLook: look)
+            let matched = SettingsSearch.results("Chat Background", in: entries).filter { $0.id == "app:chat-background" }
+            #expect(matched.map(\.target) == [.root(look ? "row:chat-background" : "background:app")])
+        }
     }
 
     @Test func taskProgressSearchFindsOneChatSwitchAlongsideDashboardTools() {
@@ -274,17 +372,22 @@ struct MoreSearchTests {
         #expect((group?.rows.count ?? 0) <= MoreSearch.limit)
     }
 
-    @Test func hazeAndItsFormerNamesFindTheSameThemePicker() {
+    @Test func appearanceSearchFindsModesWithoutSurfacingOldSkins() {
         let settings = SettingsSearch.index(side: .hermes)
-        #expect(SettingsSearch.results("Factory", in: settings).contains { $0.target == .root("theme") })
-        for query in ["Haze", "Haze Light", "Haze Dark", "Factory Light", "Factory Dark"] {
+        #expect(SettingsSearch.results("Theme", in: settings).contains { $0.id == "app:appearance" && $0.target == .root("row:appearance") })
+        for query in ["Feather Blue", "Pine Mist", "VS Code", "vscode", "深度求索"] {
             let groups = MoreSearch.results(query: query, pages: Self.pages, bots: [], sessions: [], settings: settings, actions: [])
-            #expect(groups.flatMap(\.rows).map(\.id) == ["app:theme"])
-            #expect(SettingsSearch.results(query, in: settings).map(\.target) == [.root("theme")])
+            #expect(!groups.flatMap(\.rows).contains { $0.id == "app:theme" || $0.id == "app:appearance" })
+        }
+        for query in ["白天", "夜间", "跟随系统"] {
+            let groups = MoreSearch.results(query: query, pages: Self.pages, bots: [], sessions: [], settings: settings, actions: [])
+            let matches = groups.flatMap(\.rows).filter { $0.id == "app:appearance" }
+            #expect(matches.count == 1)
+            #expect(matches.first?.detail == "Settings › Appearance")
         }
         let reset = SettingsSearch.results("factory reset", in: settings)
         #expect(reset.contains { $0.target == .action("reset") })
-        #expect(!reset.contains { $0.target == .root("theme") })
+        #expect(!reset.contains { $0.id == "app:theme" || $0.target == .root("appearance") || $0.target == .root("theme") })
     }
 
     @Test func settingsResultsHaveUniqueIDsForSo() {

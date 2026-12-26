@@ -358,12 +358,31 @@ extension SessionStripRules {
     /// Posted when the chats or the bots change (AppModel): every strip on screen reads its pills again.
     static let listChanged = Notification.Name("hq.sessionStrip.listChanged")
 
+    /// The tapped object determines the phone capsule. OpenClaw may reuse the agent's
+    /// primary model for a session row, so preserve that row's label on the screen
+    /// without changing the shared chat or overwriting subsequent regular renames.
+    static func configurePhoneEntry(_ page: UIViewController, agent: Bool, services: any AppServices,
+                                    selectedTitle: String? = nil) {
+        guard UIDevice.current.userInterfaceIdiom == .phone, let chat = page as? ChatViewController else { return }
+        chat.inkSpaceUsesAgentName = agent
+        guard !agent, let live = chat.session as? LiveChatSession, live.isBotChat else { return }
+        if let selectedTitle {
+            chat.inkSpaceSessionTitle = selectedTitle
+        } else if let id = live.storedSessionId ?? live.resolvedStoredId {
+            chat.inkSpaceSessionTitle = services.sessions.first {
+                $0.id == id && SessionStripRules.sameBot($0.profile, live.profile)
+            }?.title
+        }
+    }
+
     /// Offers the strip to a chat screen as it is made (`AppModel.makeChatScreen`). It takes the slot under the bar
     /// when the chat first appears, so a task's page, which puts its own panel there, keeps it.
     static func offer(to screen: ChatViewController, model: any ChatSessionModel, app: AppModel) {
         guard let live = model as? LiveChatSession, !(model is ChatRoomSurface) else { return }
-        // [mac-session-tabs] On the Mac every chat with a bot (except tasks and group rooms) keeps the same tab strip;
-        // iPhone and iPad keep the strip on the bot's own chat only.
+        // Phones switch sessions in the agent space. Don't mount either the legacy
+        // tab strip or the edge gesture: both compete with the conversation.
+        guard UIDevice.current.userInterfaceIdiom != .phone else { return }
+        // On Mac all eligible chats have tabs. iPad offers the strip on the bot's own chat.
         let wanted = DeviceWord.isMac || live.isBotChat
         if wanted { screen.makeTopStrip = { [weak screen, weak app] in
             // A task keeps its one chat: none over the Mac's task pane either (a chat with no panel of the task's on it).
@@ -487,26 +506,25 @@ extension SessionStripRules {
     }
 
     /// Search and archive can supply a chat outside the current recents page.
-    static func open(_ model: any ChatSessionModel, from screen: ChatViewController, app: AppModel, isBotChat: Bool) {
+    static func open(_ model: any ChatSessionModel, from screen: ChatViewController, app: AppModel, isBotChat: Bool,
+                     animated: Bool = true) {
         guard let navigation = screen.navigationController, navigation.topViewController === screen else { return }
+        let next = app.makeChatScreen(model)
+        configurePhoneEntry(next, agent: isBotChat, services: app)
+        next.hidesBottomBarWhenPushed = true
+        next.navigationItem.largeTitleDisplayMode = .never
         // Keep the canonical chat (and its composer draft) underneath on iPhone and iPad.
         if !DeviceWord.isMac, (screen.session as? LiveChatSession)?.isBotChat == true {
             guard navigation.topViewController === screen else { return }
-            let next = app.makeChatScreen(model)
-            next.hidesBottomBarWhenPushed = true
-            next.navigationItem.largeTitleDisplayMode = .never
-            navigation.pushViewController(next, animated: !InkBotMotion.reduced)
+            navigation.pushViewController(next, animated: animated && !InkBotMotion.reduced)
             AppModel.markPane(navigation)
             return
         }
-        let next = app.makeChatScreen(model)
-        next.hidesBottomBarWhenPushed = true
-        next.navigationItem.largeTitleDisplayMode = .never
         if !isBotChat { carryBack(from: screen, to: next, app: app) }
         var stack = navigation.viewControllers
         if let index = stack.firstIndex(where: { $0 === screen }) { stack.remove(at: index) }
         stack.append(next)
-        if !InkBotMotion.reduced {
+        if animated && !InkBotMotion.reduced {
             let fade = CATransition()
             fade.duration = 0.18
             fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -1079,7 +1097,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
             guard let self, let screen = self.screen, let app = self.app, let navigation = screen.navigationController else { return }
             guard app.openNewChat(like: screen.session, draft: "", replacing: screen) else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                (navigation.topViewController as? ChatViewController)?.focusComposer()
+                navigation.paneChat?.focusComposer()
             }
         }, for: .primaryActionTriggered)
         view.addSubview(newChat)

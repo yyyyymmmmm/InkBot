@@ -70,17 +70,18 @@ struct ToolsetsSections: View {
         } else {
             Section {
                 ForEach(0..<4, id: \.self) { _ in
-                    let side = InkBotFont.scaled(Theme.isDesktop ? 34 : 42)
+                    let side = SkillRowMetrics.side
                     HStack(spacing: dp(12)) {
                         InkBotSkeletonBar(width: side, height: side, radius: side * 0.24)
+                            .frame(width: SkillRowMetrics.slot)
                         VStack(alignment: .leading, spacing: dp(8)) {
                             InkBotSkeletonBar(width: dp(94), height: dp(15))
-                            InkBotSkeletonBar(height: dp(12))
+                            if DeviceWord.isMac { InkBotSkeletonBar(height: dp(12)) }
                         }
                         let toggleHeight = dp(26)
                         InkBotSkeletonBar(width: dp(44), height: toggleHeight, radius: toggleHeight / 2)
                     }
-                    .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
+                    .frame(minHeight: SkillRowMetrics.height)
                     .inkBotSkeletonShine()
                     .connectedRowInsets()
                 }
@@ -91,16 +92,14 @@ struct ToolsetsSections: View {
     private var allTools: some View {
         Section {
             Toggle(isOn: Binding(get: { model.allToolsOn }, set: { model.setAllTools($0) })) {
-                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
-                    Text("All Tools").font(Font.inkBot(.callout, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
-                    Text("Changes apply to new chats.").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                }
+                SettingsRowLabel(title: String(localized: "All Tools"), systemImage: "hammer")
             }
-            .tint(Color.inkBotTintFill)
+            .tint(Color(uiColor: InkBotPalette.toggleOn))
             .disabled(!model.toolToggling.isEmpty)
             .accessibilityHint("Turn every tool on or off")
             .accessibilityIdentifier("toolset-switch-all")
-            .padding(.vertical, dp(4))
+        } footer: {
+            InkBotSectionFooter { Text("Changes apply to new chats.") }
         }
     }
 
@@ -146,30 +145,37 @@ struct ToolsetRow: View {
         layout {
             Button(action: open) {
                 HStack(spacing: dp(12)) {
-                    ToolsetMark(toolset: toolset, size: Theme.isDesktop ? 34 : 42)
-                    VStack(alignment: .leading, spacing: dp(4)) {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: dp(8)) { title; status }.fixedSize(horizontal: true, vertical: false)
-                            VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) { title; status }
+                    ToolsetMark(toolset: toolset, size: SkillRowMetrics.icon)
+                        .frame(width: SkillRowMetrics.slot).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: SkillRowMetrics.lineGap) {
+                        if busy || readOnly || !toolset.configured || DeviceWord.isMac {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: dp(8)) { title; status }.fixedSize(horizontal: true, vertical: false)
+                                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) { title; status }
+                            }
+                        } else {
+                            title
                         }
-                        if !toolset.directoryPurpose.isEmpty {
-                            Text(toolset.directoryPurpose).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                                .lineLimit(wide ? nil : Density.compact ? 1 : 2)
+                        if DeviceWord.isMac, !toolset.directoryPurpose.isEmpty {
+                            Text(toolset.directoryPurpose).font(SkillRowMetrics.summaryFont).foregroundStyle(Color.inkBotLabel2)
+                                .lineLimit(wide ? nil : SkillRowMetrics.compact ? 1 : 2)
                         }
                     }
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     SettingsChevron()
                 }
-                .padding(.vertical, dp(8))
-                .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
+                .padding(.vertical, SkillRowMetrics.inset)
+                .frame(minHeight: SkillRowMetrics.height)
                 .contentShape(Rectangle())
             }
             .buttonStyle(InkBotPressStyle.card)
             .accessibilityElement(children: .combine)
+            .accessibilityHint(DeviceWord.isMac ? "" : toolset.directoryPurpose)
             .accessibilityIdentifier("toolset-row-\(toolset.name)")
             if !readOnly {
                 let control = Toggle("Enabled", isOn: Binding(get: { toolset.enabled }, set: { toggle($0) }))
-                    .tint(Color.inkBotTintFill)
+                    .tint(Color(uiColor: InkBotPalette.toggleOn))
                     .disabled(busy)
                     .accessibilityLabel(toolset.directoryTitle)
                     .accessibilityIdentifier("toolset-switch-\(toolset.name)")
@@ -185,7 +191,7 @@ struct ToolsetRow: View {
 
     private var title: some View {
         Text(toolset.directoryTitle)
-            .font(Font.inkBot(.callout, weight: SkillRowMetrics.titleWeight))
+            .font(SkillRowMetrics.titleFont)
             .foregroundStyle(Color.inkBotLabel)
     }
 
@@ -472,7 +478,7 @@ struct ToolsetPageView: View {
     @State private var editing: ToolEnvVar?
 
     var body: some View {
-        List {
+        List { Group {
             if let toolset = page.toolset {
                 overview(toolset)
                 if let notice = page.notice {
@@ -485,7 +491,7 @@ struct ToolsetPageView: View {
             } else {
                 Section { Text("This tool isn’t on \(page.bot) any more.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12)) }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
@@ -528,7 +534,7 @@ struct ToolsetPageView: View {
                     .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
             } else {
                 Toggle("Enable for \(page.bot)", isOn: Binding(get: { toolset.enabled }, set: { page.parent.setToolset(toolset, enabled: $0) }))
-                    .tint(Color.inkBotTintFill)
+                    .tint(Color(uiColor: InkBotPalette.toggleOn))
                     .disabled(busy)
                     .accessibilityIdentifier("toolset-page-switch")
             }
@@ -587,7 +593,7 @@ struct SecretEntrySheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 Section {
                     HStack(spacing: dp(12)) {
                         SecureField(placeholder ?? (isSet ? String(localized: "Enter a new value") : String(localized: "Paste the key")), text: $value)
@@ -613,7 +619,8 @@ struct SecretEntrySheet: View {
                     }
                     .inkBotSheetRows()
                 }
-            }
+            }.inkBotMacSettingsRowInsets() }
+            .inkBotSettingsSpacing()
             .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

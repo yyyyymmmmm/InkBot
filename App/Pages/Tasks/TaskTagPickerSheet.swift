@@ -163,7 +163,7 @@ struct TaskTagPickerView: View {
                                 HStack(spacing: dp(6)) {
                                     Image(systemName: "checkmark").font(Font.inkBot(.caption2, weight: .bold))
                                         .opacity(on ? 1 : 0).accessibilityHidden(true)
-                                    Text(tag).lineLimit(1)
+                                    Text(tag).fixedSize(horizontal: false, vertical: true)
                                 }
                                 .font(Font.inkBot(.footnote, weight: .medium))
                                 .foregroundStyle(on ? Color.inkBotTintText : Color.inkBotLabel)
@@ -172,7 +172,8 @@ struct TaskTagPickerView: View {
                                 .overlay {
                                     if on { Capsule().strokeBorder(Color.inkBotTint.opacity(0.4), lineWidth: InkBotShape.hairline) }
                                 }
-                                .contentShape(Capsule())
+                                .frame(minHeight: DeviceWord.isMac ? dp(30) : 44)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .disabled(!on && model.slots == 0)

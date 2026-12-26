@@ -39,6 +39,7 @@ final class TalkRouteButton: UIView {
             glyph.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: InkBotFont.legibleStyle(.caption1))
                 .applying(UIImage.SymbolConfiguration(weight: .semibold))
         }
+        glyph.contentMode = .center
         glyph.tintColor = tintColor
         glyph.setContentHuggingPriority(.required, for: .horizontal)
         glyph.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -168,7 +169,13 @@ final class TalkRouteButton: UIView {
         portType = type
         portName = name
         if compact {
-            glyph.image = UIImage(systemName: TalkDockState.routeSymbol(portType: type, name: name),
+            let symbol: String
+            switch kind {
+            case .receiver: symbol = "iphone"
+            case .speaker, .none: symbol = "speaker.wave.2"
+            default: symbol = TalkDockState.routeSymbol(portType: type, name: name)
+            }
+            glyph.image = UIImage(systemName: symbol,
                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(16), weight: .medium))
         }
         show(TalkDockState.routeName(kind, portName: name, device: Self.device))

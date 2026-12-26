@@ -88,7 +88,7 @@ final class PasswordsPageController: UIHostingController<InkBotScaledRoot<Passwo
         navigationItem.largeTitleDisplayMode = .never
         // The iPhone's one way to add is the + in the bar (as the Passwords app); the Mac has its add row in the list.
         if !DeviceWord.isMac, vault.api != nil {
-            let add = UIBarButtonItem(systemItem: .add, primaryAction: UIAction { [weak self] _ in self?.add() })
+            let add = UIBarButtonItem(image: InkGlyph.barImage("plus"), primaryAction: UIAction { [weak self] _ in self?.add() })
             add.accessibilityLabel = String(localized: "Add a Login, Card or Address")
             add.accessibilityIdentifier = "vault.add"
             navigationItem.rightBarButtonItem = add
@@ -126,7 +126,7 @@ struct PasswordsPageView: View {
     }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             if let failure = model.failure {
                 SaveFailureSection(text: failure, detail: nil, retry: model.lastWrite == nil ? nil : { model.retry() },
                                    dismiss: { model.dismissFailure() })
@@ -137,9 +137,7 @@ struct PasswordsPageView: View {
                 gatewayKeys
             }
             onThisDevice
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(model.failure)
         .task { await model.load() }
         .task { await keys.load() }
@@ -180,7 +178,7 @@ struct PasswordsPageView: View {
             let groups = PasswordsLayout.groups(model.items)
             if groups.isEmpty {
                 Section {
-                    Text(DeviceWord.isMac ? String(localized: "Nothing saved yet.") : String(localized: "Nothing saved yet. Tap + to add a login, card or address."))
+                    Text("Nothing saved yet.")
                         .foregroundStyle(Color.inkBotLabel2)
                     if DeviceWord.isMac { addRow }
                 } header: { InkBotSectionLabel {
@@ -207,16 +205,12 @@ struct PasswordsPageView: View {
 
     private func canDelete(_ item: VaultItem) -> Bool { item.backend == nil || item.backend == "local" }
 
-    /// One line: the kind's tile, the name, then who (or where) in grey.
+    /// Keep the identifying detail readable when a login or address is long.
     private func row(_ item: VaultItem, symbol: String) -> some View {
-        HStack(spacing: dp(12)) {
-            SettingsRowLabel(title: item.label, systemImage: symbol)
-                .lineLimit(1)
-                .layoutPriority(1)
-            Spacer(minLength: 8)
-            if let detail = PasswordsLayout.detail(item) {
-                Text(detail).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
-            }
+        HStack(spacing: dp(InkBotSpacing.itemGap)) {
+            SettingsRowLabel(title: item.label, systemImage: symbol, value: PasswordsLayout.detail(item),
+                             valueColor: Color.inkBotLabel2)
+                .frame(maxWidth: .infinity, alignment: .leading)
             // [mac-audit] Owner 2026-11-02 (round-4 #13): the Mac shows a trash button on the row under the pointer only
             // (as Finder's and Mail's hover buttons), beside right-click › Delete; VoiceOver and the keyboard still
             // reach it on every row.
@@ -238,8 +232,10 @@ struct PasswordsPageView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("vault-item.\(item.label)")
-        .swipeActions {
-            if canDelete(item) { Button("Delete") { confirmRemove(item) }.tint(.red) }
+        .springSwipeActions {
+            if canDelete(item) {
+                SwipeCommand(String(localized: "Delete"), "trash", InkBotPalette.actionRed) { confirmRemove(item) }
+            }
         }
         // [mac] A mouse has no swipe: the same Delete on a right-click (and a touch and hold).
         .contextMenu {

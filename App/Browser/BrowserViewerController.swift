@@ -348,6 +348,8 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
         emptyTitle.accessibilityIdentifier = "browser.empty.title"
         InkBotEmptyState.styleText(emptyBody)
         emptyButton.addAction(UIAction { [weak self] _ in self?.emptyAction?() }, for: .primaryActionTriggered)
+        emptyButton.configuration?.titleLineBreakMode = .byWordWrapping
+        emptyButton.configuration?.titleAlignment = .center
         emptyButton.accessibilityIdentifier = "browser.empty.action"
         for item in [emptySpinner, emptyIcon, emptyTitle, emptyBody, emptyButton] as [UIView] { empty.addArrangedSubview(item) }
         InkBotEmptyState.styleStack(empty, symbol: emptyIcon)
@@ -359,6 +361,9 @@ final class BrowserViewerController: UIViewController, BrowserStageHost, UITextF
         blankTitle.text = String(localized: "No Page Open")
         blankTitle.font = InkBotFont.preferred(.headline)
         blankTitle.adjustsFontForContentSizeCategory = true
+        blankTitle.numberOfLines = 0
+        blankTitle.textAlignment = .center
+        blankTitle.accessibilityTraits.insert(.header)
         let blankBody = UILabel()
         blankBody.font = InkBotFont.preferred(.subheadline)
         blankBody.adjustsFontForContentSizeCategory = true

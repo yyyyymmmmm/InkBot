@@ -63,7 +63,7 @@ import UIKit
             return
         }
         nextRefresh = Date().addingTimeInterval(60)
-        Task { await source.refresh() }
+        Task { await source.refresh(passive: true) }
     }
 
     private func observe(_ source: AIInbox) {
@@ -114,18 +114,21 @@ import UIKit
     }
 }
 
-@MainActor final class DrawerInboxRow: UIButton {
-    private let tray = UIImageView(image: UIImage(systemName: "tray", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20)))
+@MainActor final class DrawerInboxRow: DrawerMenuButton {
+    private let tray = UIImageView(image: InkGlyph.image("tray", size: 23) ?? UIImage(systemName: "tray", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20)))
     let caption = UILabel()
     let badge = UILabel()
 
-    init(unread: Int = 0, onOpen: @escaping @MainActor () -> Void) {
+    private let phoneWorkspace: Bool
+
+    init(unread: Int = 0, phoneWorkspace: Bool = false, onOpen: @escaping @MainActor () -> Void) {
+        self.phoneWorkspace = phoneWorkspace
         super.init(frame: .zero)
         accessibilityIdentifier = "inkbot.drawer.inbox"
         accessibilityLabel = String(localized: "Inbox")
         isAccessibilityElement = true
         isPointerInteractionEnabled = true
-        tray.tintColor = InkBotPalette.label
+        tray.tintColor = InkBotPalette.navIcon
         tray.contentMode = .center
         tray.isAccessibilityElement = false
         addSubview(tray)
@@ -138,8 +141,9 @@ import UIKit
         badge.isAccessibilityElement = false
         badge.isUserInteractionEnabled = false
         badge.textAlignment = .center
-        badge.textColor = .white
-        badge.backgroundColor = InkBotPalette.red
+        // Counts are informational. Reserve the red dot for an actionable request.
+        badge.textColor = InkBotPalette.settingsHint
+        badge.backgroundColor = InkBotPalette.searchFill
         badge.clipsToBounds = true
         addSubview(badge)
         addAction(UIAction { _ in onOpen() }, for: .primaryActionTriggered)
@@ -175,10 +179,6 @@ import UIKit
         display(unread: count)
     }
 
-    override var isHighlighted: Bool {
-        didSet { alpha = isHighlighted ? 0.55 : 1 }
-    }
-
     func display(unread: Int) {
         badge.isHidden = unread <= 0
         badge.text = unread <= 0 ? nil : (unread > 99 ? "99+" : String(unread))
@@ -190,13 +190,18 @@ import UIKit
         super.layoutSubviews()
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         let content = bounds.insetBy(dx: 20, dy: 0)
-        tray.frame = CGRect(x: rtl ? content.maxX - 30 : content.minX, y: 0, width: 30, height: bounds.height)
-        caption.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: InkBotFont.system(ofSize: 17, weight: .medium),
-                                                                  compatibleWith: traitCollection)
-        badge.font = InkBotFont.scaled(12, weight: .semibold, like: .caption1, cap: 14,
+        if phoneWorkspace {
+            tray.frame = DrawerPhoneStyle.glyphFrame(in: bounds, rtl: rtl)
+            caption.font = DrawerPhoneStyle.rowFont(traitCollection)
+        } else {
+            tray.frame = CGRect(x: rtl ? content.maxX - 30 : content.minX, y: 0, width: 30, height: bounds.height)
+            caption.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: InkBotFont.system(ofSize: 17, weight: .medium),
+                                                                       compatibleWith: traitCollection)
+        }
+        badge.font = InkBotFont.scaled(13, weight: .semibold, like: .caption1, cap: 14,
                                       category: traitCollection.preferredContentSizeCategory)
         let size = badge.intrinsicContentSize
-        let height = max(18, ceil(size.height) + 2)
+        let height = max(20, ceil(size.height) + 2)
         let width = badge.isHidden ? 0 : max(height, ceil(size.width) + 8)
         badge.frame = CGRect(x: rtl ? content.minX : content.maxX - width, y: bounds.midY - height / 2,
                              width: width, height: height)

@@ -26,21 +26,28 @@ enum ChatPerf {
 
     /// The first layout pass with cells: report the next display refresh as the first frame with content.
     /// [battery] DEBUG only — avoids spinning up a CADisplayLink and logging on every chat open in Release builds.
-    static func firstContentLaidOut() {
+    static func firstContentLaidOut(since opened: CFTimeInterval? = nil) {
         #if DEBUG
-        let laidOut = CACurrentMediaTime()
         mark("chat.firstLayoutWithCells")
-        let probe = FirstFrameProbe(laidOut: laidOut)
-        probe.start()
+        if let start = opened ?? pushStart { nextRefresh("FIRST FRAME WITH CONTENT", since: start) }
         #endif
     }
 
     #if DEBUG
+    static func nextRefresh(_ event: String, since start: CFTimeInterval) {
+        FirstFrameProbe(event: event, since: start).start()
+    }
+
     private final class FirstFrameProbe: NSObject {
-        let laidOut: CFTimeInterval
+        let laidOut = CACurrentMediaTime()
+        let event: String
+        let began: CFTimeInterval
         var link: CADisplayLink?
         var keepAlive: FirstFrameProbe?
-        init(laidOut: CFTimeInterval) { self.laidOut = laidOut }
+        init(event: String, since start: CFTimeInterval) {
+            self.event = event
+            self.began = start
+        }
 
         func start() {
             keepAlive = self
@@ -53,11 +60,8 @@ enum ChatPerf {
             link.invalidate()
             self.link = nil
             let now = CACurrentMediaTime()
-            if let start = ChatPerf.pushStart {
-                let total = (now - start) * 1000
-                print(String(format: "[ChatPerf] FIRST FRAME WITH CONTENT: %.1f ms after push start (layout done at %.1f ms)",
-                             total, (laidOut - start) * 1000))
-            }
+            print(String(format: "[ChatPerf] %@: %.1f ms (layout done at %.1f ms)",
+                         event, (now - began) * 1000, (laidOut - began) * 1000))
             keepAlive = nil
         }
     }

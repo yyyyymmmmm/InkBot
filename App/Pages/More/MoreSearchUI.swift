@@ -5,10 +5,12 @@
 import UIKit
 
 @MainActor
-final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDelegate {
+final class MoreSearchUI: NSObject, UISearchResultsUpdating, UISearchBarDelegate, UICollectionViewDelegate {
     private weak var host: UIViewController?
+    private weak var globalTabs: MainTabController?
     private let sections: () -> [MoreSection]
     private(set) var capsule: PageBarCapsule?
+    private(set) var globalSearchBar: UISearchBar?
     private weak var menu: UICollectionView?
     private var list: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<String, String>!
@@ -23,19 +25,34 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
     private var queryTerms: [String] = []
     private static let showAll = "sessions/__show-all"
 
-    init(host: UIViewController, menu: UICollectionView?, sections: @escaping () -> [MoreSection]) {
+    init(host: UIViewController, menu: UICollectionView?, globalTabs: MainTabController? = nil,
+         sections: @escaping () -> [MoreSection]) {
         self.host = host
+        self.globalTabs = UIDevice.current.userInterfaceIdiom == .phone ? globalTabs : nil
         self.sections = sections
         super.init()
         if MoreLauncher.phone { self.menu = menu }
-        let capsule = PageBarCapsule.search(on: host, page: "more", placeholder: MoreSearch.fieldPlaceholder, updater: self)
-        capsule.searchItem?.accessibilityLabel = MoreSearch.placeholder
-        capsule.searchController?.searchBar.searchTextField.accessibilityLabel = MoreSearch.placeholder
-        capsule.searchController?.searchBar.autocapitalizationType = .none
-        capsule.searchController?.searchBar.autocorrectionType = .no
-        capsule.searchController?.searchBar.returnKeyType = .go
-        self.capsule = capsule
-        host.navigationItem.rightBarButtonItems = [capsule.searchItem].compactMap { $0 } + (host.navigationItem.rightBarButtonItems ?? [])
+        if self.globalTabs != nil {
+            // A dedicated phone search page is already open when it enters the
+            // screen. Presenting a second controller would animate the bar twice.
+            let bar = UISearchBar()
+            bar.placeholder = String(localized: "Search Everywhere")
+            bar.searchTextField.accessibilityLabel = bar.placeholder
+            bar.searchTextField.accessibilityIdentifier = "more.search.field"
+            bar.searchBarStyle = .minimal
+            bar.delegate = self
+            globalSearchBar = bar
+        } else {
+            let capsule = PageBarCapsule.search(on: host, page: "more", placeholder: MoreSearch.fieldPlaceholder, updater: self)
+            capsule.searchItem?.accessibilityLabel = MoreSearch.placeholder
+            capsule.searchController?.searchBar.searchTextField.accessibilityLabel = MoreSearch.placeholder
+            self.capsule = capsule
+            host.navigationItem.rightBarButtonItems = [capsule.searchItem].compactMap { $0 } + (host.navigationItem.rightBarButtonItems ?? [])
+        }
+        let bar = globalSearchBar ?? capsule?.searchController?.searchBar
+        bar?.autocapitalizationType = .none
+        bar?.autocorrectionType = .no
+        bar?.returnKeyType = .go
         build(in: host.view)
     }
 
@@ -101,22 +118,24 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
             }
             guard let (kind, item) = self.item(id) else { return }
             let isAX = cell.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-            // Go To mixes placed tabs (detail "Tab"/"Sidebar") with More pages (empty detail): use valueCell so every
-            // Go To row shares one crisp 1-line height matching MoreViewController, stacking only at accessibility sizes.
-            let oneLineValue = kind == .goTo && !isAX
+            // Pages share a single line. Files and scheduled jobs have their own subtitle.
+            let oneLineValue = kind == .goTo && item.destination == nil && !isAX
             var content = oneLineValue
                 ? UIListContentConfiguration.valueCell().inkBotScaled()
                 : UIListContentConfiguration.subtitleCell().inkBotScaled()
-            content.attributedText = Self.emphasized(item.title, terms: self.queryTerms, font: InkBotFont.preferred(.body), weight: .medium)
+            let mobile = !DeviceWord.isMac && !Theme.isDesktop
+            let compact = mobile && InkBotListStyle.compact && !isAX
+            let titleFont = InkBotFont.preferred(compact ? .subheadline : .body)
+            content.attributedText = Self.emphasized(item.title, terms: self.queryTerms, font: titleFont, weight: .medium)
             content.textProperties.color = InkBotPalette.label
-            content.textProperties.numberOfLines = isAX ? 0 : 1
+            content.textProperties.numberOfLines = isAX ? 0 : (mobile && !oneLineValue ? 2 : 1)
             if !item.detail.isEmpty {
-                let detailFont = oneLineValue ? InkBotFont.preferred(.body) : InkBotFont.preferred(.footnote)
+                let detailFont = oneLineValue ? titleFont : InkBotFont.preferred(mobile && !compact ? .subheadline : .footnote)
                 content.secondaryAttributedText = Self.emphasized(item.detail, terms: self.queryTerms, font: detailFont, weight: .medium)
             }
             content.secondaryTextProperties.color = InkBotPalette.label2
             content.secondaryTextProperties.numberOfLines = isAX ? 0 : 1
-            if !oneLineValue { content.textToSecondaryTextVerticalPadding = 2 }
+            if !oneLineValue { content.textToSecondaryTextVerticalPadding = mobile ? InkBotListStyle.textGap : 2 }
             content.image = self.tile(kind, item)
             content.imageProperties.maximumSize = CGSize(width: dp(29), height: dp(29))
             if kind == .goTo || kind == .settings || kind == .actions {
@@ -125,8 +144,12 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
                 content.imageProperties.reservedLayoutSize = CGSize(width: dp(29), height: dp(29))
                 content.imageProperties.tintColor = InkBotPalette.label
             }
-            content.imageToTextPadding = dp(14)
-            let pad = oneLineValue ? MoreMetrics.rowPad : dp(12)
+            if mobile {
+                let slot = InkBotListStyle.slot
+                content.imageProperties.reservedLayoutSize = CGSize(width: slot, height: slot)
+            }
+            content.imageToTextPadding = mobile ? InkBotListStyle.gap : dp(14)
+            let pad = oneLineValue ? MoreMetrics.rowPad : (mobile ? InkBotListStyle.verticalInset : dp(12))
             content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: pad, leading: content.directionalLayoutMargins.leading,
                                                                        bottom: pad, trailing: content.directionalLayoutMargins.trailing)
             cell.contentConfiguration = content
@@ -158,7 +181,7 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
 
     /// The result as a More row: a page's own row, else its kind's tile and symbol.
     private func row(_ kind: MoreSearch.Kind, _ item: MoreSearch.Item) -> MoreRow {
-        if kind == .goTo, let row = rows[item.id] { return row }
+        if kind == .goTo, item.destination == nil, let row = rows[item.id] { return row }
         let colour: UIColor
         let symbol: String
         switch kind {
@@ -212,7 +235,13 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
     func updateSearchResults(for searchController: UISearchController) {
         capsule?.updateSearchState()
         returnKey(searchController.searchBar)
-        let text = searchController.searchBar.text ?? ""
+        updateQuery(searchController.searchBar.text ?? "")
+    }
+
+    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) { updateQuery(searchText) }
+    func searchBarSearchButtonClicked(_ searchBar: UISearchBar) { openFirst() }
+
+    func updateQuery(_ text: String) {
         if text != query { allSessions = false }
         query = text
         refresh()
@@ -292,6 +321,7 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
         let settings: [SettingsSearchEntry]
         let sessions: [SessionSummary]
         let recent: Bool
+        var workspace = SearchWorkspace()
     }
 
     static func tabID(_ tab: UIViewController) -> String {
@@ -309,6 +339,21 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
     private func snapshot(recent: Bool) -> Revision? {
         guard let context = MorePages.context else { return nil }
         guard let access = Self.access else { return nil }
+        var workspace = SearchWorkspace()
+        if let globalTabs {
+            guard globalTabs.services === context.services, globalTabs.services.account?.id == access.account else { return nil }
+            if !recent, let pages = globalTabs.pages, pages.account?.id == access.account {
+                // Read only the stores' existing snapshots. The library filters removed
+                // files before publishing artifacts. Neither store is asked to refresh.
+                if let store = pages.jobsStore, store.client === context.client {
+                    workspace.jobs = store.jobs
+                    workspace.casing = store.casing
+                }
+                if let store = pages.artifactsStore, store.client === context.client {
+                    workspace.files = store.artifacts
+                }
+            }
+        }
         let bots: [MoreSearch.Item]
         if !recent, access.allGateways, let appModel = context.services as? AppModel {
             // [all-gateways] Include bots across every saved gateway (pinned + gateway groups), qualified by gateway title
@@ -320,8 +365,11 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
                 guard !bot.hidden else { return }
                 let gwTitle = meta?.title ?? scoped.gatewayTitle
                 let gwHost = meta?.hostAndPort ?? ""
-                let base = bot.id == "default" || bot.id == bot.name ? "Bot" : "Bot · \(bot.id)"
-                let detail = gwTitle.isEmpty ? base : "\(base) · \(gwTitle)"
+                let duplicatesName = bot.id.localizedCaseInsensitiveCompare(bot.name) == .orderedSame
+                let base = bot.id == "default" || duplicatesName
+                    ? String(localized: "Bot") : String(localized: "Bot · \(bot.id)")
+                let detail = gwTitle.isEmpty ? base : (duplicatesName || bot.id == "default")
+                    ? gwTitle : "\(base) · \(gwTitle)"
                 items.append(MoreSearch.Item(
                     id: scoped.key.wireKey,
                     title: bot.name,
@@ -349,7 +397,7 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
         let allowed: (pages: [MoreSearch.Item], settings: [SettingsSearchEntry], actions: [MoreSearch.Item]) =
             recent ? ([], [], []) : authorizedRows(context)
         return Revision(access: access, bots: bots, pages: allowed.pages, actions: allowed.actions, settings: allowed.settings,
-                        sessions: context.services.sessions, recent: recent)
+                        sessions: context.services.sessions, recent: recent, workspace: workspace)
     }
 
     func isCurrent(_ revision: Revision) -> Bool { snapshot(recent: revision.recent) == revision }
@@ -362,7 +410,7 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
             guard let source, !Task.isCancelled else { completion([], [], nil); return }
             let result = await worker.search(query, account: source.access.account, pages: source.pages, bots: source.bots,
                                              sessions: source.sessions, settings: source.settings, actions: source.actions,
-                                             commands: commands, expand: allSessions)
+                                             commands: commands, workspace: source.workspace, expand: allSessions)
             guard !Task.isCancelled, self?.isCurrent(source) == true else { completion([], [], nil); return }
             completion(result, query.terms, source)
         }
@@ -374,7 +422,10 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
         func pageKeywords(_ id: String) -> [String] {
             MorePages.keywords(for: id) + (isOpenClaw ? SettingsSearch.openClawMoreKeywords[id] ?? [] : [])
         }
-        let shown = sections().flatMap { $0.rows() }.filter { $0.card == nil }
+        let phoneSearch = globalTabs != nil
+        let shown = sections().flatMap { $0.rows() }.filter {
+            $0.card == nil && (!phoneSearch || SearchWorkspace.includesPage($0.id))
+        }
         rows = Dictionary(shown.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let tabs = MainTabController.current?.placedTabs ?? []   // [mac-sidebar] every sidebar place
         // [macpass r4 tools] A place that is a More page (on the Mac every Tool is one) keeps that page's glyph and search
@@ -386,7 +437,10 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
             let tag = tab.tabBarItem.accessibilityIdentifier ?? ""
             guard let title = tab.tabBarItem.title, tag != "tab-more" else { return nil }
             let pageID = tag.hasPrefix("tab-page-") ? String(tag.dropFirst("tab-page-".count)) : nil
-            if let pageID { placedPageIDs.insert(pageID) }
+            if let pageID {
+                if phoneSearch && !SearchWorkspace.includesPage(pageID) { return nil }
+                placedPageIDs.insert(pageID)
+            }
             let symbol = Self.tabSymbols[tag] ?? pageID.flatMap { pageRows[$0]?.symbol }.map(PagesTabs.outlineSymbol)
             var keywords = pageID.map { pageKeywords($0) + (MoreSearch.pageKeywords[$0] ?? []) } ?? []
             if tag == "tab-artifacts", !isOpenClaw { keywords += pageKeywords("artifacts") + ["artifacts", "产物"] }
@@ -453,13 +507,47 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
         open(kind, item, revision: revision)
     }
 
+    /// An explicit tab selection leaves the phone search page behind on the
+    /// hidden stack. Remove only that transient page, after the switch. A
+    /// pushed detail and the regular More tab must retain their query.
+    static func finishTabChange(from host: UIViewController, navigation: UINavigationController,
+                                tabs: UITabBarController) {
+        guard tabs.selectedViewController !== navigation, navigation.topViewController === host else { return }
+        let remove = { [weak tabs, weak navigation, weak host] in
+            guard let selected = tabs?.selectedViewController, let navigation, let host, selected !== navigation,
+                  navigation.topViewController === host, navigation.viewControllers.count > 1 else { return }
+            navigation.popViewController(animated: false)
+        }
+        // UIKit may still be fading out the source tab. Popping it during
+        // that fade would expose the underlying list for a few frames.
+        if let transition = tabs.transitionCoordinator, transition.isAnimated,
+           transition.animate(alongsideTransition: nil, completion: { context in
+               if !context.isCancelled { remove() }
+           }) { return }
+        remove()
+    }
+
     func open(_ kind: MoreSearch.Kind, _ item: MoreSearch.Item, revision: Revision) {
-        guard isCurrent(revision) else { refresh(); return }
-        guard let host, let navigation = host.navigationController, let context = MorePages.context,
+        guard let host, let navigation = host.navigationController,
               navigation.topViewController === host, navigation.transitionCoordinator == nil else { return }
-        capsule?.searchController?.searchBar.resignFirstResponder()
+        // Return may have been pressed while a search was still running.
+        // Its completion must never navigate from a hidden or closing page.
+        if globalSearchBar != nil {
+            guard let globalTabs, globalTabs.selectedViewController === navigation,
+                  globalTabs === MainTabController.current, globalTabs.presentedViewController == nil,
+                  host.viewIfLoaded?.window != nil, !host.isMovingFromParent else { return }
+        }
+        guard isCurrent(revision), let context = MorePages.context else { refresh(); return }
+        defer {
+            if let globalTabs { Self.finishTabChange(from: host, navigation: navigation, tabs: globalTabs) }
+        }
+        (globalSearchBar ?? capsule?.searchController?.searchBar)?.resignFirstResponder()
         switch kind {
         case .goTo:
+            if let destination = item.destination {
+                openCached(destination, in: context, from: host, navigation: navigation)
+                return
+            }
             guard let root = MainTabController.current else { return }
             let tab = root.placedTabs.first(where: { Self.tabID($0) == item.id })
             if root.openInkBotWorkPage(item.id) != nil {
@@ -472,9 +560,12 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
                 if let split = root.split, split.detail === navigation { split.closeDetail(animated: false) }
                 if let split = root.split { split.switchPlace(to: tab) { root.show(tab) } }
                 else { root.show(tab) }
-                if tab === navigation { navigation.popToRootViewController(animated: false) }
+                if tab === navigation {
+                    navigation.popToRootViewController(animated: globalTabs != nil && !InkBotMotion.reduced)
+                }
             } else if let page = rows[item.id]?.make() {
-                navigation.pushViewController(page, animated: true)
+                if globalTabs != nil { page.hidesBottomBarWhenPushed = true }
+                navigation.pushViewController(page, animated: !InkBotMotion.reduced)
             }
         case .bots:
             let profile = item.profile ?? ScopedBotKey(wireKey: item.id)?.profile ?? item.id
@@ -487,11 +578,7 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
                 return
             }
             guard let bot = context.bots.first(where: { $0.id == profile }) else { return }
-            Haptics.play(.soft)
-            let chat = context.makeChat(context.services.chat(for: bot))
-            chat.hidesBottomBarWhenPushed = true
-            chat.navigationItem.largeTitleDisplayMode = .never
-            ChatViewController.push(chat, on: navigation) {}
+            openBotChat(context.services.chat(for: bot), fresh: false, context: context, on: navigation)
         case .sessions:
             guard let session = context.services.sessions.first(where: { $0.profile + "|" + $0.id == item.id }) else { return }
             MorePages.openChat(session, on: navigation)
@@ -505,23 +592,67 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
         }
     }
 
-    /// Settings' root goes on More's stack first, so Back from the setting reads "Settings" as it does from More.
-    private func openSettings(on navigation: UINavigationController, services: any AppServices, target: SettingsSearchEntry.Target) {
-        let root = SettingsRootController(services: services)
-        root.router.navigation = navigation
-        let before = navigation.viewControllers.count
-        navigation.setViewControllers(navigation.viewControllers + [root], animated: false)
-        root.open(target: target)
-        if navigation.viewControllers.count == before + 1 {
-            // The setting lives on Settings' own first page: nothing more to push.
-            root.loadViewIfNeeded()
+    /// Stay on the search stack. Jobs use their existing detail route and files only
+    /// start a transfer after an explicit selection, through the library's viewer.
+    private func openCached(_ destination: MoreSearch.Item.Destination, in context: MorePages.Context,
+                            from host: UIViewController, navigation: UINavigationController) {
+        guard let tabs = globalTabs, tabs.services === context.services, let pages = tabs.pages,
+              pages.account?.id == context.account.id else { return }
+        switch destination {
+        case .job(let key):
+            guard let jobs = pages.makeJobs(), jobs.store.client === context.client,
+                  jobs.store.job(key: key) != nil else { refresh(); return }
+            jobs.openDetail(key, from: host)
+        case .file(let id):
+            guard let store = pages.artifactsStore, store.client === context.client,
+                  let record = store.artifacts.first(where: { $0.id == id }), record.kind != .link,
+                  !store.hidden.isHidden(record) else { refresh(); return }
+            let account = store.account
+            let valid: () -> Bool = { [weak tabs, weak store] in
+                guard let tabs, let store, tabs.services.account?.id == account.id,
+                      tabs.pages?.artifactsStore === store else { return false }
+                return !store.hidden.isHidden(record)
+            }
+            let page = InkFilePage(name: record.label, origin: store.displayTitle(record)) {
+                guard valid() else { throw CancellationError() }
+                let data = try await ArtifactFiles.download(store.client, record)
+                try Task.checkCancellation()
+                guard valid() else { throw CancellationError() }
+                let url = ArtifactFiles.previewURL(account: account, record: record)
+                try await ArtifactFiles.save(data, to: url)
+                return url
+            }
+            page.host = host
+            page.valid = valid
+            page.hidesBottomBarWhenPushed = true
+            navigation.pushViewController(page, animated: !InkBotMotion.reduced)
         }
+    }
+
+    private func openBotChat(_ model: any ChatSessionModel, fresh: Bool,
+                             context: MorePages.Context, on navigation: UINavigationController) {
+        Haptics.play(.soft)
+        let chat = context.makeChat(model)
+        chat.hidesBottomBarWhenPushed = true
+        chat.navigationItem.largeTitleDisplayMode = .never
+        SessionStrip.configurePhoneEntry(chat, agent: true, services: context.services)
+        if fresh { (chat as? ChatViewController)?.focusesOnAppear = true }
+        ChatViewController.push(chat, on: navigation) {}
+    }
+
+    private func openSettings(on navigation: UINavigationController, services: any AppServices, target: SettingsSearchEntry.Target) {
+        SettingsScreens.pushTarget(target, on: navigation, services: services, returnToResults: globalTabs != nil)
     }
 
     private func run(_ action: String, context: MorePages.Context, navigation: UINavigationController) {
         guard let host else { return }
         switch action {
         case "new-chat":
+            if globalTabs != nil, let starter = context.services as? BotChatStarting, let bot = context.botChoices.first {
+                guard !context.readOnly else { return }
+                openBotChat(starter.newChat(for: bot, folder: nil), fresh: true, context: context, on: navigation)
+                return
+            }
             // [customtabs] With Sessions hidden the new chat opens on Bots (its push goes there).
             guard let root = MainTabController.current, let organizer = root.sessionsViewController.organizer,
                   let stack = root.listStack(.sessions) else { return }
@@ -540,13 +671,54 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UICollectionViewDel
                 root.show(tab)
                 (tab as? UINavigationController)?.popToRootViewController(animated: false)
             } else if let page = rows["command-center"]?.make() {
-                navigation.pushViewController(page, animated: true)
+                if globalTabs != nil { page.hidesBottomBarWhenPushed = true }
+                navigation.pushViewController(page, animated: !InkBotMotion.reduced)
             }
         case "perf-logs":
             openSettings(on: navigation, services: context.services, target: .root("about:perf-log"))
         default:
             break
         }
+    }
+}
+
+/// The worker builds these rows once per snapshot, never on the main thread per
+/// keystroke. Search scheduled names and document names, not prompts or paths.
+nonisolated struct SearchWorkspace: Equatable, Sendable {
+    var jobs: [CronJob] = []
+    var casing: [String: String] = [:]
+    var files: [ArtifactRecord] = []
+
+    static func includesPage(_ pageID: String) -> Bool { pageID != QuickTileStore.rowID }
+
+    func destinations(bots: [MoreSearch.Item] = [], account: String? = nil) -> [MoreSearch.Item] {
+        guard !jobs.isEmpty || !files.isEmpty else { return [] }
+        var names: [String: String] = [:]
+        for bot in bots where bot.accountId == nil || bot.accountId == account {
+            names[bot.profile ?? bot.id] = bot.title
+        }
+        func detail(_ title: String, _ profile: String) -> String {
+            guard let name = names[profile], !name.isEmpty else { return title }
+            return title + " · " + name
+        }
+        var items: [MoreSearch.Item] = []
+        for (index, job) in jobs.enumerated() {
+            guard !Task.isCancelled else { return [] }
+            guard let name = job.name?.pgTrim, !name.isEmpty else { continue }
+            let title = JobWords.humanJobTitle(name, casing: casing)
+            items.append(.init(id: "job.\(index)", title: title, detail: detail(String(localized: "Scheduled Tasks"), job.owner),
+                               keywords: [name], symbol: "calendar.badge.clock", destination: .job(job.key)))
+        }
+        for (index, record) in files.enumerated() {
+            guard !Task.isCancelled else { return [] }
+            guard record.kind != .link, !record.value.isEmpty, !record.label.pgTrim.isEmpty else { continue }
+            let filename = ArtifactCollector.label(record.value, kind: record.kind)
+            let subtitle = detail(String(localized: "Work Library"), record.profile ?? "default")
+            items.append(.init(id: "file.\(index)", title: record.label, detail: subtitle,
+                               keywords: filename == record.label ? [] : [filename], symbol: record.kind == .image ? "photo" : "doc",
+                               destination: .file(record.id)))
+        }
+        return items
     }
 }
 
@@ -562,6 +734,7 @@ private actor PaletteWorker {
     private struct Source: Equatable {
         let pages, bots, actions: [MoreSearch.Item]
         let sessions: [SessionSummary]
+        let workspace: SearchWorkspace
     }
     private var source: Source?
     private var indexedSettings: (entries: [SettingsSearchEntry], index: MoreSearch.SettingsIndex)?
@@ -579,7 +752,7 @@ private actor PaletteWorker {
 
     func search(_ query: MoreSearch.Query, account: String, pages: [MoreSearch.Item], bots: [MoreSearch.Item],
                 sessions: [SessionSummary], settings: [SettingsSearchEntry], actions: [MoreSearch.Item], commands: [MoreSearch.Item],
-                expand: Bool) -> [MoreSearch.Group] {
+                workspace: SearchWorkspace, expand: Bool) -> [MoreSearch.Group] {
         let now = Calendar.current.startOfDay(for: Date())
         if accountID != account || today != now {
             cache = [:]
@@ -589,7 +762,7 @@ private actor PaletteWorker {
             accountID = account
             today = now
         }
-        let current = Source(pages: pages, bots: bots, actions: actions, sessions: sessions)
+        let current = Source(pages: pages, bots: bots, actions: actions, sessions: sessions, workspace: workspace)
         let groups: [MoreSearch.Group]
         if query.name.isEmpty {
             let items = sessionItems(sessions, bots: bots)
@@ -601,7 +774,9 @@ private actor PaletteWorker {
             // date formatting or index construction on an unchanged catalog.
             if source != current {
                 let items = sessionItems(sessions, bots: bots)
-                let catalog = MoreSearch.Catalog(pages: pages, bots: bots, sessions: items, actions: actions, previous: previous)
+                let destinations = workspace.destinations(bots: bots, account: account)
+                let catalog = MoreSearch.Catalog(pages: pages + destinations, bots: bots,
+                                                 sessions: items, actions: actions, previous: previous)
                 guard !Task.isCancelled else { source = nil; return [] }
                 previous = catalog
                 source = current

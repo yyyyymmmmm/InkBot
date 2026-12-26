@@ -768,8 +768,7 @@ private final class ReceiptMark: UIView {
         case .processing, .answered: double = true
         default: double = false
         }
-        let symbol = state == .pending ? "clock" : "exclamationmark.circle.fill"
-        icon.image = state == .pending || state == .failed ? UIImage(systemName: symbol) : nil
+        icon.image = state == .pending ? UIImage(systemName: "clock") : nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         first.isHidden = icon.image != nil
@@ -810,6 +809,7 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     private var messageTime: String?
     private var peekTimeFontSize: CGFloat = 0
     private var peekTimeDirty = false
+    private var peekTimeSize: CGSize = .zero
     private var baseBubbleFrame: CGRect = .zero
     private var peekProgress: CGFloat = 0
     private let showMore = UIControl()
@@ -936,11 +936,12 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override func configure(_ row: ChatRow, layout: RowLayout) {
-        if rowId != row.id || receiptMessageID != row.messageId { updateReceipt(nil) }
+        let receiptID = isStandIn ? nil : row.outgoingID
+        if rowId != row.id || receiptMessageID != receiptID { updateReceipt(nil) }
         super.configure(row, layout: layout)
         guard case .bubble(let b) = layout.content, case .bubble(let spec) = row.kind else { return }
         mine = b.mine
-        receiptMessageID = mine && !isStandIn ? row.messageId : nil
+        receiptMessageID = receiptID
         receiptOverPhoto = b.mediaOnly
         if receiptMessageID == nil { updateReceipt(nil) }
         copyText = b.copyText
@@ -1238,30 +1239,41 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         case .pending: return String(localized: "Sending")
         case .accepted: return String(localized: "Sent")
         case .processing: return String(localized: "Working")
-        case .failed: return String(localized: "Failed")
         case .answered(let date) where date.timeIntervalSinceNow > -1.2: return String(localized: "Answered")
         default: return nil
         }
     }
 
     // The mark lives in the existing bottom padding, never in the text run or the swipe-to-peek gutter.
-    private func positionReceipt() {
-        guard let mark = receiptMark else { return }
+    private var receiptFrame: CGRect {
         let pad = min(ChatMetrics.bubblePadV, MediaLayout.rowPadV)
         let height: CGFloat = receiptOverPhoto ? 16 : min(10, pad - 1)
         let width: CGFloat = receiptOverPhoto ? 22 : 15
         let bottom: CGFloat = receiptOverPhoto ? 10 : min(2, pad - height)
         let inset = receiptOverPhoto ? width + 12 : ReceiptMark.trailingRoom
-        mark.frame = CGRect(x: bubble.bounds.width - inset,
-                            y: bubble.bounds.height - bottom - height, width: width, height: height)
-        mark.backgroundColor = receiptOverPhoto ? UIColor.black.withAlphaComponent(0.55) : .clear
-        mark.layer.cornerRadius = height / 2
-        mark.tintColor = receipt == .failed ? ChatPalette.red : (receiptOverPhoto ? .white : ChatPalette.meTime)
+        return CGRect(x: bubble.bounds.width - inset, y: bubble.bounds.height - bottom - height,
+                      width: width, height: height)
+    }
+
+    /// Available even before the first receipt arrives. Never create a check just to measure it.
+    func receiptCenter(in host: UIView) -> CGPoint {
+        let frame = receiptFrame
+        return bubble.convert(CGPoint(x: frame.midX, y: frame.midY), to: host)
+    }
+
+    private func positionReceipt() {
+        guard let mark = receiptMark else { return }
+        mark.frame = receiptFrame
+        mark.backgroundColor = receiptOverPhoto ? UIColor.black.withAlphaComponent(0.56) : .clear
+        mark.layer.cornerRadius = mark.bounds.height / 2
+        mark.tintColor = receiptOverPhoto ? .white : ChatPalette.meTime
         bubble.bringSubviewToFront(mark)
     }
 
     func updateReceipt(_ value: ChatReceipt?) {
-        let next = receiptMessageID == nil ? nil : value
+        // A missing acknowledgement already owns a persistent Check row under the bubble.
+        // Do not add a red failure icon or announce "Failed" while delivery is unknown.
+        let next = receiptMessageID == nil || value == .unconfirmed ? nil : value
         guard receipt != next else { return }
         let previous = receipt
         receipt = next
@@ -1286,11 +1298,12 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         mark.display(next, from: previous)
         if case .answered(let date) = next {
             // Use the session's absolute deadline even after reuse, a covered screen or a delayed apply.
+            let duration: TimeInterval = InkBotMotion.reduced ? 0.001 : 0.2
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = 1
             fade.toValue = 0
-            fade.beginTime = mark.layer.convertTime(CACurrentMediaTime(), from: nil) + date.timeIntervalSinceNow + 1
-            fade.duration = 0.2
+            fade.beginTime = mark.layer.convertTime(CACurrentMediaTime(), from: nil) + date.timeIntervalSinceNow + 1.2 - duration
+            fade.duration = duration
             fade.fillMode = .backwards
             mark.layer.opacity = 0
             mark.layer.add(fade, forKey: "answerFade")
@@ -1943,17 +1956,21 @@ extension ChatBubbleCell {
         peekTimeDirty = false
         peekTimeLabel.attributedText = NSAttributedString(string: clock, attributes: [
             .font: InkBotFont.digits(peekTimeFontSize, like: .caption2),
-            .foregroundColor: ChatPalette.label3,
+            .foregroundColor: ChatPalette.label2,
         ])
+        // Read once per clock/font, not twice for every pan update. A localized
+        // time at an accessibility size may be wider than the old 80 pt rail.
+        let size = peekTimeLabel.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude,
+                                                    height: CGFloat.greatestFiniteMagnitude))
+        peekTimeSize = CGSize(width: ceil(size.width), height: ceil(size.height))
     }
 
     /// Positions the quiet outside-bubble timestamp pill (Mac hover beside the bubble; iOS right-edge peek rail).
     fileprivate func layoutPeekTime() {
         guard !peekTimeLabel.isHidden else { return }
         ensurePeekTimeReady()
-        let size = peekTimeLabel.sizeThatFits(CGSize(width: 80, height: 24))
-        let h = ceil(size.height)
-        let w = ceil(size.width)
+        let h = peekTimeSize.height
+        let w = peekTimeSize.width
         let y = (baseBubbleFrame.maxY - h - dp(4)).rounded()
         #if targetEnvironment(macCatalyst)
         let gap: CGFloat = 8
@@ -1979,7 +1996,7 @@ extension ChatBubbleCell {
         peekProgress = clamped
         if clamped > 0.001 { ensurePeekTimeReady() }
         let apply = {
-            let maxShift = self.peekTimeLabel.isHidden ? 0 : (ceil(self.peekTimeLabel.sizeThatFits(CGSize(width: 80, height: 24)).width) + 12)
+            let maxShift = self.peekTimeLabel.isHidden ? 0 : self.peekTimeSize.width + 12
             let shift = self.mine ? -maxShift * clamped : 0
             self.bubble.frame = self.baseBubbleFrame.offsetBy(dx: shift, dy: 0)
             self.layoutPeekTime()
@@ -1995,6 +2012,115 @@ extension ChatBubbleCell {
 
 // MARK: - Tool run / thought row
 
+/// One inline group for the first wait, the summary and each timeline step. The button
+/// retains its full hit area. Only the ink and the optional frosted backing hug the text.
+@MainActor private struct WorkLineLabels {
+    let row: CGRect
+    let leading: CGFloat
+    let trailing: CGFloat
+    let disclosure: CGFloat
+    let rtl: Bool
+
+    func directed(_ rect: CGRect) -> CGRect {
+        guard rtl else { return rect }
+        return CGRect(x: row.minX + row.maxX - rect.maxX, y: rect.minY, width: rect.width, height: rect.height)
+    }
+
+    /// Return the disclosure's frame, or a zero-width marker at the end of a static line.
+    func place(_ title: UILabel, stamp: UILabel, time: String?, spokenBy target: UIView) -> CGRect {
+        stamp.text = time
+        let width = time == nil ? 0 : max(0, ceil(stamp.intrinsicContentSize.width))
+        let gap = disclosure > 0 ? dp(2) : 0  // The chevron has its own side bearings.
+        let room = max(0, row.width - leading - trailing - disclosure - gap)
+        let reserve = ChatWaitingCell.reserveForClock(width: width, room: room, fontSize: title.font.pointSize)
+        let words = min(max(0, room - reserve), max(0, ceil(title.intrinsicContentSize.width)))
+        let start = row.minX + leading
+        title.frame = directed(CGRect(x: start, y: row.minY, width: words, height: row.height))
+        stamp.isHidden = reserve == 0
+        let end = start + words + reserve
+        stamp.frame = stamp.isHidden ? .zero : directed(CGRect(x: end - width, y: row.minY, width: width, height: row.height))
+        target.accessibilityLabel = (title.text ?? "") + (time.map { ", " + $0 } ?? "")
+        return directed(CGRect(x: end + gap, y: (row.midY - disclosure / 2).rounded(), width: disclosure, height: disclosure))
+    }
+
+    func backing(through arrow: CGRect, height: CGFloat) -> CGRect {
+        let end = min(row.maxX, directed(arrow).maxX + dp(6))
+        return directed(CGRect(x: row.minX, y: row.minY + ((row.height - height) / 2).rounded(),
+                               width: max(0, end - row.minX), height: height))
+    }
+}
+
+/// A step is a button, including the empty space either side of its words. Split the vertical
+/// guide around the icon so it remains crisp over both plain and translucent backgrounds.
+private final class WorkStepButton: UIControl {
+    private let title = UILabel(), stamp = UILabel()
+    private let upper = UIView(), lower = UIView()
+    private let mark = TurnStepGlyph(frame: .zero)
+    private let arrow = UIImageView(image: UIImage(systemName: "chevron.forward"))
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        title.lineBreakMode = .byTruncatingTail
+        stamp.textAlignment = .right
+        upper.backgroundColor = ChatPalette.separator
+        lower.backgroundColor = ChatPalette.separator
+        arrow.contentMode = .scaleAspectFit
+        arrow.tintColor = ChatPalette.label2
+        for view in [title, stamp, upper, lower, arrow, mark] as [UIView] {
+            view.isUserInteractionEnabled = false
+            addSubview(view)
+        }
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        accessibilityHint = String(localized: "Shows the step’s details")
+        PointerEffects.surface(self, radius: InkBotShape.radius(8, .control))
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override var isHighlighted: Bool {
+        didSet { backgroundColor = isHighlighted ? ChatPalette.fill4 : .clear }
+    }
+
+    func configure(_ step: ToolRowLayout.Step, style: ChatStyle, last: Bool, divider: Bool) {
+        frame = step.frame
+        let timeline = step.glyph != nil
+        accessibilityIdentifier = timeline ? "chat.work-step" : nil
+        let ink = step.live ? ChatPalette.tintText : timeline ? ChatPalette.label2 : ChatPalette.label
+        title.textColor = ink
+        mark.tintColor = step.failed ? ChatPalette.red : ink
+        title.font = timeline ? style.notice : style.tool
+        title.numberOfLines = timeline && style.isAccessibilitySize ? 2 : 1
+        title.text = step.title
+        stamp.textColor = step.failed ? ChatPalette.red : step.live ? ChatPalette.tintText : ChatPalette.label2
+        stamp.font = style.toolMeta
+        let hair = InkBotShape.pixel(traitCollection.displayScale)
+        let side = WorkLineMetrics.side(style)
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let x = (rtl ? bounds.maxX - side / 2 : side / 2).rounded()
+        let y = bounds.midY.rounded()
+        upper.isHidden = !timeline && !divider
+        lower.isHidden = !timeline || last
+        arrow.isHidden = !timeline
+        let arrowSide = style.toolChevron
+        arrow.preferredSymbolConfiguration = .init(pointSize: arrowSide * 0.75, weight: .medium)
+        mark.isHidden = !timeline
+        if let glyph = step.glyph {
+            let g = style.toolGlyph
+            mark.frame = CGRect(x: x - g / 2, y: y - g / 2, width: g, height: g)
+            mark.glyph = glyph
+            upper.frame = CGRect(x: x, y: 0, width: hair, height: max(0, y - g / 2 - dp(4)))
+            let start = y + g / 2 + dp(4)
+            lower.frame = CGRect(x: x, y: start, width: hair, height: max(0, bounds.height - start))
+        } else {
+            upper.frame = CGRect(x: 0, y: 0, width: bounds.width, height: hair)
+        }
+        let leading = timeline ? WorkLineMetrics.textX(style) - ChatMetrics.toolRowPadH : 0
+        let line = WorkLineLabels(row: bounds, leading: leading, trailing: 0, disclosure: timeline ? arrowSide : 0, rtl: rtl)
+        arrow.frame = line.place(title, stamp: stamp, time: step.meta, spokenBy: self)
+    }
+}
+
 final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     static let reuse = "tool"
     private let rowButton = UIControl()
@@ -2007,7 +2133,10 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     private let titleLabel = UILabel()
     private let metaLabel = UILabel()
     private let card = UIView()
-    private var stepViews: [(UIControl, UILabel, UILabel, UIView, GlyphSpinner)] = []
+    private var stepViews: [WorkStepButton] = []
+    private let guide = UIView()
+    private var orb: WorkProgressOrb?
+    private var process: OneLineRow?
     /// A long opened One Line card: "Show All N Steps" above its last steps, "Show Less" under them.
     private let showAllRow = UIControl(), showAllLabel = UILabel()
     private let showLessRow = UIControl(), showLessLabel = UILabel(), showLessRule = UIView()
@@ -2035,6 +2164,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         contentView.addSubview(rowButton)
         rowButton.layer.addSublayer(glyph)
+        chevron.name = "chat.work-disclosure"
         rowButton.layer.addSublayer(chevron)
         caret.fillColor = nil
         caret.lineWidth = 1.3
@@ -2077,6 +2207,8 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         styleChatCard(card)
         card.clipsToBounds = true
         contentView.addSubview(card)
+        guide.backgroundColor = ChatPalette.separator
+        card.addSubview(guide)
         card.addSubview(thoughtText)
         // The opened words (a thought, a report, a /btw answer) are read like a bubble's; its links are the row's actions.
         thoughtText.isAccessibilityElement = true
@@ -2127,19 +2259,44 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         for mark in marks { mark.shape.strokeColor = glyph.strokeColor }
         chevron.strokeColor = (lifted ? ChatPalette.label2 : ChatPalette.label3).resolvedColor(with: traitCollection).cgColor
         caret.strokeColor = chevron.strokeColor
-        styleChatCard(card)
+        if let process {
+            let color = process.awaitingInput ? ChatPalette.orange : process.failed ? ChatPalette.red
+                : lifted ? ChatPalette.label : ChatPalette.label2
+            glyph.strokeColor = color.resolvedColor(with: traitCollection).cgColor
+            chevron.strokeColor = ChatPalette.label2.resolvedColor(with: traitCollection).cgColor
+            titleLabel.textColor = live || lifted || process.failed || process.awaitingInput ? ChatPalette.label : ChatPalette.label2
+        }
+        if process != nil && !onPill {
+            card.backgroundColor = .clear
+            card.layer.borderWidth = 0
+            card.layer.cornerRadius = 0
+        } else {
+            styleChatCard(card)
+        }
     }
 
     override func configure(_ row: ChatRow, layout: RowLayout) {
+        let continuing = process != nil && row.id == rowId && window != nil
+        let wasExpanded = !card.isHidden
+        let oldTitle = titleLabel.text
         super.configure(row, layout: layout)
         guard case .tool(let t) = layout.content else { return }
+        if case .toolRun(let run) = row.kind, let line = run.line, line.processTitle != nil {
+            process = line
+        } else {
+            process = nil
+        }
+        live = t.live
+        let isProcess = process != nil
         let style = ChatStyleCache.shared.style(for: traitCollection.preferredContentSizeCategory)
         rowButton.frame = t.rowFrame
         let h = t.rowFrame.height
-        let g = style.toolGlyph
+        let g = isProcess ? WorkLineMetrics.side(style) : style.toolGlyph
+        let rtl = isProcess && rowButton.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let iconX = rtl ? t.rowFrame.width - ChatMetrics.toolRowPadH - g : ChatMetrics.toolRowPadH
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        glyph.frame = CGRect(x: ChatMetrics.toolRowPadH, y: ((h - g) / 2).rounded(), width: g, height: g)
+        glyph.frame = CGRect(x: iconX, y: ((h - g) / 2).rounded(), width: g, height: g)
         // [botdm] Another bot's message: its face where the glyph goes, a little larger than the glyph.
         showsFace = t.face != nil
         if let sender = t.face {
@@ -2165,11 +2322,13 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         let c = style.toolChevron
         chevron.frame = CGRect(x: t.rowFrame.width - ChatMetrics.toolRowPadH - c, y: ((h - c) / 2).rounded(), width: c, height: c)
         // 5 × 10 in the 16-unit box (was lucide's 4 × 8: half a list's disclosure arrow, lost beside the row's words).
-        chevron.path = SVGPath.parse(t.expanded ? "M3 5.5l5 5 5-5" : "M5.5 3l5 5-5 5").copy(using: [CGAffineTransform(scaleX: c / 16, y: c / 16)])
+        let forward = rtl ? "M10.5 3l-5 5 5 5" : "M5.5 3l5 5-5 5"
+        chevron.path = SVGPath.parse(t.expanded ? "M3 5.5l5 5 5-5" : forward).copy(using: [CGAffineTransform(scaleX: c / 16, y: c / 16)])
         updateColors()
         CATransaction.commit()
-        titleLabel.font = style.tool
-        titleLabel.textColor = lifted ? ChatPalette.label : ChatPalette.label2
+        titleLabel.numberOfLines = isProcess && style.isAccessibilitySize ? 2 : 1
+        titleLabel.font = isProcess ? ChatStyle.weighted(style.tool, style.bold ? .semibold : .medium) : style.tool
+        if !isProcess { titleLabel.textColor = lifted ? ChatPalette.label : ChatPalette.label2 }
         titleLabel.text = t.title
         metaLabel.font = style.toolMeta
         metaLabel.text = t.meta
@@ -2183,8 +2342,8 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         // [refine 2026-12-08] Mac, over a Chat Background: the line's frosted pill was as wide as the reply column
         // behind a short phrase, because the chevron sat at the column's far end. The meta and the chevron now follow
         // the words and the press area ends after the chevron, so the pill placed below hugs what is drawn. The
-        // iPhone, and a line with no background, keep the chevron at the column's end.
-        if DeviceWord.isMac, onPill, t.group == nil {
+        // legacy thought rows also keep the disclosure next to their words.
+        if (DeviceWord.isMac && onPill || t.glyph == .thinking), t.group == nil, !isProcess {
             let words = min(titleLabel.frame.width, ceil((t.title as NSString).size(withAttributes: [.font: style.tool]).width))
             // Reduce Motion's still dot (`setLive`) sits between the words and what follows them.
             let dotRoom = t.live && InkBotMotion.reduced ? 7 + dp(8) : 0
@@ -2201,6 +2360,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
             rowButton.frame.size.width = min(t.rowFrame.width, x + c + ChatMetrics.toolRowPadH)
         }
         spinner.frame = glyph.frame.insetBy(dx: -dp(2), dy: -dp(2))
+        rowButton.accessibilityIdentifier = isProcess ? "chat.work-line" : nil
         rowButton.accessibilityLabel = (t.spokenTitle ?? t.title) + (t.meta.map { ", " + $0 } ?? "")
         // A run of one opens its step sheet; longer runs open in place.
         rowButton.accessibilityValue = t.single ? nil : (t.expanded ? String(localized: "Expanded") : String(localized: "Collapsed"))
@@ -2216,23 +2376,81 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         }
         // [backdrop] A capsule as tall as the words (as a day's or a notice's), centred in the row's 40 pt press area. A
         // press shades it (`pressDown`), not the taller row.
-        let pillH = min(h, ceil(max(style.tool.lineHeight, g)) + MacIdiom.pt(8))
-        placeBacking(rowButton.frame.insetBy(dx: 0, dy: ((h - pillH) / 2).rounded()), radius: pillH / 2)
+        let pillH = isProcess && style.isAccessibilitySize ? h : min(h, ceil(max(style.tool.lineHeight, g)) + MacIdiom.pt(8))
+        if !isProcess {
+            placeBacking(rowButton.frame.insetBy(dx: 0, dy: ((h - pillH) / 2).rounded()), radius: pillH / 2)
+        }
         setLive(t.live)
-
+        if isProcess, case .toolRun(let run) = row.kind {
+            let opens = !run.tools.isEmpty || process?.hasDetail == true
+            #if targetEnvironment(macCatalyst)
+            if process?.plan != nil && !t.expanded { rowButton.accessibilityHint = String(localized: "Plan for this turn") }
+            #else
+            if !t.expanded { rowButton.accessibilityValue = nil }
+            rowButton.accessibilityHint = opens ? String(localized: "Shows every step") : nil
+            #endif
+            rowButton.isEnabled = opens
+            rowButton.accessibilityTraits = opens ? .button : .staticText
+            if t.live { rowButton.accessibilityTraits.insert(.updatesFrequently) }
+            if !opens { rowButton.accessibilityValue = nil }
+            chevron.isHidden = !opens
+            let labels = WorkLineLabels(row: rowButton.bounds, leading: WorkLineMetrics.textX(style),
+                                        trailing: ChatMetrics.toolRowPadH, disclosure: opens ? c : 0, rtl: rtl)
+            let arrow = labels.place(titleLabel, stamp: metaLabel, time: nil, spokenBy: rowButton)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            chevron.frame = arrow
+            CATransaction.commit()
+            let pill = labels.backing(through: arrow, height: pillH)
+            placeBacking(pill.offsetBy(dx: rowButton.frame.minX, dy: rowButton.frame.minY), radius: pillH / 2)
+            if continuing, oldTitle != t.title { titleLabel.inkBotFadeIn() }
+            if continuing, wasExpanded != t.expanded, !InkBotMotion.reduced {
+                // The new path is already in its final orientation. Animate only the change in angle.
+                let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+                turn.fromValue = (t.expanded != rtl ? -Double.pi : Double.pi) / 2
+                turn.toValue = 0
+                turn.duration = InkBotMotion.fade
+                turn.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                chevron.add(turn, forKey: "work.disclosure")
+                if t.expanded { card.inkBotFadeIn(InkBotMotion.fade) }
+            }
+        } else {
+            metaLabel.isHidden = false
+        }
+        syncProcessAnimation()
         card.isHidden = !t.expanded
         if t.expanded {
             card.frame = t.cardFrame
-            styleChatCard(card)
+            let guideBottom = t.steps.first?.frame.minY ?? t.cardFrame.height
+            guide.isHidden = !isProcess || guideBottom <= 0
+            guide.frame = CGRect(x: iconX + (g / 2).rounded(), y: 0,
+                                 width: InkBotShape.pixel(traitCollection.displayScale), height: guideBottom)
             if let tk = t.thoughtText {
                 thoughtText.isHidden = false
-                thoughtText.frame = t.thoughtFrame
+                thoughtText.frame = rtl ? CGRect(x: t.cardFrame.width - t.thoughtFrame.maxX, y: t.thoughtFrame.minY,
+                                                 width: t.thoughtFrame.width, height: t.thoughtFrame.height) : t.thoughtFrame
                 thoughtText.set(layout: tk)
                 thoughtText.accessibilityLabel = tk.text.string
             } else {
                 thoughtText.isHidden = true
             }
             configureSteps(t, style: style)
+        }
+        // Keep one accessibility container as the checklist appears or goes
+        // away. Reverting to UIKit's cached children during an in-place change
+        // can leave the old actions reachable after the card is folded.
+        card.accessibilityElementsHidden = !t.expanded
+        if isProcess {
+            var elements: [UIView] = [rowButton]
+            if t.expanded {
+                if !thoughtText.isHidden { elements.append(thoughtText) }
+                if !showAllRow.isHidden { elements.append(showAllRow) }
+                for step in stepViews.prefix(t.steps.count) { elements.append(step) }
+                if !showLessRow.isHidden { elements.append(showLessRow) }
+            }
+            accessibilityElements = elements
+        } else {
+            accessibilityElements = nil
         }
         rowButton.accessibilityCustomActions = t.expanded ? t.thoughtText.flatMap { linkActions($0.text) } : nil
         PointerEffects.outlineDidLayout(rowButton)
@@ -2405,56 +2623,20 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
 
     private func configureSteps(_ t: ToolRowLayout, style: ChatStyle) {
         while stepViews.count < t.steps.count {
-            let control = UIControl()
-            let title = UILabel(), meta = UILabel(), sep = UIView()
-            title.textColor = ChatPalette.label
-            title.lineBreakMode = .byTruncatingTail
-            meta.textAlignment = .right
-            sep.backgroundColor = ChatPalette.separator
-            // The step still running: the row's `breathe` spinner at its trailing end (a fixed-width glyph, still
-            // under Reduce Motion), in the place a failed step's "Failed" takes.
-            let working = GlyphSpinner(style: .breathe, color: ChatPalette.label3, size: InkBotFont.symbolSize(13, like: .footnote, cap: 22))
-            working.isHidden = true
-            working.isAccessibilityElement = false
-            control.addSubview(title); control.addSubview(meta); control.addSubview(sep); control.addSubview(working)
+            let control = WorkStepButton(frame: .zero)
             control.tag = stepViews.count
             control.addTarget(self, action: #selector(openStep(_:)), for: .touchUpInside)
-            control.isAccessibilityElement = true
-            control.accessibilityTraits = .button
-            PointerEffects.surface(control, radius: InkBotShape.radius(8, .control))
             card.addSubview(control)
-            stepViews.append((control, title, meta, sep, working))
+            stepViews.append(control)
         }
         firstStep = t.firstStep
-        let hairline = InkBotShape.pixel(traitCollection.displayScale)
-        for (i, entry) in stepViews.enumerated() {
-            let (control, title, meta, sep, working) = entry
-            guard i < t.steps.count else { control.isHidden = true; working.isHidden = true; continue }
-            let step = t.steps[i]
-            control.isHidden = false
-            control.frame = step.frame
-            let spins = t.live && step.live && step.meta == nil
-            let spinW = spins ? style.toolGlyph + 4 : 0
-            working.isHidden = !spins
-            working.frame = CGRect(x: step.frame.width - spinW, y: ((step.frame.height - spinW) / 2).rounded(), width: spinW, height: spinW)
-            let metaW = step.meta.map { ceil(($0 as NSString).size(withAttributes: [.font: style.toolMeta]).width) } ?? spinW
-            meta.font = style.toolMeta
-            meta.text = step.meta
-            meta.textColor = ChatPalette.red
-            meta.frame = CGRect(x: step.frame.width - metaW, y: 0, width: metaW, height: step.frame.height)
-            title.font = style.tool
-            title.text = step.title
-            // The running step reads as fully as the finished ones; its spinner marks it.
-            title.textColor = ChatPalette.label
-            title.frame = CGRect(x: 0, y: 0, width: step.frame.width - metaW - (metaW > 0 ? 8 : 0), height: step.frame.height)
-            // [refine 2026-12-08] Mac: the card's fill and edge already group a short list of one-line steps, so the
-            // hairline over every step is gone there. The one rule left sets "Show All N Steps" apart from the steps
-            // under it (and "Show Less" keeps its own). The iPhone draws every rule as before.
-            sep.isHidden = DeviceWord.isMac ? !(i == 0 && t.showAllFrame != nil) : i == 0 && t.showAllFrame == nil
-            sep.frame = CGRect(x: 0, y: 0, width: step.frame.width, height: hairline)
-            control.accessibilityLabel = step.title + (step.meta.map { ", " + $0 } ?? "")
+        for (i, button) in stepViews.enumerated() {
+            button.isHidden = i >= t.steps.count
+            guard !button.isHidden else { continue }
+            let divider = i == 0 ? t.showAllFrame != nil : !DeviceWord.isMac
+            button.configure(t.steps[i], style: style, last: i == t.steps.count - 1, divider: divider)
         }
-        configureStepFooters(t, style: style, hairline: hairline)
+        configureStepFooters(t, style: style, hairline: InkBotShape.pixel(traitCollection.displayScale))
     }
 
     /// A long opened One Line card's "Show All N Steps" (the Steps sheet) and "Show Less" (closes the card), 44 pt rows
@@ -2481,11 +2663,22 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
 
     @objc private func showAllSteps() { delegate?.chatCellShowAllSteps(rowId: rowId) }
 
-    /// Running, as on the desktop: a tool's glyph gives way to the `breathe` spinner (a thought keeps its glyph; the
-    /// desktop's thinking line has none to swap), and the title shimmers (V:message-parts.tsx:305, fallback.tsx:328).
+    /// The work line animates only its orb. Legacy tools and helper groups keep their own leading glyph.
     private func setLive(_ on: Bool) {
         live = on
-        let spins = on && currentGlyph != .thinking
+        let working = on && process != nil
+        if working {
+            let progress = orb ?? {
+                let view = WorkProgressOrb(frame: .zero)
+                view.lineWidth = dp(2.4)
+                rowButton.addSubview(view)
+                orb = view
+                return view
+            }()
+            progress.frame = glyph.frame.insetBy(dx: dp(1), dy: dp(1))
+        }
+        orb?.isHidden = !working
+        let spins = on && process == nil && currentGlyph != .thinking
         // [updates] A group line ("1 helper working · 2 dispatched") is centred and leads with its own marks: the
         // spinner takes the lead mark's place, as it takes a tool's glyph. Left in the glyph's slot at the press area's
         // edge, it sat half under the mark (owner, 2026-11-18).
@@ -2493,7 +2686,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         let lead = isGroup ? marks.first.map(\.view).flatMap { $0.isHidden ? nil : $0 } : nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        glyph.isHidden = spins || showsFace || isGroup
+        glyph.isHidden = working || spins || showsFace || isGroup
         if let lead {
             lead.isHidden = spins
             spinner.frame = CGRect(x: lead.frame.midX - spinner.frame.width / 2, y: lead.frame.midY - spinner.frame.height / 2,
@@ -2501,10 +2694,10 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         }
         CATransaction.commit()
         spinner.isHidden = !spins
-        Shimmer.set(on, on: titleLabel, contentToken: titleLabel.text?.hashValue ?? 0)
+        Shimmer.set(on && process == nil && !isGroup, on: titleLabel, contentToken: titleLabel.text?.hashValue ?? 0)
         // Reduce Motion: the spinner is a still ⠿ and the title doesn't shimmer, so a live row (a thought's above all)
         // looked finished. A still accent dot before the chevron (or the meta) says it is still going; nothing moves.
-        let still = on && InkBotMotion.reduced
+        let still = process == nil && !isGroup && on && InkBotMotion.reduced
         liveDot.isHidden = !still
         if still {
             let d: CGFloat = 7
@@ -2514,9 +2707,30 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         }
     }
 
+    private func syncProcessAnimation() {
+        orb?.setActive(window != nil && !isHidden && live && process != nil)
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        syncProcessAnimation()
+    }
+
+    override var isHidden: Bool {
+        didSet { if oldValue != isHidden { syncProcessAnimation() } }
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
         live = false
+        process = nil
+        syncProcessAnimation()
+        orb?.isHidden = true
+        spinner.isHidden = true
+        rowButton.accessibilityIdentifier = nil
+        chevron.removeAnimation(forKey: "work.disclosure")
+        titleLabel.layer.removeAnimation(forKey: "inkBotFade")
+        card.layer.removeAnimation(forKey: "inkBotFade")
         liveDot.isHidden = true
         Shimmer.set(false, on: titleLabel)
         if hovering { hovering = false; rowButton.backgroundColor = .clear; applyHoverInk() }
@@ -2679,7 +2893,11 @@ final class ChatLineCell: ChatBaseCell {
             tapPlate.frame = Self.wordsFrame(l).insetBy(dx: -dp(8), dy: -dp(3))
             tapPlate.layer.cornerRadius = tapPlate.frame.height / 2
             accessibilityTraits = .button
-            accessibilityHint = String(localized: "Checks whether \(HostWord.phrase) got this message")
+            if case .sendState(let state) = row.kind, state.rejected {
+                accessibilityHint = String(localized: "Send Again")
+            } else {
+                accessibilityHint = String(localized: "Checks whether \(HostWord.phrase) got this message")
+            }
             accessibilityIdentifier = "chat.delivery-check"
         } else {
             tap.isHidden = true
@@ -2957,6 +3175,10 @@ final class ChatErrorCell: ChatBaseCell, UIContextMenuInteractionDelegate {
 /// (`WaitingRow.longLabel`; owner, 2026-10-29: the desktop's "No reply yet" looked like a failure while the bot worked).
 final class ChatWaitingCell: ChatBaseCell {
     static let reuse = "waiting"
+    private var workLine = false
+    private var orb: WorkProgressOrb?
+    private var startupDots: WorkingDotsLayerView?
+    private let disclosure = UIImageView(image: UIImage(systemName: "chevron.forward"))
     /// The typing dots: each brightens in turn, 0.2 s apart, every 1.2 s. Still (all at 60 %) under Reduce Motion.
     private let capsule = UIView()
     private let dots: [UIView] = (0..<3).map { _ in UIView() }
@@ -2965,13 +3187,14 @@ final class ChatWaitingCell: ChatBaseCell {
     /// size and the quieter grey, steady-width digits (owner, 2026-10-27: the small blue "1s" read as a link).
     private let timerLabel = UILabel()
     private var timerShown = false
+    private var timerReserve: CGFloat = 0
     private var waitLabel = ""
     private var longLabel: String?
     private var doing = false
     /// The room the words and the timer share (the layout's text width).
     private var room: CGFloat = 0
     private var since = Date()
-    private var timer: Timer?
+    private var clockSubscribed = false
     private var visibilityObserver: NSObjectProtocol?
     /// [groups] A room's typing row: the label as it is, the member's face in the face column.
     private var plain = false
@@ -2994,9 +3217,13 @@ final class ChatWaitingCell: ChatBaseCell {
         label.textColor = ChatPalette.label2
         label.lineBreakMode = .byTruncatingTail
         contentView.addSubview(label)
-        timerLabel.textColor = ChatPalette.label3
+        timerLabel.textColor = ChatPalette.label2
         timerLabel.alpha = 0
         contentView.addSubview(timerLabel)
+        disclosure.contentMode = .scaleAspectFit
+        disclosure.tintColor = ChatPalette.label2
+        disclosure.isHidden = true
+        contentView.addSubview(disclosure)
         isAccessibilityElement = true
         accessibilityTraits = .updatesFrequently
         contentView.addGestureRecognizer(stepsTap)
@@ -3010,7 +3237,7 @@ final class ChatWaitingCell: ChatBaseCell {
 
     isolated deinit {
         if let visibilityObserver { NotificationCenter.default.removeObserver(visibilityObserver) }
-        timer?.invalidate()
+        if clockSubscribed { ActivityClock.shared.unsubscribe(self) }
     }
 
     override var isHidden: Bool {
@@ -3020,20 +3247,28 @@ final class ChatWaitingCell: ChatBaseCell {
     }
 
     /// Whether the elapsed-time repeating timer is currently running (tests).
-    var isTimerRunning: Bool { timer != nil }
+    var isTimerRunning: Bool { clockSubscribed }
 
     /// Stops timers, dot animations, and shimmer when the cell leaves the screen, is hidden inside a thread row, or
     /// is returned to the reuse pool.
     func stop() {
-        timer?.invalidate()
-        timer = nil
+        if clockSubscribed {
+            ActivityClock.shared.unsubscribe(self)
+            clockSubscribed = false
+        }
         for dot in dots { dot.layer.removeAnimation(forKey: "typing") }
+        orb?.setActive(false)
         Shimmer.set(false, on: label)
     }
 
     override func prepareForReuse() {
         super.prepareForReuse()
         stop()
+        startupDots?.removeFromSuperview()
+        workLine = false
+        orb?.isHidden = true
+        waitLabel = ""
+        longLabel = nil
     }
 
     #if targetEnvironment(macCatalyst)
@@ -3063,6 +3298,65 @@ final class ChatWaitingCell: ChatBaseCell {
         #endif
         accessibilityTraits = stepsTap.isEnabled ? [.updatesFrequently, .button] : .updatesFrequently
         accessibilityHint = stepsTap.isEnabled ? String(localized: "Shows every step") : nil
+        waitLabel = spec.label
+        longLabel = spec.longLabel
+        doing = spec.doing
+        since = spec.since
+        plain = spec.plain
+        let style = ChatStyleCache.shared.style(for: traitCollection.preferredContentSizeCategory)
+        startupDots?.removeFromSuperview()
+        label.isHidden = false
+        if let frame = w.workFrame {
+            if !workLine { stop() }
+            workLine = true
+            let side = style.toolChevron
+            let line = WorkLineLabels(row: frame, leading: w.textFrame.minX - frame.minX,
+                                      trailing: frame.maxX - w.textFrame.maxX, disclosure: stepsTap.isEnabled ? side : 0,
+                                      rtl: effectiveUserInterfaceLayoutDirection == .rightToLeft)
+            capsule.isHidden = true
+            face?.isHidden = true
+            botFace?.isHidden = true
+            timerLabel.isHidden = true
+            accessibilityIdentifier = "chat.waiting"
+            if spec.initialDots {
+                stop()
+                orb?.isHidden = true
+                label.isHidden = true
+                disclosure.isHidden = true
+                let dots = startupDots ?? WorkingDotsLayerView(dot: dp(5), gap: dp(4), bubble: true)
+                startupDots = dots
+                contentView.addSubview(dots)
+                dots.frame = line.directed(CGRect(x: w.capsule.minX, y: frame.minY, width: dp(24), height: frame.height))
+                placeBacking(nil, radius: 0)
+                accessibilityLabel = String(localized: "Preparing…")
+                return
+            }
+            let progress = orb ?? {
+                let view = WorkProgressOrb(frame: .zero)
+                view.lineWidth = dp(2.4)
+                contentView.addSubview(view)
+                orb = view
+                return view
+            }()
+            progress.frame = line.directed(w.capsule).insetBy(dx: dp(1), dy: dp(1))
+            progress.isHidden = false
+            label.textColor = ChatPalette.label
+            label.numberOfLines = style.isAccessibilitySize ? 2 : 1
+            label.font = ChatStyle.weighted(style.tool, style.bold ? .semibold : .medium)
+            label.text = waitLabel
+            disclosure.isHidden = !stepsTap.isEnabled
+            disclosure.preferredSymbolConfiguration = .init(pointSize: side * 0.8, weight: .medium)
+            disclosure.frame = line.place(label, stamp: timerLabel, time: nil, spokenBy: self)
+            let pillH = style.isAccessibilitySize ? frame.height : min(frame.height, ceil(max(style.tool.lineHeight, w.capsule.height)) + MacIdiom.pt(8))
+            placeBacking(line.backing(through: disclosure.frame, height: pillH), radius: pillH / 2)
+            syncRunning()
+            return
+        }
+        workLine = false
+        orb?.isHidden = true
+        capsule.isHidden = false
+        disclosure.isHidden = true
+        timerLabel.isHidden = false
         // [backdrop] On a picture the pill keeps the bubbles' column: what it holds moves in by its inset, and the words
         // leave room for its far end.
         let inset = Backdrop.chats.shows ? Self.pillInset : 0
@@ -3081,16 +3375,12 @@ final class ChatWaitingCell: ChatBaseCell {
             dot.frame = CGRect(x: x, y: ((w.capsule.height - side) / 2).rounded(), width: side, height: side)
             x += side + spacing
         }
-        let notice = ChatStyleCache.shared.style(for: traitCollection.preferredContentSizeCategory).notice
+        let notice = style.notice
+        label.numberOfLines = 1
         label.font = notice
         timerLabel.font = InkBotFont.monoDigitFace(ofSize: notice.pointSize)
         label.frame = w.textFrame.offsetBy(dx: inset, dy: 0)
         room = max(0, w.textFrame.width - (inset > 0 ? inset + Self.pillTrail : 0))
-        waitLabel = spec.label
-        longLabel = spec.longLabel
-        doing = spec.doing                                                                       // [toolnow]
-        since = spec.since
-        plain = spec.plain                                                                         // [groups]
         if let sender = spec.sender {
             let view = face ?? {
                 let made = HeadView(side: TextLayout.senderFace)
@@ -3144,25 +3434,33 @@ final class ChatWaitingCell: ChatBaseCell {
         seconds < 10 ? "" : String(format: "· %d:%02d", seconds / 60, seconds % 60)
     }
 
+    /// Keep the task readable in a narrow pane or at large text sizes. VoiceOver
+    /// still receives the time when the two pieces cannot fit together.
+    static func reserveForClock(width: CGFloat, room: CGFloat, fontSize: CGFloat) -> CGFloat {
+        let reserve = ceil(width) + dp(5)
+        return width > 0 && room >= reserve + fontSize * 3 ? reserve : 0
+    }
+
     private func tick(force: Bool = false) {
         let seconds = max(0, Int(Date().timeIntervalSince(since)))
         let text = plain ? waitLabel : Self.line(label: waitLabel, long: longLabel, seconds: seconds, doing: doing)
         let time = plain ? "" : Self.elapsed(seconds)
-        // [toolnow] A long step's words end in "…" before the timer, which always shows whole (owner, 2026-10-28: the
-        // step ran under the timer and off the row).
-        let reserve: CGFloat = time.isEmpty ? 0 : ceil((time as NSString).size(withAttributes: [.font: timerLabel.font as Any]).width) + dp(5)
-        if label.text != text || force || (time.isEmpty != (timerLabel.text ?? "").isEmpty) {
+        if timerLabel.text != time || force {
+            timerLabel.text = time
+            timerLabel.sizeToFit()
+        }
+        // When the minute gains a digit, give it space even if the step didn't change.
+        let reserve = Self.reserveForClock(width: time.isEmpty ? 0 : timerLabel.bounds.width,
+                                           room: room, fontSize: label.font.pointSize)
+        if label.text != text || force || reserve != timerReserve {
+            timerReserve = reserve
             label.text = text
             let natural = ceil(label.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: label.frame.height)).width)
             label.frame.size.width = max(0, min(room - reserve, natural))
             Shimmer.set(window != nil && !isHidden && AppVisibility.shared.isVisible, on: label, contentToken: text.hashValue)                      // the desktop's waiting hint shimmers (V:thread/status.tsx:55)
         }
-        if timerLabel.text != time || force {
-            timerLabel.text = time
-            timerLabel.sizeToFit()
-        }
         timerLabel.frame.origin = CGPoint(x: label.frame.maxX + dp(5), y: (label.frame.midY - timerLabel.frame.height / 2).rounded())
-        let show = !time.isEmpty
+        let show = reserve > 0
         var widened = false
         if show != timerShown || force {
             let fade = show && !timerShown && !force && !InkBotMotion.reduced
@@ -3198,7 +3496,7 @@ final class ChatWaitingCell: ChatBaseCell {
         pillRect = rect
         placeBacking(rect, radius: h / 2)
         label.textColor = showsBacking ? ChatPalette.label : ChatPalette.label2
-        timerLabel.textColor = showsBacking ? ChatPalette.label : ChatPalette.label3
+        timerLabel.textColor = label.textColor
     }
 
     override func didMoveToWindow() {
@@ -3207,19 +3505,21 @@ final class ChatWaitingCell: ChatBaseCell {
     }
 
     private func syncRunning() {
-        guard window != nil, !isHidden, AppVisibility.shared.isVisible else {
+        guard startupDots?.superview == nil, window != nil, !isHidden, AppVisibility.shared.isVisible else {
             stop()
+            return
+        }
+        if workLine {
+            orb?.setActive(true)
             return
         }
         animate()
         if !waitLabel.isEmpty {
             Shimmer.set(true, on: label, contentToken: (label.text ?? waitLabel).hashValue)
         }
-        if timer == nil {
-            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
-            timer.tolerance = 0.25
-            RunLoop.main.add(timer, forMode: .common)
-            self.timer = timer
+        if !clockSubscribed {
+            clockSubscribed = true
+            ActivityClock.shared.subscribe(self) { [weak self] in self?.tick() }
             tick(force: false)
         }
     }
@@ -3359,6 +3659,7 @@ final class ChatActionsCell: ChatBaseCell {
 
     private func glyph(_ name: String) -> UIImage? {
         let size = Self.glyphPointSize(for: traitCollection.preferredContentSizeCategory)
+        if name != "checkmark", let image = InkGlyph.image(name, size: min(dp(26), size + dp(3))) { return image }
         return UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .regular))
     }
 

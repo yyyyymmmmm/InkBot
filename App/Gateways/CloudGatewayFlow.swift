@@ -25,15 +25,18 @@ import UIKit
     /// `connected`: what success does instead of switching the running app (signed out, onboarding hands it to the launch);
     /// it gets the account and the sheet, and closes the sheet itself.
     static func present(from presenter: UIViewController?, services: any AppServices, agent: URL? = nil, demo: String? = nil,
+                        replacingForm: OnboardingNavigationController? = nil,
                         connected: ((GatewayAccount, UIViewController) -> Void)? = nil) {
-        guard let settings = services as? SettingsServices, let host = FailureAlert.topmost(presenter) else { return }
+        guard let settings = services as? SettingsServices, let host = FailureAlert.topmost(presenter),
+              !host.isBeingDismissed, host.presentedViewController == nil,
+              !((host as? UINavigationController)?.viewControllers.first is CloudPage<InkBotScaledRoot<CloudGatewayView>>) else { return }
         let saved = Set(settings.gateways.accounts.map { $0.account.baseURL.host?.lowercased() ?? "" })
         let model = CloudGatewayModel(driver: settings.makeSignInDriver(), savedHosts: saved)
         model.gateways = settings.gateways
         model.openHost = agent?.host?.lowercased()
         let root = page(CloudGatewayView(model: model), title: CloudCopy.title)
         (root as? CloudPage<InkBotScaledRoot<CloudGatewayView>>)?.keyRefresh = { [weak model] in Task { await model?.refresh() } }   // ⌘R, as a pull (the Mac has no pull)
-        let nav = UINavigationController(rootViewController: root)
+        let nav: UINavigationController = replacingForm ?? UINavigationController(rootViewController: root)
         model.presenter = { [weak nav] in nav }
         // [macpass-settings2] The word Cancel on the Mac, as Add Gateway… has (it was a bare ✕ there).
         let close = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak nav, weak model] _ in
@@ -65,32 +68,34 @@ import UIKit
             more?.isEnabled = !modal
         }
         model.onRoute = { [weak nav, weak model] route in
-            guard let nav, let model else { return }
+            guard let nav, let model, !nav.isBeingDismissed else { return }
+            let animate = demo == nil && !InkBotMotion.reduced
             switch route {
             case .compose:
                 guard nav.viewControllers.count == 1 else { return }
-                nav.pushViewController(page(CloudComposeView(model: model, first: false), title: CloudCopy.newAgent), animated: demo == nil)
+                nav.pushViewController(page(CloudComposeView(model: model, first: false), title: CloudCopy.newAgent), animated: animate)
             case .root:
                 nav.popToRootViewController(animated: true)
             case .back:
                 nav.popViewController(animated: true)
             case .agent(let id):
+                guard (nav.topViewController as? CloudAgentHost)?.agentId != id else { return }
                 let name = model.agent(id)?.name ?? CloudCopy.title
                 let agentPage = page(CloudAgentPage(model: model, id: id), title: name)
                 // The name is under the face until it scrolls away (`onTitleShown`).
                 agentPage.navigationItem.title = ""
-                nav.pushViewController(agentPage, animated: demo == nil)
+                nav.pushViewController(agentPage, animated: animate && model.openHost == nil)
             case .resize(let id):
-                nav.pushViewController(page(CloudResizePage(model: model, id: id), title: CloudCopy.changeSize), animated: demo == nil)
+                nav.pushViewController(page(CloudResizePage(model: model, id: id), title: CloudCopy.changeSize), animated: animate)
             case .variables(let id):
-                nav.pushViewController(page(CloudVariablesPage(model: model, id: id), title: CloudCopy.variables), animated: demo == nil)
+                nav.pushViewController(page(CloudVariablesPage(model: model, id: id), title: CloudCopy.variables), animated: animate)
             case .delete(let id):
-                nav.pushViewController(page(CloudDeletePage(model: model, id: id), title: CloudCopy.deleteTitle), animated: demo == nil)
+                nav.pushViewController(page(CloudDeletePage(model: model, id: id), title: CloudCopy.deleteTitle), animated: animate)
             case .desktop(let id):
                 // [cloud-desktop] The agent's own Hermes Desktop, pushed in the sheet (Back returns to its page).
                 guard let agent = model.agent(id),
                       let url = CloudDesktopWeb.address(agent.dashboardURL, webapp: model.webappStatus[agent.id]) else { return }
-                nav.pushViewController(CloudDesktopWebController(url: url, agentName: agent.name), animated: demo == nil)
+                nav.pushViewController(CloudDesktopWebController(url: url, agentName: agent.name), animated: animate)
             }
         }
         model.onRenamed = { [weak nav] id, name in
@@ -124,6 +129,10 @@ import UIKit
         #if DEBUG
         if let demo { model.debugShow(demo) }
         #endif
+        if let replacingForm {
+            replacingForm.replaceFormWithCloud(root)
+            return
+        }
         SheetStyle.apply(nav, from: host)
         nav.sheetPresentationController?.detents = [.large()]
         host.present(nav, animated: true)
@@ -562,7 +571,7 @@ enum CloudCopy {
                 resumePending(found)
                 // Opened from a Nous gateway's row or the title menu: straight to that agent's page.
                 if let host = openHost {
-                    openHost = nil
+                    defer { openHost = nil }
                     if let agent = found.first(where: { $0.dashboardURL?.host?.lowercased() == host }) { open(agent) }
                     else { AppLog.trace("cloud", "no agent at \(host) on this Nous account") }
                 }

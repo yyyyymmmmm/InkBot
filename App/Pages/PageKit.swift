@@ -69,6 +69,8 @@ final class PushedPageTitles: NSObject, UINavigationControllerDelegate {
     func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController,
                               animated: Bool) {
         AppLog.note("screen", "show \(String(describing: type(of: viewController))) (depth \(navigationController.viewControllers.count))")
+        SettingsNavigationFeedback.inTab(navigationController)?.navigationController(
+            navigationController, willShow: viewController, animated: animated)
         InkBotHeader.prepareDestination(viewController, in: navigationController, animated: animated)
         SpringRowPan.dismissAll(animated: false)
         FrameMeter.shared.navigation(navigationController, to: viewController, animated: animated, chat: viewController is ChatViewController)   // [diagnostics]
@@ -98,6 +100,8 @@ final class PushedPageTitles: NSObject, UINavigationControllerDelegate {
     /// anyway (AppDelegate).
     func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController,
                               animated: Bool) {
+        SettingsNavigationFeedback.inTab(navigationController)?.navigationController(
+            navigationController, didShow: viewController, animated: animated)
         (navigationController.tabBarController as? MainTabController)?.inkBotDrawer.didShow(viewController, in: navigationController)
         if animated { noteLaunchScreenSoon() } else { MainTabController.current?.noteLaunchScreen() }
         ListTrail.page(viewController)   // [diagnostics] Mac 479: a loop crash names a SwiftUI list by address only
@@ -227,6 +231,88 @@ final class PageNoticeHost {
     }
 }
 
+/// One persistent error per list, owned by that page. Keep its last row reachable, even in
+/// selection mode. A retry belongs to this exact presentation and can only run once.
+@MainActor final class PageActionFailure {
+    private weak var container: UIScrollView?
+    private weak var banner: UIView?
+    private var presentation: UUID?
+
+    var isShowing: Bool { container != nil }
+    var identifier: String? { container?.accessibilityIdentifier }
+
+    func show(_ title: String, message: String? = nil, in page: UIViewController, identifier: String,
+              tone: InkBotTone = .danger, actionTitle: String = String(localized: "Try Again"), retry: (() -> Void)? = nil) {
+        clear()
+        let token = UUID()
+        presentation = token
+        let dismiss = { [weak self] in
+            guard let self, self.presentation == token else { return }
+            self.clear()
+        }
+        let action: (() -> Void)? = retry.map { retry in
+            { [weak self] in
+                guard let self, self.presentation == token else { return }
+                self.clear()
+                retry()
+            }
+        }
+        let view = UIHostingConfiguration {
+            InkBotBanner(tone: tone, title: title, message: message, recordError: false,
+                         actionTitle: action == nil ? nil : actionTitle,
+                         actionIdentifier: identifier + ".retry", onAction: action, onDismiss: dismiss)
+        }.inkBotMargins().margins(.all, 0).makeContentView()
+        let scroll = UIScrollView()
+        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.accessibilityIdentifier = identifier
+        scroll.backgroundColor = InkBotPalette.page
+        scroll.layer.cornerCurve = .continuous
+        scroll.layer.cornerRadius = InkBotShape.radius(dp(InkBotRadius.card), .card)
+        scroll.addSubview(view)
+        page.view.addSubview(scroll)
+        container = scroll
+        banner = view
+        page.view.setNeedsLayout()
+        InkBotAnnounce.say([title, message].compactMap { $0 }.joined(separator: " "), priority: .high, coalesce: true)
+    }
+
+    func clear() {
+        presentation = nil
+        let parent = container?.superview
+        container?.removeFromSuperview()
+        container = nil
+        banner = nil
+        parent?.setNeedsLayout()
+    }
+
+    /// The caller owns the list's normal bottom inset, including any selection toolbar.
+    func layout(list: UIScrollView, above toolbar: CGFloat = 0) {
+        var bottom = toolbar
+        if let container, let banner, let parent = container.superview {
+            let area = parent.safeAreaLayoutGuide.layoutFrame
+            let gap = dp(8)
+            let width = min(dp(600), max(1, area.width - dp(24)))
+            let size = banner.systemLayoutSizeFitting(CGSize(width: width, height: 0),
+                                                      withHorizontalFittingPriority: .required,
+                                                      verticalFittingPriority: .fittingSizeLevel)
+            let keyboard = parent.keyboardLayoutGuide.layoutFrame
+            let keyboardTop = keyboard.isEmpty ? area.maxY : keyboard.minY
+            let foot = min(area.maxY - toolbar, keyboardTop) - gap
+            let height = min(ceil(size.height), max(0, (foot - area.minY) * 0.5))
+            let frame = CGRect(x: area.midX - width / 2, y: foot - height, width: width, height: height)
+            if container.frame != frame { container.frame = frame }
+            let content = CGRect(x: 0, y: 0, width: width, height: ceil(size.height))
+            if banner.frame != content { banner.frame = content }
+            if container.contentSize != content.size { container.contentSize = content.size }
+            bottom = area.maxY - container.frame.minY + gap
+        }
+        if list.contentInset.bottom != bottom {
+            list.contentInset.bottom = bottom
+            list.verticalScrollIndicatorInsets.bottom = bottom
+        }
+    }
+}
+
 // MARK: - States
 
 enum PageStates {
@@ -297,8 +383,12 @@ struct PageSlowNote: View {
                 .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 .fixedSize(horizontal: false, vertical: true)
             if let retry {
-                Button(RosterStateCopy.tryAgain, action: retry)
-                    .font(Font.inkBot(.subheadline))
+                Button(action: retry) {
+                    Text(RosterStateCopy.tryAgain)
+                        .font(Font.inkBot(.subheadline, weight: .medium))
+                        .frame(minHeight: InkBotButtonMetrics.touchHeight)
+                        .contentShape(Rectangle())
+                }
                     .accessibilityIdentifier(identifier + ".retry")
             }
         }
@@ -317,8 +407,13 @@ struct PageSkeletonRow: View {
     var tile: Bool = false
 
     var body: some View {
-        HStack(spacing: dp(14)) {
-            if tile { InkBotSkeletonBar(width: dp(36), height: dp(36), radius: InkBotSkeleton.blockRadius) }
+        let native = !DeviceWord.isMac && !Theme.isDesktop
+        let icon = native ? InkBotListStyle.avatar : dp(36)
+        HStack(spacing: native ? InkBotListStyle.gap : dp(14)) {
+            if tile {
+                InkBotSkeletonBar(width: icon, height: icon, radius: InkBotSkeleton.blockRadius)
+                    .frame(width: native ? InkBotListStyle.slot : icon)
+            }
             GeometryReader { geo in
                 VStack(alignment: .leading, spacing: dp(6)) {
                     InkBotSkeletonBar(width: geo.size.width * 0.55, height: dp(15))
@@ -327,11 +422,9 @@ struct PageSkeletonRow: View {
                 .frame(maxHeight: .infinity)
             }
         }
-        // [ui-sizing 2026-11-09] 52 pt, as the Tasks and Jobs rows it stands in for (and Artifacts' with its tile): at
-        // 68 the page jumped as the rows came in.
-        .frame(height: tile ? dp(36) : dp(33))
-        .padding(.vertical, dp(10))
-        .padding(.horizontal, ListGutter.side)
+        .frame(height: native ? InkBotListStyle.minimumHeight : (tile ? dp(36) : dp(33)) + dp(20))
+        .inkBotColumn()
+        .accessibilityHidden(true)
         .inkBotSkeletonShine()
     }
 }
@@ -342,10 +435,10 @@ struct RowMoreButton<Items: View>: View {
     @ViewBuilder var items: () -> Items
     var body: some View {
         Menu(content: items) {
-            Image(systemName: "ellipsis")
+            InkActionIcon("ellipsis", size: InkBotFont.symbolSize(20, cap: 28))
                 .inkBotSymbolFont(20, weight: .semibold, cap: 28)
-                .frame(width: dp(44), height: dp(44))
-                .contentShape(Circle())
+                .frame(width: InkBotButtonMetrics.touchHeight, height: InkBotButtonMetrics.touchHeight)
+                .contentShape(Rectangle())
         }
         .foregroundStyle(Color.inkBotLabel2)
         .accessibilityLabel(label)
@@ -370,7 +463,7 @@ struct HeaderMoreButton<Items: View>: View {
 
     var body: some View {
         Menu(content: items) {
-            Image(systemName: "ellipsis")
+            InkActionIcon("ellipsis", size: InkBotFont.symbolSize(glyph, cap: cap))
                 .inkBotSymbolFont(glyph, weight: .semibold, cap: cap)
                 .foregroundStyle(Color.inkBotLabel2)
                 .frame(width: width, height: height)

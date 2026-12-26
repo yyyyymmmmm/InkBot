@@ -21,6 +21,13 @@ final class ChatMenus: NSObject, ModelSwitchUI {
 
     private(set) weak var screen: ChatViewController?
     var usesIPhoneChatMenuCopy: Bool { screen?.traitCollection.userInterfaceIdiom == .phone }
+    var usesAgentSpace: Bool {
+        #if targetEnvironment(macCatalyst)
+        return false
+        #else
+        return screen?.inkSpaceSourceView != nil
+        #endif
+    }
     let session: any ChatSessionModel
     var live: LiveChatSession? { session as? LiveChatSession }
     /// For logs: the same scope `ChatViewController` tags itself with.
@@ -179,6 +186,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             case .rename: if session is ChatSessionActions, let row = rows.first(where: { $0.id == .rename }) { out.append(menuAction(row)) }
             case .more:
                 if actions != nil { out += ChatMenuModel.more(state).map(menuAction) }
+                if let history = screen?.activity.turnHistoryAction() { out.append(history) }
                 out += slotItems[.more]?() ?? []
             case .danger:
                 if actions != nil {
@@ -205,7 +213,12 @@ final class ChatMenus: NSObject, ModelSwitchUI {
 
     #if !targetEnvironment(macCatalyst)
     private func compactElements(_ state: ChatMenuState) -> [UIMenuElement] {
-        let menu = ChatMenuModel.compact(state, listActions: session is ChatSessionMoreActions)
+        let space = usesAgentSpace
+        let list = session as? ChatSessionMoreActions
+        let menu = space
+            ? ChatMenuModel.agentSpace(state, listActions: list != nil, hasFolder: list?.workingDirectory?.isEmpty == false,
+                                       hasEdits: screen?.inkSpaceHasEdits == true)
+            : ChatMenuModel.compact(state, listActions: list != nil)
         var out: [UIMenuElement] = []
         if !menu.tiles.isEmpty {
             out.append(UIMenu(title: "", options: .displayInline, preferredElementSize: .medium, children: menu.tiles.map(menuAction)))
@@ -219,14 +232,18 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             call.accessibilityLabel = String(localized: "Talk with \(screen.voice.talk.name)")
             out.append(call)
         }
-        out += openClawRows()
-        out += slotItems[.browser]?() ?? []
-        out += slotItems[.screen]?() ?? []
-        if screen?.attachments == nil {
-            out += toolRows()
-            out += composerToolActions()
+        if space {
+            out += contextualActions()
+        } else {
+            if let history = screen?.activity.turnHistoryAction() { out.append(history) }
+            out += openClawRows()
+            out += slotItems[.browser]?() ?? []
+            out += slotItems[.screen]?() ?? []
+            if screen?.attachments == nil {
+                out += toolRows()
+                out += composerToolActions()
+            }
         }
-        // Always offer the bot's full chat list in a bot chat, regardless of whether the top strip is turned on.
         if let botChats = botChatsEntry() {
             let chats = UIAction(title: botChats.item.title,
                                  image: UIImage(systemName: "bubble.left.and.bubble.right")) { _ in
@@ -243,6 +260,44 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             out.append(UIMenu(title: "", options: .displayInline, children: menu.management.map(menuAction)))
         }
         return out
+    }
+
+    /// In-progress work already has a timeline and running commands have a Stop action
+    /// on the activity shelf. Only surface saved progress here after its card goes away.
+    private func contextualActions() -> [UIMenuElement] {
+        guard let screen else { return [] }
+        var actions: [UIMenuElement] = []
+        if let store = screen.taskProgressStore, store.savedCard != nil, store.shownCard == nil {
+            let progress = UIAction(title: ChatProgressWords.title, image: UIImage(systemName: "checklist")) { [weak screen] _ in
+                guard let screen, let store = screen.taskProgressStore, store.savedCard != nil else { return }
+                screen.present(ChatProgressDetails.make(store: store), animated: !InkBotMotion.reduced)
+            }
+            progress.accessibilityIdentifier = "chat.more.progress"
+            actions.append(progress)
+        }
+        if screen.sessionPR != nil {
+            let review = UIAction(title: String(localized: "Pull Request"), image: UIImage(systemName: "arrow.triangle.pull")) { [weak self] _ in
+                self?.presentChatPullRequest()
+            }
+            review.accessibilityIdentifier = "chat.more.pull-request"
+            actions.append(review)
+        }
+        if let parent = openClawParentRow() { actions.append(parent) }
+        return actions
+    }
+
+    private func presentChatPullRequest() {
+        guard let screen, let live else { return }
+        let app = host as? AppModel
+        let source = SessionInfoSheetSource(model: live, account: live.account, modelName: nil,
+                                            store: app?.sessionStore, profileName: { [weak screen] _ in screen?.botName ?? "" })
+        guard let chat = source.cardChat,
+              let sheet = PullRequestCardSheet.make(status: screen.sessionPR, chat: chat, refreshResult: { manual in
+                  try await source.pullRequestDetailResult(manualRetry: manual)
+              }, send: { words in
+                  PullRequestCardSheet.deliver(words, to: chat) {}
+              }) else { return }
+        screen.present(sheet, animated: !InkBotMotion.reduced)
     }
     #endif
 
@@ -295,16 +350,20 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         }
         tools.accessibilityIdentifier = "chat.more.sessionTools"
         out.append(tools)
-        if live.openClawParentId != nil, let screen, let app = host as? AppModel {
-            let title = live.openClawParentTitle ?? String(localized: "Main chat")
-            let back = UIAction(title: String(localized: "Open \(title)"), image: UIImage(systemName: "arrow.turn.up.left")) { [weak live, weak screen, weak app] _ in
-                guard let live, let screen, let app else { return }
-                app.openOpenClawParent(of: live, replacing: screen)
-            }
-            back.accessibilityIdentifier = "chat.more.openParent"
-            out.append(back)
-        }
+        if let parent = openClawParentRow() { out.append(parent) }
         return out
+    }
+
+    private func openClawParentRow() -> UIAction? {
+        guard let live, live.client.account.isOpenClaw, live.openClawParentId != nil,
+              let screen, let app = host as? AppModel else { return nil }
+        let title = live.openClawParentTitle ?? String(localized: "Main chat")
+        let back = UIAction(title: String(localized: "Open \(title)"), image: UIImage(systemName: "arrow.turn.up.left")) { [weak live, weak screen, weak app] _ in
+            guard let live, let screen, let app else { return }
+            app.openOpenClawParent(of: live, replacing: screen)
+        }
+        back.accessibilityIdentifier = "chat.more.openParent"
+        return back
     }
 
     /// Reuses /new's navigation and focus path; opening a menu never creates a session.
@@ -312,7 +371,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         guard !isTaskChat, !(session is ChatRoomSurface), let enabled = host?.newChatEnabled(for: session) else { return nil }
         let fullTitle = String(localized: "New Chat")
         let row = UIAction(title: usesIPhoneChatMenuCopy ? IPhoneChatMenuCopy.newChat : fullTitle,
-                           image: UIImage(systemName: "square.and.pencil"),
+                           image: InkGlyph.image("square.and.pencil", size: 21) ?? UIImage(systemName: "square.and.pencil"),
                            attributes: enabled ? [] : .disabled) { [weak self] _ in
             self?.startNewChat()
         }
@@ -350,7 +409,9 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             nil
         }
         let title = compactTitle ?? (DeviceWord.isMac && row.id == .find && !row.title.hasSuffix("…") ? row.title + "…" : row.title)
-        let action = UIAction(title: row.id == .info && !DeviceWord.isMac ? String(localized: "Chat Info") : title, subtitle: row.subtitle, image: UIImage(systemName: row.symbol), attributes: attributes) { [weak self] _ in
+        let action = UIAction(title: row.id == .info && !DeviceWord.isMac ? String(localized: "Chat Info") : title,
+                              subtitle: row.subtitle, image: InkGlyph.image(row.symbol, size: 21) ?? UIImage(systemName: row.symbol),
+                              attributes: attributes) { [weak self] _ in
             if row.id == .delete { Haptics.play(.warning) } else { Haptics.play(.selection) }
             self?.perform(row.id)
         }
@@ -367,6 +428,8 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         case .info:
             #if targetEnvironment(macCatalyst)
             if let screen, let inspector = MacInspector.beside(screen), screen.makeInfoContent != nil { inspector.show(.info); return }   // [mac-layout]
+            #else
+            if usesAgentSpace { screen?.onInkAgentSpace?(); return }
             #endif
             info()
         case .rename: promptRename()
@@ -404,7 +467,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         #if targetEnvironment(macCatalyst)
         return nil
         #else
-        guard !isTaskChat, let live, live.isBotChat,
+        guard !usesAgentSpace, !isTaskChat, let live, live.isBotChat,
               !(session is ChatRoomSurface), let screen, let app = host as? AppModel else { return nil }
         let profile = session.profile.isEmpty ? "default" : session.profile
         let name = app.botStore?.bot(named: profile)?.name ?? session.title
@@ -514,7 +577,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
     /// Opens the panel out of the composer's model bubble (the bubble, or ⋯ › Model). It takes the keyboard's place: the
     /// keys go down, the bar keeps its two rows (growing into them first when it was one), and the caret comes back when
     /// the panel closes (if it was in the field). The Desktop Look's bar has no bubble: the card rises in place.
-    func presentModelPanel() {
+    func presentModelPanel(from presenter: UIViewController? = nil) {
         #if targetEnvironment(macCatalyst)
         // Owner 2026-11-17: on the Mac this card "is not a good UX for Mac at all"; he chose design B, the Models list
         // as the one selector with the card's settings at its foot (`presentMacModelPicker`). This reverses his
@@ -522,7 +585,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         if DeviceWord.isMac { presentMacModelPicker(query: nil); return }
         #endif
         if let quickThinking {
-            quickThinking.close { [weak self] in self?.presentModelPanel() }
+            quickThinking.close { [weak self, weak presenter] in self?.presentModelPanel(from: presenter) }
             return
         }
         guard modelPanel == nil, let screen, let switcher, context != nil else { return }
@@ -548,7 +611,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         let tray = composer.topAccessoryHeight > 0 ? composer.topAccessory?.frame.minY : nil
         let restsOn = min(composer.fieldFrame.minY, composer.editBanner?.frame.minY ?? .infinity, tray ?? .infinity)
         let floor = keysDownBottom - composer.bounds.height + restsOn - 12
-        let actions = modelPanelActions(screen: screen, switcher: switcher, closed: { [weak screen] handingOff in
+        let actions = modelPanelActions(screen: screen, switcher: switcher, presenter: presenter, closed: { [weak screen] handingOff in
             guard let screen else { return }
             screen.composer.holdsRows = false
             // [keys-return] Back to the keys it opened over; All Models brings them back when it closes instead.
@@ -559,7 +622,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         // [model-sheet] Owner 2026-11-18: on the iPhone the card is a sheet from the bottom, as the +'s Add context is.
         // The iPad keeps the card over the message box.
         if screen.traitCollection.userInterfaceIdiom == .phone {
-            modelPanel = ModelPanelView.presentSheet(over: screen, from: composer.modelChip,
+            modelPanel = ModelPanelView.presentSheet(over: presenter ?? screen, from: composer.modelChip,
                                                      face: (screen.session.head, screen.session.profile), actions: actions)
             if modelPanel == nil { composer.holdsRows = false }
         } else {
@@ -573,7 +636,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
 
     /// What the model card and the Mac's selector read and do: the switcher's switch, thinking, Fast, approvals and
     /// YOLO, the catalog, the stars, and the pages its facts and its bot open. Built once, for whichever shows it.
-    private func modelPanelActions(screen: ChatViewController, switcher: ModelSwitcher,
+    private func modelPanelActions(screen: ChatViewController, switcher: ModelSwitcher, presenter: UIViewController? = nil,
                                    closed: @escaping (_ handingOff: Bool) -> Void) -> ModelPanelActions {
         ModelPanelActions(
             state: { [weak self] in self?.modelPanelState() },
@@ -623,7 +686,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
                     open()
                 }
             },
-            bot: Self.debugBot(self.host?.botInfo(for: screen.session, over: screen)),
+            bot: Self.debugBot(self.host?.botInfo(for: screen.session, over: presenter ?? screen)),
             execApprovals: execApprovals)
     }
 
@@ -1129,6 +1192,10 @@ final class ChatMenus: NSObject, ModelSwitchUI {
     /// An unnamed chat's field opens empty (not "New Chat" to delete first) and Save waits for a name.
     func promptRename(_ prefill: String? = nil) {
         guard let actions = session as? ChatSessionActions else { return }
+        if usesIPhoneChatMenuCopy, let host = MenusSheet.top(screen) {
+            InkTitleDetail.editChat(menus: self, from: host, prefill: prefill)
+            return
+        }
         let current = session.title
         let unnamed = Self.isUnnamed(current)
         let initial = prefill ?? (unnamed ? "" : current)
@@ -1321,7 +1388,8 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             } else {
                 row.title
             }
-            let action = UIAction(title: title, subtitle: row.subtitle, image: UIImage(systemName: row.symbol), attributes: attributes) {
+            let action = UIAction(title: title, subtitle: row.subtitle,
+                                  image: InkGlyph.image(row.symbol, size: 21) ?? UIImage(systemName: row.symbol), attributes: attributes) {
                 [weak self, weak source] _ in
                 self?.performMessage(row.id, messageId: messageId, markdown: markdown, source: source)
             }

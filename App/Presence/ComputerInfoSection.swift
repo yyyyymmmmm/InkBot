@@ -48,7 +48,7 @@ struct ComputerInfoSection: View {
                 HStack {
                     // An icon, a title and a line under it, as the Screen row above (UX study #5).
                     Label {
-                        VStack(alignment: .leading, spacing: dp(2)) {
+                        VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
                             Text("Watch Browser").foregroundStyle(Color.inkBotLabel)
                             Text("See its browser live, or take it over").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                         }
@@ -58,7 +58,11 @@ struct ComputerInfoSection: View {
                     Spacer(minLength: 8)
                     chevron
                 }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: InkBotSpacing.iconSlot)
                 .padding(.vertical, dp(4))
+                .contentShape(Rectangle())
             }
             .accessibilityIdentifier("bot-info.browser.watch")
             .disabled(!isOnline)
@@ -71,20 +75,28 @@ struct ComputerInfoSection: View {
                     host?.navigationController?.pushViewController(BrowserChoiceController(service: service, bot: bot), animated: true)
                 } label: {
                     HStack {
-                        if typeSize.isAccessibilitySize {
-                            // Very large text: the value goes under the title instead of squeezing it into a column.
-                            VStack(alignment: .leading, spacing: dp(2)) {
-                                Text("Profile and Window").foregroundStyle(Color.inkBotLabel)
-                                if let summary { Text(summary).foregroundStyle(Color.inkBotLabel2) }
+                        ViewThatFits(in: .horizontal) {
+                            if !typeSize.isAccessibilitySize {
+                                HStack(spacing: dp(InkBotSpacing.controlGap)) {
+                                    Text("Profile and Window").foregroundStyle(Color.inkBotLabel).fixedSize()
+                                    Spacer(minLength: 0)
+                                    if let summary { Text(summary).foregroundStyle(Color.inkBotLabel2).fixedSize() }
+                                }
                             }
-                            Spacer(minLength: 8)
-                        } else {
-                            Text("Profile and Window").foregroundStyle(Color.inkBotLabel)
-                            Spacer(minLength: 8)
-                            if let summary { Text(summary).foregroundStyle(Color.inkBotLabel2) }
+                            VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
+                                Text("Profile and Window").foregroundStyle(Color.inkBotLabel)
+                                if let summary {
+                                    Text(summary).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+                                }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         chevron
                     }
+                    .multilineTextAlignment(.leading)
+                    .frame(minHeight: InkBotSpacing.iconSlot)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("bot-info.browser.choice")
             }

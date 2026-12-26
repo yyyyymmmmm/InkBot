@@ -122,6 +122,17 @@ extension LiveChatSession {
         var freshMeta = folded.meta
         var previous = messages
         var carried: (message: ChatMessage, meta: MessageMeta?, next: String?)?
+        // The opening read may have captured only a tool step before a live
+        // terminal. Don't trade the completed answer for its earlier partial.
+        if let prompt = liveOpeningPrompt, let index = indexById[prompt],
+           let userRow = messages[index].rowId,
+           let answer = messages.dropFirst(index + 1).prefix(while: { $0.role != .user })
+               .first(where: { $0.role == .assistant && $0.isLocal && !$0.isStreaming }),
+           let finalRow = answer.rowId, let newest = loadedRowIds.max(),
+           newest >= userRow, newest < finalRow,
+           let cut = fresh.lastIndex(where: { $0.role == .user && $0.rowId == userRow }) {
+            fresh.removeSubrange((cut + 1)...)
+        }
         // While our send waits for the chat's owner nothing on the page is our turn's: the holder's reply stays whole.
         if (turn.busy || turn.streamId != nil) && !turnNotOnGateway {
             if let sid = turn.streamId, let index = indexById[sid] {
@@ -140,7 +151,7 @@ extension LiveChatSession {
             }
         }
         let graft = TranscriptMerge.graft(fresh: fresh, freshMeta: freshMeta, onto: previous, previousMeta: metaById,
-                                          aliases: aliases, replaceAll: replaceAll)
+                                          aliases: aliases, replaceAll: replaceAll, openingPrompt: liveOpeningPrompt)
         AppLog.trace("merge", "merge \(logIds): page \(folded.messages.count) → \(fresh.count) after cut, over \(previous.count) shown → \(graft.messages.count)\(carried != nil ? " + live row \(AppLog.tag(carried?.message.id)) carried" : ""), aliases \(aliases.count) → \(graft.aliases.count); \(graft.notes.joined(separator: "; "))")
         aliases = graft.aliases
         turnMarksFollowAliases()   // [transcript] §6.6: a live reply's mark follows it to its stored id
@@ -203,31 +214,29 @@ extension LiveChatSession {
             // A live bubble's row id came from `persisted_turn` or the submit ack: a stored row like any other.
             slice.reduce(0) { best, m in max(best, m.rowId ?? 0) }
         }
-        // A user row stored before the running turn began belongs to a finished turn: cutting after it hid that turn's
-        // reply until the running one ended (10 s for clock skew; a row with no time is not judged).
-        func predates(_ m: ChatMessage, _ start: Date?) -> Bool {
-            guard let start, let at = m.timestamp, at.timeIntervalSince1970 > 0 else { return false }
-            return at < start.addingTimeInterval(-10)
-        }
         if let anchorId = turn.userAnchorId, let anchorIndex = previous.firstIndex(where: { $0.id == anchorId }) {
             let anchor = previous[anchorIndex]
             let canonical = canonicalId(anchorId)
             if let i = fresh.lastIndex(where: { $0.id == canonical }) { return i }
             if let row = anchor.rowId, let i = fresh.lastIndex(where: { $0.role == .user && $0.rowId == row }) { return i }
+            if anchorId == liveOpeningPrompt, anchor.rowId != nil { return nil }
             let known = newestStoredRow(previous[..<anchorIndex])
-            let newer = fresh.indices.filter { fresh[$0].role == .user && (fresh[$0].rowId ?? 0) > known }
+            let newer = fresh.indices.filter {
+                fresh[$0].role == .user && (fresh[$0].rowId ?? 0) > known
+                    && (anchorId != liveOpeningPrompt || !TranscriptMerge.predates(fresh[$0], anchor.timestamp))
+            }
             let text = Hydration.userDisplayKey(anchor.plainText) /* [attachments] */
             if let i = newer.first(where: { Hydration.userDisplayKey(fresh[$0].plainText) == text }) { return i }
             // The only newer prompt is ours only once the gateway took ours and it isn't from before we sent.
             guard newer.count == 1, !anchor.isPending,
-                  !predates(fresh[newer[0]], anchor.timestamp ?? turn.armedAt ?? turn.turnStartedAt) else { return nil }
+                  !TranscriptMerge.predates(fresh[newer[0]], anchor.timestamp ?? turn.armedAt ?? turn.turnStartedAt) else { return nil }
             return newer[0]
         }
         let known = newestStoredRow(previous[...])
         let newer = fresh.indices.filter { fresh[$0].role == .user && (fresh[$0].rowId ?? 0) > known }
         if let key = turn.inflightUserKey,
            let i = newer.last(where: { Hydration.userDisplayKey(fresh[$0].plainText) == key }) { return i }
-        guard let last = newer.last, !predates(fresh[last], turn.turnStartedAt) else { return nil }
+        guard let last = newer.last, !TranscriptMerge.predates(fresh[last], turn.turnStartedAt) else { return nil }
         return last
     }
 
@@ -570,6 +579,12 @@ extension LiveChatSession {
     }
 
     func startRefresh(force: Bool) {
+        // Finishing before the opening page arrives must not start a second read
+        // that can win the race and then be replaced by that older page.
+        if liveOpeningPrompt != nil, !openSettled {
+            openingRefresh = (openingRefresh ?? false) || force
+            return
+        }
         if refreshTask != nil {
             AppLog.trace("history", "tail read \(logIds) asked while one runs: one more pass after it (force=\(force || refreshAgainForce))")
             // One more pass after this one; a forced request stays forced (a turn-end or watchdog read is never a probe).
@@ -754,7 +769,14 @@ extension LiveChatSession {
     /// Reads the first page again after `delay` (one try in flight; a reconnect asks again at once).
     func retryFirstPageSoon(after delay: Duration) {
         guard firstPageOwed, observing else { return }
+        // A ready/reopen should shorten a pending delay, not cancel an identical
+        // REST request which has already left. A new epoch or turn needs fresh data.
+        if let read = firstPageInFlight, firstPageTask?.isCancelled == false,
+           read.stored == readSessionId, read.epoch == heldEpoch, read.terminal == terminalRevision {
+            return
+        }
         firstPageTask?.cancel()
+        firstPageInFlight = nil
         firstPageTask = Task { [weak self] in
             if delay > .zero { try? await Task.sleep(for: delay) }
             guard let self, !Task.isCancelled, self.firstPageOwed else { return }
@@ -766,6 +788,8 @@ extension LiveChatSession {
     /// background older page); after the last try fails with nothing shown, the screen shows the failure and Retry.
     func retryFirstPage() async {
         guard firstPageOwed, let stored = readSessionId else { return }
+        let epoch = heldEpoch, terminal = terminalRevision
+        firstPageInFlight = (stored, epoch, terminal)
         firstPageTries += 1
         let request = HistoryRequest(storedSessionId: stored, profile: profileParam, limit: 24)
         let result: (HistoryPage, HydratedPage, usedPlugin: Bool)?
@@ -775,6 +799,14 @@ extension LiveChatSession {
         }
         guard firstPageOwed, !Task.isCancelled else { return }
         firstPageTask = nil
+        firstPageInFlight = nil
+        // The gateway may resolve a new lineage tip while this read waits.
+        // Never replace a newer completed turn with the pre-turn snapshot.
+        guard readSessionId == stored, heldEpoch == epoch, terminalRevision == terminal else {
+            firstPageTries -= 1
+            retryFirstPageSoon(after: .zero)
+            return
+        }
         guard let (page, folded, _) = result else {
             if firstPageTries >= firstPageRetryDelays.count {
                 AppLog.note("history", "first page \(logIds): gave up after \(firstPageTries) tries, rows shown \(messages.count)\(messages.isEmpty ? ", error screen" : "")")

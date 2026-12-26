@@ -276,7 +276,7 @@ actor AsyncLimiter {
         return try await withTaskCancellationHandler {
             try await task.value
         } onCancel: {
-            Task { @MainActor in MediaLoader.shared.leave(key, flight: flight, waiter: waiter) }
+            Task { @MainActor [weak self] in self?.leave(key, flight: flight, waiter: waiter) }
         }
     }
 
@@ -307,12 +307,18 @@ actor AsyncLimiter {
 
     // MARK: Keys
 
+    /// Disk originals already live in per-account folders. Memory and active downloads
+    /// are shared across stores and must never return another account's image or file URL.
+    private func scopedKey(_ key: String, accountId: String) -> String {
+        "a|\(accountId.utf8.count)|\(accountId)|\(key)"
+    }
+
     /// The media key for an attachment in a chat (nil for one with no bytes to show).
     func key(_ a: MessageAttachment, _ context: MediaContext) -> String? {
         switch a.source {
         case .gateway(let path): return MediaStore.gatewayKey(accountId: context.accountId, profile: context.profile, path: path)
-        case .inline(let key): return key
-        case .remote(let url): return MediaStore.remoteKey(url)
+        case .inline(let key): return scopedKey(key, accountId: context.accountId)
+        case .remote(let url): return scopedKey(MediaStore.remoteKey(url), accountId: context.accountId)
         case .local(let draftId):
             // Seeded under its gateway path once known; until then the phone copy.
             if let path = a.uploadedPath {
@@ -404,7 +410,7 @@ actor AsyncLimiter {
             if let hit { return hit }
             let accountId = context.accountId
             let purgeGen = purgeGeneration(for: accountId)
-            return try await join(key, accountId: accountId) { started in
+            return try await join(scopedKey(key, accountId: accountId), accountId: accountId) { started in
                 started.mark()
                 let target = store.partialURL(key)
                 return Task.detached(priority: visible ? .userInitiated : .utility) { [self] () async throws -> URL in
@@ -550,8 +556,25 @@ actor AsyncLimiter {
         return try await download(path: path, name: name, context: context, progressKey: progressKey, key: key, store: store)
     }
 
+    /// A file picked from an agent's artifacts belongs to the source session,
+    /// even when the gateway gave it an absolute path. Keep the transfer and
+    /// cache separate from path-only links in the chat underneath the sheet.
+    func artifactFile(_ record: ArtifactRecord, name: String, context: MediaContext, progressKey: String) async throws -> URL {
+        guard let path = ArtifactPin(record).gatewayPath, record.sessionId == context.storedSessionId else {
+            throw MediaLoadError.unavailable
+        }
+        var source = record
+        source.value = path
+        source.profile = context.profile
+        let key = "artifact|\(record.sessionId.utf8.count):\(record.sessionId)|" +
+            MediaStore.gatewayKey(accountId: context.accountId, profile: context.profile, path: path)
+        let store = store(for: context.accountId)
+        return try await download(path: path, name: name, context: context, progressKey: progressKey, key: key,
+                                  store: store, artifactQuery: ArtifactFiles.query(source))
+    }
+
     private func download(path: String, name: String, context: MediaContext, progressKey: String, key: String,
-                          store: MediaStore, speculative: Bool = false) async throws -> URL {
+                          store: MediaStore, speculative: Bool = false, artifactQuery: [URLQueryItem]? = nil) async throws -> URL {
         let existing = fileFlights[key]
         if let existing, speculative || !existing.speculative {
             return try await waitForFile(key, flight: existing)
@@ -561,7 +584,7 @@ actor AsyncLimiter {
         // before suspending, then drain the old writer before starting the new one.
         let previous = existing?.task
         previous?.cancel()
-        let query = Self.downloadQuery(path: path, profile: context.profile, sessionId: context.storedSessionId)
+        let query = artifactQuery ?? Self.downloadQuery(path: path, profile: context.profile, sessionId: context.storedSessionId)
         let accountId = context.accountId
         let purgeGen = purgeGeneration(for: accountId)
         let limiter = speculative ? videoLimiter(for: accountId) : nil

@@ -1,7 +1,7 @@
 // [toolnow] The Bots and Sessions rows name the running step instead of "Working…" (HermesKit/Activity/LiveSteps.swift at
 // 93f984bb1; owner, 2026-10-30: "Instead of working, I want to stream the current tool call"): "Reading package.json…"
 // under Otto while its turn runs. Each chat's newest step comes from the socket's frames by the thinking row's rule:
-// named from its start, through the thinking after it, until the next step or the reply writes; gone when the turn
+// named from its start until completion, the next step or the reply writes; gone when the turn
 // ends. A turn with no step yet, or one writing its reply, keeps "Working…". Only chats this run hears (sent from here,
 // or open) have frames. [WIN-LIVE-STEPS] TurnRows folds the client socket's frames here and hands the words to the
 // rows (PushSteps).
@@ -19,6 +19,10 @@ public sealed class LiveSteps
 {
     private readonly Dictionary<string, string> _byRuntime = [];
 
+    // A late completion from a parallel call cannot clear a newer operation.
+    private sealed record Running(string? Id, string Name, string Words);
+    private readonly Dictionary<string, List<Running>> _active = [];
+
     /// Runtime id → its newest step in a few words ("reading package.json", ToolNow.Phrase).
     public IReadOnlyDictionary<string, string> ByRuntime => _byRuntime;
 
@@ -34,7 +38,22 @@ public sealed class LiveSteps
             case "tool.start":
                 // A silent step (todo, a reaction) leaves the one before it named, as the thinking row does.
                 if (NonEmptyString(p.Get("name")) is not { } name || RunSummary.IsSilent(name)) return false;
-                return Set(runtime, Phrase(name, p, roster ?? []));
+                var id = NonEmptyString(p.Get("tool_id"));
+                var words = Phrase(name, p, roster ?? []);
+                if (!_active.TryGetValue(runtime, out var pending)) _active[runtime] = pending = [];
+                if (id != null) pending.RemoveAll(call => call.Id == id);
+                pending.Add(new Running(id, name, words));
+                return Set(runtime, words);
+            case "tool.complete":
+                if (!_active.TryGetValue(runtime, out var active)) return false;
+                var completedId = NonEmptyString(p.Get("tool_id"));
+                var completedName = NonEmptyString(p.Get("name"));
+                // Unidentified completions can only close calls that were also started without an id.
+                var index = active.FindLastIndex(call => completedId != null ? call.Id == completedId
+                    : call.Id == null && (completedName == null || completedName == call.Name));
+                if (index < 0) return false;
+                active.RemoveAt(index);
+                return Set(runtime, active.Count == 0 ? null : active[^1].Words);
             case "message.delta":
                 if (!_byRuntime.ContainsKey(runtime) || IsBlank(p.Get("text"))) return false;
                 return Set(runtime, null);                                   // the reply writes
@@ -50,7 +69,7 @@ public sealed class LiveSteps
     /// The turn ended (heard another way, or its chat went): its words go.
     public bool Clear(string runtime) => Set(runtime, null);
 
-    public void Reset() => _byRuntime.Clear();
+    public void Reset() { _active.Clear(); _byRuntime.Clear(); }
 
     /// "Reading package.json…": a step's words as a row's live line.
     public static string Line(string phrase) =>
@@ -82,6 +101,7 @@ public sealed class LiveSteps
 
     private bool Set(string runtime, string? words)
     {
+        if (words == null) _active.Remove(runtime);
         if (_byRuntime.GetValueOrDefault(runtime) == words) return false;
         if (words == null) _byRuntime.Remove(runtime); else _byRuntime[runtime] = words;
         return true;

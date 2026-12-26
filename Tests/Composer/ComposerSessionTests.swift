@@ -132,6 +132,49 @@ struct OfflineComposerSendTests {
                                            talkAvailable: true, allowsDeferredSend: true) == .disabled)
     }
 
+    @Test func onlyAnActiveLocalQueuePromisesAutomaticSending() async throws {
+        let h = try ChatHarness()
+        h.setPage("24", rows: [])
+        let s = h.make()
+        s.keepQueue()
+        #expect(await h.open())
+        let offline = ConnectionState.offline(reason: GatewayFailure.offline.code)
+        h.client.setConnection(offline)
+        #expect(await waitUntil { s.connection == offline })
+        #expect(ChatConnectionNotice.State.make(for: s, reconnectShown: false) == nil)
+        #expect(ChatConnectionNotice.State.make(for: s, reconnectShown: true) == nil)
+        s.send("Check the draft")
+        let id = try #require(s.queuedMessages.first?.id)
+        #expect(h.notices.isEmpty)
+        #expect(ChatConnectionNotice.State.make(for: s, reconnectShown: false) == nil)
+        #expect(ChatConnectionNotice.State.make(for: s, reconnectShown: true) == .waitingToSend)
+        s.queueEditingId = id
+        #expect(!s.hasOutboxWaitingForConnection)
+        s.queueEditingId = nil
+        s.serverQueueHeld = true
+        #expect(!s.hasOutboxWaitingForConnection)
+        s.serverQueueHeld = false
+        s.parkQueue()
+        #expect(!s.hasOutboxWaitingForConnection)
+        #expect(ChatConnectionNotice.State.make(for: s, reconnectShown: true) == nil)
+        s.unparkQueue()
+        #expect(s.hasOutboxWaitingForConnection)
+        s.removeQueued(id)
+        #expect(!s.hasOutboxWaitingForConnection)
+        #expect(h.client.calls("prompt.submit").isEmpty)
+    }
+
+    @Test func pausingInBackgroundNeverAsksForManualReconnect() async throws {
+        let h = try ChatHarness()
+        h.setPage("24", rows: [])
+        let s = h.make()
+        #expect(await h.open())
+        let paused = ConnectionState.offline(reason: GatewayFailure.paused.code)
+        h.client.setConnection(paused)
+        #expect(await waitUntil { s.connection == paused })
+        #expect(ChatConnectionNotice.State.make(for: s, reconnectShown: true) == nil)
+    }
+
     @Test func establishedChatDrainsInOrderAfterRestart() async throws {
         let h = try ChatHarness()
         h.setPage("24", rows: [])
@@ -151,6 +194,9 @@ struct OfflineComposerSendTests {
         s.send("First during restart")
         s.send("Second during restart")
         #expect(s.queuedMessages.map(\.text) == ["First during restart", "Second during restart"])
+        #expect(ChatConnectionNotice.State.make(for: s, reconnectShown: false) == nil)
+        #expect(ChatConnectionNotice.State.make(for: s, reconnectShown: true) == .waitingToSend)
+        #expect(h.notices.isEmpty)
         #expect(h.client.calls("prompt.submit").isEmpty)
 
         h.client.setConnection(.ready)
@@ -159,6 +205,7 @@ struct OfflineComposerSendTests {
         #expect(await waitUntil { h.client.calls("prompt.submit").count == 1 })
         #expect(h.client.calls("prompt.submit").map { $0.params["text"]?.string } == ["First during restart"])
         #expect(s.queuedMessages.map(\.text) == ["Second during restart"])
+        #expect(ChatConnectionNotice.State.make(for: s, reconnectShown: true) == nil)
 
         await h.emit([h.event("message.start"), h.event("message.complete", ["text": "Done", "status": "complete"]),
                       h.event("session.info", ["running": false])])

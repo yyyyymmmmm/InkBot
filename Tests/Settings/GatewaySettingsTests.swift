@@ -589,3 +589,57 @@ nonisolated private let defaults: JSONValue = [
         #expect(errors[1].message == "fetch https://host.example/x?[redacted] failed", "a URL keeps its path and loses its query: \(errors[1].message)")
     }
 }
+
+@Suite("Gateway route settings")
+@MainActor struct GatewayRouteDraftTests {
+    private let base = URL(string: "https://edge.example.com")!
+
+    @Test func newPairPrefillsTheMatchingAddressOnly() {
+        let remote = GatewayRouteDraft(base: base, saved: nil)
+        #expect(!remote.enabled && remote.mode == .automatic)
+        #expect(remote.lan.isEmpty && remote.remote == base.absoluteString)
+        let local = URL(string: "http://gateway.local:8080")!
+        let draft = GatewayRouteDraft(base: local, saved: nil)
+        #expect(draft.remote.isEmpty && draft.lan == local.absoluteString)
+    }
+
+    @Test func invalidEditCannotRemoveTheSavedRoutes() throws {
+        let saved = try #require(GatewayRoutes(lan: "https://lan.example.com", remote: base.absoluteString, mode: .lanOnly))
+        var draft = GatewayRouteDraft(base: base, saved: saved)
+        #expect(draft.enabled && draft.mode == .lanOnly)
+        #expect(!draft.canSave(over: saved))
+        draft.remote = "wss://lan.example.com/"
+        #expect(draft.fieldError(local: false) != nil)
+        #expect(!draft.canSave(over: saved))
+        draft.remote = ""
+        #expect(!draft.canSave(over: saved))
+        draft.lan = "invalid"
+        #expect(draft.fieldError(local: true) != nil)
+        #expect(!draft.canSave(over: saved))
+        draft.enabled = false
+        #expect(draft.canSave(over: saved))
+        #expect(draft.routes == nil)
+        #expect(!draft.canSave(over: nil))
+    }
+
+    @Test func liveStatusUsesTheConnectedAddressNotTheDraft() throws {
+        let saved = try #require(GatewayRoutes(lan: "https://lan.example.com", remote: base.absoluteString, mode: .automatic))
+        let account = GatewayAccount(id: "test", baseURL: base, kind: .password, username: nil, label: "Test")
+        let editor = GatewayRouteEditor(account: account, saved: saved)
+        editor.connection = .ready
+        editor.active = saved.remote
+        let remoteStatus = editor.status
+        editor.editing = true
+        editor.draft.mode = .lanOnly
+        editor.draft.remote = "https://new.example.com"
+        #expect(editor.status == remoteStatus)
+        #expect(editor.draft.canSave(over: saved))
+        editor.active = saved.lan
+        #expect(editor.status != remoteStatus)
+        editor.cancel()
+        #expect(!editor.editing)
+        #expect(editor.draft.routes == saved)
+        editor.connection = .offline(reason: "network")
+        #expect(editor.status == String(localized: "Offline"))
+    }
+}

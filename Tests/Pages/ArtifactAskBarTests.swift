@@ -31,6 +31,56 @@ struct ArtifactLibrarySelectionTests {
 }
 
 @MainActor struct ArtifactDraftTests {
+    private final class LibraryServices: PagesServices {
+        let client = PagesFakeClient()
+        var account: GatewayAccount? { client.account }
+        var gateway: (any GatewayClient)? { client }
+        var bots: [Bot] { [] }
+        var readOnlyGateway = true
+        var onSignOutPages: (() -> Void)?
+        var opened: [String] = []
+        func chat(for session: SessionSummary) -> ChatSessionModel {
+            opened.append(session.id)
+            return SpyChatSession()
+        }
+    }
+
+    @Test func sourceChatStagesOnceAndBackKeepsTheLibrary() {
+        guard InkFilePage.enabled else { return }
+        let services = LibraryServices()
+        let client = services.client
+        let store = ArtifactsStore(client: client, account: client.account, directory: nil)
+        let library = ArtifactsViewController(store: store, scope: PagesScope(account: client.account),
+                                               services: services) { _ in UIViewController() }
+        let nav = UINavigationController(rootViewController: library)
+        #expect(!library.stageSourceChat(file("empty.md", session: "")))
+        #expect(library.stageSourceChat(file("notes.md")))
+        #expect(!library.stageSourceChat(file("notes.md")))
+        #expect(services.opened == ["s1"])
+        #expect(nav.viewControllers.count == 2)
+        #expect(nav.transitionCoordinator?.isAnimated != true)
+        nav.popViewController(animated: false)
+        #expect(nav.topViewController === library)
+    }
+
+    @Test func linkedNoteUsesTheExistingSheetAndDoesNotStackSecondTap() {
+        guard InkFilePage.enabled else { return }
+        let client = PagesFakeClient()
+        let source = InkFilePage(name: "start.md", origin: "Notes") { throw CancellationError() }
+        let nav = UINavigationController(rootViewController: source)
+        let text = ArtifactTextViewController(title: "start.md", markdown: true, language: nil) { "" }
+        source.addChild(text)
+        text.didMove(toParent: source)
+        ArtifactLinkedNotes.wire(text, record: file("start.md"), client: client, account: client.account)
+        text.linkOpener?("next.md", nil, text)
+        text.linkOpener?("next.md", nil, text)
+        #expect(nav.viewControllers.count == 2)
+        #expect(nav.topViewController is InkFilePage)
+        #expect(source.presentedViewController == nil)
+        nav.popViewController(animated: false)
+        #expect(nav.topViewController === source)
+    }
+
     private func file(_ path: String, session: String = "s1", profile: String? = nil) -> ArtifactRecord {
         ArtifactRecord(id: "\(session):\(path)", kind: .file, value: path, href: path, label: path, sessionId: session,
                        profile: profile, sessionTitle: "Notes", timestamp: 1000)
@@ -65,15 +115,29 @@ struct ArtifactLibrarySelectionTests {
 
     @Test func rejectedLibraryQuestionIsKeptForRetry() throws {
         let viewer = ArtifactTextViewController(title: "notes.md", markdown: true, language: nil) { "# Notes" }
-        viewer.libraryAsk = { _, _ in false }
+        var attempts = 0
+        viewer.libraryAsk = { _, _ in
+            attempts += 1
+            return attempts > 1
+        }
         viewer.loadViewIfNeeded()
         let bar = try #require(viewer.view.subviews.compactMap { $0 as? ArtifactAskBar }.first)
-        bar.text = "Summarize"
+        let failure = try #require(bar.subviews.first { $0.accessibilityIdentifier == "artifact.ask.failure" })
+        let send = try #require(bar.subviews.first { $0.accessibilityIdentifier == "artifact.ask.send" })
+        let field = try #require(bar.subviews.compactMap { $0 as? UITextView }.first)
+        bar.text = "  Summarize  "
+        field.selectedRange = NSRange(location: 3, length: 2)
         bar.submit()
-        #expect(bar.text == "Summarize")
-        viewer.libraryAsk = { _, _ in true }
+        #expect(bar.text == "  Summarize  ")
+        #expect(field.selectedRange == NSRange(location: 3, length: 2))
+        #expect(!failure.isHidden)
+        #expect(send.accessibilityLabel == String(localized: "Try Again"))
+        #expect(attempts == 1)
         bar.submit()
+        #expect(attempts == 2)
         #expect(bar.text.isEmpty)
+        #expect(failure.isHidden)
+        #expect(send.accessibilityLabel == String(localized: "Send"))
     }
 }
 
@@ -111,6 +175,21 @@ struct ArtifactAskBarTests {
         bar.submit()
         #expect(sent == ["Make the header smaller"])
         #expect(bar.text.isEmpty)
+    }
+
+    @MainActor @Test func editingClearsRejectionWithoutSubmitting() throws {
+        let bar = ArtifactAskBar(botName: "Ivy")
+        let failure = try #require(bar.subviews.first { $0.accessibilityIdentifier == "artifact.ask.failure" })
+        var attempts = 0
+        bar.attemptSend = { _ in attempts += 1; return false }
+        bar.onSend = { _ in Issue.record("Rejected question was sent twice") }
+        bar.text = "Original"
+        bar.submit()
+        #expect(!failure.isHidden)
+        bar.text = "Revised"
+        #expect(failure.isHidden)
+        #expect(attempts == 1)
+        #expect(bar.text == "Revised")
     }
 
     @MainActor @Test func htmlPageSheetShowsAskBarWhenTalkableAndHidesWhenReadOnly() throws {

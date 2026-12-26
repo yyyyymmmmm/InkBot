@@ -506,10 +506,14 @@ nonisolated enum UsageLimitsModel {
     static func freshness(_ updated: Date?, now: Date, offline: Bool, calendar: Calendar = .current, locale: Locale = .current) -> String? {
         guard let updated else { return offline ? String(localized: "Offline") : nil }
         let minutes = Int(now.timeIntervalSince(updated) / 60)
-        let age = minutes < 1 ? String(localized: "Updated just now")
-            : minutes < 60 ? String(localized: "Updated \(minutes) min ago")
-            : String(localized: "Updated \(clock(updated, now: now, calendar: calendar, locale: locale))")
-        return offline ? String(localized: "Offline · \(age)") : age
+        if minutes < 1 {
+            return offline ? String(localized: "Offline · updated just now") : String(localized: "Updated just now")
+        }
+        if minutes < 60 {
+            return offline ? String(localized: "Offline · updated \(minutes) min ago") : String(localized: "Updated \(minutes) min ago")
+        }
+        let time = clock(updated, now: now, calendar: calendar, locale: locale)
+        return offline ? String(localized: "Offline · updated \(time)") : String(localized: "Updated \(time)")
     }
 
     /// "4:10 PM" today, "Tue 1:00 PM" within seven days, "Nov 5" further off: when a window fills again on the clock.

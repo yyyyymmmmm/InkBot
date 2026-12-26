@@ -86,7 +86,7 @@ struct UpdateHermesView: View {
             ScrollView {
                 content
                     .frame(maxWidth: dp(440))
-                    .padding(.horizontal, dp(24))
+                    .connectionPageMargins()
                     .padding(.vertical, dp(32))
                     .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }

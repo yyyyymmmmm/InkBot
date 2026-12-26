@@ -23,7 +23,7 @@ final class ComposerGlassButton: UIVisualEffectView {
         guard name != symbol || tint != tintOverride else { return }
         symbol = name
         tintOverride = tint
-        largeContentImage = UIImage(systemName: name)
+        largeContentImage = InkGlyph.image(name, size: 44) ?? UIImage(systemName: name)
         recolor()
     }
     /// [composer-expand] On a 36 pt glass disc like the +'s (the two-row bar's buttons), the glyph in label.
@@ -61,6 +61,13 @@ final class ComposerGlassButton: UIVisualEffectView {
         // and its 16 pt ☰ and + read as specks beside the 20 pt mic; they grow with the box (16 × 51 / 40 ≈ 20).
         ComposerView.oneBox ? UIImage.SymbolConfiguration(pointSize: MacIdiom.half(DeviceWord.isMac ? 20 : 16), weight: .regular)
                         : UIImage.SymbolConfiguration(pointSize: MacIdiom.half(20), weight: .regular)
+    }
+
+    /// Composer controls share one optical size on the bar and a smaller one on a disc.
+    static func image(_ symbol: String, onDisc: Bool = false) -> UIImage? {
+        let size: CGFloat = onDisc || ComposerView.oneBox ? 20 : 24
+        return InkGlyph.image(symbol, size: size)
+            ?? UIImage(systemName: symbol, withConfiguration: onDisc ? discConfiguration : glyphConfiguration)
     }
 
     /// On a disc: the +'s own 17 pt semibold.
@@ -103,7 +110,7 @@ final class ComposerGlassButton: UIVisualEffectView {
         // [a11y] The glyph keeps its size at the accessibility text sizes; a hold shows it large, named.
         showsLargeContentViewer = true
         largeContentTitle = label
-        largeContentImage = UIImage(systemName: symbol)
+        largeContentImage = InkGlyph.image(symbol, size: 44) ?? UIImage(systemName: symbol)
         scalesLargeContentImage = true
         addInteraction(UILargeContentViewerInteraction())
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
@@ -153,7 +160,7 @@ final class ComposerGlassButton: UIVisualEffectView {
     private func recolor() {
         pressedCircle.backgroundColor = ChatPalette.fill3
         glyph.tintColor = tintOverride ?? (showsDisc ? ChatPalette.label : ChatPalette.composerGlyph)
-        glyph.image = UIImage(systemName: symbol, withConfiguration: showsDisc ? Self.discConfiguration : Self.glyphConfiguration)
+        glyph.image = Self.image(symbol, onDisc: showsDisc)
     }
 
     @objc private func tapped() {

@@ -6,6 +6,7 @@ using InkBot.Features.Settings;
 using InkBot.Pages;
 using InkBot.Services;
 using InkBot.Shell;
+using InkBot.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -42,6 +43,7 @@ internal sealed class ThinkingRowView
     private readonly ChatContext _ctx;
     private readonly Button _root;
     private readonly Grid _line;
+    private Grid? _mark;
     private readonly Border _pill;
     private readonly BotHead _face;
     private readonly Border _capsule;
@@ -117,6 +119,8 @@ internal sealed class ThinkingRowView
         _line.Children.Add(_pill);
         _line.Children.Add(_face);
         _line.Children.Add(_capsule);
+        if (ChatViewModel.PresentationStyle == ToolCallStyle.Line)
+            _capsule.Visibility = Visibility.Collapsed;
         _line.Children.Add(_words);
         _line.Children.Add(_timer);
         _root = new Button
@@ -269,7 +273,9 @@ internal sealed class ThinkingRowView
         var turn = ExternalSurfaces.Transcript(session.Busy, session.ExternalWorking, session.WaitingForOwner != null);
         var row = ThinkingRow.Build(new ThinkingRow.Input(session.Messages, turn.Running, BotName)
         {
-            Style = ChatDisplaySettings.Style, WaitsOnUser = _ctx.WaitsOnUser, Roster = DeliveryRoster.Seats,
+            Style = ChatViewModel.PresentationStyle, WaitsOnUser = _ctx.WaitsOnUser, Roster = DeliveryRoster.Seats,
+            Context = new ReplyContext { Style = ChatViewModel.PresentationStyle, Working = true, RunningTail = true,
+                ShowReasoning = ChatViewModel.ShowReasoning?.Invoke(session) ?? true },
         });
         var was = _row;
         _row = row;
@@ -277,13 +283,20 @@ internal sealed class ThinkingRowView
         {
             if (was == null) return;
             _root.Visibility = Visibility.Collapsed;
+            if (_mark != null) { _line.Children.Remove(_mark); _mark = null; }
             _ticker.Stop();
             StopWaves();
             StopShimmer();
             AutomationProperties.SetName(_root, "");
             return;
         }
-        if (!_since.ContainsKey(row.Turn)) _since[row.Turn] = DateTimeOffset.UtcNow;
+        if (!_since.ContainsKey(row.Turn)) { _since.Clear(); _since[row.Turn] = DateTimeOffset.UtcNow; }
+        if (ChatViewModel.PresentationStyle == ToolCallStyle.Line && _mark == null)
+        {
+            _mark = WorkingRingView.Mark();
+            _mark.HorizontalAlignment = HorizontalAlignment.Left;
+            _line.Children.Add(_mark);
+        }
         // [thinking] The chat's own bot leads the dots (its face, or its initial while the roster hasn't loaded it).
         var profile = _ctx.Session.Profile is { Length: > 0 } p ? p : "default";
         var bot = (AppState.Client?.Bots ?? []).FirstOrDefault(b => b.Name == profile);
@@ -328,6 +341,21 @@ internal sealed class ThinkingRowView
     {
         var available = _ctx.TranscriptFooter.ActualWidth;
         var width = Math.Min(Widest, available > 0 ? available - 2 * Side : Widest);
+        if (_mark != null)
+        {
+            _face.Visibility = Visibility.Collapsed;
+            _measureTimer.Text = time;
+            _measureTimer.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var timerWidth = Math.Ceiling(_measureTimer.DesiredSize.Width);
+            _line.Width = Math.Max(0, width);
+            _line.Height = Math.Max(40, _notice.LineHeight + 12);
+            _words.VerticalAlignment = _timer.VerticalAlignment = VerticalAlignment.Center;
+            _words.Width = Math.Max(0, width - 34 - timerWidth);
+            _words.Margin = new Thickness(24, 0, 0, 0);
+            _timer.Margin = new Thickness(Math.Max(0, width - timerWidth), 0, 0, 0);
+            _timer.Opacity = time.Length > 0 ? 1 : 0;
+            return;
+        }
         _measureWords.Text = "0";
         _measureWords.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
         // [WIN-THINKING-TEXT-STYLE] The row stands on the Mac's notice line; WinUI's own line for the words (Segoe's is
@@ -482,7 +510,7 @@ internal sealed class ThinkingRowView
 
     private void StartWaves()
     {
-        if (!TypingDots.Animates(_settings.AnimationsEnabled) || _waves.Count > 0) return;
+        if (_mark != null || !TypingDots.Animates(_settings.AnimationsEnabled) || _waves.Count > 0) return;
         var clock = Environment.TickCount64 / 1000.0;   // the shared clock, as a room's typing rows
         for (var d = 0; d < _dots.Children.Count; d++)
         {

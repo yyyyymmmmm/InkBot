@@ -80,7 +80,7 @@ struct ProjectRepositoryPage: View {
                 } pick: { publicRepo = "" }
                 ForEach(publicChoices, id: \.self) { name in
                     choiceRow(SessionStore.ownerRepo(from: publicRepo).lowercased() == name.lowercased(), id: "public.\(name)") {
-                        Text(name).foregroundStyle(Color.inkBotLabel).lineLimit(1).truncationMode(.middle)
+                        Text(name).foregroundStyle(Color.inkBotLabel).lineLimit(2).truncationMode(.middle)
                     } pick: { publicRepo = name }
                 }
             } header: { InkBotSectionLabel { Text("Public Repository") } } footer: { InkBotSectionFooter {
@@ -205,7 +205,7 @@ struct ProjectRepositoryPage: View {
 
     private func folderChoice(_ path: String) -> some View {
         choiceRow(SessionStore.tidyFolder(folder) == path, id: "folder.\(SessionStore.folderName(path))") {
-            Text(SessionStore.folderName(path)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
+            Text(SessionStore.folderName(path)).foregroundStyle(Color.inkBotLabel).lineLimit(2).truncationMode(.middle)
             Text((path as NSString).deletingLastPathComponent).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1).truncationMode(.head)
         } pick: {
@@ -223,9 +223,16 @@ struct ProjectRepositoryPage: View {
             pick()
         } label: {
             HStack(spacing: dp(12)) {
-                VStack(alignment: .leading, spacing: dp(2)) { label() }
+                VStack(alignment: .leading, spacing: InkBotSpace.s4) { label() }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                if picked { Image(systemName: "checkmark").foregroundStyle(Color.inkBotTintText).fontWeight(.semibold) }
+                Image(systemName: "checkmark")
+                    .foregroundStyle(Color.inkBotTintText)
+                    .fontWeight(.semibold)
+                    .fixedSize()
+                    .opacity(picked ? 1 : 0)
+                    .accessibilityHidden(true)
             }
             .contentShape(Rectangle())
         }
@@ -236,10 +243,18 @@ struct ProjectRepositoryPage: View {
     }
 
     private func row(_ title: String, _ value: String, id: String) -> some View {
-        HStack {
-            Text(title).foregroundStyle(Color.inkBotLabel)
-            Spacer(minLength: 12)
-            Text(value).foregroundStyle(Color.inkBotLabel2).lineLimit(1).truncationMode(.middle)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: InkBotSpace.s12) {
+                Text(title).foregroundStyle(Color.inkBotLabel).fixedSize()
+                Spacer(minLength: 0)
+                Text(value).foregroundStyle(Color.inkBotLabel2).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: InkBotSpace.s4) {
+                Text(title).foregroundStyle(Color.inkBotLabel)
+                Text(value).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+                    .textSelection(.enabled)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("project.repository.\(id)")

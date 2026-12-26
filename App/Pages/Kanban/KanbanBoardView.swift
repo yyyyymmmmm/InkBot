@@ -247,23 +247,6 @@ struct KanbanBoardColumn: Equatable {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// A quiet recessed lane: cards sit crisply on it in both light and dark, across Native and themed skins.
-    private static let panelFill = UIColor { @Sendable traits in
-        traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.04) : UIColor(white: 0, alpha: 0.04)
-    }
-
-    private static let panelBorder = UIColor { @Sendable traits in
-        traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.08) : UIColor(white: 0, alpha: 0.06)
-    }
-
-    private static let countPillFill = UIColor { @Sendable traits in
-        traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.08) : UIColor(white: 0, alpha: 0.06)
-    }
-
-    private static let dividerTone = UIColor { @Sendable traits in
-        traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.08) : UIColor(white: 0, alpha: 0.06)
-    }
-
     /// Multiplies a dynamic colour's resolved alpha rather than replacing it (so translucent tokens like `label3` stay muted).
     private static func scaledAlpha(_ color: UIColor, by factor: CGFloat) -> UIColor {
         UIColor { @Sendable traits in
@@ -299,9 +282,9 @@ struct KanbanBoardColumn: Equatable {
             panel.layer.borderWidth = InkBotShape.line(2)
             panel.layer.borderColor = InkBotPalette.tint.resolvedColor(with: traitCollection).cgColor
         } else {
-            panel.backgroundColor = desktop ? .clear : Self.panelFill
+            panel.backgroundColor = desktop ? .clear : InkBotPalette.groupedPage
             panel.layer.borderWidth = InkBotShape.hairline
-            panel.layer.borderColor = (desktop ? UIColor(Color.inkBotStroke) : Self.panelBorder)
+            panel.layer.borderColor = (desktop ? InkBotPalette.stroke : InkBotPalette.separator)
                 .resolvedColor(with: traitCollection).cgColor
         }
 
@@ -329,13 +312,13 @@ struct KanbanBoardColumn: Equatable {
             countPill.backgroundColor = .clear
             count.textColor = InkBotPalette.label3
         } else {
-            countPill.backgroundColor = Self.countPillFill
+            countPill.backgroundColor = InkBotPalette.settingsField
             count.textColor = InkBotPalette.headCount()
         }
         countPill.setNeedsLayout()
 
         headerDividerHeight?.constant = InkBotShape.pixel(traitCollection.displayScale)
-        headerDivider.backgroundColor = desktop ? Self.scaledAlpha(UIColor(Color.inkBotStroke), by: 0.6) : Self.dividerTone
+        headerDivider.backgroundColor = desktop ? Self.scaledAlpha(InkBotPalette.stroke, by: 0.6) : InkBotPalette.settingsHair
 
         empty.font = InkBotFont.preferred(.footnote)
         empty.textColor = InkBotPalette.label3
@@ -441,7 +424,6 @@ private final class KanbanCardDrag {
 struct KanbanCardView: View {
     var row: KanbanRowModel
     var selected: Bool
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
     static let radius: CGFloat = MacIdiom.pt(10)
 
@@ -459,7 +441,7 @@ struct KanbanCardView: View {
                 .font(Font.inkBot(.subheadline, weight: .medium))
                 .foregroundStyle(row.isDone ? Color.inkBotLabel.opacity(0.8) : Color.inkBotLabel)
                 .lineSpacing(1.5)
-                .lineLimit(4)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 4)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -495,7 +477,7 @@ struct KanbanCardView: View {
                         .font(Font.inkBot(.caption, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(Color.inkBotGreen)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, dp(8))
                 .padding(.vertical, dp(4))
@@ -518,8 +500,6 @@ struct KanbanCardView: View {
             }
         }
         .overlay(shape.strokeBorder(strokeColor, lineWidth: selected ? InkBotShape.line(1.5) : InkBotShape.hairline))
-        .shadow(color: !desktop && colorScheme == .light ? Color.black.opacity(selected ? 0.06 : 0.035) : .clear,
-                radius: selected ? 3 : 2, x: 0, y: 1)
         // [rest-hands 2026-11-17] A card answers the pointer as the app's other cards do: lit under it, deeper while the
         // button is down (a real pointer found it dead; the column lists sit too deep for the screen's row hover).
         .inkBotPointerFill(shape, on: !selected)
@@ -531,55 +511,70 @@ struct KanbanCardView: View {
 
     @ViewBuilder private var footer: some View {
         if typeSize.isAccessibilitySize {
-            HStack(alignment: .top, spacing: dp(6)) {
-                face
-                accessibleMeta.padding(.top, 1)
-            }
+            flowingFooter
         } else {
-            HStack(alignment: .center, spacing: dp(6)) {
-                HStack(alignment: .center, spacing: dp(6)) {
-                    face
-                    if let who = row.assigneeLabel {
-                        Text(who)
-                            .font(Font.inkBot(.caption, weight: row.assignee != nil ? .medium : .regular))
-                            .foregroundStyle(row.assignee != nil ? Color.inkBotLabel2 : Color.inkBotLabel3)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
+            ViewThatFits(in: .horizontal) {
+                inlineFooter
+                flowingFooter
+            }
+        }
+    }
+
+    private var flowingFooter: some View {
+        HStack(alignment: .top, spacing: dp(6)) {
+            face
+            VStack(alignment: .leading, spacing: dp(4)) {
+                accessibleMeta
+                if row.priority > 0 {
+                    KanbanPriorityMark(priority: row.priority, compact: false)
                 }
-                .layoutPriority(0)
-                Spacer(minLength: 4)
-                HStack(alignment: .center, spacing: dp(6)) {
-                    if row.priority > 0 {
-                        KanbanPriorityMark(priority: row.priority, compact: true)
-                    }
-                    if let comments = row.commentCount {
-                        HStack(spacing: dp(2)) {
-                            Image(systemName: "bubble.left")
-                                .font(Font.inkBot(.caption2, weight: .medium))
-                            Text("\(comments)").monospacedDigit()
-                        }
-                        .font(Font.inkBot(.caption))
+            }
+        }
+    }
+
+    private var inlineFooter: some View {
+        HStack(alignment: .center, spacing: dp(6)) {
+            HStack(alignment: .center, spacing: dp(6)) {
+                face
+                if let who = row.assigneeLabel {
+                    Text(who)
+                        .font(Font.inkBot(.caption, weight: row.assignee != nil ? .medium : .regular))
                         .foregroundStyle(Color.inkBotLabel2)
                         .fixedSize()
-                    }
-                    if let age = row.ageText {
-                        HStack(spacing: dp(4)) {
-                            if row.isDone {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(Font.inkBot(.caption2))
-                                    .foregroundStyle(Color.inkBotGreen.opacity(0.8))
-                            }
-                            Text(age)
-                                .font(Font.inkBot(.caption))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.inkBotLabel3)
-                        }
-                        .fixedSize()
-                    }
                 }
-                .layoutPriority(1)
             }
+            .layoutPriority(0)
+            Spacer(minLength: 4)
+            HStack(alignment: .center, spacing: dp(6)) {
+                if row.priority > 0 {
+                    KanbanPriorityMark(priority: row.priority, compact: true)
+                }
+                if let comments = row.commentCount {
+                    HStack(spacing: dp(2)) {
+                        Image(systemName: "bubble.left")
+                            .font(Font.inkBot(.caption2, weight: .medium))
+                        Text("\(comments)").monospacedDigit()
+                    }
+                    .font(Font.inkBot(.caption))
+                    .foregroundStyle(Color.inkBotLabel2)
+                    .fixedSize()
+                }
+                if let age = row.ageText {
+                    HStack(spacing: dp(4)) {
+                        if row.isDone {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(Font.inkBot(.caption2))
+                                .foregroundStyle(Color.inkBotGreen.opacity(0.8))
+                        }
+                        Text(age)
+                            .font(Font.inkBot(.caption))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.inkBotLabel3)
+                    }
+                    .fixedSize()
+                }
+            }
+            .layoutPriority(1)
         }
     }
 
@@ -593,7 +588,10 @@ struct KanbanCardView: View {
 
     /// Flowing metadata fallback for Accessibility Dynamic Type sizes so no word truncates.
     private var accessibleMeta: some View {
-        let nonAlerts = row.bits.filter { !$0.alert }
+        // Status and warnings already have badges above. Keep only the assignee and the edge metadata.
+        let nonAlerts = row.bits.enumerated().compactMap { index, bit in
+            !bit.alert && (index == 0 || bit.edge != nil) ? bit : nil
+        }
         var attributed = AttributedString()
         for (index, bit) in nonAlerts.enumerated() {
             if index > 0 {

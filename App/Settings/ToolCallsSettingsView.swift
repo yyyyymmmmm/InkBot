@@ -1,22 +1,11 @@
 import SwiftUI
 import UIKit
 
-// Settings › Chat › Tool Calls (docs/spec/1x-activity.md §13): Tool Call Style (Rows · One Line · At the Bottom · Bubbles · In Header) and Tool
-// Calls After Reply (Keep · Hide, hidden under In Header). Device-local; every change plays a selection tick and applies
-// to open chats at once. Tool Call Style is a checkmark list, each option with its own line (UX study 2026-10-21 #111).
-// Segment labels are never cut (M:segmented-labels-whole.md): when After Reply's don't fit — always at accessibility
-// sizes — its options are a checkmark list too.
-//
-// Integration: the settings stream shows the row once these are set at launch —
-//   SettingsHooks.toolCallsScreen = { ToolCallsSettings.makeScreen() }
-//   SettingsHooks.toolCallsSummary = { ToolCallSettings.summary }
-
 extension ToolCallSettings {
-    /// `inSheet`: [mac] Stress test 2026-10-28 round 9: shown in a chat's sheet, whose rows are a sheet's one-line rows
-    /// (about 45 pt, as Chat Info's), not the Settings page's.
-    @MainActor static func makeScreen(inSheet: Bool = false, openClaw: Bool = false) -> UIViewController {
-        let host = UIHostingController(rootView: InkBotScaledRoot(ToolCallsSettingsView(inSheet: inSheet, openClaw: openClaw)))
-        host.title = String(localized: "Tool Calls")
+    /// The screenshot harness hosts a standalone sheet. The regular settings page embeds these sections directly.
+    @MainActor static func makeScreen(inSheet: Bool = false) -> UIViewController {
+        let host = UIHostingController(rootView: InkBotScaledRoot(ToolCallsSettingsView(inSheet: inSheet)))
+        host.title = String(localized: "Work Activity")
         host.navigationItem.largeTitleDisplayMode = .never
         return host
     }
@@ -24,137 +13,138 @@ extension ToolCallSettings {
 
 struct ToolCallsSettingsView: View {
     var inSheet = false
-    var openClaw = false
-    @State private var changes = ToolCallSettings.fileChanges
-    @AppStorage(ChatProgressPreference.key) private var progress = true
-    @State private var style = ToolCallSettings.style
-    @State private var afterReply = ToolCallSettings.afterReply
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    // UX study #110: one sentence ties "tool calls" to "steps". #111 (2026-10-21): what each style does is on its own
-    // row (ToolCallStyle.detail), so the footer keeps only what they share.
-    static var styleFooter: String {
-        DeviceWord.isMac
-            ? String(localized: "Each tool call shows as a step. Click a line of steps to list them.")
-            : String(localized: "Each tool call shows as a step. Tap a line of steps to list them.")
-    }
-    static var afterReplyFooter: String {
-        DeviceWord.isMac
-            ? String(localized: "Hide shows each step while the bot works, then clears them when it replies (as in Telegram). A step that failed stays. To see a reply’s steps again, Control\u{2011}click it and choose Show Steps.")
-            : String(localized: "Hide shows each step while the bot works, then clears them when it replies (as in Telegram). A step that failed stays. To see a reply’s steps again, touch and hold it and choose Show Steps.")
-    }
 
     var body: some View {
-        Form {
-            Section {
-                checkmarks(ToolCallStyle.allCases, selection: $style, title: \.title, detail: \.detail, id: "settings.tool-call-style")
-            } header: { InkBotSectionLabel {
-                Text("Tool Call Style")
-            } }
-            if style != .header {
-                Section {
-                    options(String(localized: "Tool Calls After Reply"), ToolCallsAfterReply.allCases, selection: $afterReply, title: \.title,
-                            id: "settings.tool-calls-after-reply")
-                } header: { InkBotSectionLabel {
-                    Text("Tool Calls After Reply")
-                } }
-            }
-            if !DeviceWord.isMac && !inSheet {
-                Section {
-                    if openClaw {
-                        Toggle(SettingsSearch.showTaskProgressLabel, isOn: Binding(get: { progress }, set: { ChatProgressPreference.isEnabled = $0 }))
-                            .accessibilityIdentifier("settings.show-task-progress")
-                    } else {
-                        Picker("File Changes", selection: $changes) {
-                            ForEach(FileChangesLook.allCases) { Text($0.title).tag($0) }
-                        }
-                        .onChange(of: changes) { _, value in ToolCallSettings.fileChanges = value }
-                        .accessibilityIdentifier("settings.show-file-changes")
-                    }
-                }
-            }
-        }
-        // [mac] Stress test 2026-10-28 #8, #53: the readable width, one inset, small switches. Round 9: on the Settings
-        // page its rows are the page's one row height; in a chat's sheet the form's (`MacForm.rowHeight`).
-        .inkBotSettingsSpacing()
-        .inkBotMacForm(settings: !inSheet)
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .onChange(of: style) { _, value in
-            ToolCallSettings.style = value
-            AppLog.note("settings", "tool call style set to \(value)")
-            Haptics.play(.selection)
-        }
-        .onChange(of: afterReply) { _, value in
-            ToolCallSettings.afterReply = value
-            AppLog.note("settings", "tool calls after reply set to \(value)")
-            Haptics.play(.selection)
-        }
-        .navigationTitle("Tool Calls")
+        Form { WorkActivitySections().inkBotMacSettingsRowInsets() }
+            .inkBotSettingsSpacing()
+            .inkBotMacForm(settings: !inSheet)
+            .inkBotGroupedPage()
+            .navigationTitle("Work Activity")
     }
+}
 
-    @ViewBuilder
-    private func options<T: Hashable>(_ label: String, _ values: [T], selection: Binding<T>, title: KeyPath<T, String>, id: String) -> some View {
-        // [mac] Stress test 2026-10-28 #73: on the Mac both settings are radio groups; a two-choice segmented control
-        // in a card of its own read as a second, different kind of control.
-        let fits = !DeviceWord.isMac && !typeSize.isAccessibilitySize && SegmentFit.fits(values.map { $0[keyPath: title] })
-        if fits {
-            InkBotSegmentedPicker(label, options: values.map { ($0[keyPath: title], $0) }, selection: selection)   // [desktoplook3]
-            .labelsHidden()
+struct WorkActivitySections: View {
+    var revealed: String?
+    // Observe changes from other windows and preference sync. Write via the original setter so existing chats
+    // receive the same notification, and returning to the default removes the stored override.
+    @AppStorage(ToolCallSettings.afterReplyKey) private var savedVisibility = ToolCallsAfterReply.keep.rawValue
+
+    private var showsSummary: Bool { savedVisibility != ToolCallsAfterReply.hide.rawValue }
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { showsSummary }, set: { enabled in
+                guard enabled != showsSummary else { return }
+                ToolCallSettings.showsSummary = enabled
+                Haptics.play(.selection)
+            })) {
+                SettingsRowLabel(title: SettingsSearch.workSummaryLabel, systemImage: "square.3.layers.3d")
+            }
+            .accessibilityIdentifier("settings.work-summary")
+            .revealRow(ChatSettingsRows.workSummary, revealed)
+        } header: {
+            InkBotSectionLabel { Text("Work Activity") }
+        } footer: {
+            InkBotSectionFooter {
+                Text("You can still review steps in More. Approvals and errors stay visible.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+
+        Section {
+            VStack(alignment: .leading, spacing: dp(8)) {
+                if showsSummary {
+                    WorkSummaryExample()
+                        .transition(.opacity)
+                }
+                Text("Weekly report sent to the product group.")
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, dp(12))
+                    .padding(.vertical, dp(8))
+                    .background(Color.inkBotBotBubble, in: RoundedRectangle(cornerRadius: dp(14), style: .continuous))
+                    .accessibilityIdentifier("settings.work-example.reply")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, dp(6))
-            .accessibilityIdentifier(id)
-        } else {
-            checkmarks(values, selection: selection, title: title, detail: nil, id: id)
-        }
-    }
-
-    /// One row per option, the chosen one ticked; `detail` is a line under the name. The row is named by the option
-    /// alone (UI tests and Voice Control find it by that); its line is the hint. [mac] Stress test 2026-10-28 #73: a
-    /// radio group on the Mac: the button leads, the name is in the label colour over its grey line (the names were in
-    /// link blue over full-strength lines, and the choice was a small ✓ out by the line).
-    private func checkmarks<T: Hashable>(_ values: [T], selection: Binding<T>, title: KeyPath<T, String>, detail: KeyPath<T, String>?,
-                                         id: String) -> some View {
-        ForEach(values, id: \.self) { value in
-            Button {
-                selection.wrappedValue = value
-            } label: {
-                HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 12) {
-                    InkBotRadioMark(selected: selection.wrappedValue == value)   // [mac] Stress test 2026-10-28 #51 (round 6): the shared radio, one size
-                    VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(value[keyPath: title]).foregroundStyle(DeviceWord.isMac ? AnyShapeStyle(Color.inkBotLabel) : AnyShapeStyle(.primary))
-                            .font(Font.inkBot(.body))   // [mac] #51 (round 6): the app's body (this host drew the system body)
-                        if let detail {
-                            Text(value[keyPath: detail]).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if !DeviceWord.isMac, selection.wrappedValue == value { Image(systemName: "checkmark").foregroundStyle(.tint) }
-                }
-                // [mac] Stress test 2026-10-28 round 9: on the Mac a row with a line under it is its lines and the list's
-                // own room, as every Settings row with two lines is (no extra 4 pt).
-                .inkBotRowPadding(detail == nil ? 0 : 4)
-                .frame(minHeight: DeviceWord.isMac ? nil : 44)
-                .contentShape(Rectangle())
-            }
-            // [mac] Stress test 2026-10-28 round 9: Keep and Hide are ordinary one-line rows. Round 8 took their row
-            // insets away and drew them 31 pt tall (the words 5 pt under the card's top). On the Settings page they are
-            // the page's one row height; in the chat's sheet the form's one-line row (`MacForm.rowHeight`, about 45 pt).
-            .inkBotMacOneLineRow(detail == nil)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(value[keyPath: title])
-            .accessibilityHint(detail.map { value[keyPath: $0] } ?? "")
-            .accessibilityAddTraits(selection.wrappedValue == value ? [.isButton, .isSelected] : .isButton)
-            .accessibilityIdentifier("\(id).\(value[keyPath: title])")
-            .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
+            .animation(InkBotMotion.sandEase(), value: showsSummary)
+        } header: {
+            InkBotSectionLabel { Text("After completion") }
         }
     }
 }
 
-private extension View {
-    /// [mac] Stress test 2026-10-28 round 9: a one-line radio row is the form's one-line row (`inkBotMacFormRowHeight`); a
-    /// style with its line under it keeps the list's own room.
-    @ViewBuilder func inkBotMacOneLineRow(_ oneLine: Bool) -> some View {
-        if oneLine { inkBotMacFormRowHeight() } else { self }
+/// An illustrative, local disclosure. Never reads from a real chat, runs a tool, or sends a message.
+private struct WorkSummaryExample: View {
+    @State private var expanded = false
+    private static let steps = [
+        String(localized: "Reviewed the request"),
+        String(localized: "Read the feedback sheet"),
+        String(localized: "Merged duplicate feedback"),
+        String(localized: "Created the weekly report"),
+        String(localized: "Confirmed sending"),
+        String(localized: "Sent the report"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                expanded = true
+            } label: {
+                HStack(spacing: dp(8)) {
+                    Image(systemName: "list.bullet")
+                        .foregroundStyle(Color.inkBotLabel2)
+                        .accessibilityHidden(true)
+                    Text("Work process")
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotLabel)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                    SettingsChevron()
+                }
+                .foregroundStyle(Color.inkBotLabel2)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(String(localized: "Shows every step"))
+            .accessibilityIdentifier("settings.work-example")
+            .sheet(isPresented: $expanded) {
+                NavigationStack {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: dp(16)) {
+                            ForEach(Self.steps.indices, id: \.self) { index in
+                                HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
+                                    Image(systemName: "checkmark.circle")
+                                        .foregroundStyle(Color.inkBotGreen)
+                                        .accessibilityHidden(true)
+                                    Text(Self.steps[index])
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("settings.work-example.steps")
+                    }
+                    .navigationTitle("Work process")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button { expanded = false } label: { Label("Close", systemImage: "xmark") }
+                                .accessibilityIdentifier("settings.work-example.close")
+                        }
+                    }
+                }
+                .inkBotGlassSheetPage()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            }
+        }
     }
 }
 

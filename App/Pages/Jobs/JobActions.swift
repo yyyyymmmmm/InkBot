@@ -212,7 +212,9 @@ final class JobActions {
             switch outcome {
             case .created(let key):
                 PagesHaptics.success()
-                PagesHUD.show(String(localized: "Job Created"), symbol: "checkmark", from: host)
+                if !model.form.runNow || self == nil {
+                    PagesHUD.show(String(localized: "Job Created"), symbol: "checkmark", from: host)
+                }
                 self?.onCreated?(key)
                 // Run Once Now: the first run starts at once, with Run Now's own answers (Run Started, a refusal). The
                 // gateway's answer stands in when the list read after it lacks the job (audit 863: another bot than the
@@ -238,7 +240,7 @@ final class JobActions {
     }
 
     /// A live agent may use tools on its first turn. Show the exact outgoing message before sending it.
-    func startRecommendation(_ blueprint: Blueprint, from controller: UIViewController) {
+    func startRecommendation(_ blueprint: Blueprint, from controller: UIViewController, sourceView: UIView? = nil) {
         guard canEdit else { refusedNotice(controller); return }
         guard UIDevice.current.userInterfaceIdiom == .phone,
               let app = services as? AppModel, app.connection == .ready,
@@ -257,6 +259,7 @@ final class JobActions {
         let request = JobBlueprints.creationRequest(blueprint)
         let sheet = UIAlertController(title: String(localized: "Send to \(bot.name) in a new chat?"),
                                       message: request, preferredStyle: .actionSheet)
+        SheetStyle.anchorPopover(sheet, item: nil, sourceView: sourceView, in: controller)
         let send = UIAlertAction(title: String(localized: "Send creation request"), style: .default) {
             [weak self, weak app, weak controller, weak navigation] _ in
             guard let self, let app, let controller, let navigation, navigation.topViewController === controller,

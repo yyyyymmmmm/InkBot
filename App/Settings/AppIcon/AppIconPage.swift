@@ -55,7 +55,7 @@ struct AppIconPage: View {
             .scrollBounceBehavior(.basedOnSize)
             // The edges are the system's scroll edge effects: automatic, shown as content passes under the bars.
         }
-        .background(Color.inkBotPage)
+        .background(Color.inkBotGroupedPage.ignoresSafeArea())
         .navigationTitle(String(localized: "App Icon"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

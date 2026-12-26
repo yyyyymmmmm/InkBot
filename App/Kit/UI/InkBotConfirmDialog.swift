@@ -17,6 +17,7 @@ struct InkBotConfirmDialogSheet: View {
     var onDismiss: () -> Void
 
     @State private var pending = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var confirmRole: InkBotButtonRole {
         tone == .danger ? .destructive : .primary
@@ -34,6 +35,8 @@ struct InkBotConfirmDialogSheet: View {
                     VStack(alignment: .leading, spacing: dp(InkBotSpace.s6)) {
                         Text(title)
                             .font(Font.inkBot(.headline))
+                            .accessibilityAddTraits(.isHeader)
+                            .fixedSize(horizontal: false, vertical: true)
                             .foregroundStyle(Color.inkBotLabel)
                         Text(message)
                             .font(Font.inkBot(.subheadline))
@@ -43,10 +46,12 @@ struct InkBotConfirmDialogSheet: View {
                 }
 
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: dp(InkBotSpace.s8)) {
-                        Spacer(minLength: 0)
-                        cancelButton()
-                        confirmButton()
+                    if !typeSize.isAccessibilitySize {
+                        HStack(spacing: dp(InkBotSpace.s8)) {
+                            Spacer(minLength: 0)
+                            cancelButton().fixedSize()
+                            confirmButton().fixedSize()
+                        }
                     }
                     VStack(spacing: dp(InkBotSpace.s8)) {
                         confirmButton(fullWidth: true)

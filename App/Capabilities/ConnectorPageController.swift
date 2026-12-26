@@ -7,6 +7,7 @@ import UIKit
 // [directory] The tab's sections (ConnectorsSections) live in ConnectorDirectory.swift.
 
 struct ConnectorRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let server: McpServer
     var title: String? = nil   // [directory] the catalog's name for it ("Linear"), else the config key
     var entry: McpCatalogEntry? = nil
@@ -50,7 +51,7 @@ struct ConnectorRow: View {
     private var subtitle: String {
         if fromCache { return String(localized: "Last saved · Not verified") }
         if ServerIssues.kind(of: server) != nil || server.status == "connecting" { return Self.shownWords(server) }
-        if let purpose = McpCatalog.purpose(for: server.name) ?? entry?.purpose ?? server.description,
+        if DeviceWord.isMac, let purpose = McpCatalog.purpose(for: server.name) ?? entry?.purpose ?? server.description,
            !purpose.isEmpty { return purpose }
         if checking, server.enabled, server.status == nil { return String(localized: "Checking…") }
         return Self.shownWords(server)
@@ -58,11 +59,13 @@ struct ConnectorRow: View {
 
     var body: some View {
         let switchable = !fromCache && !readOnly && !viaPlugin
-        HStack(spacing: dp(12)) {
+        let stacked = typeSize.isAccessibilitySize && switchable
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4))) : AnyLayout(HStackLayout(spacing: dp(12)))
+        layout {
             Button(action: open) {
                 ConnectedAppLabel(title: title ?? server.name, subtitle: subtitle,
                                   tone: fromCache ? .quiet : ConnectorTone.of(server)) {
-                    CatalogLogo(server: server, entry: entry, size: Theme.isDesktop ? 34 : 42)
+                    CatalogLogo(server: server, entry: entry, size: SkillRowMetrics.icon)
                 }
             }
             .buttonStyle(InkBotPressStyle.card)
@@ -70,13 +73,16 @@ struct ConnectorRow: View {
             .accessibilityValue(fromCache || subtitle == Self.words(server) ? "" : Self.words(server))
             .accessibilityIdentifier("connector-row-\(server.name)")
             if switchable {
-                Toggle("", isOn: Binding(get: { server.enabled }, set: { toggle($0) }))
-                    .labelsHidden()
-                    .inkBotMacRowSwitch()
-                    .tint(Color.inkBotTintFill)
+                let control = Toggle("Enabled", isOn: Binding(get: { server.enabled }, set: { toggle($0) }))
+                    .tint(Color(uiColor: InkBotPalette.toggleOn))
                     .disabled(busy)
                     .accessibilityLabel(title ?? server.name)
                     .accessibilityIdentifier("mcp-switch-\(server.name)")
+                if stacked {
+                    control.padding(.bottom, dp(12))
+                } else {
+                    control.labelsHidden().inkBotMacRowSwitch()
+                }
             }
         }
         .connectedRowInsets()
@@ -94,20 +100,24 @@ struct ConnectedAppLabel<Logo: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: dp(12)) {
-            logo()
-            VStack(alignment: .leading, spacing: dp(4)) {
-                Text(title)
-                    .font(Font.inkBot(.callout, weight: SkillRowMetrics.titleWeight))
-                    .foregroundStyle(Color.inkBotLabel)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                if !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(Font.inkBot(.footnote))
-                        .foregroundStyle(tone.words)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : typeSize > .large || tone.isTrouble ? 2 : 1)
+        HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: SkillRowMetrics.gap) {
+            logo().frame(width: SkillRowMetrics.slot).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: SkillRowMetrics.lineGap) {
+                let singleStatus = !DeviceWord.isMac && statuses.count == 1 && subtitle.isEmpty ? statuses.first : nil
+                let inlineValue = DeviceWord.isMac ? nil : (singleStatus?.text ?? subtitle)
+                InkBotFormRow(value: inlineValue, valueColor: singleStatus?.color ?? tone.words) {
+                    Text(title)
+                        .font(SkillRowMetrics.titleFont)
+                        .foregroundStyle(Color.inkBotLabel)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 }
-                ForEach(statuses) { status in
+                if DeviceWord.isMac, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(SkillRowMetrics.summaryFont)
+                        .foregroundStyle(tone.words)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : SkillRowMetrics.compact && !tone.isTrouble ? 1 : 2)
+                }
+                ForEach(singleStatus == nil ? statuses : []) { status in
                     if let symbol = status.symbol {
                         Label(status.text, systemImage: symbol)
                             .labelStyle(.titleAndIcon)
@@ -117,11 +127,12 @@ struct ConnectedAppLabel<Logo: View>: View {
                     }
                 }
             }
+            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             SettingsChevron()
         }
-        .padding(.vertical, dp(8))
-        .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
+        .padding(.vertical, SkillRowMetrics.inset)
+        .frame(minHeight: SkillRowMetrics.height)
         .contentShape(Rectangle())
     }
 }
@@ -135,13 +146,14 @@ struct ConnectedAppRowStatus: Identifiable {
 }
 
 extension View {
-    @ViewBuilder func connectedRowInsets() -> some View {
+    @MainActor @ViewBuilder func connectedRowInsets() -> some View {
         if Theme.isDesktop {
             self
         } else {
-            self.listRowInsets(EdgeInsets(top: 0, leading: dp(16), bottom: 0, trailing: dp(16)))
-                .alignmentGuide(.listRowSeparatorLeading) { _ in InkBotFont.scaled(42) + dp(12) }
-                .alignmentGuide(.listRowSeparatorTrailing) { $0.width + dp(16) }
+            let leading = SkillRowMetrics.slot + SkillRowMetrics.gap
+            let inset = dp(SettingsListMetrics.rowInset)
+            self.alignmentGuide(.listRowSeparatorLeading) { _ in leading }
+                .alignmentGuide(.listRowSeparatorTrailing) { $0.width + inset }
         }
     }
 }
@@ -149,18 +161,18 @@ extension View {
 struct ConnectorGroupHeader: View {
     let title: String
     let count: Int
-    @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 19
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
             Text(title)
-                .font(Theme.isDesktop ? Font.inkBot(.headline, weight: .semibold) : Font.inkBotSystem(size: size, weight: .semibold))
+                .font(Font.inkBot(.subheadline, weight: .semibold))
                 .foregroundStyle(Color.inkBotLabel)
             Spacer(minLength: 0)
             Text("\(count) total")
                 .font(Font.inkBot(.footnote))
                 .foregroundStyle(Color.inkBotLabel2)
-                .fixedSize(horizontal: true, vertical: false)
+                .fixedSize(horizontal: false, vertical: true)
+                .monospacedDigit()
         }
         .textCase(nil)
         .accessibilityElement(children: .combine)
@@ -904,7 +916,7 @@ struct ConnectorPageView: View {
     }
 
     var body: some View {
-        List {
+        List { Group {
             if let server = page.server {
                 if page.isSavedPreview {
                     CachedConnectorSections(title: page.parent.title(of: server), agent: page.bot, purpose: purpose, examples: examples) {
@@ -926,7 +938,7 @@ struct ConnectorPageView: View {
             } else {
                 Section { Text("This connector is no longer on your gateway.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12)) }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .inkBotGroupedPage()
         .listStyle(.insetGrouped)
@@ -1004,8 +1016,8 @@ struct ConnectorPageView: View {
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: "checkmark.circle.fill")
                                 .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, Color.inkBotGreen)
-                                .background(.white, in: Circle())
+                                .foregroundStyle(Color.inkBotOnTintFill, Color.inkBotGreen)
+                                .background(Color.inkBotGroupedCard, in: Circle())
                                 .font(Font.inkBot(.title2))
                                 .offset(x: dp(4), y: dp(4))
                                 .accessibilityHidden(true)
@@ -1098,7 +1110,7 @@ struct ConnectorPageView: View {
                         .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
                 }
                 .disabled(page.dirty || page.saving || (page.desiredEnabled == nil && page.parent.mcpToggling.contains(server.name)))
-                .tint(Color.inkBotTintFill)
+                .tint(Color(uiColor: InkBotPalette.toggleOn))
                 .accessibilityIdentifier("connector-page-switch")
             } else {
                 LabeledContent(page.bot, value: server.enabled ? String(localized: "Enabled") : String(localized: "Off"))

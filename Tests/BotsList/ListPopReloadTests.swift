@@ -52,6 +52,52 @@ struct ListPopReloadTests {
         try await Task.sleep(for: .milliseconds(50))
     }
 
+    @Test func pickingChatTwiceDuringPhonePushOpensOnePage() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone, !InkBotMotion.reduced else { return }
+        let services = TabRecordingServices()
+        services.bots = [bot("default")]
+        let list = BotsViewController(services: services) { _ in Page() }
+        let (window, navigation) = try host(list)
+        defer { window.isHidden = true }
+        navigation.popViewController(animated: false)
+        window.layoutIfNeeded()
+        list.open("default")
+        let first = try #require(navigation.topViewController as? Page)
+        list.open("default")
+        #expect(navigation.topViewController === first)
+        #expect(navigation.viewControllers.count == 2)
+        for _ in 0..<150 where navigation.transitionCoordinator != nil {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        navigation.popViewController(animated: false)
+        list.open("default", animated: false)
+        #expect(navigation.topViewController !== first)
+        #expect(navigation.viewControllers.count == 2)
+    }
+
+    @Test func newChatReplacesExistingPhoneChatWithoutExposingTheList() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let services = TabRecordingServices()
+        let tabs = MainTabController(services: services) { _ in Page() }
+        window.rootViewController = tabs
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+        window.layoutIfNeeded()
+        let list = tabs.sessionsViewController
+        let nav = try #require(list.navigationController)
+        let old = Page()
+        nav.pushViewController(old, animated: false)
+        list.openChat(model: services.chat(for: session("sample")), fresh: true)
+        #expect(nav.topViewController is Page)
+        #expect(nav.topViewController !== old)
+        #expect(nav.transitionCoordinator?.isAnimated != true)
+        #expect(nav.viewControllers.count == 2)
+        nav.popViewController(animated: false)
+        #expect(nav.topViewController === list)
+    }
+
     @Test func botsReloadsAfterThePopLandsAndFoldsMidSlideChanges() async throws {
         let services = TabRecordingServices()
         services.bots = [bot("default"), bot("ada")]

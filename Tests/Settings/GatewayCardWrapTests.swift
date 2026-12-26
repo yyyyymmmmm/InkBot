@@ -191,12 +191,23 @@ struct GatewayCardWrapTests {
         let settingsGateway = try #require(settingsList.collectionViewLayout.layoutAttributesForItem(at: gatewayPath)?.frame)
         let secondSectionFirst = IndexPath(item: 0, section: 1)
         var settingsOffset = settingsGateway.maxY + 48
+        // The signed-out directory is short. On tall phones a start below its last
+        // legal offset bounces back before the first 4 pt step. Give the test a
+        // shorter viewport if needed, keeping the full path past the gateway.
+        let lastOffset = settingsList.contentSize.height + settingsList.adjustedContentInset.bottom - settingsList.bounds.height
+        if lastOffset < settingsOffset {
+            settings.additionalSafeAreaInsets.bottom += settingsOffset - lastOffset + 48
+            settingsNav.view.layoutIfNeeded()
+            settingsList.layoutIfNeeded()
+        }
         settingsList.setContentOffset(CGPoint(x: 0, y: settingsOffset), animated: false)
         settingsList.layoutIfNeeded()
         for _ in 0..<4 {
             try await Task.sleep(for: .milliseconds(20))
             settingsList.layoutIfNeeded()
         }
+        try #require(abs(settingsList.contentOffset.y - settingsOffset) < 0.5,
+                     "Start beyond the gateway must be reachable (last offset before sizing \(lastOffset), requested \(settingsOffset), actual \(settingsList.contentOffset.y))")
         var settingsPrevY = try #require(settingsList.collectionViewLayout.layoutAttributesForItem(at: secondSectionFirst)?.frame.minY) - settingsList.contentOffset.y
         while settingsOffset > settingsGateway.minY - 20 {
             settingsOffset -= 4

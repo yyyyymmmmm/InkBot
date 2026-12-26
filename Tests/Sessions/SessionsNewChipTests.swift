@@ -108,6 +108,36 @@ struct SessionsNewChipTests {
         }
     }
 
+    @Test func onlyCompleteFirstPendingSectionCanHostTheShortcut() {
+        var group = SessionGroup(id: SessionListPipeline.triageNeedsId, title: "Needs You",
+                                 sessions: [], collapsed: true, total: 2)
+        #expect(SessionsHeaderModel.canCombinePending(group, count: 2))
+        #expect(!SessionsHeaderModel.canCombinePending(group, count: 1))
+        #expect(!SessionsHeaderModel.canCombinePending(group, count: 0))
+        #expect(!SessionsHeaderModel.canCombinePending(nil, count: 2))
+        group.id = "pinned"
+        #expect(!SessionsHeaderModel.canCombinePending(group, count: 2))
+    }
+
+    @Test func pendingFilterSwitchesBetweenStandaloneAndSectionWithoutChangingScope() {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let model = SessionsHeaderModel()
+        model.statusChips = [.needsYou: 2]
+        #expect(model.showsPendingShortcut && !model.isEmpty)
+        model.pendingInFirstGroup = true
+        #expect(!model.showsPendingShortcut && model.isEmpty)
+        #expect(model.pendingCount == 2)
+        model.status = .needsYou
+        model.pendingInFirstGroup = false
+        #expect(model.pendingCount == 0 && model.hasRail)
+        model.status = nil
+        model.searching = true
+        #expect(!model.showsPendingShortcut)
+        model.searching = false
+        model.botPicked = true
+        #expect(!model.showsPendingShortcut)
+    }
+
     @Test func phoneStatusChoicesAreInlineAndCanBeCleared() throws {
         let model = SessionsHeaderModel()
         model.statusChips = [.working: 2, .needsYou: 1]

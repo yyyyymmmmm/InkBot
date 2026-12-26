@@ -194,12 +194,14 @@ private final class KeyShortcutsList: UITableViewController {
         content.text = row.title
         content.textProperties.font = InkBotFont.preferred(.body)
         content.textProperties.color = InkBotPalette.label
+        content.textProperties.numberOfLines = 0
+        content.secondaryTextProperties.numberOfLines = 0
         content.secondaryTextProperties.font = InkBotFont.preferred(.body)
         content.secondaryTextProperties.color = InkBotPalette.label2
         // [mac-polish-1209] Alternative keys joined by a quiet "or": three spaces read as a typo ("⌘↓   ↓").
         let keys = NSMutableAttributedString()
         let keyAttributes: [NSAttributedString.Key: Any] = [.font: InkBotFont.preferred(.body), .foregroundColor: InkBotPalette.label2]
-        let orAttributes: [NSAttributedString.Key: Any] = [.font: InkBotFont.preferred(.footnote), .foregroundColor: InkBotPalette.label3]
+        let orAttributes: [NSAttributedString.Key: Any] = [.font: InkBotFont.preferred(.footnote), .foregroundColor: InkBotPalette.label2]
         for (index, key) in row.keys.enumerated() {
             if index > 0 { keys.append(NSAttributedString(string: "  or  ", attributes: orAttributes)) }
             keys.append(NSAttributedString(string: key, attributes: keyAttributes))

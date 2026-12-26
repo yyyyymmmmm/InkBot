@@ -153,7 +153,7 @@ struct ProviderTestRows: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: dp(12)) {
+            HStack(spacing: dp(SettingsListMetrics.iconGap)) {
                 Group {
                     if testing {
                         ProgressView().controlSize(.small)
@@ -161,7 +161,7 @@ struct ProviderTestRows: View {
                         Image(systemName: "network")
                     }
                 }
-                .frame(width: dp(28))
+                .frame(width: dp(DeviceWord.isMac ? 28 : SettingsListMetrics.iconSlot))
                 .accessibilityHidden(true)
                 Text(testing ? String(localized: "Testing…") : String(localized: "Test Connection"))
             }
@@ -170,10 +170,10 @@ struct ProviderTestRows: View {
         .inkBotMacPushButton(leading: true)
         .accessibilityIdentifier("\(identifier).test")
         if let result {
-            HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
+            HStack(alignment: .firstTextBaseline, spacing: dp(SettingsListMetrics.iconGap)) {
                 Image(systemName: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(result.ok ? Color.green : Color.inkBotRed)
-                    .frame(width: dp(28))
+                    .foregroundStyle(result.ok ? Color.inkBotGreen : Color.inkBotRed)
+                    .frame(width: dp(DeviceWord.isMac ? 28 : SettingsListMetrics.iconSlot))
                     .accessibilityHidden(true)
                 Text(result.summary)
                     .foregroundStyle(Color.inkBotLabel)
@@ -225,7 +225,7 @@ struct CustomProviderEditor: View {
     }
 
     private var list: some View {
-        List { Group {
+        InkBotSettingsList {
             if let failure {
                 SaveFailureSection(text: failure, detail: nil, retry: nil, dismiss: { self.failure = nil })
             }
@@ -268,9 +268,7 @@ struct CustomProviderEditor: View {
                     } }
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .scrollDismissesKeyboard(.interactively)
         .saveFailureFeedback(failure)
         .toolbar {
@@ -359,13 +357,12 @@ struct CustomProviderEditor: View {
                 Button {
                     InkBotMotion.withAnimation { advanced.toggle() }
                 } label: {
-                    HStack(spacing: dp(12)) {
-                        ModelSettingsIcon(symbol: "slider.horizontal.3")
-                        Text("Advanced").foregroundStyle(Color.inkBotLabel)
+                    HStack(spacing: dp(InkBotSpacing.controlGap)) {
+                        SettingsRowLabel(title: String(localized: "Advanced"), systemImage: "slider.horizontal.3")
                         Spacer()
                         Image(systemName: advanced ? "chevron.up" : "chevron.down")
                             .font(Font.inkBot(.footnote, weight: .semibold))
-                            .foregroundStyle(Color.inkBotLabel2)
+                            .foregroundStyle(Color(uiColor: InkBotPalette.settingsChevron))
                             .accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
@@ -505,7 +502,7 @@ private struct ProviderFieldRow: View {
             LabeledContent {
                 field.multilineTextAlignment(.trailing)
             } label: {
-                HStack(spacing: dp(12)) {
+                HStack(spacing: dp(SettingsListMetrics.iconGap)) {
                     if let provider {
                         ModelSettingsIcon(provider: provider)
                     } else if let symbol {
@@ -514,7 +511,6 @@ private struct ProviderFieldRow: View {
                     Text(label).foregroundStyle(Color.inkBotLabel)
                 }
             }
-            .inkBotRowPadding(4)
         }
     }
 
@@ -552,13 +548,12 @@ struct CustomProviderModelChooser: View {
     }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             if choices.count > 8 {
                 Section {
                     TextField("Search Models", text: $query)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .inkBotRowPadding(4)
                         .accessibilityIdentifier("custom-provider.models.search")
                 }
             }
@@ -569,20 +564,10 @@ struct CustomProviderModelChooser: View {
                             Haptics.play(.selection)
                             pick(name)
                         } label: {
-                            HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : nil) {
-                                InkBotRadioMark(selected: name == current)
-                                VStack(alignment: .leading, spacing: dp(2)) {
-                                    Text(ModelNames.displayModelName(name)).foregroundStyle(Color.inkBotLabel)
-                                    if ModelNames.displayModelName(name) != name {
-                                        Text(name).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
-                                    }
-                                }
-                                Spacer()
-                                InkBotCheckMark(selected: name == current)
-                            }
-                            .inkBotRowPadding(4)
-                            .contentShape(Rectangle())
+                            let displayName = ModelNames.displayModelName(name)
+                            ModelChoiceLabel(name: displayName, model: name, selected: name == current)
                         }
+                        .accessibilityAddTraits(name == current ? .isSelected : [])
                         .accessibilityIdentifier("custom-provider.models.\(name)")
                         .inkBotRadioRow()
                     }
@@ -595,7 +580,6 @@ struct CustomProviderModelChooser: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .onSubmit(useTyped)
-                    .inkBotRowPadding(4)
                     .accessibilityIdentifier("custom-provider.models.typed")
                 Button("Use This Model", action: useTyped)
                     .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -604,9 +588,7 @@ struct CustomProviderModelChooser: View {
             } header: { InkBotSectionLabel {
                 Text(choices.isEmpty ? String(localized: "Model") : String(localized: "Another Model"))
             } }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .accessibilityIdentifier("custom-provider.models.page")
     }
 

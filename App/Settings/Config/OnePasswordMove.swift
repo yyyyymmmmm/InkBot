@@ -126,7 +126,7 @@ struct OnePasswordMoveView: View {
     @FocusState private var typing: Bool
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             switch model.phase {
             case .signIn(let why): signIn(why)
             case .finding: LoadingSection(text: String(localized: "Looking in 1Password…"))
@@ -136,9 +136,7 @@ struct OnePasswordMoveView: View {
                 Section { Label("Moved to \(vault)", systemImage: "checkmark.circle.fill").foregroundStyle(Color.inkBotLabel) }
             case .failed(let why, _): failed(why)
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .onDisappear { model.stop() }
         .onChange(of: model.phase) { _, phase in
             if case .done = phase {
@@ -198,15 +196,15 @@ struct OnePasswordMoveView: View {
                     Haptics.play(.selection)
                     model.picked = match.id
                 } label: {
-                    HStack(spacing: dp(10)) {
-                        VStack(alignment: .leading, spacing: dp(2)) {
-                            Text(match.title).foregroundStyle(Color.inkBotLabel).lineLimit(1)
-                            if !match.user.isEmpty {
-                                Text(match.user).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
+                    HStack(spacing: dp(InkBotSpacing.itemGap)) {
+                        InkBotFormRow(value: match.vault, valueFont: Font.inkBotDetail) {
+                            VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
+                                Text(match.title).foregroundStyle(Color.inkBotLabel)
+                                if !match.user.isEmpty {
+                                    Text(match.user).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
+                                }
                             }
                         }
-                        Spacer(minLength: 8)
-                        Text(match.vault).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
                         Image(systemName: "checkmark").font(Font.inkBot(.body, weight: .semibold))
                             .opacity(model.picked == match.id ? 1 : 0).accessibilityHidden(true)
                     }

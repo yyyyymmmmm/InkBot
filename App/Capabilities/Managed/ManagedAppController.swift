@@ -355,7 +355,7 @@ struct ManagedAppView: View {
     let router: SettingsRouter
 
     var body: some View {
-        List {
+        List { Group {
             if let managed = page.managed, let app = page.app {
                 if page.confirmedRevision == nil {
                     CachedConnectorSections(title: app.name, agent: page.parent.botName,
@@ -378,7 +378,7 @@ struct ManagedAppView: View {
                     Text("\(page.name) isn’t available for \(page.parent.botName) right now.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12))
                 }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .inkBotGroupedPage()
         .listStyle(.insetGrouped)
@@ -811,6 +811,7 @@ struct ManagedAppView: View {
 /// One account of a managed app: its name, the account it signs in as when named, its status, and its actions in a
 /// ⋯ menu (also the row's context menu), so a mouse reaches them as well as a finger.
 struct AccountRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let account: ConnectorAccountRow
     let readOnly: Bool
     let busy: Bool
@@ -823,7 +824,8 @@ struct AccountRow: View {
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(account.name).font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 if account.alias != nil, !account.label.isEmpty {
-                    Text(account.label).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
+                    Text(account.label).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 }
                 if let words = account.statusWords {
                     InkBotBadge(text: words, tone: statusTone, style: .soft, showsDot: statusTone != .neutral)
@@ -835,7 +837,8 @@ struct AccountRow: View {
             if !readOnly {
                 Menu { actions } label: {
                     Image(systemName: "ellipsis.circle").font(Font.inkBot(.body)).foregroundStyle(Color.inkBotTint)
-                        .frame(minWidth: dp(32), minHeight: dp(32)).contentShape(Rectangle())
+                        .frame(minWidth: DeviceWord.isMac ? dp(32) : dp(44), minHeight: DeviceWord.isMac ? dp(32) : dp(44))
+                        .contentShape(Rectangle())
                 }
                 .disabled(busy)
                 .inkBotIconLabel("Actions for \(account.name)")

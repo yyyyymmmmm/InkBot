@@ -12,7 +12,7 @@ public static class WorkingRing
 {
     public const string Key = "hqn.workingRing";
     public const string Label = "Working Ring";
-    public const string Note = "Working Ring is the moving line around a bot or chat while it works. Off, its working dots and “Working…” still show.";
+    public const string Note = "Outline active bots and chats. The status remains visible when this is off.";
     /// The Mac's section (`AppearanceSection.lists`).
     public const string SectionTitle = "Bots & Sessions";
     public const string AutomationId = "theme.workingRing";

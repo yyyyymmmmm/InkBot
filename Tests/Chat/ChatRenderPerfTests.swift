@@ -352,6 +352,24 @@ import UIKit
         #expect(ChatViewController.layoutBatch(pending, around: 8900, limit: 2) == [8897, 8903])
     }
 
+    @Test func firstPublicTextAndPostToolAnswerHaveIndependentPacing() throws {
+        typealias Segment = ChatViewController.StreamSegment
+        var message = ChatMessage(id: "turn", role: .assistant, parts: [.reasoning("note"), .text(" \n")])
+        #expect(Segment.inspect(message).segment == nil)
+        message.parts.append(.text("开始"))
+        let preamble = try #require(Segment.inspect(message).segment)
+        message.parts.append(.text("。"))
+        #expect(Segment.inspect(message).segment == preamble)
+        message.parts.append(.tool(ToolCall(id: "first", name: "read_file", title: "Read", state: .done)))
+        #expect(Segment.inspect(message).segment == nil)
+        message.parts.append(.text("Done"))
+        let answer = try #require(Segment.inspect(message).segment)
+        #expect(answer != preamble)
+        #expect(Segment.inspect(message).cost == " \n开始。Done".utf8.count)
+        message.id = "other"
+        #expect(Segment.inspect(message).segment != answer)
+    }
+
     @Test func onlyVisibleStreamEdgesBypassPacing() {
         let scope = UUID().uuidString
         let first = bubble("One", id: "a", scope: scope, streaming: true)

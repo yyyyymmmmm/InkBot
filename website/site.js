@@ -8,7 +8,6 @@ const menu = $('.menu');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const feature = $('.detail img');
 const zoom = $('#zoom');
-zoom.onclick = e => { if (e.target === zoom) zoom.close(); };
 const controls = all('.switcher button');
 const stories = all('.story article');
 let selected = 0;
@@ -20,9 +19,16 @@ function setMenu(open) {
   menu.setAttribute('aria-label', open ? '收起导航' : '展开导航');
   $('.menu use').setAttribute('href', open ? '#close' : '#lines');
 }
-menu.onclick = () => setMenu(menu.getAttribute('aria-expanded') !== 'true');
+menu.onclick = e => {
+  const open = menu.getAttribute('aria-expanded') !== 'true';
+  setMenu(open);
+  // The mobile menu follows its trigger visually, but precedes it in the desktop tab order.
+  if (open && e.detail === 0) links[0].focus({preventScroll:true});
+};
 document.addEventListener('click', e => { if (!menu.contains(e.target)) setMenu(false); });
-document.addEventListener('focusin', e => { if (!e.target.closest('header')) setMenu(false); });
+document.addEventListener('focusin', e => {
+  if (!e.target.closest('#nav, .menu') && menu.getAttribute('aria-expanded') === 'true') setMenu(false);
+});
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
     setMenu(false);
@@ -43,7 +49,10 @@ function highlightNav() {
   });
 }
 window.addEventListener('scroll', highlightNav, { passive: true });
-window.addEventListener('resize', highlightNav);
+window.addEventListener('resize', () => {
+  if (menu.getAttribute('aria-expanded') === 'true' && !menu.getClientRects().length) setMenu(false);
+  highlightNav();
+});
 highlightNav();
 
 function preview(img, i) {
@@ -63,7 +72,9 @@ function selectFeature(i) {
   $('.try-files').hidden = selected !== 3;
   preview(feature, selected);
 }
-controls.forEach((b, i) => b.onclick = () => selectFeature(i));
+controls.forEach((b, i) => b.onclick = () => {
+  if (i !== selected) selectFeature(i);
+});
 all('.side').forEach(b => b.onclick = () => showZoom(Number(b.dataset.page)));
 function showZoom(i) {
   enlarged = (i + labels.length) % labels.length;
@@ -79,11 +90,14 @@ $('.next').onclick = () => showZoom(enlarged + 1);
 function swipe(el, fn) {
   let x, y;
   el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { x = undefined; return; }
     x = e.touches[0].clientX;
     y = e.touches[0].clientY;
   }, { passive: true });
   el.addEventListener('touchend', e => {
+    if (x === undefined || e.touches.length) return;
     const dx = e.changedTouches[0].clientX - x;
+    x = undefined;
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - y) * 1.5) fn(-Math.sign(dx));
   });
 }
@@ -113,16 +127,19 @@ choices.forEach(button => button.onclick = () => {
   });
 });
 all('[data-open]').forEach(button => button.onclick = () => {
-  button.closest('dialog')?.close();
-  if (button.dataset.open === 'demo') setMode(button.matches('.try-files') ? 1 : 0);
-  document.getElementById(button.dataset.open).showModal();
+  const destination = document.getElementById(button.dataset.open);
+  if (destination.open) return;
+  // Keep the invoking dialog in the native stack. Closing the example then
+  // restores the exact button, expanded guide and scroll position.
+  if (destination.id === 'demo') setMode(button.matches('.try-files') ? 1 : 0);
+  destination.showModal();
 });
 all('dialog').forEach(dialog => {
   dialog.querySelector('.close').onclick = () => dialog.close();
   dialog.addEventListener('click', e => {
     if (e.target !== dialog) return;
     const rect = dialog.getBoundingClientRect();
-    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) dialog.close();
+    if (dialog === zoom || e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) dialog.close();
   });
 });
 $('#start a').onclick = () => $('#start').close();
@@ -172,7 +189,7 @@ run.onclick = () => {
     progress();
     run.disabled = false;
     $('.run span').textContent = '重置示例';
-    if (!$('#meeting').hidden) list.querySelector('input').focus();
+    if (!$('#meeting').hidden && [run, document.body].includes(document.activeElement)) list.querySelector('input').focus();
   }, 550);
 };
 
@@ -288,7 +305,7 @@ form.onsubmit = e => {
   $('.draft p').textContent = selection().join('  +  ');
   $('.draft blockquote').textContent = request.value;
   draft(true);
-  $('.revise').focus();
+  $('.draft h3').focus();
 };
 $('.revise').onclick = () => {
   draft(false);

@@ -52,7 +52,7 @@ internal static class PageKit
     /// A section's small heading over its box.
     public static TextBlock Header(string text) => new()
     {
-        Text = text, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Secondary, Margin = new Thickness(0, 14, 0, 4),
+        Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Foreground = Secondary, Margin = new Thickness(0, 20, 0, 6),
     };
 
     public static Border Card(UIElement child, double padding = 12) => new()

@@ -49,7 +49,11 @@ import UIKit
         // Its guide offers Hermes Cloud too: this sheet makes way for that one (the switch was already confirmed).
         if prefill == nil {
             flow.openCloud = { [weak nav, weak host] in
-                nav?.dismiss(animated: true) { CloudGatewayFlow.present(from: host, services: services) }
+                if UIDevice.current.userInterfaceIdiom == .phone, let form = nav as? OnboardingNavigationController {
+                    CloudGatewayFlow.present(from: form, services: services, replacingForm: form)
+                } else {
+                    nav?.dismiss(animated: true) { CloudGatewayFlow.present(from: host, services: services) }
+                }
             }
         }
         SheetStyle.apply(nav, from: host)   // UX study #161: a form sheet in two panes

@@ -379,13 +379,14 @@ struct GroupInfoView: View {
                 if room.isHosted {
                     Button { model.roomContext() } label: {
                         HStack {
-                            VStack(alignment: .leading, spacing: dp(2)) {
+                            VStack(alignment: .leading, spacing: dp(4)) {
                                 Text("Room Context").foregroundStyle(model.online ? Color.inkBotLabel : Color.inkBotLabel3)
                                 if let purpose = room.hostedContext?.purpose.trimmingCharacters(in: .whitespacesAndNewlines), !purpose.isEmpty {
                                     Text(purpose)
-                                        .font(Font.inkBot(.footnote))
+                                        .font(Font.inkBot(.subheadline))
                                         .foregroundStyle(Color.inkBotLabel2)
-                                        .lineLimit(1)
+                                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                             Spacer(minLength: 0)
@@ -407,17 +408,9 @@ struct GroupInfoView: View {
                         let current = model.memberApprovalModes[seat.name]
                         let busy = model.savingApprovalProfile.contains(seat.name)
                         if unavailable {
-                            HStack {
-                                VStack(alignment: .leading, spacing: dp(2)) {
-                                    Text(seat.display).foregroundStyle(Color.inkBotLabel)
-                                    Text("Applies to all of \(seat.display)’s chats")
-                                        .font(Font.inkBot(.caption))
-                                        .foregroundStyle(Color.inkBotLabel2)
-                                }
-                                Spacer()
-                                Text("Unavailable").foregroundStyle(Color.inkBotLabel2)
-                            }
+                            GroupValueRow(label: Text(seat.display), value: Text("Unavailable"), menu: false)
                             .accessibilityIdentifier("group-info.approval-mode.\(seat.name)")
+                            .accessibilityHint("Applies to all of \(seat.display)’s chats")
                             .accessibilityValue("Unavailable")
                         } else {
                             Menu {
@@ -433,24 +426,11 @@ struct GroupInfoView: View {
                                     }
                                 }
                             } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: dp(2)) {
-                                        Text(seat.display).foregroundStyle(Color.inkBotLabel)
-                                        Text("Applies to all of \(seat.display)’s chats")
-                                            .font(Font.inkBot(.caption))
-                                            .foregroundStyle(Color.inkBotLabel2)
-                                    }
-                                    Spacer()
-                                    if busy {
-                                        ProgressView().controlSize(.small)
-                                    } else {
-                                        Text(GroupInfoModel.approvalModeTitle(current)).foregroundStyle(Color.inkBotLabel2)
-                                    }
-                                    Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
-                                }
+                                GroupValueRow(label: Text(seat.display), value: Text(GroupInfoModel.approvalModeTitle(current)), busy: busy)
                             }
                             .disabled(!model.online || busy)
                             .accessibilityIdentifier("group-info.approval-mode.\(seat.name)")
+                            .accessibilityHint("Applies to all of \(seat.display)’s chats")
                             .accessibilityValue(GroupInfoModel.approvalModeTitle(current))
                         }
                     }
@@ -476,12 +456,7 @@ struct GroupInfoView: View {
                         }
                     }
                 } label: {
-                    HStack {
-                        Text("Mute Notifications").foregroundStyle(Color.inkBotLabel)
-                        Spacer()
-                        Text(model.muteValue).foregroundStyle(Color.inkBotLabel2)
-                        Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
-                    }
+                    GroupValueRow(label: Text("Mute Notifications"), value: Text(model.muteValue))
                 }
                 .accessibilityIdentifier("group-info.mute")
                 .accessibilityValue(model.muteValue)
@@ -508,12 +483,7 @@ struct GroupInfoView: View {
                             }
                         }
                     } label: {
-                        HStack {
-                            Text("Section").foregroundStyle(Color.inkBotLabel)
-                            Spacer()
-                            Text(model.sectionName).foregroundStyle(Color.inkBotLabel2)
-                            Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
-                        }
+                        GroupValueRow(label: Text("Section"), value: Text(model.sectionName))
                     }
                     .accessibilityIdentifier("group-info.section")
                     .accessibilityValue(model.sectionName)
@@ -550,15 +520,18 @@ struct GroupInfoView: View {
         Button { model.open(seat) } label: {
             HStack(spacing: dp(12)) {
                 HeadImage(raw: seat.head, profile: seat.name, size: dp(40))
-                VStack(alignment: .leading, spacing: dp(2)) {
+                VStack(alignment: .leading, spacing: dp(4)) {
                     Text(seat.display)
+                        .font(Font.inkBot(.body, weight: .medium))
                         .foregroundStyle(Color.inkBotLabel)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let line {
                         Text(line)
                             .font(Font.inkBot(.subheadline))
                             .foregroundStyle((line == "Replying…" || line == String(localized: "Replying…")) ? Color.inkBotTint : Color.inkBotLabel2)
-                            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
@@ -585,6 +558,45 @@ struct GroupInfoView: View {
             QuickAction(id: "mute", label: muted ? "Unmute" : "Mute", symbol: muted ? "bell.slash.fill" : "bell.fill",
                         identifier: "group-info.tile.mute", value: muted ? String(localized: "Muted") : String(localized: "Not Muted")) { model.toggleMute() },
         ])
+    }
+}
+
+/// Move a long setting value below its label and keep the whole row tappable.
+private struct GroupValueRow: View {
+    let label: Text
+    let value: Text
+    var menu = true
+    var busy = false
+
+    var body: some View {
+        HStack(spacing: dp(8)) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: dp(12)) {
+                    label.foregroundStyle(Color.inkBotLabel).fixedSize()
+                    Spacer(minLength: 0)
+                    detail.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: dp(4)) {
+                    label.foregroundStyle(Color.inkBotLabel)
+                    detail.font(Font.inkBot(.subheadline))
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if menu {
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(Font.inkBot(.footnote))
+                    .foregroundStyle(Color.inkBotLabel2)
+                    .accessibilityHidden(true)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var detail: some View {
+        if busy { ProgressView().controlSize(.small) }
+        else { value.foregroundStyle(Color.inkBotLabel2) }
     }
 }
 
@@ -713,6 +725,7 @@ final class GroupNamePhotoController: UIHostingController<InkBotScaledRoot<Group
 }
 
 struct GroupNamePhotoView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: GroupNamePhotoModel
     var choose: () -> Void
 
@@ -729,7 +742,10 @@ struct GroupNamePhotoView: View {
             }
             .listSectionSpacing(.compact)
             Section {
-                HStack(spacing: dp(16)) {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(12)))
+                    : AnyLayout(HStackLayout(spacing: dp(16)))
+                layout {
                     GroupAvatar(image: model.image, faces: model.faces, size: dp(64))
                     VStack(alignment: .leading, spacing: dp(8)) {
                         Button("Choose Photo", action: choose)

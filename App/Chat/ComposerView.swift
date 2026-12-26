@@ -99,13 +99,36 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
 
     private(set) var placeholder = String(localized: "Message")
     private var compactPlaceholder: String?
+    private var fieldLabel: String?
 
-    func setPlaceholder(_ text: String, compact: String? = nil) {
+    /// The visible prompt may shorten to fit. Keep the destination on the
+    /// editable field itself, including after the first character is typed.
+    func setPlaceholder(_ text: String, compact: String? = nil, fieldLabel: String? = nil) {
         placeholder = text
         compactPlaceholder = compact
+        self.fieldLabel = fieldLabel
+        updateFieldLabel()
         if viewOnlyReason == nil { placeholderLabel.text = text }
         setNeedsLayout()
     }
+
+    private func updateFieldLabel() {
+        let label = viewOnlyReason ?? fieldLabel ?? placeholder
+        if textView.accessibilityLabel != label { textView.accessibilityLabel = label }
+    }
+
+    /// Only one layer owns the field: the recorder, a read-only explanation,
+    /// or the editable draft. Changing modes must not discard a draft.
+    private func updateFieldVisibility() {
+        let recording = recorderContent != nil
+        let locked = viewOnlyReason != nil
+        textView.alpha = recording || locked ? 0 : 1
+        textView.accessibilityElementsHidden = recording || locked
+        placeholderLabel.alpha = recording ? 0 : 1
+        placeholderLabel.isAccessibilityElement = !recording && locked
+        placeholderLabel.isHidden = !locked && !textView.text.isEmpty
+    }
+
     /// [v0.23.6] View-only lock for still-running Cron Inbox items; clears automatically once finished so replies work in place.
     var viewOnlyReason: String? {
         didSet {
@@ -113,13 +136,13 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             let locked = viewOnlyReason != nil
             textView.isEditable = !locked
             textView.isSelectable = !locked
-            textView.alpha = locked ? 0.55 : 1
             if locked {
                 textView.resignFirstResponder()
                 if isMacExpanded { setMacExpanded(false, animated: false) }
             }
             placeholderLabel.text = viewOnlyReason ?? placeholder
-            placeholderLabel.isHidden = !textView.text.isEmpty && !locked
+            updateFieldVisibility()
+            updateFieldLabel()
             updatePrimary(animated: false)
             setNeedsLayout()
         }
@@ -436,10 +459,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             defer { if heard != nil { heardChanged() } }   // [live words] the words row comes and goes with the recorder
             oldValue?.removeFromSuperview()
             if let recorderContent { field.contentView.addSubview(recorderContent) }
-            let showText = recorderContent == nil
-            textView.alpha = showText ? 1 : 0
-            placeholderLabel.alpha = showText ? 1 : 0
-            textView.accessibilityElementsHidden = !showText
+            updateFieldVisibility()
             setNeedsLayout()
             refitForRows(animated: false)   // [composer-expand] the recorder's row stands in for the two rows (animated below)
             // Integration (verify round 1): the recorder takes the whole row, as Telegram's does: ☰ and + give way (and
@@ -904,6 +924,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         placeholderLabel.adjustsFontSizeToFitWidth = true
         placeholderLabel.minimumScaleFactor = 0.7
         placeholderLabel.isUserInteractionEnabled = false
+        placeholderLabel.isAccessibilityElement = false
         field.contentView.addSubview(placeholderLabel)
         heardView.isHidden = true                      // [live words]
         heardView.baseFont = textView.font ?? heardView.baseFont
@@ -1189,8 +1210,8 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         textView.frame = CGRect(x: text.lead, y: inlineTop, width: text.width, height: max(0, fieldHeight - inlineTop - bottomControls))
         let inset = textInsets
         placeholderLabel.frame = CGRect(x: text.lead, y: inlineTop + inset.top, width: max(0, text.width), height: ceil(textView.font?.lineHeight ?? 20))
-        let shown = Self.shownPlaceholder(placeholder, compact: compactPlaceholder,
-                                          font: placeholderLabel.font, width: placeholderLabel.bounds.width)
+        let shown = viewOnlyReason ?? Self.shownPlaceholder(placeholder, compact: compactPlaceholder,
+                                                            font: placeholderLabel.font, width: placeholderLabel.bounds.width)
         if placeholderLabel.text != shown { placeholderLabel.text = shown }
         if abs(textView.textContainerInset.top - inset.top) > 0.1 || abs(textView.textContainerInset.bottom - inset.bottom) > 0.1 {
             textView.textContainerInset = inset
@@ -2140,7 +2161,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         // input method is composing.
         if textView.markedTextRange == nil, ComposerKeyboard.isLeftoverLineBreaks(textView.text ?? "") { textView.text = "" }
         applyOneTimeCodeHint()
-        placeholderLabel.isHidden = !textView.text.isEmpty
+        placeholderLabel.isHidden = viewOnlyReason == nil && !textView.text.isEmpty
         recomputeHeight(notify: true, style: style)
         updatePrimary(animated: true)
         onTextChange?(textView.text)
@@ -2240,8 +2261,13 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         let hidden = memoPrimary == .hidden || dictationPrimaryHidden
         primaryButton.alpha = hidden ? 0 : busy || dimTalk ? 0.45 : 1
         primaryButton.isUserInteractionEnabled = !hidden && !busy && !dimTalk
+        primaryButton.isAccessibilityElement = !hidden
         defer {
-            if busy || dimTalk { primaryButton.accessibilityTraits.insert(.notEnabled) } else { primaryButton.accessibilityTraits.remove(.notEnabled) }
+            if busy || dimTalk || next == .disabled {
+                primaryButton.accessibilityTraits.insert(.notEnabled)
+            } else {
+                primaryButton.accessibilityTraits.remove(.notEnabled)
+            }
         }
         // [composer] While a queued message is edited the circle is its Save (spec 3x-composer §15.5).
         defer {
@@ -2298,6 +2324,8 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     /// readable from `onSend`: the sent bubble lifts out of it (spec 06 §5.2).
     private(set) var liftSource: CGRect?
     private(set) var planeOrigin: CGPoint?
+    /// Raw words during the synchronous send callback, so a rejected submission restores indentation.
+    private(set) var submittedDraft: String?
 
     /// [m9/composer] A hardware Return with nothing in the field (see `EmptyReturn`).
     var onHardwareReturnEmpty: (() -> Void)?
@@ -2317,10 +2345,12 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         Haptics.play(.light)
         let boxes = [draftTextBox(), attachmentCount > 0 ? accessoryLiftBox?() : nil].compactMap { $0 }
         liftSource = boxes.isEmpty ? nil : boxes.dropFirst().reduce(boxes[0]) { $0.union($1) }
-        if primary == .send, !primaryButton.isHidden, window != nil {
+        if primary == .send, traitCollection.userInterfaceIdiom == .phone, !InkBotMotion.reduced,
+           !primaryButton.isHidden, !primaryButton.showsSaveCheck, window != nil {
             planeOrigin = primaryButton.convert(CGPoint(x: primaryButton.bounds.midX, y: primaryButton.bounds.midY), to: nil)
         }
-        defer { liftSource = nil; planeOrigin = nil }
+        submittedDraft = textView.text
+        defer { liftSource = nil; planeOrigin = nil; submittedDraft = nil }
         let wasMacExpanded = isMacExpanded
         if wasMacExpanded { collapseMacExpandForSend() }
         textView.text = ""
@@ -2429,8 +2459,7 @@ final class PrimaryButton: UIControl {
     private let circle = CAShapeLayer()
     private var planeIcon: ComposerPlaneIcon?
     private let glyph = CAShapeLayer()
-    /// [talk] Talk's glyph: Apple's waveform symbol, masked so it takes `onTint` (owner, 2026-10-14: the five
-    /// hand-drawn bars read as crude blobs).
+    /// [talk] The waveform is a mask so its ink tracks the current theme.
     private let symbol = CALayer()
     private let symbolMask = CALayer()
     private(set) var kind: ComposerView.Primary = .disabled
@@ -2458,7 +2487,9 @@ final class PrimaryButton: UIControl {
         if showsLargeContentViewer, largeContentViewer.view == nil { addInteraction(largeContentViewer) }
         if !showsLargeContentViewer, largeContentViewer.view != nil { removeInteraction(largeContentViewer) }
         largeContentTitle = accessibilityLabel
-        largeContentImage = UIImage(systemName: showsSaveCheck ? "checkmark" : Self.largeSymbol(kind))
+        let name = showsSaveCheck ? "checkmark" : Self.largeSymbol(kind)
+        let largeGlyph = kind == .talk || name == "paperplane.fill" ? InkGlyph.image(name, size: 44) : nil
+        largeContentImage = largeGlyph ?? UIImage(systemName: name)
         if kind == .talk && onOptions != nil {
             accessibilityCustomActions = [UIAccessibilityCustomAction(name: String(localized: "Voice options")) { [weak self] _ in self?.onOptions?(); return true }]
         } else if kind == .send && offersSendOptions, let menu = sendMenuProvider?() {
@@ -2645,6 +2676,11 @@ final class PrimaryButton: UIControl {
     private static var waveformCache: [WaveformCacheKey: (image: CGImage, size: CGSize)] = [:]
 
     private static func cachedWaveform(pointSize: CGFloat, bold: Bool, scale: CGFloat) -> (image: CGImage, size: CGSize)? {
+        // InkGlyph already caches by contrast and display scale. Use its alpha
+        // directly so the mask doesn't rasterize a second time at another scale.
+        if let wave = InkGlyph.image("waveform", size: (pointSize * 1.3).rounded()), let mask = wave.cgImage {
+            return (mask, wave.size)
+        }
         let key = WaveformCacheKey(pointSize: Int((pointSize * 10).rounded()), bold: bold, scale: Int((scale * 10).rounded()))
         if let hit = waveformCache[key] { return hit }
         let config = UIImage.SymbolConfiguration(pointSize: pointSize, weight: bold ? .bold : .semibold)
@@ -2671,7 +2707,7 @@ final class PrimaryButton: UIControl {
         let desk = ComposerView.oneBox
         let macTalk = ComposerView.macPlainBox
         symbol.isHidden = kind != .talk
-        let usePlane = traitCollection.userInterfaceIdiom == .phone && ThemeTable.current.state.skinID != SkinCatalog.defaultID && (kind == .send || kind == .disabled) && !showsSaveCheck
+        let usePlane = traitCollection.userInterfaceIdiom == .phone && (kind == .send || kind == .disabled) && !showsSaveCheck
         if usePlane, planeIcon == nil {
             let icon = ComposerPlaneIcon(frame: bounds)
             addSubview(icon)

@@ -88,20 +88,68 @@ import UIKit
 
     // MARK: - Row menu (§5.1)
 
-    func menuNodes(for bot: Bot) -> [BotMenuNode] {
-        guard let host, let editing else { return [] }
-        let phone = host.traitCollection.userInterfaceIdiom == .phone
-        func newChatNode() -> BotMenuNode? {
-            guard var node = BotMenuHooks.item(.newChat, bot, host) else { return nil }
-            if phone {
-                node.hint = node.title
-                node.title = IPhoneChatMenuCopy.newChat
-            }
-            return node
+    enum PhoneAction { case newChat, voice, pin, show, mute, space }
+
+    static func phoneActions(writable: Bool, openClaw: Bool, hidden: Bool,
+                             canCreate: Bool, canTalk: Bool) -> [PhoneAction] {
+        var actions: [PhoneAction] = []
+        if writable && !hidden {
+            if canCreate { actions.append(.newChat) }
+            if canTalk && !openClaw { actions.append(.voice) }
         }
+        if writable && !openClaw { actions.append(hidden ? .show : .pin) }
+        return actions + [.mute, .space]
+    }
+
+    private func phoneMenu(for bot: Bot, host: BotsViewController) -> [BotMenuNode] {
+        let account = services.account?.id
+        let actions = Self.phoneActions(writable: editing?.isReadOnly == false, openClaw: isOpenClaw,
+                                        hidden: bot.hidden, canCreate: services is BotChatStarting,
+                                        canTalk: BotMenuHooks.providers[.talk] != nil)
+        var rows: [BotMenuNode] = []
+        var space: BotMenuNode?
+        for action in actions {
+            switch action {
+            case .newChat:
+                guard var node = BotMenuHooks.item(.newChat, bot, host) else { continue }
+                node.title = String(localized: "inkbot.iphone.row.newChat", defaultValue: "New Chat")
+                node.image = "plus"
+                rows.append(node)
+            case .voice:
+                guard var node = BotMenuHooks.item(.talk, bot, host) else { continue }
+                node.title = String(localized: "inkbot.iphone.row.voice", defaultValue: "Voice Call")
+                node.hint = String(localized: "Talk with \(bot.name)")
+                rows.append(node)
+            case .pin:
+                rows.append(PhoneRowMenu.pin(bot.pinned) { [weak self] in self?.pin(bot, !bot.pinned) })
+            case .show:
+                rows.append(.action(String(localized: "Show in Bots"), "eye") { [weak self] in self?.hide(bot, false) })
+            case .mute:
+                // The row toggles mute directly, as the swipe does. Durations live in the agent's settings.
+                let muted = BotMuteCenter.shared.isMuted(bot.id)
+                rows.append(.action(BotExtrasRules.muteItem(muted: muted).title, muted ? "bell" : "bell.slash") { [weak host] in
+                    guard BotMuteCenter.shared.isMuted(bot.id) == muted else { return }
+                    BotExtras.toggleMute(bot, list: host)
+                })
+            case .space:
+                space = .action(String(localized: "inkbot.iphone.row.space", defaultValue: "Agent Space"), "info.circle") { [weak self] in
+                    self?.openInfo(bot)
+                }
+            }
+        }
+        return PhoneRowMenu.groups(rows, last: space) { [weak self] in
+            guard let self, self.host != nil else { return false }
+            return self.services.account?.id == account
+        }
+    }
+
+    func menuNodes(for bot: Bot) -> [BotMenuNode] {
+        guard let host else { return [] }
+        if host.traitCollection.userInterfaceIdiom == .phone { return phoneMenu(for: bot, host: host) }
+        guard let editing else { return [] }
         if isOpenClaw {
             var info: [BotMenuNode] = [.action(String(localized: "Bot Info"), "info.circle") { [weak self] in self?.openInfo(bot) }]
-            if let item = newChatNode() { info.append(item) }
+            if let item = BotMenuHooks.item(.newChat, bot, host) { info.append(item) }
             if !bot.hidden, BotsViewController.sessionsListed {
                 var view = BotMenuNode.action(String(localized: "View Sessions"), "bubble.left.and.bubble.right") { [weak self] in self?.host?.openAllChats(of: bot.id) }
                 view.identifier = "bot-menu.view-sessions"
@@ -126,13 +174,7 @@ import UIKit
             return groups
         }
         var tiles: [BotMenuNode] = []
-        if var talk = BotMenuHooks.item(.talk, bot, host) {
-            if phone {
-                talk.title = IPhoneChatMenuCopy.call
-                talk.hint = String(localized: "Talk with \(bot.name)")
-            }
-            tiles.append(talk)
-        }
+        if let talk = BotMenuHooks.item(.talk, bot, host) { tiles.append(talk) }
         if let memo = BotMenuHooks.item(.memo, bot, host) { tiles.append(memo) }
         // A hidden bot's pin would show nowhere (hidden bots are never tiles): it offers Show in Bots, not Pin.
         if !bot.hidden || bot.pinned {
@@ -140,7 +182,7 @@ import UIKit
         }
 
         var info: [BotMenuNode] = []
-        if let item = newChatNode() { info.append(item) }
+        if let item = BotMenuHooks.item(.newChat, bot, host) { info.append(item) }
         if !bot.hidden, host.canOpenChats {
             let account = services.account?.id
             let label = host.usesChatDrawer ? String(localized: "View Chats") : String(localized: "View Sessions")
@@ -241,8 +283,9 @@ import UIKit
     }
 
     func contextMenu(for bot: Bot) -> UIContextMenuConfiguration {
-        UIContextMenuConfiguration(identifier: bot.id as NSString, previewProvider: nil) { [weak self] _ in
-            guard let self else { return nil }
+        let account = services.account?.id
+        return UIContextMenuConfiguration(identifier: bot.id as NSString, previewProvider: nil) { [weak self] _ in
+            guard let self, self.services.account?.id == account else { return nil }
             return BotMenuNode.uiMenu(self.menuNodes(for: bot), title: self.host?.actionName(for: bot) ?? bot.name).menu
         }
     }
@@ -262,7 +305,7 @@ import UIKit
                     done(true)
                 }
                 action.image = UIImage(systemName: BotExtrasRules.readSymbol(unread: read, filled: true))
-                action.backgroundColor = InkBotPalette.tint
+                action.backgroundColor = InkBotPalette.actionBlue
                 action.accessibilityLabel = read ? String(localized: "Mark as Read") : String(localized: "Mark as Unread")
                 return action
             case .pin, .unpin:
@@ -272,7 +315,7 @@ import UIKit
                     done(true)
                 }
                 pin.image = UIImage(systemName: swipe == .pin ? "pin.fill" : "pin.slash.fill")
-                pin.backgroundColor = .systemOrange
+                pin.backgroundColor = InkBotPalette.actionOrange
                 return pin
             default:
                 return nil
@@ -293,15 +336,15 @@ import UIKit
             done(true)
         }
         mute.image = UIImage(systemName: item.image)
-        mute.backgroundColor = Theme.inkSwipe(.systemIndigo)   // [paper-ink]
+        mute.backgroundColor = InkBotPalette.actionNeutral
         let info = UIContextualAction(style: .normal, title: String(localized: "Bot Info")) { [weak self] _, _, done in
             done(true)
             RowMoreMenu.afterSwipe { self?.openInfo(bot) }
         }
         info.image = UIImage(systemName: "info.circle.fill")
-        info.backgroundColor = InkBotPalette.tint
+        info.backgroundColor = InkBotPalette.actionBlue
         let actions = UISwipeActionsConfiguration(actions: [mute, info])
-        actions.performsFirstActionWithFullSwipe = true
+        actions.performsFirstActionWithFullSwipe = UIDevice.current.userInterfaceIdiom != .phone
         return actions
     }
 
@@ -554,6 +597,10 @@ import UIKit
 
     func openInfo(_ bot: Bot, start: BotInfoStart = .info) {
         guard let host else { return }
+        if case .info = start, UIDevice.current.userInterfaceIdiom == .phone, let app = services as? AppModel {
+            InkAgentSpace.present(app: app, bot: bot, from: host)
+            return
+        }
         BotInfoSheet.present(bot: bot, from: host, services: services, start: start)
     }
 

@@ -15,7 +15,8 @@ import Testing
         store.note(accountId: "acct", profile: "default", chatId: "s1", entry: entry("local-1", "  send the quote  "))
         store.note(accountId: "acct", profile: "default", chatId: "s1", entry: entry("local-2", "second"))
         store.note(accountId: "acct", profile: "research", chatId: "s1", entry: entry("local-1", "the twin's"))      // a twin chat is its own
-        #expect(store.first(accountId: "acct", profile: "default", chatId: "s1")?.text == "send the quote")
+        #expect(store.first(accountId: "acct", profile: "default", chatId: "s1")?.text == "  send the quote  ")
+        #expect(store.preview(accountId: "acct", profile: "default", chatId: "s1") == "send the quote")
         #expect(store.entries(accountId: "acct", profile: "default", chatId: "s1").map(\.id) == ["local-1", "local-2"])
         #expect(store.first(accountId: "acct", profile: "research", chatId: "s1")?.text == "the twin's")
         #expect(store.first(accountId: "other", profile: "default", chatId: "s1") == nil)
@@ -93,13 +94,41 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: LostSends.file(accountId: "b", base: base).path))
     }
 
+    @Test func recoveryPreservesUnicodeWhitespaceAndTheEndBeyondTheOldLimit() throws {
+        let base = BotsTest.tempDirectory()
+        let store = LostSends(base: base)
+        let body = "  \n\t" + String(repeating: "段落e\u{301}👩🏽‍💻\n", count: 1_100) + "    end marker  \n"
+        store.note(accountId: "a", profile: "p", chatId: "s", entry: entry("long", body))
+        store.flush()
+        let disk = LostSends(base: base)
+        let restored = try #require(disk.first(accountId: "a", profile: "p", chatId: "s"))
+        #expect(restored.text.utf8.elementsEqual(body.utf8))
+        #expect(restored.completeText == true)
+        let preview = try #require(disk.preview(accountId: "a", profile: "p", chatId: "s"))
+        #expect(preview.count == LostSends.previewCharacters)
+        #expect(preview.hasPrefix("段落") && preview.hasSuffix("…"))
+    }
+
+    @Test func budgetRemovesWholeOldestMessagesAcrossChats() {
+        var chats = [
+            "a": [entry("later", "中文", at: 3), entry("old", "text", at: 1)],
+            "b": [entry("second", "two", at: 2)]
+        ]
+        LostSends.limitText(&chats, budget: 9)
+        #expect(chats["a"]?.map(\.text) == ["中文"])
+        #expect(chats["b"]?.map(\.text) == ["two"])
+        LostSends.limitText(&chats, budget: 1)
+        #expect(chats["a"]?.map(\.text) == ["中文"])
+        #expect(chats["b"] == nil)
+    }
+
     @Test func boundsAndBadFiles() throws {
         let base = BotsTest.tempDirectory()
         let store = LostSends(base: base)
         for i in 0..<30 { store.note(accountId: "acct", profile: "p", chatId: "s", entry: entry("m\(i)", "words \(i)", at: Double(i))) }
         store.note(accountId: "acct", profile: "p", chatId: "s", entry: entry("long", String(repeating: "x", count: 5_000)))
         let kept = store.entries(accountId: "acct", profile: "p", chatId: "s")
-        #expect(kept.count == LostSends.maxEntries && kept.first?.id == "m11" && kept.last?.text.count == LostSends.maxCharacters)
+        #expect(kept.count == LostSends.maxEntries && kept.first?.id == "m11" && kept.last?.text.count == 5_000)
         // A torn or newer file reads as nothing, and the next change writes a good one.
         let file = LostSends.file(accountId: "torn", base: base)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

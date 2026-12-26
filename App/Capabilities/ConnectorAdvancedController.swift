@@ -24,7 +24,7 @@ struct ConnectorAdvancedView: View {
     @State private var configScrolls = false
 
     var body: some View {
-        List {
+        List { Group {
             Section {
                 switch config {
                 case .loading:
@@ -78,7 +78,7 @@ struct ConnectorAdvancedView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("connector-logs")
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)

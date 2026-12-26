@@ -17,11 +17,22 @@ nonisolated struct DisplayFlags: Hashable, Sendable {
     /// (case-insensitive) (V:store/reasoning-disclosure.ts:22-29, V:store/tool-activity.ts:1-20).
     init(config: JSONValue?) {
         let display = config?["display"]
+        // Hermes local_display_config overlays the CLI's per-surface reasoning choice.
+        // A null override inherits the global value. Tool progress is not a local overlay.
+        let local = display?["platforms"]?["cli"]?["show_reasoning"]
         switch display?["show_reasoning"] {
         case .bool(false)?: showReasoning = false
         case .string(let s)? where s.trimmingCharacters(in: .whitespaces).lowercased() == "false": showReasoning = false
         case .number(0)?: showReasoning = false
         default: showReasoning = true
+        }
+        switch local {
+        case .bool(let value)?: showReasoning = value
+        case .number(let value)?: showReasoning = value != 0
+        case .string(let value)?:
+            let option = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            showReasoning = ["true", "1", "yes", "on", "raw", "verbose"].contains(option)
+        default: break
         }
         switch display?["tool_progress"] {
         case .bool(false)?: toolProgressOff = true

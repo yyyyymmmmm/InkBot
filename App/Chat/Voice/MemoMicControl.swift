@@ -41,8 +41,8 @@ final class MemoMicControl: UIControl {
     }
     private var micImage: UIImage? {
         let size = MacIdiom.half(20)
-        return UIImage(systemName: "mic", withConfiguration: onDisc ? ComposerGlassButton.discConfiguration
-                                                                 : UIImage.SymbolConfiguration(pointSize: size, weight: .regular))
+        let config = onDisc ? ComposerGlassButton.discConfiguration : UIImage.SymbolConfiguration(pointSize: size, weight: .regular)
+        return InkGlyph.image("mic", size: onDisc ? 20 : 24) ?? UIImage(systemName: "mic", withConfiguration: config)
     }
     private let boxDisc: UIView = {
         let view = UIView()

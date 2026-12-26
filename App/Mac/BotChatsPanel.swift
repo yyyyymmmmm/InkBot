@@ -224,7 +224,7 @@ final class BotChatsPanel: UIViewController, UITableViewDataSource, UITableViewD
                   app.openNewChat(like: screen.session, draft: "", replacing: screen) else { return }
             AppLog.note("chat", "chats tab: New Chat")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                (navigation.topViewController as? ChatViewController)?.focusComposer()
+                navigation.paneChat?.focusComposer()
             }
         case .botChat, .chat:
             guard !row.current else { return }
@@ -277,14 +277,15 @@ private final class BotChatCell: UITableViewCell {
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         timeLabel.font = InspectorLook.detailFont
-        timeLabel.textColor = InkBotPalette.label3
-        timeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        timeLabel.textColor = InkBotPalette.label2
+        timeLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        timeLabel.lineBreakMode = .byTruncatingTail
         timeLabel.setContentHuggingPriority(.required, for: .horizontal)
         detailLabel.font = InspectorLook.detailFont
         detailLabel.textColor = InkBotPalette.label2
         detailLabel.lineBreakMode = .byTruncatingTail
         headerLabel.font = Self.headerFont
-        headerLabel.textColor = InkBotPalette.label3
+        headerLabel.textColor = InkBotPalette.label2
         let first = UIStackView(arrangedSubviews: [titleLabel, timeLabel])
         first.axis = .horizontal
         first.spacing = dp(8)
@@ -307,6 +308,7 @@ private final class BotChatCell: UITableViewCell {
             lines.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: words),
             lines.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -(Self.fillInset + Self.pad + 2)),
             lines.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            timeLabel.widthAnchor.constraint(lessThanOrEqualTo: lines.widthAnchor, multiplier: 0.4),
             dot.widthAnchor.constraint(equalToConstant: dp(7)),
             dot.heightAnchor.constraint(equalToConstant: dp(7)),
             dot.centerXAnchor.constraint(equalTo: contentView.leadingAnchor, constant: columnMiddle),
@@ -315,6 +317,7 @@ private final class BotChatCell: UITableViewCell {
             glyph.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
             // A group's name starts where the glyph column does and sits low in its row, near the rows it names.
             headerLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Self.fillInset + Self.pad),
+            headerLabel.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor, constant: -(Self.fillInset + Self.pad)),
             headerLabel.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -dp(6)),
         ])
         addInteraction(tip)
@@ -353,10 +356,10 @@ private final class BotChatCell: UITableViewCell {
         case .newChat: glyph.image = UIImage(systemName: "plus", withConfiguration: MacGlyph.accessory(weight: .medium))
         default: glyph.image = nil
         }
-        tip.defaultToolTip = header || row.tip.isEmpty ? nil : row.tip
+        tip.defaultToolTip = header || row.tip.isEmpty ? row.title : row.tip
         isAccessibilityElement = true
         accessibilityLabel = header ? row.title
-            : [row.title, row.working ? "Working" : nil, row.unread ? String(localized: "New reply") : nil, row.detail.isEmpty ? nil : row.detail,
+            : [row.title, row.working ? String(localized: "Working") : nil, row.unread ? String(localized: "New reply") : nil, row.detail.isEmpty ? nil : row.detail,
                row.time.isEmpty ? nil : row.time].compactMap { $0 }.joined(separator: ", ")
         accessibilityTraits = header ? .header : row.current ? [.button, .selected] : .button
     }

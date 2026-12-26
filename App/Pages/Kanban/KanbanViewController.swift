@@ -118,9 +118,9 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         collectionView.inkBotInstallRefresh(refresh)
         let capsule = PageBarCapsule.search(on: self, page: "kanban", placeholder: String(localized: "Search Tasks"), updater: self)   // [morepages] §5
         searchCapsule = capsule
-        let about = UIBarButtonItem(image: UIImage(systemName: "info.circle"), primaryAction: UIAction { [weak self] _ in self?.showAbout() })
+        let about = UIBarButtonItem(image: InkGlyph.barImage("info.circle"), primaryAction: UIAction { [weak self] _ in self?.showAbout() })
         about.accessibilityLabel = String(localized: "How Kanban Works")
-        let add = UIBarButtonItem(image: UIImage(systemName: "plus"), primaryAction: UIAction { [weak self] _ in self?.newTask() })
+        let add = UIBarButtonItem(image: InkGlyph.barImage("plus"), primaryAction: UIAction { [weak self] _ in self?.newTask() })
         add.accessibilityLabel = String(localized: "New Task")
         add.accessibilityIdentifier = "kanban.new"
         addItem = add
@@ -364,7 +364,9 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
                     s.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: KanbanRowView.textLeading, bottom: 0, trailing: 0)
                     return s
                 }
-                config.leadingSwipeActionsConfigurationProvider = { [weak self] path in self?.leadingSwipe(path) }
+                if UIDevice.current.userInterfaceIdiom != .phone {
+                    config.leadingSwipeActionsConfigurationProvider = { [weak self] path in self?.leadingSwipe(path) }
+                }
                 config.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.trailingSwipe(path) }
                 config.springRows(in: self.collectionView)
                 // [soft-cards] On a card the group's line stands as far under the card's top as the last task over its foot.
@@ -426,6 +428,10 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         }
         let taskCell = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, id in
             guard let self, let row = self.rowModels[id] else { return }
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                SpringRowPan.identity(on: cell, leadingWidth: KanbanRowView.textLeading, time: row.ageText,
+                                      title: row.title.isEmpty ? row.id : row.title)
+            }
             cell.contentConfiguration = UIHostingConfiguration { KanbanRowView(row: row) }.inkBotMargins().margins(.all, 0)
             cell.accessibilityIdentifier = "kanban-task-\(id)"
             // Verify round 3: the group's card shows on the page colour (the default white card had no edge in light).
@@ -966,7 +972,8 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         Task { [weak self] in
             guard let store = self?.store, await store.pullToRefresh() != nil else { return }
             // The board stays as saved; without a word the pull looked like it worked.
-            self?.notices.show(String(localized: "Couldn’t refresh. Showing what was saved."))
+            guard let self, self.viewIfLoaded?.window != nil, self.presentedViewController == nil else { return }
+            self.notices.show(String(localized: "Couldn’t Refresh"))
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.collectionView.refreshControl?.endRefreshing() }
     }
@@ -1145,52 +1152,63 @@ final class KanbanViewController: UIViewController, UICollectionViewDelegate, UI
         }
     }
 
-    private func leadingSwipe(_ path: IndexPath) -> UISwipeActionsConfiguration? {
-        guard let task = task(at: path), let quick = KanbanModel.quickMove(task.status), !KanbanModel.isLocked(quick.to) else { return nil }
+    private func quickMoveAction(_ task: KanbanTask) -> UIContextualAction? {
+        guard let quick = KanbanModel.quickMove(task.status), !KanbanModel.isLocked(quick.to) else { return nil }
         let action = UIContextualAction(style: .normal, title: quick.label) { [weak self] _, _, done in
-            Task { await self?.store.move(task, to: quick.to) }
+            guard let self, let current = self.tasks[task.id], current.status == task.status else { done(false); return }
+            Task { await self.store.move(current, to: quick.to) }
             done(true)
         }
-        action.backgroundColor = quick.label == "Unblock" ? .systemGreen : ChatPalette.tint
+        action.backgroundColor = quick.label == "Unblock" ? InkBotPalette.actionGreen : InkBotPalette.actionBlue
         action.image = UIImage(systemName: quick.label == "Unblock" ? "play.fill" : quick.label == "Reopen" ? "arrow.uturn.backward" : "arrow.right.circle.fill")
+        return action
+    }
+
+    private func leadingSwipe(_ path: IndexPath) -> UISwipeActionsConfiguration? {
+        guard let task = task(at: path), let action = quickMoveAction(task) else { return nil }
         let config = UISwipeActionsConfiguration(actions: [action])
         config.performsFirstActionWithFullSwipe = true
         return config
     }
 
     private func trailingSwipe(_ path: IndexPath) -> UISwipeActionsConfiguration? {
-        guard let task = task(at: path) else { return nil }
+        guard UIDevice.current.userInterfaceIdiom != .phone || !store.readOnlyGateway,
+              let task = task(at: path) else { return nil }
         let cell = collectionView.cellForItem(at: path)
         let delete = UIContextualAction(style: .destructive, title: String(localized: "Delete")) { [weak self] _, _, done in
             self?.confirmDelete(task, source: cell)
             done(false)
         }
         delete.image = UIImage(systemName: "trash.fill")
+        delete.backgroundColor = InkBotPalette.actionRed
         var actions = [delete]
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let canMove = !moveTargets(for: task).isEmpty
         if task.status == "done" {
             let archive = UIContextualAction(style: .normal, title: String(localized: "Archive")) { [weak self] _, _, done in
                 self?.archive(task)
                 done(true)
             }
-            archive.backgroundColor = Theme.inkSwipe(.systemIndigo)   // [paper-ink]
+            archive.backgroundColor = InkBotPalette.actionNeutral
             archive.image = UIImage(systemName: "archivebox.fill")
             actions.append(archive)
-        }
-        if task.status != "done", !store.profiles.isEmpty || task.assignee != nil {
+        } else if phone, let quick = quickMoveAction(task) {
+            actions.append(quick)
+        } else if !phone || !canMove, !store.profiles.isEmpty || task.assignee != nil {
             let assign = UIContextualAction(style: .normal, title: String(localized: "Assign")) { [weak self] _, _, done in
                 done(true)
                 RowMoreMenu.afterSwipe { [weak self] in self?.presentAssignSheet(task, source: cell) }
             }
-            assign.backgroundColor = Theme.inkSwipe(.systemIndigo)
+            assign.backgroundColor = InkBotPalette.actionNeutral
             assign.image = UIImage(systemName: "person.crop.circle")
             actions.append(assign)
         }
-        if !moveTargets(for: task).isEmpty {
+        if canMove, !phone || actions.count == 1 {
             let move = UIContextualAction(style: .normal, title: String(localized: "Move")) { [weak self] _, _, done in
                 done(true)
                 RowMoreMenu.afterSwipe { [weak self] in self?.presentMoveSheet(task, source: cell) }
             }
-            move.backgroundColor = ChatPalette.tint
+            move.backgroundColor = InkBotPalette.actionBlue
             move.image = UIImage(systemName: "tray.fill")
             actions.append(move)
         }
@@ -1327,12 +1345,14 @@ final class KanbanBoardListController: UITableViewController, UISearchResultsUpd
                 self?.onDelete?(slug); done(false)
             }
             delete.image = UIImage(systemName: "trash.fill")
+            delete.backgroundColor = InkBotPalette.actionRed
             actions.append(delete)
         }
         let rename = UIContextualAction(style: .normal, title: String(localized: "Rename")) { [weak self] _, _, done in
             self?.onRename?(slug); done(true)
         }
         rename.image = UIImage(systemName: "pencil")
+        rename.backgroundColor = InkBotPalette.actionBlue
         actions.append(rename)
         let config = UISwipeActionsConfiguration(actions: actions)
         config.performsFirstActionWithFullSwipe = false
@@ -1359,6 +1379,9 @@ final class KanbanBoardListController: UITableViewController, UISearchResultsUpd
         let isCurrent = meta.slug == current
         var content = cell.defaultContentConfiguration().inkBotScaled()
         content.text = KanbanModel.boardTitle(slug: meta.slug, name: meta.name)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            SpringRowPan.identity(on: cell, leadingWidth: nil, time: nil, title: content.text)
+        }
         content.textProperties.font = InkBotFont.preferred(.body).pagesWeight(isCurrent ? .semibold : .regular)
         content.textProperties.color = InkBotPalette.label
         content.secondaryText = meta.total.map { "\($0) \($0 == 1 ? "task" : "tasks")" }

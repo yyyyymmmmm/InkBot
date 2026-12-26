@@ -112,9 +112,9 @@ final class Backdrop {
         keys = Self.keys(place)
         let photo = defaults.string(forKey: keys.photo).flatMap { Self.isFileName($0) ? $0 : nil }
         let preset = defaults.string(forKey: keys.preset).flatMap(BackdropPreset.init(stored:))
-        let color = Self.parseHex(defaults.string(forKey: keys.color))
-        let source = photo.map(Source.photo) ?? preset.map(Source.preset) ?? color.map(Source.color)
-        self.source = restoreWallpaper && app == nil ? source : nil
+        // Restore personal pictures only. Retired solid presets and custom colors stay on disk for rollback.
+        let source = photo.map(Source.photo) ?? preset.map(Source.preset)
+        self.source = restoreWallpaper && app == nil && source?.isSolid != true ? source : nil
         dim = Self.clampedDim(defaults.object(forKey: keys.dim), place: place)
         blur = (defaults.object(forKey: keys.blur) as? NSNumber)?.boolValue ?? false
         sameAsApp = place == .chats
@@ -1231,77 +1231,6 @@ struct PageBackdropLayer: UIViewRepresentable {
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { end() }
-}
-
-/// Custom color on Backgrounds › Solids: presents the system color picker (`UIColorPickerViewController`), applying
-/// picks live (debounced during continuous drags) and saving `#RRGGBB` onto the place's `Backdrop`.
-@MainActor final class BackdropColorPicker: NSObject, UIColorPickerViewControllerDelegate {
-    private static var current: BackdropColorPicker?
-    private let place: Backdrop.Place
-    private var pending: Task<Void, Never>?
-    private var lastApplied: UInt32?
-
-    private init(place: Backdrop.Place, initial: UInt32?) {
-        self.place = place
-        self.lastApplied = initial
-    }
-
-    static func present(for place: Backdrop.Place, initial: UInt32?) {
-        guard let host = BackdropPicker.activeHost else { return }
-        current?.pending?.cancel()
-        let picker = BackdropColorPicker(place: place, initial: initial)
-        current = picker
-        let controller = UIColorPickerViewController()
-        controller.delegate = picker
-        controller.supportsAlpha = false
-        controller.title = String(localized: "Custom Color")
-        if let initial {
-            let ink = BackdropPreset.Ink(hex: initial)
-            controller.selectedColor = UIColor(red: ink.r, green: ink.g, blue: ink.b, alpha: 1)
-        } else {
-            controller.selectedColor = InkBotPalette.tint
-        }
-        host.present(controller, animated: true)
-    }
-
-    private static func hex(of color: UIColor) -> UInt32? {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard color.getRed(&r, green: &g, blue: &b, alpha: &a) else { return nil }
-        func byte(_ v: CGFloat) -> UInt32 { UInt32((min(max(v, 0), 1) * 255).rounded()) }
-        return byte(r) << 16 | byte(g) << 8 | byte(b)
-    }
-
-    private func apply(_ hex: UInt32) {
-        guard hex != lastApplied else { return }
-        lastApplied = hex
-        (place == .app ? Backdrop.app : Backdrop.chats).setColor(hex)
-    }
-
-    func colorPickerViewController(_ viewController: UIColorPickerViewController, didSelect color: UIColor, continuously: Bool) {
-        guard let hex = Self.hex(of: color) else { return }
-        pending?.cancel()
-        if continuously {
-            pending = Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .milliseconds(160))
-                guard !Task.isCancelled else { return }
-                self?.apply(hex)
-            }
-        } else {
-            Haptics.play(.selection)
-            apply(hex)
-        }
-    }
-
-    func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {
-        pending?.cancel()
-        if let hex = Self.hex(of: viewController.selectedColor), hex != lastApplied {
-            apply(hex)
-        }
-        if lastApplied != nil {
-            InkBotAnnounce.say(place == .app ? String(localized: "App background: Custom Color.") : String(localized: "Chat background: Custom Color."))
-        }
-        if Self.current === self { Self.current = nil }
-    }
 }
 
 // Retain the original pale ink in light mode. In dark mode map paper to navy

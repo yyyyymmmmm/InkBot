@@ -125,13 +125,13 @@ import Testing
         let root = Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let current = PushPolicy.everyBotVersion
-        let gateway = AddOnGateway(["a": [Self.row(current)], "b": [], "c": [Self.row("0.1.0")], "d": [Self.row(current)],
+        let gateway = AddOnGateway(["a": [Self.row(current)], "b": [], "c": [Self.row("0.0.9")], "d": [Self.row(current)],
                                     "e": [Self.row(current, enabled: false)]])
         let store = CapabilitiesStore(client: gateway.client)
         store.pluginLists = PluginListCache(root: root)
         let bots = ["default", "a", "b", "c", "d", "e"].map(Self.bot)
 
-        // First launch: every bot but the main one is asked, two at a time.
+        // First launch: every bot but the main one is asked. Only c is below the 0.1.0 floor.
         let first = await PushSetupOffer.botsWithout(store: store, bots: bots, fresh: false)
         #expect(first.map(\.id) == ["b", "c", "e"])
         #expect(gateway.asked == ["a", "b", "c", "d", "e"])
@@ -210,6 +210,101 @@ import Testing
         #expect(state.withLock { $0.most } == 1, "at most one plugins.manage list RPC in flight at a time")
     }
 
+    @Test func foregroundListJoinsAlreadySentSweep() async throws {
+        let root = Self.tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gate = Gate()
+        let client = FakeGatewayClient()
+        client.onCall { _, _ in
+            await gate.wait()
+            return .object(["plugins": .array([Self.row(PushPolicy.everyBotVersion)])])
+        }
+        let store = CapabilitiesStore(client: client)
+        store.pluginLists = PluginListCache(root: root)
+        let background = Task { try await store.plugins("otto") }
+        await Self.waitUntil { client.calls.count == 1 }
+        let page = Task { try await store.plugins("otto", concurrent: true) }
+        await Self.waitUntil { store.pluginListFlights["otto"]?.waiters.count == 2 || client.calls.count > 1 }
+        await gate.release()
+        let values = try await [background.value, page.value]
+        #expect(values.allSatisfy { $0.count == 1 })
+        #expect(client.calls.count == 1)
+    }
+
+    @Test func foregroundPromotesQueuedSweepWithoutASecondRead() async throws {
+        let root = Self.tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gate = Gate()
+        let client = FakeGatewayClient()
+        client.onCall { _, params in
+            if params["profile"]?.string == "otto" { await gate.wait() }
+            return .object(["plugins": .array([Self.row(PushPolicy.everyBotVersion)])])
+        }
+        let store = CapabilitiesStore(client: client)
+        store.pluginLists = PluginListCache(root: root)
+        let busy = Task { try await store.plugins("otto") }
+        await Self.waitUntil { client.calls.count == 1 }
+        let queued = Task { try await store.plugins("ivy") }
+        await Self.waitUntil { store.pluginListFlights["ivy"] != nil }
+        let page = Task { try await store.plugins("ivy", concurrent: true) }
+        await Self.waitUntil { client.calls.count == 2 }
+        #expect(client.calls.count == 2)
+        await gate.release()
+        let values = try await [busy.value, queued.value, page.value]
+        #expect(values.allSatisfy { $0.count == 1 })
+        #expect(client.calls.count == 2)
+    }
+
+    @Test func pluginChecksShareLiveRequestsAndReadAgainAfterMutation() async throws {
+        let root = Self.tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gate = Gate()
+        let calls = Counter()
+        let client = FakeGatewayClient()
+        client.onCall { _, params in
+            guard params["action"]?.string == "check" else { return ["ok": true] }
+            let call = calls.next()
+            if call == 1 { await gate.wait() }
+            return ["check_results": [["name": "preview", "current": .string(String(call))]]]
+        }
+        let store = CapabilitiesStore(client: client)
+        store.pluginLists = PluginListCache(root: root)
+        let first = Task { try await store.checkPlugins("otto") }
+        await Self.waitUntil { calls.value == 1 }
+        let duplicate = Task { try await store.checkPlugins("otto") }
+        try await Task.sleep(for: .milliseconds(15))
+        #expect(calls.value == 1)
+        _ = try await store.plugin(.toggle(key: "preview", enable: true), profile: "otto")
+        let next = Task { try await store.checkPlugins("otto") }
+        await Self.waitUntil { calls.value > 1 }
+        await gate.release()
+        let answers = try await [first.value, duplicate.value, next.value]
+        #expect(answers.map { $0.first?.current } == ["1", "1", "2"])
+        _ = try await store.checkPlugins("otto")
+        #expect(calls.value == 3)
+    }
+
+    @Test func concurrentStatusReadsAreScopedByProfile() async throws {
+        let gate = Gate()
+        let client = FakeGatewayClient()
+        client.onCall { _, params in
+            await gate.wait()
+            let bot = params["profile"]?.string ?? "unknown"
+            return ["servers": [["name": .string(bot), "status": "connected"]]]
+        }
+        let store = CapabilitiesStore(client: client)
+        async let a = store.mcpStatus("otto")
+        async let b = store.mcpStatus("otto")
+        async let c = store.mcpStatus("ivy")
+        await Self.waitUntil { client.calls.count >= 2 }
+        try await Task.sleep(for: .milliseconds(15))
+        await gate.release()
+        let (one, two, other) = try await (a, b, c)
+        #expect(one["otto"]?.status == "connected" && two["otto"]?.status == "connected")
+        #expect(other["ivy"]?.status == "connected" && other["otto"] == nil)
+        #expect(client.calls.count == 2)
+    }
+
     @Test func pluginMutationInvalidatesInFlightListRead() async throws {
         let root = Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -221,7 +316,7 @@ import Testing
             if action == "list" {
                 let n = calls.next()
                 if n == 1 { await gate.wait() }
-                return .object(["plugins": .array([Self.row(n == 1 ? "0.1.0" : PushPolicy.everyBotVersion)])])
+                return .object(["plugins": .array([Self.row(n == 1 ? "0.0.9" : PushPolicy.everyBotVersion)])])
             }
             return .object(["ok": true])
         }
@@ -233,7 +328,7 @@ import Testing
         _ = try await store.plugin(.toggle(key: PushPolicy.pluginName, enable: true), profile: "otto")
         await gate.release()
         let old = try await before.value
-        #expect(old.first?.version == "0.1.0")
+        #expect(old.first?.version == "0.0.9")
         #expect(store.pluginLists.entry(account: client.account, profile: "otto") == nil,
                 "a pre-mutation read finishing late must not overwrite the cache")
         let fresh = try await store.plugins("otto")
@@ -354,6 +449,45 @@ import Testing
 
     private static func waitUntil(_ condition: () -> Bool) async {
         for _ in 0..<200 where !condition() { try? await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    @Test func modelReadersShareOnlyInFlightAndNeverCrossQueryBoundaries() async throws {
+        let reads = SharedConfigReads(keepAnswers: false), gate = Gate(), count = Counter()
+        let query = [URLQueryItem(name: "profile", value: "demo&mode=1")]
+        let other = [URLQueryItem(name: "profile", value: "demo"), URLQueryItem(name: "mode", value: "1")]
+        let read: @Sendable () async throws -> Data = {
+            let n = count.next()
+            await gate.wait()
+            return Data([UInt8(n)])
+        }
+        async let one = reads.data(query, read: read)
+        async let two = reads.data(query, read: read)
+        async let three = reads.data(other, read: read)
+        await Self.waitUntil { count.value == 2 }
+        try await Task.sleep(for: .milliseconds(20))
+        await gate.release()
+        let (a, b, c) = try await (one, two, three)
+        #expect(a == b && a != c)
+        #expect(reads.readsStarted == 2)
+        _ = try await reads.data(query) { Data() }
+        #expect(reads.readsStarted == 3)
+    }
+
+    @Test func cancellingOneReaderDoesNotCancelTheSharedRequest() async throws {
+        let reads = SharedConfigReads(), gate = Gate()
+        let read: @Sendable () async throws -> Data = {
+            await gate.wait()
+            try Task.checkCancellation()
+            return Data([1])
+        }
+        let first = Task { try await reads.data([], read: read) }
+        await Self.waitUntil { reads.readsStarted == 1 }
+        first.cancel()
+        let second = Task { try await reads.data([], read: read) }
+        await gate.release()
+        await #expect(throws: CancellationError.self) { try await first.value }
+        #expect(try await second.value == Data([1]))
+        #expect(reads.readsStarted == 1)
     }
 
     @Test func readersJoinOneReadAndReuseItBriefly() async throws {

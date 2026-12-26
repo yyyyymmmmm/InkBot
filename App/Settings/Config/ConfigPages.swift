@@ -165,7 +165,7 @@ struct ConfigSectionView: View {
                         service: (router.services as? AppModel)?.browser, router: router)))
                 }
                 .accessibilityIdentifier("settings.browser-use-cloud")
-            } header: { InkBotSectionLabel { Text("Cloud Browser") } }
+            }
         }
         if section.id == "workspace" {
             Section {
@@ -173,11 +173,9 @@ struct ConfigSectionView: View {
                     router.push(SettingsSearch.sessionsPageTitle, SessionsSettingsView(store: store, router: router))
                 }
                 .accessibilityIdentifier("settings.sessions")
-            } header: { InkBotSectionLabel { Text("Sessions & Archiving") } }
-            if let tasks = TasksSwitchRow() {
-                Section {
+                if let tasks = TasksSwitchRow() {
                     tasks.revealed(revealed)
-                } header: { InkBotSectionLabel { Text("Tasks") } }
+                }
             }
         }
     }
@@ -185,7 +183,7 @@ struct ConfigSectionView: View {
     /// [mac] Stress test 2026-10-28 #51: the section's pages as cards of fields on this one form, each headed by its
     /// page's name; the section's footer under the last.
     private var flattened: some View {
-        List { Group {
+        InkBotSettingsList {
             SettingsBotSection(router: router)
             ConfigFailureSection(store: store)
             if store.config == nil {
@@ -209,9 +207,7 @@ struct ConfigSectionView: View {
                 }
             }
             extraSections
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(store.failure?.text)
         .task { await store.load() }
         .refreshable { await store.load(force: true) }
@@ -226,7 +222,7 @@ struct ConfigSectionView: View {
     }
 
     private var pageList: some View {
-        List { Group {
+        InkBotSettingsList {
             SettingsBotSection(router: router)
             Section {
                 ForEach(pages) { page in
@@ -237,9 +233,7 @@ struct ConfigSectionView: View {
             }
             .inkBotFormGroup(pages.map { ($0.title, pageSummary($0.key)) })
             extraSections
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .task { await store.load() }
         .accessibilityIdentifier("config-section.\(section.id)")
     }
@@ -281,7 +275,7 @@ struct ConfigPageView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            List { Group {
+            InkBotSettingsList {
                 SettingsBotSection(router: router)
                 if !DeviceWord.isMac && page.key == "workspace.projects" {
                     Section {
@@ -291,9 +285,7 @@ struct ConfigPageView: View {
                     }
                 }
                 ConfigFieldsContent(page: page, store: store, router: router, excluding: excluding)
-            }.inkBotMacSettingsRowInsets() }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-            .inkBotSettingsList()
+            }
             .saveFailureFeedback(store.failure?.text)
             .task {
                 await store.load()
@@ -329,7 +321,7 @@ struct ConfigPageView: View {
     }
 }
 
-/// A page's sections: failure, load state, then one section per field (its description as the footer).
+/// Keep a page's related fields in one section, with load failures and conflicts separate.
 struct ConfigFieldsContent: View {
     let page: ConfigPage
     let store: GatewayConfigStore
@@ -355,50 +347,24 @@ struct ConfigFieldsContent: View {
             // Stress test 2026-10-28 #99 (both): other backends' image rows are hidden while they can't apply.
             let hidden = ConfigCatalog.hiddenNow(config: store.config)
             let fields = store.fields(page).filter { !excluding.contains($0.key) && !hidden.contains($0.key) }
-            // [mac] Stress test 2026-10-28 round 7: the leaf page keeps what its card on the section's page has: Largest
-            // Attachment under Image Attachments, and the section's footer (Shell, Local & Private URLs lost it).
             let limitRow = page.key == MacAttachmentLimitRow.page
-            if DeviceWord.isMac {
-                // [mac] Stress test 2026-10-28 #94: one card of fields drawn in place, each with its help under its
-                // control, instead of a card per setting with its help between.
-                if !fields.isEmpty || limitRow {
-                    // [mac] Stress test 2026-10-28 round 8: the section's footer only on the leaf that is the section's
-                    // last card, where the section's page shows it (Behavior said "…what it does with attachments" and
-                    // Checkpoints "…what it keeps private"). The cards are the section page's own (`flattened`).
-                    // [mac] Stress test 2026-10-31: only for a section drawn flat; a section that lists its pages has
-                    // its footer under that list, so Advanced's last page alone carried "Limits and tools for power users".
-                    if showsLoadState, let section = ConfigCatalog.sections.first(where: { $0.id == page.section }),
-                       ConfigScreens.flattensOnMac(section),
-                       section.pages.filter({ !store.fields($0).isEmpty || $0.key == MacAttachmentLimitRow.page }).last?.key == page.key {
-                        Section {
-                            macRows(fields, limitRow: limitRow)
-                        } header: {
-                            if let sectionHeader { InkBotSectionLabel { Text(sectionHeader) } }
-                        }
+            if !fields.isEmpty || (DeviceWord.isMac && limitRow) {
+                Section {
+                    if DeviceWord.isMac {
+                        macRows(fields, limitRow: limitRow)
                     } else {
-                        Section {
-                            macRows(fields, limitRow: limitRow)
-                        } header: {
-                            if let sectionHeader { InkBotSectionLabel { Text(sectionHeader) } }
+                        ForEach(fields) { field in
+                            ConfigFieldRow(field: field, store: store, router: router)
                         }
                     }
+                } header: {
+                    if let sectionHeader { InkBotSectionLabel { Text(sectionHeader) } }
                 }
-            }
-            // [mac-audit] Owner 2026-11-02 #7: only on a page with no rows at all. A page that draws some of its keys
-            // itself (`excluding`: Main Model's Model, Reasoning Effort and Fast Mode) said "nothing to change" right
-            // under those controls.
-            if fields.isEmpty, !limitRow, showsLoadState, excluding.isEmpty {
+            } else if !limitRow, showsLoadState, excluding.isEmpty {
+                // A custom page can render fields itself, in which case it isn't empty.
                 Section {
                     Text("Hermes has nothing to change on this page.")
                         .foregroundStyle(Color.inkBotLabel2)
-                        .padding(.vertical, dp(6))
-                }
-            }
-            ForEach(Array((DeviceWord.isMac ? [] : fields).enumerated()), id: \.element.id) { index, field in
-                Section {
-                    ConfigFieldRow(field: field, store: store, router: router)
-                } header: {
-                    if index == 0, let sectionHeader { InkBotSectionLabel { Text(sectionHeader) } }
                 }
             }
             if !DeviceWord.isMac, page.key == RealBrowserProfile.pageKey {
@@ -574,7 +540,7 @@ struct ConfigFieldEditor: View {
     }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             ConfigFailureSection(store: store)
             if field == nil {
                 // Never a blank page: loading, or a key this gateway does not offer.
@@ -602,9 +568,7 @@ struct ConfigFieldEditor: View {
                     }
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(store.failure?.text)
         #if !targetEnvironment(macCatalyst)
         .preferenceDraftEscape(while: focused && dirtyPreference) { discardEdit() }

@@ -44,7 +44,7 @@ struct PhoneSettingsView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            Form {
+            Form { Group {
                 connectionStatus.id("phone-top")
                 if controller.historySaveFailed { PhoneHistoryWarning(controller: controller) }
                 if model.keyUnavailable {
@@ -64,10 +64,9 @@ struct PhoneSettingsView: View {
                     tools
                     accountActions
                 }
-            }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsSpacing()
             .inkBotGroupedPage()
-            .scrollDismissesKeyboard(.interactively)
             .onChange(of: model.error) { _, value in
                 if let value {
                     proxy.scrollTo("phone-top", anchor: .top)
@@ -92,23 +91,12 @@ struct PhoneSettingsView: View {
 
     private var connectionStatus: some View {
         Section {
-            HStack(spacing: dp(12)) {
-                Image(systemName: model.ready ? "checkmark.circle.fill" : model.saved == nil ? "key.fill" : "phone.fill")
-                    .foregroundStyle(model.ready ? Color.inkBotGreen : Color.inkBotTintText)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(model.status)
-                        .font(Font.inkBot(.headline))
-                        .accessibilityIdentifier("phone.settings.status")
-                    if let words = model.guidance, !replacingKey {
-                        Text(words).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
-                    } else if model.saved == nil && !model.keyUnavailable {
-                        Text("Let an AI assistant place calls for you from chat. You review each call before it dials.")
-                            .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
-                    }
-                }
-            }
-            .padding(.vertical, dp(4))
+            SettingsRowLabel(title: "samplehost", systemImage: model.ready ? "checkmark.circle" : model.saved == nil ? "key" : "phone",
+                             value: model.status, valueColor: model.ready ? Color.inkBotGreen : Color.inkBotLabel2)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(model.status)
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityIdentifier("phone.settings.status")
             if let activity = model.activity {
                 HStack { ProgressView(); Text(activity).font(Font.inkBot(.subheadline)) }
                     .accessibilityElement(children: .combine)
@@ -128,23 +116,29 @@ struct PhoneSettingsView: View {
                     NavigationLink {
                         PhoneSetupCheckView(accountID: controller.accountID) { Task { await model.load(force: true) } }
                             .navigationTitle("Check My Setup")
-                    } label: { Label("Check My Setup", systemImage: "checklist") }
+                    } label: { SettingsRowLabel(title: String(localized: "Check My Setup"), systemImage: "checklist") }
                     .accessibilityIdentifier("phone.settings.check")
                     .disabled(model.busy || model.changed && !controller.setupNeedsAttention)
                 }
                 if model.saved?.ready == true || !controller.calls.isEmpty {
                     NavigationLink {
                         PhoneHistoryView(accountID: controller.accountID).navigationTitle("Call History")
-                    } label: { Label("Call History", systemImage: "clock") }
+                    } label: { SettingsRowLabel(title: String(localized: "Call History"), systemImage: "clock") }
                     .accessibilityIdentifier("phone.settings.history")
                 }
                 Button { Task { await model.load(force: true) } } label: {
-                    Label("Refresh from samplehost", systemImage: "arrow.clockwise")
+                    SettingsRowLabel(title: String(localized: "Refresh from samplehost"), systemImage: "arrow.clockwise")
                 }
                 .disabled(model.busy)
                 .accessibilityIdentifier("phone.settings.refresh")
             }
-        } header: { Text("samplehost") }
+        } footer: {
+            if let guidance = model.guidance, !model.ready && !replacingKey && model.error == nil && model.activity == nil {
+                InkBotSectionFooter { Text(guidance) }
+            } else if model.saved == nil && !model.keyUnavailable && model.error == nil {
+                InkBotSectionFooter { Text("Let an AI assistant place calls for you from chat. You review each call before it dials.") }
+            }
+        }
     }
 
     private var credential: some View {
@@ -165,31 +159,35 @@ struct PhoneSettingsView: View {
                         .disabled(model.busy)
                 }
             } header: {
-                Text(replacingKey ? String(localized: "Replace API Key") : String(localized: "Connect Your Account"))
+                InkBotSectionLabel { Text(replacingKey ? String(localized: "Replace API Key") : String(localized: "Connect Your Account")) }
             } footer: {
-                Text(replacingKey
-                     ? String(localized: "InkBot checks the new key before replacing the old one. Local history stays here. If the account is different, review the number and assistant again.")
-                     : String(localized: "InkBot stores the key in this device’s Keychain for this account and sends it only to samplehost. Connecting checks your setup without making changes. samplehost bills your calls."))
+                InkBotSectionFooter {
+                    Text(replacingKey
+                         ? String(localized: "InkBot checks the new key before replacing the old one. Local history stays here. If the account is different, review the number and assistant again.")
+                         : String(localized: "InkBot stores the key in this device’s Keychain for this account and sends it only to samplehost. Connecting checks your setup without making changes. samplehost bills your calls."))
+                }
             }
             Section {
-                Text("You’ll need credit and an active voice number. In the samplehost portal, go to Keys & Credentials › API Keys.")
-                    .font(Font.inkBot(.subheadline))
                 portal
                 guide
-            } header: { Text("Getting Started") }
+            } footer: {
+                InkBotSectionFooter {
+                    Text("You’ll need credit and an active voice number. In the samplehost portal, go to Keys & Credentials › API Keys.")
+                }
+            }
         }
     }
 
     private var portal: some View {
         Link(destination: URL(string: "https://portal.samplehost.invalid/")!) {
-            Label("Open samplehost Portal", systemImage: "arrow.up.right.square")
+            SettingsRowLabel(title: String(localized: "Open samplehost Portal"), systemImage: "arrow.up.right.square")
         }
         .accessibilityIdentifier("phone.settings.portal")
     }
 
     private var guide: some View {
         NavigationLink { PhoneGuideView().navigationTitle("Setup & how to use") } label: {
-            Label("Setup & how to use guide", systemImage: "book")
+            SettingsRowLabel(title: String(localized: "Setup & how to use guide"), systemImage: "book")
         }
         .accessibilityIdentifier("phone.settings.guide")
     }
@@ -203,6 +201,7 @@ struct PhoneSettingsView: View {
                     Text("Select").tag("")
                     ForEach(resources.numbers) { Text($0.phone_number).tag($0.phone_number) }
                 }
+                .inkBotMenuPicker()
                 .accessibilityIdentifier("phone.settings.from")
                 if !resources.apps.isEmpty {
                     Picker("Voice Connection", selection: $model.draft.connection) {
@@ -211,6 +210,7 @@ struct PhoneSettingsView: View {
                             Text($0.name).tag($0.id)
                         }
                     }
+                    .inkBotMenuPicker()
                     .accessibilityIdentifier("phone.settings.connection")
                 }
                 if let warning = PhoneConnectionResolver.nonCallControlWarning(selectedNumber: model.number,
@@ -227,7 +227,7 @@ struct PhoneSettingsView: View {
                         .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
-        } header: { Text("Caller ID") }
+        } header: { InkBotSectionLabel { Text("Caller ID") } }
         .disabled(!model.canChange)
 
         if !resources.numbers.isEmpty {
@@ -237,6 +237,7 @@ struct PhoneSettingsView: View {
                         Text("Select").tag("")
                         ForEach(resources.assistants) { Text($0.name).tag($0.id) }
                     }
+                    .inkBotMenuPicker()
                     .accessibilityIdentifier("phone.settings.assistant")
                 }
                 if !resources.assistants.contains(where: { $0.name == PhoneAskOwner.assistantName || $0.name == PhoneAskOwner.legacyAssistantName }) {
@@ -248,8 +249,8 @@ struct PhoneSettingsView: View {
                 TextField("Your name (optional)", text: $model.draft.ownerName)
                     .textContentType(.name).autocorrectionDisabled()
                     .accessibilityIdentifier("phone.settings.name")
-            } header: { Text("Who Speaks") } footer: {
-                Text("The assistant can say who it’s calling for. A dedicated assistant keeps these settings separate from your other samplehost assistants.")
+            } header: { InkBotSectionLabel { Text("Who Speaks") } } footer: {
+                InkBotSectionFooter { Text("The assistant can say who it’s calling for. A dedicated assistant keeps these settings separate from your other samplehost assistants.") }
             }
             .disabled(!model.canChange)
         }
@@ -284,8 +285,8 @@ struct PhoneSettingsView: View {
         if model.resources != nil {
             Section {
                 Toggle("Record Calls", isOn: $model.draft.recordCalls).accessibilityIdentifier("phone.settings.record")
-            } header: { Text("Privacy") } footer: {
-                Text("Saving and placing calls syncs recording on the selected samplehost assistant wherever it’s used. Recordings stay in samplehost. When recording is on, the opening line says so.")
+            } footer: {
+                InkBotSectionFooter { Text("Saving and placing calls syncs recording on the selected samplehost assistant wherever it’s used. Recordings stay in samplehost. When recording is on, the opening line says so.") }
             }
             .disabled(!model.canChange)
             Section {
@@ -300,8 +301,8 @@ struct PhoneSettingsView: View {
         Section {
             Toggle("Send Call Results to the Chat", isOn: Binding(get: { model.draft.sendResults }, set: model.setSharing))
                 .accessibilityIdentifier("phone.settings.results")
-        } header: { Text("Chat Results") } footer: {
-            Text("The original chat receives the outcome, answers and transcript. Turning this off takes effect immediately and cancels unsent results. You can also opt out when reviewing a call.")
+        } footer: {
+            InkBotSectionFooter { Text("The original chat receives the outcome, answers and transcript. Turning this off takes effect immediately and cancels unsent results. You can also opt out when reviewing a call.") }
         }
         .disabled(model.busy)
     }
@@ -314,8 +315,8 @@ struct PhoneSettingsView: View {
                     .disabled(!model.canChange)
                     .accessibilityIdentifier("phone.settings.optimize")
             }
-        } header: { Text("Help & Tools") } footer: {
-            Text(String(localized: "\(String(localized: "The assistant stays on until the job is done. Safety stop at 30 minutes.")) Calls are billed to your samplehost account."))
+        } header: { InkBotSectionLabel { Text("Help & Tools") } } footer: {
+            InkBotSectionFooter { Text(String(localized: "\(String(localized: "The assistant stays on until the job is done. Safety stop at 30 minutes.")) Calls are billed to your samplehost account.")) }
         }
     }
 
@@ -331,7 +332,7 @@ struct PhoneSettingsView: View {
             Button("Disconnect", role: .destructive) { confirmation = .disconnect }
                 .disabled(!model.canChange)
                 .accessibilityIdentifier("phone.settings.disconnect")
-        } header: { Text("This Device") }
+        } header: { InkBotSectionLabel { Text("This Device") } }
     }
 
     private func connect() {
@@ -398,7 +399,7 @@ struct PhoneHistoryView: View {
 
     var body: some View {
         let calls = controller.calls.filter { $0.matchesHistory(query) }.sorted { $0.placedAt > $1.placedAt }
-        Form {
+        Form { Group {
             if controller.historySaveFailed { PhoneHistoryWarning(controller: controller) }
             if controller.calls.isEmpty {
                 Section { Text("No calls yet.").foregroundStyle(Color.inkBotLabel2) }
@@ -412,10 +413,11 @@ struct PhoneHistoryView: View {
                             .accessibilityIdentifier("phone.history.row")
                     }
                 } footer: {
-                    Text("The newest \(PhoneHistoryStore.maxCalls) calls for this account are kept on this device.")
+                    InkBotSectionFooter { Text("The newest \(PhoneHistoryStore.maxCalls) calls for this account are kept on this device.") }
                 }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotSettingsSpacing()
         .inkBotGroupedPage()
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: String(localized: "Name, number, purpose, or outcome"))

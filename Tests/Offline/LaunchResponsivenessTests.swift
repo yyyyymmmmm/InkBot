@@ -3,6 +3,49 @@ import Testing
 @testable import InkBot
 
 @MainActor @Suite struct LaunchResponsivenessTests {
+    @Test func launchMetadataYieldsToChatAndResumesOnceWhenIdle() async {
+        let clock = ReadFlightTests.FakeClock()
+        let gate = LaunchMetadataGate(clock: clock)
+        var reads = 0
+        func update(_ ready: Bool = true, active: Bool = true, busy: Bool = false) {
+            gate.update(connected: ready, foreground: active, working: busy) { reads += 1 }
+        }
+        update(false)
+        #expect(clock.pending == 0)
+        update()
+        update()
+        #expect(clock.pending == 1)
+        await clock.advance(2.9)
+        update(busy: true)
+        await clock.advance(60)
+        #expect(reads == 0 && clock.pending == 0)
+        update()
+        await clock.advance(2)
+        update(active: false)
+        await clock.advance(5)
+        #expect(reads == 0 && clock.pending == 0)
+        update()
+        await clock.advance(3)
+        update(false)
+        update()
+        await clock.advance(3)
+        #expect(reads == 1)
+    }
+
+    @Test func replacingAccountCancelsOldMetadataTimer() async {
+        let clock = ReadFlightTests.FakeClock()
+        let gate = LaunchMetadataGate(clock: clock)
+        var reads: [String] = []
+        gate.update(connected: true, foreground: true, working: false) { reads.append("old") }
+        await clock.advance(2)
+        gate.reset()
+        gate.update(connected: true, foreground: true, working: false) { reads.append("new") }
+        await clock.advance(2)
+        #expect(reads.isEmpty)
+        await clock.advance(1)
+        #expect(reads == ["new"])
+    }
+
     private final class State {
         var input = LaunchReadinessInput(target: .chat(hasCachedMessages: false, listDone: false,
             chatSettled: false, chatFinished: false, chatGone: false), offline: false, signedOut: false)

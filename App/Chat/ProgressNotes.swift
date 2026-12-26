@@ -11,7 +11,7 @@ import Foundation
 // are the answer, however many steps ran before them. A note before a message to another bot, a picture, a draft, a
 // product card or a question stays: what follows it is a row of its own, not the line. Words that carry a picture or
 // a file, and long ones (a findings summary written midway), keep their bubble: they are something to read, not a note
-// on progress. One Line and At the Bottom only, and not with After Reply › Hide (no line to fold into).
+// on progress. The compact timeline keeps public updates in place through completion.
 
 nonisolated enum ProgressNotes {
     /// Longer than this is a message, not a note (the same bar as `UpdateGroups.answerLength`).
@@ -22,7 +22,10 @@ nonisolated enum ProgressNotes {
 
     /// The indexes of `m`'s text parts (at `index` in the chat) that fold into its line; empty while its turn works.
     static func folded(_ m: ChatMessage, at index: Int, input: ChatRowBuilder.Input) -> Set<Int> {
-        guard !m.isStreaming, m.error == nil, m.sender == nil, !working(at: index, input: input) else { return [] }
+        // Moving visible prose into the detail sheet at the end of a turn makes the
+        // answer jump. A public update is also distinct from a reasoning summary.
+        guard input.activity.style != .line, !m.isStreaming, m.error == nil, m.sender == nil,
+              !working(at: index, input: input) else { return [] }
         var out: Set<Int> = []
         var pending: [Int] = []      // notes waiting for a step after them
         var stepped: [Int] = []      // notes with a step after them, waiting for words after that

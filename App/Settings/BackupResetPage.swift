@@ -9,11 +9,6 @@ enum BackupResetPage {
     static func make(model: SettingsRootModel, actions: SettingsFileActions) -> UIViewController {
         let page = SettingsPageController(title: title, BackupResetPageView(model: model, actions: actions))
         page.view.accessibilityIdentifier = "settings.backup-reset-page"
-        #if targetEnvironment(macCatalyst)
-        page.view.backgroundColor = InkBotPalette.paneGroupedPage
-        #else
-        page.view.backgroundColor = InkBotPalette.page
-        #endif
         return page
     }
 }
@@ -23,12 +18,9 @@ struct BackupResetPageView: View {
     let actions: SettingsFileActions
 
     var body: some View {
-        List { Group {
-            Section { SettingsToolLink(id: "import-sessions", router: actions.router) }
+        InkBotSettingsList {
             BackupResetSection(model: model, actions: actions)
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .accessibilityIdentifier("settings.backup-reset-list")
     }
 }
@@ -59,14 +51,16 @@ struct BackupResetSection: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .inkBotMacBordered()
             } else {
-                Button("Export Settings…") { actions.export() }
-                    .accessibilityIdentifier("settings.export")
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { actions.exportAnchor = $0 }
-                Button("Import Settings…") { actions.pickImport() }
-                    .accessibilityIdentifier("settings.import")
-                Button("Reset to Defaults…", role: .destructive) { actions.confirmReset() }
-                    .disabled(model.resetting)
-                    .accessibilityIdentifier("settings.reset")
+                SettingsToolLink(id: "import-sessions", router: actions.router)
+                Button { actions.export() } label: {
+                    SettingsRowLabel(title: String(localized: "Export Settings…"), systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier("settings.export")
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { actions.exportAnchor = $0 }
+                Button { actions.pickImport() } label: {
+                    SettingsRowLabel(title: String(localized: "Import Settings…"), systemImage: "square.and.arrow.down")
+                }
+                .accessibilityIdentifier("settings.import")
             }
         } header: {
             if let headerTitle { InkBotSectionLabel { Text(headerTitle) } }
@@ -75,5 +69,12 @@ struct BackupResetSection: View {
                 Text(status).foregroundStyle(Color.inkBotLabel).accessibilityIdentifier("settings.file-status")
             }
         } }
+        if !DeviceWord.isMac {
+            Section {
+                Button("Reset to Defaults…", role: .destructive) { actions.confirmReset() }
+                    .disabled(model.resetting)
+                    .accessibilityIdentifier("settings.reset")
+            }
+        }
     }
 }

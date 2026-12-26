@@ -253,7 +253,8 @@ public class ReplyLayoutTests
         var rows = ReplyLayout.Build(Reply(Split), new ReplyContext { Style = ToolCallStyle.Line });
         var line = Assert.IsType<StepsRow>(rows[0]);
         Assert.True(line.IsLine);
-        Assert.Equal("Worked for 42s · 2 steps", line.Title);
+        Assert.Equal("Completed · 2 steps", line.Title);
+        Assert.Equal("42s", line.Meta);
         Assert.Equal(StepGlyph.Worked, line.Glyph);
         Assert.Equal("plan\n\nChecking.", line.Thought);
         Assert.Equal(["t1", "t2"], line.Steps.Select(s => s.Id));
@@ -262,23 +263,34 @@ public class ReplyLayoutTests
         Assert.Empty(rows.OfType<ThoughtRow>());
     }
 
-    [Fact]
-    public void UntimedStepsSayWhatTheReplyDid()
+    [Theory]
+    [InlineData(9.9, null)]
+    [InlineData(10, "10s")]
+    public void SummaryUsesTheLiveClockThreshold(double duration, string? stamp)
     {
-        var rows = ReplyLayout.Build(Reply(new ToolPart(Call("t1", "terminal", """{"command":"npm test"}""")), new TextPart("ok")),
+        var rows = ReplyLayout.Build(Reply(new ToolPart(Call("a", "read_file", seconds: duration)), new TextPart("ok")),
             new ReplyContext { Style = ToolCallStyle.Line });
-        Assert.Equal("Ran 1 command", Assert.IsType<StepsRow>(rows[0]).Title);
+        Assert.Equal(stamp, Assert.IsType<StepsRow>(rows[0]).Meta);
     }
 
     [Fact]
-    public void TheMacsDefaultLine()
+    public void UntimedStepsDoNotInventADuration()
+    {
+        var rows = ReplyLayout.Build(Reply(new ToolPart(Call("t1", "terminal", """{"command":"npm test"}""")), new TextPart("ok")),
+            new ReplyContext { Style = ToolCallStyle.Line });
+        Assert.Equal("Completed · 1 step", Assert.IsType<StepsRow>(rows[0]).Title);
+        Assert.Null(Assert.IsType<StepsRow>(rows[0]).Meta);
+    }
+
+    [Fact]
+    public void LegacyBottomSummary()
     {
         // At the Bottom, done, no time known: the summary is the title, the count apart (03-inspector-steps-after.png).
         var reply = Reply(
             new ToolPart(Call("1", "tool_describe", """{"names":["web_search"]}""")), new TextPart("I looked up how to search first."),
             new ToolPart(Call("2", "read_file", """{"path":"big.txt"}""")), new TextPart("The script ran."),
             new ToolPart(Call("3", "terminal", """{"command":"cd /app"}""")), new TextPart("I read the big file."));
-        var rows = ReplyLayout.Build(reply, new ReplyContext());
+        var rows = ReplyLayout.Build(reply, new ReplyContext { Style = ToolCallStyle.Bottom });
         var line = Assert.IsType<StepsRow>(rows[0]);
         Assert.Equal("Checked how to use web search, explored big.txt, ran 1 command", line.Title);
         Assert.Equal("3 steps", line.Meta);
@@ -289,10 +301,40 @@ public class ReplyLayoutTests
     }
 
     [Fact]
+    public void SummaryCanHideSuccessButNeverAnUnresolvedStep()
+    {
+        var hidden = new ReplyContext { HideSteps = true };
+        var done = Reply(new ToolPart(Call("read", "read_file")), new TextPart("Done"));
+        Assert.Empty(ReplyLayout.Build(done, hidden).OfType<StepsRow>());
+        Assert.Single(ReplyLayout.Build(done, hidden with { Revealed = true }).OfType<StepsRow>());
+        var failed = Reply(new ToolPart(Call("write", "write_file", state: ToolState.Failed)), new TextPart("Prepared the summary."));
+        var row = Assert.IsType<StepsRow>(ReplyLayout.Build(failed, hidden)[0]);
+        Assert.Equal("Step failed", row.Title);
+        Assert.False(row.Live);
+        Assert.Equal("Stopped", Assert.IsType<StepsRow>(ReplyLayout.Build(done with { Interrupted = true }, hidden)[0]).Title);
+        Assert.Single(ReplyLayout.Build(done with { Error = "Unknown outcome" }, hidden).OfType<StepsRow>());
+        var unconfirmed = Reply(new ToolPart(Call("send", "send_message", state: ToolState.Running)));
+        Assert.Equal("Result unconfirmed", Assert.IsType<StepsRow>(ReplyLayout.Build(unconfirmed, hidden)[0]).Title);
+    }
+
+    [Fact]
+    public void ApprovalPausesTheOnlyLiveRow()
+    {
+        var m = Reply(new ToolPart(Call("send", "send_message", state: ToolState.Running))) with { IsStreaming = true };
+        var work = new ReplyContext { Working = true, HideSteps = true };
+        var active = Assert.IsType<StepsRow>(Assert.Single(ReplyLayout.Build(m, work)));
+        var waiting = Assert.IsType<StepsRow>(Assert.Single(ReplyLayout.Build(m, work with { WaitsOnUser = true })));
+        Assert.True(active.Live);
+        Assert.Equal(active.Key, waiting.Key);
+        Assert.False(waiting.Live);
+        Assert.Equal("Waiting for your reply", waiting.Title);
+    }
+
+    [Fact]
     public void AtTheBottomHoldsTheLineWhileTheTurnRuns()
     {
         var running = Reply(new ToolPart(Call("1", "terminal", """{"command":"npm test"}""", ToolState.Running))) with { IsStreaming = true };
-        var rows = ReplyLayout.Build(running, new ReplyContext { RunningTail = true, Working = true });
+        var rows = ReplyLayout.Build(running, new ReplyContext { Style = ToolCallStyle.Bottom, RunningTail = true, Working = true });
         Assert.Empty(rows.OfType<StepsRow>());
         var line = ReplyLayout.Build(running, new ReplyContext { Style = ToolCallStyle.Line, Working = true }).OfType<StepsRow>().Single();
         Assert.Equal("Running npm test", line.Title);

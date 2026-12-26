@@ -1,4 +1,4 @@
-// Native QR code scanner and Photos QR image importer for OpenClaw `/pair qr` and `openclaw qr` setup codes.
+// Gateway QR capture and local image import. Each engine accepts its own setup format.
 
 import AVFoundation
 import PhotosUI
@@ -9,7 +9,55 @@ import UniformTypeIdentifiers
 import VisionKit
 #endif
 
-struct OpenClawQRScannerSheet: View {
+nonisolated enum GatewayQRMode: String, Identifiable, Sendable {
+    case hermes, openclaw
+
+    var id: String { rawValue }
+
+    enum Scan: Sendable, Equatable {
+        case address(String), setup(OpenClawSetupLink), invalid(String)
+    }
+
+    func decodeImage(_ data: Data) -> Scan {
+        switch OpenClawSetupCode.imagePayloads(data) {
+        case .failure(let error): return .invalid(error.userMessage)
+        case .success(let payloads): return parse(payloads)
+        }
+    }
+
+    func parse(_ payloads: [String]) -> Scan {
+        switch self {
+        case .openclaw:
+            switch OpenClawSetupCode.parsePayloads(payloads) {
+            case .success(let link): return .setup(link)
+            case .failure(let error): return .invalid(error.userMessage)
+            }
+        case .hermes:
+            // Allow just the setup link, never a generic website, multiple targets, or a login payload.
+            guard payloads.count == 1, let payload = payloads.first, payload.utf8.count <= 1024,
+                  let url = URL(string: payload, encodingInvalidCharacters: false),
+                  url.user == nil, url.password == nil, url.fragment == nil, url.port == nil, url.path.isEmpty,
+                  let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+                  items.count == 1, let raw = items.first?.value,
+                  case .connect(let address)? = NotificationRules.link(url, scheme: AppIdentity.current.urlScheme),
+                  raw.lowercased() == address || raw.lowercased() == address + "/",
+                  let target = try? GatewayAddress.validated(address),
+                  (1...65535).contains(target.port ?? 443),
+                  let host = target.host, host.utf8.count <= 253,
+                  host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy(Self.validLabel) else {
+                return .invalid(String(localized: "Scan a single Hermes setup QR code with an HTTPS server address."))
+            }
+            return .address(target.absoluteString)
+        }
+    }
+
+    private static func validLabel(_ label: Substring) -> Bool {
+        (1...63).contains(label.utf8.count) && label.first != "-" && label.last != "-" &&
+        label.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
+    }
+}
+
+struct GatewayQRScannerSheet: View {
     private enum QRImage: Equatable {
         case photo(PhotosPickerItem)
         case file(URL)
@@ -18,6 +66,7 @@ struct OpenClawQRScannerSheet: View {
     private enum Availability: Equatable {
         case checking
         case ready
+        case review(String)
         case cameraDenied
         case cameraRestricted
         case unavailable(String)
@@ -26,19 +75,29 @@ struct OpenClawQRScannerSheet: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
+    let mode: GatewayQRMode
+    let onAddress: (String) -> Void
     let onSetupLink: (OpenClawSetupLink) -> Void
     let onPasteCode: () -> Void
     let onDismiss: () -> Void
 
     @State private var availability: Availability = .checking
     @State private var torchEnabled = false
-    @State private var toastMessage: String?
-    @State private var toastDismissTask: Task<Void, Never>?
+    @State private var scanError: String?
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var choosingFile = false
     @State private var qrImage: QRImage?
     @State private var finished = false
     private var isDecodingPhoto: Bool { qrImage != nil }
+
+    private var hermes: Bool { mode == .hermes }
+    private var hermesImportHint: String {
+        String(localized: "Choose an image of the Hermes setup QR code, or enter the server address manually.")
+    }
+    private var scannerTitle: String {
+        if hermes { return String(localized: "Hermes Setup") }
+        return DeviceWord.isMac ? String(localized: "OpenClaw Setup") : String(localized: "Scan OpenClaw QR")
+    }
 
     var body: some View {
         NavigationStack {
@@ -54,6 +113,8 @@ struct OpenClawQRScannerSheet: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.inkBotPage.ignoresSafeArea())
 
+                case .review(let address):
+                    reviewAddress(address)
                 case .ready:
                     #if !targetEnvironment(macCatalyst)
                     liveScannerContent
@@ -62,7 +123,7 @@ struct OpenClawQRScannerSheet: View {
                         symbol: "qrcode.viewfinder",
                         tint: Color.inkBotLabel2,
                         title: String(localized: "Choose a QR Image"),
-                        message: String(localized: "Select a screenshot of your /pair qr or openclaw qr code from Photos, or paste the setup code instead."),
+                        message: hermes ? hermesImportHint : String(localized: "Select a screenshot of your /pair qr or openclaw qr code from Photos, or paste the setup code instead."),
                         showOpenSettings: false,
                         showRetry: false
                     )
@@ -73,7 +134,7 @@ struct OpenClawQRScannerSheet: View {
                         symbol: "camera.fill",
                         tint: Color.inkBotOrange,
                         title: String(localized: "Camera Access Needed"),
-                        message: String(localized: "Allow camera access in Settings to scan your /pair qr code, or choose a QR screenshot from Photos or paste the setup code below."),
+                        message: hermes ? hermesImportHint : String(localized: "Allow camera access in Settings to scan your /pair qr code, or choose a QR screenshot from Photos or paste the setup code below."),
                         showOpenSettings: true,
                         showRetry: false
                     )
@@ -83,7 +144,7 @@ struct OpenClawQRScannerSheet: View {
                         symbol: "lock.shield.fill",
                         tint: Color.inkBotRed,
                         title: String(localized: "Camera Restricted"),
-                        message: String(localized: "Camera access is restricted on this device. Choose a QR screenshot from Photos or paste a setup code instead."),
+                        message: hermes ? hermesImportHint : String(localized: "Camera access is restricted on this device. Choose a QR screenshot from Photos or paste a setup code instead."),
                         showOpenSettings: false,
                         showRetry: false
                     )
@@ -93,18 +154,18 @@ struct OpenClawQRScannerSheet: View {
                         symbol: "qrcode.viewfinder",
                         tint: Color.inkBotLabel2,
                         title: DeviceWord.isMac ? String(localized: "Import QR Image") : String(localized: "Camera Scanner Unavailable"),
-                        message: reason,
+                        message: hermes ? hermesImportHint : reason,
                         showOpenSettings: false,
                         showRetry: Self.cameraScannerSupported
                     )
                 }
             }
-            .navigationTitle(DeviceWord.isMac ? String(localized: "OpenClaw Setup") : String(localized: "Scan OpenClaw QR"))
+            .navigationTitle(scannerTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { finish(onDismiss) }
-                        .accessibilityIdentifier("openclaw-qr-cancel")
+                        .accessibilityIdentifier("\(mode.rawValue)-qr-cancel")
                 }
                 if availability == .ready {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -112,7 +173,7 @@ struct OpenClawQRScannerSheet: View {
                             Label("Choose QR Image from Files", systemImage: "folder")
                         }
                         .disabled(isDecodingPhoto)
-                        .accessibilityIdentifier("openclaw-qr-file-toolbar")
+                        .accessibilityIdentifier("\(mode.rawValue)-qr-file-toolbar")
                     }
                 }
             }
@@ -132,7 +193,7 @@ struct OpenClawQRScannerSheet: View {
             case .success(let url): qrImage = .file(url)
             case .failure(let error):
                 if (error as? CocoaError)?.code != .userCancelled {
-                    showToast(OpenClawSetupCodeError.unreadableImage.userMessage)
+                    showScanError(OpenClawSetupCodeError.unreadableImage.userMessage)
                 }
             }
         }
@@ -141,8 +202,6 @@ struct OpenClawQRScannerSheet: View {
             await decode(qrImage)
         }
         .onDisappear {
-            toastDismissTask?.cancel()
-            toastDismissTask = nil
             torchEnabled = false
         }
     }
@@ -150,15 +209,12 @@ struct OpenClawQRScannerSheet: View {
     #if !targetEnvironment(macCatalyst)
     private var liveScannerContent: some View {
         ZStack {
-            OpenClawDataScannerRepresentable(
+            GatewayDataScannerRepresentable(
                 torchEnabled: $torchEnabled,
-                onSetupLink: { link in
-                    finish { onSetupLink(link) }
-                },
-                onInvalidPayload: { message in
-                    showToast(message)
-                },
+                mode: mode,
+                onScan: receive,
                 onUnavailable: { reason in
+                    if case .review = availability { return }
                     torchEnabled = false
                     availability = .unavailable(reason)
                 }
@@ -175,7 +231,7 @@ struct OpenClawQRScannerSheet: View {
                     .frame(width: 240, height: 240)
                     .accessibilityHidden(true)
 
-                Text("Point at /pair qr or openclaw qr")
+                Text(hermes ? String(localized: "Point at the Hermes setup QR code") : String(localized: "Point at /pair qr or openclaw qr"))
                     .font(Font.inkBot(.subheadline, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .padding(.horizontal, dp(14))
@@ -185,12 +241,12 @@ struct OpenClawQRScannerSheet: View {
             .allowsHitTesting(false)
 
             VStack {
-                if let toastMessage {
+                if let scanError {
                     HStack(spacing: dp(10)) {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(Color.inkBotOrange)
                             .accessibilityHidden(true)
-                        Text(toastMessage)
+                        Text(scanError)
                             .font(Font.inkBot(.footnote, weight: .medium))
                             .foregroundStyle(Color.white)
                             .multilineTextAlignment(.leading)
@@ -251,7 +307,7 @@ struct OpenClawQRScannerSheet: View {
                     Button {
                         finish(onPasteCode)
                     } label: {
-                        Label("Paste Code", systemImage: "doc.on.clipboard")
+                        Label(hermes ? String(localized: "Enter Address") : String(localized: "Paste Code"), systemImage: hermes ? "keyboard" : "doc.on.clipboard")
                             .font(Font.inkBot(.subheadline, weight: .semibold))
                             .foregroundStyle(Color.white)
                             .padding(.horizontal, dp(14))
@@ -264,7 +320,7 @@ struct OpenClawQRScannerSheet: View {
                 .padding(.horizontal, dp(20))
             }
         }
-        .animation(InkBotMotion.swiftUI(.snappy), value: toastMessage)
+        .animation(InkBotMotion.swiftUI(.snappy), value: scanError)
     }
     #endif
 
@@ -291,12 +347,12 @@ struct OpenClawQRScannerSheet: View {
                 }
                 .padding(.horizontal, dp(24))
 
-                if let toastMessage {
+                if let scanError {
                     HStack(spacing: dp(8)) {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(Color.inkBotOrange)
                             .accessibilityHidden(true)
-                        Text(toastMessage)
+                        Text(scanError)
                             .font(Font.inkBot(.footnote))
                             .foregroundStyle(Color.inkBotLabel2)
                             .multilineTextAlignment(.leading)
@@ -334,7 +390,7 @@ struct OpenClawQRScannerSheet: View {
                     .inkBotGlassButtonStyle()
                     .controlSize(.large)
                     .disabled(isDecodingPhoto)
-                    .accessibilityIdentifier("openclaw-qr-choose-file")
+                    .accessibilityIdentifier("\(mode.rawValue)-qr-choose-file")
 
                     PhotosPicker(selection: $selectedPhoto, matching: .images) {
                         Label("Choose QR from Photos", systemImage: "photo.on.rectangle")
@@ -344,18 +400,18 @@ struct OpenClawQRScannerSheet: View {
                     .inkBotGlassButtonStyle()
                     .controlSize(.large)
                     .disabled(isDecodingPhoto)
-                    .accessibilityIdentifier("openclaw-qr-choose-photo")
+                    .accessibilityIdentifier("\(mode.rawValue)-qr-choose-photo")
 
                     Button {
                         finish(onPasteCode)
                     } label: {
-                        Label("Paste Setup Code", systemImage: "doc.on.clipboard")
+                        Label(hermes ? String(localized: "Enter Address") : String(localized: "Paste Setup Code"), systemImage: hermes ? "keyboard" : "doc.on.clipboard")
                             .font(Font.inkBot(.headline))
                             .frame(maxWidth: .infinity)
                     }
                     .inkBotGlassButtonStyle()
                     .controlSize(.large)
-                    .accessibilityIdentifier("openclaw-qr-paste-fallback")
+                    .accessibilityIdentifier("\(mode.rawValue)-qr-paste-fallback")
 
                     if showRetry {
                         Button("Try Camera Again") {
@@ -373,7 +429,33 @@ struct OpenClawQRScannerSheet: View {
         .background(Color.inkBotPage.ignoresSafeArea())
     }
 
+    private func reviewAddress(_ address: String) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: dp(16)) {
+                Text("Check the server address")
+                    .font(Font.inkBot(.title2, weight: .bold))
+                Text(verbatim: address)
+                    .font(Font.inkBot(.body))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("hermes-qr-address")
+                Text("Compare this address with the one on your computer before continuing.")
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
+                Button {
+                    finish { onAddress(address) }
+                } label: {
+                    Text("Use This Address").frame(maxWidth: .infinity)
+                }
+                .inkBotGlassProminentButtonStyle()
+                .controlSize(.large)
+                .accessibilityIdentifier("hermes-qr-confirm")
+            }
+            .padding(dp(24))
+        }
+    }
+
     private func evaluateAvailability(requestPermissionIfNeeded: Bool) async {
+        if case .review = availability { return }
         #if targetEnvironment(macCatalyst)
         availability = .unavailable(String(localized: "Choose a screenshot of your OpenClaw QR code from Finder or Photos, or paste the setup code."))
         #else
@@ -384,6 +466,7 @@ struct OpenClawQRScannerSheet: View {
         var status = AVCaptureDevice.authorizationStatus(for: .video)
         if status == .notDetermined, requestPermissionIfNeeded {
             _ = await AVCaptureDevice.requestAccess(for: .video)
+            if case .review = availability { return }
             status = AVCaptureDevice.authorizationStatus(for: .video)
         }
         switch status {
@@ -412,45 +495,54 @@ struct OpenClawQRScannerSheet: View {
     }
 
     private func decode(_ source: QRImage) async {
-        let result: Result<OpenClawSetupLink, OpenClawSetupCodeError>
+        scanError = nil
+        let result: GatewayQRMode.Scan
+        let decoder = mode
         switch source {
         case .photo(let item):
             let data = try? await item.loadTransferable(type: Data.self)
             guard !Task.isCancelled else { return }
             result = await Task.detached(priority: .userInitiated) {
-                data.map(OpenClawSetupCode.decodeImage) ?? .failure(.unreadableImage)
+                data.map(decoder.decodeImage) ?? .invalid(OpenClawSetupCodeError.unreadableImage.userMessage)
             }.value
         case .file(let url):
             result = await Task.detached(priority: .userInitiated) {
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
-                    return Result<OpenClawSetupLink, OpenClawSetupCodeError>.failure(.unreadableImage)
+                    return GatewayQRMode.Scan.invalid(OpenClawSetupCodeError.unreadableImage.userMessage)
                 }
-                return OpenClawSetupCode.decodeImage(data)
+                return decoder.decodeImage(data)
             }.value
         }
         guard !Task.isCancelled, !finished, qrImage == source else { return }
         qrImage = nil
+        receive(result)
+    }
+
+    private func receive(_ result: GatewayQRMode.Scan) {
+        guard !finished else { return }
+        if case .review = availability { return }
         switch result {
-        case .success(let link):
+        case .address(let address):
+            // Let the person inspect the destination before a probe, Access lookup, or form mutation.
+            torchEnabled = false
+            qrImage = nil
+            availability = .review(address)
+            Haptics.play(.selection)
+        case .setup(let link):
             Haptics.play(.success)
             finish { onSetupLink(link) }
-        case .failure(let error):
-            showToast(error.userMessage)
+        case .invalid(let message):
+            guard scanError != message else { return }
+            showScanError(message)
             Haptics.play(.error)
         }
     }
 
-    private func showToast(_ message: String) {
+    private func showScanError(_ message: String) {
         InkBotAnnounce.say(message, priority: .high, coalesce: true)
-        toastMessage = message
-        toastDismissTask?.cancel()
-        toastDismissTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
-            toastMessage = nil
-        }
+        scanError = message
     }
 
     private static var cameraScannerSupported: Bool {
@@ -467,24 +559,25 @@ struct OpenClawQRScannerSheet: View {
 }
 
 #if !targetEnvironment(macCatalyst)
-private struct OpenClawDataScannerRepresentable: UIViewControllerRepresentable {
+private struct GatewayDataScannerRepresentable: UIViewControllerRepresentable {
     @Binding var torchEnabled: Bool
-    let onSetupLink: (OpenClawSetupLink) -> Void
-    let onInvalidPayload: (String) -> Void
+    let mode: GatewayQRMode
+    let onScan: (GatewayQRMode.Scan) -> Void
     let onUnavailable: (String) -> Void
 
-    func makeUIViewController(context: Context) -> OpenClawDataScannerContainer {
-        OpenClawDataScannerContainer(
+    func makeUIViewController(context: Context) -> GatewayDataScannerContainer {
+        GatewayDataScannerContainer(
             delegate: context.coordinator,
+            multiple: mode == .hermes,
             onStartError: { message in context.coordinator.reportUnavailable(message) }
         )
     }
 
-    func updateUIViewController(_ uiViewController: OpenClawDataScannerContainer, context _: Context) {
+    func updateUIViewController(_ uiViewController: GatewayDataScannerContainer, context _: Context) {
         uiViewController.setTorchEnabled(torchEnabled)
     }
 
-    static func dismantleUIViewController(_ uiViewController: OpenClawDataScannerContainer, coordinator _: Coordinator) {
+    static func dismantleUIViewController(_ uiViewController: GatewayDataScannerContainer, coordinator _: Coordinator) {
         uiViewController.stopScanningAndDisableTorch()
     }
 
@@ -492,12 +585,12 @@ private struct OpenClawDataScannerRepresentable: UIViewControllerRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
-        let parent: OpenClawDataScannerRepresentable
+        let parent: GatewayDataScannerRepresentable
         private var handled = false
         private var reportedUnavailable = false
         private var lastInvalidAt: Date = .distantPast
 
-        init(parent: OpenClawDataScannerRepresentable) { self.parent = parent }
+        init(parent: GatewayDataScannerRepresentable) { self.parent = parent }
 
         func reportUnavailable(_ message: String) {
             guard !reportedUnavailable else { return }
@@ -505,32 +598,32 @@ private struct OpenClawDataScannerRepresentable: UIViewControllerRepresentable {
             parent.onUnavailable(message)
         }
 
-        func dataScanner(_ dataScanner: DataScannerViewController, didAdd items: [RecognizedItem], allItems _: [RecognizedItem]) {
+        func dataScanner(_ dataScanner: DataScannerViewController, didAdd items: [RecognizedItem], allItems: [RecognizedItem]) {
             guard !handled else { return }
-            var rejected: OpenClawSetupCodeError?
-            for item in items {
-                guard case .barcode(let barcode) = item, let payload = barcode.payloadStringValue else { continue }
-                switch OpenClawSetupCode.parse(payload) {
-                case .success(let link):
-                    handled = true
-                    dataScanner.stopScanning()
-                    Haptics.play(.success)
-                    parent.onSetupLink(link)
-                    return
-                case .failure(let error):
-                    if rejected == nil || error == .insecureWebSocketURL { rejected = error }
-                }
+            let visible = parent.mode == .hermes ? allItems : items
+            let payloads = visible.compactMap { item -> String? in
+                guard case .barcode(let barcode) = item else { return nil }
+                return barcode.payloadStringValue
             }
-            if let rejected {
+            guard !payloads.isEmpty else { return }
+            let scan = parent.mode.parse(payloads)
+            if case .invalid = scan {
                 let now = Date()
                 guard now.timeIntervalSince(lastInvalidAt) >= 2.0 else { return }
                 lastInvalidAt = now
-                Haptics.play(.error)
-                parent.onInvalidPayload(rejected.userMessage)
+                parent.onScan(scan)
+                return
             }
+            handled = true
+            dataScanner.stopScanning()
+            parent.onScan(scan)
         }
 
-        func dataScanner(_: DataScannerViewController, didRemove _: [RecognizedItem], allItems _: [RecognizedItem]) {}
+        func dataScanner(_ scanner: DataScannerViewController, didRemove _: [RecognizedItem], allItems: [RecognizedItem]) {
+            if parent.mode == .hermes, allItems.count == 1 {
+                dataScanner(scanner, didAdd: allItems, allItems: allItems)
+            }
+        }
 
         func dataScanner(_: DataScannerViewController, becameUnavailableWithError _: DataScannerViewController.ScanningUnavailable) {
             reportUnavailable(String(localized: "Camera became unavailable on this device."))
@@ -539,13 +632,14 @@ private struct OpenClawDataScannerRepresentable: UIViewControllerRepresentable {
 }
 
 @MainActor
-private final class OpenClawDataScannerContainer: UIViewController {
+private final class GatewayDataScannerContainer: UIViewController {
     private let scanner: DataScannerViewController
     private let onStartError: (String) -> Void
     private var hasStarted = false
 
-    init(delegate: DataScannerViewControllerDelegate, onStartError: @escaping (String) -> Void) {
-        scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])], isHighlightingEnabled: true)
+    init(delegate: DataScannerViewControllerDelegate, multiple: Bool, onStartError: @escaping (String) -> Void) {
+        scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])],
+                                            recognizesMultipleItems: multiple, isHighlightingEnabled: true)
         self.onStartError = onStartError
         super.init(nibName: nil, bundle: nil)
         scanner.delegate = delegate

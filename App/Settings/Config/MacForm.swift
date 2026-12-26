@@ -194,19 +194,21 @@ private struct MacReadableColumn: ViewModifier {
 
 extension View {
     /// [mac-ui-issues] Every row of a Settings list takes the Mac's room above and under it (`MacForm.settingsRowInset`).
-    /// On the list's content (a Group round its sections): set on the List itself it reaches no row. Nothing on the
-    /// iPhone and iPad.
+    /// Apply to the group of sections. A modifier on the List itself does not reach its rows.
     @ViewBuilder func inkBotMacSettingsRowInsets() -> some View {
         #if targetEnvironment(macCatalyst)
         modifier(MacSettingsRowInsets())
         #else
         // SwiftUI grouped lists otherwise keep the system's white/gray row surface.
         let _ = Theme.touch()
-        let themed = Theme.usesInkBotPalette && !Theme.isDesktop && !Backdrop.app.shows
-        self.listRowBackground(themed ? Color(uiColor: InkBotPalette.paneCard) : nil)
-            .listRowInsets(.horizontal, dp(SettingsListMetrics.rowInset))
+        let solid = !Theme.isDesktop && !Backdrop.app.shows
+        self.listRowBackground(solid ? Color.inkBotGroupedCard : nil)
+            .listRowInsets(EdgeInsets(top: dp(SettingsListMetrics.verticalInset),
+                                      leading: dp(SettingsListMetrics.rowInset),
+                                      bottom: dp(SettingsListMetrics.verticalInset),
+                                      trailing: dp(SettingsListMetrics.rowInset)))
             // Keep the system's one-pixel separators between rows, not around sections.
-            .listRowSeparatorTint(Color.inkBotStroke)
+            .listRowSeparatorTint(solid ? Color(uiColor: InkBotPalette.settingsHair) : Color.inkBotStroke)
         #endif
     }
 }
@@ -321,24 +323,15 @@ struct MacSwitch: View {
 
     private var standard: some View {
         let height = MacForm.switchHeight
-        // [Mac AAA 2026-11-16] [theme-audit] Any bright accent (including in Desktop Look) uses `Theme.inkSwitch` so
-        // the white knob never sits on a bright pastel or ivory track.
-        let on = Theme.inkSwitch.map { Color(uiColor: $0) } ?? (Theme.isDesktop ? Color.inkBotTintText : Color.inkBotTint)
-        // [mac] Stress test 2026-10-28 #51 (review): dimmed, the whole switch at 45 % was a grey knob on a navy track in
-        // the Desktop Look dark, neither on nor off. Now a dimmed switch keeps its state's shape: on is a paler accent
-        // track with the white knob at the trailing end, off an outlined empty track with a grey knob at the leading end.
-        // [mac] Stress test 2026-10-28 #51 (round 6): in the iOS look an off switch was a pale grey track on the white
-        // card and almost vanished. Its off track is now a visible grey with a hairline edge, as a Mac's switch; the
-        // Desktop Look's dark off track stays as it was (darker than on, which is the point there).
-        let desktop = Theme.isDesktop
-        let offFill = desktop ? Color.inkBotLabel3.opacity(enabled ? 0.45 : 0.18) : Color.inkBotLabel3.opacity(enabled ? 0.75 : 0.35)
+        let on = Color(uiColor: InkBotPalette.toggleOn)
+        let offFill = Color(uiColor: InkBotPalette.toggleOff).opacity(enabled ? 1 : 0.35)
         let track: Color = isOn ? on.opacity(enabled ? 1 : 0.4) : offFill
         return ZStack(alignment: isOn ? .trailing : .leading) {
             Capsule()
                 .fill(track)
                 .overlay {
-                    if !isOn, !enabled || !desktop {
-                        Capsule().strokeBorder(Color.inkBotLabel3.opacity(enabled ? 0.5 : 0.6), lineWidth: InkBotShape.hairline)
+                    if !isOn, !enabled {
+                        Capsule().strokeBorder(Color.inkBotLabel3.opacity(0.56), lineWidth: InkBotShape.hairline)
                     }
                 }
             Circle()
@@ -1143,7 +1136,7 @@ struct SettingsChevron: View {
         } else {
             Image(systemName: "chevron.forward")
                 .font(Font.inkBot(.footnote, weight: .semibold))
-                .foregroundStyle(Color.inkBotLabel3)
+                .foregroundStyle(Color(uiColor: InkBotPalette.settingsChevron))
                 .accessibilityHidden(true)
         }
     }
@@ -1156,7 +1149,7 @@ struct MacChevron: View {
         Image(systemName: "chevron.forward")
             .font(Font.inkBot(.caption2, weight: .semibold))
             .imageScale(.small)
-            .foregroundStyle(Color.inkBotLabel3)
+            .foregroundStyle(Color(uiColor: InkBotPalette.settingsChevron))
             .accessibilityHidden(true)
     }
 
@@ -1166,10 +1159,10 @@ struct MacChevron: View {
             .applying(UIImage.SymbolConfiguration(weight: .semibold)))
     }
 
-    /// The chevron in a view of its own, in the third label colour.
+    /// UIKit uses the same disclosure colour as SwiftUI.
     @MainActor static func view() -> UIImageView {
         let view = UIImageView(image: image)
-        view.tintColor = InkBotPalette.label3
+        view.tintColor = InkBotPalette.settingsChevron
         view.isAccessibilityElement = false
         return view
     }
@@ -1203,27 +1196,33 @@ extension UITableViewCell {
     }
 }
 
-/// [mac] #51: one choice in an option list. On the Mac a radio button leads and the name is in the label colour (the
-/// names were link blue and the choice a ✓ about 680 pt away); elsewhere the name and a trailing ✓, as before.
+/// A single choice. Keep label width stable when selection moves, including for long model names.
+/// The Mac uses a leading radio, iPhone and iPad a trailing checkmark.
 struct InkBotOptionRowLabel: View {
     var title: String
     var selected: Bool
+    var detail: String? = nil
 
     var body: some View {
-        // [mac] Stress test 2026-10-28 #51 (round 6): one size on every page (the app's body, not the host's: a page
-        // hosted outside InkBotScaledRoot drew the system body, about 14 px against 16) and the radio on the first line.
-        HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 12) {
-            if DeviceWord.isMac {
-                InkBotRadioMark(selected: selected)
+        HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center,
+               spacing: DeviceWord.isMac ? MacForm.radioGap : InkBotSpacing.itemGap) {
+            InkBotRadioMark(selected: selected)
+            VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
+                Text(title)
+                    .foregroundStyle(Color.inkBotLabel)
+                    .font(Font.inkBot(.body))
+                if let detail, !detail.isEmpty {
+                    Text(detail)
+                        .font(Font.inkBotDetail)
+                        .foregroundStyle(Color.inkBotDetail)
+                }
             }
-            Text(title).foregroundStyle(Color.inkBotLabel)
-                .font(Font.inkBot(.body))
-            Spacer()
-            if !DeviceWord.isMac, selected {
-                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.inkBotTint)
-            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            InkBotCheckMark(selected: selected, reservesSpace: true)
+                .accessibilityHidden(true)
         }
-        .padding(.vertical, DeviceWord.isMac ? 0 : dp(4))
         .contentShape(Rectangle())
     }
 }
@@ -1292,21 +1291,14 @@ extension View {
 /// The trailing ✓ of a chosen row off the Mac; nothing on the Mac, where `InkBotRadioMark` leads the row.
 struct InkBotCheckMark: View {
     var selected: Bool
+    var reservesSpace = false
+
     var body: some View {
-        if !DeviceWord.isMac, selected {
-            Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.inkBotTint)
+        if !DeviceWord.isMac, selected || reservesSpace {
+            Image(systemName: "checkmark")
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.inkBotTint)
+                .opacity(selected ? 1 : 0)
         }
-    }
-}
-
-private struct InkBotSourceListRowsKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    /// [mac] #51: rows in a source list (the Settings root): no › chevron on the Mac.
-    var inkBotSourceListRows: Bool {
-        get { self[InkBotSourceListRowsKey.self] }
-        set { self[InkBotSourceListRowsKey.self] = newValue }
     }
 }

@@ -54,11 +54,13 @@ private extension EnvironmentValues {
         }
     }
 
-    /// The page's side room: 16 pt on a phone, wider in a wide pane.
-    static func gutter(_ wide: Bool) -> CGFloat { dp(wide ? 28 : 16) }
+    /// Standalone strips match the page columns. OCPage measures split panes directly.
+    static func gutter(_ wide: Bool) -> CGFloat {
+        DeviceWord.isMac ? dp(wide ? 28 : 16) : InkBotSpacing.sectionGap
+    }
 
     static var rowTitle: Font { Font.inkBot(on || DeviceWord.isMac ? .subheadline : .body) }
-    static var rowNote: Font { Font.inkBot(.footnote) }
+    static var rowNote: Font { Font.inkBot(on || DeviceWord.isMac ? .footnote : .subheadline) }
     static var mono: Font { Font.inkBotSystem(.footnote, design: .monospaced) }
 }
 
@@ -178,16 +180,19 @@ struct OCPage<Actions: View, Content: View>: View {
 
     var body: some View {
         let wide = sizeClass == .regular
+        let desktopPage = DeviceWord.isMac && !settingsPage
+        let inset = settingsPage ? SettingsListMetrics.pageInset : settingsInset
+        let gap = settingsPage ? SettingsListMetrics.sectionSpacing : InkBotSpacing.sectionGap
         ScrollView {
-            VStack(alignment: .leading, spacing: dp(settingsPage ? InkBotSpacing.sectionGap : (wide ? 16 : 14))) {
+            VStack(alignment: .leading, spacing: dp(desktopPage ? (wide ? 16 : 14) : gap)) {
                 if title != nil || subtitle != nil {
                     OCPageHead(title: title, subtitle: subtitle) { actions }
                 }
                 content
             }
             .frame(maxWidth: maxWidth, alignment: .leading)
-            .padding(.horizontal, settingsPage ? dp(settingsInset) : OCLook.gutter(wide))
-            .padding(.top, dp(settingsPage ? InkBotSpacing.itemGap : (wide ? 20 : 8)))
+            .padding(.horizontal, desktopPage ? OCLook.gutter(wide) : dp(inset))
+            .padding(.top, dp(desktopPage ? (wide ? 20 : 8) : InkBotSpacing.itemGap))
             .padding(.bottom, dp(28))
             .frame(maxWidth: .infinity, alignment: wide ? .top : .topLeading)
         }
@@ -286,7 +291,7 @@ struct OCLabel: View {
         let look = OCLook.on
         HStack(spacing: dp(6)) {
             Text(look ? text.uppercased() : text)
-                .font(Font.inkBot(look ? .caption2 : .footnote, weight: look ? .semibold : .regular))
+                .font(Font.inkBot(look ? .caption2 : (DeviceWord.isMac ? .footnote : .subheadline), weight: .semibold))
                 .tracking(look ? 0.9 : 0)
                 .foregroundStyle(Color.inkBotLabel2)
             if let count {
@@ -301,7 +306,8 @@ struct OCLabel: View {
                     Text(count.formatted())
                         .font(Font.inkBot(.footnote))
                         .monospacedDigit()
-                        .foregroundStyle(Color.inkBotLabel3)
+                        .foregroundStyle(Color.inkBotLabel2)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
         }
@@ -318,7 +324,7 @@ struct OCHint: View {
 
     var body: some View {
         Text(text)
-            .font(Font.inkBot(.caption))
+            .font(Font.inkBot(DeviceWord.isMac ? .caption : .footnote))
             .foregroundStyle(Color.inkBotLabel2)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -359,8 +365,7 @@ struct OCCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: dp(spacing)) { content }
-            .padding(.horizontal, dp(16))
-            .padding(.vertical, dp(14))
+            .padding(dp(InkBotSpacing.cardInset))
             .frame(maxWidth: .infinity, alignment: .leading)
             .ocCardBack()
     }
@@ -369,6 +374,7 @@ struct OCCard<Content: View>: View {
 /// A card of rows: each child is one row, with a hairline between rows. Rows are `OCRow`, or any view (it gets the
 /// row's room).
 struct OCRows<Content: View>: View {
+    @Environment(\.ocSettingsPage) private var settingsPage
     @ViewBuilder var content: Content
 
     init(@ViewBuilder content: () -> Content) { self.content = content() }
@@ -378,7 +384,8 @@ struct OCRows<Content: View>: View {
             Group(subviews: content) { rows in
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     if index > 0 {
-                        Rectangle().fill(OCColor.divider).frame(height: InkBotShape.hairline).padding(.leading, dp(16))
+                        Rectangle().fill(settingsPage ? Color(uiColor: InkBotPalette.settingsHair) : OCColor.divider)
+                            .frame(height: InkBotShape.hairline).padding(.leading, dp(SettingsListMetrics.rowInset))
                     }
                     row
                 }
@@ -427,7 +434,7 @@ struct OCSection<Trailing: View, Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: dp(8)) {
+        VStack(alignment: .leading, spacing: dp(InkBotSpacing.fieldGap)) {
             if let title {
                 header(title)
                 // Native: the name sits over the card's text (iOS's inset header); a control at its end keeps to the
@@ -451,6 +458,7 @@ extension OCSection where Trailing == EmptyView {
 
 /// One row of a card: an icon, the name and a grey line under it, then a value, a control, or a chevron.
 struct OCRow<Leading: View, Trailing: View>: View {
+    @Environment(\.ocSettingsPage) private var settingsPage
     var title: String
     var subtitle: String?
     var value: String?
@@ -510,7 +518,11 @@ struct OCRow<Leading: View, Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: dp(12)) {
+        let hasNote = subtitle?.isEmpty == false
+        let native = !DeviceWord.isMac && !OCLook.on
+        let minimum = settingsPage ? SettingsListMetrics.minimumRowHeight : (DeviceWord.isMac ? 36 : 44)
+        let rowHeight = native && hasNote ? InkBotSpacing.rowHeight : minimum
+        HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: dp(InkBotSpacing.itemGap)) {
             leading
             VStack(alignment: .leading, spacing: dp(4)) {
                 summary
@@ -524,15 +536,15 @@ struct OCRow<Leading: View, Trailing: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing
             if chevron {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(Font.inkBot(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.inkBotLabel3)
+                    .foregroundStyle(settingsPage ? Color(uiColor: InkBotPalette.settingsChevron) : Color.inkBotLabel3)
                     .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, dp(16))
-        .padding(.vertical, dp(OCLook.on || DeviceWord.isMac ? 10 : 11))
-        .frame(maxWidth: .infinity, minHeight: dp(DeviceWord.isMac ? 36 : 44), alignment: .leading)
+        .padding(.vertical, dp(native ? InkBotSpacing.controlGap : 10))
+        .frame(maxWidth: .infinity, minHeight: dp(rowHeight), alignment: .leading)
         .contentShape(Rectangle())
     }
 }
@@ -577,10 +589,10 @@ struct OCRowIcon: View {
 
 /// A row that is a switch.
 struct OCToggleRow: View {
+    @Environment(\.ocSettingsPage) private var settingsPage
     var title: String
     var subtitle: String?
     @Binding var isOn: Bool
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(_ title: String, subtitle: String? = nil, isOn: Binding<Bool>) {
         self.title = title
@@ -589,24 +601,26 @@ struct OCToggleRow: View {
     }
 
     var body: some View {
-        let isAX = typeSize.isAccessibilitySize
+        let hasNote = subtitle?.isEmpty == false
+        let native = !DeviceWord.isMac && !OCLook.on
+        let minimum = settingsPage ? SettingsListMetrics.minimumRowHeight : (DeviceWord.isMac ? 36 : 44)
+        let rowHeight = native && hasNote ? InkBotSpacing.rowHeight : minimum
         Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: dp(2)) {
+            VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
                 Text(title)
                     .font(OCLook.rowTitle)
                     .foregroundStyle(Color.inkBotLabel)
-                    .lineLimit(isAX ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
-                        .lineLimit(isAX ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .ocSwitch()
         .padding(.horizontal, dp(16))
-        .padding(.vertical, dp(OCLook.on || DeviceWord.isMac ? 8 : 9))
-        .frame(minHeight: dp(DeviceWord.isMac ? 36 : 44))
+        .padding(.vertical, dp(InkBotSpacing.controlGap))
+        .frame(minHeight: dp(rowHeight))
     }
 }
 
@@ -944,7 +958,7 @@ struct OCGrid<Content: View>: View {
     var spacing: CGFloat
     @ViewBuilder var content: Content
 
-    init(minimum: CGFloat = 150, spacing: CGFloat = 10, @ViewBuilder content: () -> Content) {
+    init(minimum: CGFloat = 150, spacing: CGFloat = InkBotSpacing.itemGap, @ViewBuilder content: () -> Content) {
         self.minimum = minimum
         self.spacing = spacing
         self.content = content()
@@ -1179,7 +1193,7 @@ struct OCSearchField: View {
                 .accessibilityLabel("Clear search")
             }
         }
-        .font(Font.inkBot(.subheadline))
+        .font(OCLook.rowTitle)
         .padding(.leading, dp(12))
         .padding(.trailing, text.isEmpty ? dp(12) : 0)
         .frame(minHeight: dp(DeviceWord.isMac ? 28 : 44))
@@ -1356,18 +1370,25 @@ struct OCEmpty<Action: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: dp(6)) {
+        VStack(spacing: 0) {
             if let systemImage {
-                Image(systemName: systemImage).font(Font.inkBot(.title2)).foregroundStyle(Color.inkBotLabel3).padding(.bottom, dp(4))
+                Image(systemName: systemImage).font(Font.inkBot(.title2)).foregroundStyle(Color.inkBotLabel2)
+                    .padding(.bottom, dp(InkBotSpacing.itemGap))
                     .accessibilityHidden(true)
             }
-            Text(title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
-            if let message {
-                Text(message).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.center)
+            Text(title).font(OCLook.rowTitle.weight(.semibold)).foregroundStyle(Color.inkBotLabel)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let message, !message.isEmpty {
+                Text(message).font(OCLook.rowNote).foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, dp(InkBotSpacing.fieldGap))
             }
-            action.padding(.top, dp(8))
+            if Action.self != EmptyView.self {
+                action.padding(.top, dp(InkBotSpacing.sectionGap))
+            }
         }
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, dp(12))
         .padding(.vertical, dp(32))

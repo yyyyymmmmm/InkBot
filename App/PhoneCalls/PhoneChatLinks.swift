@@ -14,6 +14,28 @@ import UIKit
 
 // MARK: - The result message (item 9)
 
+// Keep the stored outcome in the wire format. The live bubble, restored bubble and
+// VoiceOver share the localized phrase, with duration units expanded for speech.
+private nonisolated func phoneResultPhrase(_ outcome: String, spoken: Bool = false) -> String {
+    let duration = outcome.range(of: ", ").map { String(outcome[$0.upperBound...]) }
+    let words = spoken ? duration.flatMap { PhoneResultCard.spokenDuration($0) } : duration
+    return if outcome.hasPrefix("finished") {
+        words.map { String(localized: "finished, \($0)") } ?? String(localized: "finished")
+    } else if outcome.hasPrefix("went to voicemail") {
+        String(localized: "went to voicemail")
+    } else if outcome.hasPrefix("couldn't connect") {
+        String(localized: "couldn't connect")
+    } else {
+        switch outcome {
+        case "no answer": String(localized: "no answer")
+        case "busy": String(localized: "busy")
+        case "declined": String(localized: "declined")
+        case "ended": String(localized: "ended")
+        default: outcome
+        }
+    }
+}
+
 nonisolated struct PhoneResultMessage: Equatable, Sendable {
     static let header = "Phone call result (sent by InkBot, not typed by the person)"
     static let headers = [header, "Phone call result (sent by InkBot, not typed by the person)"]
@@ -32,7 +54,7 @@ nonisolated struct PhoneResultMessage: Equatable, Sendable {
         let outcome = phoneOutcomeWords(call.outcome, duration: call.duration)
         let callee = call.name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let who = callee.flatMap { $0.isEmpty ? nil : $0 }
-        display = "Call to \(who ?? phoneShown(call.to)): \(outcome)"
+        display = String(localized: "Call to \(who ?? phoneShown(call.to)): \(phoneResultPhrase(outcome))")
         let questions = call.asked.map { "\($0.question) → \($0.answer ?? "(not answered)")" }
         let speech = call.shownLines.map { line -> String in
             switch line.speaker {
@@ -127,7 +149,7 @@ nonisolated struct PhoneResultCard: Equatable, Sendable {
         SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
-    var display: String { String(localized: "Call to \(callee): \(outcomeTitle)") }
+    var display: String { String(localized: "Call to \(callee): \(phoneResultPhrase(outcome))") }
     /// [phone-card] Who was called: the name the bot gave, else the number.
     var callee: String { name ?? phoneShown(number) }
 
@@ -162,23 +184,7 @@ nonisolated struct PhoneResultCard: Equatable, Sendable {
 
     /// [phone-card] For VoiceOver, in words: "Call to Example Bistro finished, 1 minute 32 seconds. <summary>".
     var spoken: String {
-        // The stored outcome words stay English for matching; what VoiceOver says is localized here.
-        let words = outcome.range(of: ", ").flatMap { Self.spokenDuration(String(outcome[$0.upperBound...])) }
-        let how: String = if outcome.hasPrefix("finished") {
-            words.map { String(localized: "finished, \($0)") } ?? String(localized: "finished")
-        } else if outcome.hasPrefix("went to voicemail") {
-            String(localized: "went to voicemail")
-        } else if outcome.hasPrefix("couldn't connect") {
-            String(localized: "couldn't connect")
-        } else {
-            switch outcome {
-            case "no answer": String(localized: "no answer")
-            case "busy": String(localized: "busy")
-            case "declined": String(localized: "declined")
-            case "ended": String(localized: "ended")
-            default: outcome
-            }
-        }
+        let how = phoneResultPhrase(outcome, spoken: true)
         // "finished, …" and "went to voicemail" read on from the name; "no answer", "busy" after a comma.
         let detail = subtitle.replacingOccurrences(of: "\n", with: ". ")
         let lead = outcome.hasPrefix("finished") || outcome.hasPrefix("went to")

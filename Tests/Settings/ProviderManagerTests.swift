@@ -432,6 +432,13 @@ nonisolated private func account(_ id: String, _ name: String, connected: Bool, 
 }
 
 @Suite struct ModelProviderOverviewTests {
+    @Test func compactModelRowsPreferFactsToRepeatedNamesButPreserveDistinctIdentifiers() {
+        #expect(ModelChoiceLabel.summary(name: "Model A", model: "model-a", facts: "32K") == "32K")
+        #expect(ModelChoiceLabel.summary(name: "Model A", model: "Model A", facts: nil) == nil)
+        #expect(ModelChoiceLabel.summary(name: "Model A", model: "model-a-v2", facts: "32K") == "model-a-v2")
+        #expect(ModelChoiceLabel.summary(name: "Model A", model: "model-a-v3", facts: "32K") == "model-a-v3")
+    }
+
     @Test func allSetupPresetsHaveDedicatedMarks() {
         for preset in ProviderPreset.all {
             #expect(ProviderBrand.resolve(provider: preset.id).assetName != nil)

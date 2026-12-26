@@ -159,6 +159,39 @@ final class ModelCatalogModel {
     }
 }
 
+/// Keep the API identifier available when two model versions share a display name.
+/// A compact row leaves the full title, identifier and capabilities available to VoiceOver.
+struct ModelChoiceLabel: View {
+    let name: String
+    let model: String
+    let selected: Bool
+    var facts: String? = nil
+
+    /// A capitalization or separator change alone adds no information. Keep version pins and aliases.
+    nonisolated static func summary(name: String, model: String, facts: String?) -> String? {
+        if name == model || model.replacingOccurrences(of: "-", with: " ").caseInsensitiveCompare(name) == .orderedSame {
+            return facts
+        }
+        return model
+    }
+
+    var body: some View {
+        let identifier = name == model ? nil : model
+        if DeviceWord.isMac {
+            InkBotOptionRowLabel(title: name, selected: selected, detail: identifier)
+        } else {
+            HStack(spacing: dp(InkBotSpacing.controlGap)) {
+                SettingsRowLabel(title: name, keepsColumn: false, value: Self.summary(name: name, model: model, facts: facts))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                InkBotCheckMark(selected: selected, reservesSpace: true).accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([name, identifier, facts].compactMap { $0 }.joined(separator: ", "))
+        }
+    }
+}
+
 /// Picks a provider, then one of its models (`ModelSelect`): a provider without models offers a typed model name.
 struct ModelChooserView: View {
     let catalog: ModelCatalogModel
@@ -212,7 +245,7 @@ struct ModelChooserView: View {
     }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             if let clearTitle, let onClear {
                 Section {
                     Button {
@@ -244,9 +277,7 @@ struct ModelChooserView: View {
             } else {
                 choices
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .scrollDismissesKeyboard(.interactively)
         .onAppear { syncDefaultProvider() }
         .onChange(of: catalog.loaded) { _, loaded in if loaded { syncDefaultProvider() } }
@@ -285,7 +316,7 @@ struct ModelChooserView: View {
                 }
                 .accessibilityIdentifier("model-chooser.provider")
             } else {
-                HStack(spacing: dp(12)) {
+                HStack(spacing: dp(SettingsListMetrics.iconGap)) {
                     ModelSettingsIcon(provider: provider)
                     Picker("Provider", selection: $provider) {
                         if provider.isEmpty || catalog.provider(provider) == nil {
@@ -310,7 +341,7 @@ struct ModelChooserView: View {
         let shown = models.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) || catalog.modelName(provider, $0).localizedCaseInsensitiveContains(query) }
         if !models.isEmpty {
             Section {
-                HStack(spacing: dp(10)) {
+                HStack(spacing: dp(SettingsListMetrics.iconGap)) {
                     if !DeviceWord.isMac { ModelSettingsIcon(symbol: "magnifyingglass") }
                     TextField("Search Models", text: $query)
                         .textInputAutocapitalization(.never)
@@ -335,22 +366,9 @@ struct ModelChooserView: View {
                         Haptics.play(.selection)
                         pick(provider, model)
                     } label: {
-                        HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : nil) {   // [mac] Stress test 2026-10-28 #51 (round 6): the radio on the first line; [mac] round 7: the one radio gap
-                            InkBotRadioMark(selected: selected)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
-                            VStack(alignment: .leading, spacing: dp(2)) {
-                                let name = catalog.modelName(provider, model)
-                                Text(name).foregroundStyle(Color.inkBotLabel)
-                                let facts = DeviceWord.isMac ? nil : modelFacts(for: model)
-                                if let detail = facts ?? (name != model ? model : nil) {
-                                    Text(detail).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
-                            Spacer()
-                            InkBotCheckMark(selected: selected)
-                        }
-                        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
-                        .contentShape(Rectangle())
+                        let name = catalog.modelName(provider, model)
+                        let facts = DeviceWord.isMac ? nil : modelFacts(for: model)
+                        ModelChoiceLabel(name: name, model: model, selected: selected, facts: facts)
                     }
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("model-option.\(model)")
@@ -388,65 +406,48 @@ struct ModelChooserView: View {
 
 // MARK: - Main model and providers
 
-/// Section labels in the model and provider directories share the phone's discovery hierarchy.
+/// Model directories use the same section typography and insets as the rest of Settings.
 struct ModelDirectoryHeader: View {
     let title: String
     var count: Int? = nil
 
     var body: some View {
-        if DeviceWord.isMac { InkBotSectionLabel { Text(title) } }
-        else {
-            HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                Text(title).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
-                if let count {
-                    Text(verbatim: String(count)).font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel2)
+        InkBotSectionLabel {
+            HStack(alignment: .firstTextBaseline, spacing: dp(InkBotSpacing.controlGap)) {
+                Text(title)
+                if let count, !DeviceWord.isMac {
+                    Text(verbatim: String(count)).monospacedDigit()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .textCase(nil)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
-            .listRowInsets(EdgeInsets(top: 0, leading: dp(4), bottom: dp(6), trailing: dp(4)))
         }
     }
 }
 
+/// Brand marks occupy the same leading column as ordinary settings glyphs.
 struct ModelSettingsIcon: View {
     var provider: String? = nil
     var symbol: String = "cpu"
-    var prominent = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if typeSize < .accessibility3 {
-            if let provider, !DeviceWord.isMac {
-                let side = dp(prominent ? 46 : 36)
-                Group {
-                    if ProviderBrand.resolve(provider: provider) == .custom {
-                        Image(systemName: "server.rack")
-                            .font(Font.inkBot(.title3, weight: .medium))
-                            .foregroundStyle(Color.inkBotTint)
-                    } else {
-                        ProviderLogoView(provider: provider, size: dp(prominent ? 34 : 27))
-                    }
+            let side = dp(DeviceWord.isMac ? 28 : SettingsListMetrics.iconSlot)
+            Group {
+                if let provider, ProviderBrand.resolve(provider: provider) != .custom {
+                    ProviderLogoView(provider: provider, size: min(side, dp(24)))
+                } else {
+                    InkActionIcon(provider == nil ? symbol : "server.rack", size: dp(21))
+                        .symbolVariant(.none)
+                        .font(Font.inkBot(.title3))
+                        .foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon))
                 }
-                .frame(width: side, height: side)
-                .background(Color.inkBotLabel.opacity(InkBotAlpha.hover), in: RoundedRectangle(cornerRadius: side * 0.27))
-                .accessibilityHidden(true)
-            } else {
-                Group {
-                    if let provider, ProviderBrand.resolve(provider: provider) != .custom {
-                        ProviderLogoView(provider: provider, size: dp(24))
-                    } else {
-                        Image(systemName: provider == nil ? symbol : "server.rack")
-                            .symbolVariant(.none)
-                            .font(Font.inkBot(.title3))
-                            .foregroundStyle(Color.inkBotLabel)
-                    }
-                }
-                .frame(width: dp(28))
-                .accessibilityHidden(true)
             }
+            .frame(width: side, height: DeviceWord.isMac ? nil : side)
+            .accessibilityHidden(true)
         }
     }
 }
@@ -457,30 +458,20 @@ struct ModelSettingsRow: View {
     var symbol: String = "cpu"
     var value: String? = nil
     var valueColor: Color? = nil
-    var detail: String? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: dp(12)) {
-                ModelSettingsIcon(provider: provider, symbol: symbol)
-                InkBotFormRow(value: value, valueColor: valueColor) {
-                    VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
-                        Text(title).font(Font.inkBot(.body, weight: detail == nil ? .regular : .semibold))
-                            .foregroundStyle(Color.inkBotLabel)
-                        if let detail {
-                            Text(detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .multilineTextAlignment(.leading)
-                    .padding(.vertical, detail == nil ? 0 : dp(InkBotSpace.s2))
-                }
-                SettingsChevron()
+            HStack(spacing: dp(SettingsListMetrics.iconGap)) {
+                if let provider { ModelSettingsIcon(provider: provider) }
+                SettingsDisclosureFace(title: title, systemImage: provider == nil ? symbol : nil,
+                                       value: value, valueColor: valueColor)
             }
             .contentShape(Rectangle())
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(title)
+        .accessibilityValue(value ?? "")
     }
 }
 
@@ -498,7 +489,6 @@ struct MainModelView: View {
     @State private var lastAttempt: (() -> Void)?
     @State private var keyDraft = ""
     @State private var savingKey = false
-    @Environment(\.dynamicTypeSize) private var typeSize
     /// The model change's own failure card, apart from the store's (`SaveFailureSection.anchor`) on the same page.
     static let applyFailureAnchor = "settings.model-failure"
 
@@ -511,7 +501,7 @@ struct MainModelView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            List { Group {
+            InkBotSettingsList {
                 if DeviceWord.isMac { SettingsBotSection(router: router) }
                 if let applyError {
                     SaveFailureSection(text: applyError, detail: nil, retry: lastAttempt.map { again in { self.applyError = nil; lastAttempt = nil; again() } },
@@ -528,9 +518,7 @@ struct MainModelView: View {
                 }
                 ConfigFieldsContent(page: ConfigCatalog.page("model.main")!, store: store, router: router,
                                     excluding: ["agent.reasoning_effort", "agent.service_tier", "model"], showsLoadState: true)
-            }.inkBotMacSettingsRowInsets() }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-            .inkBotSettingsList()
+            }
             .saveFailureFeedback(applyError, anchor: Self.applyFailureAnchor)
             .saveFailureFeedback(store.failure?.text)
             .task { await load() }
@@ -629,7 +617,9 @@ struct MainModelView: View {
             : add ? String(localized: "Add Provider") : manage ? String(localized: "Manage Providers")
             : hasModel ? catalog.modelName(catalog.mainProvider, catalog.mainModel) : String(localized: "Choose Model")
         let providerName = hasModel && !catalog.mainProvider.isEmpty ? catalog.providerName(catalog.mainProvider) : nil
-        let detail = [String(localized: "Default Model"), providerName].compactMap { $0 }.joined(separator: " · ")
+        let label = hasModel || loading || applying ? String(localized: "Default Model") : title
+        let summary: String? = applying ? String(localized: "Switching…") : retry ? String(localized: "Try Again")
+            : hasModel || loading ? title : nil
         return Button {
             if retry {
                 Task { await catalog.load() }
@@ -641,33 +631,17 @@ struct MainModelView: View {
                 openChooser()
             }
         } label: {
-            HStack(spacing: dp(InkBotSpacing.itemGap)) {
-                ModelSettingsIcon(provider: providerName == nil ? nil : catalog.mainProvider, symbol: add ? "plus.circle" : "cpu", prominent: true)
-                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
-                    Text(detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                    Text(applying ? String(localized: "Switching…") : title)
-                        .font(Font.inkBot(.title3, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
-                }
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if loading || applying {
-                    ProgressView()
-                } else if retry || !providers.readOnly {
-                    if !typeSize.isAccessibilitySize && (hasModel || retry) {
-                        Text(retry ? String(localized: "Try Again") : String(localized: "Switch"))
-                            .font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotTint)
-                            .padding(.horizontal, dp(14)).padding(.vertical, dp(8))
-                            .background(Color.inkBotAccentSoft, in: Capsule())
-                    } else {
-                        SettingsChevron()
-                    }
-                }
+            HStack(spacing: dp(SettingsListMetrics.iconGap)) {
+                if providerName != nil { ModelSettingsIcon(provider: catalog.mainProvider) }
+                SettingsDisclosureFace(title: label, systemImage: providerName == nil ? (add ? "plus" : "cpu") : nil,
+                                       value: summary, valueColor: retry ? Color.inkBotTint : nil,
+                                       showsChevron: !loading && !applying && (retry || !providers.readOnly))
+                if loading || applying { ProgressView() }
             }
-            .padding(.vertical, dp(6))
             .contentShape(Rectangle())
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel([label, providerName, summary].compactMap { $0 }.joined(separator: ", "))
         .accessibilityHint(hasModel ? SettingsWords.mainModelFooter(defaultBot: defaultBot, otherBots: otherBots) : "")
     }
 
@@ -729,10 +703,7 @@ struct MainModelView: View {
                 .accessibilityIdentifier("main-model.reasoning")
                 .revealRow(ConfigFieldReveal.rowID("agent.reasoning_effort"), marked)
                 Toggle(isOn: fastMode) {
-                    HStack(spacing: dp(12)) {
-                        ModelSettingsIcon(symbol: "bolt")
-                        Text("Fast Mode").foregroundStyle(Color.inkBotLabel)
-                    }
+                    SettingsRowLabel(title: String(localized: "Fast Mode"), systemImage: "bolt")
                 }
                 .disabled(store.readOnly)
                 .accessibilityIdentifier("main-model.fast")
@@ -1056,7 +1027,7 @@ struct FallbackModelsView: View {
     }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             SettingsBotSection(router: router)
             ConfigFailureSection(store: store)
             if store.config == nil {
@@ -1067,12 +1038,16 @@ struct FallbackModelsView: View {
                         // [mac] Mac polish #93: the number on the model's line, not halfway down to the provider's.
                         HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center) {
                             Text("\(index + 1).").foregroundStyle(Color.inkBotLabel2).monospacedDigit()
-                            VStack(alignment: .leading, spacing: dp(2)) {
-                                Text(catalog.modelName(entry.provider, entry.model)).foregroundStyle(Color.inkBotLabel)
-                                Text(catalog.providerName(entry.provider)).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
+                            if DeviceWord.isMac {
+                                VStack(alignment: .leading, spacing: dp(2)) {
+                                    Text(catalog.modelName(entry.provider, entry.model)).foregroundStyle(Color.inkBotLabel)
+                                    Text(catalog.providerName(entry.provider)).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
+                                }
+                            } else {
+                                SettingsRowLabel(title: catalog.modelName(entry.provider, entry.model), keepsColumn: false,
+                                                 value: catalog.providerName(entry.provider))
                             }
                         }
-                        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                         .accessibilityElement(children: .combine)
@@ -1131,9 +1106,7 @@ struct FallbackModelsView: View {
                     }
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(store.failure?.text)
         // [mac] Always in Edit mode with a fallback listed: a lone one had only a swipe to remove it, which a mouse can't do.
         .environment(\.editMode, .constant(list.isEmpty || DeviceWord.isMac ? .inactive : .active))
@@ -1212,7 +1185,7 @@ struct AuxiliaryModelsView: View {
     }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             SettingsBotSection(router: router)
             if let failure {
                 SaveFailureSection(text: failure, detail: nil, retry: lastAttempt.map { again in { self.failure = nil; lastAttempt = nil; again() } },
@@ -1234,9 +1207,7 @@ struct AuxiliaryModelsView: View {
                     }
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(failure)
         .task {
             await model.load()
@@ -1304,7 +1275,7 @@ struct AuxiliaryTaskView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            List { Group {
+            InkBotSettingsList {
                 Section {
                     Button {
                         pick(catalog.mainProvider, catalog.mainModel)
@@ -1312,11 +1283,10 @@ struct AuxiliaryTaskView: View {
                         InkBotOptionRowLabel(title: String(localized: "Use Main Model"), selected: task.followsMain)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
                     }
                     .disabled(catalog.mainModel.isEmpty)
+                    .accessibilityAddTraits(task.followsMain ? .isSelected : [])
                     .accessibilityIdentifier("aux.use-main")
                 }
-            }.inkBotMacSettingsRowInsets() }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-            .inkBotSettingsList()
+            }
             .frame(maxHeight: dp(150))
             ModelChooserView(catalog: catalog, title: String(localized: "Model"), currentProvider: task.followsMain ? "" : task.provider,
                              currentModel: task.followsMain ? "" : task.model, note: note, pick: pick)
@@ -1533,7 +1503,7 @@ struct MixtureOfAgentsView: View {
     }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             SettingsBotSection(router: router)
             if let error = model.saveError {
                 SaveFailureSection(text: error, detail: nil, retry: model.unsaved == nil ? nil : { model.retry() },
@@ -1581,9 +1551,7 @@ struct MixtureOfAgentsView: View {
                     .disabled(!on)
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(model.saveError)
         .task {
             model.saved = { [catalog, weak model] in

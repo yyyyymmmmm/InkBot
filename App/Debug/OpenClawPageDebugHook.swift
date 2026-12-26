@@ -251,7 +251,7 @@ enum OpenClawPageDebugHook {
         guard let text = defaults.string(forKey: "InkBotDebugOpenClawSend"), !text.isEmpty else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
-            guard let chat = (root.selectedViewController as? UINavigationController)?.topViewController as? ChatViewController else { return }
+            guard let chat = root.chatOnShow else { return }
             chat.composer.text = text
             chat.composer.submit()
         }
@@ -262,7 +262,7 @@ enum OpenClawPageDebugHook {
         guard let text = defaults.string(forKey: "InkBotDebugOpenClawStatus"), !text.isEmpty else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(5))
-            ((root.selectedViewController as? UINavigationController)?.topViewController as? ChatViewController)?.debugStatus(text)
+            root.chatOnShow?.debugStatus(text)
         }
     }
 

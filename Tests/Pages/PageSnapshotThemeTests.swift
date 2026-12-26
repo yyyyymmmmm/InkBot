@@ -29,7 +29,7 @@ struct PageSnapshotThemeTests {
         let skinKey = ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(skinID: "paper"))) {
             HTMLPageSheet.themeKey(light)
         }
-        #expect(skinKey != lightKey)
+        #expect(skinKey == lightKey)
 
         let desktopKey = ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(desktopLook: true))) {
             HTMLPageSheet.themeKey(light)
@@ -94,7 +94,7 @@ struct PageSnapshotThemeTests {
         let beforeBorder = try #require(try await web.evaluateJavaScript(
             "getComputedStyle(document.getElementById('p')).borderTopColor"
         ) as? String)
-        let claudeAccent = try await ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(skinID: "claude"))) {
+        let legacyAccent = try await ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(skinID: "claude"))) {
             let traits = HTMLPageSheet.pageTraits(dark: true)
             let reload = try await web.evaluateJavaScript(HTMLPageSheet.applyThemeScript(traits)) as? Bool
             #expect(reload == false)
@@ -102,7 +102,7 @@ struct PageSnapshotThemeTests {
                 "getComputedStyle(document.getElementById('p')).borderTopColor"
             ) as? String)
         }
-        #expect(claudeAccent != beforeBorder)
+        #expect(legacyAccent == beforeBorder)
 
         _ = try await web.evaluateJavaScript("document.body.appendChild(document.createElement('canvas'));0")
         let canvasNeedsReload = try await web.evaluateJavaScript(HTMLPageSheet.applyThemeScript(lightTraits)) as? Bool
@@ -153,7 +153,7 @@ struct PageSnapshotThemeTests {
             return
         }
         let skinData = try #require(skinImg.pngData())
-        #expect(skinData != lightData)
+        #expect(skinData == lightData)
 
         // Verify cancelling background prewarm settles pending callbacks cleanly without hanging.
         var prewarmResults: [PageSnapshots.SnapshotResult] = []

@@ -19,14 +19,15 @@ import UIKit
     }
 
     /// Steps 6–8: the chat opens from Bots, then the intro (or the no-model notice), and a success haptic.
-    static func openChat(_ result: NewBotResult, in root: MainTabController, accountId: String, settings: any SettingsServices) {
+    static func openChat(_ result: NewBotResult, in root: MainTabController, accountId: String, settings: any SettingsServices,
+                         animated: Bool = true) {
         guard let window = root.viewIfLoaded?.window, AppRoot.tabs(window) === root,
               root.services.account?.id == accountId else { return }
         root.select(.bots)
         let bots = root.botsViewController
         bots.navigationController?.popToRootViewController(animated: false)
         bots.reload(animated: false)
-        bots.open(result.bot.id)
+        bots.open(result.bot.id, animated: animated)
 
         // A push may still be in flight, especially when the second pane already shows a different chat.
         func visibleTarget() -> ChatViewController? {
@@ -195,9 +196,15 @@ final class NewBotController: UIHostingController<InkBotScaledRoot<NewBotView>>,
             do {
                 let result = try await editing.createBot(name: name, title: title, description: description)
                 model.creating = false
-                dismiss(animated: true) { [weak root] in
-                    guard let root, root.services === services else { return }
-                    NewBotFlow.openChat(result, in: root, accountId: accountId, settings: settings)
+                guard let sheet = navigationController, sheet.presentingViewController != nil, !sheet.isBeingDismissed else { return }
+                if let root, root.services === services, ListChatTransition.phone(root) {
+                    NewBotFlow.openChat(result, in: root, accountId: accountId, settings: settings, animated: false)
+                    sheet.dismiss(animated: !InkBotMotion.reduced)
+                } else {
+                    sheet.dismiss(animated: true) { [weak root] in
+                        guard let root, root.services === services else { return }
+                        NewBotFlow.openChat(result, in: root, accountId: accountId, settings: settings)
+                    }
                 }
             } catch let error as NewBotError {
                 model.creating = false
@@ -245,6 +252,8 @@ struct NewBotView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .foregroundStyle(Color.inkBotLabel)   // [theme review] the skin's ink, not the system's black
+                    .submitLabel(.next)
+                    .onSubmit { focused = .title }
                     .focused($focused, equals: .name)
                     .accessibilityIdentifier("new-bot.name")
                 if model.taken {
@@ -264,6 +273,8 @@ struct NewBotView: View {
                 TextField(String(localized: "Inbox Triage"), text: $model.title)
                     .textInputAutocapitalization(.words)
                     .foregroundStyle(Color.inkBotLabel)   // [theme review] the skin's ink, not the system's black
+                    .submitLabel(.next)
+                    .onSubmit { focused = .description }
                     .focused($focused, equals: .title)
                     .accessibilityIdentifier("new-bot.title")
             } header: { InkBotSectionLabel { Text("Display Name") } } footer: { InkBotSectionFooter {   // Edit Bot's word for the same field (UX study #184)

@@ -68,13 +68,12 @@ extension MacShots {
         sheetShot("shortcuts")
         await dismissAll()
 
-        // The chat ⋯'s DEBUG Tool Calls sheet (AppModel.debugActivityItems).
+        // Preview the same preference as Settings › Chat without adding a debug action to the chat.
         if let chat = find(ChatViewController.self, in: window.rootViewController) {
-            // Its ⋯ item, as choosing it runs it.
-            guard let item = AppModel.debugActivityItems(chat).first as? UIAction,
-                  let block = item.value(forKey: "handler") else { return }
-            typealias Handler = @convention(block) (UIAction) -> Void
-            unsafeBitCast(block as AnyObject, to: Handler.self)(item)
+            let page = ToolCallSettings.makeScreen(inSheet: true)
+            let sheet = ChatSheet.wrap(page, title: String(localized: "Work Activity"))
+            MacSheetFit.cap(sheet, at: 600)
+            chat.present(sheet, animated: false)
             try? await Task.sleep(for: .seconds(2.5))
             sheetShot("toolcalls")
             await dismissAll()

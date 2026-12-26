@@ -350,11 +350,8 @@ import UIKit
                 notice(String(localized: "That group chat isn’t available."), root: root)
             }
         case .chatSession(let profile, let sessionId):
-            if let summary = root.services.sessions.first(where: { $0.id == sessionId && (profile.isEmpty || $0.profile == profile) })
-                ?? root.services.sessions.first(where: { $0.id == sessionId }) {
+            if let summary = chatSession(profile: profile, sessionId: sessionId, in: root.services.sessions) {
                 root.sessionsViewController.openChat(summary)
-            } else if !profile.isEmpty, let record = voiceRecord(profile) {
-                _ = OpenBotChatIntent.open(record)
             } else {
                 notice(String(localized: "That chat is no longer in your list."), root: root)
             }
@@ -449,6 +446,16 @@ import UIKit
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             navigation.dismiss(animated: true) { done.resume() }
         }
+    }
+
+    /// Legacy tiles without a profile can resolve only an unambiguous session.
+    /// A missing chat never falls back to another agent or to its agent's current chat.
+    static func chatSession(profile: String, sessionId: String, in sessions: [SessionSummary]) -> SessionSummary? {
+        guard !sessionId.isEmpty else { return nil }
+        if !profile.isEmpty { return sessions.first { $0.id == sessionId && $0.profile == profile } }
+        let matches = sessions.filter { $0.id == sessionId }
+        guard let first = matches.first, matches.allSatisfy({ $0.profile == first.profile }) else { return nil }
+        return first
     }
 
     static func voiceRecord(_ profile: String) -> VoiceBotRecord? {

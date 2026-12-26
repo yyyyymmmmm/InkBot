@@ -108,12 +108,12 @@ extension GatewayClient {
     /// member's pending approval in a hosted room.
     func approveHostedRoomAction(profile: String, roomId: String, memberId: String, taskId: String,
                                  executionGeneration: Int, choice: String, requestId: String,
-                                 timeout: Duration = .seconds(20)) async throws {
-        _ = try await call(GroupsMethod.approve, ["profile": .string(profile), "room_id": .string(roomId),
-                                                 "member_id": .string(memberId), "task_id": .string(taskId),
-                                                 "execution_generation": .number(Double(executionGeneration)),
-                                                 "choice": .string(choice), "request_id": .string(requestId)],
-                           timeout: timeout)
+                                 timeout: Duration = .seconds(20)) async throws -> JSONValue {
+        try await call(GroupsMethod.approve, ["profile": .string(profile), "room_id": .string(roomId),
+                                             "member_id": .string(memberId), "task_id": .string(taskId),
+                                             "execution_generation": .number(Double(executionGeneration)),
+                                             "choice": .string(choice), "request_id": .string(requestId)],
+                       timeout: timeout)
     }
 
     /// `groups.continue {profile, room_id, discussion_event_id}` — resume a discussion paused at its round limit.

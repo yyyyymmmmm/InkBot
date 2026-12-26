@@ -292,27 +292,18 @@ struct PluginsSections: View {
                     PluginUpdateFlow.shared.run(model: app, preferCached: true, from: router.presenter)
                 } label: {
                     HStack(spacing: dp(12)) {
-                        Image(systemName: "arrow.down.circle.fill")
-                            .font(Font.inkBot(.title, weight: .medium))
-                            .foregroundStyle(Color.inkBotTint)
-                            .frame(width: InkBotFont.scaled(42), height: InkBotFont.scaled(42))
-                            .background(Color.inkBotTint.opacity(0.10), in: RoundedRectangle(cornerRadius: dp(12)))
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: dp(4)) {
-                            Text(busy ? update.rowLabel : (reminder.count == 1 ? String(localized: "Update Plugin") : String(localized: "Update Plugins")))
-                                .font(Font.inkBot(.callout, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
-                            if let text = busy ? update.rowStatus : reminder.footer {
-                                Text(text).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
+                        SettingsRowLabel(
+                            title: busy ? update.rowLabel : (reminder.count == 1 ? String(localized: "Update Plugin") : String(localized: "Update Plugins")),
+                            systemImage: "arrow.down.circle",
+                            value: busy ? update.rowStatus : nil
+                        )
                         .frame(maxWidth: .infinity, alignment: .leading)
                         if busy { ProgressView().controlSize(.small) } else { CountBadgeView(count: reminder.count) }
                         SettingsChevron()
                     }
                     .multilineTextAlignment(.leading)
-                    .padding(.vertical, dp(8))
-                    .frame(minHeight: dp(76))
+                    .padding(.vertical, SkillRowMetrics.inset)
+                    .frame(minHeight: SkillRowMetrics.height)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(InkBotPressStyle.dims(0.7))
@@ -399,17 +390,18 @@ struct PluginRow: View {
     }
 
     var body: some View {
-        let stacked = typeSize.isAccessibilitySize || (page != nil && !DeviceWord.isMac)
+        let stacked = typeSize.isAccessibilitySize || (page != nil && typeSize >= .xxxLarge && !DeviceWord.isMac)
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4))) : AnyLayout(HStackLayout(spacing: dp(12)))
         layout {
             Button(action: open) {
-                ConnectedAppLabel(title: plugin.title, subtitle: plugin.cardSummary, tone: .quiet, statuses: statuses) {
+                ConnectedAppLabel(title: plugin.title, subtitle: DeviceWord.isMac ? plugin.cardSummary : "", tone: .quiet, statuses: statuses) {
                     PluginIcon(name: plugin.catalogName ?? plugin.name, category: category,
-                               symbol: page?.symbol, size: Theme.isDesktop ? 34 : 42)
+                               symbol: page?.symbol, size: SkillRowMetrics.icon)
                 }
             }
             .buttonStyle(InkBotPressStyle.card)
             .accessibilityElement(children: .combine)
+            .accessibilityHint(DeviceWord.isMac ? "" : plugin.cardSummary)
             .accessibilityIdentifier("plugin-row-\(plugin.name)")
             .contextMenu {
                 if let page {
@@ -431,7 +423,7 @@ struct PluginRow: View {
                         Toggle("", isOn: Binding(get: { plugin.enabled }, set: { toggle($0) }))
                             .labelsHidden()
                             .inkBotMacRowSwitch()
-                            .tint(Color.inkBotTintFill)
+                            .tint(Color(uiColor: InkBotPalette.toggleOn))
                             .disabled(busy || !online)
                             .accessibilityLabel(plugin.title)
                             .accessibilityIdentifier("plugin-switch-\(key)")
@@ -667,7 +659,7 @@ struct PluginPageView: View {
     @Bindable var page: PluginPageModel
 
     var body: some View {
-        List {
+        List { Group {
             if let plugin = page.plugin {
                 Section {
                     VStack(alignment: .leading, spacing: dp(6)) {
@@ -694,7 +686,7 @@ struct PluginPageView: View {
                     .padding(.vertical, dp(4))
                     if let key = plugin.key, !page.readOnly {
                         Toggle("On for \(page.bot)", isOn: Binding(get: { plugin.enabled }, set: { page.parent.setPlugin(plugin, enabled: $0) }))
-                            .tint(Color.inkBotTintFill)
+                            .tint(Color(uiColor: InkBotPalette.toggleOn))
                             .disabled(page.parent.pluginBusy.contains(plugin.name))
                             .accessibilityIdentifier("plugin-page-switch-\(key)")
                     }
@@ -752,7 +744,7 @@ struct PluginPageView: View {
             } else {
                 Section { Text("This plugin isn’t on \(page.bot) any more.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(12)) }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
@@ -952,6 +944,15 @@ final class PluginInstallState {
         }
     }
 
+    private func reportFailure(_ reason: String) {
+        let title = String(localized: "Couldn’t Install Plugin")
+        if InkBotExtensionNotice.showsResult(on: presenter) {
+            FailureAlert.present(title: title, reason: reason, from: presenter)
+        } else {
+            InkBotExtensionNotice.send(title, success: false)
+        }
+    }
+
     private func run(_ identifier: String, inspectedSha: String? = nil, capabilityConsent: PluginCapabilityConsent? = nil) {
         guard canInstall, let store = model.store, !Self.running else { return }
         installing = true
@@ -974,8 +975,7 @@ final class PluginInstallState {
                 let result = try await store.plugin(action, profile: profile)
                 guard scope == model.marketScope else { return }
                 if let reason = Self.refusal(result) {
-                    InkBotExtensionNotice.send("安装未完成，请查看原因", success: false)
-                    FailureAlert.present(title: String(localized: "Couldn’t Install Plugin"), reason: reason, from: presenter)
+                    reportFailure(reason)
                     return
                 }
                 model.noteInstalled(result, name: result.name ?? identifier)
@@ -987,19 +987,20 @@ final class PluginInstallState {
                 pop?()
             } catch {
                 guard scope == model.marketScope else { return }
-                InkBotExtensionNotice.send("未确认插件安装结果，请查看详情", success: false)
                 let detail = CapabilitiesStore.detail(error)
                 if (error as? RPCError)?.code == 4090 || detail.lowercased().contains("already installed") {
-                    already = "\(identifier) is already installed. Turn on Replace If Already Installed to install it again."
+                    already = String(localized: "\(identifier) is already installed. Turn on Replace If Already Installed to install it again.")
+                    InkBotExtensionNotice.reportElsewhere(String(localized: "Plugin already installed"), success: true, page: presenter)
                     AppLog.note("capabilities", "plugin install \(tag) refused after \(AppLog.ms(since: start)) ms: already installed")
                 } else if detail.lowercased().contains("timed out") || detail.lowercased().contains("took too long") || error is CancellationError {
                     uncertain = true
+                    InkBotExtensionNotice.reportElsewhere(String(localized: "Check the plugin list before reinstalling."), success: false, page: presenter)
                     lockedUntil = Date().addingTimeInterval(30)
                     AppLog.note("capabilities", "plugin install \(tag) ended with no status after \(AppLog.ms(since: start)) ms (timed out)")
                     Task { try? await Task.sleep(for: .seconds(30)); lockedUntil = nil }
                 } else {
                     AppLog.note("capabilities", "plugin install \(tag) failed after \(AppLog.ms(since: start)) ms: \(detail)")
-                    FailureAlert.present(title: String(localized: "Couldn’t Install Plugin"), reason: String(McpEntryMask.phone.text(detail).prefix(600)), from: presenter)
+                    reportFailure(String(McpEntryMask.phone.text(detail).prefix(600)))
                 }
             }
         }
@@ -1026,7 +1027,7 @@ struct PluginInstallView: View {
     @Bindable var state: PluginInstallState
 
     var body: some View {
-        Form {
+        Form { Group {
             Section {
                 Text("Install only from sources you trust. A plugin is code that runs on \(HostWord.phrase).")
                     .foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
@@ -1079,7 +1080,7 @@ struct PluginInstallView: View {
                 } label: {
                     HStack(spacing: dp(8)) {
                         if state.installing || state.inspecting { ProgressView() }
-                        Text(state.checkingInstallation ? "正在核对安装结果…" : state.installing ? "正在安装…" : state.inspecting ? String(localized: "Checking…") : String(localized: "Install"))
+                        Text(state.checkingInstallation ? String(localized: "Verifying installation…") : state.installing ? String(localized: "Installing…") : state.inspecting ? String(localized: "Checking…") : String(localized: "Install"))
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -1088,7 +1089,8 @@ struct PluginInstallView: View {
             } footer: { InkBotSectionFooter {
                 Text("Installs for \(state.model.botName). Plugin changes take effect after your gateway restarts.")
             } }
-        }
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotSettingsSpacing()
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .scrollDismissesKeyboard(.interactively)
     }

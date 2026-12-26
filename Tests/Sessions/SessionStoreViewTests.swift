@@ -556,6 +556,71 @@ import UIKit
         store.stop()
     }
 
+    @Test func sideChatSignalsDriveTheSessionAgentAndActivityFilterTogether() async throws {
+        // A compacted side chat is listed under its latest segment. The bot's own chat stays idle.
+        var tip = try #require(Self.srow("tip").object)
+        tip["_lineage_root_id"] = "root"
+        tip["_lineage_ids"] = ["root", "tip"]
+        let data = Self.sidebar([.object(tip)])
+        let client = BotsFakeGatewayClient()
+        client.onREST { _, _, _, _ in data }
+        let store = makeStore(client)
+        defer { store.onChange = nil; store.stop() }
+        try #require(await BotsTest.waitUntil { store.loadState == .ready })
+        let bot = Bot(id: "ivy", name: "Ivy", role: nil, preview: nil, lastActive: nil, isWorking: false,
+                      unread: false, pinned: false, pinOrder: nil, sectionName: nil, hidden: false,
+                      canonicalSessionId: "main", head: nil)
+        let rail = SessionAgentRail()
+        rail.configure(bots: [bot], picked: "ivy", accountId: "demo")
+        let button = try #require(rail.buttons.last)
+        var focus: [String: ListWork.Focus] = [:]
+        store.onChange = { [weak store] in
+            guard let store else { return }
+            focus = ListWork.byProfile(store.sessions) { store.turnFailure(for: $0) != nil }
+            rail.configure(bots: [bot], picked: "ivy", accountId: "demo", focus: focus)
+        }
+        func check(_ state: ListWork?) throws {
+            let row = try #require(store.sessions.first)
+            #expect(ListWork.chat(row, failed: store.turnFailure(for: row) != nil) == state)
+            #expect(ListWork.agent(bot, focus: focus[bot.id]) == state)
+            let destination = ListWork.destination(bot, focus: focus[bot.id])
+            #expect(destination?.id == (state == nil ? nil : "tip"))
+            let active = BotsBar.results([bot], query: "", activity: .active, showHidden: false, focus: focus)
+            #expect(active.isEmpty == (state != .running))
+            #expect(rail.buttons.last === button)
+            #expect(button.accessibilityValue == state?.label)
+            let spinning = button.subviews.flatMap { $0.subviews }.contains { $0 is WorkProgressOrb }
+            #expect(spinning == (state == .running))
+        }
+
+        store.setRunning(["root"])
+        store.setSteps(["root": "Preparing report"])
+        try check(.running)
+        #expect(focus[bot.id]?.session.step == "Preparing report")
+        let key = SessionStore.writeKey(id: "root", profile: bot.id)
+        let question = [key: "Use the short version?"]
+        store.setNeedsInput(["root"], details: question, kinds: [key: .approval])
+        try check(.waiting(.approval))
+        #expect(focus[bot.id]?.session.inputDetail == question[key])
+        // Identical prompt text, different action. Never derive the badge by parsing a preview.
+        store.setNeedsInput(["root"], details: question, kinds: [key: .reply])
+        try check(.waiting(.reply))
+        store.setNeedsInput(["root"])
+        try check(.waiting(.waiting))
+        #expect(focus[bot.id]?.session.inputDetail == nil)
+        store.setNeedsInput([])
+        try check(.running)
+        #expect(focus[bot.id]?.session.inputKind == nil)
+        store.recordTurnFailure(profile: bot.id, id: "root", details: "Could not read the report")
+        store.setRunning([])
+        try check(.failure)
+        store.recordTurnFailure(profile: bot.id, id: "tip", details: nil)
+        store.setRunning(["root"])
+        try check(.running)
+        store.setRunning([])
+        try check(nil)
+    }
+
     // MARK: The reconnect probe (§11)
 
     @Test func probeCountersAndRules() async throws {

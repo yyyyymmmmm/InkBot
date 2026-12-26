@@ -8,11 +8,15 @@ nonisolated struct ThreadPreviewLayout: @unchecked Sendable {
     var height: CGFloat = 0
 
     init(_ preview: ThreadAttachmentPreview, context: MediaContext?, width: CGFloat, style: ChatStyle) {
-        overflow = preview.overflow
-        let side = MacIdiom.pt(48)
-        let stripWidth = CGFloat(preview.visiblePhotos.count) * side + CGFloat(max(0, preview.visiblePhotos.count - 1)) * 6
+        // Keep full-size thumbnails in narrow columns. The final tile counts every omitted photo.
+        guard width > 0 else { return }
+        let side = min(width, MacIdiom.pt(48))
+        let visible = preview.visiblePhotos
+        let count = visible.indices.prefix { CGFloat($0 + 1) * side + CGFloat($0) * 6 <= width }.count
+        overflow = preview.overflow + visible.count - count
+        let stripWidth = CGFloat(count) * side + CGFloat(max(0, count - 1)) * 6
         let stripX = preview.mine ? max(0, width - stripWidth) : 0
-        for (i, photo) in preview.visiblePhotos.enumerated() {
+        for (i, photo) in visible.prefix(count).enumerated() {
             photos.append((MediaItem(attachment: photo, index: -1, context: context, label: String(localized: "Photo, \(photo.name)")),
                            CGRect(x: stripX + CGFloat(i) * (side + 6), y: 4, width: side, height: side)))
         }

@@ -30,6 +30,12 @@ enum TasksHub {
             store.readOnlyGateway = context.readOnly
             return store
         }
+        // A replaced transport can still answer a list request for the previous
+        // sign-in. Retire that owner before a new store opens its disk snapshot.
+        let previous = store
+        store = nil
+        previous?.onChange = nil
+        previous?.forget()
         ideasStore?.ideas.forget()
         ideasStore = nil
         TodoTaskStates.forget()   // [chat-mark-done] the chat's close cards read this gateway's list, not the last one's

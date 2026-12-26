@@ -22,17 +22,17 @@ struct OfflineView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     header
-                        .padding(.bottom, dp(24))
+                        .padding(.bottom, dp(InkBotSpacing.sectionGap))
                     if let card = model.card {
                         cardView(card)
-                            .padding(.bottom, dp(24))
+                            .padding(.bottom, dp(InkBotSpacing.sectionGap))
                     }
                     buttons
                     status
                         .padding(.top, dp(20))
                 }
                 .frame(maxWidth: dp(440))
-                .padding(.horizontal, dp(20))
+                .padding(.horizontal, dp(InkBotSpacing.inset(proxy.size.width - proxy.safeAreaInsets.leading - proxy.safeAreaInsets.trailing)))
                 .padding(.vertical, dp(32))
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
@@ -42,7 +42,7 @@ struct OfflineView: View {
     }
 
     private var header: some View {
-        VStack(spacing: dp(10)) {
+        VStack(spacing: dp(InkBotSpacing.fieldGap)) {
             InkBotConnectionMark(side: dp(86))
                 .padding(.bottom, dp(6))
             Text(model.screen.title)
@@ -79,9 +79,7 @@ struct OfflineView: View {
             }
         }
         .lineSpacing(2)
-        // Both lines can wrap: explicit vertical padding (13 pt), never the text's own height alone.
-        .padding(.vertical, dp(14))
-        .padding(.horizontal, dp(16))
+        .padding(dp(InkBotSpacing.cardInset))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(uiColor: InkBotPalette.groupedCard), in: RoundedRectangle(cornerRadius: InkBotShape.radius(16, .card), style: .continuous))
         .accessibilityElement(children: .combine)
@@ -118,6 +116,7 @@ struct OfflineView: View {
         Text(title)
             .font(Font.inkBot(.headline))
             .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: buttonHeight)
     }
 

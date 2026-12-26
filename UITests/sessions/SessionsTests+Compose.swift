@@ -328,7 +328,7 @@ extension SessionsTests {
         XCTAssertTrue(save.isEnabled)
         save.tap()
         XCTAssertTrue(waitUntil(5) { !field.exists }, "the inline field closed")
-        XCTAssertTrue(waitUntil(5) { app.descendants(matching: .any)["chat.title"].label.contains("Hiring plan") }, "the bar shows it at once")
+        XCTAssertTrue(waitUntil(5) { self.sessionTitle(app).label.contains("Hiring plan") }, "the bar shows it at once")
         XCTAssertTrue(waitUntil(8) { self.rpc("session.title").contains { $0["title"] as? String == "Hiring plan" } },
                       "session.title before the first message (\(rpc("session.title")))")
         XCTAssertTrue(waitUntil(5) { !name.exists }, "a named chat drops the shortcut")

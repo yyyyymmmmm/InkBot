@@ -18,7 +18,7 @@ extension SessionsTests {
         // The fixture reuses this stored ID; a preceding Rename test deliberately leaves manual-name provenance.
         let app = launch(fresh: true, extra: desktop ? ["-InkBotDebugDesktopLook", "YES"] : [])
         openChat(app, "s-trip")
-        let title = app.descendants(matching: .any)["chat.title"].firstMatch
+        let title = sessionTitle(app)
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         // What a gateway does when its naming model finishes: store, then emit the name.
         setRow("s-trip", ["title": raw])
@@ -32,7 +32,7 @@ extension SessionsTests {
         app.terminate()
         let reopened = launch(keepView: true, extra: desktop ? ["-InkBotDebugDesktopLook", "YES"] : [])
         openChat(reopened, "s-trip")
-        let restored = reopened.descendants(matching: .any)["chat.title"].firstMatch
+        let restored = sessionTitle(reopened)
         XCTAssertTrue(restored.waitForExistence(timeout: 5))
         XCTAssertTrue(restored.label.hasPrefix(short + ",") || restored.label == short, restored.label)
     }

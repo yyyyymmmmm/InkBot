@@ -24,10 +24,17 @@ public static class PageBar
     /// several places' bars (Capabilities' stack, the bot pages' host) passes null until it knows which it shows.
     public static void Title(TextBlock title, string? page)
     {
+        title.MaxLines = 1;
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         title.FontSize = DesktopLook.PageTitleSize(ThemeService.State.DesktopLook);
         title.FontWeight = new Windows.UI.Text.FontWeight { Weight = (ushort)DesktopLook.PageTitleWeight };
         if (page != null) AutomationProperties.SetAutomationId(title, TitleId(page));
     }
+
+    /// Desktop rows keep native text sizes. Standard and compact use the same title-to-detail
+    /// rhythm as conversations, agents, scheduled jobs and files on the other platforms.
+    internal static double DetailGap => ThemeService.State.Compact ? 2 : 4;
 
     /// A bar glyph at the Mac's size.
     public static void Glyph(FontIcon glyph) => glyph.FontSize = DesktopLook.BarGlyph;
@@ -96,5 +103,38 @@ public static class PageBar
     private sealed class VeilHandle(Action dispose) : IDisposable
     {
         public void Dispose() => dispose();
+    }
+}
+
+/// Keep control identities, keyboard focus and selection while a pane is resized.
+/// Only the field changes its grid position. The labelled row stays in the same tab order.
+internal static class FieldLayout
+{
+    public static void Fit(Grid row, FrameworkElement field, int labelColumn, int valueColumn)
+    {
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var alignment = field.HorizontalAlignment;
+        var maxWidth = field.MaxWidth;
+        var stacked = false;
+        row.SizeChanged += (_, e) =>
+        {
+            var width = e.NewSize.Width;
+            if (width <= 0 || width == e.PreviousSize.Width) return;
+            // A 240–260 DIP chooser must leave a readable title column alongside its icon.
+            var below = width < 460;
+            if (field is TextBlock value)
+            {
+                value.MaxWidth = below ? maxWidth : Math.Min(maxWidth, width * 0.5);
+                value.TextAlignment = below ? TextAlignment.Left : TextAlignment.Right;
+            }
+            if (stacked == below) return;
+            stacked = below;
+            row.RowSpacing = below ? 6 : 0;
+            Grid.SetRow(field, below ? 1 : 0);
+            Grid.SetColumn(field, below ? labelColumn : valueColumn);
+            Grid.SetColumnSpan(field, below ? valueColumn - labelColumn + 1 : 1);
+            field.HorizontalAlignment = below ? HorizontalAlignment.Left : alignment;
+        };
     }
 }

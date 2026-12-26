@@ -311,11 +311,11 @@ final class PagesTabs {
             return timer
         }
         let phone = UIDevice.current.userInterfaceIdiom == .phone
-        let image = count > 0 ? TabIcons.jobsRunning : (phone ? TabIcons.primary(.jobs) : Self.jobsIcon)
+        let image = phone ? TabIcons.primary(.jobs, running: count > 0) : (count > 0 ? TabIcons.jobsRunning : Self.jobsIcon)
         guard item.image !== image else { return }
         AppLog.trace("pages", "jobs tab spinner \(count > 0 ? "on" : "off") (\(count) working)")
         item.image = image
-        if phone { item.selectedImage = count > 0 ? image : TabIcons.primary(.jobs, active: true) }
+        if phone { item.selectedImage = TabIcons.primary(.jobs, active: true, running: count > 0) }
     }
 
     isolated deinit {

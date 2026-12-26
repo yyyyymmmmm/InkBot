@@ -7,12 +7,6 @@ import UIKit
 
 /// Rows other streams own. A row is shown only when its owner registered it (never a control that does nothing).
 @MainActor enum SettingsHooks {
-    /// Set by the activity stream at launch: its tool-call settings screen ("Tool Calls" / "Chat Display").
-    static var toolCallsScreen: (() -> UIViewController)?
-    /// The row's title (the activity stream calls its screen "Chat Display").
-    static var toolCallsTitle = String(localized: "Tool Calls")
-    /// e.g. "Rows" or "At the Bottom" — shown as the row's value.
-    static var toolCallsSummary: (() -> String)?
     /// Set once something calls `CompletionCue.turnEnded(sessionKey:)` for every live `message.complete` (§3.7).
     static var completionCueWired = false
     /// The pages stream's Kanban decision for an account: "on" / "unused" / "absent" (nil: not known yet). The Kanban Tab
@@ -52,6 +46,7 @@ enum KanbanTabOverride: String, CaseIterable, Identifiable {
 
 /// Pushes and presents for SwiftUI pages that live on UIKit navigation.
 @MainActor final class SettingsRouter {
+    let navigationFeedback = SettingsNavigationFeedback()
     weak var navigation: UINavigationController?
     /// [mac] A chooser presented as a sheet (`openChooser`), while it is up.
     weak var chooserSheet: UINavigationController?
@@ -88,13 +83,64 @@ enum KanbanTabOverride: String, CaseIterable, Identifiable {
         return out
     }
 
-    func push(_ controller: UIViewController) {
-        controller.navigationItem.largeTitleDisplayMode = .never
-        navigation?.pushViewController(controller, animated: true)
+    // Resolve a shortcut synchronously against its final router. Controllers
+    // and their callbacks never belong to a temporary navigation stack.
+    private var stagedPages: [UIViewController]?
+
+    fileprivate func stage(_ resolve: () -> Void) -> [UIViewController] {
+        stagedPages = []
+        defer { stagedPages = nil }
+        resolve()
+        return stagedPages ?? []
+    }
+
+    func push(_ controller: UIViewController) { push([controller]) }
+
+    func push(_ controllers: [UIViewController]) {
+        guard let navigation, !controllers.isEmpty else { return }
+        for controller in controllers { controller.navigationItem.largeTitleDisplayMode = .never }
+        let animated = UIView.areAnimationsEnabled && !InkBotMotion.reduced
+        if stagedPages != nil {
+            stagedPages?.append(contentsOf: controllers)
+        } else if controllers.count == 1 {
+            navigation.pushViewController(controllers[0], animated: animated)
+        } else {
+            navigation.setViewControllers(navigation.viewControllers + controllers, animated: animated)
+        }
     }
 
     /// The controller to present alerts and sheets from.
     var presenter: UIViewController? { navigation?.topViewController ?? navigation }
+}
+
+/// Follow the visible destination, including nested UIKit and SwiftUI pages.
+/// Trigger at transition start. didShow only records where the gesture actually landed.
+@MainActor final class SettingsNavigationFeedback: NSObject, UINavigationControllerDelegate {
+    private weak var shown: UIViewController?
+
+    func attach(to navigation: UINavigationController) {
+        guard navigation.delegate == nil else { return }
+        shown = navigation.topViewController
+        navigation.delegate = self
+    }
+
+    static func inTab(_ navigation: UINavigationController) -> SettingsNavigationFeedback? {
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              let root = navigation.viewControllers.last(where: { $0 is SettingsRootController }) as? SettingsRootController else { return nil }
+        return root.router.navigationFeedback
+    }
+
+    func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController,
+                              animated: Bool) {
+        guard shown != nil, shown !== viewController, navigationController.viewIfLoaded?.window != nil,
+              !navigationController.isBeingPresented, !navigationController.isBeingDismissed else { return }
+        Haptics.settingsTransition()
+    }
+
+    func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController,
+                              animated: Bool) {
+        shown = viewController
+    }
 }
 
 @MainActor enum SettingsScreens {
@@ -121,23 +167,8 @@ enum KanbanTabOverride: String, CaseIterable, Identifiable {
         }
         #endif
         if then != nil, openInPane(from: presenter, then: then) { return }   // [m9/ipad]
-        let root = SettingsRootController(services: services)
-        let navigation = UINavigationController(rootViewController: root)
-        root.router.navigation = navigation
-        root.isSheetRoot = true
-        #if targetEnvironment(macCatalyst)
-        SheetStyle.apply(navigation, from: presenter)
-        navigation.sheetPresentationController?.prefersGrabberVisible = false
-        #else
-        navigation.modalPresentationStyle = .pageSheet
-        navigation.navigationBar.prefersLargeTitles = true
-        if let sheet = navigation.sheetPresentationController {
-            sheet.detents = [.large()]
-            sheet.prefersGrabberVisible = true
-            sheet.prefersScrollingExpandsWhenScrolledToEdge = false
-            sheet.largestUndimmedDetentIdentifier = nil
-        }
-        #endif
+        guard presenter.presentedViewController == nil, !presenter.isBeingDismissed else { return }
+        let navigation = makeSheet(from: presenter, services: services)
         presenter.present(navigation, animated: true) {
             then?(navigation)
             // UX study 2026-10-21 #188: a shortcut (Voice Settings…, Fix…, Manage Gateways…) lands on a page pushed over
@@ -146,8 +177,92 @@ enum KanbanTabOverride: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Phone shortcuts resolve before the sheet appears. Existing completion
+    /// callers (such as drawer cleanup) still run after presentation.
+    static func presentDestination(from presenter: UIViewController, services: any AppServices,
+                                   _ resolve: @escaping (UINavigationController) -> Void) {
+        let tabs = AppRoot.tabs(presenter.viewIfLoaded?.window)
+        guard UIDevice.current.userInterfaceIdiom == .phone, tabs?.split?.isDouble != true else {
+            presentSettings(from: presenter, services: services, then: resolve)
+            return
+        }
+        guard presenter.presentedViewController == nil, !presenter.isBeingDismissed,
+              !presenter.isBeingPresented else { return }
+        if let nav = (presenter as? UINavigationController) ?? presenter.navigationController,
+           let root = nav.viewControllers.first as? SettingsRootController, root.isSheetRoot {
+            guard nav.transitionCoordinator == nil else { return }
+            resolve(nav)
+            return
+        }
+        let navigation = makeSheet(from: presenter, services: services, destination: resolve)
+        presenter.present(navigation, animated: !InkBotMotion.reduced) {
+            // SwiftUI toolbars can replace UIKit's buttons on first appearance.
+            for page in navigation.viewControllers.dropFirst() { addClose(to: page, closing: navigation) }
+        }
+    }
+
+    static func makeSheet(from presenter: UIViewController, services: any AppServices,
+                          destination: ((UINavigationController) -> Void)? = nil) -> UINavigationController {
+        let root = SettingsRootController(services: services)
+        root.isSheetRoot = true
+        let navigation = UINavigationController(rootViewController: root)
+        root.router.navigation = navigation
+        SheetStyle.apply(navigation, from: presenter)
+        #if targetEnvironment(macCatalyst)
+        navigation.sheetPresentationController?.prefersGrabberVisible = false
+        #else
+        navigation.navigationBar.prefersLargeTitles = true
+        if let sheet = navigation.sheetPresentationController {
+            sheet.detents = [.large()]
+            sheet.prefersGrabberVisible = true
+            sheet.prefersScrollingExpandsWhenScrolledToEdge = false
+            sheet.largestUndimmedDetentIdentifier = nil
+        }
+        #endif
+        if let destination {
+            let pages = root.router.stage { destination(navigation) }
+            if !pages.isEmpty {
+                navigation.setViewControllers([root] + pages, animated: false)
+                for page in pages { addClose(to: page, closing: navigation) }
+            }
+        }
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            root.router.navigationFeedback.attach(to: navigation)
+        }
+        return navigation
+    }
+
+    /// A standalone phone search is already the return destination. Retain
+    /// actual parents (for example the field's page) and inline settings rows.
+    static func pushTarget(_ target: SettingsSearchEntry.Target, on navigation: UINavigationController,
+                           services: any AppServices, returnToResults: Bool = false) {
+        let root = SettingsRootController(services: services)
+        root.router.navigation = navigation
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              (navigation.tabBarController as? MainTabController)?.split?.isDouble != true else {
+            navigation.setViewControllers(navigation.viewControllers + [root], animated: false)
+            root.open(target: target)
+            if navigation.topViewController === root { root.loadViewIfNeeded() }
+            return
+        }
+        if returnToResults, navigation.transitionCoordinator != nil || navigation.presentedViewController != nil { return }
+        if case .action = target {
+            // Import, export and confirmations require a presenter on screen.
+            root.hidesBottomBarWhenPushed = true
+            navigation.pushViewController(root, animated: false)
+            root.open(target: target)
+            return
+        }
+        let pages = root.router.stage { root.open(target: target) }
+        let route: [UIViewController] = returnToResults && !pages.isEmpty ? pages : [root] + pages
+        for page in route { page.hidesBottomBarWhenPushed = true }
+        let animate = navigation.viewIfLoaded?.window != nil && UIView.areAnimationsEnabled && !InkBotMotion.reduced
+        navigation.setViewControllers(navigation.viewControllers + route, animated: animate)
+    }
+
     private static func addClose(to page: UIViewController, closing navigation: UINavigationController) {
         page.loadViewIfNeeded()   // a page that sets its own bar items does so first; the ✕ goes after them
+        guard page.navigationItem.rightBarButtonItems?.contains(where: { $0.accessibilityIdentifier == "settings.close" }) != true else { return }
         let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak navigation] _ in
             navigation?.dismiss(animated: true)
         })
@@ -173,7 +288,7 @@ enum KanbanTabOverride: String, CaseIterable, Identifiable {
         #if targetEnvironment(macCatalyst)
         if MacSettingsWindow.open(section: .gateway) { return }
         #endif
-        presentSettings(from: presenter, services: services) { navigation in
+        presentDestination(from: presenter, services: services) { navigation in
             guard let root = navigation.viewControllers.first as? SettingsRootController else { return }
             root.router.push(GatewayPageController(services: services, router: root.router))
         }

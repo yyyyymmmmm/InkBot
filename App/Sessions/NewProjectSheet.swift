@@ -136,7 +136,6 @@ struct NewProjectSheetView: View {
     private enum Field { case name, folder }
 
     var body: some View {
-        let colour = draft.look.color.map { Color(uiColor: SessionsOrganizer.uiColor($0)) }
         List { Group {
             Section {
                 ProjectLookPreview(name: draft.name, look: draft.look)
@@ -184,27 +183,7 @@ struct NewProjectSheetView: View {
 
             Section {
                 Button(action: onChooseLook) {
-                    HStack(spacing: dp(12)) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: InkBotShape.radius(10, .control), style: .continuous)
-                                .fill(colour.map { $0.opacity(draft.look.emoji != nil ? 0.24 : 0.16) } ?? Color.inkBotFill3)
-                                .frame(width: InkBotFont.scaled(36), height: InkBotFont.scaled(36))
-                            ProjectLookMark(look: draft.look, size: 19, defaultFilled: false)
-                        }
-                        VStack(alignment: .leading, spacing: dp(2)) {
-                            Text("Icon & Color")
-                                .font(Font.inkBot(.body, weight: .medium))
-                                .foregroundStyle(Color.inkBotLabel)
-                            Text(draft.look.summaryLabel)
-                                .font(Font.inkBot(.footnote))
-                                .foregroundStyle(Color.inkBotLabel2)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 8)
-                        SettingsChevron()
-                    }
-                    .padding(.vertical, dp(2))
-                    .contentShape(Rectangle())
+                    ProjectLookLinkLabel(look: draft.look)
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)

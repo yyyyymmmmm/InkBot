@@ -106,7 +106,7 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
         capsule.isHidden = true
         addSubview(capsule)
 
-        dot.backgroundColor = .systemGreen
+        dot.backgroundColor = ChatPalette.green
         dot.layer.cornerRadius = dp(4)
         dot.translatesAutoresizingMaskIntoConstraints = false
         glyph.contentMode = .center
@@ -264,7 +264,7 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
             // The glyphs grow with the words (Subheadline, capped at 22) up to the same cap.
             glyph.image = UIImage(systemName: "exclamationmark.triangle.fill",
                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: InkBotFont.symbolSize(15, like: .subheadline, cap: 22), weight: .semibold))
-            glyph.tintColor = .systemOrange
+            glyph.tintColor = ChatPalette.orange
             label.textColor = .label   // system-ink-ok: words on the pill's system glass
         case .notice(let kind, _):
             dot.isHidden = true
@@ -272,7 +272,7 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
             let paused = kind == .paused
             glyph.image = UIImage(systemName: paused ? "pause.circle.fill" : "exclamationmark.triangle.fill",
                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: InkBotFont.symbolSize(17, like: .subheadline, cap: 24), weight: .semibold))
-            glyph.tintColor = paused ? .systemOrange : .systemRed
+            glyph.tintColor = paused ? ChatPalette.orange : ChatPalette.red
             // The glyph carries the warning colour; orange or red words on light glass are too faint to read.
             label.textColor = .label   // system-ink-ok: words on the pill's system glass
         }

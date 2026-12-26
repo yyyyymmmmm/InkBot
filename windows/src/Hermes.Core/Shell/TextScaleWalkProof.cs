@@ -131,6 +131,9 @@ public static class HighContrastWalkProof
         ("InkBotTintBrush", "Highlight"), ("InkBotTintTextBrush", "Hotlight"), ("InkBotOnTintBrush", "HighlightText"),
         ("InkBotSeparatorBrush", "WindowText"), ("InkBotChosenRowBrush", "Highlight"), ("InkBotPressedBrush", "Highlight"),
         ("InkBotSettingsPaneLineBrush", "WindowText"), ("InkBotSettingsMarkBrush", "Highlight"), ("InkBotSettingsFieldBrush", "Window"),
+        ("InkBotNavIconBrush", "WindowText"), ("InkBotSearchFillBrush", "Window"),
+        ("InkBotSettingsHairBrush", "WindowText"), ("InkBotSettingsIconBrush", "WindowText"),
+        ("InkBotSettingsHintBrush", "WindowText"), ("InkBotSettingsChevronBrush", "WindowText"),
         // [WIN-CONTRAST-BUBBLE] Your bubble is the Mac's tint under white words: the theme's Highlight pair
         // (Hermes.Core.Settings.ContrastTheme, UserBubble), its edge the fill.
         ("InkBotBotBubbleBrush", "Window"),

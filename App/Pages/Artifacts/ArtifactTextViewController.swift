@@ -126,7 +126,7 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
         if askHandler != nil || libraryAsk != nil {
             let bar = ArtifactAskBar(botName: askBotName)
             bar.translatesAutoresizingMaskIntoConstraints = false
-            bar.onSend = { [weak self] question in self?.sendAsk(question) }
+            bar.attemptSend = { [weak self] question in self?.sendAsk(question) ?? false }
             view.addSubview(bar)
             askBar = bar
             let barFill = bar.widthAnchor.constraint(equalTo: safe.widthAnchor, constant: -dp(24))
@@ -185,7 +185,7 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
         NSLayoutConstraint.activate([loadingLabel.topAnchor.constraint(equalTo: spinner.bottomAnchor, constant: dp(12)),
                                      loadingLabel.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
                                      loadingLabel.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor)])
-        let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in self?.share() })
+        let share = UIBarButtonItem(image: InkGlyph.barImage("square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in self?.share() })
         share.accessibilityLabel = String(localized: "Share")
         share.isEnabled = false
         navigationItem.rightBarButtonItem = share
@@ -444,23 +444,21 @@ final class ArtifactTextViewController: UIViewController, UITextViewDelegate {
     }
     #endif
 
-    private func sendAsk(_ question: String) {
+    private func sendAsk(_ question: String) -> Bool {
         let file = title ?? "this file"
         let msg = ArtifactAskBar.message(question, file: file, path: askFilePath, isPage: htmlPreview != nil)
         if let libraryAsk {
-            guard libraryAsk(msg.text, msg.display) else {
-                askBar?.text = question
-                InkBotToast.show(String(localized: "Couldn’t send your message"), in: self)
-                return
-            }
+            guard libraryAsk(msg.text, msg.display) else { return false }
         } else {
-            guard let askHandler else { return }
+            guard let askHandler else { return false }
             askHandler(msg.text, msg.display)
         }
         let target = (askBotName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let who = target.isEmpty ? "bot" : target
+        let confirmation = target.isEmpty ? String(localized: "Passed to chat")
+            : String(localized: "Passed to \(target)’s chat")
         let lift = askBar.map { max(0, view.bounds.height - $0.frame.minY - view.safeAreaInsets.bottom + dp(8)) } ?? 0
-        InkBotToast.show(String(localized: "Sent to \(who)"), in: self, lift: lift, identifier: "artifact.ask.sent")
+        InkBotToast.show(confirmation, in: self, lift: lift, identifier: "artifact.ask.sent")
+        return true
     }
 
     override func viewDidLayoutSubviews() {

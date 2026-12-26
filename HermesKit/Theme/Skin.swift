@@ -69,9 +69,9 @@ nonisolated enum SkinCatalog {
     static let desktopDefaultID = defaultID
     static let oldDefaultID = "nous"
 
-    static func usesNativeBase(_ id: String) -> Bool { id == iosID }
+    static func usesNativeBase(_ id: String) -> Bool { skin(id)?.id == iosID }
 
-    // Each gateway has independent preferences, with one shared client catalog.
+    // Both gateway families render the same day/night pair.
     static let all = inkBotThemes
     static func list(for side: ThemeSide) -> [Skin] { all }
     static func offered(in state: ThemeState) -> [Skin] { all }
@@ -82,29 +82,11 @@ nonisolated enum SkinCatalog {
 
     // Legacy identifiers are accepted only on read. No implicit write-back to
     // shared preferences, so another device can keep using its installed version.
-    private static func migrated(_ id: String, side: ThemeSide) -> String {
-        switch id {
-        case "layeredWhite", "olive", "everforest", "pineInk", "mintWhite": return "paper"
-        case "linenBlue", "terracotta", "wheat", "amberPaper", "burgundy", "ebony", "ember", "lobster": return "claude"
-        case "mauve", "rose-pine": return "notion"
-        case "midnightIndigo", "midnight", "night-owl", "portal": return "github"
-        case "nous", "nous-alt", "inkbot": return defaultID
-        case "silver", "slate", "solarized", "cyberpunk": return "vscode"
-        case "messageBlue", "lagoon", "plumInk", "catppuccin", "factory-dark": return "deepseek"
-        case "graphite", "mono", "vercel": return "codex"
-        default:
-            if side == .openClaw, id.hasPrefix("oc-"),
-               let local = OpenClawThemeSync.matchingLocalSkinId(forGatewayThemeId: id) { return local }
-            return id
-        }
-    }
-
     static func resolved(_ id: String?, side: ThemeSide = .hermes) -> Skin {
         resolved(stored: id, on: side)
     }
     static func resolved(stored id: String?, on side: ThemeSide) -> Skin {
-        guard let id, let match = skin(migrated(id, side: side)) else { return all[0] }
-        return match
+        all[0]
     }
 
     // The server can keep its own theme names, but both clients share the same choices.

@@ -18,7 +18,7 @@ enum TabBadgeStyle {
     static func apply(to label: UILabel, item: UITabBarItem) {
         if (item as? ConversationTabBarItem)?.showsUnreadBadge == true {
             label.backgroundColor = InkBotPalette.red
-            label.textColor = .white
+            label.textColor = InkBotPalette.onTintFill
             return
         }
         let pending = item.badgeColor != nil

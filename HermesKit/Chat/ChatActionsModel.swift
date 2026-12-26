@@ -102,7 +102,19 @@ nonisolated enum ChatMenuModel {
     /// Every row the ⋯ offers, in order (the Model ▸ and Watch Browser rows are the screen's own).
     static func all(_ s: ChatMenuState) -> [ChatMenuRow] { tiles(s) + rows(s) + more(s) + danger(s) }
 
-    /// Show the common actions directly. Chat Info owns the workspace and transfer actions.
+    /// On phones with agent space the menu stands alone. The session list owns
+    /// export/unread, and each reply's context menu can create a branch.
+    static func agentSpace(_ state: ChatMenuState, listActions: Bool, hasFolder: Bool, hasEdits: Bool) -> ChatMenuCompact {
+        var menu = compact(state, listActions: listActions)
+        menu.actions.removeAll { $0.id == .branch }
+        if hasFolder {
+            menu.actions += menu.details.filter { $0.id == .files || ($0.id == .changes && hasEdits) }
+        }
+        menu.details = []
+        return menu
+    }
+
+    /// Other layouts still use the detail sheet for workspace and transfer actions.
     static func compact(_ s: ChatMenuState, listActions: Bool = true) -> ChatMenuCompact {
         let offered = all(s)
         func pick(_ id: ChatMenuItemID) -> ChatMenuRow? {

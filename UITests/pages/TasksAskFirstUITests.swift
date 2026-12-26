@@ -1,9 +1,10 @@
 // [tasks] Owner 2026-11-04: "I would be cautious of too many things making it on the task list, so then the task list
 // is not effective because it's just flooded … But it also has to be, like, used". What bots added from chats and
-// nobody touched for two weeks waits under "Still Need These?" with Keep (swipe or hold), and Ask First is the default
+// nobody touched for two weeks waits under "Still Need These?" with Keep, and Ask First is the default
 // for catching tasks in chats. Run with scripts/e2e-pages.sh (HQN_PAGES_ONLY=testTasks_StillNeedTheseAndAskFirst);
 // every look: TEST_RUNNER_HQN_TASKS_LOOK=dark | desktop | desktop-dark.
 
+import UIKit
 import XCTest
 
 extension PagesTests {
@@ -35,10 +36,21 @@ extension PagesTests {
         XCTAssertTrue(desk.label.contains("Added by Hermes") || addedBy.exists, "who added it, and when: \(desk.label)")
         shot("tasks-ask-first-stale" + name)
 
-        // Keep: a swipe shows it beside Delete; it's felt, sends nothing but the rev, and the task leaves the group.
+        // Keep sends just the rev and removes the task from the stale group.
+        let rowCenter = app.coordinate(withNormalizedOffset: CGVector(dx: 0.17, dy: desk.frame.midY / app.frame.height))
         desk.swipeLeft()
         let keep = app.buttons["Keep"].firstMatch
-        XCTAssertTrue(keep.waitForExistence(timeout: 5), "Keep beside Delete")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let delete = app.buttons["Delete"].firstMatch
+            XCTAssertTrue(delete.waitForExistence(timeout: 4))
+            XCTAssertTrue(app.buttons["Done"].firstMatch.exists)
+            XCTAssertFalse(keep.exists)
+            rowCenter.tap()
+            XCTAssertTrue(delete.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(desk.waitForExistence(timeout: 4))
+            desk.press(forDuration: 0.8)
+        }
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
         shot("tasks-ask-first-keep" + name)
         let cues = hapticCount()
         keep.tap()

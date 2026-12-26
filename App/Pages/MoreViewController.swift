@@ -12,6 +12,7 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
     private var details: [String: String] = [:]
     private var layoutButton: UIBarButtonItem?
     private var dataSource: UICollectionViewDiffableDataSource<String, String>!
+    let pinFailure = PageActionFailure()
     private var searchUI: MoreSearchUI?
     private var notificationTokens: [NSObjectProtocol] = []
 
@@ -213,12 +214,14 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
         var content = status == nil ? UIListContentConfiguration.cell().inkBotScaled() : UIListContentConfiguration.valueCell().inkBotScaled()
         let isAX = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
         content.text = row.title
-        content.textProperties.numberOfLines = isAX ? 0 : 1
+        let native = !DeviceWord.isMac && !Theme.isDesktop
+        content.textProperties.numberOfLines = isAX ? 0 : (native ? 2 : 1)
+        if native { content.textProperties.font = InkBotFont.preferred(.body).pagesWeight(.medium) }
         // [ui-sizing 2026-11-09] × UI Scale on the iPhone too, as the Mac's: the rows grew and the tiles stayed 29 pt.
         let side = InkBotFont.scaled(29)
         content.image = Self.tile(row, side: side)
         content.imageProperties.maximumSize = CGSize(width: side, height: side)
-        content.imageToTextPadding = dp(14)
+        content.imageToTextPadding = dp(InkBotSpace.s12)
         content.directionalLayoutMargins.top = MoreMetrics.rowPad      // [compact] as tall as a Settings row
         content.directionalLayoutMargins.bottom = MoreMetrics.rowPad
         if Theme.inkIcons == .plain {   // [paper-icons] the glyph alone in the theme's text, in the tile's column
@@ -246,8 +249,12 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
         }
         if let status {
             content.secondaryText = status.text
-            content.secondaryTextProperties.color = status.isIssue ? .systemRed : InkBotPalette.label2
-            content.secondaryTextProperties.numberOfLines = isAX ? 0 : 1
+            content.secondaryTextProperties.color = status.isIssue ? InkBotPalette.red : InkBotPalette.label2
+            content.secondaryTextProperties.numberOfLines = isAX ? 0 : (native ? 2 : 1)
+            if native {
+                content.secondaryTextProperties.font = InkBotFont.preferred(.subheadline)
+                if isAX { content.prefersSideBySideTextAndSecondaryText = false }
+            }
             // [mac-audit] Owner 2026-11-02 (#21): the value at the row's own size; in the Desktop Look the rows are
             // callout and "Update Hermes" stood larger than the name beside it.
             if Theme.isDesktop { content.secondaryTextProperties.font = content.textProperties.font }
@@ -345,6 +352,16 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) { updateEdgeLine() }
     #endif
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if let collectionView { pinFailure.layout(list: collectionView) }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        pinFailure.clear()
+    }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
@@ -539,12 +556,13 @@ final class MoreViewController: UIViewController, UICollectionViewDelegate {
     #endif
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        guard let id = dataSource.itemIdentifier(for: indexPath), let row = row(id), let page = row.make() else {
+        guard let stack = MorePages.activeStack(from: self), let id = dataSource.itemIdentifier(for: indexPath),
+              let row = row(id), let page = row.make() else {
             collectionView.deselectItem(at: indexPath, animated: true)
             return
         }
         opened = (id, Weak(page: page))
-        navigationController?.pushViewController(page, animated: true)
+        stack.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 
     // MARK: [m9/ipad] Two panes (App/Root/PaneRouter.swift)

@@ -116,7 +116,7 @@ struct ConnectorHeader<Logo: View>: View {
                         if state != nil || kind != nil {
                             // A long kind goes under the badge rather than squeezing it.
                             ViewThatFits(in: .horizontal) {
-                                HStack(spacing: dp(6)) { badge; kindText }
+                                HStack(spacing: dp(6)) { badge; kindText }.fixedSize(horizontal: true, vertical: false)
                                 VStack(alignment: .leading, spacing: dp(4)) { badge; kindText }
                             }
                         }
@@ -137,7 +137,7 @@ struct ConnectorHeader<Logo: View>: View {
     }
 
     @ViewBuilder private var kindText: some View {
-        if let kind { Text(kind).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1) }
+        if let kind { Text(kind).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true) }
     }
 }
 

@@ -60,6 +60,56 @@ struct OpenClawChatTests {
         #expect(runs.receive(final, session: session).isEmpty)
     }
 
+    @Test func agentBeforeChatSharesOneTurnWithPlanProgressAndErrors() throws {
+        var runs = OpenClawChatRuns()
+        let chat = makeSession()
+        chat.turn.busy = true
+        func apply(_ updates: [OpenClawChatRuns.Update]) {
+            for update in updates {
+                chat.dispatch(GatewayEvent(type: update.type, sessionId: session, seq: nil, payload: update.payload))
+            }
+        }
+        let first = runs.receiveAgent(["runId": "r", "stream": "reasoning", "seq": 1,
+            "data": ["delta": "Inspect files."]], session: session)
+        #expect(first.map(\.type) == ["message.start", "reasoning.delta"])
+        apply(first)
+        runs.acknowledge("r", session: session)
+        let plan: JSONValue = ["runId": "r", "stream": "plan", "seq": 2,
+            "data": ["phase": "update", "steps": [["step": "Read", "status": "in_progress"], "Write"]]]
+        let event = try #require(runs.receiveAgent(plan, session: session).first)
+        #expect(event.type == "todo.updated")
+        let items = try #require(TodoRules.parseTodos(event.payload))
+        #expect(items.map(\.content) == ["Read", "Write"])
+        #expect(items.map(\.status) == [.inProgress, .pending])
+        #expect(runs.receiveAgent(plan, session: session).isEmpty)
+        #expect(runs.receiveAgent(plan, session: "other").isEmpty)
+        apply(runs.receiveAgent(["runId": "r", "stream": "compaction", "seq": 3, "data": ["phase": "start"]], session: session))
+        #expect(chat.turn.compacting)
+        apply(runs.receiveAgent(["runId": "r", "stream": "tool", "seq": 4,
+            "data": ["phase": "start", "toolCallId": "t", "name": "read", "args": ["path": "file.txt"]]], session: session))
+        #expect(!chat.turn.compacting)
+        apply(runs.receiveAgent(["runId": "r", "stream": "tool", "seq": 5,
+            "data": ["phase": "result", "toolCallId": "t", "isError": true, "result": "Unavailable"]], session: session))
+        // chat and agent have independent sequence numbers.
+        let delta = runs.receive(["runId": "r", "state": "delta", "seq": 1, "deltaText": "Done"], session: session)
+        #expect(delta.map(\.type) == ["message.delta"])
+        apply(delta)
+        chat.flushChanges()
+        let reply = try #require(chat.messages.last)
+        #expect(chat.messages.filter { $0.role == .assistant }.count == 1)
+        #expect(reply.parts.first == .reasoning("Inspect files."))
+        #expect(reply.plainText == "Done")
+        let tools = reply.parts.compactMap { part -> ToolCall? in
+            if case .tool(let call) = part { return call }
+            return nil
+        }
+        #expect(tools.first?.name == "read")
+        #expect(tools.first?.state == .failed)
+        apply(runs.receive(["runId": "r", "state": "final"], session: session))
+        #expect(runs.receiveAgent(plan, session: session).isEmpty)
+        #expect(runs.active[session] == nil)
+    }
+
     @Test func streamCorrectionDoesNotDuplicateWordsOrLoseSteps() throws {
         var runs = OpenClawChatRuns()
         let chat = makeSession()
@@ -106,7 +156,8 @@ struct OpenClawChatTests {
         let chat = makeSession()
         let raw: JSONValue = [
             "sessionInfo": ["hasActiveRun": true],
-            "inFlightRun": ["runId": "r", "text": "[[reply_to_current]] Partial", "startedAt": 1_774_000_001_000],
+            "inFlightRun": ["runId": "r", "text": "[[reply_to_current]] Partial", "startedAt": 1_774_000_001_000,
+                             "plan": ["steps": [["step": "Prepare report", "status": "in_progress"]]]],
             "messages": [["role": "user", "content": "Go"]]
         ]
         let page = OpenClawTranslation.historyPage(sessionKey: session, profile: "otto", payload: raw,
@@ -117,6 +168,7 @@ struct OpenClawChatTests {
         chat.graftInflight(restored)
         #expect(runs.active[session] == "r")
         #expect(restored["turn_started_at"]?.int == 1_774_000_001)
+        #expect(TodoRules.parseTodos(restored["todo_state"])?.first?.content == "Prepare report")
         #expect(chat.turn.busy)
         #expect(chat.messages.last?.plainText == "Partial")
         let delta = runs.receive(["runId": "r", "state": "delta", "message": ["content": "Partial reply"]], session: session)

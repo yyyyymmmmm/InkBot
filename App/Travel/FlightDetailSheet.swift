@@ -41,6 +41,61 @@ enum FlightDetailSheet {
     }
 }
 
+/// Shared travel detail column. The presented sheet or split pane owns its margins.
+struct TravelDetailColumn<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        GeometryReader { pane in
+            ScrollView {
+                VStack(alignment: .leading, spacing: dp(InkBotSpacing.itemGap)) {
+                    content()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, DeviceWord.isMac ? dp(16) : InkBotSpacing.inset(pane.size.width))
+                .padding(.vertical, dp(InkBotSpacing.itemGap))
+            }
+        }
+    }
+}
+
+/// Keep amounts intact. When the title and price need more room, read them top to bottom.
+struct TravelDetailPair<Leading: View, Trailing: View>: View {
+    @ViewBuilder var leading: () -> Leading
+    @ViewBuilder var trailing: (HorizontalAlignment) -> Trailing
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 0) {
+                leading().fixedSize()
+                Spacer(minLength: dp(InkBotSpacing.controlGap))
+                trailing(.trailing).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: dp(InkBotSpacing.controlGap)) {
+                leading()
+                trailing(.leading)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct TravelDetailActions<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var size
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            if !size.isAccessibilitySize {
+                HStack(spacing: dp(InkBotSpacing.controlGap)) { content() }
+            }
+            VStack(spacing: dp(InkBotSpacing.controlGap)) { content() }
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 private struct FlightDetailView: View {
     let flight: TravelCards.Flight
     let asks: Set<TravelCards.Ask>
@@ -61,16 +116,12 @@ private struct FlightDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: dp(14)) {
-                headerCard
-                if !flight.segments.isEmpty { segmentsCard }
-                if hasRules { rulesCard }
-                if !flight.why.isEmpty || !flight.caution.isEmpty { notesCard }
-                actionsSection
-            }
-            .padding(.horizontal, dp(16))
-            .padding(.vertical, dp(12))
+        TravelDetailColumn {
+            headerCard
+            if !flight.segments.isEmpty { segmentsCard }
+            if hasRules { rulesCard }
+            if !flight.why.isEmpty || !flight.caution.isEmpty { notesCard }
+            actionsSection
         }
         .background(Color(uiColor: InkBotPalette.sheetPage))
         .accessibilityIdentifier("travel.flight.sheet")
@@ -85,7 +136,7 @@ private struct FlightDetailView: View {
     private var headerCard: some View {
         let times = TravelCards.timeRange(flight.departTime, flight.arriveTime)
         return VStack(alignment: .leading, spacing: dp(10)) {
-            HStack(alignment: .top) {
+            TravelDetailPair {
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(flight.airline + (flight.flightNumber.isEmpty ? "" : " · \(flight.flightNumber)"))
                         .font(Font.inkBot(.subheadline, weight: .semibold))
@@ -99,8 +150,8 @@ private struct FlightDetailView: View {
                         .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color.inkBotLabel2)
                 }
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: dp(2)) {
+            } trailing: { alignment in
+                VStack(alignment: alignment, spacing: dp(InkBotSpacing.titleGap)) {
                     Text(ShoppingCards.price(flight.price, currency: flight.currency, display: true))
                         .font(Font.inkBot(.title3, weight: .bold))
                         .foregroundStyle(Color.inkBotLabel)
@@ -112,22 +163,22 @@ private struct FlightDetailView: View {
                     }
                     if !flight.badge.isEmpty {
                         Text(flight.badge)
-                            .font(Font.inkBot(.caption2, weight: .semibold))
-                            .foregroundStyle(Color.inkBotTint)
+                            .font(Font.inkBot(.caption, weight: .semibold))
+                            .foregroundStyle(Color.inkBotTintText)
                             .padding(.horizontal, dp(8)).padding(.vertical, dp(4))
                             .background(Color.inkBotTint.opacity(0.12), in: .capsule)
                     }
                 }
             }
         }
-        .padding(dp(14))
+        .padding(dp(InkBotSpacing.cardInset))
         .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
     private var segmentsCard: some View {
         VStack(alignment: .leading, spacing: dp(10)) {
-            Text("ITINERARY")
-                .font(Font.inkBot(.caption, weight: .semibold))
+            Text("ITINERARY").accessibilityAddTraits(.isHeader)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
                 .foregroundStyle(Color.inkBotLabel2)
             ForEach(Array(flight.segments.enumerated()), id: \.offset) { idx, seg in
                 if idx > 0 { Divider() }
@@ -157,7 +208,7 @@ private struct FlightDetailView: View {
                 }
             }
         }
-        .padding(dp(14))
+        .padding(dp(InkBotSpacing.cardInset))
         .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
@@ -165,7 +216,7 @@ private struct FlightDetailView: View {
     private var rulesCard: some View {
         VStack(alignment: .leading, spacing: dp(10)) {
             Text("BAGS, CHANGES & REFUNDS")
-                .font(Font.inkBot(.caption, weight: .semibold))
+                .font(Font.inkBot(.subheadline, weight: .semibold))
                 .foregroundStyle(Color.inkBotLabel2)
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: dp(8)) {
@@ -176,7 +227,7 @@ private struct FlightDetailView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(dp(14))
+        .padding(dp(InkBotSpacing.cardInset))
         .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
@@ -196,7 +247,7 @@ private struct FlightDetailView: View {
     private var notesCard: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             if !flight.why.isEmpty {
-                Text("WHY IT FITS").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
+                Text("WHY IT FITS").accessibilityAddTraits(.isHeader).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                 ForEach(Array(flight.why.enumerated()), id: \.offset) { _, line in
                     Label(line, systemImage: "checkmark.circle.fill")
                         .font(Font.inkBot(.subheadline))
@@ -204,7 +255,7 @@ private struct FlightDetailView: View {
                 }
             }
             if !flight.caution.isEmpty {
-                Text("THINGS TO NOTE").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotOrange)
+                Text("THINGS TO NOTE").accessibilityAddTraits(.isHeader).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotOrange)
                 ForEach(Array(flight.caution.enumerated()), id: \.offset) { _, line in
                     Label(line, systemImage: "exclamationmark.triangle.fill")
                         .font(Font.inkBot(.subheadline))
@@ -213,7 +264,7 @@ private struct FlightDetailView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(dp(14))
+        .padding(dp(InkBotSpacing.cardInset))
         .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
@@ -256,7 +307,7 @@ private struct FlightDetailView: View {
                 .disabled(submitted)
                 .accessibilityIdentifier("travel.flight.book")
             }
-            HStack(spacing: dp(10)) {
+            TravelDetailActions {
                 if asks.contains(.watchPrice) {
                     Label("Watching Fare", systemImage: "bell.fill")
                         .font(Font.inkBot(.footnote, weight: .semibold))

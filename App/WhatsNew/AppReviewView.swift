@@ -46,7 +46,7 @@ struct AppReviewView: View {
                             .frame(maxWidth: dp(320))
                             .accessibilityIdentifier("review.subtitle")
                     }
-                    .padding(.horizontal, dp(24))
+                    .connectionPageMargins()
                     .padding(.bottom, dp(24))
 
                 }
@@ -151,7 +151,7 @@ struct AppReviewView: View {
             .accessibilityIdentifier(hasRequestedReview ? "review.write" : "review.continue")
         }
         .frame(maxWidth: dp(460))
-        .padding(.horizontal, dp(24))
+        .connectionPageMargins()
         .padding(.top, dp(10))
         .padding(.bottom, dp(16))
         .frame(maxWidth: .infinity)

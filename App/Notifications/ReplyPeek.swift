@@ -35,18 +35,37 @@ struct PeekAlert {
 
     private(set) var view: PeekView?
     private var timer: Timer?
-    private var target = ""
+    private var held = false
     private var others = 0
     private var open: ((PeekAlert) -> Void)?
     private var current: PeekAlert?
 
     var isShowing: Bool { view != nil }
 
-    func show(_ alert: PeekAlert, in window: UIWindow, open: @escaping (PeekAlert) -> Void) {
-        self.open = open
+    /// Do not change the target beneath a finger, pointer or VoiceOver focus.
+    private var inUse: Bool { held || view?.accessibilityElementIsFocused() == true }
+
+    func yieldToPresence(in window: UIWindow, needsInput: Bool) -> Bool {
+        guard view?.window === window else { return true }
+        guard needsInput, !inUse else { return false }
+        dismiss(up: true, animated: false)
+        return true
+    }
+
+    /// Returns true only for a visible new reply so the caller can couple sound to presentation.
+    @discardableResult
+    func show(_ alert: PeekAlert, in window: UIWindow, open: @escaping (PeekAlert) -> Void) -> Bool {
         let replacing = view != nil && view?.window === window && view?.leaving == false
-        others = replacing ? (target == alert.session ? others : others + 1) : 0
-        target = alert.session
+        guard !inUse else { return false }
+        let sameThread = replacing && current?.session == alert.session && current?.accountId == alert.accountId
+            && current?.profile == alert.profile
+        if sameThread, current?.name == alert.name, current?.chat == alert.chat, current?.body == alert.body {
+            return false
+        }
+        guard PresenceNotice.shared.yieldToReply(in: window) else { return false }
+        if !replacing { dismiss(up: true, animated: false) }
+        self.open = open
+        if replacing && !sameThread { others += 1 }
         current = alert
         let peek = replacing ? view! : makeView(in: window)
         peek.fill(alert, others: others)
@@ -57,8 +76,8 @@ struct PeekAlert {
             appear(peek)
         }
         InkBotAnnounce.say(peek.accessibilityLabel, priority: .high)
-        // [mac] A reply that takes the place of one under the pointer stays held until the pointer leaves.
-        if peek.hovering { timer?.invalidate() } else { restartTimer() }
+        restartTimer()
+        return true
     }
 
     #if DEBUG
@@ -77,14 +96,26 @@ struct PeekAlert {
 
     private func makeView(in window: UIWindow) -> PeekView {
         let peek = PeekView()
-        peek.onTap = { [weak self] in
-            guard let self, let alert = self.current else { return }
+        peek.onTap = { [weak self, weak peek] in
+            guard let self, let peek, self.view === peek, let alert = self.current else { return }
             Haptics.play(.light)
+            let open = self.open
             self.dismiss(up: false)
-            self.open?(alert)
+            open?(alert)
         }
-        peek.onDismiss = { [weak self] in self?.dismiss(up: true) }
-        peek.onHold = { [weak self] holding in holding ? self?.timer?.invalidate() : self?.restartTimer() }
+        peek.onDismiss = { [weak self, weak peek] in
+            guard let self, let peek, self.view === peek else { return }
+            self.dismiss(up: true)
+        }
+        peek.onHold = { [weak self, weak peek] holding in
+            guard let self, let peek, self.view === peek else { return }
+            self.held = holding
+            if holding { self.timer?.invalidate() } else { self.restartTimer() }
+        }
+        peek.registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { [weak self] (banner: PeekView, _) in
+            guard let self, self.view === banner, let window = banner.window else { return }
+            self.layout(banner, in: window)
+        }
         window.addSubview(peek)
         view = peek
         return peek
@@ -123,23 +154,32 @@ struct PeekAlert {
 
     private func restartTimer() {
         timer?.invalidate()
-        var shown = InkBotAccessibility.voiceOver ? Self.shownFor * 2 : Self.shownFor
+        let needsTime = InkBotAccessibility.voiceOver || view?.traitCollection.preferredContentSizeCategory.isAccessibilityCategory == true
+        var shown = needsTime ? Self.shownFor * 2 : Self.shownFor
         #if DEBUG
         // UI tests read the capsule before it leaves.
         if UserDefaults.standard.bool(forKey: "InkBotDebugPeekHold") { shown = 60 }
         #endif
         timer = Timer.scheduledTimer(withTimeInterval: shown, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.dismiss(up: true) }
+            MainActor.assumeIsolated {
+                guard let self, self.view != nil else { return }
+                if self.inUse { self.restartTimer() } else { self.dismiss(up: true) }
+            }
         }
     }
 
-    func dismiss(up: Bool) {
+    func dismiss(up: Bool) { dismiss(up: up, animated: true) }
+
+    private func dismiss(up: Bool, animated: Bool) {
         timer?.invalidate(); timer = nil
         guard let peek = view, !peek.leaving else { return }
         peek.leaving = true
         view = nil
         others = 0
         current = nil
+        held = false
+        open = nil
+        guard animated else { peek.removeFromSuperview(); return }
         let motion = !InkBotMotion.reduced
         UIView.animate(withDuration: up ? 0.3 : 0.2, delay: 0, options: [.curveEaseIn, .beginFromCurrentState]) {
             peek.alpha = 0
@@ -164,6 +204,7 @@ struct PeekAlert {
         private let initial = UILabel()
         private let name = UILabel()
         private let chat = UILabel()
+        private let heading = UIStackView()
         private let line = UILabel()
         private let count = UILabel()
         /// [mac] Mac stress #44: with a mouse the swipe up is hidden knowledge, so a small ✕ puts the capsule away, and
@@ -212,7 +253,8 @@ struct PeekAlert {
             chat.accessibilityIdentifier = "reply-peek.chat"
             chat.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             chat.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
-            let heading = UIStackView(arrangedSubviews: [name, chat])
+            heading.addArrangedSubview(name)
+            heading.addArrangedSubview(chat)
             heading.axis = .horizontal
             heading.spacing = dp(6)
             heading.alignment = .firstBaseline
@@ -224,7 +266,7 @@ struct PeekAlert {
             line.accessibilityIdentifier = "reply-peek.line"
             let words = UIStackView(arrangedSubviews: [heading, line])
             words.axis = .vertical
-            words.spacing = ReplyPeek.mac ? 2 : 1
+            words.spacing = dp(2)
             [name, chat, line].forEach { $0.lineBreakMode = .byTruncatingTail }
 
             count.font = InkBotFont.scaled(13, weight: .semibold, like: .footnote, cap: 20)
@@ -292,9 +334,17 @@ struct PeekAlert {
             if let close { beside += close.intrinsicContentSize.width + gap }
             let text = max(40, width - Self.lead - trail - beside)
             line.preferredMaxLayoutWidth = text
-            let heading = ceil(max(name.font.lineHeight, chat.isHidden ? 0 : chat.font.lineHeight))
+            // A long name must not push the source chat completely out of the banner.
+            let stacked = !chat.isHidden && (traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+                || name.intrinsicContentSize.width + dp(6) + min(dp(80), chat.intrinsicContentSize.width) > text)
+            heading.axis = stacked ? .vertical : .horizontal
+            heading.alignment = stacked ? .fill : .firstBaseline
+            heading.spacing = stacked ? dp(2) : dp(6)
+            let nameHeight = ceil(name.font.lineHeight)
+            let chatHeight = chat.isHidden ? 0 : ceil(chat.font.lineHeight)
+            let titleHeight = stacked ? nameHeight + heading.spacing + chatHeight : max(nameHeight, chatHeight)
             let body = line.isHidden ? 0 : ceil(line.sizeThatFits(CGSize(width: text, height: .greatestFiniteMagnitude)).height) + dp(2)
-            return max(Self.faceSize, heading + body) + Self.pad * 2
+            return max(Self.faceSize, titleHeight + body) + Self.pad * 2
         }
 
         /// One line keeps the capsule; taller words get a rounded card with the pop-overs' corner, which the Mac's veil

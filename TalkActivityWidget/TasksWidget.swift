@@ -148,6 +148,25 @@ extension TasksFamily {
         default: self = .large
         }
     }
+
+    /// The stored layout budget is measured at Large. Leave room for the count and
+    /// overflow line when text grows instead of clipping the last interactive task.
+    func visibleRows(_ frame: TasksWidgetFrame, typeSize: DynamicTypeSize) -> (sections: [TasksWidgetSection], hidden: Int, notes: Bool) {
+        let budget = TasksWidgetLayout.lines(self)
+        let lines: Int
+        if typeSize.isAccessibilitySize {
+            lines = max(2, budget / 2)
+        } else if typeSize > .large {
+            lines = max(2, budget - (typeSize == .xLarge ? 1 : max(2, budget / 4)))
+        } else {
+            lines = budget
+        }
+        // The first task and “+N more” must still fit before adding a note or section.
+        let notes = lines >= 3 && TasksWidgetLayout.notes(self)
+        let picked = TasksWidgetLayout.pick(frame, lines: lines,
+                                            headings: lines >= 4 && TasksWidgetLayout.headings(self), notes: notes)
+        return (picked.sections, picked.hidden, notes)
+    }
 }
 
 extension WidgetFamily {
@@ -203,14 +222,18 @@ struct TasksSmallView: View {
     let entry: TasksWidgetEntry
     let frame: TasksWidgetFrame
     let tint: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let head = TasksWidgetLayout.headline(frame, view: entry.view)
-        let picked = TasksWidgetLayout.pick(frame, lines: TasksWidgetLayout.lines(.small), headings: false, notes: false)
+        let picked = TasksFamily.small.visibleRows(frame, typeSize: typeSize)
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text("\(head.number)")
                     .font(.system(.title, design: .rounded).weight(.bold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .layoutPriority(1)
                     .foregroundStyle(head.waiting ? TasksInk.orange : tint)
                     .widgetAccentable()
                     .contentTransition(.numericText())
@@ -219,7 +242,7 @@ struct TasksSmallView: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
             }
-            if picked.sections.isEmpty {
+            if picked.sections.isEmpty && picked.hidden == 0 {
                 Spacer(minLength: 0)
                 Text(frame.empty).font(.caption).foregroundStyle(.secondary).lineLimit(3)
             } else {
@@ -253,31 +276,35 @@ struct TasksListView: View {
     let frame: TasksWidgetFrame
     let family: TasksFamily
     let tint: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let picked = TasksWidgetLayout.pick(frame, lines: TasksWidgetLayout.lines(family), headings: TasksWidgetLayout.headings(family),
-                                            notes: TasksWidgetLayout.notes(family))
+        let picked = family.visibleRows(frame, typeSize: typeSize)
         VStack(alignment: .leading, spacing: 4) {
             top
-            if picked.sections.isEmpty {
+            if picked.sections.isEmpty && picked.hidden == 0 {
                 empty
             } else {
                 ForEach(Array(picked.sections.enumerated()), id: \.offset) { index, section in
                     if let title = section.title {
                         HStack(spacing: 4) {
                             Text(title).font(.footnote.weight(.semibold)).foregroundStyle(section.red ? TasksInk.red : Color.secondary)
+                                .layoutPriority(1)
                             if let detail = section.detail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
                             // The group's count, as the page's heading has it ("Today 6"), shown rows or not.
                             if index < frame.sections.count {
                                 Text("\(frame.sections[index].rows.count + frame.sections[index].more)").font(.footnote).foregroundStyle(.secondary)
+                                    .monospacedDigit().fixedSize()
                             }
                         }
+                        .lineLimit(1)
+                        .accessibilityElement(children: .combine)
                         .padding(.top, 2)
                     }
-                    ForEach(section.rows) { row in TasksRowView(row: row, entry: entry, tint: tint) }
+                    ForEach(section.rows) { row in TasksRowView(row: row, entry: entry, tint: tint, showsNote: picked.notes) }
                 }
                 if picked.hidden > 0 {
-                    Text(TasksWidgetLayout.moreLine(picked.hidden)).font(.footnote).foregroundStyle(.secondary).padding(.leading, 28)
+                    Text(TasksWidgetLayout.moreLine(picked.hidden)).font(.footnote).foregroundStyle(.secondary).padding(.leading, 32)
                 }
                 Spacer(minLength: 0)
             }
@@ -289,12 +316,14 @@ struct TasksListView: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Link(destination: entry.link(.tasks) ?? URL(string: "about:blank")!) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(entry.view).font(.headline)
-                    Text("\(frame.count)").font(.headline).foregroundStyle(.secondary).contentTransition(.numericText())
+                    Text(entry.view).font(.headline).lineLimit(1)
+                    Text("\(frame.count)").font(.headline).monospacedDigit().foregroundStyle(.secondary)
+                        .fixedSize().contentTransition(.numericText())
                     if frame.waiting > 0 {
                         Text("· \(frame.waiting) Waiting on You").font(.footnote.weight(.medium)).foregroundStyle(TasksInk.orange).lineLimit(1)
                     }
                 }
+                .contentShape(Rectangle())
             }
             Spacer(minLength: 0)
             if let new = entry.link(.newTask) {
@@ -303,6 +332,8 @@ struct TasksListView: View {
                         .font(.title3)
                         .foregroundStyle(tint)
                         .widgetAccentable()
+                        .frame(minWidth: 28, minHeight: 24)
+                        .contentShape(Rectangle())
                         .accessibilityLabel("New Task")
                 }
             }
@@ -326,15 +357,17 @@ struct TasksRowView: View {
     let row: TasksWidgetRow
     let entry: TasksWidgetEntry
     let tint: Color
+    var showsNote: Bool = true
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             Button(intent: TaskCheckOffIntent(task: row.id, account: entry.account)) {
                 Image(systemName: row.done ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 19, weight: row.priority > 0 && !row.done ? .regular : .light))
                     .foregroundStyle(row.done ? tint : TasksInk.circle(row.priority, tint: tint))
-                    .frame(width: 20, height: 20)
+                    .frame(width: 28, height: 22)
+                    .contentShape(Rectangle())
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)
@@ -347,7 +380,7 @@ struct TasksRowView: View {
                         title
                             .lineLimit(1)
                             .privacySensitive()
-                        if let note = row.note, family != .systemSmall {
+                        if let note = row.note, showsNote {
                             Text(note)
                                 .font(.footnote)
                                 .foregroundStyle(TasksInk.tone(row.tone, tint: tint))
@@ -367,9 +400,10 @@ struct TasksRowView: View {
                             .font(.footnote).monospacedDigit()
                             .foregroundStyle(row.late && !row.done ? TasksInk.red : Color.secondary)
                             .lineLimit(1)
-                            .fixedSize()
+                            .privacySensitive()
                     }
                 }
+                .contentShape(Rectangle())
             }
         }
         .frame(minHeight: 22)
@@ -404,6 +438,7 @@ struct TasksLockView: View {
                 Text(words.label).font(.caption2).lineLimit(1).minimumScaleFactor(0.6)
             }
             .widgetAccentable()
+            .accessibilityElement(children: .combine)
         case .accessoryInline:
             Label(words.inline, systemImage: "checklist")
         default:
@@ -467,8 +502,9 @@ private struct TasksQuietView: View {
                     .fixedSize(horizontal: false, vertical: true)   // Small's third line, not cut at two
             }
         }
-        .padding(14)
+        // WidgetKit already supplies the system margins, including on the smallest family.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
 

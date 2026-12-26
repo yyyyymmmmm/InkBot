@@ -379,7 +379,9 @@ nonisolated enum UpdateGroups {
         switch row.kind {
         case .backgroundResult(let b): return b.helperRequestID == nil
         case .notice: return true
-        case .toolRun(let t): return t.line != nil && !t.live
+        case .toolRun(let t):
+            guard let line = t.line else { return false }
+            return !t.live && !line.failed && !line.stopped && !line.awaitingInput
         default: return false
         }
     }
@@ -413,7 +415,7 @@ nonisolated enum UpdateGroups {
     /// background work (`process_complete` / helpers).
     static func skipsBeforeBotReply(_ row: ChatRow) -> Bool {
         switch row.kind {
-        case .toolRun(let t): return t.line != nil && !t.live
+        case .toolRun: return isSmall(row)
         case .notice(let text):
             return !TimelineNotes.isFailedTurn(text)
                 && text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != "background update"
@@ -1100,8 +1102,8 @@ nonisolated enum UpdateGroups {
             kind = .backgroundResult(line)
             h.combine(line.group)
         case .toolRun(var t):
-            // A reply's work line: its glyph before its words, centred; it opens on its steps (one opens its sheet).
-            guard let line = t.line else { return original }
+            // An ordinary work disclosure stays aligned with the reply when it settles.
+            guard let line = t.line, line.processTitle == nil else { return original }
             t.group = UpdatesGroup(marks: [.glyph(line.glyph)], tail: nil, count: 1, opens: !t.tools.isEmpty || line.thought != nil)
             kind = .toolRun(t)
             h.combine(t.group)

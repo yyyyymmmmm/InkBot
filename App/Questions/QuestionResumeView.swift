@@ -40,6 +40,8 @@ final class QuestionResumeView: UIView {
         var c = Theme.isDesktop ? UIButton.Configuration.filled() : UIButton.Configuration.inkBotGlass()
         c.title = count > 1 ? String(localized: "Answer questions") : String(localized: "Answer question")
         c.image = UIImage(systemName: "chevron.up", withConfiguration: UIImage.SymbolConfiguration(textStyle: .body, scale: .small))
+        c.titleLineBreakMode = .byWordWrapping
+        c.titleAlignment = .center
         c.imagePlacement = .trailing
         c.imagePadding = 10
         c.baseForegroundColor = ChatPalette.label

@@ -5,6 +5,7 @@ import UIKit
 /// Root-style row IDs rendered inside Chat (`row:<id>`).
 enum ChatSettingsRows {
     static let dictationShortcut = "row:dictation-shortcut"
+    static let workSummary = "row:work-summary"
     static let showFileChanges = "row:show-file-changes"
     static let showTaskProgress = "row:show-task-progress"
     static let newChatAsksProject = "row:new-chat-asks-project"
@@ -22,9 +23,13 @@ enum ChatSettingsRows {
     static let messageReactions = "row:message-reactions"
     static let swipeLeft = "row:swipe-left"
 
+    static func isDisplayOption(_ row: String?) -> Bool {
+        row == showFileChanges || row == showTaskProgress || row == messageReactions
+    }
+
     static func contains(_ row: String) -> Bool {
         switch row {
-        case dictationShortcut, showFileChanges, showTaskProgress, newChatAsksProject, desktopModelSync, attachmentLimit,
+        case dictationShortcut, workSummary, showFileChanges, showTaskProgress, newChatAsksProject, desktopModelSync, attachmentLimit,
              sendWhileBusy, openLinksIn, newChatMode, newChatKey, newChatProject, shortcutDefaultBot,
              resumeLastChat, tips, sessionStrip, messageReactions, swipeLeft:
             true
@@ -40,11 +45,6 @@ enum ChatSettingsPage {
     static func make(model: SettingsRootModel, router: SettingsRouter, actions: SettingsFileActions, reveal: String? = nil) -> UIViewController {
         let page = SettingsPageController(title: title, ChatSettingsPageView(model: model, router: router, actions: actions, reveal: reveal))
         page.view.accessibilityIdentifier = "settings.chat-page"
-        #if targetEnvironment(macCatalyst)
-        page.view.backgroundColor = InkBotPalette.paneGroupedPage
-        #else
-        page.view.backgroundColor = InkBotPalette.page
-        #endif
         return page
     }
 }
@@ -58,11 +58,10 @@ struct ChatSettingsPageView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            List { Group {
-                ChatSections(model: model, router: router, actions: actions, revealed: revealed, includeAppStartup: true)
-            }.inkBotMacSettingsRowInsets() }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-            .inkBotSettingsList()
+            InkBotSettingsList {
+                ChatSections(model: model, router: router, actions: actions, revealed: revealed,
+                             displayExpanded: ChatSettingsRows.isDisplayOption(reveal))
+            }
             .accessibilityIdentifier("settings.chat-list")
             .onAppear { model.refresh() }
             .task {
@@ -87,13 +86,14 @@ struct ChatSections: View {
     /// false in Mac two-column mode (where they live under General › App & Sharing).
     var includeAppStartup = true
 
+    @State var displayExpanded = false
     @AppStorage(ChatProgressPreference.key) private var showTaskProgress = true
     @AppStorage(SendWhileBusy.key) private var savedSendMode: SendWhileBusy?
 
     private var notes: Bool { DeviceWord.isMac }
 
     var body: some View {
-        conversationDisplaySection
+        WorkActivitySections(revealed: revealed)
         toolbarAndNavigationSection
         #if targetEnvironment(macCatalyst)
         sendWhileReplyingSection
@@ -118,77 +118,93 @@ struct ChatSections: View {
             } header: { InkBotSectionLabel { Text("Attachments") } }
         }
         #endif
+        moreDisplayOptions
+            .onChange(of: revealed, initial: true) { _, id in
+                if ChatSettingsRows.isDisplayOption(id) { displayExpanded = true }
+            }
     }
 
-    // MARK: 1. Conversation Display
-
-    private var conversationDisplaySection: some View {
+    // These control independent cards and reactions. Search can still open them directly.
+    private var moreDisplayOptions: some View {
         Section {
-            if let screen = SettingsHooks.toolCallsScreen {
-                NavRow(title: SettingsHooks.toolCallsTitle, systemImage: "wrench.and.screwdriver", value: model.toolCallsSummary) {
-                    router.push(DeviceWord.isMac ? screen() : ToolCallSettings.makeScreen(openClaw: model.isOpenClaw))
+            Button {
+                if UIDevice.current.userInterfaceIdiom == .phone { Haptics.play(.selection) }
+                InkBotMotion.withAnimation { displayExpanded.toggle() }
+            } label: {
+                HStack(spacing: dp(12)) {
+                    SettingsRowLabel(title: String(localized: "More display options"), systemImage: "slider.horizontal.3")
+                    Spacer(minLength: 0)
+                    Image(systemName: displayExpanded ? "chevron.down" : "chevron.forward")
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color(uiColor: InkBotPalette.settingsChevron))
+                        .accessibilityHidden(true)
                 }
-                .accessibilityIdentifier("settings.tool-calls")
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(displayExpanded ? String(localized: "Expanded") : String(localized: "Collapsed"))
+            .accessibilityIdentifier("settings.more-display-options")
+            if displayExpanded { displayOptions }
+        }
+    }
+
+    // MARK: Additional display options
+
+    @ViewBuilder private var displayOptions: some View {
+        if model.isOpenClaw {
+            let hint = DeviceWord.isMac ? String(localized: "Show the task plan in the Info panel.") : String(localized: "Show active task progress above the message bar.")
+            Toggle(isOn: Binding(get: { showTaskProgress }, set: { ChatProgressPreference.isEnabled = $0 })) {
+                SettingsRowLabel(title: SettingsSearch.showTaskProgressLabel, systemImage: "checklist")
+            }
+            .help(hint)
+            .accessibilityHint(Text(hint))
+            .accessibilityIdentifier("settings.show-task-progress")
+            .revealRow(ChatSettingsRows.showTaskProgress, revealed)
+        } else {
+            let fileChanges = Binding(get: { model.fileChanges }, set: { (value: FileChangesLook) in
+                Haptics.play(.selection)
+                model.fileChanges = value
+                ToolCallSettings.fileChanges = value
+                AppLog.note("settings", "File Changes set to \(value.rawValue)")
+            })
+            if DeviceWord.isMac {
+                HStack(spacing: dp(12)) {
+                    SettingsRowLabel(title: String(localized: "File Changes"), systemImage: "doc.badge.ellipsis")
+                    Spacer(minLength: 16)
+                    MacPopUp(label: String(localized: "File Changes"), selection: fileChanges, options: FileChangesLook.allCases) { $0.title }
+                        .accessibilityIdentifier("settings.show-file-changes")
+                        .inkBotMacSettingsControl()
+                }
+                .help(ChatRowNotes.showFileChanges)
+                .revealRow(ChatSettingsRows.showFileChanges, revealed)
+            } else {
+                SettingsMenuRowFace(title: String(localized: "File Changes"), systemImage: "doc.badge.ellipsis", value: model.fileChanges.title)
+                .overlay {
+                    Menu {
+                        Picker("File Changes", selection: fileChanges) {
+                            ForEach(FileChangesLook.allCases) { Text($0.title).tag($0) }
+                        }
+                    } label: {
+                        Color.clear.frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("File Changes")
+                    .accessibilityValue(model.fileChanges.title)
+                    .accessibilityIdentifier("settings.show-file-changes")
+                }
+                .revealRow(ChatSettingsRows.showFileChanges, revealed)
             }
             #if targetEnvironment(macCatalyst)
-            if model.isOpenClaw {
-                let hint = DeviceWord.isMac ? String(localized: "Show the task plan in the Info panel.") : String(localized: "Show active task progress above the message bar.")
-                Toggle(isOn: Binding(get: { showTaskProgress }, set: { ChatProgressPreference.isEnabled = $0 })) {
-                    SettingsRowLabel(title: SettingsSearch.showTaskProgressLabel, systemImage: "checklist")
-                }
-                .help(hint)
-                .accessibilityHint(Text(hint))
-                .accessibilityIdentifier("settings.show-task-progress")
-                .revealRow(ChatSettingsRows.showTaskProgress, revealed)
-            } else {
-                let fileChanges = Binding(get: { model.fileChanges }, set: { (value: FileChangesLook) in
-                    Haptics.play(.selection)
-                    model.fileChanges = value
-                    ToolCallSettings.fileChanges = value
-                    AppLog.note("settings", "File Changes set to \(value.rawValue)")
-                })
-                if DeviceWord.isMac {
-                    HStack(spacing: dp(12)) {
-                        SettingsRowLabel(title: String(localized: "File Changes"), systemImage: "doc.badge.ellipsis")
-                        Spacer(minLength: 16)
-                        MacPopUp(label: String(localized: "File Changes"), selection: fileChanges, options: FileChangesLook.allCases) { $0.title }
-                            .accessibilityIdentifier("settings.show-file-changes")
-                            .inkBotMacSettingsControl()
-                    }
-                    .help(ChatRowNotes.showFileChanges)
-                    .revealRow(ChatSettingsRows.showFileChanges, revealed)
-                } else {
-                    SettingsMenuRowFace(title: String(localized: "File Changes"), systemImage: "doc.badge.ellipsis", value: model.fileChanges.title)
-                    .overlay {
-                        Menu {
-                            Picker("File Changes", selection: fileChanges) {
-                                ForEach(FileChangesLook.allCases) { Text($0.title).tag($0) }
-                            }
-                        } label: {
-                            Color.clear.frame(minHeight: 44).contentShape(Rectangle())
-                        }
-                        .accessibilityLabel("File Changes")
-                        .accessibilityValue(model.fileChanges.title)
-                        .accessibilityIdentifier("settings.show-file-changes")
-                    }
-                    .revealRow(ChatSettingsRows.showFileChanges, revealed)
-                }
-                Toggle(isOn: Binding(get: { model.messageReactions }, set: { on in
-                    model.messageReactions = on
-                    MessageReactionsPref.isOn = on
-                })) {
-                    SettingsRowLabel(title: String(localized: "Message Reactions"), systemImage: "face.smiling")
-                }
-                .help(ChatRowNotes.messageReactions)
-                .accessibilityIdentifier("settings.message-reactions")
-                .revealRow(ChatSettingsRows.messageReactions, revealed)
+            Toggle(isOn: Binding(get: { model.messageReactions }, set: { on in
+                model.messageReactions = on
+                MessageReactionsPref.isOn = on
+            })) {
+                SettingsRowLabel(title: String(localized: "Message Reactions"), systemImage: "face.smiling")
             }
-        #endif
-        } header: { InkBotSectionLabel { Text("Conversation Display") } }
-        .inkBotFormGroup([
-            (SettingsHooks.toolCallsTitle, model.toolCallsSummary),
-            (String(localized: "File Changes"), DeviceWord.isMac && !model.isOpenClaw ? model.fileChanges.title : nil)
-        ])
+            .help(ChatRowNotes.messageReactions)
+            .accessibilityIdentifier("settings.message-reactions")
+            .revealRow(ChatSettingsRows.messageReactions, revealed)
+            #endif
+        }
     }
 
     // MARK: 2. Toolbar & Navigation

@@ -47,9 +47,9 @@ struct OtherAppsRowView: View {
     var waiting = false
     @Environment(\.dynamicTypeSize) private var typeSize
     private var large: Bool { typeSize.isAccessibilitySize }
-    /// [desktoplook2] As `SessionRowView`'s: the look's 32 pt face, 60 pt row and smaller type.
+    /// [desktoplook2] Keep the desktop look independent of the phone row style.
     private var desk: Bool { Theme.isDesktop && !large }
-    private var face: CGFloat { desk ? DesktopRows.face : Density.ios(40, 32) }
+    private var face: CGFloat { desk ? DesktopRows.face : InkBotListStyle.avatar }
 
     private var names: String {
         let labels = platforms.map(ChatSource.folderLabel)
@@ -59,30 +59,36 @@ struct OtherAppsRowView: View {
     private var count: String { total == 1 ? "1 chat" : "\(total) chats" }
 
     var body: some View {
-        HStack(spacing: desk ? DesktopRows.gap : ProjectCard.columnGap) {
-            marks
-            VStack(alignment: .leading, spacing: 1) {
+        let compact = InkBotListStyle.compact && !large
+        let stamp = Text(time)
+            .font(Font.inkBot(desk ? .caption2 : .footnote))
+            .foregroundStyle(Color.inkBotLabel2)
+            .monospacedDigit()
+            .fixedSize()
+        HStack(alignment: large ? .top : .center, spacing: desk ? DesktopRows.gap : InkBotListStyle.gap) {
+            marks.frame(width: desk ? DesktopRows.face : InkBotListStyle.slot)
+            VStack(alignment: .leading, spacing: desk ? 1 : InkBotListStyle.textGap) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                     Text("Other Apps")
                         // [mac-polish-1209] Mac Desktop Look: regular, medium while a chat waits for input; the iPhone keeps semibold.
                         .font(desk ? Font.inkBot(DesktopRows.titleStyle, weight: DeviceWord.isMac ? (waiting ? .medium : .regular) : .semibold)
-                                   : Font.inkBot(Density.compact ? .callout : .body))
+                                   : Font.inkBot(compact ? .subheadline : .body, weight: waiting ? .semibold : .medium))
                         .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(large ? 3 : 1)
                     Spacer(minLength: 4)
-                    Text(time).font(Font.inkBot(desk ? .caption2 : .subheadline)).foregroundStyle(Color.inkBotLabel2).monospacedDigit()
+                    if !large { stamp }
                 }
                 secondLine
-                    .font(Font.inkBot(desk ? DesktopRows.previewStyle : .subheadline))
+                    .font(Font.inkBot(desk ? DesktopRows.previewStyle : compact ? .footnote : .subheadline))
                     .lineLimit(large ? 3 : 1)
+                if large, !time.isEmpty { stamp }
             }
             SettingsChevron()
                 .frame(width: dp(24))
         }
-        .padding(.leading, ProjectCard.gutter)   // [projects-tidy] the list's margin
-        .padding(.trailing, ProjectCard.gutter - (desk ? dp(4) : dp(6)))
-        .padding(.vertical, desk ? 0 : Density.ios(13, 7))
-        .frame(minHeight: large ? 0 : desk ? DesktopRows.height : Density.ios(72, 50))
+        .inkBotColumn(fallback: ProjectCard.gutter)
+        .padding(.vertical, desk ? 0 : InkBotListStyle.verticalInset)
+        .frame(minHeight: desk ? DesktopRows.height : InkBotListStyle.minimumHeight)
         .frame(height: desk ? DesktopRows.height : nil)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)

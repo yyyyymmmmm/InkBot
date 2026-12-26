@@ -16,7 +16,7 @@ struct PhoneVoicePage: View {
     @State private var sample = PhoneVoiceSample()
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             Section {
                 row(title: PhoneVoicePreference.automatic, identifier: nil)
             }
@@ -34,9 +34,7 @@ struct PhoneVoicePage: View {
                     Text(PhoneVoiceWords.enhancedHint).accessibilityIdentifier("voice.phone-voice.enhanced-hint")
                 } }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .task {
             let candidates = await PhoneVoiceList.load()
             groups = PhoneVoicePicker.offered(candidates)
@@ -54,9 +52,7 @@ struct PhoneVoicePage: View {
             PhoneVoicePreference.set(identifier)
             sample.play(identifier)
         } label: {
-            InkBotOptionRowLabel(title: title, selected: chosen == identifier)   // [mac] a leading radio on the Mac
-            .inkBotRowPadding(4)
-            .contentShape(Rectangle())
+            InkBotOptionRowLabel(title: title, selected: chosen == identifier)
         }
         .accessibilityAddTraits(chosen == identifier ? .isSelected : [])
         .accessibilityIdentifier("voice.phone-voice.\(identifier ?? "automatic")")

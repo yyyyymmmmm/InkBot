@@ -1274,14 +1274,7 @@ final class CapabilitiesEndToEndTests: XCTestCase {
         let menu = app.buttons["inkbot.navigation"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
         menu.tap()
-        if id == "settings" { return app.buttons["inkbot.drawer.settings"].firstMatch }
-        let search = app.textFields["inkbot.drawer.search"].firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
-        search.typeText(id)
-        let row = app.cells["inkbot.drawer." + id].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 8))
-        return row
+        return app.drawerDestination(id)
     }
 
     @MainActor func openCapabilitiesWithIssue(_ app: XCUIApplication) {

@@ -82,7 +82,7 @@ private struct CloudWelcomeView: View {
                 .padding(.top, dp(28))
             }
             .frame(maxWidth: CloudLayout.narrow)
-            .padding(.horizontal, CloudLayout.gutter)
+            .connectionPageMargins(mac: CloudLayout.gutter)
             .padding(.bottom, dp(24))
             .frame(maxWidth: .infinity)
         }
@@ -146,7 +146,7 @@ private struct CloudHomeView: View {
                     .padding(.top, dp(8))
             }
             .frame(maxWidth: CloudLayout.wide)
-            .padding(.horizontal, CloudLayout.gutter)
+            .connectionPageMargins(mac: CloudLayout.gutter)
             .padding(.vertical, dp(12))
             .frame(maxWidth: .infinity)
         }
@@ -194,18 +194,19 @@ private struct CloudAgentRow: View {
                 HStack(spacing: dp(12)) {
                     HeadImage(head: Head.defaultHead(profile: agent.name), size: side, working: busy != nil)
                     VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(agent.name).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel).lineLimit(2)
+                        Text(agent.name).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
+                            .lineLimit(stacked ? nil : 2).fixedSize(horizontal: false, vertical: true)
                         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                             CloudStatusMark(color: CloudCopy.statusColor(agent), busy: busy != nil, diameter: 7)
                             Text(busy?.words ?? details)
                                 .font(Font.inkBot(.subheadline))
                                 .foregroundStyle(busy != nil ? Color.inkBotTintText : Color.inkBotLabel2)
-                                .lineLimit(stacked ? 2 : 1)
+                                .lineLimit(stacked ? nil : 2).fixedSize(horizontal: false, vertical: true)
                         }
                         if !place.isEmpty {
                             // Where and what it cost on one line; the cost alone when both don't fit (the page has both).
                             if stacked {
-                                Text(place).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3).monospacedDigit().lineLimit(3)
+                                Text(place).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).monospacedDigit().fixedSize(horizontal: false, vertical: true)
                             } else {
                                 ViewThatFits(in: .horizontal) {
                                     placeText(place)
@@ -271,7 +272,7 @@ private struct CloudAgentRow: View {
     }
 
     private func placeText(_ text: String) -> some View {
-        Text(text).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3).monospacedDigit().lineLimit(1)
+        Text(text).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).monospacedDigit().lineLimit(1)
     }
 }
 
@@ -334,7 +335,7 @@ struct CloudComposeView: View {
                 cost.padding(.top, dp(24))
             }
             .frame(maxWidth: CloudLayout.wide)
-            .padding(.horizontal, CloudLayout.gutter)
+            .connectionPageMargins(mac: CloudLayout.gutter)
             .padding(.top, dp(12))
             .padding(.bottom, dp(24))
             .frame(maxWidth: .infinity)
@@ -767,19 +768,7 @@ private struct CloudReadyView: View {
                 let rows = details(agent)
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     if index > 0 { SettingsHairline().padding(.leading, dp(16)) }
-                    // A long value (the agent's address) goes under its title instead of breaking beside it.
-                    let layout = row.value.count > 22 ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(2)))
-                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: dp(12)))
-                    layout {
-                        Text(row.title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
-                        if row.value.count <= 22 { Spacer(minLength: 8) }
-                        Text(row.value).font(Font.inkBot(row.value.count > 22 ? .subheadline : .body)).foregroundStyle(Color.inkBotLabel2)
-                            .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, dp(16))
-                    .padding(.vertical, dp(14))
-                    .accessibilityElement(children: .combine)
+                    CloudValueLabel(title: row.title, value: row.value, selectable: true)
                 }
             }
             .cloudCard()
@@ -898,7 +887,7 @@ struct CloudLabel: View {
             }
         }
         .padding(.horizontal, dp(16))
-        .padding(.bottom, dp(8))
+        .padding(.bottom, dp(InkBotSpacing.fieldGap))
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -967,7 +956,7 @@ struct CloudCentered<Content: View, Bar: View>: View {
             ScrollView {
                 built
                     .frame(maxWidth: CloudLayout.narrow)
-                    .padding(.horizontal, CloudLayout.gutter)
+                    .connectionPageMargins(mac: CloudLayout.gutter)
                     .padding(.vertical, dp(24))
                     .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
@@ -995,7 +984,7 @@ struct CloudActionBar<Content: View>: View {
         let _ = Theme.touch()
         VStack(spacing: dp(10)) { content }
             .frame(maxWidth: CloudLayout.narrow)
-            .padding(.horizontal, dp(24))
+            .connectionPageMargins()
             .padding(.top, dp(12))
             .padding(.bottom, dp(10))
             .frame(maxWidth: .infinity)

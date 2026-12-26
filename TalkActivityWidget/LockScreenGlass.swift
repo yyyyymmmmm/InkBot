@@ -14,15 +14,26 @@ enum LockScreenGlass {
     static let wash = Color.black.opacity(0.22)
 }
 
+private struct LockScreenBackdrop: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        if reduceTransparency {
+            ContainerRelativeShape().fill(Color.black)
+        } else {
+            ZStack {
+                Color.clear.glassEffect(.regular, in: ContainerRelativeShape())
+                ContainerRelativeShape().fill(contrast == .increased ? Color.black.opacity(0.55) : LockScreenGlass.wash)
+            }
+        }
+    }
+}
+
 extension View {
     /// The card on glass, in the card's own (system) shape, with dark-style words.
     func lockScreenGlass() -> some View {
-        background {
-            ZStack {
-                Color.clear.glassEffect(.regular, in: ContainerRelativeShape())
-                ContainerRelativeShape().fill(LockScreenGlass.wash)
-            }
-        }
+        background { LockScreenBackdrop() }
         .activityBackgroundTint(.clear)
         .environment(\.colorScheme, .dark)
     }

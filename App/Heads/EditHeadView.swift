@@ -331,11 +331,19 @@ struct EditHeadView: View {
     @Bindable var model: EditHeadModel
     var reset: () -> Void
     @FocusState private var typing: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSize
+
+    /// In landscape or at accessibility sizes a fixed preview can consume most of a short sheet.
+    private var inlineStage: Bool {
+        typeSize.isAccessibilitySize || verticalSize == .compact
+    }
 
     var body: some View {
         ScrollViewReader { scroller in
             ScrollView {
                 VStack(alignment: .leading, spacing: dp(24)) {
+                    if inlineStage { stage }
                     if let notice = model.notice {
                         Label(notice, systemImage: "exclamationmark.circle.fill")
                             .font(Font.inkBot(.callout))
@@ -376,7 +384,7 @@ struct EditHeadView: View {
                 withAnimation(InkBotMotion.swiftUI(.easeOut(duration: InkBotMotion.pane))) { scroller.scrollTo(Self.noticeID, anchor: .top) }
                 InkBotAnnounce.say(notice, priority: .high)
             }
-            .safeAreaInset(edge: .top, spacing: 0) { stage }
+            .safeAreaInset(edge: .top, spacing: 0) { if !inlineStage { stage } }
             .background(Color.inkBotGroupedPage)
             .navigationBarBackButtonHidden(true)
         }
@@ -401,9 +409,19 @@ struct EditHeadView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: dp(24)) {
-                Button("Shuffle") { model.shuffle() }.accessibilityIdentifier("edit-head.shuffle")
-                Button("Undo") { model.undoLast() }.disabled(model.undo == nil).accessibilityIdentifier("edit-head.undo")
+            let actions = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: InkBotSpace.s4))
+                : AnyLayout(HStackLayout(spacing: InkBotSpace.s24))
+            actions {
+                Button { model.shuffle() } label: {
+                    Text("Shuffle").frame(minWidth: 44, minHeight: DeviceWord.isMac ? nil : 44).contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("edit-head.shuffle")
+                Button { model.undoLast() } label: {
+                    Text("Undo").frame(minWidth: 44, minHeight: DeviceWord.isMac ? nil : 44).contentShape(Rectangle())
+                }
+                .disabled(model.undo == nil)
+                .accessibilityIdentifier("edit-head.undo")
             }
             .font(Font.inkBot(.body, weight: .medium))
             .disabled(model.saving)
@@ -483,7 +501,8 @@ struct EditHeadView: View {
     private var themes: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             heading(String(localized: "Theme"), model.draft.companion?.title)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: dp(10)), count: 4), spacing: dp(10)) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 144 : 72), spacing: InkBotSpace.s12)],
+                      spacing: InkBotSpace.s12) {
                 ForEach(Head.Companion.allCases, id: \.self) { style in
                     let selected = model.draft.companion == style
                     let option = selected ? model.draft : model.draft.withCompanion(style)
@@ -494,8 +513,10 @@ struct EditHeadView: View {
                             StripHeadImage(head: option.head, size: dp(56))
                             Text(style.title)
                                 .font(Font.inkBot(.footnote, weight: .medium))
-                                .foregroundStyle(selected ? Color.inkBotTint : Color.inkBotLabel)
-                                .lineLimit(1).minimumScaleFactor(0.75)
+                                .foregroundStyle(selected ? Color.inkBotTintText : Color.inkBotLabel)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, dp(10))
@@ -634,7 +655,7 @@ struct EditHeadView: View {
         let ink = model.draft.companion != nil
         return VStack(alignment: .leading, spacing: dp(10)) {
             heading(String(localized: "Color"), Self.colorTitle(model.draft.color, ink: ink))
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: dp(10)), count: 6), spacing: dp(12)) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: dp(46)), spacing: InkBotSpace.s8)], spacing: InkBotSpace.s12) {
                 ForEach(palette, id: \.self) { colour in
                     let selected = (ink ? model.draft.color : HeadRecord.offered(model.draft.color)) == colour
                     Button { model.set { $0.color = colour } } label: {
@@ -644,7 +665,8 @@ struct EditHeadView: View {
                             .overlay(Circle().strokeBorder(Color.inkBotLabel3.opacity(colour == "paper" ? 0.6 : 0), lineWidth: InkBotShape.hairline))
                             .padding(dp(4))
                             .overlay(Circle().strokeBorder(selected ? Color.inkBotTint : Color.clear, lineWidth: 2.5))
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Self.colorTitle(colour, ink: ink))

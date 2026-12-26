@@ -568,7 +568,7 @@ public sealed partial class SessionsPage : Page, IKeyRefreshing
         var key = SessionListPipeline.ProjectKey(g.Id)!;
         var tile = ProjectMark.Make(key, g.Title, ThemeService.State.Compact ? 26 : 32, z.Folder - 2);
         grid.Children.Add(tile);
-        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = InkBot.Shell.PageBar.DetailGap };
         lines.Children.Add(new TextBlock
         {
             Text = g.Title, FontSize = z.Name, FontWeight = g.Needs > 0 ? FontWeights.SemiBold : FontWeights.Medium,
@@ -683,16 +683,16 @@ public sealed partial class SessionsPage : Page, IKeyRefreshing
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         if (prefs.BotFaces)
             grid.Children.Add(new BotHead { DisplayName = owner, Width = z.Face, Height = z.Face, VerticalAlignment = VerticalAlignment.Center });
-        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = InkBot.Shell.PageBar.DetailGap };
         lines.Children.Add(new TextBlock
         {
             Text = s.Title, TextTrimming = TextTrimming.CharacterEllipsis,
-            FontWeight = s.Unread ? FontWeights.Bold : FontWeights.SemiBold,
+            FontWeight = s.Unread ? FontWeights.SemiBold : FontWeights.Medium,
         });
         var status = SessionRowWords.StatusWords(s.Status, s.Step);
         var second = status
             ?? (row.Recent && !detail.Contains(SessionRowDetail.Preview) ? null : SessionRowWords.DetailText(s, detail));
-        UIElement? secondLineEl = null;
+        FrameworkElement? secondLineEl = null;
         if (status == null && s.Pending is { } pending && second != null)
         {
             // [WIN-LOST-SEND-MARKER] The pending line: its lead semibold, "Not Delivered:" red (SessionRowViews `secondLine`).
@@ -713,6 +713,17 @@ public sealed partial class SessionsPage : Page, IKeyRefreshing
                 Text = row.Recent ? second : $"{owner} · {second}", FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
                 Foreground = Res(s.Status is SessionStatus.NeedsInput ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush"),
             };
+        }
+
+        if (secondLineEl != null && s.Status == SessionStatus.Working)
+        {
+            var phase = new Grid { ColumnSpacing = 6 };
+            phase.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            phase.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            phase.Children.Add(WorkingRingView.Mark(12, move: !WorkingRing.IsOn));
+            Grid.SetColumn(secondLineEl, 1);
+            phase.Children.Add(secondLineEl);
+            secondLineEl = phase;
         }
 
         if (verdict != null)

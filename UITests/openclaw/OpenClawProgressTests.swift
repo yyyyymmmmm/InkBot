@@ -76,8 +76,11 @@ final class OpenClawProgressTests: XCTestCase {
         launch("settings-root")
         XCTAssertTrue(item("settings.chat-row").waitForExistence(timeout: 30))
         tap("settings.chat-row")
-        tap("settings.tool-calls")
-        app.swipeUp()
+        XCTAssertTrue(item("settings.work-summary").waitForExistence(timeout: 6))
+        let more = item("settings.more-display-options")
+        if !more.isHittable { app.swipeUp() }
+        tap("settings.more-display-options")
+        if !item("settings.show-task-progress").isHittable { app.swipeUp() }
         let toggle = app.switches["settings.show-task-progress"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 8))
         XCTAssertEqual(toggle.value as? String, "1")

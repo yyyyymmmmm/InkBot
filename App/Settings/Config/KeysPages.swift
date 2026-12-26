@@ -240,7 +240,6 @@ struct EnvKeyRow: View {
     var title: String? = nil
     /// [provider-add] Settings › Providers' API keys: a set key can be removed from the list (swipe, or the row's menu).
     var removable = false
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         // [mac] Mac polish #98: held while the switch it depends on is off (API Server's port with API Server off); the
@@ -260,35 +259,16 @@ struct EnvKeyRow: View {
             Button {
                 router.push(label, EnvKeyEditor(key: info.key, label: label, model: model))
             } label: {
-                let stacked = typeSize.isAccessibilitySize
-                let labelColor = held && DeviceWord.isMac ? Color.inkBotLabel2 : Color.inkBotLabel
-                if stacked {
-                    HStack(spacing: dp(12)) {
-                        VStack(alignment: .leading, spacing: dp(2)) {
-                            Text(label).foregroundStyle(labelColor).fixedSize(horizontal: false, vertical: true)
-                            Text(stateText).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
+                if DeviceWord.isMac {
+                    HStack(spacing: dp(InkBotSpacing.controlGap)) {
+                        InkBotFormRow(value: stateText) {
+                            Text(label).foregroundStyle(held ? Color.inkBotLabel2 : Color.inkBotLabel)
                         }
-                        Spacer(minLength: 8)
-                        SettingsChevron()  // [mac] Stress test 2026-10-28 #51: no › on the Mac
+                        SettingsChevron().fixedSize()
                     }
                     .contentShape(Rectangle())
                 } else {
-                    // Uniform 1-line key row: label leading, value/status trailing before chevron (matching ValueRow).
-                    HStack(spacing: 0) {
-                        Text(label)
-                            .foregroundStyle(labelColor)
-                            .lineLimit(1)
-                            .layoutPriority(1)
-                        Spacer(minLength: 12)
-                        HStack(spacing: dp(4)) {
-                            Text(stateText)
-                                .foregroundStyle(Color.inkBotLabel2)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                            SettingsChevron()  // [mac] Stress test 2026-10-28 #51: no › on the Mac
-                        }
-                    }
-                    .contentShape(Rectangle())
+                    SettingsDisclosureFace(title: label, systemImage: nil, value: stateText)
                 }
             }
             .inkBotMacFormRowHeight()
@@ -296,8 +276,10 @@ struct EnvKeyRow: View {
             .accessibilityIdentifier("env-key.\(info.key)")
             // [provider-add] Owner 2026-11-04 ("i need to remove them"): Remove Key from the list, asked first as on
             // its page. Red, not the destructive role (it animates the row out before the confirm).
-            .springSwipeActions() {
-                if canRemove { Button("Remove") { EnvKeyEditor.confirmRemove(info.key, label: label, model: model) }.tint(.red) }
+            .springSwipeActions {
+                if canRemove {
+                    SwipeCommand(String(localized: "Remove"), "trash", InkBotPalette.actionRed) { EnvKeyEditor.confirmRemove(info.key, label: label, model: model) }
+                }
             }
             // A mouse has no swipe: the same on a right-click (and a touch and hold).
             .contextMenu {
@@ -452,6 +434,7 @@ struct EnvSwitchRow: View {
                         HStack(spacing: dp(4)) {
                             Text(word).lineLimit(1)
                             Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.caption, weight: .semibold))
+                                .foregroundStyle(Color(uiColor: InkBotPalette.settingsChevron))
                                 .accessibilityHidden(true)
                         }
                         .foregroundStyle(Color.inkBotLabel2)
@@ -627,7 +610,7 @@ struct EnvKeyEditor: View {
                 Section {
                     if provider {
                         Button { openURL(url) } label: {
-                            Label("Get a Key", systemImage: "arrow.up.right.square")
+                            SettingsRowLabel(title: String(localized: "Get a Key"), systemImage: "arrow.up.right.square")
                         }
                         .accessibilityIdentifier("env-editor.get-key")
                     } else {
@@ -648,7 +631,8 @@ struct EnvKeyEditor: View {
                 } }
             }
         }.inkBotMacSettingsRowInsets() }
-        list.inkBotSettingsList()
+        list.inkBotGroupedPage()
+            .inkBotSettingsList()
         .saveFailureFeedback(model.failure)
         .onChange(of: draft) { _, _ in saved = false }
         .environment(\.openURL, LinkOpener.openURLAction)   // [links-browser]
@@ -676,7 +660,7 @@ struct KeysPageView: View {
     }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             if let failure = model.failure {
                 SaveFailureSection(text: failure, detail: nil, retry: model.lastAction == nil ? nil : { model.retry() },
                                    dismiss: { model.dismissFailure() })
@@ -701,9 +685,7 @@ struct KeysPageView: View {
                     Text("Other Keys")
                 } }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(model.failure)
         // Stress test 2026-10-28 #84, round 2 (both): set numbers and on/off keys are read so their rows show the value.
         .task { await model.load(); await model.readPlainValues(model.vars) }

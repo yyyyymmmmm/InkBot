@@ -14,11 +14,15 @@ import UIKit
         return background
     }
 
-    @Test func aRowsOwnPressColourIsLeftAloneInTheStandardLook() {
-        let cell = UICollectionViewListCell(frame: CGRect(x: 0, y: 0, width: 400, height: 74))
-        #expect(!SkinListCards.skinned(cell.traitCollection), "the standard look paints no page of its own")
-        #expect(SkinListCards.adjusted(pressedRow(), cell: cell, pressed: true) == nil, "pressed: no change")
-        #expect(SkinListCards.adjusted(pressedRow(), cell: cell, pressed: false) == nil, "nor while the state settles")
+    @Test func aRowsOwnPressColourIsLeftAloneInBothLayouts() {
+        for desktop in [false, true] {
+            ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(desktopLook: desktop))) {
+                let cell = UICollectionViewListCell(frame: CGRect(x: 0, y: 0, width: 400, height: 74))
+                #expect(SkinListCards.skinned(cell.traitCollection) == !desktop, "native grouped lists use InkBot cards")
+                #expect(SkinListCards.adjusted(pressedRow(), cell: cell, pressed: true) == nil, "pressed: no change")
+                #expect(SkinListCards.adjusted(pressedRow(), cell: cell, pressed: false) == nil, "nor while the state settles")
+            }
+        }
     }
 
     @Test func aRowsOwnPressColourIsNeverMadeNil() {

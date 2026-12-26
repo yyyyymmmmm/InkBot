@@ -406,7 +406,10 @@ extension UIButton.Configuration {
                 return config
             }
             var config: UIButton.Configuration = role == .primary ? .prominentGlass() : .glass()
-            if role == .primary, Theme.inkIcons != nil { config.baseForegroundColor = InkBotPalette.onTint }   // [paper-ink]
+            if role == .primary {
+                config.baseBackgroundColor = InkBotPalette.tintFill
+                config.baseForegroundColor = InkBotPalette.onTintFill
+            }
             if role == .destructive { config.baseForegroundColor = InkBotPalette.red }
             return config
         }
@@ -435,7 +438,8 @@ extension UIButton.Configuration {
         switch role {
         case .primary:
             config = .filled()
-            if Theme.inkIcons != nil { config.baseForegroundColor = InkBotPalette.onTint }   // [paper-ink]
+            config.baseBackgroundColor = InkBotPalette.tintFill
+            config.baseForegroundColor = InkBotPalette.onTintFill
         case .secondary, .icon: config = .gray(); config.baseForegroundColor = InkBotPalette.tintText
         case .destructive: config = .tinted(); config.baseBackgroundColor = InkBotPalette.red; config.baseForegroundColor = InkBotPalette.red
         case .plain: config = .plain()

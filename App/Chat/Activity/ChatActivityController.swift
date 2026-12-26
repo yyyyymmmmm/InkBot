@@ -130,6 +130,7 @@ import UIKit
     #endif
     private weak var stepsSheet: StepsListViewController?
     private var stepsSheetMessage: String??
+    private var stepsSheetRequest: String?
     private weak var openStepDetail: StepDetailViewController?
     /// [browser] The browser chip's words (App/Browser/BrowserChatCard.swift), nil while the bot isn't browsing.
     var browserChip: (words: String, asking: Bool)? {
@@ -572,10 +573,36 @@ import UIKit
         updateShelf(animated: true)
     }
 
+    private var lastPlan: String?
+    private var lastFocus: String?
+    private var checklist: [TodoItem]?
+    private var checklistSummary: String?
+
+    /// Transcript deltas usually share the same immutable task array.
+    private func planSummary(_ items: [TodoItem]?) -> String? {
+        if items != checklist {
+            checklist = items
+            checklistSummary = TurnPlan.summary(items)
+        }
+        return checklistSummary
+    }
+
     private func activityChanged() {
         guard let chat else { return }
         let previous = lastCardKey
         updateShelf(animated: true)
+        // A checklist can arrive before the first assistant delta. Refresh just the tail
+        // even if there was no change to the transcript or the helper roster.
+        let todos = provider?.activity.liveTodos
+        let plan = planSummary(todos)
+        let focus = todos?.first(where: { $0.status == .inProgress })?.content
+        // A pending task may become active without changing the text or order of the checklist.
+        if plan != lastPlan || focus != lastFocus {
+            lastPlan = plan
+            lastFocus = focus
+            refreshStepsSheet()
+            if let last = chat.session.messages.last { chat.activityRebuild(messageIds: [last.id]) }
+        }
         // The delegate cards follow their children (the ticker, statuses, timers). [perf] Only when what the cards read
         // changed: a todo tick, a goal or a tail read leaves them as they were.
         if cardsNeedRebuild(subagents: provider?.activity.subagents ?? [], turnAnchor: provider?.hiddenTurnAnchor) {
@@ -585,6 +612,7 @@ import UIKit
         // Display flags may have changed (reasoning on/off, tool progress).
         if let flags = provider?.displayFlags, flags != lastFlags {
             lastFlags = flags
+            refreshStepsSheet()
             invalidateCards()
             chat.activityRebuildAll()
         }
@@ -654,7 +682,7 @@ import UIKit
 
     func rowsInput() -> ActivityRowsInput {
         var a = ActivityRowsInput()
-        a.style = ToolCallSettings.style
+        a.style = ToolCallSettings.presentationStyle
         a.hideSteps = ToolCallSettings.hidesSteps
         a.fileChanges = ToolCallSettings.fileChanges
         a.revealed = revealed
@@ -663,12 +691,24 @@ import UIKit
         if let p = provider {
             a.showReasoning = p.displayFlags.showReasoning
             a.toolProgressOff = p.displayFlags.toolProgressOff
+            if a.style == .line {
+                lastPlan = planSummary(p.activity.liveTodos)
+                a.turnPlan = lastPlan
+                lastFocus = p.activity.liveTodos?.first(where: { $0.status == .inProgress })?.content
+                a.planFocus = lastFocus
+            }
             rememberHelpers(p.activity)
             a.subagents = p.activity.subagents
             a.retainedSubagents = retainedHelpers.values.sorted {
                 $0.startedAt == $1.startedAt ? $0.id < $1.id : $0.startedAt < $1.startedAt
             }
             a.providerWait = p.providerWait
+            if let live = chat.session as? LiveChatSession {
+                a.initialDots = live.activityLink.showsInitialDots
+                a.interimPending = live.turn.interimBoundaryPending && live.turn.openPart == nil
+                a.compacting = live.turn.compacting
+                a.generatingTool = live.turn.generatingTool
+            }
             var seconds: [String: [Int: Double]] = [:]
             for m in chat.session.messages.suffix(40) where m.role == .assistant {
                 let s = p.reasoningSeconds(messageId: m.id)
@@ -679,14 +719,14 @@ import UIKit
         }
         a.failedImages = failedImages
         a.taskStates = TodoTaskStates.snapshot()   // [chat-mark-done]
-        if a.hideSteps { noteFolds() }
+        if a.hideSteps || a.style == .line { noteFolds(a) }
         a.folding = folding
         a.holdingActions = holdingActions
         return a
     }
 
     /// A reply that turned from working to done while on screen folds its steps (§10.5).
-    private func noteFolds() {
+    private func noteFolds(_ input: ActivityRowsInput) {
         guard let chat else { return }
         let messages = chat.session.messages
         let running = chat.session.isRunning
@@ -695,7 +735,13 @@ import UIKit
             let m = messages[index]
             guard m.parts.contains(where: { if case .text = $0 { return false } else { return true } }) else { continue }
             if StepRules.isWorking(m, at: index, in: messages, running: running, turnAnchor: anchor) { workingSeen.insert(m.id); continue }
-            guard workingSeen.remove(m.id) != nil, !revealed.contains(m.id), !folding.contains(m.id),
+            guard workingSeen.remove(m.id) != nil else { continue }
+            if input.style == .line {
+                // A prompt pauses a turn. Never fade an approval, failed call or interruption out of view.
+                if ActivityRows.retainsWorkLine(m) || (index == messages.count - 1 && chat.hasPromptDock) { continue }
+                chat.collapseLiveWorkLine(m.id)
+            }
+            guard input.hideSteps, !revealed.contains(m.id), !folding.contains(m.id),
                   StepRules.state(m.parts, working: false) == .done else { continue }
             folding.insert(m.id)
             holdingActions.insert(m.id)
@@ -870,22 +916,19 @@ import UIKit
         let messages = chat.session.messages
         guard let index = messages.lastIndex(where: { $0.id == messageId }), messages[index].role == .assistant else { return nil }
         let m = messages[index]
-        let ranTools = !turnSteps(endingAt: messageId).isEmpty
-        if ToolCallSettings.style == .header {
-            guard ranTools else { return nil }
-            return UIAction(title: String(localized: "Show Steps"), image: UIImage(systemName: "list.bullet")) { [weak self] _ in
+        let style = ToolCallSettings.presentationStyle
+        if style == .header || style == .line {
+            // When the summary is hidden, the reply menu opens the same sheet without relaying out the chat.
+            if style == .line, !ToolCallSettings.hidesSteps || ActivityRows.retainsWorkLine(m) { return nil }
+            guard !turnHistory(endingAt: messageId).isEmpty else { return nil }
+            let title = style == .line ? String(localized: "Work process") : String(localized: "Show Steps")
+            return UIAction(title: title, image: UIImage(systemName: "list.bullet")) { [weak self] _ in
                 self?.openStepsSheet(forMessage: messageId)
             }
         }
         guard ToolCallSettings.hidesSteps else { return nil }
-        let hasSteps = m.parts.contains { part in
-            switch part {
-            case .reasoning: return true
-            case .tool(let c): return !ToolCards.isCardTool(c.name) && !(ChatRunSummary.isSilent(c.name) && c.state != .failed)
-            case .text: return false
-            }
-        }
-        guard hasSteps else { return nil }
+        let flags = provider?.displayFlags ?? DisplayFlags()
+        guard Self.history(in: messages[index...index], flags: flags).isEmpty == false else { return nil }
         if revealed.contains(messageId) {
             return UIAction(title: String(localized: "Hide Steps"), image: UIImage(systemName: "list.bullet")) { [weak self] _ in self?.hideSteps(messageId) }
         }
@@ -913,7 +956,7 @@ import UIKit
     // MARK: In Header (§10.4)
 
     private func updateStatusTap() {
-        let on = !identityShowsWork && ToolCallSettings.style == .header && (provider?.statusIsWorking ?? false)
+        let on = !identityShowsWork && ToolCallSettings.presentationStyle == .header && (provider?.statusIsWorking ?? false)
         statusTap.isHidden = !on
         statusTap.accessibilityLabel = String(localized: "\(chat?.session.statusText ?? String(localized: "Working")). Show Steps")
     }
@@ -923,46 +966,122 @@ import UIKit
         openStepsSheet(forMessage: nil)
     }
 
-    /// The tool calls of the turn that ends with `messageId` (nil: the latest turn), in order.
-    private func turnSteps(endingAt messageId: String?) -> [StepsListViewController.Step] {
-        guard let chat else { return [] }
-        let messages = chat.session.messages
-        var end = messages.count - 1
-        if let messageId, let i = messages.lastIndex(where: { $0.id == messageId }) { end = i }
-        guard end >= 0 else { return [] }
-        var start = end
-        while start > 0, messages[start - 1].role != .user { start -= 1 }
-        var stop = end
-        while stop + 1 < messages.count, messages[stop + 1].role != .user { stop += 1 }
+    struct TurnHistory {
         var steps: [StepsListViewController.Step] = []
-        for m in messages[start...stop] where m.role == .assistant {
-            for case .tool(let call) in m.parts where !(ChatRunSummary.isSilent(call.name) && call.state != .failed) {
-                steps.append(.init(messageId: m.id, call: call))
-            }
-        }
-        return steps
+        var thought: String?
+        var request: String?
+        var plan: String?
+        var running = false
+        var isEmpty: Bool { steps.isEmpty && thought == nil && plan == nil }
     }
 
-    func openStepsSheet(forMessage messageId: String?) {
+    /// Read only the range bounded by this request. A new prompt must never inherit the previous reply’s records.
+    static func history(in messages: ArraySlice<ChatMessage>, flags: DisplayFlags,
+                        input: ChatRowBuilder.Input? = nil) -> TurnHistory {
+        var record = TurnHistory()
+        var thoughts: [String] = []
+        for index in messages.indices where messages[index].role == .assistant {
+            let message = messages[index]
+            // Keep the same progress sentences that the transcript folds away. Never copy the final answer.
+            let notes = input.map { ProgressNotes.folded(message, at: index, input: $0) } ?? []
+            for (partIndex, part) in message.parts.enumerated() {
+                switch part {
+                case .text(let text) where notes.contains(partIndex):
+                    let visible = ChatText.trimmed(ReasoningTags.strip(text))
+                    if !visible.isEmpty { thoughts.append(visible) }
+                case .reasoning(let text) where flags.showReasoning:
+                    let visible = ChatText.trimmed(ReasoningTags.strip(text, streaming: message.isStreaming))
+                    if !visible.isEmpty { thoughts.append(visible) }
+                case .tool(let call):
+                    if call.state != .failed {
+                        if ChatRunSummary.isSilent(call.name) { continue }
+                        if flags.toolProgressOff && !ChatRunSummary.isFileEdit(call.name) && !ToolCards.isCardTool(call.name) { continue }
+                    }
+                    record.steps.append(.init(messageId: message.id, call: call))
+                default: continue
+                }
+            }
+        }
+        if !thoughts.isEmpty { record.thought = thoughts.joined(separator: "\n\n") }
+        return record
+    }
+
+    func turnHistory(endingAt messageId: String?) -> TurnHistory {
+        guard let session = chat?.session else { return TurnHistory() }
+        let messages = session.messages
+        let anchor = provider?.hiddenTurnAnchor
+        let live = session as? LiveChatSession
+        let corrections = live?.turn.correctionIds
+        func startsTurn(_ message: ChatMessage) -> Bool {
+            (message.role == .user && corrections?.contains(message.id) != true)
+                || (message.role == .system && message.job != nil)
+        }
+        var end = messages.count - 1
+        if let messageId {
+            guard let match = messages.lastIndex(where: { $0.id == messageId }) else { return TurnHistory() }
+            end = match
+            while end + 1 < messages.count, messages[end].id != anchor, !startsTurn(messages[end + 1]) { end += 1 }
+        }
+        var start = end
+        while start >= 0, !startsTurn(messages[start]) {
+            // A hidden turn starts immediately AFTER its anchor. Opening that reply still shows its own turn.
+            if messages[start].id == anchor, start < end || messageId == nil { break }
+            start -= 1
+        }
+        let latest = end == messages.count - 1 && (messageId == nil || messageId != anchor)
+        let running = latest && (session.isRunning || (session as? ChatExternalWork)?.externalWorking == true)
+        // Public progress already has its own bubble in the compact transcript.
+        // Use the same layout when deciding whether a note belongs in the sheet.
+        var input = ChatRowBuilder.Input(messages: messages, isRunning: running, botName: "", expanded: [])
+        input.activity.style = ToolCallSettings.presentationStyle
+        let replies = messages[(start + 1)..<(end + 1)]
+        var record = Self.history(in: replies, flags: provider?.displayFlags ?? DisplayFlags(), input: input)
+        record.request = start >= 0 ? messages[start].id : messages.first?.id
+        record.running = running
+        if running {
+            // A task list is independent of the tool display flag and can precede the first assistant message.
+            record.plan = planSummary(provider?.activity.liveTodos)
+        }
+        return record
+    }
+
+    func turnHistoryAction() -> UIAction? {
+        guard !turnHistory(endingAt: nil).isEmpty else { return nil }
+        let item = UIAction(title: String(localized: "Work process"), image: UIImage(systemName: "list.bullet")) { [weak self] _ in
+            self?.openStepsSheet(forMessage: nil)
+        }
+        item.accessibilityIdentifier = "chat.more.turn-history"
+        return item
+    }
+
+    func openStepsSheet(forMessage messageId: String?, from presenter: UIViewController? = nil) {
         guard let chat else { return }
+        let host = presenter ?? chat
+        guard host.presentedViewController == nil, !host.isBeingDismissed else { return }
+        let target = messageId == "waiting" ? nil : messageId
+        let record = turnHistory(endingAt: target)
         #if targetEnvironment(macCatalyst)
         // [mac-layout] The live turn's steps open in the inspector beside the chat when the window has one.
-        if messageId == nil, let inspector = MacInspector.beside(chat) { inspector.show(.steps); return }
+        if messageId == nil, record.thought == nil, let inspector = MacInspector.beside(chat) { inspector.show(.steps); return }
         #endif
-        let live = messageId == nil
-        let list = StepsListViewController(steps: turnSteps(endingAt: messageId), live: live)
+        let list = StepsListViewController(steps: record.steps, live: record.running)
+        list.apply(record)
         list.openStep = { [weak self] step in
             guard let self else { return UIViewController() }
             return self.stepDetail(messageId: step.messageId, call: step.call)
         }
         stepsSheet = list
-        stepsSheetMessage = .some(messageId)
-        chat.present(ChatSheet.wrap(list, title: String(localized: "Steps")), animated: true)
+        // Assistant IDs may be reconciled when the final history arrives. Bind to the originating prompt.
+        stepsSheetMessage = .some(record.running ? nil : target)
+        stepsSheetRequest = record.request
+        let navigation = ChatSheet.wrap(list, title: String(localized: "Work process"), detents: [.medium(), .large()])
+        navigation.sheetPresentationController?.prefersGrabberVisible = true
+        host.present(navigation, animated: !InkBotMotion.reduced)
     }
 
     /// [mac-layout] The inspector's Steps: the latest turn's, kept live as the sheet is.
     func makeStepsList() -> StepsListViewController {
-        let list = StepsListViewController(steps: turnSteps(endingAt: nil), live: true)
+        let list = StepsListViewController(steps: turnHistory(endingAt: nil).steps, live: true)
         list.openStep = { [weak self] step in
             guard let self else { return UIViewController() }
             return self.stepDetail(messageId: step.messageId, call: step.call)
@@ -974,7 +1093,20 @@ import UIKit
 
     private func refreshStepsSheet() {
         guard let sheet = stepsSheet, case .some(let message) = stepsSheetMessage else { return }
-        sheet.update(turnSteps(endingAt: message))
+        var record = turnHistory(endingAt: message)
+        if sheet.compact {
+            sheet.update(record.steps)
+            return
+        }
+        // Only the inspector follows a new prompt. A reader in a sheet stays in the turn they opened.
+        if let request = stepsSheetRequest, record.request != request {
+            // A queued send can start in the same frame that finishes the previous turn.
+            record = turnHistory(endingAt: request)
+            guard record.request == request else { sheet.finishFollowing(); return }
+            stepsSheetMessage = .some(request)
+        }
+        stepsSheetRequest = record.request
+        sheet.apply(record)
     }
 
     // MARK: Generated images (§11.3)
@@ -995,7 +1127,13 @@ import UIKit
             source = StepOutputSource(client: live.client, routeName: live.perfFeatures?.routeName ?? "inkbot-bridge-performance", ref: ref)
         }
         let page = StepDetailViewController(call: call, detail: detail, source: source)
-        page.detailProvider = { [weak details] in details?.toolDetail(messageId: messageId, toolId: call.id) }
+        let toolId = call.id
+        page.callProvider = { [weak chat] in
+            guard let message = chat?.session.messages.last(where: { $0.id == messageId }) else { return nil }
+            for case .tool(let current) in message.parts where current.id == toolId { return current }
+            return nil
+        }
+        page.detailProvider = { [weak details] in details?.toolDetail(messageId: messageId, toolId: toolId) }
         if detail?.screenshot != nil, let live = chat?.session as? LiveChatSession {      // [screen] the step's screenshot
             let made = detail?.screenshot?.capturedAt ?? live.messages.first { $0.id == messageId }?.timestamp?.timeIntervalSince1970
             page.screenshotContext = .init(client: live.client, profile: live.profile, sessionId: live.readSessionId, completedAt: made)
@@ -1084,6 +1222,7 @@ import UIKit
     func updateShelf(animated: Bool) {
         guard installed, let chat, let p = provider else { return }
         let a = p.activity
+        chat.updateIdentityHelpers(running: a.hasLiveSubagents || !backgroundTasks.isEmpty)
         // A reply can finish before its helpers or commands. Count them even when the transcript already
         // shows them inline and they won't get a separate shelf entry.
         if let face = chat.titleAccessoryView as? HeadView, face.moodProfile == chat.session.profile {

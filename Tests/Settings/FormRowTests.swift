@@ -5,6 +5,40 @@ import UIKit
 
 @MainActor
 struct FormRowTests {
+
+    @Test func responsiveRowsRespectOneGapAndStackAtLargeTextSizes() {
+        func measure(_ width: CGFloat, size: DynamicTypeSize = .large) -> CGSize {
+            let row = InkBotResponsiveRow(spacing: 12, verticalSpacing: 8) {
+                Color.clear.frame(width: 124, height: 22)
+            } trailing: {
+                Color.clear.frame(width: 80, height: 44)
+            }
+            .environment(\.dynamicTypeSize, size)
+            return UIHostingController(rootView: row).sizeThatFits(in: CGSize(width: width, height: 500))
+        }
+        // 124 + 12 + 80. A second copy of the gap would needlessly move the action below.
+        #expect(measure(220).height <= 45)
+        #expect(measure(210).height >= 73)
+        #expect(measure(500, size: .accessibility2).height >= 73)
+    }
+
+    @Test func multilineValuesDoNotCompeteWithTheirLabelsInWidePanes() {
+        let single = height(value: "On", width: 900)
+        let multiple = height(value: "First line\nSecond line", width: 900)
+        #expect(multiple > 2 * single)
+    }
+
+    @Test func shortEmptyPageStaysInsideTheWindow() {
+        let content = InkBotEmptyStateView(symbol: "tray", title: "No results",
+                                          text: String(repeating: "Adjust this filter. ", count: 12)) {
+            Text("Try again")
+        }.environment(\.dynamicTypeSize, .accessibility2)
+        let host = UIHostingController(rootView: content)
+        let size = host.sizeThatFits(in: CGSize(width: 240, height: 160))
+        #expect(size.width <= 241 && size.height <= 161)
+        #expect(size.height > 0)
+    }
+
     @Test func onlyRowsWithValuesSetTheGroupWidth() {
         let font = UIFont.preferredFont(forTextStyle: .body)
         let short = [("Model", "Sonnet" as String?)]
@@ -31,11 +65,52 @@ struct FormRowTests {
     }
 
     #if !targetEnvironment(macCatalyst)
+    @Test func groupedSettingsRowsKeepOneHeightAcrossControlTypes() async throws {
+        let page = InkBotSettingsList {
+            Section {
+                NavRow(title: "Models", systemImage: "cpu", value: "12 models") {}
+                Toggle(isOn: .constant(true)) {
+                    SettingsRowLabel(title: "Sound", systemImage: "speaker.wave.2")
+                }
+                ValueRow(title: "Voice", value: nil, systemImage: "mic") {}
+            }
+            Section {
+                NavRow(title: "Tools", systemImage: "wrench.and.screwdriver") {}
+            }
+        }.environment(\.dynamicTypeSize, .large)
+        let host = UIHostingController(rootView: page)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 812))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+        func findList(_ view: UIView) -> UICollectionView? {
+            if let list = view as? UICollectionView { return list }
+            for child in view.subviews {
+                if let list = findList(child) { return list }
+            }
+            return nil
+        }
+        for _ in 0..<30 {
+            host.view.layoutIfNeeded()
+            if findList(host.view)?.visibleCells.count == 4 { break }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        let list = try #require(findList(host.view))
+        list.layoutIfNeeded()
+        let frames = list.visibleCells.map(\.frame).sorted { $0.minY < $1.minY }
+        try #require(frames.count == 4)
+        for frame in frames {
+            #expect(abs(frame.height - dp(SettingsListMetrics.minimumRowHeight)) <= 1)
+            #expect(abs(frame.minX - dp(SettingsListMetrics.pageInset)) <= 1)
+        }
+        let gap = frames[3].minY - frames[2].maxY
+        #expect(abs(gap - dp(SettingsListMetrics.sectionSpacing)) <= 1)
+    }
+
     @Test func settingsDirectorySummariesMatchPlainRowHeightUnlessUsingAccessibilityText() {
         let sound = "Two-Note Comfort"
         func rowHeight(_ title: String, _ value: String?, size: DynamicTypeSize = .large) -> CGFloat {
             let row = NavRow(title: title, systemImage: "speaker.wave.2", value: value) {}
-                .environment(\.inkBotSourceListRows, true)
                 .inkBotFormGroup([("Sounds & Haptics", sound), ("Notifications", "On")])
                 .environment(\.dynamicTypeSize, size)
             let host = UIHostingController(rootView: row)
@@ -48,6 +123,8 @@ struct FormRowTests {
         #expect(rowHeight("Notifications", "On") == plain)
         #expect(rowHeight("Sounds & Haptics", sound) == plain)
         #expect(rowHeight("Appearance", String(repeating: "Long ", count: 15)) == plain)
+        #expect(rowHeight("Provider", "Line 1\nLine 2") > plain)
+        #expect(rowHeight("Provider", "12 models") == plain)
         #expect(rowHeight("Sounds & Haptics", sound, size: .accessibility3)
                 > rowHeight("Sounds & Haptics", nil, size: .accessibility3))
     }

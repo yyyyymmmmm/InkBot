@@ -722,5 +722,12 @@ struct StepRulesTests {
         #expect(DisplayFlags(config: ["display": [:]]).showReasoning)
         #expect(DisplayFlags(config: ["display": ["tool_progress": "OFF"]]).toolProgressOff)
         #expect(!DisplayFlags(config: ["display": ["tool_progress": "all"]]).toolProgressOff)
+        let local = DisplayFlags(config: ["display": ["show_reasoning": false, "tool_progress": "off",
+            "platforms": ["cli": ["show_reasoning": true, "tool_progress": "all"]]]])
+        #expect(local.showReasoning && local.toolProgressOff)
+        #expect(!DisplayFlags(config: ["display": ["show_reasoning": true,
+            "platforms": ["cli": ["show_reasoning": "off"]]]]).showReasoning)
+        #expect(!DisplayFlags(config: ["display": ["show_reasoning": false,
+            "platforms": ["cli": ["show_reasoning": .null]]]]).showReasoning)
     }
 }

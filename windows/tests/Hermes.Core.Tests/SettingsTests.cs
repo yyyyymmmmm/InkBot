@@ -67,56 +67,54 @@ public class ThemeTests
     }
 
     [Fact]
-    public void SkinsAreTheTenInkBotPalettes()
+    public void InkBotHasOneAdaptivePalette()
     {
-        Assert.Equal(["featherBlue", "pineMist", "ios", "notion", "github", "codex", "claude", "vscode", "deepseek", "paper"],
-            SkinCatalog.All.Select(s => s.Id));
-        Assert.Equal("Feather Blue", SkinCatalog.Find("featherBlue")!.Label);
-        Assert.Equal("iOS", SkinCatalog.Find("ios")!.Label);
-        Assert.All(SkinCatalog.All, s => Assert.False(s.HasOneLook));
-        Assert.Equal(Rgba.Hex(0x245DE5), SkinCatalog.Find("featherBlue")!.Light.Primary);
-        Assert.Equal(Rgba.Hex(0x0D1117), SkinCatalog.Find("github")!.Dark!.Background);
-        // Legacy ids resolve on read to the current catalog.
-        Assert.Equal("featherBlue", SkinCatalog.Resolved("nous").Id);
-        Assert.Equal("github", SkinCatalog.Resolved("portal").Id);
-        Assert.Equal("deepseek", SkinCatalog.Resolved("catppuccin").Id);
-        Assert.Equal("featherBlue", SkinCatalog.Resolved("retired-skin").Id);
+        var skin = Assert.Single(SkinCatalog.All);
+        Assert.Equal(SkinCatalog.DefaultId, skin.Id);
+        Assert.Equal("InkBot", skin.Label);
+        Assert.False(skin.HasOneLook);
+        Assert.Equal(Rgba.Hex(0x305BCB), skin.Light.Primary);
+        Assert.Equal(Rgba.Hex(0x151618), skin.Dark!.Background);
+        foreach (var old in new[] { "nous", "portal", "catppuccin", "retired-skin", "ios", "pineMist" })
+            Assert.Same(skin, SkinCatalog.Resolved(old));
     }
 
-    [Fact]
-    public void FeatherBlueIsTheAdaptiveDefault()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InkBotModesUseTheSameRolesInBothLayouts(bool desktop)
     {
-        Assert.Equal("featherBlue", ThemeState.Default.SkinId);
-        foreach (var desktop in new[] { true, false })
-        {
-            var set = ThemeResolver.Resolve(ThemeState.Default with { DesktopLook = desktop });
-            Assert.Null(set.ForcedDark);
-            Assert.Equal((Rgba.Hex(0xFFFFFF), Rgba.Hex(0x14171D)), (set.Light.Page, set.Dark.Page));
-            Assert.Equal((Rgba.Hex(0x245DE5), Rgba.Hex(0x91B5FF)), (set.Light.Tint, set.Dark.Tint));
-            Assert.NotEqual(set.Light, set.Dark);
-        }
-    }
-
-    [Fact]
-    public void LegacyNousResolvesToTheFeatherBluePalette()
-    {
-        var state = ThemeState.Default with { SkinId = "nous" };
-        Assert.Equal("featherBlue", state.Skin.Id);
-        var set = ThemeResolver.Resolve(state);
+        var set = ThemeResolver.Resolve(ThemeState.Default with { DesktopLook = desktop });
         Assert.Null(set.ForcedDark);
         ThemeTokens light = set.Light, dark = set.Dark;
-        Assert.Equal((Rgba.Hex(0xFFFFFF), Rgba.Hex(0x14171D)), (light.Page, dark.Page));
-        Assert.Equal((Rgba.Hex(0x1C2430), Rgba.Hex(0xE8ECF3)), (light.Label, dark.Label));
+        Assert.NotEqual(light, dark);
+        Assert.Equal((Rgba.Hex(0xFCFCFB), Rgba.Hex(0x151618)), (light.Page, dark.Page));
+        Assert.Equal((Rgba.Hex(0x1C1D21), Rgba.Hex(0xECEDEF)), (light.Label, dark.Label));
         Assert.Equal((light.Label, dark.Label), (light.MeText, dark.MeText));
-        Assert.Equal((Rgba.Hex(0x245DE5), Rgba.Hex(0x91B5FF)), (light.Tint, dark.Tint));
-        Assert.Equal((light.Tint, dark.Tint), (light.TintText, dark.TintText));
-        Assert.True(Close(light.Separator, Rgba.Hex(0x1C2430, 0.14).Over(Rgba.White)));
-        Assert.True(Close(dark.Separator, Rgba.Hex(0xE8ECF3, 0.14).Over(Rgba.Hex(0x14171D))));
-        Assert.Equal((Rgba.Hex(0xF4F5F8), Rgba.Hex(0x232830)), (light.GroupedCard, dark.GroupedCard));
-        Assert.Equal((light.GroupedCard, dark.GroupedCard), (light.BotBubble, dark.BotBubble));
-        Assert.Equal((Rgba.Hex(0xE6EFFF), Rgba.Hex(0x2A3D5D)), (light.MeBubble, dark.MeBubble));
-        Assert.Equal((Rgba.Hex(0xF4F7FC), Rgba.Hex(0x14171D)), (light.Grouped, dark.Grouped));
-        Assert.Equal((Rgba.White, Rgba.Hex(0x102D25)), (light.OnTint, dark.OnTint));
+        Assert.Equal((Rgba.Hex(0x305BCB), Rgba.Hex(0x9CB9FF)), (light.Tint, dark.Tint));
+        Assert.Equal((Rgba.Hex(0x214EB8), Rgba.Hex(0xABC5FF)), (light.TintText, dark.TintText));
+        Assert.Equal((Rgba.Hex(0xDDDEE2), Rgba.Hex(0x35373B)), (light.Separator, dark.Separator));
+        Assert.Equal((Rgba.Hex(0xFFFFFF), Rgba.Hex(0x232427)), (light.GroupedCard, dark.GroupedCard));
+        Assert.Equal((Rgba.Hex(0xF0F1F3), Rgba.Hex(0x222427)), (light.BotBubble, dark.BotBubble));
+        Assert.Equal((Rgba.Hex(0xE5EDFC), Rgba.Hex(0x263550)), (light.MeBubble, dark.MeBubble));
+        Assert.Equal((Rgba.Hex(0xF1F1F3), Rgba.Hex(0x131416)), (light.Grouped, dark.Grouped));
+        Assert.Equal((Rgba.White, Rgba.Hex(0x101F3F)), (light.OnTint, dark.OnTint));
+        Assert.Equal((Rgba.Hex(0xFAFAFA), Rgba.Hex(0x191A1C)), (light.SidebarPanel, dark.SidebarPanel));
+        Assert.Equal((Rgba.Hex(0xE5E5E9), Rgba.Hex(0x292B30)), (light.SettingsField, dark.SettingsField));
+        Assert.Equal((Rgba.Hex(0xDADCE0), Rgba.Hex(0x3B3D43)), (light.SettingsHair, dark.SettingsHair));
+        Assert.Equal((Rgba.Hex(0x305BCB), Rgba.Hex(0x426CF1)), (light.ToggleOn, dark.ToggleOn));
+        foreach (var t in new[] { light, dark })
+        {
+            Assert.True(t.SettingsHint.Contrast(t.GroupedCard) >= 4.5);
+            Assert.True(t.SettingsChevron.Contrast(t.GroupedCard) >= 3);
+            Assert.True(t.SettingsIcon.Contrast(t.GroupedCard) >= 3);
+            Assert.True(t.OnTint.Contrast(t.Tint) >= 4.5);
+            foreach (var track in new[] { t.ToggleOn, t.ToggleOff })
+            {
+                Assert.True(Rgba.White.Contrast(track) >= 3);
+                Assert.True(track.Contrast(t.GroupedCard) >= 3);
+            }
+        }
     }
 
     [Fact]
@@ -157,58 +155,28 @@ public class ThemeTests
         Assert.Empty(failures);
     }
 
-    [Fact]
-    public void LegacyRosePineResolvesToNotionAndPaperHasNoOwnLook()
+    [Theory]
+    [InlineData("rose-pine")]
+    [InlineData("paper")]
+    [InlineData("github")]
+    [InlineData("vscode")]
+    [InlineData("ios")]
+    public void LegacySkinNamesCannotOverrideTheCurrentPalette(string id)
     {
-        var roseState = ThemeState.Default with { SkinId = "rose-pine" };
-        Assert.Equal("notion", roseState.Skin.Id);
-        Assert.Null(roseState.Skin.OwnLook);
-        var rose = ThemeResolver.Resolve(roseState);
-        Assert.True(Close(rose.Light.Page, ThemeResolver.Chrome(roseState.Skin.Light, dark: false)));
-        Assert.True(Close(rose.Dark.Page, ThemeResolver.Chrome(roseState.Skin.Dark!, dark: true)));
-        Assert.True(rose.Light.Label.Over(rose.Light.MeBubble).Contrast(rose.Light.MeBubble) >= 4.5);
-        Assert.True(rose.Dark.Label.Over(rose.Dark.MeBubble).Contrast(rose.Dark.MeBubble) >= 4.5);
-
-        var paperState = ThemeState.Default with { SkinId = "paper" };
-        Assert.Null(paperState.Skin.OwnLook);
-        var paper = ThemeResolver.Resolve(paperState);
-        Assert.True(Close(paper.Light.Page, ThemeResolver.Chrome(paperState.Skin.Light, dark: false)));
-        Assert.True(Close(paper.Dark.Page, ThemeResolver.Chrome(paperState.Skin.Dark!, dark: true)));
-        Assert.Equal((Rgba.Hex(0x146963), Rgba.Hex(0x69C9BA)), (paper.Light.Tint, paper.Dark.Tint));
-        Assert.Equal((Rgba.White, Rgba.Black), (paper.Light.OnTint, paper.Dark.OnTint));
-        Assert.Equal(paper.Light.Tint, paper.Light.ChosenRow);
-        Assert.Equal(paper.Dark.Tint, paper.Dark.ChosenRow);
-        Assert.Equal(Rgba.Clear, paper.Light.IconTile);
-        Assert.NotEqual(paper.Light.Page, paper.Light.BotBubble);
-        Assert.NotEqual(paper.Light.Grouped, paper.Light.GroupedCard);
-        Assert.True(paper.Light.MeText.Over(paper.Light.MeBubble).Contrast(paper.Light.MeBubble) >= 4.5);
-        Assert.True(paper.Dark.MeText.Over(paper.Dark.MeBubble).Contrast(paper.Dark.MeBubble) >= 4.5);
-    }
-
-    [Fact]
-    public void DesktopLookUsesTheDesktopsOwnMixes()
-    {
-        var github = SkinCatalog.Find("github")!;
-        var seeds = github.Dark!;
-        var dark = ThemeResolver.Resolve(new ThemeState { SkinId = "github", DesktopLook = true }).Dark;
-        Assert.True(Close(dark.Page, ThemeResolver.Chrome(seeds, dark: true)));
-        Assert.True(Close(dark.Label, seeds.Foreground.Alpha(0.94)));
-        Assert.True(Close(dark.Editor, seeds.Card.Mix(38, Rgba.Hex(0x161618))));
-        Assert.True(Close(dark.BotBubble, dark.Editor));
-        Assert.True(Close(dark.StrokeSecondary, seeds.Brand.Mix(16, seeds.Foreground.Faded(7))));
-        Assert.True(Close(dark.MeBubble, seeds.UserBubble!.Value.Mix(46, Rgba.Hex(0x161618))));
-        Assert.True(Close(dark.MeBorder, seeds.UserBubbleBorder!.Value));
-        Assert.True(Close(dark.MeText, dark.Label));
-        var set = ThemeResolver.Resolve(new ThemeState { SkinId = "github", DesktopLook = true });
-        Assert.Null(set.ForcedDark);
-        Assert.NotEqual(set.Light, set.Dark);
-        var feather = ThemeResolver.Resolve(new ThemeState { DesktopLook = true });
-        Assert.Equal(Rgba.Hex(0xFFFFFF), feather.Light.Page);
-        Assert.Equal(Rgba.Hex(0x245DE5), feather.Light.TintText);
-        Assert.Equal(Rgba.Hex(0x14171D), feather.Dark.Page);
-        Assert.Equal(Rgba.Hex(0x91B5FF), feather.Dark.TintText);
-        var vscode = ThemeResolver.Resolve(new ThemeState { SkinId = "vscode", DesktopLook = true }).Light;
-        Assert.True(vscode.TintText.Over(vscode.Page).Contrast(vscode.Page) >= 4.5);
+        foreach (var desktop in new[] { true, false })
+        {
+            var state = ThemeState.Default with { SkinId = id, DesktopLook = desktop };
+            var set = ThemeResolver.Resolve(state);
+            Assert.Equal(ThemeResolver.Resolve(ThemeState.Default with { DesktopLook = desktop }), set);
+            foreach (var t in new[] { set.Light, set.Dark })
+            {
+                Assert.Equal(t.Tint, t.ChosenRow);
+                Assert.Equal(Rgba.Clear, t.IconTile);
+                Assert.NotEqual(t.Page, t.BotBubble);
+                Assert.NotEqual(t.Grouped, t.GroupedCard);
+                Assert.True(t.MeText.Contrast(t.MeBubble) >= 4.5);
+            }
+        }
     }
 
     [Fact]
@@ -224,7 +192,7 @@ public class ThemeTests
                 var seeds = skin.Seeds(wantsDark);
                 var dark = seeds.RendersDark;
                 Rgba ink = seeds.Foreground.Alpha(0.94), accent = seeds.Brand;
-                var desktopPage = ThemeResolver.Chrome(seeds, dark);
+                var desktopPage = seeds.Background;
                 Assert.Equal(plain.Page, strong.Page);
                 Assert.True(Close(strong.StrokePrimary, ink.Faded(18)) && Close(strong.StrokeSecondary, ink.Faded(13)), skin.Id);
                 Assert.True(Close(strong.Separator, ink.Faded(10)), skin.Id);
@@ -250,11 +218,12 @@ public class ThemeTests
         store.PickSkin("ios");
         Assert.Equal("ios", prefs.Values["hqn.theme.skin"]);
         Assert.Equal("picked", prefs.Values["hqn.theme.chosen"]);
-        // Apple System has no desktop counterpart: the look moves it to the default, and back when the look goes off.
+        // Switching layout keeps the stored legacy value untouched, and resolves both ways to InkBot.
         store.SetDesktopLook(true);
         Assert.Equal(("featherBlue", true), (store.Load().SkinId, store.Load().DesktopLook));
         store.SetDesktopLook(false);
-        Assert.Equal(("ios", false), (store.Load().SkinId, store.Load().DesktopLook));
+        Assert.Equal((SkinCatalog.DefaultId, false), (store.Load().SkinId, store.Load().DesktopLook));
+        Assert.Equal("ios", prefs.Get(ThemeStore.Key.Skin));
         Assert.False(prefs.Values.ContainsKey("hqn.theme.skinBeforeLook"));
         // Defaults are stored as nothing.
         store.SetUiScale(125);
@@ -545,17 +514,22 @@ public class SettingsTests
     public void SearchFindsRowsByTheirWordsPagesFirst()
     {
         var index = SettingsSearch.Index;
-        Assert.Equal(["Theme"], SettingsSearch.Results("rose pine", index).Select(e => e.Label));
-        Assert.Equal("theme", Assert.Single(SettingsSearch.Results("Haze", index)).Target);
-        Assert.Equal("theme", Assert.Single(SettingsSearch.Results("Factory Dark", index)).Target);
-        Assert.Equal("theme", Assert.Single(SettingsSearch.Results("Factory Light", index)).Target);
+        foreach (var term in new[] { "work activity", "hide steps", "工具调用", "过程摘要" })
+            Assert.Equal("row:work-summary", Assert.Single(SettingsSearch.Results(term, index)).Target);
+        Assert.DoesNotContain(index, entry => entry.Target == "tool-calls");
+        Assert.Equal(SettingsCategory.Chat, SettingsSearch.Category("row:work-summary"));
+        Assert.DoesNotContain(index, entry => entry.Target == "theme" || entry.Id == "app:theme");
+        foreach (var word in new[] { "theme", "白天", "夜间", "跟随系统", "follow system" })
+            Assert.Contains(SettingsSearch.Results(word, index), e => e.Id == "app:appearance" && e.Target == "row:appearance");
+        foreach (var retired in new[] { "Haze", "Haze Light", "Haze Dark", "Factory Dark", "Factory Light", "rose pine", "rosé", "pineMist", "Feather Blue" })
+            Assert.DoesNotContain(SettingsSearch.Results(retired, index), e => e.Target == "row:appearance");
         Assert.Contains(SettingsSearch.Results("contrast", index), e => e.Label == "High Contrast");
         var folder = SettingsSearch.Results("folder", index);
         Assert.Equal(SettingsWords.SessionsPageTitle, folder[0].Label);
         Assert.True(folder[0].IsPage);
         Assert.Contains(folder, e => e.Label == "Default Project Folder");
         Assert.Contains(SettingsSearch.Results("BIGGER text", index), e => e.Label == "UI Scale");
-        Assert.Contains(SettingsSearch.Results("rosé", index), e => e.Label == "Theme");
+        Assert.Equal("row:appearance", Assert.Single(SettingsSearch.Results("Appéarance Móde", index)).Target);
         Assert.Empty(SettingsSearch.Results("   ", index));
         Assert.Empty(SettingsSearch.Results("zzzz nothing", index));
         Assert.Equal(SettingsCategory.Appearance, SettingsSearch.Category("row:ui-scale"));

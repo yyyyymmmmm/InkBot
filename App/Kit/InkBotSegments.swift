@@ -26,6 +26,7 @@ struct InkBotSegmentedPicker<Value: Hashable>: View {
     var keepsLabelsWhole: Bool
     /// An identifier for each segment of the desktop strip (UI tests find UI Scale's presets by theirs).
     var segmentIdentifier: ((Value) -> String)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(_ label: String, options: [(title: String, value: Value)], selection: Binding<Value>, ticks: Bool = true,
          wholeLabels: Bool = false, keepsLabelsWhole: Bool = false, segmentIdentifier: ((Value) -> String)? = nil) {
@@ -48,7 +49,34 @@ struct InkBotSegmentedPicker<Value: Hashable>: View {
 
     var body: some View {
         let _ = Theme.touch()         // follows a live toggle of the look
-        if Theme.isDesktop {
+        if !DeviceWord.isMac && typeSize.isAccessibilitySize && !options.isEmpty {
+            // Segmented labels do not grow with Dynamic Type. Preserve the current value
+            // and every choice in one full-width menu at accessibility sizes.
+            Menu {
+                Picker(label, selection: ticking) {
+                    ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                        Text(option.title).tag(option.value)
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: dp(InkBotSpace.s8)) {
+                    Text(options.first { $0.value == selection }?.title ?? label)
+                        .font(Font.inkBot(.body, weight: .medium))
+                        .lineLimit(nil)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(Font.inkBot(.footnote))
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: InkBotButtonMetrics.touchHeight)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(label)
+            .accessibilityValue(options.first { $0.value == selection }?.title ?? "")
+        } else if Theme.isDesktop {
             DesktopSegmentStrip(options: options, selection: $selection, wholeLabels: wholeLabels || keepsLabelsWhole,
                                 ticks: ticks, segmentIdentifier: segmentIdentifier)
                 .accessibilityElement(children: .contain)
@@ -85,7 +113,7 @@ struct InkBotSegmentedTabs<Tab: Hashable>: View {
     var body: some View {
         if typeSize.isAccessibilitySize {
             pullDown
-        } else if tabs.count.isMultiple(of: 2) {
+        } else if tabs.count > 2 && tabs.count.isMultiple(of: 2) {
             ViewThatFits(in: .horizontal) {
                 oneRow
                 VStack(spacing: dp(8)) {
@@ -99,6 +127,7 @@ struct InkBotSegmentedTabs<Tab: Hashable>: View {
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(identifier)
+                pullDown
             }
         } else {
             ViewThatFits(in: .horizontal) {
@@ -123,6 +152,9 @@ struct InkBotSegmentedTabs<Tab: Hashable>: View {
         } label: {
             HStack {
                 Text(title(selection)).font(Font.inkBot(.body, weight: .semibold))
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
                 Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote))
             }
             // [page-tabs] The whole row opens it, not only its words (a tap beside them did nothing).

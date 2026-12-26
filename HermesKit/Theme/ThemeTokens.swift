@@ -4,6 +4,8 @@
 import Foundation
 
 nonisolated struct ThemeTokens: Sendable, Hashable {
+    var drawer, navIcon, settingsField, settingsHint, settingsIcon: RGBA
+    var settingsChevron, settingsHair, toggleOn, toggleOff: RGBA
     var page: RGBA
     var label: RGBA
     var label2: RGBA
@@ -199,18 +201,39 @@ nonisolated enum ThemeResolver {
     static let neutralStrokes = false
     #endif
 
-    static func resolve(_ state: ThemeState) -> ThemeSet {
-        let skin = state.skin
+    static func resolve(_ input: ThemeState) -> ThemeSet {
+        var state = input
+        let skin = input.skin
+        state.skinID = skin.id
+        state.colors = AppearanceColors()
         func tokens(_ dark: Bool, contrast: Bool) -> ThemeTokens {
             let seeds = skin.seeds(dark: dark)
             var t = state.desktopLook
                 ? desktop(seeds, dark: dark, contrast: contrast, skinID: skin.id)
                 : base(dark: dark)
-            applyInkPalette(seeds, to: &t, dark: dark, desktop: state.desktopLook, contrast: contrast)
+            if state.desktopLook { alignDesktop(&t, dark: dark, contrast: contrast) }
+            if contrast {
+                let grounds = [t.grouped, t.groupedCard, t.page, t.drawer, t.settingsField, t.cellPressed]
+                t.settingsHair = ThemeMath.readable(t.settingsHair, text: t.label, on: grounds, ratio: 3)
+                t.settingsHint = ThemeMath.readable(t.settingsHint, text: t.label, on: grounds, ratio: 7)
+                t.settingsChevron = ThemeMath.readable(t.settingsChevron, text: t.label, on: grounds)
+                t.settingsIcon = ThemeMath.readable(t.settingsIcon, text: t.label, on: grounds, ratio: 7)
+            }
             paintMessage(&t, state.appliedMessageColour, dark: dark)
             if !state.desktopLook {
-                applyPaper(state.colors.paper, to: &t, dark: dark)
-                if !dark { t.resolveAskSurface() }
+                // White menus need separation from the near-white canvas.
+                t.elevated = steppedMenuSurface(candidate: t.elevated, page: t.page, ink: t.label, dark: dark,
+                                                minDelta: 2.5, tintTarget: seeds.border)
+                if contrast {
+                    let grounds = [t.page, t.groupedCard, t.botBubble.over(t.page)]
+                    t.label2 = ThemeMath.readable(t.label2, text: t.label, on: grounds, ratio: 7)
+                    t.tabIdle = t.label2
+                    t.muted = t.label2
+                    t.composerGlyph = t.label2
+                    t.label3 = ThemeMath.readable(t.label3, text: t.label, on: grounds, ratio: 4.5)
+                    t.separator = ThemeMath.readable(t.separator, text: t.label, on: grounds, ratio: 3.1)
+                }
+                if !dark { t.resolveAskSurface(increasedContrast: contrast) }
             }
             if let own = skin.syntax?.pick(dark) { t.syntax = syntax(own, on: t.codeFillOnBubble.over(t.botBubble.over(t.page.over(.white))), dark: dark) }
             return t
@@ -225,148 +248,76 @@ nonisolated enum ThemeResolver {
         return set
     }
 
-    private static func applyPaper(_ paper: AppearanceColors.Paper, to t: inout ThemeTokens, dark: Bool) {
-        switch paper {
-        case .theme: return
-        case .white: t.page = RGBA(hex: dark ? 0x101010 : 0xFFFFFF)
-        case .soft: t.page = RGBA(hex: dark ? 0x191816 : 0xFBF9F4)
-        case .gray: t.page = RGBA(hex: dark ? 0x212225 : 0xF1F2F5)
-        }
-        t.grouped = t.page
-        t.tintText = ThemeMath.readable(t.tintText, text: t.label, on: [t.page, t.groupedCard])
-        t.tabSelected = t.tintText
-    }
-
-    // MARK: The iOS look
-
-    /// The default neutral palette (Sand-inspired 4-step achromatic surface ladder and 4-tier ink/hairline ramp).
+    /// Keep grouped settings, message bubbles and the drawer independent even where their
+    /// current colours happen to be close. All regular controls use neutral strokes.
     static func base(dark: Bool) -> ThemeTokens {
-        func pick(_ light: RGBA, _ darkValue: RGBA) -> RGBA { dark ? darkValue : light }
-        // Pure neutral base ink (#1C1C1C light, #F5F5F5 dark — never harsh #000/#FFF or cool blue-grey).
-        let ink = pick(RGBA(hex: 0x1C1C1C), RGBA(hex: 0xF5F5F5))
-        // 4-step pure neutral surface ladder:
-        //   Light: sidebar #F5F5F5 -> pane #FFFFFF -> elevated #FFFFFF (hairline-separated)
-        //   Dark:  sidebar #0E0E0E -> chrome #121212 -> pane #161616 -> elevated #1F1F1F
-        let page = pick(RGBA(hex: 0xFFFFFF), RGBA(hex: 0x161616))
-        let sidebar = pick(RGBA(hex: 0xF5F5F5), RGBA(hex: 0x0E0E0E))
-        let elevated = pick(RGBA(hex: 0xF4F4F4), RGBA(hex: 0x1F1F1F))
-        let groupedCard = pick(RGBA(hex: 0xF5F5F5), RGBA(hex: 0x1F1F1F))
-        // 3-tier translucent hairline border ramp (Light 24/12/8%, Dark 22/10/6%).
-        let strokePrimary = ink.alpha(dark ? 0.22 : 0.24)
-        let strokeSecondary = ink.alpha(dark ? 0.10 : 0.12)
-        let strokeTertiary = ink.alpha(dark ? 0.06 : 0.08)
-        let separator = strokeSecondary
-        // Calibrated blue accent family (Sand blue/2 light #126FD4: 5.0:1 white contrast; dark #4D9BFF).
-        let tint = pick(RGBA(hex: 0x126FD4), RGBA(hex: 0x4D9BFF))
-        let tintText = pick(RGBA(hex: 0x0B6DD3), RGBA(hex: 0x4D9BFF))
-        let decisionCard = pick(RGBA(hex: 0xFFFFFF), RGBA(hex: 0x1F1F1F))
-        let decisionEdge = strokeSecondary
-        let decisionTagBg = tint.alpha(dark ? 0.16 : 0.10)
-        let decisionGround = decisionCard.over(page)
-        let decisionTagFg = ThemeMath.readable(tintText,
-                                               text: dark ? .white : .black,
-                                               on: [decisionTagBg.over(decisionGround), decisionGround], ratio: 4.5)
-        let fill1 = ink.alpha(dark ? 0.16 : 0.14)
-        let fill2 = ink.alpha(dark ? 0.12 : 0.10)
-        let fill3 = ink.alpha(dark ? 0.08 : 0.07)
-        let fill4 = ink.alpha(0.04)
-        let botBubble = pick(RGBA(hex: 0xF2F2F2), RGBA(hex: 0x1F1F1F))
-        let codeFill = pick(ink.alpha(0.04), RGBA(hex: 0x1A1A1A))
+        let p = InkBotTonePalette.mode(dark: dark)
+        let c = p.seeds
+        let ink = c.foreground, muted = c.mutedForeground
+        let accent = c.primary, link = c.brand
+        let edge = ink.alpha(dark ? 0.17 : 0.12)
+        let outline = ink.alpha(dark ? 0.25 : 0.19)
+        let fill2 = ink.alpha(0.12), fill4 = ink.alpha(0.045)
+        let tag = accent.alpha(dark ? 0.18 : 0.10)
+        let tagText = ThemeMath.readable(link, text: ink, on: [p.card, tag.over(p.card)])
         return ThemeTokens(
-            page: page, label: ink, label2: ink.alpha(dark ? 0.66 : 0.68), label3: ink.alpha(dark ? 0.48 : 0.50),
-            tint: tint, tintText: tintText, onTint: .white,
-            separator: separator,
-            fill1: fill1,
-            fill2: fill2,
-            fill2OnPage: fill2.over(page),
-            fill3: fill3,
-            fill4: fill4,
-            cellPressed: pick(RGBA(hex: 0xE5E5E5), RGBA(hex: 0x292929)),
-            groupedCard: groupedCard, lifted: pick(RGBA(hex: 0xFFFFFF), RGBA(hex: 0x1F1F1F)),
-            searchFill: ink.alpha(0.06),
-            orange: pick(RGBA(hex: 0xAA6300), RGBA(hex: 0xE28600)), red: pick(RGBA(hex: 0xCD2834), RGBA(hex: 0xFF6463)),
-            alertRed: pick(RGBA(hex: 0xE72E3B), RGBA(hex: 0xFF6463)),
-            green: pick(RGBA(hex: 0x00854A), RGBA(hex: 0x00BA69)), muted: pick(RGBA(hex: 0x7A7A7A), RGBA(hex: 0x8C8C8C)),
-            botBubble: botBubble,
-            promptCard: botBubble,
-            promptEdge: strokeSecondary,
-            decisionCard: decisionCard,
-            decisionEdge: decisionEdge,
-            decisionTagBg: decisionTagBg,
-            decisionTagFg: decisionTagFg,
-            meBubble: pick(RGBA(hex: 0x126FD4), RGBA(hex: 0x116DD2)), meText: .white,
-            meTime: pick(RGBA.white.alpha(0.85), RGBA.white.alpha(0.88)),
-            codeFill: codeFill,
-            codeFillOnBubble: dark ? codeFill : codeFill.over(botBubble),
-            codeText: pick(RGBA(hex: 0x1C1C1C), RGBA(hex: 0xC8C8C8)),
-            grouped: sidebar,
-            statusWorking: pick(tintText, ink),
-            editor: elevated, elevated: elevated, sidebar: sidebar,
-            strokePrimary: strokePrimary, strokeSecondary: strokeSecondary, strokeTertiary: strokeTertiary,
-            meBorder: RGBA(unit: 0, 0, 0, 0), composerBorder: strokePrimary, composerGlyph: ink.alpha(dark ? 0.64 : 0.66), caret: tint,
-            tabSelected: tint, tabIdle: ink.alpha(dark ? 0.54 : 0.56))
+            drawer: p.drawer, navIcon: p.navIcon, settingsField: p.settingsField,
+            settingsHint: p.settingsHint, settingsIcon: p.settingsIcon, settingsChevron: p.settingsChevron,
+            settingsHair: p.settingsHair, toggleOn: p.toggleOn, toggleOff: p.toggleOff,
+            page: c.background, label: ink, label2: muted, label3: p.settingsChevron,
+            tint: accent, tintText: link, onTint: p.onAccent, separator: p.line,
+            fill1: ink.alpha(0.18), fill2: fill2, fill2OnPage: fill2.over(c.background),
+            fill3: ink.alpha(0.08), fill4: fill4, cellPressed: p.pressed,
+            groupedCard: p.card, lifted: p.card, searchFill: p.search,
+            orange: p.orange, red: c.destructive, alertRed: c.destructive, green: p.green, muted: muted,
+            botBubble: c.card, promptCard: c.card, promptEdge: edge,
+            decisionCard: p.card, decisionEdge: edge, decisionTagBg: tag, decisionTagFg: tagText,
+            meBubble: c.secondary, meText: ink, meTime: muted,
+            codeFill: fill4, codeFillOnBubble: fill4.over(c.card), codeText: ink,
+            grouped: p.group, statusWorking: link, editor: p.card, elevated: p.card, sidebar: c.muted,
+            strokePrimary: outline, strokeSecondary: edge, strokeTertiary: ink.alpha(0.08),
+            meBorder: ink.alpha(0), composerBorder: outline, composerGlyph: muted, caret: link,
+            tabSelected: accent, tabIdle: muted)
     }
 
-    /// Derive chrome, lists and controls from the same swatches as the conversation.
-    private static func applyInkPalette(_ colors: SkinSeeds, to t: inout ThemeTokens, dark: Bool,
-                                        desktop: Bool, contrast: Bool) {
-        let page = colors.background
-        let accent = colors.primary
-        let ink = dark ? RGBA.white : RGBA.black
-        let card = dark ? colors.card : page.mix(30, .white)
-        let sidebar = colors.sidebarBackground ?? colors.muted
-        let grouped = dark ? page : sidebar
-        t.page = page
-        t.sidebar = sidebar
-        t.botBubble = colors.card
-        t.meBubble = colors.userBubble ?? colors.secondary
-        t.meText = colors.foreground
-        t.meTime = ThemeMath.readable(colors.mutedForeground, text: ink, on: [t.meBubble])
-        t.label = colors.foreground
-        t.tint = accent
-        t.onTint = bestOnTint(for: accent, page: page)
-        t.tintText = colors.brand
-        t.caret = t.tintText
-        t.statusWorking = t.tintText
-        let grounds = [page, card, grouped, sidebar, colors.card, t.meBubble]
-        t.tabSelected = ThemeMath.readable(accent, text: ink, on: grounds)
-        t.label2 = ThemeMath.readable(colors.mutedForeground, text: ink, on: grounds, ratio: desktop && contrast ? 7 : 4.5)
+    /// Desktop keeps its own editor, outlines and menu elevation. The shared roles match
+    /// the phone, including after restoring a preference from a previous version.
+    private static func alignDesktop(_ t: inout ThemeTokens, dark: Bool, contrast: Bool) {
+        let p = InkBotTonePalette.mode(dark: dark)
+        let c = p.seeds
+        let ink: RGBA = dark ? .white : .black
+        t.page = c.background
+        t.sidebar = c.muted
+        t.grouped = p.group
+        t.groupedCard = p.card
+        t.searchFill = p.search
+        t.cellPressed = p.pressed
+        t.botBubble = c.card
+        t.meBubble = c.secondary
+        t.meText = c.foreground
+        t.label = c.foreground
+        t.tint = c.primary
+        t.onTint = p.onAccent
+        t.tintText = c.brand
+        t.caret = c.brand
+        t.statusWorking = c.brand
+        t.elevated = steppedMenuSurface(candidate: t.elevated, page: t.page, ink: ink, dark: dark, minDelta: 2.5)
+        if !contrast {
+            t.editor = steppedMenuSurface(candidate: t.editor, page: t.page, ink: ink, dark: dark, minDelta: 2)
+        } else if t.tableHead.over(t.botBubble).labDistance(to: t.botBubble) < 3 {
+            t.desktopTableHead = ink.alpha(0.12)
+        }
+        let grounds = [t.page, t.groupedCard, t.grouped, t.sidebar, t.botBubble, t.meBubble,
+                       t.cellPressed, t.editor, t.elevated, t.promptCard, t.decisionCard]
+        t.label2 = ThemeMath.readable(c.mutedForeground, text: ink, on: grounds, ratio: contrast ? 7 : 4.5)
+        t.label3 = ThemeMath.readable(p.settingsChevron, text: ink, on: grounds, ratio: contrast ? 4.5 : 3)
+        t.meTime = t.label2
         t.tabIdle = t.label2
-        t.green = ThemeMath.readable(RGBA(hex: dark ? 0x66D8AB : 0x10714C), text: ink, on: grounds)
-        t.orange = ThemeMath.readable(RGBA(hex: dark ? 0xFFC477 : 0x905100), text: ink, on: grounds)
-        t.red = ThemeMath.readable(colors.destructive, text: ink, on: grounds)
-        // Retain the desktop's window, input and table materials.
-        if desktop { return }
-        t.grouped = grouped
-        t.groupedCard = card
-        t.editor = card
-        t.lifted = card
-        t.elevated = card
-        t.promptCard = colors.card
-        t.label3 = t.label.alpha(0.48)
-        t.muted = t.label2
-        let line = t.label.mix(70, accent)
-        t.strokePrimary = line.alpha(dark ? 0.25 : 0.19)
-        t.strokeSecondary = line.alpha(dark ? 0.17 : 0.12)
-        t.strokeTertiary = line.alpha(0.08)
-        t.separator = t.strokeSecondary.over(page)
-        t.fill1 = line.alpha(0.18)
-        t.fill2 = line.alpha(0.12)
-        t.fill2OnPage = t.fill2.over(page)
-        t.fill3 = line.alpha(0.08)
-        t.fill4 = line.alpha(0.045)
-        t.searchFill = t.fill3
-        t.codeFill = t.fill4
-        t.codeFillOnBubble = t.codeFill.over(t.botBubble)
-        t.codeText = t.label
-        t.composerBorder = t.strokePrimary
-        t.composerGlyph = t.label2
-        t.caret = t.tintText
-        t.promptEdge = t.strokeSecondary
-        t.decisionCard = card
-        t.decisionEdge = t.strokeSecondary
-        t.decisionTagBg = accent.alpha(dark ? 0.18 : 0.1)
-        t.decisionTagFg = ThemeMath.readable(t.tintText, text: ink, on: [card, t.decisionTagBg.over(card)])
+        t.tabSelected = resolveTabSelected(accent: c.primary, label: ink, idle: t.tabIdle,
+                                           grounds: [t.elevated, t.sidebar, t.page], dark: dark)
+        t.green = ThemeMath.readable(p.green, text: ink, on: grounds)
+        t.orange = ThemeMath.readable(p.orange, text: ink, on: grounds)
+        t.red = ThemeMath.readable(c.destructive, text: ink, on: grounds)
     }
 
     /// The desktop's chat surface (`--ui-bg-chrome`): the skin's background pulled toward a neutral
@@ -582,6 +533,9 @@ nonisolated enum ThemeResolver {
             composerBorder = textPrimary.faded(50)
         }
         let editorGround = editor.over(pageGround)
+        if contrast {
+            composerBorder = ThemeMath.readable(composerBorder, text: ink, on: [editorGround], ratio: 2.5)
+        }
         let elevatedGround = elevated.over(pageGround)
         let sidebarGround = sidebar.over(pageGround)
         // [sharp-hermes] Light grouped pages use the softly tinted `sidebar` canvas with crisp bright white/lifted

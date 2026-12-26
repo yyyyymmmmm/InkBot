@@ -73,6 +73,7 @@ private final class QuickAskState {
 }
 
 private struct FavoriteQuickAskView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var state: QuickAskState
     var submit: () -> Void
     @FocusState private var focused: Bool
@@ -84,10 +85,10 @@ private struct FavoriteQuickAskView: View {
                 HStack(spacing: dp(10)) {
                     HeadImage(raw: head, profile: state.bot, size: InkBotFont.scaled(32))
                         .frame(width: InkBotFont.scaled(32), height: InkBotFont.scaled(32))
-                    VStack(alignment: .leading, spacing: dp(2)) {
+                    VStack(alignment: .leading, spacing: InkBotListStyle.textGap) {
                         Text(state.botName).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                         Text(state.openChat ? String(localized: "Opens chat after sending") : String(localized: "Sends in background"))
-                            .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
+                            .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
                 }
                 TextField("Ask \(state.botName) anything…", text: $state.text, axis: .vertical)
@@ -104,14 +105,16 @@ private struct FavoriteQuickAskView: View {
                         Button {
                             PagesHaptics.selection()
                             state.text = prompt.text
+                            focused = true
                         } label: {
-                            VStack(alignment: .leading, spacing: dp(2)) {
-                                Text(prompt.displayTitle).font(Font.inkBot(.subheadline, weight: .medium)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
+                            VStack(alignment: .leading, spacing: InkBotListStyle.textGap) {
+                                Text(prompt.displayTitle).font(Font.inkBot(.body, weight: .medium)).foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                                 if !prompt.preview.isEmpty {
-                                    Text(prompt.preview).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
+                                    Text(prompt.preview).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                                 }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, minHeight: dp(44), alignment: .leading)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)

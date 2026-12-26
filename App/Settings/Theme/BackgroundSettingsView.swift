@@ -78,6 +78,7 @@ struct BackgroundPage: View {
     @State private var busy = false
     @State private var draftDim: Double?
     @State private var dragging = false
+    private static let pictureGroups = BackdropPreset.Group.allCases.filter { $0 != .solids }
     @State private var selectedGroup: BackdropPreset.Group = .tech
     @State private var syncedInitialGroup = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -86,50 +87,51 @@ struct BackgroundPage: View {
 
     var body: some View {
         if place == .chats, BackdropLines.offered {
-            List {
+            InkBotSettingsList {
                 Section {
                     OpenClawChatBackgroundRow()
                 }
             }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-            .inkBotSettingsList()
         } else {
             pictureSettings
         }
     }
 
     @State private var columnInset = InkBotSpace.s20
+    @Environment(\.verticalSizeClass) private var heightClass
 
     @ViewBuilder private var pictureSettings: some View {
         let _ = (backdrop.revision, Backdrop.app.revision)
         let dim = Int((draftDim ?? Double(backdrop.dim)).rounded())
         let side = DeviceWord.isMac ? dp(20) : dp(columnInset)
-        VStack(spacing: 0) {
-            // Keep the wallpaper preview and its adjustments together.
-            VStack(spacing: dp(10)) {
-                BackdropPreview(place: place, dim: dim)
-                    .clipShape(RoundedRectangle(cornerRadius: dp(16), style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: dp(16), style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
-                    .accessibilityIdentifier("theme.backgroundPreview")
+        // A pinned preview must leave enough height for the picker. In landscape
+        // and at accessibility sizes let the whole page scroll as one unit.
+        let scrollControls = heightClass == .compact || typeSize.isAccessibilitySize
+        let controls = VStack(spacing: dp(10)) {
+            BackdropPreview(place: place, dim: dim)
+                .clipShape(RoundedRectangle(cornerRadius: dp(16), style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: dp(16), style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
+                .accessibilityIdentifier("theme.backgroundPreview")
 
-                if backdrop.drawn != nil {
-                    controlsCard(dim: dim)
-                }
-
-                categoryChips
+            if backdrop.drawn != nil {
+                controlsCard(dim: dim)
             }
-            .padding(.horizontal, side)
-            .padding(.top, DeviceWord.isMac ? dp(8) : dp(InkBotSpacing.itemGap))
-            .padding(.bottom, dp(10))
 
+            categoryChips
+        }
+        .padding(.horizontal, side)
+        .padding(.top, DeviceWord.isMac ? dp(8) : dp(InkBotSpacing.itemGap))
+        .padding(.bottom, dp(10))
+
+        VStack(spacing: 0) {
+            if !scrollControls { controls }
             ScrollView {
+                if scrollControls { controls }
                 VStack(alignment: .leading, spacing: dp(12)) {
                     BackdropGrid(place: place, group: selectedGroup, busy: busy, columns: columns) { source in
                         pick(source)
                     } pickPhoto: { from in
                         BackdropPicker.pick(from, for: place) { busy = $0 }
-                    } pickColor: { current in
-                        BackdropColorPicker.present(for: place, initial: current)
                     }
                     .padding(dp(12))
                     .background(Color(uiColor: InkBotPalette.card), in: RoundedRectangle(cornerRadius: dp(16), style: .continuous))
@@ -152,24 +154,25 @@ struct BackgroundPage: View {
             syncedInitialGroup = true
             #if DEBUG
             if let name = UserDefaults.standard.string(forKey: "InkBotDebugBackgroundGroup"),
-               let group = BackdropPreset.Group.allCases.first(where: { "\($0)" == name }) {
+               let group = Self.pictureGroups.first(where: { "\($0)" == name }) {
                 selectedGroup = group
                 return
             }
             #endif
             if case .preset(let preset) = backdrop.chosen,
-               let group = BackdropPreset.Group.allCases.first(where: { $0.presets.contains(preset) }) {
+               let group = Self.pictureGroups.first(where: { $0.presets.contains(preset) }) {
                 selectedGroup = group
-            } else if case .color = backdrop.chosen {
-                selectedGroup = .solids
             }
         }
     }
 
     private func controlsCard(dim: Int) -> some View {
-        // Compact Wash slider + Blur pill in one row.
-        HStack(spacing: dp(10)) {
+        let controls = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(InkBotSpacing.controlGap)))
+            : AnyLayout(HStackLayout(spacing: dp(InkBotSpacing.controlGap)))
+        return controls {
             Text("Wash")
+                .accessibilityHidden(true)
                 .font(Font.inkBot(.subheadline, weight: .medium))
                 .foregroundStyle(Color.inkBotLabel)
             Slider(value: Binding(get: { draftDim ?? Double(backdrop.dim) }, set: { value in
@@ -205,6 +208,8 @@ struct BackgroundPage: View {
                         .padding(.horizontal, dp(12))
                         .padding(.vertical, dp(6))
                         .background(backdrop.blur ? Color.inkBotTintFill : Color.inkBotFill3, in: Capsule())
+                        .frame(minHeight: DeviceWord.isMac ? nil : 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Blur")
@@ -220,7 +225,7 @@ struct BackgroundPage: View {
     private var categoryChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: dp(6)) {
-                ForEach(BackdropPreset.Group.allCases, id: \.self) { group in
+                ForEach(Self.pictureGroups, id: \.self) { group in
                     let on = group == selectedGroup
                     Button {
                         guard !on else { return }
@@ -233,6 +238,8 @@ struct BackgroundPage: View {
                             .padding(.horizontal, dp(12))
                             .padding(.vertical, dp(6))
                             .background(on ? Color.inkBotTintFill : Color(uiColor: InkBotPalette.card), in: Capsule())
+                            .frame(minWidth: 44, minHeight: DeviceWord.isMac ? nil : 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(group.title)
@@ -245,8 +252,9 @@ struct BackgroundPage: View {
     }
 
     private var columns: Int {
-        if typeSize.isAccessibilitySize { return 3 }
-        return DeviceWord.isMac ? 6 : 4
+        if DeviceWord.isMac { return 6 }
+        if typeSize.isAccessibilitySize { return 2 }
+        return columnInset == InkBotSpace.s12 || typeSize >= .xxLarge ? 3 : 4
     }
 
     private func pick(_ source: Backdrop.Source?) {
@@ -254,8 +262,7 @@ struct BackgroundPage: View {
         switch source {
         case nil: backdrop.clear()
         case .preset(let preset): backdrop.setPreset(preset)
-        case .photo: break   // a photo is chosen through its menu
-        case .color(let hex): backdrop.setColor(hex)
+        case .photo, .color: return
         }
         InkBotAnnounce.say(String(localized: "\(BackdropWords.title(place)): \(BackdropWords.name(source))."))
     }
@@ -292,15 +299,13 @@ private struct BackdropGrid: View {
     var columns: Int
     var pick: (Backdrop.Source?) -> Void
     var pickPhoto: (BackdropPicker.Source) -> Void
-    var pickColor: (UInt32?) -> Void
     @Environment(\.colorScheme) private var scheme
 
-    private enum Item: Hashable { case none, preset(BackdropPreset), photo, color }
+    private enum Item: Hashable { case none, preset(BackdropPreset), photo }
     private var items: [Item] {
         let pictures = group.presets.map(Item.preset)
         switch group {
         case .tech, .classic: return [.none] + pictures + [.photo]
-        case .solids: return pictures + [.color]
         default: return pictures
         }
     }
@@ -309,7 +314,7 @@ private struct BackdropGrid: View {
         let backdrop = place == .app ? Backdrop.app : Backdrop.chats
         let traits = UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
         let items = self.items
-        Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 14) {
+        Grid(alignment: .topLeading, horizontalSpacing: dp(InkBotSpacing.itemGap), verticalSpacing: dp(InkBotSpacing.itemGap)) {
             ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { start in
                 GridRow(alignment: .top) {
                     ForEach(start..<start + columns, id: \.self) { index in
@@ -341,56 +346,11 @@ private struct BackdropGrid: View {
             let selected = backdrop.chosen == .preset(preset)
             Button { pick(.preset(preset)) } label: {
                 BackdropTile(name: preset.label, selected: selected) {
-                    ZStack {
-                        BackdropTilePicture(source: .preset(preset), folder: nil, traits: traits)
-                        if preset == .solidTint {
-                            Image(systemName: "paintpalette.fill")
-                                .font(Font.inkBot(.title3))
-                                .foregroundStyle(scheme == .dark ? Color.white.opacity(0.68) : Color.black.opacity(0.4))
-                        }
-                    }
+                    BackdropTilePicture(source: .preset(preset), folder: nil, traits: traits)
                 }
             }
             .buttonStyle(.plain)
             .modifier(TileTraits(name: preset.label, selected: selected, id: "\(place.rawValue).\(preset.rawValue)"))
-        case .color:
-            let customHex: UInt32? = if case .color(let hex) = backdrop.chosen { hex } else { nil }
-            Button {
-                Haptics.play(.selection)
-                pickColor(customHex)
-            } label: {
-                BackdropTile(name: String(localized: "Custom"), selected: customHex != nil) {
-                    ZStack {
-                        if let customHex {
-                            BackdropTilePicture(source: .color(customHex), folder: nil, traits: traits)
-                        } else {
-                            AngularGradient(
-                                colors: [
-                                    Color(red: 0.88, green: 0.48, blue: 0.48),
-                                    Color(red: 0.89, green: 0.72, blue: 0.45),
-                                    Color(red: 0.53, green: 0.77, blue: 0.55),
-                                    Color(red: 0.42, green: 0.71, blue: 0.81),
-                                    Color(red: 0.60, green: 0.53, blue: 0.85),
-                                    Color(red: 0.85, green: 0.49, blue: 0.70),
-                                    Color(red: 0.88, green: 0.48, blue: 0.48),
-                                ],
-                                center: .center
-                            )
-                            Circle()
-                                .fill(Color.black.opacity(0.4))
-                                .frame(width: dp(28), height: dp(28))
-                                .overlay {
-                                    Image(systemName: "plus")
-                                        .font(Font.inkBot(.callout, weight: .semibold))
-                                        .foregroundStyle(Color.white)
-                                }
-                        }
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            .modifier(TileTraits(name: customHex == nil ? String(localized: "Custom") : String(localized: "Custom Color, choose another"), selected: customHex != nil,
-                                 id: "\(place.rawValue).color"))
         case .photo:
             let photo: Backdrop.Source? = if case .photo = backdrop.chosen { backdrop.chosen } else { nil }
             Menu {
@@ -463,8 +423,9 @@ private struct BackdropTile<Face: View>: View {
             Text(name)
                 .font(Font.inkBot(.caption))
                 .foregroundStyle(selected ? Color.inkBotLabel : Color.inkBotLabel2)
-                .lineLimit(1)
-                .minimumScaleFactor(DeviceWord.isMac ? 1 : 0.8)
+                .multilineTextAlignment(.center)
+                .lineLimit(DeviceWord.isMac ? 1 : nil)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())

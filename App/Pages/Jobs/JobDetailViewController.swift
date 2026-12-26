@@ -87,6 +87,7 @@ final class JobDetailModel {
     func showResult(_ run: CronRun) {
         guard UIDevice.current.userInterfaceIdiom == .phone, !isOpenClaw, run.opens == .chat, !run.isActive,
               let job, let navigation = controller?.navigationController else { open(run); return }
+        guard navigation.topViewController === controller else { return }
         let page = UIHostingController(rootView: InkBotScaledRoot(JobRunResult(model: self, job: job, run: run)))
         page.navigationItem.title = String(localized: "Task Result")
         page.navigationItem.largeTitleDisplayMode = .never
@@ -216,7 +217,7 @@ final class JobDetailViewController: UIHostingController<InkBotScaledRoot<JobDet
         let menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
             done(self?.moreActions() ?? [])
         }])
-        let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: menu)
+        let item = UIBarButtonItem(image: InkGlyph.barImage("ellipsis"), menu: menu)
         item.accessibilityLabel = String(localized: "More")
         item.accessibilityIdentifier = "job.more"
         return item
@@ -680,7 +681,12 @@ struct JobDetailView: View {
                     .foregroundStyle(Color.inkBotLabel2)
             }
             .padding(.vertical, dp(4))
-            if let model = job.model, !model.isEmpty { LabeledContent("Model", value: ModelNames.displayModelName(model, provider: job.provider ?? "")) }
+            if let model = job.model, !model.isEmpty {
+                InkBotFormRow(value: ModelNames.displayModelName(model, provider: job.provider ?? "")) {
+                    Text("Model").foregroundStyle(Color.inkBotLabel)
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
 
         promptSection(job)

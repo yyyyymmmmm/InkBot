@@ -1913,12 +1913,12 @@ final class MacSidebar: UIView {
         let allLabel = rows.contains(where: { $0.account.isOpenClaw }) ? "All Hermes" : "All Gateways"
         let news = switcher && switching == nil && (gateways?.otherNews ?? 0) > 0
         let title = switching.map { "Switching to \($0)…" } ?? (allMode ? allLabel : current)
-        let state = tabs.services.connection
+        let state = tabs.services.connection.forDisplay
         let shapes = InkBotAccessibility.differentiateWithoutColour
         let (dotColour, ring, square): (UIColor, Bool, Bool) = switch state {
         case .ready: (.systemGreen, false, false)
-        case .connecting, .reconnecting: (.systemOrange, shapes, false)
-        case .offline, .signedOut: (.systemRed, false, shapes)
+        case .connecting, .reconnecting, .offline: (InkBotPalette.label3, shapes, false)
+        case .signedOut: (.systemRed, false, shapes)
         }
         let currentRow = rows.first(where: \.isCurrent)
         let twin = currentRow.map { row in rows.contains { $0.id != row.id && $0.title == row.title } } ?? false

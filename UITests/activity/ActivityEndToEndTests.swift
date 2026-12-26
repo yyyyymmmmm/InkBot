@@ -120,7 +120,7 @@ final class ActivityEndToEndTests: XCTestCase {
     /// gateway, a fixture from an earlier run) whose cached Bots list would pass for this fixture's.
     nonisolated(unsafe) static var signedInThisRun = false
 
-    @MainActor func launch(_ account: FixtureAccount, args: [String] = [], reset accounts: Bool = false, pinsStyle: Bool = true) -> XCUIApplication {
+    @MainActor func launch(_ account: FixtureAccount, args: [String] = [], reset accounts: Bool = false) -> XCUIApplication {
         if !Self.signedInThisRun && !accounts {
             let first = XCUIApplication()
             first.launchArguments = ["-InkBotDebugResetAccounts", "YES"]
@@ -133,9 +133,8 @@ final class ActivityEndToEndTests: XCTestCase {
         }
         Self.signedInThisRun = true
         let app = XCUIApplication()
-        // These tests were written for Rows and every timestamp; One Line and Fewer Timestamps became the defaults later.
-        // `pinsStyle: false` for a test that switches the style: a launch argument outranks the switch's stored value.
-        let look = !pinsStyle || args.contains("-hq.chat.toolCallStyle") ? [] : ["-hq.chat.toolCallStyle", "rows"]
+        // Explicit DEBUG arguments keep the legacy layout fixtures available. The production flow below has no style argument.
+        let look = args.contains("-hq.chat.toolCallStyle") ? [] : ["-hq.chat.toolCallStyle", "rows"]
         app.launchArguments = (accounts ? ["-InkBotDebugResetAccounts", "YES"] : []) + look + args
         app.launch()
         let row = app.cells[Self.botRow]
@@ -254,7 +253,11 @@ final class ActivityEndToEndTests: XCTestCase {
     }
 
     /// A screenshot kept in the result bundle, and as a PNG in TEST_RUNNER_HQN_SHOTS_DIR when set.
-    @MainActor func shot(_ name: String) {
+    @MainActor func shot(_ name: String, afterSend: Bool = false) {
+        // Only exported captures need a clear frame after the send animation. Keep normal runs event-driven.
+        if afterSend, ProcessInfo.processInfo.environment["HQN_SHOTS_DIR"]?.isEmpty == false {
+            Thread.sleep(forTimeInterval: 2)
+        }
         let screenshot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
@@ -1021,14 +1024,14 @@ final class ActivityEndToEndTests: XCTestCase {
                        "no steps or thoughts in the transcript")
         shot("in-header-status")
         status.tap()
-        XCTAssertTrue(app.navigationBars["Steps"].waitForExistence(timeout: 3), "the Steps sheet opens")
+        XCTAssertTrue(app.navigationBars["Work process"].waitForExistence(timeout: 3), "the Steps sheet opens")
         let row = labelled(app, containing: "npm test")
         XCTAssertTrue(row.waitForExistence(timeout: 3))
         shot("in-header-steps-sheet")
         app.tables["steps.list"].cells.element(boundBy: 1).tap()
         XCTAssertTrue(app.navigationBars["Terminal"].waitForExistence(timeout: 3), "the step is pushed in the same sheet")
         app.navigationBars["Terminal"].buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.navigationBars["Steps"].waitForExistence(timeout: 3), "Back returns to Steps")
+        XCTAssertTrue(app.navigationBars["Work process"].waitForExistence(timeout: 3), "Back returns to Steps")
         app.buttons["sheet.close"].firstMatch.tap()
         XCTAssertTrue(labelled(app, containing: "All 42 tests pass").waitForExistence(timeout: 12))
     }
@@ -1064,12 +1067,12 @@ final class ActivityEndToEndTests: XCTestCase {
             let status = element(app, "chat.status.steps")
             XCTAssertTrue(waitUntil(timeout: 10) { status.exists && status.label.contains("concurrent") }, "the last step runs: \(status.exists ? status.label : "no status")")
             status.tap()
-            XCTAssertTrue(app.navigationBars["Steps"].waitForExistence(timeout: 3), "the Steps sheet opens")
+            XCTAssertTrue(app.navigationBars["Work process"].waitForExistence(timeout: 3), "the Steps sheet opens")
             XCTAssertTrue(app.tables["steps.list"].cells.element(boundBy: 4).waitForExistence(timeout: 3), "five rows")
             Thread.sleep(forTimeInterval: 0.6)
             shot("steps-timeline-running-\(look)")
             app.swipeUp()   // the large detent
-            XCTAssertTrue(waitUntil(timeout: 12) { app.navigationBars["Steps"].staticTexts["5 steps · 1 failed · 14s"].exists }, "the turn ends")
+            XCTAssertTrue(waitUntil(timeout: 12) { app.navigationBars["Work process"].staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "5 steps · 1 failed")).firstMatch.exists }, "the turn ends")
             Thread.sleep(forTimeInterval: 0.6)
             shot("steps-timeline-done-\(look)")
             app.tables["steps.list"].cells.element(boundBy: 1).tap()
@@ -1118,13 +1121,13 @@ final class ActivityEndToEndTests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 20), "the run starts")
         Thread.sleep(forTimeInterval: 5)   // 43 steps take about 4.4 s; the last runs for 9 s
         status.tap()
-        XCTAssertTrue(app.navigationBars["Steps"].waitForExistence(timeout: 3), "the Steps sheet opens")
+        XCTAssertTrue(app.navigationBars["Work process"].waitForExistence(timeout: 3), "the Steps sheet opens")
         // The same moment in every run: all 44 in, the last still running.
-        XCTAssertTrue(waitUntil(timeout: 10) { app.navigationBars["Steps"].staticTexts["44 steps · 1 running"].exists }, "the last step runs")
+        XCTAssertTrue(waitUntil(timeout: 10) { app.navigationBars["Work process"].staticTexts["44 steps · 1 running"].exists }, "the last step runs")
         Thread.sleep(forTimeInterval: 0.8)
         shot("steps-long-running")
         app.swipeUp()   // the large detent
-        XCTAssertTrue(waitUntil(timeout: 15) { app.navigationBars["Steps"].staticTexts.matching(NSPredicate(format: "label BEGINSWITH '44 steps' AND NOT label CONTAINS 'running'")).count > 0 }, "the turn ends")
+        XCTAssertTrue(waitUntil(timeout: 15) { app.navigationBars["Work process"].staticTexts.matching(NSPredicate(format: "label BEGINSWITH '44 steps' AND NOT label CONTAINS 'running'")).count > 0 }, "the turn ends")
         Thread.sleep(forTimeInterval: 0.8)
         shot("steps-long-done")
         let fold = app.tables["steps.list"].cells.matching(NSPredicate(format: "identifier BEGINSWITH 'steps.fold'")).firstMatch
@@ -1320,33 +1323,227 @@ final class ActivityEndToEndTests: XCTestCase {
         XCTAssertTrue(waitUntil(timeout: 3) { !waiting.exists }, "the waiting row goes once the words start")
     }
 
-    // MARK: (19d) The thinking row names the step
+    // MARK: (19d) The default work line
 
-    /// [toolnow] While a step runs the row reads "Hermes is running npm test…", it keeps naming it while the bot thinks
-    /// after it, and it goes once the reply writes.
+    /// Use the same isolated, local sign-in as the navigation tour. Do not override the presentation style.
+    @MainActor private func launchWorkFixture(_ account: FixtureAccount, chinese: Bool = false, args: [String] = []) throws -> XCUIApplication {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Requires an isolated simulator.")
+        #else
+        guard URL(string: account.url)?.host == "127.0.0.1" else { throw XCTSkip("Local fixture only.") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-AppleLanguages", chinese ? "(zh-Hans)" : "(en)",
+                               "-AppleLocale", chinese ? "zh_CN" : "en_US"] + args
+        app.launchEnvironment = ["HQN_SIGNIN_URL": account.url, "HQN_SIGNIN_USERNAME": account.username, "HQN_SIGNIN_PASSWORD": account.password]
+        app.launch()
+        let root = args.contains("-InkBotDebugOpenBot") ? app.tables["chat.table"] : app.buttons["inkbot.navigation"].firstMatch
+        XCTAssertTrue(root.waitForExistence(timeout: 30))
+        return app
+        #endif
+    }
+
+    /// A non-editable UITextView exposes its text as either label or value, depending on the OS.
+    @MainActor private func historyText(_ app: XCUIApplication, containing text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)).firstMatch
+    }
+
+    /// Gate each state on its assertion so a slower simulator cannot miss a short-lived tool.
     @MainActor func test19d_ThinkingRowNamesTheRunningStep() throws {
         let account = try FixtureAccount.load()
         try reset(account)
-        let args: [String: Any] = ["command": "cd /Users/fixture/app && npm test -- --watch=false"]
+        try account.control("/__fixture/history", ["profile": "default", "count": 0])
+        let reading = ["path": "/app/notes.txt"]
+        let command = ["command": "npm test"]
         let events: [[String: Any]] = [
-            ["after": 0.5, "type": "tool.start", "payload": ["tool_id": "call_t1", "name": "terminal", "args": args]],
-            ["after": 5, "type": "tool.complete", "payload": ["tool_id": "call_t1", "name": "terminal", "args": args,
-                                                              "result": ["output": "42 passing", "exit_code": 0]]],
-            ["after": 6, "type": "message.delta", "payload": ["text": "All 42 tests pass."]],
+            ["waitFor": "start-reading", "type": "tool.start", "payload": ["tool_id": "read", "name": "read_file", "args": reading]],
+            ["waitFor": "finish-reading", "type": "tool.complete", "payload": ["tool_id": "read", "name": "read_file",
+                                                                               "args": reading, "result": ["content": "Run checks."]]],
+            ["waitFor": "start-checks", "type": "tool.start", "payload": ["tool_id": "checks", "name": "terminal", "args": command]],
+            ["waitFor": "finish-checks", "type": "tool.complete", "payload": ["tool_id": "checks", "name": "terminal",
+                                                                             "args": command, "result": ["output": "42 passing", "exit_code": 0]]],
+            ["type": "message.delta", "payload": ["text": "All 42 tests pass."]],
         ]
+        cleanUpSyntheticTurnsAfterTest(account, gateKey: "start-reading")
         try account.control("/__fixture/plan", ["plans": [["events": events, "holdAfter": 0.2]]])
-        let app = launchAndSend(account, "Run the tests", args: ["-hq.chat.toolCallStyle", "line"])   // One Line, the default
+        let app = try launchWorkFixture(account, args: ["-InkBotDebugOpenBot", "default", "-InkBotDebugSend", "Run the checks",
+                                                      "-hq.chat.toolCallsAfterReply", "keep"])
+        let table = app.tables["chat.table"]
         let waiting = element(app, "chat.waiting")
-        XCTAssertTrue(waitUntil(timeout: 6) { waiting.exists && waiting.label.contains("is running npm test") }, "names the step: \(waiting.label)")
-        let line = app.tables["chat.table"].buttons.matching(NSPredicate(format: "label BEGINSWITH 'Working'")).firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 2),
-                      "the steps line doesn't repeat the step: \(app.tables["chat.table"].buttons.allElementsBoundByIndex.map(\.label))")
-        usleep(600_000)   // the counter and the line settle before the picture
-        shot("thinking-row-step")
-        usleep(5_500_000)   // past tool.complete: the finished step stays named while it thinks
-        XCTAssertTrue(waiting.exists && waiting.label.contains("is running npm test"), "between steps: \(waiting.label)")
-        XCTAssertTrue(labelled(app, containing: "All 42 tests pass.").waitForExistence(timeout: 8), "the reply")
-        XCTAssertTrue(waitUntil(timeout: 3) { !waiting.exists }, "gone once the reply writes")
+        let lines = table.buttons.matching(identifier: "chat.work-line")
+        let panel = app.tables["steps.list"]
+        let steps = panel.cells.matching(NSPredicate(format: "identifier BEGINSWITH 'steps.step.'"))
+        let close = app.buttons["sheet.close"].firstMatch
+        let line = lines.firstMatch
+        XCTAssertTrue(waitUntil(timeout: 12) { waiting.exists && waiting.label.hasPrefix("Thinking") })
+        XCTAssertEqual(lines.count, 0)
+        shot("work-thinking", afterSend: true)
+        try event(account, "fixture.release", ["key": "start-reading"])
+        XCTAssertTrue(waitUntil(timeout: 6) { line.exists && line.label.hasPrefix("Reading") })
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertFalse(waiting.exists)
+        XCTAssertFalse(element(app, "chat.status.steps").exists)
+        XCTAssertGreaterThanOrEqual(line.frame.height, 44)
+        shot("work-reading")
+        try event(account, "fixture.release", ["key": "finish-reading"])
+        XCTAssertTrue(waitUntil(timeout: 6) { line.exists && line.label.hasPrefix("Completed · 1 step") }, "Keep the last confirmed action while the next one starts")
+        XCTAssertFalse(waiting.exists)
+        try event(account, "fixture.release", ["key": "start-checks"])
+        XCTAssertTrue(waitUntil(timeout: 6) { line.exists && line.label.hasPrefix("Running") })
+        XCTAssertEqual(lines.count, 1)
+        line.tap()
+        XCTAssertTrue(waitUntil(timeout: 4) { steps.count == 2 })
+        XCTAssertGreaterThan(panel.frame.minY, app.frame.height * 0.3)
+        shot("work-expanded")
+        try event(account, "fixture.release", ["key": "finish-checks"])
+        XCTAssertTrue(waitUntil(timeout: 6) { panel.exists && steps.count == 2 })
+        close.tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        let reply = labelled(app, containing: "All 42 tests pass.")
+        XCTAssertTrue(reply.waitForExistence(timeout: 8))
+        XCTAssertTrue(waitUntil(timeout: 4) { line.exists && line.label.hasPrefix("Completed · 2 steps") && steps.count == 0 })
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertFalse(waiting.exists)
+        XCTAssertLessThan(line.frame.midY, reply.frame.midY, "The summary stays above the reply")
+        shot("work-complete")
+        line.tap()
+        XCTAssertTrue(waitUntil(timeout: 4) { steps.count == 2 })
+        let fileStep = panel.cells["steps.step.0"]
+        let commandStep = panel.cells["steps.step.1"]
+        XCTAssertTrue(waitUntil(timeout: 4) { fileStep.isHittable && commandStep.isHittable }, table.debugDescription)
+        XCTAssertGreaterThan(commandStep.frame.midY, fileStep.frame.midY)
+        commandStep.tap()
+        XCTAssertTrue(app.navigationBars["Terminal"].waitForExistence(timeout: 4))
+        XCTAssertTrue(historyText(app, containing: "npm test").waitForExistence(timeout: 4))
+        shot("work-step-detail")
+    }
+
+    /// Synthetic turn passed through Hermes 1.0.6's GUI callbacks and session authority.
+    /// Only the gates and duration are for playback. Keep the original wire types and field names.
+    @MainActor func testGatewayProcessReplay() throws {
+        let account = try FixtureAccount.load()
+        try reset(account)
+        try account.control("/__fixture/history", ["profile": "default", "count": 0])
+        let frames = #"""
+        [
+          {"type":"thinking.delta","payload":{"text":"Checking…"}},
+          {"type":"reasoning.delta","payload":{"text":"Review the sample."}},
+          {"type":"reasoning.available","payload":{"text":"Reviewed the sample."}},
+          {"type":"status.update","payload":{"kind":"compacting","text":"🗜️ Compacting context — summarizing earlier conversation so I can continue..."}},
+          {"type":"status.update","payload":{"kind":"compacted","text":"✓ Context compaction complete — continuing turn..."},"waitFor":"resume-context"},
+          {"type":"tool.start","payload":{"tool_id":"task-1","name":"todo","context":"","tool_call_id":"task-1","tool_name":"todo","args":{"todos":[{"id":"read","status":"in_progress","content":"Check example"}]}}},
+          {"type":"tool.complete","payload":{"tool_id":"task-1","name":"todo","context":"","tool_call_id":"task-1","tool_name":"todo","args":{"todos":[{"id":"read","status":"in_progress","content":"Check example"}]},"is_error":false,"result":"{\"todos\": [{\"id\": \"read\", \"status\": \"in_progress\", \"content\": \"Check example\"}], \"revision\": 1}","duration_s":0.1,"inline_diff":null,"image_path":null,"todos":[{"id":"read","status":"in_progress","content":"Check example"}],"revision":1}},
+          {"type":"todo.updated","payload":{"todos":[{"id":"read","status":"in_progress","content":"Check example"}],"revision":1}},
+          {"type":"tool.generating","payload":{"name":"read_file"}},
+          {"type":"tool.start","payload":{"tool_id":"op-1","name":"read_file","context":"example.md","tool_call_id":"op-1","tool_name":"read_file","args":{"path":"example.md"}}},
+          {"type":"tool.progress","payload":{"tool_id":"op-1","name":"read_file","progress":1.0,"total":4,"percent":25,"message":"Reading"}},
+          {"type":"tool.complete","payload":{"tool_id":"op-1","name":"read_file","context":"example.md","tool_call_id":"op-1","tool_name":"read_file","args":{"path":"example.md"},"is_error":false,"result":"{\"content\": \"Example\"}","duration_s":0.1,"inline_diff":null,"image_path":null},"waitFor":"finish-read"},
+          {"type":"tool.start","payload":{"tool_id":"op-2","name":"read_file","context":"example.md","tool_call_id":"op-2","tool_name":"read_file","args":{"path":"example.md"}}},
+          {"type":"tool.complete","payload":{"tool_id":"op-2","name":"read_file","context":"example.md","tool_call_id":"op-2","tool_name":"read_file","args":{"path":"example.md"},"is_error":true,"result":"{\"error\": \"Missing example\"}","duration_s":0.1,"inline_diff":null,"image_path":null}},
+          {"type":"message.delta","payload":{"text":"Finished.","turn_id":"synthetic-turn","segment":0,"offset":0}}
+        ]
+        """#
+        let events = try JSONSerialization.jsonObject(with: Data(frames.utf8))
+        cleanUpSyntheticTurnsAfterTest(account, gateKey: "resume-context")
+        try account.control("/__fixture/plan", ["plans": [["events": events, "holdAfter": 0.2]]])
+        let app = try launchWorkFixture(account, chinese: true, args: [
+            "-InkBotDebugOpenBot", "default", "-InkBotDebugSend", "检查示例文件", "-hq.chat.toolCallsAfterReply", "keep"])
+        let line = app.tables["chat.table"].buttons["chat.work-line"].firstMatch
+        XCTAssertTrue(waitUntil(timeout: 12) { line.exists && line.label.contains("整理上下文") })
+        try event(account, "fixture.release", ["key": "resume-context"])
+        XCTAssertTrue(waitUntil(timeout: 8) { line.exists && line.label.contains("example.md") && line.label.contains("25%") })
+        shot("gateway-progress", afterSend: true)
+        line.tap()
+        let list = app.tables["steps.list"]
+        let plan = element(app, "steps.plan")
+        XCTAssertTrue(waitUntil(timeout: 5) { plan.exists && plan.label.contains("Check example") })
+        let summary = list.buttons["steps.thought"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 4))
+        summary.tap()
+        XCTAssertTrue(historyText(app, containing: "sample").waitForExistence(timeout: 4))
+        XCTAssertTrue(list.cells["steps.step.0"].exists)
+        shot("gateway-panel")
+        try event(account, "fixture.release", ["key": "finish-read"])
+        XCTAssertTrue(list.cells["steps.step.1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil(timeout: 6) { !plan.exists && list.exists })
+        app.buttons["sheet.close"].firstMatch.tap()
+        XCTAssertTrue(list.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(labelled(app, containing: "Finished.").waitForExistence(timeout: 6))
+        XCTAssertTrue(waitUntil(timeout: 5) { line.exists && line.label.contains("失败") })
+        shot("gateway-result")
+    }
+
+    /// Localized work titles, disclosure and summary must all describe the same request.
+    @MainActor func testWorkLineChineseReport() throws {
+        let account = try FixtureAccount.load()
+        try reset(account)
+        try account.control("/__fixture/history", ["profile": "default", "count": 0])
+        let read = ["path": "/app/用户反馈.csv"]
+        let write = ["path": "/app/本周反馈周报.md"]
+        let answer = "周报已生成。本周共收到 128 条反馈，去重后有 96 条。"
+        let events: [[String: Any]] = [
+            ["waitFor": "read-sheet", "type": "tool.start", "payload": ["tool_id": "sheet", "name": "read_file", "args": read]],
+            ["type": "tool.complete", "payload": ["tool_id": "sheet", "name": "read_file", "args": read, "result": ["content": "128 条反馈"]]],
+            ["type": "tool.start", "payload": ["tool_id": "report", "name": "write_file", "args": write]],
+            ["waitFor": "finish-file", "type": "tool.complete", "payload": ["tool_id": "report", "name": "write_file", "args": write, "result": ["success": true]]],
+            ["type": "todo.updated", "payload": ["revision": 5, "todos": [
+                ["id": "read", "content": "合并重复反馈", "status": "completed"],
+                ["id": "write", "content": "生成本周周报", "status": "completed"]]]],
+            ["type": "message.delta", "payload": ["text": answer]],
+        ]
+        cleanUpSyntheticTurnsAfterTest(account, gateKey: "read-sheet")
+        try account.control("/__fixture/plan", ["plans": [["events": events, "holdAfter": 0.2]]])
+        let app = try launchWorkFixture(account, chinese: true, args: ["-InkBotDebugOpenBot", "default", "-InkBotDebugSend",
+                                                                      "整理本周的用户反馈，合并重复内容，生成一份周报。", "-hq.chat.toolCallsAfterReply", "keep"])
+        let table = app.tables["chat.table"]
+        let wait = element(app, "chat.waiting")
+        XCTAssertTrue(waitUntil(timeout: 12) { wait.exists && wait.label.contains("思考") })
+        shot("report-thinking", afterSend: true)
+        let line = table.buttons["chat.work-line"].firstMatch
+        let detail = element(app, "steps.plan")
+        let panel = app.tables["steps.list"]
+        let steps = panel.cells.matching(NSPredicate(format: "identifier BEGINSWITH 'steps.step.'"))
+        let close = app.buttons["sheet.close"].firstMatch
+        try event(account, "todo.updated", ["revision": 1, "todos": [
+            ["id": "read", "content": "合并重复反馈", "status": "in_progress"],
+            ["id": "write", "content": "生成本周周报", "status": "pending"]]])
+        XCTAssertTrue(waitUntil(timeout: 8) { line.exists && line.label.contains("合并重复反馈") && !wait.exists })
+        line.tap()
+        XCTAssertTrue(waitUntil(timeout: 5) { detail.exists && element(app, "steps.plan.title").exists && detail.label.contains("合并重复反馈") })
+        shot("report-plan")
+        try event(account, "todo.updated", ["revision": 2, "todos": [
+            ["id": "read", "content": "合并重复反馈", "status": "completed"],
+            ["id": "write", "content": "生成本周周报", "status": "in_progress"]]])
+        XCTAssertTrue(waitUntil(timeout: 5) { detail.exists && !detail.label.contains("合并重复反馈") && detail.label.contains("生成本周周报") })
+        try event(account, "fixture.release", ["key": "read-sheet"])
+        XCTAssertTrue(waitUntil(timeout: 8) { steps.count == 2 })
+        close.tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(waitUntil(timeout: 5) { line.exists && line.label.contains("周报") })
+        line.tap()
+        XCTAssertTrue(waitUntil(timeout: 5) { steps.count == 2 })
+        let writeStep = panel.cells["steps.step.1"]
+        let readStep = panel.cells["steps.step.0"]
+        XCTAssertTrue(waitUntil(timeout: 4) { writeStep.isHittable && readStep.isHittable }, table.debugDescription)
+        XCTAssertGreaterThan(writeStep.frame.midY, readStep.frame.midY)
+        shot("report-steps")
+        // A checklist can finish before the tool does, or get a late update.
+        // Neither event should close the timeline the reader has open.
+        try event(account, "todo.updated", ["revision": 3, "todos": [
+            ["id": "write", "content": "生成本周周报", "status": "completed"]]])
+        XCTAssertTrue(waitUntil(timeout: 5) { !detail.exists && steps.count == 2 })
+        shot("report-checklist-done")
+        try event(account, "todo.updated", ["revision": 4, "todos": [
+            ["id": "write", "content": "核对周报", "status": "in_progress"]]])
+        XCTAssertTrue(waitUntil(timeout: 5) { detail.exists && detail.label.contains("核对周报") && steps.count == 2 })
+        shot("report-plan-returned")
+        try event(account, "fixture.release", ["key": "finish-file"])
+        XCTAssertTrue(waitUntil(timeout: 6) { panel.exists && !detail.exists && steps.count == 2 })
+        close.tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(labelled(app, containing: "去重后").waitForExistence(timeout: 8))
+        XCTAssertTrue(waitUntil(timeout: 5) { line.exists && line.label.hasPrefix("已完成 · 2 步") && steps.count == 0 })
+        XCTAssertFalse(detail.exists)
+        shot("report-done")
     }
 
     // MARK: (19e) At the Bottom
@@ -1388,11 +1585,11 @@ final class ActivityEndToEndTests: XCTestCase {
         shot("at-the-bottom-step")
         // A tap opens every step of the turn (owner, 2026-10-29: "aren't clickable").
         waiting.tap()
-        XCTAssertTrue(app.navigationBars["Steps"].waitForExistence(timeout: 3), "the Steps sheet opens")
+        XCTAssertTrue(app.navigationBars["Work process"].waitForExistence(timeout: 3), "the Steps sheet opens")
         XCTAssertTrue(labelled(app, containing: "Fetching emails in Gmail").waitForExistence(timeout: 3), "the step names Gmail's action")
         shot("at-the-bottom-steps-sheet")
         app.swipeDown(velocity: .fast)
-        XCTAssertTrue(waitUntil(timeout: 3) { !app.navigationBars["Steps"].exists }, "the sheet closes")
+        XCTAssertTrue(waitUntil(timeout: 3) { !app.navigationBars["Work process"].exists }, "the sheet closes")
         XCTAssertTrue(labelled(app, containing: "You have 3 unread emails.").waitForExistence(timeout: 12), "the reply")
         XCTAssertTrue(waitUntil(timeout: 3) { !waiting.exists }, "gone once the reply writes")
         XCTAssertTrue(line.waitForExistence(timeout: 5), "the reply's line once it is done")
@@ -1477,32 +1674,41 @@ final class ActivityEndToEndTests: XCTestCase {
         XCTAssertTrue(waitUntil(timeout: 8) { link.exists && link.isHittable }, "the link stays for another try")
     }
 
-    // MARK: (28) Tool Calls settings
+    // MARK: (28) Work activity with summaries disabled
 
+    /// A successful text response must not make a failed operation disappear.
     @MainActor func test28_ToolCallsScreen() throws {
         let account = try FixtureAccount.load()
-        let app = launch(account)
-        openChat(app)
-        app.buttons["chat.more"].tap()
-        app.buttons["Tool Calls"].tap()
-        XCTAssertTrue(app.navigationBars["Tool Calls"].waitForExistence(timeout: 3))
-        // Four options with a line each (UX study #111) push the footer under a medium sheet's edge: pull it up to large.
-        let footer = labelled(app, containing: "Each tool call shows as a step")
-        // A swipe on the bar doesn't always lift the sheet: scrolling the list does, or brings the footer up. A few tries,
-        // as one swipe can land while the sheet is still settling.
-        for attempt in 0..<4 where !footer.waitForExistence(timeout: 1) {
-            if attempt == 0 { app.navigationBars["Tool Calls"].swipeUp() } else { labelled(app, containing: "Tool Call Style").swipeUp() }
-        }
-        XCTAssertTrue(footer.waitForExistence(timeout: 3), "the style footer")
-        shot("tool-calls-screen")
-        app.buttons["In Header"].tap()
-        XCTAssertTrue(waitUntil(timeout: 2) { !self.labelled(app, containing: "Hide shows each step").exists }, "After Reply hides under In Header")
-        shot("tool-calls-in-header")
-        app.buttons["Rows"].tap()
-        app.buttons["sheet.close"].firstMatch.tap()
+        try reset(account)
+        try account.control("/__fixture/history", ["profile": "default", "count": 0])
+        let command = ["command": "npm run report"]
+        let events: [[String: Any]] = [
+            ["type": "tool.start", "payload": ["tool_id": "report", "name": "terminal", "args": command]],
+            ["waitFor": "report-error", "type": "tool.complete", "payload": ["tool_id": "report", "name": "terminal",
+                                                                          "args": command, "error": true,
+                                                                          "result": ["output": "Missing input file", "exit_code": 1]]],
+            ["type": "message.delta", "payload": ["text": "There are three notes to review."]],
+        ]
+        cleanUpSyntheticTurnsAfterTest(account, gateKey: "report-error")
+        try account.control("/__fixture/plan", ["plans": [["events": events, "holdAfter": 0.2]]])
+        let app = try launchWorkFixture(account, args: ["-InkBotDebugOpenBot", "default", "-InkBotDebugSend", "Create a report",
+                                                      "-hq.chat.toolCallsAfterReply", "hide"])
+        let line = app.tables["chat.table"].buttons["chat.work-line"].firstMatch
+        XCTAssertTrue(waitUntil(timeout: 12) { line.exists && line.label.hasPrefix("Running") })
+        try event(account, "fixture.release", ["key": "report-error"])
+        XCTAssertTrue(labelled(app, containing: "There are three notes").waitForExistence(timeout: 8))
+        XCTAssertTrue(waitUntil(timeout: 5) { line.exists && line.label.hasPrefix("Step failed") && line.isHittable })
+        shot("work-error-summary-off", afterSend: true)
+        line.tap()
+        let failed = app.tables["steps.list"].cells["steps.step.0"]
+        XCTAssertTrue(failed.waitForExistence(timeout: 4))
+        failed.tap()
+        XCTAssertTrue(app.navigationBars["Terminal"].waitForExistence(timeout: 4))
+        XCTAssertTrue(historyText(app, containing: "Missing input file").waitForExistence(timeout: 5))
+        shot("work-error-detail")
     }
 
-    /// Switching the style rebuilds the open chat without moving the rows being read (§10.1, §16 check 28).
+    /// Keep the old selector for the fixture runner. The hidden steps now open from More without changing the layout.
     @MainActor func test28b_StyleSwitchKeepsTheRowsInPlace() throws {
         let account = try FixtureAccount.load()
         try reset(account)
@@ -1514,51 +1720,48 @@ final class ActivityEndToEndTests: XCTestCase {
             results.append(["role": "tool", "tool_call_id": "sw_\(i)", "tool_name": "terminal", "content": "{\"output\": \"ok\", \"exit_code\": 0}"])
         }
         try account.control("/__fixture/rows", ["profile": "default", "rows":
-            [["role": "user", "content": "Run the six steps"], ["role": "assistant", "content": "", "tool_calls": calls]] + results
-            + [["role": "assistant", "content": "All six steps ran."], ["role": "user", "content": "Thanks"], ["role": "assistant", "content": "Any time."]]])
-        let app = launch(account, pinsStyle: false)
-        let table = openChat(app)
-        // Rows to start, set the way the switch below sets it (no launch argument pinning it).
-        app.buttons["chat.more"].tap()
-        app.buttons["Tool Calls"].tap()
-        XCTAssertTrue(app.navigationBars["Tool Calls"].waitForExistence(timeout: 3))
-        app.buttons["Rows"].tap()
-        app.buttons["sheet.close"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1.0)
-        XCTAssertTrue(labelled(app, containing: "Any time.").waitForExistence(timeout: 10))
+            [["role": "user", "content": "Run the six steps"],
+             ["role": "assistant", "content": "", "display_reasoning": "Check all six items in order.", "tool_calls": calls]] + results
+            + [["role": "assistant", "content": "All six steps ran."]]])
+        let app = try launchWorkFixture(account, args: ["-InkBotDebugOpenBot", "default", "-hq.chat.toolCallsAfterReply", "hide"])
+        let table = app.tables["chat.table"]
+        XCTAssertTrue(labelled(app, containing: "All six steps ran.").waitForExistence(timeout: 10))
+        XCTAssertFalse(element(app, "chat.work-line").exists)
         table.swipeDown(velocity: .slow)
-        Thread.sleep(forTimeInterval: 1.0)
         let rows = table.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Synthetic history row'"))
-        let probe = (0..<rows.count).map { rows.element(boundBy: $0) }.first { $0.frame.midY > 150 && $0.frame.midY < 500 }
-        guard let probe else { shot("style-switch-no-row"); XCTFail("no row on screen"); return }
-        // By its label from here on (an index-bound element is looked up again on every read).
-        let label = probe.label
-        let before = labelled(app, containing: label).frame.minY
-        app.buttons["chat.more"].tap()
-        app.buttons["Tool Calls"].tap()
-        XCTAssertTrue(app.navigationBars["Tool Calls"].waitForExistence(timeout: 3))
-        app.buttons["Bubbles"].tap()
+        let probe = try XCTUnwrap(rows.allElementsBoundByIndex.first { $0.frame.midY > 150 && $0.frame.midY < 500 })
+        let anchor = labelled(app, containing: probe.label)
+        let before = anchor.frame.minY
+        app.buttons["chat.more"].firstMatch.tap()
+        let history = app.buttons["chat.more.turn-history"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["Tool Calls"].exists)
+        history.tap()
+        XCTAssertTrue(app.navigationBars["Work process"].waitForExistence(timeout: 4))
+        let list = app.tables["steps.list"]
+        XCTAssertTrue(list.waitForExistence(timeout: 4))
+        XCTAssertEqual(list.cells.count, 6, "Only the most recent turn's six tools")
+        let plan = list.buttons["steps.thought"].firstMatch
+        XCTAssertTrue(plan.waitForExistence(timeout: 4))
+        let explanation = historyText(app, containing: "Check all six items in order.")
+        XCTAssertFalse(explanation.exists)
+        plan.tap()
+        XCTAssertTrue(explanation.waitForExistence(timeout: 4))
+        shot("work-history-summary-off")
         app.buttons["sheet.close"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1.0)
-        XCTAssertTrue(element(app, "chat.tool-bubble").exists || labelled(app, containing: "npm run step").exists, "the steps redrew as a bubble")
-        XCTAssertEqual(labelled(app, containing: label).frame.minY, before, accuracy: 0.5, "the row being read stays put")
-        shot("style-switch-bubbles")
-        app.buttons["chat.more"].tap()
-        app.buttons["Tool Calls"].tap()
-        app.buttons["Rows"].tap()
-        app.buttons["sheet.close"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1.0)
-        XCTAssertEqual(labelled(app, containing: label).frame.minY, before, accuracy: 0.5, "…and back")
+        XCTAssertTrue(list.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(anchor.waitForExistence(timeout: 4))
+        XCTAssertEqual(anchor.frame.minY, before, accuracy: 0.5, "The row being read stays in place")
     }
 
-    // MARK: Large text: the shelf wraps, Tool Calls becomes checkmark rows (§7.5, §13)
+    // MARK: Large text: the shelf and the summary preference stay usable
 
     @MainActor func test29_LargeTextShelfAndToolCalls() throws {
         let account = try FixtureAccount.load()
         try reset(account)
         try account.control("/__fixture/control", ["profile": "default", "control": ["goal": Self.goal], "emit": false])
-        let app = launch(account, args: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        openChat(app)
+        let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        let app = try launchWorkFixture(account, args: size + ["-InkBotDebugOpenBot", "default"])
         try event(account, "subagent.start", ["goal": "Read the changelog since 2.3 and list the user-facing changes", "task_count": 1,
                                               "task_index": 0, "subagent_id": "sa_ax", "status": "running"])
         let chip = app.activityCategory("subagents")
@@ -1569,25 +1772,28 @@ final class ActivityEndToEndTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.8)
         shot("large-text-subagents-card")
         try event(account, "subagent.complete", ["goal": "x", "task_count": 1, "task_index": 0, "subagent_id": "sa_ax", "status": "completed"])
-        app.buttons["chat.more"].tap()
-        // At the largest text size the DEBUG item sits under the menu's fold: scroll the menu to it.
-        let toolCalls = app.buttons["Tool Calls"]
-        for _ in 0..<4 where !toolCalls.waitForExistence(timeout: 1) { app.visibleChatMoreRow.swipeUp() }
-        toolCalls.tap()
-        XCTAssertTrue(app.navigationBars["Tool Calls"].waitForExistence(timeout: 3))
-        // Tool Call Style is checkmark rows at every size now, each with a line saying what it does (UX study #111): at
-        // this size Bubbles, the third, sits under the medium sheet's edge. Pull the sheet up, then scroll the form to it.
-        let first = element(app, "settings.tool-call-style.Rows")
-        XCTAssertTrue(first.waitForExistence(timeout: 3), "the options are checkmark rows")
-        let bubbles = element(app, "settings.tool-call-style.Bubbles")
-        if !bubbles.waitForExistence(timeout: 1) { app.navigationBars["Tool Calls"].swipeUp() }
-        // The sheet's own form (the transcript's collection view sits behind it).
-        let form = app.collectionViews.containing(.any, identifier: "settings.tool-call-style.Rows").firstMatch
-        for _ in 0..<4 where !(bubbles.waitForExistence(timeout: 1) && bubbles.isHittable) { form.swipeUp(velocity: .slow) }
-        XCTAssertTrue(bubbles.exists && bubbles.isHittable, "each option is its own row (Bubbles)")
-        XCTAssertEqual(bubbles.label, "Bubbles", "the row is named by its option alone")
-        shot("large-text-tool-calls")
-        app.buttons["sheet.close"].firstMatch.tap()
+        app.terminate()
+        let preferences = try launchWorkFixture(account, args: size + ["-hq.chat.toolCallsAfterReply", "keep"])
+        preferences.buttons["inkbot.navigation"].firstMatch.tap()
+        let settings = preferences.buttons["inkbot.drawer.settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+        let chat = preferences.descendants(matching: .any)["settings.chat-row"].firstMatch
+        for _ in 0..<4 where !chat.waitForExistence(timeout: 1) || !chat.isHittable { preferences.swipeUp() }
+        XCTAssertTrue(chat.isHittable)
+        chat.tap()
+        let summary = preferences.descendants(matching: .any)["settings.work-summary"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(summary.isHittable)
+        XCTAssertFalse(element(preferences, "settings.tool-call-style").exists)
+        let example = preferences.buttons["settings.work-example"].firstMatch
+        for _ in 0..<4 where !example.waitForExistence(timeout: 1) || !example.isHittable { preferences.swipeUp() }
+        XCTAssertTrue(example.isHittable)
+        XCTAssertGreaterThanOrEqual(example.frame.height, 44)
+        XCTAssertLessThanOrEqual(example.frame.maxX, preferences.frame.maxX)
+        example.tap()
+        XCTAssertTrue(element(preferences, "settings.work-example.steps").waitForExistence(timeout: 4))
+        shot("large-text-work-summary")
     }
 
     // MARK: (10) Strict params

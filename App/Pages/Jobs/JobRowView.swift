@@ -76,14 +76,16 @@ struct JobRowView: View {
     }
 
     private var standardRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
+        let native = !Theme.isDesktop && !DeviceWord.isMac
+        let compact = native && InkBotListStyle.compact
+        return HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
             face
             VStack(alignment: .leading, spacing: dp(4)) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                     Text(row.title)
-                        .font(Font.inkBot(.callout))
+                        .font(native ? Font.inkBot(compact ? .subheadline : .body, weight: .medium) : Font.inkBot(.callout))
                         .foregroundStyle(Color.inkBotLabel)
-                        .lineLimit(large ? 4 : 2)
+                        .lineLimit(large ? nil : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if !large, let edge = row.edge {
                         Text(edge.text)
@@ -95,16 +97,16 @@ struct JobRowView: View {
                     }
                 }
                 subtitle
-                    .font(Font.inkBot(.footnote))
+                    .font(Font.inkBot(native && !compact ? .subheadline : .footnote))
                     .lineLimit(large ? nil : (row.wrapsSchedule ? 2 : 1))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.vertical, Theme.isDesktop ? dp(12) : dp(10))   // [compact] iOS look: 3 pt less a side (owner 2026-10-17)
+        .padding(.vertical, native ? InkBotListStyle.verticalInset : (Theme.isDesktop ? dp(12) : dp(10)))
         .padding(.leading, ListGutter.side)
         .padding(.trailing, ListGutter.side)
-        .frame(minHeight: Theme.isDesktop ? dp(56) : dp(52), alignment: .leading)
+        .frame(minHeight: native ? InkBotListStyle.minimumHeight : (Theme.isDesktop ? dp(56) : dp(52)), alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.title), \(accessibilitySubtitle)")
@@ -187,7 +189,6 @@ struct UIMenuButton: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UIButton {
         var config = UIButton.Configuration.plain()
-        config.image = UIImage(systemName: "ellipsis")
         config.baseForegroundColor = InkBotPalette.label2
         config.contentInsets = .zero
         let button = UIButton(configuration: config).inkBotPad()
@@ -203,6 +204,7 @@ struct UIMenuButton: UIViewRepresentable {
     /// (`RowMoreButton`, the Bots and Sessions rows), where a fixed 20 stayed small beside Extra Large words.
     private static func sizeGlyph(_ button: UIButton) {
         let size = InkBotFont.symbolSize(20, cap: 28, category: button.traitCollection.preferredContentSizeCategory)
+        button.configuration?.image = InkGlyph.barImage("ellipsis", size: size)
         button.configuration?.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: size, weight: .semibold)
     }
 
@@ -428,8 +430,8 @@ final class ScopeBarItem {
             if compact {
                 // A filter glyph, filled while one bot is chosen; VoiceOver hears the scope.
                 item.title = nil
-                item.image = UIImage(systemName: current == PagesScope.all ? "line.3.horizontal.decrease"
-                                                                          : "line.3.horizontal.decrease.circle.fill")
+                let symbol = current == PagesScope.all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill"
+                item.image = InkGlyph.barImage(symbol)
             } else {
                 item.title = title
                 item.image = nil
@@ -649,6 +651,7 @@ struct ScheduleMark: View {
 
 struct BlueprintRowView: View {
     var blueprint: Blueprint
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -683,8 +686,9 @@ struct BlueprintRowView: View {
                 Text(blueprint.displayDescription)
                     .font(Font.inkBot(.subheadline))
                     .foregroundStyle(Color.inkBotLabel2)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

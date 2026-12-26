@@ -82,6 +82,25 @@ final class NewTaskModel {
 }
 
 enum NewTaskSheet {
+    /// The overview and search both own a list already. Match the board's
+    /// default column without navigating away from that list.
+    @MainActor @discardableResult
+    static func presentOverList(from owner: UIViewController, store: KanbanStore,
+                                services: PagesServices, seed: String = "") -> Bool {
+        guard !store.readOnlyGateway, owner.presentedViewController == nil else { return false }
+        store.prepare()
+        store.refreshAll(force: false)
+        let order = KanbanModel.chipOrder(store.board?.columns.map(\.name) ?? KanbanModel.statusOrder)
+        let selected = store.pickedChip.flatMap { order.contains($0) ? $0 : nil }
+            ?? KanbanModel.defaultStatus(order, store.board.map(KanbanModel.statusCounts) ?? [:])
+        let sheet = make(store: store, services: services, startIn: selected == "ready" ? "ready" : "triage", seed: seed) { [weak owner] warning in
+            guard let warning, let owner else { return }
+            PagesHUD.show(warning, from: owner, duration: 5)
+        }
+        owner.present(sheet, animated: true)
+        return true
+    }
+
     static func make(store: KanbanStore, services: PagesServices, startIn: String, seed: String = "", onCreated: @escaping (String?) -> Void) -> UIViewController {
         let model = NewTaskModel(store: store, services: services, startIn: startIn)
         if !seed.isEmpty { model.title = seed }

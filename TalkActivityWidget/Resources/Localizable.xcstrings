@@ -26,7 +26,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 项等待你处理"
+            "value": "%lld 项待处理"
           }
         }
       }
@@ -106,7 +106,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请打开应用查看"
+            "value": "打开应用查看"
           }
         }
       }
@@ -116,7 +116,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择小组件的显示内容，默认为「今天」。"
+            "value": "选择显示内容，默认为「今天」。"
           }
         }
       }
@@ -186,7 +186,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将待办事项标记为完成"
+            "value": "标记待办为已完成"
           }
         }
       }
@@ -236,7 +236,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天没有到期待办。"
+            "value": "今天没有到期的待办"
           }
         }
       }
@@ -388,7 +388,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请更新电脑上的附加组件以使用待办事项"
+            "value": "请更新电脑上的附加组件以启用待办"
           }
         }
       }
@@ -438,7 +438,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在 InkBot 设置中开启"
+            "value": "在 InkBot 设置中开启"
           }
         },
         "en": {
@@ -564,7 +564,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看 InkBot 中即将到期的待办事项，以及智能体为你准备好的工作。"
+            "value": "查看即将到期的待办和智能体准备好的工作。"
           }
         },
         "en": {
@@ -580,7 +580,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "· %lld 项等待你处理"
+            "value": "· %lld 项待处理"
           }
         }
       }
@@ -611,54 +611,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "中优先级"
-          }
-        }
-      }
-    },
-    "Open InkBot": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开 InkBot"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open InkBot"
-          }
-        }
-      }
-    },
-    "Open InkBot to see your list": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开 InkBot 查看列表"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open InkBot to see your list"
-          }
-        }
-      }
-    },
-    "Turn it on in InkBot's Settings": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 InkBot 的「设置」中开启它"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turn it on in InkBot's Settings"
           }
         }
       }
@@ -728,7 +680,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开收藏页面：你放在那里的操作和页面，点按即可打开。"
+            "value": "打开收藏的操作和页面。"
           }
         }
       }

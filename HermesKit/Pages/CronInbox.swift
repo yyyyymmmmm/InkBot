@@ -78,7 +78,9 @@ nonisolated enum CronInboxAPI {
         do {
             let result = try await client.inboxList(.object(params), timeout: .seconds(10))
             let owner = effectiveProfile ?? "default"
-            let items = (result["items"]?.array ?? []).compactMap { CronInboxItem(json: $0, profile: owner) }
+            guard let values = result["items"]?.array else { throw URLError(.cannotParseResponse) }
+            let items = values.compactMap { CronInboxItem(json: $0, profile: owner) }
+            guard values.isEmpty || !items.isEmpty else { throw URLError(.cannotParseResponse) }
             let reportedUnread = result["unread_count"]?.int
             let computedUnread = items.count(where: \.unread)
             return .page(CronInboxPage(items: items, unreadCount: reportedUnread ?? computedUnread))
@@ -134,6 +136,10 @@ final class CronInboxStore {
 
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var listGeneration = 0
+    @ObservationIgnored private var listTask: Task<Void, Never>?
+    @ObservationIgnored private var lastRequest: (profile: String?, limit: Int)?
+    @ObservationIgnored private var lastSuccess: ContinuousClock.Instant?
+    @ObservationIgnored private var completedDuringList: [String: Bool] = [:]
     @ObservationIgnored private var pendingReads: [String: (unread: Bool, token: Int)] = [:]
     @ObservationIgnored private var nextReadToken = 0
 
@@ -141,13 +147,44 @@ final class CronInboxStore {
         self.client = client
     }
 
-    func refresh(profile: String? = nil, limit: Int = CronInboxAPI.defaultLimit) async {
+    /// The drawer, schedules and inbox all observe this same per-owner in-memory
+    /// snapshot. Joining a slow read does not restart it or cancel another reader.
+    func refresh(profile: String? = nil, limit: Int = CronInboxAPI.defaultLimit, passive: Bool = false) async {
+        if let lastRequest, lastRequest.profile == profile, lastRequest.limit == limit {
+            if let listTask {
+                await listTask.value
+                return
+            }
+            if passive, loadError == nil, let lastSuccess, lastSuccess.duration(to: .now) < .seconds(15) { return }
+        }
+        listTask?.cancel()
         listGeneration += 1
         let gen = listGeneration
+        if let old = lastRequest, old.profile != profile {
+            items = []
+            supported = false
+            unreadCount = 0
+            pendingReads = [:]
+            loadError = nil
+        }
+        lastRequest = (profile, limit)
+        lastSuccess = nil
+        completedDuringList = [:]
+        let task = Task { [weak self] in
+            guard let self, gen == self.listGeneration else { return }
+            await self.fetch(profile: profile, limit: limit, generation: gen)
+        }
+        listTask = task
+        await task.value
+    }
+
+    private func fetch(profile: String?, limit: Int, generation gen: Int) async {
         loading = true
         onChange?()
         defer {
             if gen == listGeneration {
+                listTask = nil
+                completedDuringList = [:]
                 loading = false
                 onChange?()
             }
@@ -155,6 +192,7 @@ final class CronInboxStore {
         do {
             let outcome = try await CronInboxAPI.list(client: client, profile: profile, limit: limit)
             guard gen == listGeneration else { return }
+            lastSuccess = .now
             switch outcome {
             case .unsupported:
                 supported = false
@@ -188,6 +226,7 @@ final class CronInboxStore {
             let answer = try await CronInboxAPI.setRead(client: client, sessionId: sessionId, read: read, profile: resolvedProfile)
             if pendingReads[sessionId]?.token == token {
                 pendingReads.removeValue(forKey: sessionId)
+                if loading { completedDuringList[answer.sessionId] = answer.unread }
                 applyLocalUnread(sessionId: answer.sessionId, unread: answer.unread)
                 onChange?()
             }
@@ -209,9 +248,10 @@ final class CronInboxStore {
         var merged = page.items
         var delta = 0
         for idx in merged.indices {
-            if let pending = pendingReads[merged[idx].sessionId], merged[idx].unread != pending.unread {
-                delta += pending.unread ? 1 : -1
-                merged[idx].unread = pending.unread
+            let id = merged[idx].sessionId
+            if let unread = pendingReads[id]?.unread ?? completedDuringList[id], merged[idx].unread != unread {
+                delta += unread ? 1 : -1
+                merged[idx].unread = unread
             }
         }
         items = merged

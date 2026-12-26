@@ -35,7 +35,10 @@ extension CapabilitiesStore {
     // MARK: Tools (§4)
 
     func toolsets(_ profile: String) async throws -> [Toolset] {
-        (try await rest("GET", HermesPath.toolsets, profile).array ?? []).compactMap(Toolset.read)
+        try Task.checkCancellation()
+        return try await toolsetReads.read(catalogReadKey(profile)) { [self] in
+            (try await self.rest("GET", HermesPath.toolsets, profile).array ?? []).compactMap(Toolset.read)
+        }
     }
 
     func setToolset(_ name: String, enabled: Bool, profile: String) async throws {
@@ -112,6 +115,8 @@ extension CapabilitiesStore {
             let task = Task { @MainActor in
                 do {
                     if readOnly { throw BotWriteError(title: "", reason: BotWriteError.readOnlyReason) }
+                    self.invalidateCatalogReads(profile)
+                    defer { self.invalidateCatalogReads(profile) }
                     let started = try JSONValue.parse(try await client.toolsetPostSetup(toolset, query: scope,
                                                                             body: try? JSONValue.object(["key": .string(key)]).encoded()))
                     let name = RosterText.trimmed(started["name"]) ?? "tools-post-setup"
@@ -158,6 +163,8 @@ extension CapabilitiesStore {
     // MARK: Connectors (§5)
 
     func reloadMcp() async {
+        invalidateAllCatalogReads()
+        defer { invalidateAllCatalogReads() }
         _ = try? await client.reloadMcp()
     }
 
@@ -183,6 +190,7 @@ extension CapabilitiesStore {
     /// Probes an MCP server (`mcp.servers.test`). When `refresh == true` (Hermes v1.0.0+), forces a live re-probe
     /// instead of returning cached live tools; falls back cleanly without `refresh` on older gateways that reject unknown keys.
     func mcpTest(_ name: String, profile: String, refresh: Bool = false) async throws -> McpProbe {
+        defer { if refresh { invalidateCatalogReads(profile) } }
         var params: [String: JSONValue] = ["profile": .string(profile), "name": .string(name)]
         if refresh { params["refresh"] = .bool(true) }
         do {
@@ -332,6 +340,7 @@ extension CapabilitiesStore {
 
     /// Sends `code`/`state` or `error`; `iss` only when present.
     func oauthCallback(_ name: String, session: String, callback: LoopbackRelay.Callback, profile: String) async throws {
+        defer { invalidateCatalogReads(profile) }
         var params: [String: JSONValue] = ["profile": .string(profile), "name": .string(name), "session_id": .string(session)]
         if let error = callback.error, !error.isEmpty { params["error"] = .string(error) } else if let code = callback.code { params["code"] = .string(code) }
         if let state = callback.state { params["state"] = .string(state) }
@@ -357,7 +366,8 @@ extension CapabilitiesStore {
 
     /// [v1.0.0] Polls a profile-scoped REST MCP OAuth flow (`GET /api/mcp/oauth/flows/{flow_id}?profile=...`).
     func mcpDashboardAuthStatus(_ flowId: String, profile: String) async throws -> McpDashboardOAuthFlow {
-        McpDashboardOAuthFlow.read(try await rest("GET", HermesPath.mcpOAuthFlow(flowId), profile))
+        defer { invalidateCatalogReads(profile) }
+        return McpDashboardOAuthFlow.read(try await rest("GET", HermesPath.mcpOAuthFlow(flowId), profile))
     }
 
     /// [v1.0.0] Cancels a profile-scoped REST MCP OAuth flow (`DELETE /api/mcp/oauth/flows/{flow_id}?profile=...`).
@@ -397,16 +407,18 @@ extension CapabilitiesStore {
     func plugins(_ profile: String, concurrent: Bool = false) async throws -> [PluginInfo] {
         try Task.checkCancellation()
         let flight: PluginListFlight
-        if let existing = pluginListFlights[profile], !concurrent || existing.concurrent {
+        // Promote the queued read itself so the sweep cannot send it again afterwards.
+        if let existing = pluginListFlights[profile] {
+            if concurrent { existing.allowStart() }
             flight = existing
         } else {
             nextPluginListFlightId &+= 1
             let id = nextPluginListFlightId
             let generation = pluginListGeneration[profile, default: 0]
-            let created = PluginListFlight(id: id, generation: generation, concurrent: concurrent)
-            let previous = concurrent ? nil : pluginListTail
-            created.task = Task { @MainActor [weak self] () async throws -> [PluginInfo] in
-                await previous?.value
+            let created = PluginListFlight(id: id)
+            created.task = Task { @MainActor [weak self, weak created] () async throws -> [PluginInfo] in
+                guard let created else { throw CancellationError() }
+                await created.awaitStart()
                 try Task.checkCancellation()
                 guard let self else { throw CancellationError() }
                 defer {
@@ -417,7 +429,6 @@ extension CapabilitiesStore {
                     // A missing list is not evidence that the bot has no plugins. Do not offer installation on a bad reply.
                     guard let rows = value["plugins"]?.array else { throw URLError(.cannotParseResponse) }
                     let list = rows.compactMap(PluginInfo.read)
-                    // A foreground read can replace a background read without a plugin mutation.
                     // Only the current flight may publish results or change the timeout backoff.
                     if self.pluginListFlights[profile]?.id == id, self.pluginListGeneration[profile, default: 0] == generation {
                         self.pluginListTimedOutAt = nil
@@ -435,8 +446,15 @@ extension CapabilitiesStore {
                     throw error
                 }
             }
-            if !concurrent {
-                pluginListTail = Task { @MainActor in _ = try? await created.task.value }
+            if concurrent {
+                created.allowStart()
+            } else {
+                let previous = pluginListTail
+                pluginListTail = Task { @MainActor in
+                    await previous?.value
+                    created.allowStart()
+                    _ = try? await created.task.value
+                }
             }
             pluginListFlights[profile] = created
             flight = created
@@ -447,10 +465,13 @@ extension CapabilitiesStore {
             guard flight.waiters.remove(waiter) != nil, flight.waiters.isEmpty else { return }
             if self?.pluginListFlights[profile]?.id == flight.id { self?.pluginListFlights[profile] = nil }
             flight.task.cancel()
+            flight.allowStart()
         }
         return try await withTaskCancellationHandler {
             defer { detach() }
-            return try await flight.task.value
+            let list = try await flight.task.value
+            try Task.checkCancellation()
+            return list
         } onCancel: {
             Task { @MainActor in detach() }
         }
@@ -472,9 +493,12 @@ extension CapabilitiesStore {
     /// [v1.0.0] Checks installed plugins for available updates & compatibility notices (`plugins.manage { action: "check" }`).
     /// Read-only check; returns `[]` cleanly when the gateway lacks `check` (RPC -32601 / 4000).
     func checkPlugins(_ profile: String) async throws -> [PluginCheckRow] {
+        try Task.checkCancellation()
         do {
-            let value = try await client.managePlugins(PluginAction.check.params(profile: profile), timeout: .seconds(60))
-            return (value["check_results"]?.array ?? []).compactMap(PluginCheckRow.read)
+            return try await pluginChecks.read(catalogReadKey(profile)) { [client] in
+                let value = try await client.managePlugins(PluginAction.check.params(profile: profile), timeout: .seconds(60))
+                return (value["check_results"]?.array ?? []).compactMap(PluginCheckRow.read)
+            }
         } catch let error as RPCError where error.code == -32601 || error.code == 4000 {
             return []
         }

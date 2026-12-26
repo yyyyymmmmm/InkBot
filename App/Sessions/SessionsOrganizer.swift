@@ -86,16 +86,96 @@ extension AppModel: SessionsServices {}
 
     // MARK: - The menu
 
+    /// Only the active profile's cached projects matter here. A submenu, if shown,
+    /// can refresh its targets when opened without delaying the initial menu.
+    static func phoneActions(writable: Bool, main: Bool, projectCount: Int, snoozed: Bool) -> [PhoneAction] {
+        guard writable else { return [.read] }
+        if main { return [.read, .tools] }
+        var actions: [PhoneAction] = [.pin, .rename, .read]
+        if snoozed { actions.append(.unsnooze) }
+        if projectCount > 1 { actions.append(.move) }
+        return actions + [.archive, .delete]
+    }
+
+    enum PhoneAction { case pin, rename, read, tools, unsnooze, move, archive, delete }
+
+    private func phoneMenu(for session: SessionSummary, row: String?) -> [BotMenuNode] {
+        guard let store else { return [] }
+        let actions = Self.phoneActions(writable: !store.readOnlyGateway, main: session.isMainChat,
+                                        projectCount: isOpenClaw ? 0 : store.projectsByProfile[session.profile]?.count ?? 0,
+                                        snoozed: isOpenClaw && session.isSnoozed())
+        var rows: [BotMenuNode] = []
+        var delete: BotMenuNode?
+        for action in actions {
+            switch action {
+            case .pin:
+                rows.append(PhoneRowMenu.pin(Self.pinned(session)) { [weak self] in self?.pin(session) })
+            case .rename:
+                rows.append(.action(String(localized: "Rename"), "pencil") { [weak self] in self?.rename(session) })
+            case .read:
+                let read = session.unread ? String(localized: "Mark as Read") : String(localized: "Mark as Unread")
+                rows.append(.action(read, BotExtrasRules.readSymbol(unread: session.unread)) { [weak self] in
+                    self?.toggleRead(session)
+                })
+            case .tools:
+                rows.append(.action(String(localized: "Session Tools"), "wrench.and.screwdriver") { [weak self] in
+                    self?.openOpenClawSessionTools(session)
+                })
+            case .unsnooze:
+                rows.append(.action(String(localized: "Unsnooze"), "bell") { [weak self] in
+                    self?.snoozeOpenClawSession(session, until: nil)
+                })
+            case .move:
+                rows.append(BotMenuNode(title: String(localized: "Move to Project"), image: "folder",
+                                        kind: .submenu(moveNodes(for: session))))
+            case .archive:
+                if onProjectPage {
+                    rows += quickProjectActions(for: session)
+                    rows += prMarkNodes(for: session)
+                }
+                let words = archiveWords(session)
+                rows.append(.action(words.menu, words.symbol) { [weak self] in self?.archive(session, compact: true) })
+            case .delete:
+                delete = .action(String(localized: "Delete"), "trash", destructive: true) { [weak self] in
+                    guard let self else { return }
+                    TextPrompt.confirm(title: String(localized: "Delete “\(self.rowTitle(session))”?"), message: nil,
+                                       action: String(localized: "Delete"), from: self.surface) { [weak self] in
+                        guard self?.store === store, !store.readOnlyGateway else { return }
+                        self?.deleteChat(session)
+                    }
+                }
+                delete?.hint = String(localized: "Delete Chat")
+            }
+        }
+        if InkBotAccessibility.assistiveTouching {
+            rows += orderActions(for: row ?? SessionListPipeline.key(session))
+        }
+        return PhoneRowMenu.groups(rows, last: delete) { [weak self] in self?.store === store }
+    }
+
+    private func orderActions(for item: String) -> [BotMenuNode] {
+        guard let moves = host?.chatMoves(item) else { return [] }
+        return [
+            .action(String(localized: "Move Up"), "arrow.up", disabled: !moves.up) { [weak self] in self?.host?.moveChat(item, by: -1) },
+            .action(String(localized: "Move Down"), "arrow.down", disabled: !moves.down) { [weak self] in self?.host?.moveChat(item, by: 1) },
+        ]
+    }
+
+    private func quickProjectActions(for session: SessionSummary) -> [BotMenuNode] {
+        guard let host, let action = host.codingQuickSwipeAction(for: session), let title = action.title else { return [] }
+        let symbol = CodingPipeline.isReadyToMerge(session) ? "checkmark.circle" : "wrench.and.screwdriver"
+        return [.action(title, symbol) { [weak host] in
+            guard let host else { return }
+            action.handler(action, host.view) { _ in }
+        }]
+    }
+
     /// `row`: the list item the menu was opened on (a chat's second row in its project has an id of its own), so Move
     /// Up / Move Down act in the group that row is in; nil is the chat's own row.
     func menuNodes(for session: SessionSummary, row: String? = nil) -> [BotMenuNode] {
-        let shortRowLabels = UIDevice.current.userInterfaceIdiom == .phone && row != nil
+        if UIDevice.current.userInterfaceIdiom == .phone { return phoneMenu(for: session, row: row) }
         func deleteNode() -> BotMenuNode {
-            let fullTitle = String(localized: "Delete Chat")
-            var node = BotMenuNode.action(shortRowLabels ? IPhoneChatMenuCopy.delete : fullTitle, "trash",
-                                          destructive: true) { [weak self] in self?.deleteChat(session) }
-            if shortRowLabels { node.hint = fullTitle }
-            return node
+            .action(String(localized: "Delete Chat"), "trash", destructive: true) { [weak self] in self?.deleteChat(session) }
         }
         if isOpenClaw {
             if session.isMainChat {
@@ -208,13 +288,9 @@ extension AppModel: SessionsServices {}
             .action(String(localized: "Copy Chat ID"), "doc.on.doc") { [weak self] in self?.copyID(session) },
         ]
         let shortcut = BotChatsUnder.shortcutNode(session, services: services)
-        let branchTitle = String(localized: "Branch in New Chat")
-        var branchNode = BotMenuNode.action(shortRowLabels ? IPhoneChatMenuCopy.branch : branchTitle,
-                                           "arrow.triangle.branch") { [weak self] in self?.branch(session) }
-        if shortRowLabels { branchNode.hint = branchTitle }
         let main: [BotMenuNode] = [shortcut].compactMap { $0 } + [
             .action(String(localized: "Rename…"), "pencil") { [weak self] in self?.rename(session) },
-            branchNode,
+            .action(String(localized: "Branch in New Chat"), "arrow.triangle.branch") { [weak self] in self?.branch(session) },
             FavoritesPinAction.sessionNode(session, from: presenter),
         ] + [newChatNode(for: session)].compactMap { $0 } + [
             BotMenuNode(title: String(localized: "Move to Project"), image: "folder", kind: .submenu(moveNodes(for: session))),
@@ -222,11 +298,7 @@ extension AppModel: SessionsServices {}
         ]
         // [manual-order] Sort By Manual: the chat's place in its group, without the drag (VoiceOver, Switch Control).
         // [pinned-in-project] Opened on a pinned chat's row in its project card, they move it there, not in Pinned.
-        let item = row ?? SessionListPipeline.key(session)
-        let order: [BotMenuNode] = host?.chatMoves(item).map { moves in [
-            .action(String(localized: "Move Up"), "arrow.up", disabled: !moves.up) { [weak self] in self?.host?.moveChat(item, by: -1) },
-            .action(String(localized: "Move Down"), "arrow.down", disabled: !moves.down) { [weak self] in self?.host?.moveChat(item, by: 1) },
-        ] } ?? []
+        let order = orderActions(for: row ?? SessionListPipeline.key(session))
         let end: [BotMenuNode] = prMarkNodes(for: session) + [
             .action(archiveWords(session).menu, archiveWords(session).symbol) { [weak self] in
                 self?.archive(session)
@@ -312,12 +384,14 @@ extension AppModel: SessionsServices {}
 
     /// `row`: the list item held (see `menuNodes(for:row:)`).
     func contextMenu(for session: SessionSummary, key: String, row: String? = nil) -> UIContextMenuConfiguration {
-        UIContextMenuConfiguration(identifier: key as NSString, previewProvider: nil) { [weak self] _ in
-            guard let self else { return nil }
+        let originalStore = store
+        return UIContextMenuConfiguration(identifier: key as NSString, previewProvider: nil) { [weak self] _ in
+            guard let self, self.store === originalStore else { return nil }
             self.lentAnchor = nil
             let menu = self.uiMenu(for: session, row: row)
             #if !targetEnvironment(macCatalyst)
-            if row != nil, let branch = self.host?.branchLead(for: session), SessionRowView.branchShown(branch) != branch {
+            if row != nil, (UIDevice.current.userInterfaceIdiom != .phone || self.onProjectPage),
+               let branch = self.host?.branchLead(for: session), SessionRowView.branchShown(branch) != branch {
                 let copy = UIAction(title: String(localized: "Copy Branch Name"), image: UIImage(systemName: "doc.on.doc")) { _ in
                     UIPasteboard.general.string = branch
                     Haptics.play(.selection)
@@ -362,7 +436,7 @@ extension AppModel: SessionsServices {}
             done(true)
         }
         read.image = UIImage(systemName: session.unread ? "envelope.open.fill" : "envelope.badge.fill")
-        read.backgroundColor = InkBotPalette.tint
+        read.backgroundColor = InkBotPalette.actionBlue
         read.accessibilityLabel = session.unread ? String(localized: "Mark as Read") : String(localized: "Mark as Unread")
         var list = [read]
         if let quickPR { list.insert(quickPR, at: 0) }
@@ -378,7 +452,7 @@ extension AppModel: SessionsServices {}
                 RowMoreMenu.afterSwipe { self?.openOpenClawSessionTools(session) }
             }
             tools.image = UIImage(systemName: "wrench.and.screwdriver.fill")
-            tools.backgroundColor = InkBotPalette.tint
+            tools.backgroundColor = InkBotPalette.actionBlue
             let actions = UISwipeActionsConfiguration(actions: [tools])
             actions.performsFirstActionWithFullSwipe = false
             return actions
@@ -388,21 +462,28 @@ extension AppModel: SessionsServices {}
             done(true)
         }
         pin.image = UIImage(systemName: Self.pinned(session) ? "pin.slash.fill" : "pin.fill")
-        pin.backgroundColor = .systemOrange
+        pin.backgroundColor = InkBotPalette.actionOrange
         let delete = UIContextualAction(style: .normal, title: String(localized: "Delete")) { [weak self] _, _, done in
             done(true)
             self?.deleteChat(session)
         }
         delete.image = UIImage(systemName: "trash.fill")
-        delete.backgroundColor = .systemRed
+        delete.backgroundColor = InkBotPalette.actionRed
         let archive = UIContextualAction(style: .normal, title: archiveWords(session).swipe) { [weak self] _, _, done in
             done(true)
-            self?.archive(session)
+            self?.archive(session, compact: UIDevice.current.userInterfaceIdiom == .phone)
         }
         archive.image = UIImage(systemName: archiveWords(session).symbol + ".fill")
-        archive.backgroundColor = Theme.inkSwipe(.systemIndigo)   // [paper-ink]
-        // UIKit orders actions from the trailing edge inward. Deleting requires an explicit tap.
-        let actions = UISwipeActionsConfiguration(actions: [delete, archive, pin])
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        archive.backgroundColor = phone ? InkBotPalette.actionBlue : InkBotPalette.actionNeutral
+        if phone, store?.readOnlyGateway == false {
+            delete.swipeReceiptTitle = String(localized: "Deleted")
+            if !session.archived, store?.view.showArchived == false {
+                archive.swipeReceiptTitle = onProjectPage ? String(localized: "Done") : String(localized: "Archived")
+            }
+        }
+        // UIKit orders actions from the trailing edge inward. Pin and Read stay in the long-press menu.
+        let actions = UISwipeActionsConfiguration(actions: phone ? [delete, archive] : [delete, archive, pin])
         actions.performsFirstActionWithFullSwipe = false
         return actions
     }
@@ -582,6 +663,32 @@ extension AppModel: SessionsServices {}
 
     // MARK: - Compose (`S/stress-c-compose.ts`, `S/phone-new-chat.ts`)
 
+    /// Only a synchronous chat open can share the sheet's dismissal. Follow-up
+    /// forms and asynchronous project creation retain their normal presentation.
+    private var stagingPhoneChat = false
+
+    private func finishChoice(_ sheet: UINavigationController, startsChat: Bool, deliver: @escaping () -> Void) {
+        guard !sheet.isBeingDismissed else { return }
+        if startsChat, drawerOpen == nil, services is BotChatStarting,
+           let list = host, let navigation = list.navigationController,
+           ListChatTransition.phone(navigation.tabBarController) {
+            let previous = navigation.topViewController
+            stagingPhoneChat = true
+            deliver()
+            stagingPhoneChat = false
+            let chat = navigation.topViewController as? ChatViewController
+            let focus = chat != nil && chat !== previous
+            sheet.dismiss(animated: !InkBotMotion.reduced) { [weak navigation, weak chat] in
+                guard focus, let chat, navigation?.topViewController === chat,
+                      chat.viewIfLoaded?.window != nil, chat.presentedViewController == nil else { return }
+                chat.focusComposer()
+            }
+        } else {
+            sheet.dismiss(animated: true, completion: deliver)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { deliver() }
+        }
+    }
+
     /// The bar's Compose (and the empty page's New Chat, ⇧⌘N): the one New Chat sheet. The bot is a lit pill (the
     /// picked chip's, else the bot the sheet started with last); a tap on a project's row starts the chat there
     /// (Start Chat for none, New Project… last). Tester 2026-11-10; owner: "There should be one go-to".
@@ -591,7 +698,7 @@ extension AppModel: SessionsServices {}
     func compose(profile: String? = nil, asksProject: Bool = false) {
         if isOpenClaw {
             if let profile { newChat(profile: profile) }
-            else { chooseBot { [weak self] profile in self?.newChat(profile: profile) } }
+            else { chooseBot(startsChat: true) { [weak self] profile in self?.newChat(profile: profile) } }
             return
         }
         if drawerOpen == nil, let only = store?.effectiveProjects, only.count == 1, let key = only.first, key != SessionProjects.homeKey {
@@ -632,10 +739,10 @@ extension AppModel: SessionsServices {}
         }
         let current = InkBotHeader.currentBot(in: services)?.id
         let opensOn = NewChatLast.opensOn(picked: picked, last: current ?? NewChatLast.bot, among: ordered.map(\.id))
-        let pick: (String, String?) -> Void = { bot, project in
+        let pick: (String, String?) -> Void = { [weak self] bot, project in
+            guard !box.delivered else { return }
             guard let sheet = box.sheet, sheet.presentingViewController != nil else { start(bot, project); return }
-            sheet.dismiss(animated: true) { start(bot, project) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { start(bot, project) }
+            self?.finishChoice(sheet, startsChat: project != NewChatSheetView.newProjectTag) { start(bot, project) }
         }
         // A bot's recent projects: the ones the sheet started for it, then the ones its newest chats are in.
         let chats = (store?.sessions ?? []).sorted { ($0.lastActive ?? .distantPast) > ($1.lastActive ?? .distantPast) }
@@ -757,7 +864,7 @@ extension AppModel: SessionsServices {}
         if let profile { start(profile); return }
         let usual = projectDefaultBot(key: key)
         if !asks, let usual { start(usual); return }
-        chooseBot(project: (label, holders.map(\.profile)), usual: (usual, { [weak self] bot in
+        chooseBot(project: (label, holders.map(\.profile)), startsChat: true, usual: (usual, { [weak self] bot in
             self?.store?.setProjectBotChoice(key, bot)
         }), start)
     }
@@ -819,7 +926,7 @@ extension AppModel: SessionsServices {}
     /// bots that have it, which are listed first; the others follow under "Other Bots".
     /// [project-default-bot] `usual`: the project's default bot (its row says Default) and what a hold on a row's Make
     /// Default calls.
-    func chooseBot(project: (name: String, bots: [String])? = nil,
+    func chooseBot(project: (name: String, bots: [String])? = nil, startsChat: Bool = false,
                    usual: (bot: String?, set: (String) -> Void)? = nil, _ picked: @escaping (String) -> Void) {
         var bots = services.bots.filter { !$0.hidden || $0.id == "default" || project?.bots.contains($0.id) == true }
         if drawerOpen != nil, let project {
@@ -857,10 +964,10 @@ extension AppModel: SessionsServices {}
         }
         // [ui-sizing] The scaled root, as every hosted page: its bot names stayed 17 pt beside 75 pt faces at 150 %.
         let picker = UIHostingController(rootView: InkBotScaledRoot(ChooseBotView(groups: groups, usual: usual?.bot,
-                                                                                  project: project?.name, setUsual: setUsual) { bot in
+                                                                                  project: project?.name, setUsual: setUsual) { [weak self] bot in
+            guard !box.delivered else { return }
             guard let sheet = box.sheet, sheet.presentingViewController != nil else { deliver(bot.id); return }
-            sheet.dismiss(animated: true) { deliver(bot.id) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { deliver(bot.id) }
+            self?.finishChoice(sheet, startsChat: startsChat) { deliver(bot.id) }
         }))
         picker.view.backgroundColor = InkBotPalette.sheetPage   // [glass] the glass shows around the rows
         let chooser = ChatSheet.wrap(picker, title: project == nil ? String(localized: "Choose a Bot") : String(localized: "New Chat"))
@@ -882,7 +989,7 @@ extension AppModel: SessionsServices {}
         if let starter = services as? BotChatStarting, let bot = services.bots.first(where: { $0.id == profile }) {
             let chat = start.isEmpty ? starter.newChat(for: bot, folder: folder) : starter.newChat(for: bot, folder: folder, start: start)
             if let drawerOpen { drawerOpen(chat) }
-            else { host?.openChat(model: chat, fresh: true) }
+            else { host?.openChat(model: chat, fresh: true, animated: !stagingPhoneChat) }
             return
         }
         guard let store else { return }
@@ -992,7 +1099,7 @@ extension AppModel: SessionsServices {}
     /// the way back drawn under it (not while Show › Archived is on: the row comes back marked). An Undo tapped before
     /// the gateway answered waits for the archive, then unarchives. On an archived row the same verb unarchives (no
     /// pill: "Unarchived" shows once the gateway has it).
-    func archive(_ session: SessionSummary) {
+    func archive(_ session: SessionSummary, compact: Bool = false) {
         guard let store else { return }
         Haptics.play(.selection)
         let resolved = drawerSearch?.raw(session)
@@ -1009,9 +1116,12 @@ extension AppModel: SessionsServices {}
         let page = onProjectPage
         let wayBack = drawerOpen == nil ? (page ? SessionActionText.doneWayBack : SessionActionText.archivedWayBack)
             : (page ? String(localized: "Find it in Done in this project.") : String(localized: "Find it in Archived."))
-        let pill = store.readOnlyGateway ? nil : UndoPill.show(label: page ? String(localized: "Done “\(rowTitle(session))”") : String(localized: "Archived “\(rowTitle(session))”"),
-                                                                    wayBack: wayBack, showsWayBack: drawerOpen != nil || page || !store.view.showArchived,
-                                                                    in: surface) { [self] in
+        let label = compact
+            ? (page ? String(localized: "Done") : String(localized: "Archived"))
+            : (page ? String(localized: "Done “\(rowTitle(session))”") : String(localized: "Archived “\(rowTitle(session))”"))
+        let pill = store.readOnlyGateway ? nil : UndoPill.show(label: label, wayBack: wayBack,
+            showsWayBack: !compact && (drawerOpen != nil || page || !store.view.showArchived),
+            in: surface) { [self] in
             Task {
                 guard (try? await archiving.value) != nil, self.store === store else { return }
                 var archived = session
@@ -1083,6 +1193,16 @@ extension AppModel: SessionsServices {}
     /// Rename… : a prompt with the title, Save off until it changes.
     func rename(_ session: SessionSummary) {
         guard let host = presenter, let store else { return }
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            InkTitleDetail.editChat(from: host, current: session.title, identifier: "session.rename",
+                                    owner: session.owner) { [weak self] typed in
+                guard self?.store === store else { throw MenusError.offline }
+                let stored = try await store.rename(session, to: typed)
+                if self?.store === store { self?.drawerSearch?.invalidate(session) }
+                return stored
+            }
+            return
+        }
         TextPrompt.present(title: String(localized: "Rename Chat"), text: session.title, placeholder: String(localized: "Untitled Chat"), action: String(localized: "Save"), requireChange: true,
                            identifier: "session.rename", selectText: true, from: host) { [weak self] text in
             guard self?.store === store else { return }
@@ -1503,7 +1623,7 @@ struct NewChatSheetView: View {
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Color.inkBotTintText)
-            .frame(height: InkBotFont.scaled(44))
+            .frame(minHeight: max(44, InkBotFont.scaled(44)))
             .contentShape(Rectangle())
         }
         .listRowInsets(Self.rowInsets)
@@ -1564,7 +1684,7 @@ struct NewChatSheetView: View {
                     Text("\(projects.count)").foregroundStyle(Color.inkBotLabel2)
                     Image(systemName: "chevron.right").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel3)
                 }
-                .frame(height: InkBotFont.scaled(44))
+                .frame(minHeight: max(44, InkBotFont.scaled(44)))
                 .contentShape(Rectangle())
             }
             .listRowInsets(Self.rowInsets)
@@ -1598,7 +1718,7 @@ struct NewChatSheetView: View {
                 Text("Start Chat")
                     .font(Font.inkBot(.body, weight: .semibold))
                     .frame(maxWidth: .infinity)
-                    .frame(height: InkBotFont.scaled(34))
+                    .frame(minHeight: InkBotFont.scaled(34))
             }
             .inkBotProminentButtonStyle()
             .buttonBorderShape(.capsule)
@@ -1619,28 +1739,38 @@ private struct NewChatProjectRow: View {
     /// The sheet keeps a name to one line (it is as tall as its rows); All Projects, which scrolls, gives it two.
     var lines = 1
     var action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: dp(12)) {
                 ProjectLookMark(look: look, size: 17, defaultFilled: false)
                     .frame(width: InkBotFont.scaled(24))
-                // A long name is cut in the middle, so two that start alike ("acme-platform-…-web", "…-api") still
-                // read apart (owner 2026-11-11: "Test for very long project titles"). VoiceOver reads it whole.
-                Text(title).foregroundStyle(Color.inkBotLabel).lineLimit(lines).truncationMode(.middle)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
-                if last {
-                    Text("Last Used")
-                        .font(Font.inkBot(.caption2, weight: .semibold))
-                        .foregroundStyle(Color.inkBotTintText)
-                        .padding(.horizontal, dp(8)).padding(.vertical, dp(4))
-                        .background(Color.inkBotTint.opacity(0.18), in: RoundedRectangle(cornerRadius: dp(8), style: .continuous))
+                let stacked = typeSize.isAccessibilitySize
+                let layout = stacked
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: InkBotSpace.s4))
+                    : AnyLayout(HStackLayout(spacing: InkBotSpace.s8))
+                layout {
+                    Text(title)
+                        .foregroundStyle(Color.inkBotLabel)
+                        .lineLimit(stacked ? nil : lines)
+                        .truncationMode(.middle)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !stacked { Spacer(minLength: 0) }
+                    if last {
+                        Text("Last Used")
+                            .font(Font.inkBot(.caption, weight: .semibold))
+                            .foregroundStyle(Color.inkBotTintText)
+                            .padding(.horizontal, dp(8)).padding(.vertical, dp(4))
+                            .background(Color.inkBotTint.opacity(0.12), in: RoundedRectangle(cornerRadius: dp(8), style: .continuous))
+                            .layoutPriority(1)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, lines > 1 ? dp(6) : 0)
-            .frame(minHeight: InkBotFont.scaled(44))
-            .frame(height: lines > 1 ? nil : InkBotFont.scaled(44))
+            .padding(.vertical, lines > 1 || typeSize.isAccessibilitySize ? dp(6) : 0)
+            .frame(minHeight: max(44, InkBotFont.scaled(44)))
             .contentShape(Rectangle())
         }
     }
@@ -1680,7 +1810,7 @@ struct NewChatAllProjectsView: View {
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("new-chat-all-search")
                 }
-                .frame(height: InkBotFont.scaled(40))
+                .frame(minHeight: max(44, InkBotFont.scaled(40)))
                 .listRowInsets(EdgeInsets(top: 0, leading: NewChatSheetView.rowSide, bottom: 0, trailing: NewChatSheetView.rowSide))
             }
             .inkBotSheetRows()

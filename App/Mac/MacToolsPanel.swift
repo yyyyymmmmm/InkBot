@@ -22,10 +22,9 @@ struct MacTool: Identifiable {
         let wanted = Set(ids)
         for section in sections {
             for row in section.rows() where wanted.contains(row.id) && row.card == nil && available[row.id] == nil {
-                let tint = ["terminal", "command-center"].contains(row.id) ? InkBotPalette.label2 : row.tile
                 let detail = details[row.id].map { MoreRowStatus(text: $0, isIssue: false, spoken: $0) }
                 let aliases = openClaw ? SettingsSearch.openClawMoreKeywords[row.id] ?? [] : []
-                available[row.id] = Self(id: row.id, title: row.title, group: section.header ?? "Tools",
+                available[row.id] = Self(id: row.id, title: row.title, group: section.header ?? String(localized: "Tools"),
                     symbol: MoreLauncher.symbol(row), tint: InkBotPalette.label,
                     status: row.status?() ?? detail, dimmed: row.dimmed, movable: movable.contains(row.id),
                     current: current == PagesTabs.placeTag(row.id),
@@ -71,7 +70,7 @@ struct MacToolsPanel: View {
 
     var body: some View {
         let results = MacTool.matching(tools, query: query)
-        let chosen = selection ?? (query.isEmpty ? nil : results.first?.id)
+        let chosen = results.first(where: { $0.id == selection })?.id ?? (query.isEmpty ? nil : results.first?.id)
         GeometryReader { geometry in
             let narrow = geometry.size.width < dp(705)
             ZStack {
@@ -142,7 +141,10 @@ struct MacToolsPanel: View {
                     return .handled
                 }
             if !query.isEmpty {
-                Button { query = ""; filtering = true } label: { Image(systemName: "xmark.circle.fill") }
+                Button { query = ""; filtering = true } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .frame(width: dp(32), height: dp(32)).contentShape(Rectangle())
+                }
                     .foregroundStyle(Color.inkBotLabel2).accessibilityLabel("Clear search")
             }
         }
@@ -154,7 +156,7 @@ struct MacToolsPanel: View {
     private func content(_ results: [MacTool], selected: String?, list: Bool) -> some View {
         let grouped = MoreSearch.normalize(query).isEmpty
         let groups = grouped ? results.reduce(into: [String]()) { if !$0.contains($1.group) { $0.append($1.group) } } : [""]
-        let columns = Array(repeating: GridItem(.flexible(), spacing: dp(12)), count: list ? 1 : 3)
+        let columns = list ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: dp(208)), spacing: dp(12))]
         return VStack(alignment: .leading, spacing: dp(24)) {
             ForEach(groups, id: \.self) { name in
                 VStack(alignment: .leading, spacing: dp(10)) {
@@ -180,6 +182,20 @@ struct MacToolsPanel: View {
         let perform: (Action) -> Void
         @State private var hovering = false
 
+        private var title: some View {
+            HStack(alignment: .firstTextBaseline, spacing: InkBotSpacing.fieldGap) {
+                Text(tool.title).font(Font.inkBot(.body, weight: .medium)).multilineTextAlignment(.leading)
+                if tool.current { Image(systemName: "checkmark").foregroundStyle(Color.inkBotTint) }
+            }
+        }
+
+        @ViewBuilder private var status: some View {
+            if let status = tool.status {
+                Text(status.text).font(Font.inkBot(.footnote)).multilineTextAlignment(.leading)
+                    .foregroundStyle(status.isIssue ? Color.inkBotRed : Color.inkBotLabel2)
+            }
+        }
+
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: dp(list ? 10 : 17))
             ZStack(alignment: list ? .trailing : .topTrailing) {
@@ -191,15 +207,20 @@ struct MacToolsPanel: View {
                                 .frame(width: dp(list ? 23 : 28), height: dp(list ? 23 : 28))
                                 .foregroundStyle(Color(uiColor: tool.tint)).accessibilityHidden(true)
                         }
-                        HStack(spacing: dp(8)) {
-                            Text(tool.title).font(Font.inkBot(.body, weight: .medium)).multilineTextAlignment(.leading)
-                            if tool.current { Image(systemName: "checkmark").foregroundStyle(Color.inkBotTint) }
-                            Spacer(minLength: 0)
-                            if let status = tool.status {
-                                Text(status.text).font(Font.inkBot(.footnote))
-                                    .foregroundStyle(status.isIssue ? Color.inkBotRed : Color.inkBotLabel2)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: dp(8)) {
+                                title.fixedSize()
+                                Spacer(minLength: 0)
+                                status.fixedSize()
                             }
-                        }.padding(.trailing, list && tool.movable ? dp(36) : 0)
+                            VStack(alignment: .leading, spacing: InkBotSpacing.titleGap) {
+                                title
+                                status
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.trailing, (list || tool.symbol == nil) && tool.movable ? dp(36) : 0)
                     }
                     .foregroundStyle(tool.dimmed ? Color.inkBotLabel2 : Color.inkBotLabel)
                     .padding(.horizontal, dp(list ? 12 : 17))

@@ -164,8 +164,12 @@ import UIKit
     /// The app's own add-ons, updated by the add-on sheet.
     nonisolated static let ownAddOns: Set<String> = [PushPolicy.pluginName, PushSetupOffer.browserPlugin, ProactivePlugin.pluginName, "inkbot-screen"]
 
+    private nonisolated static func eligible(_ name: String) -> Bool {
+        !ownAddOns.contains(name) && !PluginCatalogEntry.isRetired(name)
+    }
+
     /// A plugin this reminder counts: Hermes says it has an update, and it isn't one of the app's add-ons.
-    nonisolated static func counts(_ plugin: PluginInfo) -> Bool { plugin.updateAvailable && !ownAddOns.contains(plugin.name) && !PluginCatalogEntry.isRetired(plugin.name) }
+    nonisolated static func counts(_ plugin: PluginInfo) -> Bool { plugin.updateAvailable && eligible(plugin.name) }
 
     /// The signed-in account's reminder; "" (signed out) has none.
     func use(account: String) {
@@ -191,7 +195,7 @@ import UIKit
               var cached = try? JSONDecoder().decode(Saved.self, from: data) else { return Saved() }
         // Old reminders may predate the catalog filter. Keep refresh times and per-account holds intact.
         cached.items = cached.items.compactMapValues { items in
-            let active = items.filter { !PluginCatalogEntry.isRetired($0.name) }
+            let active = items.filter { Self.eligible($0.name) }
             return active.isEmpty ? nil : active
         }
         return cached

@@ -48,7 +48,7 @@
     </div>
   </header>
   <main>
-    <section class="hero" id="overview" aria-labelledby="headline">
+    <section class="hero" id="overview" tabindex="-1" aria-labelledby="headline">
       <div class="sky" aria-hidden="true"></div>
       <div class="intro">
         <h1 id="headline">把 <span>AI</span> 智能体<em>装进口袋</em></h1>
@@ -96,7 +96,7 @@
       </div>
     </section>
 
-    <section id="features" class="section wrap">
+    <section id="features" class="section wrap" tabindex="-1">
       <div class="section-title">
         <h2>工作进展，一目了然</h2>
         <p>在 iPhone、iPad 和 Mac 上，<br class="compact">跟进每个智能体的工作。</p>
@@ -138,7 +138,7 @@
       </div>
     </section>
 
-    <section class="personal section" id="appearance">
+    <section class="personal section" id="appearance" tabindex="-1">
       <div class="wrap">
         <div class="section-title">
           <h2>选一个喜欢的样子</h2>
@@ -166,7 +166,7 @@
         </div>
       </div>
     </section>
-    <section id="connect" class="guide section">
+    <section id="connect" class="guide section" tabindex="-1">
       <div class="wrap">
         <p class="kicker">连接指南</p>
         <h2>接入你的智能体</h2>
@@ -187,7 +187,7 @@
         <button class="link" data-open="demo">还没有网关？先体验离线示例<svg><use href="#arrow"/></svg></button>
       </div>
     </section>
-    <section id="faq" class="section wrap">
+    <section id="faq" class="section wrap" tabindex="-1">
       <div><p class="kicker">常见问题</p><h2>使用前，你可能想知道</h2></div>
       <div class="questions">
         <details><summary>InkBot 自带 AI 服务吗？</summary><p>InkBot 是原生客户端。真实对话和任务需要连接你有权访问的 Hermes Agent 或 OpenClaw 网关，模型和工具由所连接的服务提供。</p></details>
@@ -207,7 +207,7 @@
     <button class="icon close" aria-label="关闭"><svg><use href="#close"/></svg></button>
     <img src="assets/chat-wing.png" width="64" height="64" alt="">
     <h2 id="start-title">开始使用 InkBot</h2>
-    <p>已安装客户端？按指南接入你的网关。还没有网关，也可以先用示例整理会议待办、准备文件对比草稿。</p>
+    <p>已有网关？按指南连接。没有网关也能体验离线示例。</p>
     <a class="btn" href="#connect">查看连接指南<svg><use href="#arrow"/></svg></a>
     <button class="btn outline" data-open="demo">体验离线示例</button>
     <details>
@@ -217,7 +217,7 @@
 mkdir -p InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
 cp Package.resolved InkBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 open InkBot.xcodeproj</code></pre>
-      <button class="link copy">复制命令</button>
+      <button class="link copy" aria-live="polite">复制命令</button>
       <p>选择 InkBot 方案和 iPhone 模拟器运行。Debug 版默认进入登录表单，首次启动时加上 -InkBotDebugWelcome YES 可打开欢迎页。真机运行需配置自己的开发团队与签名。</p>
     </details>
   </dialog>
@@ -225,7 +225,7 @@ open InkBot.xcodeproj</code></pre>
     <button class="icon close" aria-label="关闭"><svg><use href="#close"/></svg></button>
     <h2 id="demo-title">体验 InkBot</h2>
     <div class="modes" role="group" aria-label="选择离线示例">
-      <button aria-pressed="true">会议待办</button><button aria-pressed="false">文件对比</button>
+      <button aria-pressed="true" aria-controls="meeting">会议待办</button><button aria-pressed="false" aria-controls="files">文件对比</button>
     </div>
     <div id="meeting">
       <blockquote>今天先分享新版设计稿，周三安排可用性测试，周五一起汇总测试反馈。</blockquote>
@@ -249,8 +249,8 @@ open InkBot.xcodeproj</code></pre>
         <button class="btn review" disabled>在聊天中检查</button>
       </form>
       <div class="draft" hidden>
-        <h3></h3><p></p><blockquote></blockquote>
-        <p>这是待确认的聊天草稿。实际处理时，智能体需要有权访问原文件。</p>
+        <h3 tabindex="-1"></h3><p></p><blockquote></blockquote>
+        <p>草稿待确认。处理文件需授予智能体读取权限。</p>
         <button class="btn revise">返回编辑</button>
       </div>
     </div>

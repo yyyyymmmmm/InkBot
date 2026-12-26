@@ -1,5 +1,5 @@
-// The Bots page's bar and pinned tiles end to end, against the settings fixture: the trailing capsule (Filter, Search,
-// and the + that makes bots, group chats and sections), the folding search, the filter menu, rearranging pinned tiles
+// The Bots page's bar and pinned tiles end to end, against the settings fixture: the + that creates bots, group chats
+// and sections, search activation, the filter menu, rearranging pinned tiles
 // by drag (kept across a relaunch), and the long-press menu of a row and of a tile (screenshots: nothing may draw over
 // the lifted preview). Run with
 //   HQN_SETTINGS_PORTS="9900 9901 9902" HQN_E2E_ONLY="testBB1_…" scripts/e2e-settings.sh <SIM>
@@ -41,26 +41,31 @@ extension SettingsEndToEndTests {
         }
     }
 
-    // MARK: - BB2 The capsule: Search unfolds, filters, keeps its query across tabs, folds away
+    // MARK: - BB2 Search filters, keeps its query across tabs and closes
 
     @MainActor func searchButton(_ app: XCUIApplication) -> XCUIElement {
         let byID = app.buttons["bots.search"]
-        if !byID.exists && app.buttons["inkbot.navigation"].exists {
-            app.buttons["bots.filter"].firstMatch.tap()
-            return app.buttons["inkbot.search.bots.filter"].firstMatch
-        }
+        if UIDevice.current.userInterfaceIdiom == .phone { return byID.firstMatch }
         return byID.exists ? byID : app.navigationBars.buttons["Search"].firstMatch
     }
 
     @MainActor func testBB2_SearchBehindTheMagnifier() throws {
         let app = launchSignedIn()
-        XCTAssertFalse(app.searchFields.firstMatch.exists, "no search field until the magnifier opens it")
+        XCTAssertFalse(app.searchFields.firstMatch.exists, "the native search field opens on tap")
         XCTAssertFalse(app.buttons["bots.settings"].exists, "Settings lives in More")
-        let magnifier = searchButton(app)
-        XCTAssertTrue(magnifier.waitForExistence(timeout: 5), "the magnifier")
-        XCTAssertTrue(app.buttons["bots.compose"].exists, "the + beside it")   // [bots-plus] its id stays "compose"
+        let search = searchButton(app)
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(search.isHittable)
+        let compose = app.buttons["bots.compose"]
+        XCTAssertTrue(compose.exists)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertEqual(app.buttons.matching(identifier: "bots.search").count, 1)
+            XCTAssertGreaterThanOrEqual(search.frame.minY, compose.frame.maxY)
+            XCTAssertGreaterThanOrEqual(search.frame.height, 44)
+            XCTAssertGreaterThan(search.frame.width, app.frame.width * 0.75)
+        }
         shot(app, "bots-bar-capsule")
-        magnifier.tap()
+        search.tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 3), "the field unfolds")
         field.typeText("ivy")

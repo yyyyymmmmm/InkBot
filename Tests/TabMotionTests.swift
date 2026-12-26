@@ -139,6 +139,51 @@ struct TabMotionTests {
         }
     }
 
+    /// The phone uses its own paths rather than any of the SF symbol names
+    /// below. Check UITabBarItem round trips, active art and the cached cycle.
+    @Test func primaryIconsUseTheirOwnArtwork() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tabmotion-strips/ink")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let items: [(InkBotTab, InkTabArt.Face, String)] = [
+            (.sessions, .sessions, "sessions"), (.bots, .bots, "bots"),
+            (.jobs, .jobs, "jobs"), (.workspace, .workspace, "workspace"),
+            (.jobs, .jobs, "running")
+        ]
+        for (tab, face, name) in items {
+            let running = name == "running"
+            let item = UITabBarItem(title: name, image: TabIcons.primary(tab, running: running),
+                                    selectedImage: TabIcons.primary(tab, active: true, running: running))
+            let idle = try #require(item.image)
+            let selected = try #require(TabIcons.selectionSource(item))
+            let displayed = try #require(item.selectedImage)
+            #expect(displayed.pngData() == selected.pngData())
+            let idleArt = try #require(TabIcons.inkArt(of: idle))
+            let art = try #require(TabIcons.inkArt(of: selected))
+            #expect(idleArt.face == face && !idleArt.active)
+            #expect(art.face == face && art.active && art.running == running)
+            #expect(TabMotion.kind(of: idle) == .ink(idleArt))
+            #expect(TabMotion.kind(of: selected) == .ink(art))
+            let icon = UIImageView(image: selected)
+            let sequence = try #require(TabMotion.motion(.ink(art), source: selected, in: icon))
+            let cached = try #require(TabMotion.motion(.ink(art), source: selected, in: icon))
+            #expect(sequence.frames.count == 37)
+            #expect(sequence.frames.first === sequence.frames.last)
+            #expect(cached.frames.first === sequence.frames.first)
+            #expect(sequence.size == selected.size && idle.size == selected.size)
+            #expect(sequence.duration > 0.6 && sequence.duration < 0.65)
+            let first = try #require(sequence.frames.first)
+            let still = first.dataProvider?.data as Data?
+            #expect(sequence.frames.allSatisfy { $0.width == first.width && $0.height == first.height })
+            #expect(sequence.frames.contains { $0.dataProvider?.data as Data? != still })
+            try idle.pngData()?.write(to: folder.appendingPathComponent("\(name)-idle.png"))
+            try selected.pngData()?.write(to: folder.appendingPathComponent("\(name)-active.png"))
+            for (index, frame) in sequence.frames.enumerated() {
+                try UIImage(cgImage: frame).pngData()?.write(to: folder.appendingPathComponent("\(name)-\(index).png"))
+            }
+            Self.saveStrip(sequence, name: name)
+        }
+    }
+
     @Test(arguments: [false, true])
     func everyTabIconMoves(bold: Bool) {
         var tried: [(String, UIImage)] = []

@@ -5,6 +5,245 @@
 import SwiftUI
 import UIKit
 
+// MARK: - First connection
+
+/// The same 200 × 160 drawing is used for the large illustration, picker and sign-in heading.
+struct InkBotPartnerMark: View {
+    let engine: GatewayEngine
+
+    var body: some View {
+        let blue = Color.inkBotTint
+        let ink = Color.inkBotTintText
+        let paper = Color.inkBotPage
+        Canvas { context, size in
+            let scale = min(size.width / 200, size.height / 160)
+            context.translateBy(x: size.width / 2 - 100 * scale, y: size.height / 2 - 80 * scale)
+            context.scaleBy(x: scale, y: scale)
+            let fill = GraphicsContext.Shading.linearGradient(
+                Gradient(stops: [.init(color: blue, location: 0), .init(color: ink, location: 0.94)]),
+                startPoint: CGPoint(x: 20, y: 12), endPoint: CGPoint(x: 87, y: 143))
+            switch engine {
+            case .hermes:
+                context.fill(Self.wing, with: fill)
+                context.fill(Self.bird, with: fill)
+                context.fill(Self.quill, with: .color(paper.opacity(0.85))) // scale-ok: prototype vector highlight
+                context.fill(Self.tail, with: .color(blue.opacity(0.53))) // scale-ok: prototype vector shadow
+                context.fill(Path(ellipseIn: CGRect(x: 142, y: 37, width: 8, height: 8)), with: .color(paper))
+            case .openclaw:
+                context.fill(Self.shell, with: fill)
+                context.fill(Self.pincer, with: fill)
+                context.fill(Self.otherPincer, with: fill)
+                context.stroke(Self.feelers, with: .color(blue), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                context.fill(Self.eyes, with: .color(paper))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private static let wing = Path { p in
+        p.move(to: CGPoint(x: 23, y: 50))
+        p.addQuadCurve(to: CGPoint(x: 65, y: 30), control: CGPoint(x: 36, y: 40))
+        p.addQuadCurve(to: CGPoint(x: 110, y: 13), control: CGPoint(x: 92, y: 18))
+        p.addQuadCurve(to: CGPoint(x: 115, y: 30), control: CGPoint(x: 130, y: 7))
+        p.addLine(to: CGPoint(x: 92, y: 65))
+        p.addQuadCurve(to: CGPoint(x: 60, y: 83), control: CGPoint(x: 81, y: 82))
+        p.addLine(to: CGPoint(x: 32, y: 84))
+        p.addLine(to: CGPoint(x: 65, y: 68))
+        p.addQuadCurve(to: CGPoint(x: 23, y: 50), control: CGPoint(x: 33, y: 71))
+        p.closeSubpath()
+    }
+
+    private static let bird = Path { p in
+        p.move(to: CGPoint(x: 80, y: 79))
+        p.addQuadCurve(to: CGPoint(x: 125, y: 36), control: CGPoint(x: 103, y: 64))
+        p.addQuadCurve(to: CGPoint(x: 159, y: 33), control: CGPoint(x: 144, y: 24))
+        p.addLine(to: CGPoint(x: 185, y: 45))
+        p.addLine(to: CGPoint(x: 158, y: 54))
+        p.addQuadCurve(to: CGPoint(x: 102, y: 109), control: CGPoint(x: 140, y: 90))
+        p.addQuadCurve(to: CGPoint(x: 25, y: 125), control: CGPoint(x: 73, y: 124))
+        p.addQuadCurve(to: CGPoint(x: 80, y: 79), control: CGPoint(x: 67, y: 105))
+        p.closeSubpath()
+    }
+
+    private static let quill = Path { p in
+        p.move(to: CGPoint(x: 28, y: 114))
+        p.addQuadCurve(to: CGPoint(x: 128, y: 45), control: CGPoint(x: 94, y: 88))
+        p.addQuadCurve(to: CGPoint(x: 28, y: 114), control: CGPoint(x: 111, y: 107))
+        p.closeSubpath()
+    }
+
+    private static let tail = Path { p in
+        p.move(to: CGPoint(x: 38, y: 135))
+        p.addQuadCurve(to: CGPoint(x: 125, y: 106), control: CGPoint(x: 97, y: 127))
+        p.addQuadCurve(to: CGPoint(x: 38, y: 135), control: CGPoint(x: 91, y: 148))
+        p.closeSubpath()
+    }
+
+    private static let shell = Path { p in
+        p.move(to: CGPoint(x: 64, y: 55))
+        p.addQuadCurve(to: CGPoint(x: 135, y: 55), control: CGPoint(x: 97, y: 18))
+        p.addQuadCurve(to: CGPoint(x: 148, y: 106), control: CGPoint(x: 153, y: 80))
+        p.addQuadCurve(to: CGPoint(x: 102, y: 138), control: CGPoint(x: 142, y: 136))
+        p.addQuadCurve(to: CGPoint(x: 51, y: 108), control: CGPoint(x: 55, y: 137))
+        p.addQuadCurve(to: CGPoint(x: 64, y: 55), control: CGPoint(x: 46, y: 82))
+        p.closeSubpath()
+    }
+
+    private static let pincer = Path { p in
+        p.move(to: CGPoint(x: 41, y: 117))
+        p.addQuadCurve(to: CGPoint(x: 14, y: 67), control: CGPoint(x: 8, y: 103))
+        p.addQuadCurve(to: CGPoint(x: 34, y: 36), control: CGPoint(x: 16, y: 50))
+        p.addLine(to: CGPoint(x: 35, y: 63))
+        p.addLine(to: CGPoint(x: 54, y: 50))
+        p.addQuadCurve(to: CGPoint(x: 43, y: 83), control: CGPoint(x: 60, y: 72))
+        p.addQuadCurve(to: CGPoint(x: 57, y: 102), control: CGPoint(x: 39, y: 98))
+        p.closeSubpath()
+    }
+
+    private static let otherPincer = pincer.applying(CGAffineTransform(translationX: 200, y: 0).scaledBy(x: -1, y: 1))
+
+    private static let feelers = Path { p in
+        p.move(to: CGPoint(x: 81, y: 47))
+        p.addQuadCurve(to: CGPoint(x: 61, y: 23), control: CGPoint(x: 77, y: 30))
+        p.move(to: CGPoint(x: 119, y: 47))
+        p.addQuadCurve(to: CGPoint(x: 139, y: 23), control: CGPoint(x: 123, y: 30))
+        p.move(to: CGPoint(x: 74, y: 127))
+        p.addLine(to: CGPoint(x: 64, y: 143))
+        p.move(to: CGPoint(x: 126, y: 127))
+        p.addLine(to: CGPoint(x: 136, y: 143))
+    }
+
+    private static let eyes = Path { p in
+        for x: CGFloat in [78, 113] {
+            p.addRoundedRect(in: CGRect(x: x, y: 75, width: 9, height: 18), cornerSize: CGSize(width: 4.5, height: 4.5))
+        }
+    }
+}
+
+/// Reveal the existing text layout in place. This avoids changing line breaks as a letter lands,
+/// keeps the form below still, and leaves one complete heading in the accessibility tree.
+struct InkBotTypedHeading: View {
+    let title: String
+    let busy: Bool
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title) private var cursorSpace: CGFloat = 12
+
+    var body: some View {
+        PrintedTitle(title: title, busy: busy, still: reduced || InkBotMotion.reduced || voiceOver || typeSize.isAccessibilitySize)
+            .id(title)
+            .font(Font.inkBot(.title, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.trailing, cursorSpace)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(Text(verbatim: title))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private struct PrintedTitle: View {
+        let title: String
+        let busy: Bool
+        let still: Bool
+        @State private var elapsed = 0.0
+
+        var body: some View {
+            Text(verbatim: title)
+                .textRenderer(HeadingPress(elapsed: elapsed, length: title.count, tint: .inkBotTint, paused: still || busy))
+                .onAppear {
+                    // Stop after three blinks. Changing the title creates a new press via .id above.
+                    let duration = max(3.75, Double(title.count) * 0.041 + 0.19)
+                    withAnimation(still || busy ? nil : .linear(duration: duration)) { elapsed = duration } // motion-ok: still includes Reduce Motion
+                }
+        }
+    }
+}
+
+private nonisolated struct HeadingPress: TextRenderer {
+    var elapsed: Double
+    let length: Int
+    let tint: Color
+    let paused: Bool
+
+    var animatableData: Double {
+        get { elapsed }
+        set { elapsed = newValue }
+    }
+
+    var displayPadding: EdgeInsets { EdgeInsets(top: 4, leading: 4, bottom: 10, trailing: 32) }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        guard !paused else {
+            for line in layout { context.draw(line) }
+            return
+        }
+        var last: CGRect?
+        var lastAge = 0.0
+        var index = 0
+        reveal: for line in layout {
+            for run in line {
+                for glyph in run {
+                    let strike = Double(index) * 0.041 + 0.003 * sin(Double(index * 37 + length))
+                    let age = elapsed - strike
+                    guard age >= 0 else { break reveal }
+                    let bounds = glyph.typographicBounds.rect
+                    if age >= 0.155 {
+                        context.draw(glyph)
+                    } else {
+                        let p = max(0, min(1, (age - 0.10) / 0.055))
+                        let rebound = 1 - IntroMotion.spring(age, decay: 27, frequency: 43).value
+                        let d = CGFloat(rebound * (1 - p * p * (3 - 2 * p)))
+                        let anchor = CGPoint(x: bounds.midX, y: bounds.minY + bounds.height * 0.75)
+                        var pressed = context
+                        pressed.translateBy(x: anchor.x, y: anchor.y + 6.2 * d)
+                        pressed.scaleBy(x: 1 + 0.14 * d, y: 1 - 0.25 * d)
+                        pressed.translateBy(x: -anchor.x, y: -anchor.y)
+                        pressed.draw(glyph)
+                    }
+                    last = bounds
+                    lastAge = age
+                    index += 1
+                }
+            }
+        }
+        guard let last, last.height > 0 else { return }
+        let scale = IntroMotion.spring(elapsed, decay: 18, frequency: 20).value * (1 - 0.16 * exp(-40 * lastAge))
+        let height = last.height * 0.72 * CGFloat(scale)
+        let cursor = CGRect(x: last.maxX + last.height * 0.11, y: last.midY - height / 2,
+                            width: last.height * 0.15, height: height)
+        let cycle = min(elapsed, 3.75).truncatingRemainder(dividingBy: 1.25) / 1.25
+        let phase = cycle < 0.55 ? cycle / 0.55 : (1 - cycle) / 0.45
+        let opacity = 1 - 0.85 * phase * phase * (3 - 2 * phase)
+        context.fill(Path(roundedRect: cursor, cornerRadius: 2), with: .color(tint.opacity(opacity)))
+    }
+}
+
+/// Inherits the button's foreground. Keep the anchor stationary while the cursor contracts.
+struct InkBotWaitingCursor: View {
+    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 20
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var origin = Date.now
+
+    var body: some View {
+        let still = reduced || InkBotMotion.reduced
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: still)) { tick in
+            let time = max(0, tick.date.timeIntervalSince(origin))
+            let phase = still ? 0 : time.truncatingRemainder(dividingBy: 0.78) / 0.78
+            let p = phase < 0.45 ? phase / 0.45 : (1 - phase) / 0.55
+            let pulse = p * p * (3 - 2 * p)
+            Capsule()
+                .scaleEffect(x: 1, y: 1 - 0.7 * pulse)
+                .opacity(1 - 0.45 * pulse)
+        }
+        .frame(width: height * 0.215, height: height)
+        .background(InkBotCursorAnchor())
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Rich text
 
 /// The copy's small markup (OnboardingCopy.swift): `**bold**`, `[[key cap]]`, `` `code` ``, `<<text|address>>`.
@@ -91,7 +330,7 @@ nonisolated enum GuideText {
             case .link(let s, let address):
                 var run = AttributedString(s)
                 run.link = URL(string: address)
-                run.foregroundColor = Color(uiColor: InkBotPalette.tint)
+                run.foregroundColor = Color(uiColor: InkBotPalette.tintText)
                 result += run
             }
         }
@@ -165,13 +404,34 @@ extension View {
 
 // MARK: - Page
 
+/// Measure the available column before applying the side insets. A narrow sheet
+/// or a split pane can have the same size class as a full-width iPad page.
+private struct ConnectionPageMargins: ViewModifier {
+    let mac: CGFloat
+    @State private var inset = InkBotSpacing.inset(InkBotSpacing.narrowWidth)
+
+    func body(content: Content) -> some View {
+        #if targetEnvironment(macCatalyst)
+        content.padding(.horizontal, mac)
+        #else
+        content.padding(.horizontal, inset)
+            .settingsColumnInset($inset)
+        #endif
+    }
+}
+
+extension View {
+    func connectionPageMargins(mac: CGFloat = dp(24)) -> some View {
+        modifier(ConnectionPageMargins(mac: mac))
+    }
+}
+
 /// One guide screen: the heading (content, not the bar: DECISION D4), the screen's parts, and its error line. The way
 /// on (`footer`: Next, Sign In) is pinned under the words on the page colour, as on the welcome (UX study #123), so the
 /// next thing to tap is in the same place on every screen and never below the fold. At the accessibility text sizes
 /// two pinned buttons would take half the screen, so there the way on ends the page instead.
 /// [Mac calls 2026-11-17] Owner's call (Q19): on the Mac the way on always ends the page, right under the words, as
-/// the sign-in screen's Continue does (pinned, it stood ~340 pt below them at the usual window). iPhone and iPad keep it
-/// pinned.
+/// the sign-in screen's Continue does. Compact-height windows also scroll the footer with the content.
 struct GuidePage<Content: View, Footer: View>: View {
     let id: String
     let heading: String
@@ -181,7 +441,11 @@ struct GuidePage<Content: View, Footer: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(FirstRunLayout.self) private var layout: FirstRunLayout?
 
-    private var pinsFooter: Bool { Footer.self != EmptyView.self && !typeSize.isAccessibilitySize && !DeviceWord.isMac }
+    @Environment(\.verticalSizeClass) private var heightClass
+
+    private var pinsFooter: Bool {
+        Footer.self != EmptyView.self && !typeSize.isAccessibilitySize && heightClass != .compact && !DeviceWord.isMac
+    }
 
     var body: some View {
         FirstRunScroll {
@@ -207,7 +471,7 @@ struct GuidePage<Content: View, Footer: View>: View {
                 }
             }
             .frame(maxWidth: dp(440), alignment: .leading)
-            .padding(.horizontal, dp(24))
+            .connectionPageMargins()
             .firstRunVerticalPadding(top: 8, bottom: 32, centred: layout?.centred == true)
             .frame(maxWidth: .infinity)
             .animation(InkBotMotion.swiftUI(.smooth(duration: InkBotMotion.fade), fades: true), value: error)
@@ -216,7 +480,7 @@ struct GuidePage<Content: View, Footer: View>: View {
             if pinsFooter {
                 VStack(spacing: dp(12)) { footer }
                     .frame(maxWidth: dp(440))
-                    .padding(.horizontal, dp(24))
+                    .connectionPageMargins()
                     .padding(.vertical, dp(12))
                     .frame(maxWidth: .infinity)
                     .background(Color.inkBotPage.ignoresSafeArea(edges: .bottom))
@@ -375,8 +639,8 @@ struct CommandCard<Extra: View>: View {
         GuideCard {
             if let block { GuideBlock(text: block, id: id + ".command") }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: dp(10)) { buttons }
-                VStack(spacing: dp(10)) { buttons }
+                HStack(spacing: dp(InkBotSpacing.controlGap)) { buttons }
+                VStack(spacing: dp(InkBotSpacing.controlGap)) { buttons }
             }
             GuideStatusLine(text: feedback.status, id: id + ".status")
             extra
@@ -437,7 +701,9 @@ struct GuideActionButton: View {
 
     var body: some View {
         let button = Button(action: action) {
-            Text(title).font(Font.inkBot(.headline)).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: height)
+            Text(title).font(Font.inkBot(.headline)).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: height)
         }
         .controlSize(.large)
         .accessibilityIdentifier(id)
@@ -497,7 +763,7 @@ struct GuideChoiceRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: dp(14)) {
+            HStack(spacing: dp(InkBotSpacing.itemGap)) {
                 Image(systemName: symbol)
                     .font(Font.inkBot(.title2))
                     .foregroundStyle(Color.inkBotTint)

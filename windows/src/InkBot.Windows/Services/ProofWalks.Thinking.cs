@@ -30,13 +30,21 @@ internal static partial class ProofWalks
 
     private static async Task ThinkingAsync(Func<string, Task> shot)
     {
+        // Explicit legacy coverage is local to this walk. Do not overwrite the user's preference.
+        var previous = ViewModels.ChatViewModel.PresentationStyle;
+        ViewModels.ChatViewModel.PresentationStyle = ToolCallStyle.Bottom;
+        try { await LegacyThinkingAsync(shot); }
+        finally { ViewModels.ChatViewModel.PresentationStyle = previous; }
+    }
+
+    private static async Task LegacyThinkingAsync(Func<string, Task> shot)
+    {
         var client = AppState.Client ?? throw new InvalidOperationException("not signed in");
         var url = client.Session.Address.ToString();
         if (ThinkingWalkProof.Words() is { } words) throw new InvalidOperationException(words);
         var hub = await Until(() => ListsHub.Current is { } h && h.Bots.HasRoster && h.Bots.Bot(ThinkingWalkProof.Bot) != null ? h : null,
             "the roster with Ivy", 30);
         // At the Bottom, the Mac's default test19e names; the inspector kept on Info, so the click is what opens Steps.
-        ChatDisplaySettings.Style = ToolCallStyle.Bottom;
         FilePreferences.Shared.Set(ThinkingWalkProof.InspectorTabKey, ChatInspector.Tab.Info.ToString());
 
         var chat = await DeliveryChatAsync(hub, ThinkingWalkProof.Bot);

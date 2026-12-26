@@ -86,12 +86,10 @@ public static class SettingsWords
     public static string ResetAppearanceMessage => $"Restores the default theme, look, text size, chat bubbles, and backgrounds on this {DeviceWord.Name}.";
     public static string AppearanceStayFooter => $"Appearance settings stay on this {DeviceWord.Name}.";
 
-    public static string LookNote => $"Draws InkBot like the Hermes desktop app: your theme’s own colors on every screen, square corners and solid bars instead of glass. {DeviceWord.OnlyHere}";
-    public const string ContrastNote = "Sets your messages, boxes, lines and secondary text further apart from the page, in your theme’s own colors. For themes that look flat.";
+    public static string LookNote => $"Hermes Look uses square corners and solid bars. {DeviceWord.OnlyHere}";
+    public const string ContrastNote = "Increases contrast for text, outlines and cards.";
     /// The Mac's note names View › Make Text Bigger (⌘+); Windows has the same keys with Ctrl.
     public static string ScaleNote => $"Makes text, faces and rows larger or smaller, in both looks. Ctrl+Plus and Ctrl+Minus change it too, and Ctrl+0 puts it back. {DeviceWord.OnlyHere}";
-    public const string GridNote = "Themes include the Hermes desktop app's themes and app-only options. Light or Dark (set in Appearance) applies on top.";
-    public static string OneLookNote(Skin skin) => $"{skin.Label} has one look, so Light and Dark draw the same.";
 
     /// Appearance's Look group's footer: a one-look skin's forced mode, then the look note.
     public static string LookFooter(ThemeState state)

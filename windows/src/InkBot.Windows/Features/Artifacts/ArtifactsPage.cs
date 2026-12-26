@@ -578,7 +578,7 @@ public sealed partial class ArtifactsPage : Page, IKeyRefreshing
         {
             if (second.IsTextTrimmed && chat.Length > 0 && second.Text == subtitle && when.Length > 0) second.Text = $"{when} · {chat}";
         };
-        var words = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { name } };
+        var words = new StackPanel { Spacing = InkBot.Shell.PageBar.DetailGap, VerticalAlignment = VerticalAlignment.Center, Children = { name } };
         if (subtitle.Length > 0) words.Children.Add(second);
         var content = new Grid { ColumnSpacing = 12 };
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

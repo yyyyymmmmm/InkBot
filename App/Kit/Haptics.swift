@@ -57,7 +57,18 @@ enum Haptics {
     }
 
     /// Tests and the DEBUG probe: receives every cue that would have played, instead of the system.
-    static var sink: ((Kind) -> Void)?
+    static var sink: ((Kind) -> Void)? {
+        didSet { lastActionAt = nil }
+    }
+
+    // A selection or a confirmation can immediately pop a settings page.
+    // Let that more specific cue win over the navigation impact.
+    private static var lastActionAt: CFTimeInterval?
+
+    static func settingsTransition() {
+        if let lastActionAt, CACurrentMediaTime() - lastActionAt < 0.15 { return }
+        play(.soft)
+    }
 
     /// How many generators this process has asked the system for (the stress plan's L10: zero while off).
     private(set) static var generatorsMade = 0
@@ -102,6 +113,10 @@ enum Haptics {
 
     static func play(_ kind: Kind) {
         guard isOn else { return }
+        switch kind {
+        case .selection, .success, .warning, .error: lastActionAt = CACurrentMediaTime()
+        default: break
+        }
         if let sink { return sink(kind) }
         switch kind {
         case .selection: selectionGen().selectionChanged()

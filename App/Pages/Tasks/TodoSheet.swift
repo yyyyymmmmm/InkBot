@@ -808,7 +808,7 @@ final class TodoSheetHost: UIHostingController<InkBotScaledRoot<TodoSheetView>> 
         listTitle.accessibilityIdentifier = "task.list"
         navigationItem.titleView = listTitle
         watchList()
-        let more = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: [
+        let more = UIBarButtonItem(image: InkGlyph.barImage("ellipsis"), menu: UIMenu(children: [
             UIDeferredMenuElement.uncached { [weak model] completion in
                 MainActor.assumeIsolated {
                     guard let model, let task = model.task else { completion([]); return }
@@ -1207,7 +1207,7 @@ struct TodoDateView: View {
                     .tint(Color.inkBotTint)
                 if !model.dayOnly {
                     Toggle("Time", isOn: Binding(get: { model.hasTime }, set: { PagesHaptics.selection(); model.hasTime = $0 }))
-                        .tint(Color.inkBotTint)
+                        .tint(Color(uiColor: InkBotPalette.toggleOn))
                     if model.hasTime {
                         InkBotDatePicker("At", selection: $model.date)
                     }

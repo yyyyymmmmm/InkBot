@@ -98,6 +98,26 @@ struct ChatMenuModelTests {
         #expect(ids(openClaw.management) == [.delete])
     }
 
+    @Test func agentSpaceMenuKeepsOnlyRelevantConversationActions() {
+        let regular = ChatMenuModel.agentSpace(ChatMenuState(), listActions: true, hasFolder: false, hasEdits: false)
+        #expect(ids(regular.tiles) == [.find, .share])
+        #expect(ids(regular.actions) == [.rename])
+        #expect(regular.details.isEmpty)
+        #expect(ids(regular.management) == [.archive, .delete])
+        let workspace = ChatMenuModel.agentSpace(ChatMenuState(), listActions: true, hasFolder: true, hasEdits: false)
+        #expect(ids(workspace.actions) == [.rename, .files])
+        let ownChat = ChatMenuModel.agentSpace(ChatMenuState(botChat: true), listActions: true, hasFolder: true, hasEdits: true)
+        #expect(ids(ownChat.actions) == [.files, .changes])
+        #expect(ownChat.management.isEmpty)
+        let openClaw = ChatMenuModel.agentSpace(ChatMenuState(openClaw: true), listActions: true, hasFolder: true, hasEdits: true)
+        #expect(ids(openClaw.actions) == [.rename])
+        #expect(ids(openClaw.management) == [.delete])
+        let offline = ChatMenuModel.agentSpace(ChatMenuState(offline: true), listActions: true, hasFolder: true, hasEdits: true)
+        #expect(ids(offline.actions.filter(\.disabled)) == [.rename])
+        let managementUnavailable = offline.management.allSatisfy { $0.disabled }
+        #expect(managementUnavailable)
+    }
+
     @Test func compactKeepsOnlyMobileActions() {
         for s in [ChatMenuState(), ChatMenuState(botChat: true), ChatMenuState(taskChat: true), ChatMenuState(empty: true),
                   ChatMenuState(unread: true, empty: true), ChatMenuState(offline: true), ChatMenuState(openClaw: true)] {
@@ -494,6 +514,75 @@ struct ChatActionsSessionTests {
 
 @MainActor @Suite("Chat menus · unconfirmed sends", .serialized)
 struct ChatUndeliveredTests {
+    private func markLost(_ session: LiveChatSession, id: String = "local-user-9") {
+        var lost = ChatMessage(id: id, role: .user, parts: [.text("Lost on the way")], timestamp: Date(), rowId: nil)
+        lost.error = LiveChatSession.unconfirmedMark
+        session.appendMessage(lost)
+    }
+
+    @Test func retryReadsHistoryAndDoesNotSendWhenDelivered() async throws {
+        let h = try ChatHarness()
+        h.setPage("24", rows: [["role": "user", "content": "Lost on the way", "row_id": 71, "timestamp": 1_791_590_000]])
+        let session = h.make()
+        markLost(session)
+        guard case .delivered = await session.reviewSendAgain("local-user-9") else {
+            Issue.record("Expected the stored message to settle the send")
+            return
+        }
+        #expect(session.messages.allSatisfy { $0.error == nil })
+        #expect(h.client.calls("prompt.submit").isEmpty)
+    }
+
+    @Test func lateAcknowledgementCancelsResendEvenAfterReadFailure() async {
+        let f = MenusFixtureChat()
+        markLost(f.session)
+        f.client.onRest { _, _ in throw URLError(.timedOut) }
+        guard case .confirm(let review) = await f.session.reviewSendAgain("local-user-9") else {
+            Issue.record("A failed read must still require a decision")
+            return
+        }
+        #expect(f.params("prompt.submit").isEmpty)
+        f.session.updateMessage("local-user-9") { $0.error = nil }
+        #expect(!f.session.sendAgain(after: review))
+        #expect(f.session.messages.count == 1)
+        #expect(f.params("prompt.submit").isEmpty)
+    }
+
+    @Test func incompleteRecoveryAndAttachmentCaptionsCannotBecomeTextResends() async {
+        let f = MenusFixtureChat()
+        markLost(f.session)
+        f.session.inFlightAttachments["local-user-9"] = ["image-draft"]
+        markLost(f.session, id: "local-user-lost-8")
+        for id in ["local-user-9", "local-user-lost-8"] {
+            guard case .incomplete = await f.session.reviewSendAgain(id) else {
+                Issue.record("Expected an incomplete send")
+                continue
+            }
+            #expect(await f.session.checkDelivery(id) == nil)
+        }
+        #expect(f.client.restLog.isEmpty)
+        #expect(f.params("prompt.submit").isEmpty)
+        #expect(f.session.messages.count == 2)
+    }
+
+    @Test func confirmationIsBoundToItsChatAndCannotQueueAfterDisconnect() async {
+        let first = MenusFixtureChat()
+        let other = MenusFixtureChat()
+        markLost(first.session)
+        other.session.appendMessage(first.session.messages[0])
+        guard case .confirm(let review) = await first.session.reviewSendAgain("local-user-9") else {
+            Issue.record("Expected a confirmation for the original chat")
+            return
+        }
+        #expect(!other.session.sendAgain(after: review))
+        first.session.connection = .offline(reason: "timeout")
+        #expect(!first.session.sendAgain(after: review))
+        #expect(first.session.queuedMessages.isEmpty)
+        #expect(first.session.messages == other.session.messages)
+        #expect(first.params("prompt.submit").isEmpty)
+        #expect(other.params("prompt.submit").isEmpty)
+    }
+
     @Test func deleteAndSendAgain() async {
         let f = MenusFixtureChat()
         var lost = ChatMessage(id: "local-user-9", role: .user, parts: [.text("Lost on the way")], timestamp: Date(), rowId: nil)
@@ -508,7 +597,14 @@ struct ChatUndeliveredTests {
         f.session.messages = [lost]
         f.session.rebuildIndex()
         f.script.on("prompt.submit") { _, _ in ["status": "streaming", "user_row_id": 40] }
-        f.session.sendAgain("local-user-9")
+        f.client.onRest { _, _ in Data(#"{"messages":[],"pagination":{"limit":24,"offset":0,"returned":0}}"#.utf8) }
+        guard case .confirm(let review) = await f.session.reviewSendAgain("local-user-9") else {
+            Issue.record("An empty recent history does not prove non-delivery")
+            return
+        }
+        #expect(f.params("prompt.submit").isEmpty)
+        #expect(f.session.sendAgain(after: review))
+        #expect(!f.session.sendAgain(after: review))
         #expect(!f.session.messages.contains { $0.id == "local-user-9" })
         #expect(f.session.messages.last?.plainText == "Lost on the way")
         #expect(await waitUntil { f.params("prompt.submit").first?["text"] == "Lost on the way" })

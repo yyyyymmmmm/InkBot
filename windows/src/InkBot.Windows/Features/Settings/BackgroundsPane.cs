@@ -10,12 +10,10 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Windows.Storage.Pickers;
 using Windows.Foundation;
-using Windows.UI;
 
 namespace InkBot.Features.Settings;
 
-/// Renders a configured App or Chat background (Studio Matte solid, Theme Tint, Custom OKLab-adapted color,
-/// Classic / Photo / Illustrated / Painted / Doodles gradient preset, or local photo) into a WinUI Brush.
+/// Renders image wallpapers and bundled illustrations against the active palette.
 public static class BackdropPainter
 {
     public static BackdropPrefs Prefs { get; } = new(FilePreferences.Shared);
@@ -27,8 +25,8 @@ public static class BackdropPainter
     public static Brush? CreateBrush(BackdropPlace place)
     {
         if (ThemeService.State.DesktopLook || ThemeService.SystemHighContrast) return null;
-        var appState = Prefs.Load(BackdropPlace.App);
-        var state = place == BackdropPlace.App ? appState : Prefs.Load(BackdropPlace.Chats);
+        var appState = Prefs.LoadWallpaper(BackdropPlace.App);
+        var state = place == BackdropPlace.App ? appState : Prefs.LoadWallpaper(BackdropPlace.Chats);
         var source = state.EffectiveSource(appState);
         if (source == null) return null;
         var tokens = ThemeService.Tokens;
@@ -42,20 +40,6 @@ public static class BackdropPainter
             if (!File.Exists(full)) return null;
             var path = state.Blur ? EnsureBlurredPhoto(full) ?? full : full;
             return new ImageBrush { ImageSource = new BitmapImage(new Uri(path)), Stretch = Stretch.UniformToFill, Opacity = 1.0 - wash * 0.5 };
-        }
-
-        if (source.IsSolid)
-        {
-            var baseColor = BackdropCatalog.ResolveSolidBase(source, dark, tokens.Tint);
-            var (top, mid, bottom) = BackdropCatalog.StudioMatteStops(baseColor, dark);
-            top = BlendVeil(top, tokens.Page, wash);
-            mid = BlendVeil(mid, tokens.Page, wash);
-            bottom = BlendVeil(bottom, tokens.Page, wash);
-            var brush = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
-            brush.GradientStops.Add(new GradientStop { Offset = 0.0, Color = ThemeService.ToColor(top) });
-            brush.GradientStops.Add(new GradientStop { Offset = 0.45, Color = ThemeService.ToColor(mid) });
-            brush.GradientStops.Add(new GradientStop { Offset = 1.0, Color = ThemeService.ToColor(bottom) });
-            return brush;
         }
 
         if (source is BackdropSource.Preset preset && BackdropCatalog.Find(preset.Id) is { } info)
@@ -117,8 +101,6 @@ public static class BackdropPainter
 }
 
 /// Settings › Appearance › Backgrounds (App/Settings/Theme/BackgroundSettingsView.swift):
-/// Wash slider, Blur toggle, 4-way Cards picker (Off | Tinted | Glass | Solid), category filter chips
-/// (Classic, Solids, Photo, Illustrated, Painted, Doodles), and WinUI 3 ColorPicker for custom Studio Matte colors.
 internal static class BackgroundsPane
 {
     private static BackdropPlace _lastPlace = BackdropPlace.Chats;
@@ -127,15 +109,14 @@ internal static class BackgroundsPane
     {
         var host = new ContentControl { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var place = _lastPlace;
-        var selectedGroup = InitialGroup(BackdropPainter.Prefs.Load(place));
+        var selectedGroup = InitialGroup(BackdropPainter.Prefs.LoadWallpaper(place));
 
         void Draw()
         {
             var prefs = BackdropPainter.Prefs;
-            var appState = prefs.Load(BackdropPlace.App);
-            var state = place == BackdropPlace.App ? appState : prefs.Load(BackdropPlace.Chats);
+            var appState = prefs.LoadWallpaper(BackdropPlace.App);
+            var state = place == BackdropPlace.App ? appState : prefs.LoadWallpaper(BackdropPlace.Chats);
             var effective = state.EffectiveSource(appState);
-            var isSolid = state.EffectiveIsSolid(appState);
             var followsApp = place == BackdropPlace.Chats && state.SameAsApp && appState.Source != null;
 
             var placeSwitch = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
@@ -151,7 +132,7 @@ internal static class BackgroundsPane
                 {
                     place = targetPlace;
                     _lastPlace = targetPlace;
-                    selectedGroup = InitialGroup(prefs.Load(place));
+                    selectedGroup = InitialGroup(prefs.LoadWallpaper(place));
                     Draw();
                 };
                 placeSwitch.Children.Add(btn);
@@ -166,7 +147,7 @@ internal static class BackgroundsPane
                     Kit.Toggle(null, "Use App Background", null, state.SameAsApp, on => { prefs.SetSameAsApp(on); Draw(); }, "backgrounds.same-as-app")));
             }
 
-            // Wash, Blur & 4-way Cards controls (Blur hidden when a solid wallpaper is active)
+            // Wash, Blur & 4-way Cards controls
             if (effective != null)
             {
                 var washSlider = new Slider
@@ -185,13 +166,11 @@ internal static class BackgroundsPane
                 var washTrailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 washTrailing.Children.Add(washSlider);
                 washTrailing.Children.Add(washLabel);
-                UIElement? blurRow = isSolid ? null : Kit.Toggle(null, "Blur", null, state.Blur, on => { prefs.SetBlur(place, on); Draw(); }, "backgrounds.blur");
+                var blurRow = Kit.Toggle(null, "Blur", null, state.Blur, on => { prefs.SetBlur(place, on); Draw(); }, "backgrounds.blur");
                 UIElement? cardsRow = place == BackdropPlace.App
                     ? BuildCardsPickerRow(prefs, state.CardStyle, Draw)
                     : null;
-                var footer = isSolid
-                    ? "Studio Matte solids stay crisp without blur."
-                    : place == BackdropPlace.App ? BackdropPrefs.AppNote : BackdropPrefs.ChatNote;
+                var footer = place == BackdropPlace.App ? BackdropPrefs.AppNote : BackdropPrefs.ChatNote;
                 sections.Add(Kit.Section("Adjustments", footer,
                     Kit.Row(null, BackdropPrefs.WashLabel, null, washTrailing, "backgrounds.dim"), blurRow, cardsRow));
             }
@@ -213,13 +192,11 @@ internal static class BackgroundsPane
                 actionStrip.Children.Add(photoBtn);
                 sections.Add(Kit.Section(null, $"Current: {state.Summary(appState)}", actionStrip));
 
-                // Category filter chips: Classic | Solids | Photo | Illustrated | Painted | Doodles
+                // Category filter chips: Classic | Photo | Illustrated | Painted | Doodles
                 sections.Add(BuildCategoryChips(selectedGroup, g => { selectedGroup = g; Draw(); }));
 
                 // Active category grid
-                var grid = selectedGroup == BackdropGroup.Solids
-                    ? BuildSolidsGrid(prefs, place, state, Draw)
-                    : BuildPresetGrid(prefs, place, state, BackdropCatalog.ByGroup(selectedGroup), Draw);
+                var grid = BuildPresetGrid(prefs, place, state, BackdropCatalog.ByGroup(selectedGroup), Draw);
                 sections.Add(TileSection(selectedGroup.Title(), grid));
             }
 
@@ -237,7 +214,6 @@ internal static class BackgroundsPane
 
     private static BackdropGroup InitialGroup(BackdropState state) => state.Source switch
     {
-        BackdropSource.CustomColor => BackdropGroup.Solids,
         BackdropSource.Preset p => BackdropCatalog.Find(p.Id)?.Group ?? BackdropGroup.Classic,
         _ => BackdropGroup.Classic,
     };
@@ -247,6 +223,7 @@ internal static class BackgroundsPane
         var strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Padding = new Thickness(2, 2, 2, 2) };
         foreach (var group in BackdropGroups.All)
         {
+            if (group == BackdropGroup.Solids) continue;
             var isSelected = group == active;
             var chip = new ToggleButton
             {
@@ -318,44 +295,6 @@ internal static class BackgroundsPane
         return section;
     }
 
-    private static Grid BuildSolidsGrid(BackdropPrefs prefs, BackdropPlace place, BackdropState state, Action redraw)
-    {
-        var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
-        const int cols = 4;
-        for (var c = 0; c < cols; c++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var dark = ThemeService.Dark;
-        var tint = ThemeService.Tokens.Tint;
-        var total = BackdropCatalog.Solids.Count + 1; // + Custom tile
-        for (var i = 0; i < total; i++)
-        {
-            if (i % cols == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            FrameworkElement tile;
-            if (i < BackdropCatalog.Solids.Count)
-            {
-                var preset = BackdropCatalog.Solids[i];
-                var active = !state.SameAsApp && state.Source is BackdropSource.Preset p && p.Id == preset.Id;
-                var color = BackdropCatalog.ResolveSolidBase(new BackdropSource.Preset(preset.Id), dark, tint);
-                var (top, mid, bottom) = BackdropCatalog.StudioMatteStops(color, dark);
-                tile = SwatchTile(preset.Label, top, mid, bottom, active, $"backgrounds.preset.{preset.Id}", () => { prefs.SetPreset(place, preset.Id); redraw(); });
-            }
-            else
-            {
-                var custom = !state.SameAsApp && state.Source is BackdropSource.CustomColor;
-                var hex = state.Source is BackdropSource.CustomColor c ? c.Hex : 0x4A84FEu;
-                var color = OkLabSolidAdapt.Adapt(Rgba.Hex(hex), dark, isTint: false);
-                var (top, mid, bottom) = BackdropCatalog.StudioMatteStops(color, dark);
-                tile = SwatchTile("Custom", top, mid, bottom, custom, "backgrounds.custom-color", async () =>
-                {
-                    if (await PickCustomHexAsync(hex) is { } chosen) { prefs.SetCustomColor(place, chosen); redraw(); }
-                });
-            }
-            Grid.SetRow(tile, i / cols);
-            Grid.SetColumn(tile, i % cols);
-            grid.Children.Add(tile);
-        }
-        return grid;
-    }
-
     private static Grid BuildPresetGrid(BackdropPrefs prefs, BackdropPlace place, BackdropState state, IReadOnlyList<BackdropPresetInfo> presets, Action redraw)
     {
         var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
@@ -400,48 +339,6 @@ internal static class BackgroundsPane
         AutomationProperties.SetAutomationId(btn, id);
         btn.Click += (_, _) => onClick();
         return btn;
-    }
-
-    /// Conservative WinUI 3 ColorPicker dialog for selecting a custom Studio Matte background color (`#RRGGBB`).
-    private static async Task<uint?> PickCustomHexAsync(uint initial)
-    {
-        var root = SettingsPage.Current?.XamlRoot ?? App.Window?.Content?.XamlRoot;
-        if (root == null) return null;
-        var initialColor = Color.FromArgb(255, (byte)((initial >> 16) & 0xFF), (byte)((initial >> 8) & 0xFF), (byte)(initial & 0xFF));
-        var picker = new ColorPicker
-        {
-            Color = initialColor,
-            IsAlphaEnabled = false,
-            IsAlphaSliderVisible = false,
-            IsAlphaTextInputVisible = false,
-            IsColorSpectrumVisible = true,
-            IsColorSliderVisible = true,
-            IsColorPreviewVisible = true,
-            IsHexInputVisible = true,
-            IsColorChannelTextInputVisible = false,
-            IsMoreButtonVisible = false,
-        };
-        AutomationProperties.SetAutomationId(picker, "backgrounds.color-picker");
-        var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(new TextBlock
-        {
-            Text = "Pick a color or enter a hex value (#RRGGBB). Hermes adapts it in OKLab for Light and Dark modes.",
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = Kit.B("TextFillColorSecondaryBrush"),
-        });
-        stack.Children.Add(picker);
-        var dialog = new ContentDialog
-        {
-            Title = "Custom Color",
-            Content = new ScrollViewer { Content = stack, MaxHeight = 460 },
-            PrimaryButtonText = "Apply",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = root,
-        };
-        if (await SafeDialog.ShowAsync(root, dialog) != ContentDialogResult.Primary) return null;
-        var c = picker.Color;
-        return ((uint)c.R << 16) | ((uint)c.G << 8) | c.B;
     }
 
     private static async Task<string?> PickPhotoAsync(BackdropPlace place)

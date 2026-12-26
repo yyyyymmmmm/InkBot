@@ -27,7 +27,81 @@ struct DictationShortcutEditor {
     }
 }
 
-/// Shared by the Chat settings pane on Mac and the Chat page on iPad/iPhone.
+/// The directory only reflects saved changes. The recorder lives in the pushed page.
+struct DictationShortcutRow: View {
+    let router: SettingsRouter
+    @State private var value = DictationShortcutPref.read()
+
+    var body: some View {
+        ValueRow(title: String(localized: "Dictation Shortcut"),
+                 value: value?.display ?? String(localized: "Off"), systemImage: "keyboard") {
+            VoiceSettingsScreens.openDictationShortcut(router: router)
+        }
+        .accessibilityIdentifier("settings.dictation-shortcut.row")
+        .onAppear { value = DictationShortcutPref.read() }
+        .onReceive(NotificationCenter.default.publisher(for: DictationShortcutPref.didChange)) { _ in
+            value = DictationShortcutPref.read()
+        }
+    }
+}
+
+struct DictationShortcutPage: View {
+    @State private var editor = DictationShortcutEditor(value: DictationShortcutPref.read())
+
+    var body: some View {
+        InkBotSettingsList {
+            Section {
+                if editor.recording {
+                    ShortcutRecorder(value: editor.value?.display ?? String(localized: "Off"), recording: Binding(
+                        get: { editor.recording }, set: { if !$0 { editor.cancel() } }
+                    )) { input, flags in
+                        let accepted = editor.accept(input, flags: flags)
+                        if accepted { persist() }
+                        return accepted
+                    }
+                    .frame(minHeight: dp(44))
+                    .accessibilityIdentifier("settings.dictation-shortcut")
+                    Button("Cancel", role: .cancel) { editor.cancel() }
+                        .accessibilityIdentifier("settings.dictation-shortcut.cancel")
+                } else {
+                    Button {
+                        editor.begin()
+                    } label: {
+                        SettingsRowLabel(title: String(localized: "Edit shortcut"), systemImage: "keyboard",
+                                         value: editor.value?.display ?? String(localized: "Off"))
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("settings.dictation-shortcut.edit")
+                }
+            } footer: {
+                if let message = editor.message {
+                    InkBotSectionFooter { Text(message).foregroundStyle(Color.inkBotRed) }
+                }
+            }
+            if !editor.recording {
+                Section {
+                    if editor.value != .defaultValue {
+                        Button("Restore Default (⇧⌘D)") { editor.restoreDefault(); persist() }
+                            .accessibilityIdentifier("settings.dictation-shortcut.default")
+                    }
+                    if editor.value != nil {
+                        Button("Turn off shortcut", role: .destructive) { editor.turnOff(); persist() }
+                            .accessibilityIdentifier("settings.dictation-shortcut.off")
+                    }
+                }
+            }
+        }
+        .accessibilityIdentifier("settings.dictation-shortcut.page")
+        .onDisappear { editor.cancel() }
+        .onReceive(NotificationCenter.default.publisher(for: DictationShortcutPref.didChange)) { _ in
+            editor.value = DictationShortcutPref.read()
+        }
+    }
+
+    private func persist() { DictationShortcutPref.write(editor.value) }
+}
+
+/// The Mac Chat settings pane keeps its inline hardware keyboard recorder.
 struct DictationShortcutSection: View {
     @State private var editor = DictationShortcutEditor(value: DictationShortcutPref.read())
 

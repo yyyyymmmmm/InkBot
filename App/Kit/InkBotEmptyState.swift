@@ -233,16 +233,28 @@ struct InkBotEmptyStateView<Actions: View>: View {
         let _ = typeSize
         switch placement {
         case .page:
-            column
-                .frame(maxWidth: DeviceWord.isMac ? MacInset.emptyMeasure : .infinity)
-                .inkBotMacEmptyPlacement()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(background ?? .clear)
+            // Keep the centred placement in roomy panes. With a keyboard or very large
+            // type, allow the entire message and its actions to scroll together.
+            ViewThatFits(in: .vertical) {
+                pageColumn
+                ScrollView {
+                    pageColumn.padding(.vertical, dp(InkBotSpace.s16))
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(background ?? .clear)
         case .inline:
             column.frame(maxWidth: .infinity)
         case .row:
             column.frame(maxWidth: .infinity).padding(.vertical, dp(InkBotSpace.s24))
         }
+    }
+
+    private var pageColumn: some View {
+        column
+            .frame(maxWidth: DeviceWord.isMac ? MacInset.emptyMeasure : .infinity)
+            .inkBotMacEmptyPlacement()
     }
 
     private var column: some View {
@@ -278,6 +290,7 @@ struct InkBotEmptyStateView<Actions: View>: View {
             VStack(spacing: InkBotEmptyState.Metrics.buttonsGap) { actions() }
                 .padding(.top, Actions.self == EmptyView.self ? 0 : InkBotEmptyState.Metrics.buttonGap)
         }
+        .lineLimit(nil)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, placement == .inline ? 0 : InkBotEmptyState.Metrics.side)

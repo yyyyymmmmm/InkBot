@@ -69,14 +69,29 @@ struct BotsPlusTests {
         return (plus, search, items)
     }
 
-    @Test func botsMakesThingsBehindAPlus() throws {
+    @Test func primaryPhoneHeaderUsesTheCreateMenuAndOnlyOneSearchField() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         let list = BotsViewController(services: Services()) { _ in UIViewController() }
+        list.loadViewIfNeeded()
+        let header = try #require(list.view.subviews.compactMap { $0 as? InkBotHeader }.first)
+        let plus = header.addButton
+        #expect(plus.accessibilityIdentifier == "bots.compose")
+        #expect(plus.accessibilityLabel == "New Agent")
+        #expect(plus.menu != nil && plus.showsMenuAsPrimaryAction)
+        let expected = try #require(InkGlyph.image("plus", size: 24))
+        #expect(plus.image(for: .normal)?.pngData() == expected.pngData())
+        #expect(list.navigationItem.rightBarButtonItems?.contains { $0.accessibilityIdentifier == "bots.search" } != true)
+        #expect(header.subviews.filter { $0.accessibilityIdentifier == "bots.search" }.count == 1)
+    }
+
+    @Test func botsMakesThingsBehindAPlus() throws {
+        let list = BotsViewController(services: Services(), makeChat: { _ in UIViewController() }, inMore: true)
         list.loadViewIfNeeded()
         let (plus, search, items) = try barItems(list)
         #expect(draws(plus.image, "plus"), "a +, not the pencil: \(String(describing: plus.image))")
         #expect(!draws(plus.image, "square.and.pencil"))
         #expect(plus.menu != nil && plus.primaryAction == nil, "it opens the create menu")
-        #expect(plus.accessibilityLabel == "New Bot or Section", "VoiceOver names what it makes")
+        #expect(plus.accessibilityLabel == (UIDevice.current.userInterfaceIdiom == .phone ? "New Agent" : "New Bot or Section"), "VoiceOver names what it makes")
         #expect(list.createLabel == plus.accessibilityLabel, "the Mac rail's + takes the same words")
         // Where the pencil was: Filter · Search · + (the bar lays trailing items out from the edge inward).
         #expect(items.first === plus)
@@ -88,7 +103,7 @@ struct BotsPlusTests {
     /// in the iOS look; the Desktop Look's small grey glyph without glass in it; and back again.
     @Test func thePlusIsDrawnLikeTheMagnifierInBothLooks() throws {
         DesktopBars.install()
-        let list = BotsViewController(services: Services()) { _ in UIViewController() }
+        let list = BotsViewController(services: Services(), makeChat: { _ in UIViewController() }, inMore: true)
         list.loadViewIfNeeded()
         let (plus, search, _) = try barItems(list)
         #expect(plus.image?.symbolConfiguration == search.image?.symbolConfiguration, "iOS look: no size or weight of its own")

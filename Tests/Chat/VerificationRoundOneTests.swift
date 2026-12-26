@@ -77,8 +77,12 @@ struct VerificationRoundOneTests {
         }
         s.send("lost ack two")
         #expect(await waitUntil { h.lastUser?.error == LiveChatSession.unconfirmedMark })
+        let id = try #require(h.lastUser?.id)
+        #expect(s.receipts[id] == .unconfirmed)
         h.client.setReady(["heartbeat": true, "change_events": true, "replay_epoch": "fixture-epoch"])
         #expect(await waitUntil { h.lastUser?.error == nil })
+        #expect(s.receipts[id] == nil)
+        #expect(h.client.calls("prompt.submit").count == 1)
         #expect(s.isRunning)                                                  // the turn runs on the gateway
         #expect(s.messages.filter { $0.role == .user && $0.plainText == "lost ack two" }.count == 1)
     }

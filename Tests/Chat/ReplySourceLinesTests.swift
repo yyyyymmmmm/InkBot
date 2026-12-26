@@ -286,17 +286,12 @@ struct ReplySourceLinesTests {
         return nil
     }
 
-    @Test func theWorkLineNamesItsStepsOnAnOpenClawGatewayOnly() {
-        let steps = [call("1", "exec"), call("2", "exec"), call("3", "exec"), call("4", "read")]
-        #expect(worked(openClaw: true, steps) == "Worked for 42s · 3 commands, 1 read")
-        #expect(worked(openClaw: true, [call("1", "read")]) == "Worked for 42s · 1 read")
-        // A Hermes gateway's line is the one it had.
-        #expect(worked(openClaw: false, steps) == "Worked for 42s · 4 steps")
-        #expect(worked(openClaw: false, [call("1", "read")]) == "Worked for 42s")
-        // A turn read back from history has no time: the counts still show on an OpenClaw gateway.
-        let untimed = [call("1", "read", seconds: nil), call("2", "read", seconds: nil)]
-        #expect(worked(openClaw: true, untimed, seconds: nil) == "Worked · 2 reads")
-        #expect(worked(openClaw: false, untimed, seconds: nil) != "Worked · 2 reads")
+    @Test func theWorkLineIsNeutralOnBothGateways() {
+        let steps = [call("1", "exec"), call("2", "read")]
+        for openClaw in [true, false] {
+            #expect(worked(openClaw: openClaw, steps) == "Work process")
+            #expect(worked(openClaw: openClaw, [call("1", "read", seconds: nil)], seconds: nil) == "Work process")
+        }
     }
 
     @Test func twoRepliesToTwoMessagesStayTwoMessages() {

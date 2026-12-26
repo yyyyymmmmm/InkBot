@@ -203,16 +203,18 @@ final class CommandCenterModel {
 
     /// A failing platform row: Messaging, on the bot it last showed (its picker changes it).
     func openMessaging() {
-        guard let page = MorePages.factories["messaging"]?(context) else { return }
+        guard let navigation = MorePages.activeStack(from: host),
+              let page = MorePages.factories["messaging"]?(context) else { return }
         page.navigationItem.largeTitleDisplayMode = .never
         MacDash.closes(page)
-        host?.navigationController?.pushViewController(page, animated: true)
+        navigation.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 
     func openLogs() {
+        guard let navigation = MorePages.activeStack(from: host) else { return }
         let page = CommandCenterLogs.make(api: api)
         MacDash.closes(page)
-        host?.navigationController?.pushViewController(page, animated: true)
+        navigation.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 
     // MARK: Maintenance
@@ -228,10 +230,10 @@ final class CommandCenterModel {
     }
 
     func openMaintenanceOutput() {
-        guard let action = maintenanceAction else { return }
+        guard let action = maintenanceAction, let navigation = MorePages.activeStack(from: host) else { return }
         let page = ActionOutput.make(title: action.outputTitle, run: maintenance, words: ActionWords.maintenance)
         MacDash.closes(page)
-        host?.navigationController?.pushViewController(page, animated: true)
+        navigation.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 }
 
@@ -551,22 +553,13 @@ struct CommandCenterSystem: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, dp(6))
             } else {
-                // Uniform 1-line row matching Restart Gateway, Maintenance actions, and Recent Logs.
-                HStack(spacing: 0) {
-                    HStack(spacing: dp(12)) {
-                        if !DeviceWord.isMac { MaintenanceMark(symbol: "arrow.up.circle", tint: tint) }
+                HStack(spacing: dp(12)) {
+                    if !DeviceWord.isMac { MaintenanceMark(symbol: "arrow.up.circle", tint: tint) }
+                    InkBotFormRow(value: status) {
                         Text("Update Hermes")
                             .foregroundStyle(tint ? Color.inkBotTint : Color.inkBotLabel)
-                            .lineLimit(1)
                     }
-                    .layoutPriority(1)
-                    Spacer(minLength: 8)
-                    Text(status)
-                        .foregroundStyle(Color.inkBotLabel2)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .inkBotMacFormRowHeight()

@@ -172,7 +172,8 @@ struct OpenClawSeparationTests {
         #expect(!SettingsSearch.results("capabilities", in: all).isEmpty)
         #expect(!SettingsSearch.results("providers", in: all).isEmpty)
         #expect(!SettingsSearch.results("passwords", in: all).isEmpty)
-        #expect(!SettingsSearch.results("proactivity", in: all).isEmpty)
+        // The old proactivity installer has been retired on both engines.
+        #expect(SettingsSearch.results("proactivity", in: all).isEmpty)
     }
 
     @Test("SettingsRootModel on a disconnected OpenClaw gateway labels OpenClaw and blocks Hermes search results")
@@ -194,6 +195,9 @@ struct OpenClawSeparationTests {
             model.query = q
             #expect(model.searchResults.isEmpty, "Disconnected OpenClaw SettingsRootModel returned \(model.searchResults.map(\.id)) for '\(q)'")
         }
+
+        model.query = "favorites"
+        #expect(model.searchResults.contains { $0.id == "action:clear-models" })
 
         // Category column exposes OpenClaw gateway, secrets, and skills/channels categories with OpenClaw titles.
         #expect(SettingsCategory.openClawCases == [.general, .appearance, .chat, .gateway, .accounts, .tools, .about])
@@ -234,7 +238,7 @@ struct OpenClawSeparationTests {
         #expect(ChatMenuModel.danger(hermesState).map(\.id) == [.archive, .delete])
     }
 
-    @Test("Offline screens and reconnect notices use OpenClaw wording when disconnected on OpenClaw")
+    @Test("OpenClaw offline screens name the right gateway and manual recovery is engine-neutral")
     func offlineAndReconnectCopySeparatedByEngine() {
         for reason in ["timeout", "tls", "host-rejected", "not-hermes", "blocked", "rate-limited", "gateway-outdated", "unknown"] {
             let screen = OfflineCopy.screen(reason: reason, hasAddress: true, engine: .openclaw)
@@ -250,9 +254,8 @@ struct OpenClawSeparationTests {
         model.engine = .openclaw
         #expect(model.screen.title == "OpenClaw Isn’t Answering")
 
-        let banner = ReconnectNotice.text(networkDown: false, reason: "timeout", failed: true, offline: true, engine: .openclaw)
-        #expect(banner.contains("OpenClaw"))
-        #expect(!banner.contains("computer running Hermes"))
+        let action = GatewayRecovery.offered(for: .offline(reason: "timeout"))
+        #expect(action?.title == "Reconnect")
 
         // Hermes offline copy stays unchanged.
         let hermesScreen = OfflineCopy.screen(reason: "timeout", hasAddress: true, engine: .hermes)
@@ -330,8 +333,12 @@ struct OpenClawSeparationTests {
             #expect(moreRowIDs.contains(expected), "OpenClaw More tab missing '\(expected)'")
         }
 
-        // Tab 3 (Kanban/Artifacts) is not built on OpenClaw.
-        #expect(!pages.tabs.contains(where: { $0.tabBarItem.tag == InkBotTab.workspace.rawValue }))
+        // The configured Library tab must not expose a Hermes store on OpenClaw.
+        let library = pages.tabs.first { $0.tabBarItem.tag == InkBotTab.workspace.rawValue }
+        #expect((library != nil) == TabOrder.tabs(for: ocAccount.id).contains(.main(.workspace)))
+        if let library {
+            #expect((library as? UINavigationController)?.viewControllers.first is InkBotLibraryUnavailable)
+        }
     }
 
     @Test("SessionFilterMenuModel hides Hermes Projects and Outside Chats on OpenClaw; Show › Archived stays (Option A)")

@@ -698,14 +698,15 @@ private final class ChatInfoList: UITableViewController {
         let cell = tableView.dequeueReusableCell(withIdentifier: "command", for: indexPath)
         var content = UIListContentConfiguration.subtitleCell().inkBotScaled()
         content.text = command.title
+        let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         content.textProperties.font = InkBotFont.mono(15, like: .body)
-        content.textProperties.numberOfLines = 2
-        content.textProperties.lineBreakMode = .byTruncatingMiddle
+        content.textProperties.numberOfLines = large ? 4 : 2
+        content.textProperties.lineBreakMode = large ? .byTruncatingTail : .byTruncatingMiddle
         let tail = command.tailLines
         content.secondaryText = tail.isEmpty ? command.detail : command.detail + "\n" + tail
-        content.secondaryTextProperties.font = InkBotFont.mono(12, like: .footnote)
+        content.secondaryTextProperties.font = InkBotFont.mono(13, like: .footnote)
         content.secondaryTextProperties.color = ChatPalette.label2
-        content.secondaryTextProperties.numberOfLines = 3
+        content.secondaryTextProperties.numberOfLines = large ? 5 : 3
         content.textToSecondaryTextVerticalPadding = 4
         cell.contentConfiguration = content
         cell.selectionStyle = .none
@@ -730,6 +731,7 @@ private final class ChatInfoList: UITableViewController {
             done(true)
         }
         stop.image = UIImage(systemName: "stop.circle")
+        stop.backgroundColor = InkBotPalette.actionRed
         let config = UISwipeActionsConfiguration(actions: [stop])
         config.performsFirstActionWithFullSwipe = false
         return config
@@ -992,7 +994,7 @@ private final class ChatInfoNoteCell: UITableViewCell {
         values.addArrangedSubview(value)
         values.addArrangedSubview(note)
         values.axis = .vertical
-        values.spacing = 1
+        values.spacing = dp(4)
         row.addArrangedSubview(label)
         row.addArrangedSubview(values)
         stack.addArrangedSubview(row)
@@ -1024,19 +1026,22 @@ private final class ChatInfoNoteCell: UITableViewCell {
         value.text = valueText
         note.text = noteText
         accessibilityLabel = text
-        accessibilityValue = "\(valueText), \(noteText)"
+        note.isHidden = noteText.isEmpty
+        accessibilityValue = [valueText, noteText].filter { !$0.isEmpty }.joined(separator: ", ")
         self.mono = mono
         value.font = mono ? UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular))
             : InkBotFont.preferred(.body)
-        value.numberOfLines = mono ? 2 : 0
-        value.lineBreakMode = mono ? .byTruncatingMiddle : .byWordWrapping
         applySize()
     }
 
     private var mono = false
 
     private func applySize() {
-        let stacked = mono || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let stacked = mono || large
+        value.numberOfLines = mono && !large ? 2 : 0
+        value.lineBreakMode = mono && !large ? .byTruncatingMiddle : .byWordWrapping
+        label.setContentCompressionResistancePriority(stacked ? .defaultHigh : .required, for: .horizontal)
         row.axis = stacked ? .vertical : .horizontal
         row.alignment = stacked ? .leading : .center
         row.spacing = stacked ? 4 : 16

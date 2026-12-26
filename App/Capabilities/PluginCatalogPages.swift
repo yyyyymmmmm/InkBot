@@ -64,7 +64,6 @@ struct PluginFindSection: View {
 
     @State private var category: PluginCatalogCategory?
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorScheme) private var scheme
 
     private var query: String { model.query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -185,8 +184,7 @@ struct PluginFindSection: View {
         }
         .foregroundStyle(Color.inkBotLabel)
         .padding(dp(20))
-        .background(LinearGradient(colors: [Color.indigo.opacity(scheme == .dark ? 0.2 : 0.1), Color.purple.opacity(0.24)],
-                                   startPoint: .leading, endPoint: .trailing),
+        .background(Color.inkBotGroupedCard,
                     in: RoundedRectangle(cornerRadius: dp(22), style: .continuous))
         .contentShape(Rectangle())
     }
@@ -229,16 +227,17 @@ struct PluginCatalogRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: dp(12)) {
-                PluginIcon(name: entry.name, category: entry.category, size: DeviceWord.isMac ? 34 : 42)
+                PluginIcon(name: entry.name, category: entry.category, size: SkillRowMetrics.icon)
+                    .frame(width: SkillRowMetrics.slot).accessibilityHidden(true)
                 // [plugin-rows] Owner 2026-11-10 (design pick 6): the maker and the stars share the name's line (the
                 // maker after the name, the stars or "Installed" at the trailing edge), so the row is the name and
                 // its two lines of summary with no third line of small print, and it has no arrow: the whole row is
                 // the button, as on Jobs and Bots. At the accessibility text sizes the byline keeps its own line.
-                let edged = !typeSize.isAccessibilitySize
-                VStack(alignment: .leading, spacing: dp(2)) {
+                let edged = typeSize < .xxxLarge
+                VStack(alignment: .leading, spacing: SkillRowMetrics.lineGap) {
                     HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
-                        Text(entry.title).font(Font.inkBot(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.inkBotLabel)   // [mac] regular on the Mac, as Skills' names (Mac polish #95)
-                            .lineLimit(edged ? 1 : nil).layoutPriority(2)
+                        Text(entry.title).font(SkillRowMetrics.titleFont).foregroundStyle(Color.inkBotLabel)   // [mac] regular on the Mac, as Skills' names (Mac polish #95)
+                            .lineLimit(edged ? 2 : nil).layoutPriority(2)
                         if let tier = entry.tierWord { PluginTierBadge(words: tier).layoutPriority(1) }
                         if edged {
                             if !entry.maintainer.isEmpty {
@@ -258,8 +257,8 @@ struct PluginCatalogRow: View {
                     }
                     let summary = entry.shortPurpose ?? entry.summary
                     if !summary.isEmpty {
-                        Text(PluginCatalogEntry.styled(summary)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
-                            .lineLimit(typeSize.isAccessibilitySize ? nil : Density.compact ? 1 : 2)   // [ui-sizing] Compact: one line
+                        Text(PluginCatalogEntry.styled(summary)).font(SkillRowMetrics.summaryFont).foregroundStyle(Color.inkBotLabel2)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : SkillRowMetrics.compact ? 1 : 2)   // [ui-sizing] Compact: one line
                     }
                     if !edged {
                         if installed {
@@ -267,10 +266,11 @@ struct PluginCatalogRow: View {
                                 .labelStyle(.titleAndIcon)
                         } else if let line = byline {
                             // Mac polish #68: label 2 in the iOS look (label 3 read about 2.2:1); the Desktop Look's 3.
-                            line.font(Font.inkBot(.caption)).foregroundStyle(Color(uiColor: InkBotPalette.cardNote)).lineLimit(1)
+                            line.font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
+                .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if chevron && !edged { SettingsChevron() }
             }
@@ -416,7 +416,7 @@ final class PluginCatalogEntryModel {
                 let name = result.name ?? entry.name
                 guard scope == parent.marketScope else { return }
                 if let reason = PluginInstallState.refusal(result) {
-                    InkBotExtensionNotice.send("安装未完成，请查看原因", success: false)
+                    InkBotExtensionNotice.reportElsewhere(String(localized: "Couldn’t Install Plugin"), success: false, page: host)
                     self.error = reason
                     return
                 }
@@ -424,7 +424,7 @@ final class PluginCatalogEntryModel {
                 checkingInstallation = true
                 await parent.reloadPlugins()
                 guard scope == parent.marketScope else { return }
-                InkBotExtensionNotice.installed(result, found: parent.plugins?.contains { $0.name == name || $0.catalogName == entry.name } == true)
+                InkBotExtensionNotice.installed(result, found: parent.plugins?.contains { $0.name == name || $0.catalogName == entry.name } == true, page: host)
                 AppLog.trace("plugins", "catalog install \(entry.name) ok in \(AppLog.ms(since: start)) ms, missingEnv=\(result.missingEnv.count), needsRestart=\(result.needsRestart)")
                 // Straight on to the plugin's own page (its switch and settings), as a catalog connector goes to its page.
                 if scope == parent.marketScope,
@@ -441,16 +441,17 @@ final class PluginCatalogEntryModel {
                 }
             } catch {
                 guard scope == parent.marketScope else { return }
-                InkBotExtensionNotice.send("未确认插件安装结果，请查看详情", success: false)
                 let detail = CapabilitiesStore.detail(error)
                 let lower = detail.lowercased()
                 if (error as? RPCError)?.code == 4090 || lower.contains("already installed") {
                     await parent.reloadPlugins()
                     guard scope == parent.marketScope else { return }
-                    if installed == nil { self.error = "\(entry.title) is already on \(HostWord.phrase) for \(parent.botName). Open Plugins to turn it on." }
+                    if installed == nil { self.error = String(localized: "\(entry.title) is already on \(HostWord.phrase) for \(parent.botName). Open Plugins to turn it on.") }
+                    InkBotExtensionNotice.reportElsewhere(String(localized: "Plugin already installed"), success: true, page: host)
                     AppLog.note("plugins", "catalog install \(entry.name) refused after \(AppLog.ms(since: start)) ms: already installed")
                 } else if lower.contains("timed out") || lower.contains("took too long") || error is CancellationError {
                     uncertain = true
+                    InkBotExtensionNotice.reportElsewhere(String(localized: "Check the plugin list before reinstalling."), success: false, page: host)
                     AppLog.note("plugins", "catalog install \(entry.name) ended with no status after \(AppLog.ms(since: start)) ms")
                     Task {
                         try? await Task.sleep(for: .seconds(30))
@@ -458,8 +459,9 @@ final class PluginCatalogEntryModel {
                         uncertain = false
                     }
                 } else {
-                    Haptics.play(.error)
                     self.error = String(McpEntryMask.phone.text(detail).prefix(600))
+                    if InkBotExtensionNotice.showsResult(on: host) { Haptics.play(.error) }
+                    InkBotExtensionNotice.reportElsewhere(String(localized: "Couldn’t Install Plugin"), success: false, page: host)
                     AppLog.note("plugins", "catalog install \(entry.name) failed after \(AppLog.ms(since: start)) ms: \(detail)")
                 }
             }
@@ -522,7 +524,7 @@ struct PluginCatalogEntryView: View {
     private var entry: PluginCatalogEntry { page.entry }
 
     var body: some View {
-        List {
+        List { Group {
             header
             installSection
             // Remote images load after navigation. Insert them below the action to keep its hit target still.
@@ -582,7 +584,7 @@ struct PluginCatalogEntryView: View {
                     Text("\(page.allByMaker.count) \(page.allByMaker.count == 1 ? String(localized: "plugin") : String(localized: "plugins")) by \(entry.maintainer) in the catalog.")
                 } }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .inkBotGroupedPage()
         .listStyle(.insetGrouped)
@@ -680,7 +682,7 @@ struct PluginCatalogEntryView: View {
                     Button { page.install(router: router) } label: {
                         HStack(spacing: dp(8)) {
                             if page.installing { ProgressView().tint(Color.inkBotOnTintFill) }
-                            Text(page.installing ? String(localized: "Installing…") : String(localized: "Install for \(page.parent.botName)"))
+                            Text(page.checkingInstallation ? String(localized: "Verifying installation…") : page.installing ? String(localized: "Installing…") : String(localized: "Install for \(page.parent.botName)"))
                                 .font(Font.inkBot(.body, weight: .semibold))
                         }
                         .frame(maxWidth: .infinity, minHeight: dp(34))
@@ -709,23 +711,21 @@ struct PluginCatalogEntryView: View {
     private var installNote: (words: String, color: Color)? {
         if let error = page.error { return (error, .red) }
         if page.uncertain {
-            return ("Hermes is still working on it, or the install stopped. The Plugins list will show it once it’s done.", .orange)
+            return (String(localized: "Hermes is still working on it, or the install stopped. The Plugins list will show it once it’s done."), .orange)
         }
-        if page.parent.pluginsUnavailable { return ("This gateway’s Hermes is too old to install plugins here. Update Hermes on \(HostWord.updateTarget).", Color.inkBotLabel2) }
-        if page.parent.readOnly { return ("This gateway is read-only. Install from a gateway you can change.", Color.inkBotLabel2) }
+        if page.parent.pluginsUnavailable { return (String(localized: "This gateway’s Hermes is too old to install plugins here. Update Hermes on \(HostWord.updateTarget)."), Color.inkBotLabel2) }
+        if page.parent.readOnly { return (String(localized: "This gateway is read-only. Install from a gateway you can change."), Color.inkBotLabel2) }
         if !page.parent.isConnected { return (String(localized: "Waiting for your gateway…"), Color.inkBotLabel2) }
         if page.parent.pluginsError != nil || page.parent.refreshFailed == .plugins {
             return (String(localized: "Couldn’t Load Plugins"), Color.inkBotLabel2)
         }
         if page.parent.plugins == nil { return (String(localized: "Loading plugins…"), Color.inkBotLabel2) }
-        if page.installing {
-            return (page.checkingInstallation ? "正在核对已安装的插件…" : "Hermes 正在下载并检查插件…", Color.inkBotLabel2)
-        }
-        if entry.addsDashboardPage { return ("It adds a page you can open in InkBot.", Color.inkBotLabel2) }
-        if entry.category == .desktop { return ("This one adds to the Hermes desktop app on \(HostWord.phrase). It won’t show in InkBot.", Color.inkBotLabel2) }
+        if page.installing { return nil }
+        if entry.addsDashboardPage { return (String(localized: "It adds a page you can open in InkBot."), Color.inkBotLabel2) }
+        if entry.category == .desktop { return (String(localized: "This one adds to the Hermes desktop app on \(HostWord.phrase). It won’t show in InkBot."), Color.inkBotLabel2) }
         if !entry.requiresEnv.isEmpty {
             let keys = entry.requiresEnv.prefix(3).joined(separator: ", ")
-            return ("It needs \(entry.requiresEnv.count == 1 ? "a key" : "keys") once it’s installed: \(keys).", Color.inkBotLabel2)
+            return (String(localized: "Configure after installation: \(keys)"), Color.inkBotLabel2)
         }
         return nil
     }

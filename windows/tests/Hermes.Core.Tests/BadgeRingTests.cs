@@ -1,9 +1,4 @@
-// [WIN-ROW-FACE-RING-PANEL] A sidebar face's badges are ringed in the colour behind them, the sidebar's panel, not the
-// page. As the Mac at 93f984bb1: App/Bots/BotRowViews.swift (every badge's `.background(Circle().fill(ring ??
-// Color.inkBotPage).padding(-2))`, `EnvironmentValues.inkBotBadgeRing`), App/Mac/MacBotsRail.swift (`MacRailHead.configuration`
-// sets it to `MacSidebar.panelColor`, for the open sidebar's rows and the folded rail alike) and App/Mac/MacSidebar.swift
-// (`panelColor`: `Theme.isDesktop ? ChatPalette.sidebar : glassTintColor` made opaque; `glassTintColor`: the page 10 % of
-// the way to its ink in light, 14 % in dark). Synthetic data only.
+// A sidebar badge must be ringed in the exact opaque surface beneath it.
 using System.Text.RegularExpressions;
 using Hermes.Core.Bots;
 using Hermes.Core.Settings;
@@ -22,19 +17,13 @@ public class BadgeRingTests
     }
 
     [Fact]
-    public void TheStandardLooksPanelIsThePageAShadeTowardItsInk()
+    public void TheStandardPanelUsesTheDrawerSurface()
     {
         var set = ThemeResolver.Resolve(ThemeState.Default);
-        // Light: #FEFEFE 10 % of the way to #1F2328.
-        var light = set.Light.SidebarPanel;
-        Near(254 + (31 - 254) * 0.10, light.R); Near(254 + (35 - 254) * 0.10, light.G); Near(254 + (40 - 254) * 0.10, light.B);
-        Assert.Equal(1, light.A);
-        // Dark: #0D1015 14 % of the way to #E6EDF3.
-        var dark = set.Dark.SidebarPanel;
-        Near(13 + (230 - 13) * 0.14, dark.R); Near(16 + (237 - 16) * 0.14, dark.G); Near(21 + (243 - 21) * 0.14, dark.B);
-        Assert.Equal(1, dark.A);
-        Assert.NotEqual(set.Light.Page, light);
-        Assert.NotEqual(set.Dark.Page, dark);
+        Same(Rgba.Hex(0xFAFAFA), set.Light.SidebarPanel);
+        Same(Rgba.Hex(0x191A1C), set.Dark.SidebarPanel);
+        Assert.NotEqual(set.Light.Page, set.Light.SidebarPanel);
+        Assert.NotEqual(set.Dark.Page, set.Dark.SidebarPanel);
     }
 
     [Fact]
@@ -49,34 +38,18 @@ public class BadgeRingTests
     }
 
     [Fact]
-    public void TheDesktopLooksPanelIsItsSidebar()
+    public void TheDesktopAndHighContrastPanelsMatchTheDrawer()
     {
-        var set = ThemeResolver.Resolve(ThemeState.Default with { DesktopLook = true });
-        foreach (var t in new[] { set.Light, set.Dark })
-            Same(t.Sidebar.Alpha(1), t.SidebarPanel);
-        var contrast = ThemeResolver.Resolve(ThemeState.Default with { DesktopLook = true, HighContrast = true });
-        Same(contrast.Dark.Sidebar.Alpha(1), contrast.Dark.SidebarPanel);
-    }
-
-    [Fact]
-    public void EverySkinsPanelIsOpaqueAndFollowsTheLooksRule()
-    {
-        foreach (var skin in SkinCatalog.All)
+        var standard = ThemeResolver.Resolve(ThemeState.Default);
+        foreach (var contrast in new[] { false, true })
         {
-            foreach (var desktop in new[] { false, true })
+            var set = ThemeResolver.Resolve(ThemeState.Default with { DesktopLook = true, HighContrast = contrast });
+            foreach (var dark in new[] { false, true })
             {
-                var set = ThemeResolver.Resolve(ThemeState.Default with { SkinId = skin.Id, DesktopLook = desktop });
-                foreach (var (t, wantsDark) in new[] { (set.Light, false), (set.Dark, true) })
-                {
-                    Assert.Equal(1, t.SidebarPanel.A);
-                    if (desktop) Same(t.Sidebar.Alpha(1), t.SidebarPanel);
-                    else
-                    {
-                        // The mode a palette is painted in: the default skin follows the window, a skin its own ground.
-                        var dark = skin.Id == SkinCatalog.DefaultId ? wantsDark : skin.Seeds(wantsDark).RendersDark;
-                        Same(ThemeResolver.GlassTint(t.Page, t.Label, dark).Alpha(1), t.SidebarPanel);
-                    }
-                }
+                var t = set.Tokens(dark);
+                Assert.Equal(1, t.SidebarPanel.A);
+                Same(standard.Tokens(dark).SidebarPanel, t.SidebarPanel);
+                Assert.True(t.Label.Contrast(t.SidebarPanel) >= 4.5);
             }
         }
     }

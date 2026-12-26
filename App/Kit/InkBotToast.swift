@@ -22,7 +22,7 @@ import UIKit
 /// it runs only while nothing holds it — a finger on the pill, VoiceOver focus inside it, or the Talk "away" pill
 /// covering its place — and a hold keeps what was left, so the pill resumes instead of starting over.
 nonisolated struct UndoPillClock: Equatable, Sendable {
-    enum Hold: Hashable, Sendable { case finger, voiceOver, away, pointer }
+    enum Hold: Hashable, Sendable { case finger, voiceOver, away, pointer, swipeFlight }
 
     /// Seconds still to show once nothing holds it.
     private(set) var remaining: TimeInterval
@@ -138,6 +138,53 @@ final class InkBotToast: UIView {
 
     /// The callbacks own this batch. Other Undo actions stay independent even in the same window.
     weak var chatDeletes: DeferredDelete.Batch?
+    private(set) var swipeRevision = 0
+    private(set) var swipeReceipt: SwipeReceipt?
+    private weak var contentRow: UIStackView?
+    private(set) weak var swipeDock: UIView?
+    private weak var swipeCountdown: SwipeCountdown?
+
+    /// Only a real undo operation can accept a receipt. Its mark stays in the
+    /// same stack as the text, including after a tab or bottom-bar change.
+    func attachSwipeReceipt(_ receipt: SwipeReceipt, color: UIColor) -> UIView? {
+        guard !finished, undoable, isOnShow, let contentRow else { return nil }
+        swipeReceipt?.cancel()
+        swipeDock?.removeFromSuperview()
+        let mark = UIImageView(image: UIImage(systemName: "checkmark", withConfiguration:
+            UIImage.SymbolConfiguration(pointSize: 11, weight: .bold)))
+        mark.tintColor = .white
+        mark.backgroundColor = color
+        mark.layer.cornerRadius = 10
+        mark.contentMode = .center
+        mark.isAccessibilityElement = false
+        mark.alpha = 0
+        mark.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            mark.widthAnchor.constraint(equalToConstant: 20),
+            mark.heightAnchor.constraint(equalToConstant: 20)
+        ])
+        contentRow.insertArrangedSubview(mark, at: 0)
+        contentRow.setCustomSpacing(dp(8), after: mark)
+        swipeDock = mark
+        if swipeCountdown == nil, let index = contentRow.arrangedSubviews.firstIndex(of: dot) {
+            let countdown = SwipeCountdown()
+            dot.isHidden = true
+            contentRow.insertArrangedSubview(countdown, at: index)
+            swipeCountdown = countdown
+        }
+        wrapLines(within: (superview?.bounds.width ?? bounds.width) - dp(32))
+        swipeReceipt = receipt
+        return mark
+    }
+
+    func swipeEntrance(_ progress: Double, buttonProgress: Double = 1) {
+        glass.alpha = progress
+        glass.transform = CGAffineTransform(translationX: 0, y: 8 * (1 - progress))
+        button.alpha = min(1, buttonProgress)
+        let zoom = 0.86 + 0.14 * buttonProgress
+        button.transform = CGAffineTransform(translationX: 0, y: 6 * (1 - buttonProgress)).scaledBy(x: zoom, y: zoom)
+        isUserInteractionEnabled = !finished && progress > 0.5
+    }
 
     private let glass: UIVisualEffectView = {
         let effect = UIGlassEffect(style: .regular)
@@ -163,6 +210,8 @@ final class InkBotToast: UIView {
     /// Stays until `dismiss` (a "Preparing…" toast that the answer takes down).
     private var sticky = false
     private var timer: Timer?
+    /// A new acknowledgement must not complete a pending operation or invoke its expiry callback.
+    private var ownedByOperation: Bool { sticky || !button.isHidden || onExpire != nil }
     // Only automatic notices without callbacks can share a presentation.
     private struct Notice: Equatable {
         let text: String
@@ -267,11 +316,14 @@ final class InkBotToast: UIView {
         if asked == .auto, actionTitle == nil, onAction == nil, onExpire == nil, wayBack == nil {
             notice = Notice(text: text, symbol: symbol, detail: detail, identifier: identifier, lift: lift)
             // Don't replay the animation or announcement, or keep a noisy event on screen indefinitely.
-            if let showing = existing.last, showing.superview === view, showing.origin === origin,
-               showing.notice == notice { return showing }
+            if let showing = existing.last(where: { $0.superview === view && $0.notice == notice }),
+               showing.origin === origin || (view.window != nil && showing.origin?.viewIfLoaded?.window === view.window
+                                            && origin?.viewIfLoaded?.window === view.window) {
+                return showing
+            }
         }
-        // Keep each recovery action on its own clock. Copy can still show a checkmark and announce its result.
-        for notice in existing where notice.button.isHidden { notice.dismiss(animated: false) }
+        // Each explicit operation owns its own lifetime. Only transient acknowledgements replace one another.
+        for notice in existing where !notice.ownedByOperation { notice.dismiss(animated: false) }
         var duration: TimeInterval
         switch asked {
         case .auto: duration = seconds(for: text, detail: detail, action: actionTitle != nil)
@@ -327,7 +379,7 @@ final class InkBotToast: UIView {
                                  lift: CGFloat, above existing: [InkBotToast]) {
         pill.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(pill)
-        for recovery in existing where !recovery.button.isHidden && recovery.superview === view {
+        for recovery in existing where recovery.ownedByOperation && recovery.superview === view {
             // If an older action goes first, UIKit drops that constraint and the newer one settles into its place.
             pill.bottomAnchor.constraint(lessThanOrEqualTo: recovery.topAnchor, constant: -dp(8)).isActive = true
         }
@@ -389,7 +441,9 @@ final class InkBotToast: UIView {
     private static func chatOnShow(origin: UIViewController?, host: UIViewController) -> ChatViewController? {
         func front(_ controller: UIViewController?) -> ChatViewController? {
             if let chat = controller as? ChatViewController { return chat }
-            if let navigation = controller as? UINavigationController { return navigation.topViewController as? ChatViewController }
+            if let navigation = controller as? UINavigationController { return navigation.paneChat }
+            if let split = controller as? RootSplitController { return split.tabs.chatOnShow }
+            if let tabs = controller as? MainTabController { return tabs.chatOnShow }
             if let tabs = controller as? UITabBarController { return front(tabs.selectedViewController) }
             return nil
         }
@@ -497,6 +551,7 @@ final class InkBotToast: UIView {
             leading.append(image)
         }
         let row = UIStackView(arrangedSubviews: leading + [words, dot, button])
+        contentRow = row
         row.axis = .horizontal
         row.alignment = .center
         row.spacing = dp(6)
@@ -583,6 +638,7 @@ final class InkBotToast: UIView {
     /// Grow the existing action in place, keeping focus and all active pauses while giving the whole batch a fresh clock.
     func updateChatDeletes(count: Int) {
         guard !finished, count > 1, let view = superview else { return }
+        swipeRevision += 1
         let text = String(localized: "\(count) Chats Deleted")
         label.text = text
         label.accessibilityLabel = text
@@ -649,7 +705,8 @@ final class InkBotToast: UIView {
     /// desktop board." folded into four short lines whatever the room (seen on the Mac, 2026-10-23).
     private func wrapLines(within width: CGFloat) {
         let symbol = symbolView.map { $0.intrinsicContentSize.width + dp(8) } ?? 0
-        let beside = (button.isHidden ? 18 : dot.intrinsicContentSize.width + button.intrinsicContentSize.width + dp(12)) + symbol
+        let dockWidth: CGFloat = swipeDock == nil ? 0 : 20 + dp(8) + 14 - dot.intrinsicContentSize.width
+        let beside = (button.isHidden ? 18 : dot.intrinsicContentSize.width + button.intrinsicContentSize.width + dp(12)) + symbol + dockWidth
         for line in lines { line.preferredMaxLayoutWidth = max(120, width - 18 - beside) }
         label.preferredMaxLayoutWidth = max(120, width - dp(18) - beside)
     }
@@ -671,6 +728,7 @@ final class InkBotToast: UIView {
         if away, !clock.holds.contains(.away) {
             clock.hold(.away, now: Self.now())
             timer?.invalidate(); timer = nil
+            swipeCountdown?.display(clock.remaining, duration: originalDuration, running: false)
             guard !InkBotMotion.reduced else { isHidden = true; return }
             UIView.animate(withDuration: InkBotMotion.fade, animations: { self.alpha = 0 }, completion: { _ in   // motion-ok: a fade
                 if self.clock.holds.contains(.away) { self.isHidden = true }
@@ -708,6 +766,7 @@ final class InkBotToast: UIView {
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        swipeCountdown?.display(seconds, duration: originalDuration, running: true)
     }
 
     func setHold(_ hold: UndoPillClock.Hold, _ on: Bool) {
@@ -716,6 +775,7 @@ final class InkBotToast: UIView {
             guard !clock.holds.contains(hold) else { return }
             clock.hold(hold, now: Self.now())
             timer?.invalidate(); timer = nil
+            swipeCountdown?.display(clock.remaining, duration: originalDuration, running: false)
         } else {
             guard clock.holds.contains(hold) else { return }
             if let left = clock.release(hold, now: Self.now()), !sticky { arm(left) }
@@ -748,13 +808,19 @@ final class InkBotToast: UIView {
         onExpire = nil   // the action was used: nothing expires
         // A light tap that the change was taken back (the pill going is the rest of the answer). Only when there was
         // something to undo: a second press while the pill fades plays nothing.
-        if action != nil { Haptics.play(.light) }
+        if action != nil {
+            Haptics.play(.light)
+            swipeReceipt?.returnToRow()
+            swipeReceipt = nil
+        }
         dismiss(animated: true)
         action?()
     }
 
     private func finish() {
         finished = true
+        swipeReceipt?.cancel()
+        swipeReceipt = nil
         Self.active.removeAll { $0.toast == nil || $0.toast === self }
         onUndo = nil
         isUserInteractionEnabled = false

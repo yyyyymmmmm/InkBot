@@ -30,9 +30,9 @@ struct AddProviderChooser: View {
         let signIns = model.accounts.filter { $0.isPKCE && !$0.isSavedModelCompletion && !$0.connected && matches($0.name) }
         let other = String(localized: "Custom Provider")
         let showCustom = matches(other) || matches(String(localized: "Use an OpenAI-compatible address"))
-        List { Group {
+        InkBotSettingsList {
             Section {
-                HStack(spacing: dp(12)) {
+                HStack(spacing: dp(SettingsListMetrics.iconGap)) {
                     ModelSettingsIcon(symbol: "magnifyingglass")
                     TextField("Search Providers", text: $query)
                         .textInputAutocapitalization(.never)
@@ -71,8 +71,7 @@ struct AddProviderChooser: View {
             }
             if showCustom {
                 Section {
-                    ModelSettingsRow(title: other, symbol: "server.rack",
-                                     detail: DeviceWord.isMac ? nil : String(localized: "Use an OpenAI-compatible address")) {
+                    ModelSettingsRow(title: other, symbol: "server.rack") {
                         ProviderAdd.open(.custom(CustomProviderDraft()), title: other, env: env, custom: custom, router: router)
                     }
                     .accessibilityHint("Any OpenAI-compatible address")
@@ -87,11 +86,10 @@ struct AddProviderChooser: View {
                 Section {
                     ForEach(builtIns) { choice in
                         let slug = ProviderList.slug(forKeys: [choice.key], catalog: model.catalog.raw)
-                        ModelSettingsRow(title: choice.name, provider: slug, value: choice.key.isSet ? String(localized: "Added") : nil,
-                                         detail: DeviceWord.isMac ? nil : choice.detail) {
+                        ModelSettingsRow(title: choice.name, provider: slug, value: choice.key.isSet ? String(localized: "Added") : nil) {
                             ProviderAdd.open(.key(choice.key), title: choice.name, env: env, custom: custom, router: router)
                         }
-                        .accessibilityHint(DeviceWord.isMac ? choice.detail ?? "" : String(localized: "API Key"))
+                        .accessibilityHint(choice.detail ?? String(localized: "API Key"))
                         .accessibilityIdentifier("add-provider.builtin.\(choice.key.key)")
                     }
                 } header: { ModelDirectoryHeader(title: String(localized: "Built Into Hermes")) }
@@ -116,9 +114,7 @@ struct AddProviderChooser: View {
                     .listRowBackground(Color.clear)
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .scrollDismissesKeyboard(.interactively)
         .task {
             // A push can cancel the parent page's reads. Only request the missing parts, independently.
@@ -136,8 +132,7 @@ struct AddProviderChooser: View {
 
     private func presetRow(_ preset: ProviderPreset, vars: [EnvVarInfo], mine: [CustomProvider]) -> some View {
         let added = ProviderAdding.isAdded(preset, vars: vars, custom: mine)
-        return ModelSettingsRow(title: preset.name, provider: preset.id, value: added ? String(localized: "Added") : nil,
-                                detail: DeviceWord.isMac ? nil : preset.detail) {
+        return ModelSettingsRow(title: preset.name, provider: preset.id, value: added ? String(localized: "Added") : nil) {
             let route = ProviderAdding.route(preset, vars: env.vars)
             let matches = custom.providers.filter { ProviderAdding.matches(preset, endpoint: $0) }
             if case .custom = route, added, matches.count == 1, let existing = matches.first {
@@ -147,7 +142,7 @@ struct AddProviderChooser: View {
             }
         }
         .disabled(!env.loaded && env.loadError == nil && preset.envKey != nil)
-        .accessibilityHint(DeviceWord.isMac ? preset.detail : "")
+        .accessibilityHint(preset.detail)
         .accessibilityIdentifier("add-provider.preset.\(preset.id)")
     }
 
@@ -213,9 +208,6 @@ private extension ProviderAddRoute {
     /// Mac, a sheet over the chat on the iPhone.
     static func openFromChat(from presenter: UIViewController) {
         AppLog.note("settings", "add provider: from the model list")
-        let push: (SettingsRouter) -> Void = { router in
-            router.push(String(localized: "Providers"), ProvidersPageView(router: router, startAdding: true))
-        }
         #if targetEnvironment(macCatalyst)
         if MacSettingsWindow.open(section: .providers, rootOverride: { router in
             SettingsPageController(title: String(localized: "Providers"), ProvidersPageView(router: router, startAdding: true))
@@ -224,9 +216,19 @@ private extension ProviderAddRoute {
         guard let services = MainTabController.current?.services else { return }
         var top = presenter
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-        SettingsScreens.presentSettings(from: top, services: services) { navigation in
+        SettingsScreens.presentDestination(from: top, services: services) { navigation in
             guard let root = navigation.viewControllers.first as? SettingsRootController else { return }
-            push(root.router)
+            let router = root.router
+            guard UIDevice.current.userInterfaceIdiom == .phone else {
+                router.push(String(localized: "Providers"), ProvidersPageView(router: router, startAdding: true))
+                return
+            }
+            // Build both screens against one model before showing the sheet.
+            let model = ProvidersModel(router: router)
+            let list = SettingsPageController(title: String(localized: "Providers"), ProvidersPageView(router: router, model: model))
+            guard !model.readOnly else { router.push(list); return }
+            let chooser = SettingsPageController(title: title, AddProviderChooser(model: model, router: router))
+            router.push([list, chooser])
         }
     }
 }

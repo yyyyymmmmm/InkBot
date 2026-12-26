@@ -68,6 +68,7 @@ final class TerminalTabStrip: UIView {
     private let scroll = UIScrollView()
     private let row = UIStackView()
     private var shown: (titles: [String], current: Int)?
+    private var lastWidth: CGFloat = 0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -129,6 +130,23 @@ final class TerminalTabStrip: UIView {
 
     @MainActor required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    // On a pane resize the selected tab can end up beyond the new viewport.
+    // Keep an intentional horizontal scroll intact during ordinary layout passes.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let width = scroll.bounds.width
+        guard width > 0, abs(width - lastWidth) > 0.5 else { return }
+        lastWidth = width
+        guard !scroll.isDragging, !scroll.isDecelerating, let current = shown?.current else { return }
+        revealTab(current)
+    }
+
+    private func revealTab(_ index: Int) {
+        guard row.arrangedSubviews.indices.contains(index) else { return }
+        let front = row.arrangedSubviews[index]
+        scroll.scrollRectToVisible(front.convert(front.bounds, to: scroll).insetBy(dx: -Self.side, dy: 0), animated: false)
+    }
+
     func update(titles: [String], current: Int) {
         if let shown, shown.titles == titles, shown.current == current { return }
         let preserveOffset = shown?.current == current && shown?.titles.count == titles.count
@@ -141,9 +159,8 @@ final class TerminalTabStrip: UIView {
         layoutIfNeeded()
         if preserveOffset {
             scroll.contentOffset.x = min(max(0, previousX), max(0, scroll.contentSize.width - scroll.bounds.width))
-        } else if row.arrangedSubviews.indices.contains(current) {
-            let front = row.arrangedSubviews[current]
-            scroll.scrollRectToVisible(front.convert(front.bounds, to: scroll).insetBy(dx: -Self.side, dy: 0), animated: false)
+        } else {
+            revealTab(current)
         }
     }
 
@@ -166,6 +183,8 @@ final class TerminalTabStrip: UIView {
         button.translatesAutoresizingMaskIntoConstraints = false
         button.accessibilityIdentifier = "terminal.tab.\(index + 1)"
         button.accessibilityLabel = title
+        button.showsLargeContentViewer = true
+        button.largeContentTitle = title
         button.accessibilityValue = String(localized: "Tab \(index + 1) of \(count)")
         if front { button.accessibilityTraits.insert(.selected) }
         button.addAction(UIAction { [weak self] _ in self?.onSelect?(index) }, for: .primaryActionTriggered)
@@ -178,9 +197,10 @@ final class TerminalTabStrip: UIView {
         if !last { actions.append(UIAccessibilityCustomAction(name: String(localized: "Move Right")) { [weak self] _ in self?.onMove?(index, index + 1); return true }) }
         button.accessibilityCustomActions = actions
         let stripH = max(Self.height, InkBotFont.scaled(Self.height).rounded())
+        // Keep the native Mac height. A touch tab must also cover a 44 pt target.
+        let chipHeight = InkBotFont.scaled(32).rounded()
         NSLayoutConstraint.activate([
-            // [ui-sizing] At least 32: its label follows UI Scale, and at 150 % it was cut in a fixed 32 pt chip.
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: InkBotFont.scaled(32).rounded()),
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: DeviceWord.isMac ? chipHeight : max(44, chipHeight)),
             button.widthAnchor.constraint(lessThanOrEqualToConstant: InkBotFont.scaled(220).rounded()),
             button.widthAnchor.constraint(greaterThanOrEqualToConstant: InkBotFont.scaled(88).rounded()),
         ])
@@ -202,6 +222,7 @@ final class TerminalTabStrip: UIView {
         let close = UIButton(configuration: x).inkBotPad()
         close.translatesAutoresizingMaskIntoConstraints = false
         close.accessibilityLabel = String(localized: "Close Tab")
+        close.accessibilityValue = title
         close.accessibilityIdentifier = "terminal.tab.close"
         close.addAction(UIAction { [weak self] _ in self?.onClose?(index) }, for: .primaryActionTriggered)
         PointerEffects.outline(close) { [weak close] in

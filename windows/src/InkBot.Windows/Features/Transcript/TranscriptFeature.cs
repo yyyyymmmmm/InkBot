@@ -186,6 +186,23 @@ public static class TranscriptFeature
             MessageView.ShareText(MessageMenu.Transcript(messages, botName, session.Title), session.Title);
         };
         ctx.MoreMenu.Items.Add(share);
+        var history = new MenuFlyoutItem { Text = "Turn History", Icon = new FontIcon { Glyph = "\uE81C" } };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(history, "chat.more.turn-history");
+        void UpdateHistory(object? sender, object args)
+        {
+            var messages = session.Messages;
+            var visible = LatestSteps.Of(messages).Count > 0 ||
+                LatestSteps.WithThought(messages, ChatViewModel.ShowReasoning?.Invoke(session) ?? true).Any();
+            history.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        }
+        ctx.MoreMenu.Opening += UpdateHistory;
+        ctx.Closed += () =>
+        {
+            ctx.MoreMenu.Opening -= UpdateHistory;
+            ctx.MoreMenu.Items.Remove(history);
+        };
+        history.Click += (_, _) => { ctx.ShowInspector(true); inspector.Show(ChatInspector.Tab.Steps); };
+        ctx.MoreMenu.Items.Add(history);
         if (!ctx.IsBotChat && session.Title != Bot.BotChatTitle)
         {
             var rename = new MenuFlyoutItem { Text = "Rename…", Icon = new FontIcon { Glyph = "" } };

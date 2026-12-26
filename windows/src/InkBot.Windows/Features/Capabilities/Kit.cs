@@ -44,12 +44,23 @@ internal static class Kit
     /// A section: its header in small capitals' place, its rows in one card with hairlines between, its footer.
     public static StackPanel Section(string? header, IEnumerable<UIElement> rows, string? footer = null, UIElement? headerExtra = null, UIElement? footerElement = null)
     {
-        var s = new StackPanel { Spacing = 0, Margin = new Thickness(0, 0, 0, 18) };
+        var s = new StackPanel { Spacing = 0, Margin = new Thickness(0, 0, 0, 20) };
         if (header != null || headerExtra != null)
         {
-            var h = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(14, 0, 0, 6) };
-            if (header != null) h.Children.Add(new TextBlock { Text = header, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Secondary });
-            if (headerExtra != null) h.Children.Add(headerExtra);
+            var h = new Grid { ColumnSpacing = 8, Margin = new Thickness(14, 0, 14, 6) };
+            h.ColumnDefinitions.Add(new ColumnDefinition());
+            h.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            if (header != null)
+            {
+                var label = new TextBlock { Text = header, FontSize = 13, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Foreground = Secondary, VerticalAlignment = VerticalAlignment.Center };
+                AutomationProperties.SetHeadingLevel(label, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+                h.Children.Add(label);
+            }
+            if (headerExtra is FrameworkElement extra)
+            {
+                Grid.SetColumn(extra, header == null ? 0 : 1);
+                h.Children.Add(extra);
+            }
             s.Children.Add(h);
         }
         var list = rows.ToList();
@@ -85,7 +96,7 @@ internal static class Kit
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         if (leading != null) grid.Children.Add(leading);
-        var words = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+        var words = new StackPanel { Spacing = InkBot.Shell.PageBar.DetailGap, VerticalAlignment = VerticalAlignment.Center };
         var t = Text(title, 14, bold: boldTitle);
         if (mono) t.FontFamily = Res<FontFamily>("CodeFont");
         words.Children.Add(t);
@@ -110,7 +121,7 @@ internal static class Kit
         // The words and logo click; the trailing control (a switch, a button) keeps its own clicks.
         var hit = new Button
         {
-            Content = grid, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = grid, MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0), Padding = new Thickness(14, 9, 12, 9),
             CornerRadius = new CornerRadius(0),
         };
@@ -164,7 +175,7 @@ internal static class Kit
         grid.Children.Add(tail);
         var b = new Button
         {
-            Content = grid, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = grid, MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0), Padding = new Thickness(14, 10, 12, 10),
         };
         AutomationProperties.SetName(b, name ?? title);

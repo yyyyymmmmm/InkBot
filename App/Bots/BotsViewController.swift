@@ -263,8 +263,10 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     private var gatewayPoolObserver: UUID?               // [all-gateways]
     private var muteObserver: UUID?
     /// [all-gateways] Latest multi-gateway roster snapshot when All Gateways Together is active (nil when off).
-    private var activeChats: [String: SessionSummary] = [:]
     private var unifiedRoster: UnifiedGatewayRoster?
+    /// The winning chat is scoped to the selected gateway, never shared by profile across accounts.
+    private var activeChats: [String: ListWork.Focus] = [:]
+    private var sessionStore: SessionStore? { (services as? SessionsServices)?.sessionStore }
 
     /// Menus and confirmations are presented outside the bot's gateway section.
     func actionName(for bot: Bot) -> String {
@@ -283,9 +285,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     private var inkHeader: InkBotHeader?
     /// Settings stream (1x-settings §4.6): the gateway switcher on the title.
     private var titleSwitcher: GatewayTitleSwitcher?
-    /// Page-level heading and kind segments fixed under the bar (phone's Bots page, as Tasks and Library).
+    /// Kind segments fixed below the shared phone search field.
     private let pageHeader = UIView()
-    private let pageTitleLabel = UILabel()
     private let kindSegments = InkBotListSegments(frame: .zero)
     private var pageHeaderInstalled = false
     private var pageBackdrop: PageBackdrop?
@@ -349,9 +350,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         let accessibility = traits.preferredContentSizeCategory.isAccessibilityCategory
         let font: UIFont
         if phone && !accessibility {
-            font = InkBotFont.preferred(.headline, compatibleWith: traits)
+            font = InkBotFont.preferred(.subheadline, compatibleWith: traits)
         } else if Theme.isDesktop {
-            font = UIFont.systemFont(ofSize: InkBotFont.legibleLiteral(DesktopRows.labelSize * InkBotFont.dynamicRatio(nil)), weight: .semibold)
+            font = InkBotFont.system(ofSize: InkBotFont.legibleLiteral(DesktopRows.labelSize * InkBotFont.dynamicRatio(nil)), weight: .semibold)
         } else {
             font = InkBotSectionHeaderStyle.uiFont
         }
@@ -363,11 +364,6 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         pageHeaderInstalled = true
         pageHeader.backgroundColor = InkBotPalette.listPanel
         pageHeader.accessibilityIdentifier = "bots.pageHeader"
-        pageTitleLabel.text = String(localized: "Bots")
-        pageTitleLabel.textColor = InkBotPalette.label
-        pageTitleLabel.accessibilityTraits = .header
-        pageTitleLabel.accessibilityIdentifier = "bots.pageTitle"
-        pageHeader.addSubview(pageTitleLabel)
         kindSegments.control.accessibilityIdentifier = "bots.kind"
         kindSegments.control.addAction(UIAction { [weak self] _ in
             guard let self else { return }
@@ -385,7 +381,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     private func layoutPageHeader() {
         guard showsPageHeader, pageHeaderInstalled else { return }
         guard let layout = InkBotCategoryLayout(host: self, header: inkHeader) else { return }
-        layout.layout(title: pageTitleLabel, segments: kindSegments)
+        layout.layout(segments: kindSegments)
         layout.place(pageHeader, in: self, height: kindSegments.frame.maxY)
     }
 
@@ -415,7 +411,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         // One capsule top right. The search field stays folded away until the magnifier opens it.
         searchController.searchResultsUpdater = self
         searchController.obscuresBackgroundDuringPresentation = false
-        searchController.searchBar.placeholder = DeviceWord.isMac ? String(localized: "Search Bots") : String(localized: "Search")
+        searchController.searchBar.placeholder = DeviceWord.isMac || showsPageHeader
+            ? String(localized: "Search Bots") : String(localized: "Search")
         searchController.searchBar.searchTextField.accessibilityIdentifier = "bots.search.field"
         let hasOrganizer = services is SettingsServices
         bar = PageBarCapsule(host: self, configuration: .init(
@@ -475,7 +472,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             let header = InkBotHeader(host: self, services: services, scrollView: collectionView,
                                       title: String(localized: "Bots"),
                                       search: { [weak self] in self?.bar?.openSearch() },
-                                      add: bar.composeItem, secondary: bar.filterItem, reservesInset: !showsPageHeader)
+                                      add: bar.composeItem, secondary: bar.filterItem, reservesInset: !showsPageHeader,
+                                      phoneTitleID: "bots.pageTitle")
             header.bindGateways(titleSwitcher)
             inkHeader = header
         }
@@ -591,7 +589,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     // MARK: - One-time swipe peek [botslist] (parity §3 L161, docs/spec/3x-botslist.md §6)
 
-    private let swipePeek = SwipePeek(key: SwipePeek.botsKey, markerId: "bots.peek", revealColor: .systemIndigo,
+    private let swipePeek = SwipePeek(key: SwipePeek.botsKey, markerId: "bots.peek", revealColor: InkBotPalette.actionNeutral,
                                       symbol: UIDevice.current.userInterfaceIdiom == .phone ? "square.and.pencil" : "bell.slash.fill")
 
     /// Once per install, the first ordinary row (not a tile, not hidden, not a group chat) hints at its swipe actions.
@@ -603,7 +601,11 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         }, rows: { [weak self] in
             guard let self else { return [] }
             return self.collectionView.indexPathsForVisibleItems.sorted().compactMap { path in
-                guard case .row(let id) = self.dataSource.itemIdentifier(for: path), self.botsByID[id]?.hidden == false else { return nil }
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    guard self.phoneTarget(at: path)?.bot.hidden == false else { return nil }
+                } else {
+                    guard case .row(let id) = self.dataSource.itemIdentifier(for: path), self.botsByID[id]?.hidden == false else { return nil }
+                }
                 return self.collectionView.cellForItem(at: path) as? UICollectionViewListCell
             }
         })
@@ -620,6 +622,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        swipePeek.cancel()
         inkHeader?.willDisappear(animated)
     }
 
@@ -732,8 +735,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                     cardMetrics: cardMetrics,
                     unit: ("bot", "bots"),
                     actions: actions,
-                    gatewayTone: meta.tone,
-                    gatewayStatus: meta.statusLabel,
+                    gatewayTone: meta.actionStatus == nil && meta.tone != .online ? nil : meta.tone,
+                    gatewayStatus: meta.actionStatus,
                     gatewaySymbol: meta.kind.symbolName
                 )
             }.inkBotMargins()
@@ -910,7 +913,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                     done(true)
                 }
                 read.image = UIImage(systemName: BotExtrasRules.readSymbol(unread: true, filled: true))
-                read.backgroundColor = InkBotPalette.tint
+                read.backgroundColor = InkBotPalette.actionBlue
                 list.append(read)
             }
             guard !list.isEmpty else { return nil }
@@ -918,27 +921,34 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             actions.performsFirstActionWithFullSwipe = bot.unread
             return actions
         }
-        // Settings stream: trailing Info and Mute (full swipe).
+        // iPhone shows the chat shortcuts on available agents.
         config.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
-            // [groups] A room: Info and Mute (full swipe).
-            if let self, let room = self.rowRoom(at: indexPath), let groups = self.groups {
+            guard let self else { return nil }
+            if let room = self.rowRoom(at: indexPath), let groups = self.groups {
                 return GroupActions.trailingSwipes(for: room, services: groups, list: self)
             }
-            guard let self else { return nil }
-            if UIDevice.current.userInterfaceIdiom == .phone, let target = self.phoneTarget(at: indexPath),
-               !target.bot.hidden { return self.chatSwipes(for: target.bot, account: target.account) }
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                if case .scopedRoom(let key) = self.dataSource.itemIdentifier(for: indexPath),
+                   let item = self.unifiedRoster?.roomsByWireKey[key], let groups = self.groups {
+                    return GroupActions.trailingSwipes(for: item.room, services: groups, list: self, account: item.accountId)
+                }
+                if let target = self.phoneTarget(at: indexPath), !target.bot.hidden {
+                    return self.chatSwipes(for: target.bot, account: target.account)
+                }
+            }
             guard let bot = self.bot(at: indexPath) else { return nil }
             return self.organizer?.trailingActions(for: bot)
         }
         config.springRows(in: self.collectionView)
         let section = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
         if header {
-            section.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true }
+            let pinSections = !showsPageHeader
+            section.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = pinSections }
             if let metrics = headerCardMetrics(first: first, traits: environment.traitCollection) {
                 let item = NSCollectionLayoutBoundarySupplementaryItem(
                     layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(metrics.height)),
                     elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)
-                item.pinToVisibleBounds = true
+                item.pinToVisibleBounds = pinSections
                 section.boundarySupplementaryItems = [item]
             }
         }
@@ -1008,6 +1018,12 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     // MARK: - Cells
 
+    private static func registerSwipe(_ cell: UICollectionViewListCell, title: String, date: Date?, unread: Bool) {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let lead = InkBotSpacing.inset(cell.bounds.width) + BotRowMetrics.slot + BotRowMetrics.gap
+        SpringRowPan.identity(on: cell, leadingWidth: lead, time: date.map { rosterTime($0) }, unread: unread, title: title)
+    }
+
     private static func rosterTime(_ date: Date?) -> String {
         guard UIDevice.current.userInterfaceIdiom == .phone, let date,
               date.timeIntervalSince1970 > 0 else { return ListTime.string(date) }
@@ -1022,7 +1038,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         let rowRegistration = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, id in
             guard let self, let bot = self.botsByID[id] else { return }
             var actions = self.actions(for: bot)
-            actions.activeChat = self.activeChats[id]
+            actions.focus = self.activeChats[id]
             actions.moves = self.pinMoveActions(for: bot)   // [a11y] a pinned bot drawn as a row at accessibility sizes
                 + self.rowMoveActions(for: bot)              // [manualorder] Move Up / Move Down within its block
             let muted = BotMuteCenter.shared.isMuted(id)
@@ -1034,6 +1050,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             }.inkBotMargins()
             .margins(.all, 0)
             cell.accessibilityIdentifier = "bot-row-\(id)"
+            Self.registerSwipe(cell, title: bot.name, date: bot.lastActive, unread: bot.unread)
             // [botslist] A redraw during the swipe peek keeps the row out (the hosting content is new each time).
             DispatchQueue.main.async { [weak self, weak cell] in if let cell { self?.swipePeek.keep(cell) } }
             cell.configurationUpdateHandler = { cell, state in
@@ -1053,8 +1070,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             guard let self, let bot = self.botsByID[id] else { return }
             let press = TilePress(cell.configurationState, marks: self.paneKeepsSelection)
             let moves = self.pinMoveActions(for: bot)
+            let focus = self.activeChats[id]
             cell.contentConfiguration = UIHostingConfiguration {
-                PinnedTileView(bot: bot, press: press, muted: BotMuteCenter.shared.isMuted(id), moves: moves)
+                PinnedTileView(bot: bot, press: press, muted: BotMuteCenter.shared.isMuted(id), moves: moves, focus: focus)
             }.inkBotMargins()
             .margins(.all, 0)
             cell.configurationUpdateHandler = { [weak self] _, state in press.update(state, marks: self?.paneKeepsSelection ?? false) }
@@ -1071,6 +1089,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             }.inkBotMargins()
             .margins(.all, 0)
             cell.accessibilityIdentifier = "room-row-\(room.name)"
+            Self.registerSwipe(cell, title: room.name, date: room.time, unread: room.unread)
             cell.configurationUpdateHandler = { cell, state in
                 #if targetEnvironment(macCatalyst)
                 if DeviceWord.isMac { cell.backgroundConfiguration = MacListFocus.background(cell, state); return }   // [mac] Stress test 2026-10-28 #54
@@ -1164,8 +1183,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         let chatRegistration = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, key in
             guard let self, let row = self.chatRows[key] else { return }
             let tint = Self.chatOwner(.chat(key)).flatMap { self.botsByID[$0] }?.chatsTint ?? .inkBotStroke
+            let failed = self.sessionStore?.turnFailure(for: row.session) != nil
             cell.contentConfiguration = UIHostingConfiguration {
-                BotChatRowView(session: row.session, first: row.first, last: row.last, showsPin: row.showsPin, tint: tint)
+                BotChatRowView(session: row.session, first: row.first, last: row.last, showsPin: row.showsPin, tint: tint, failed: failed)
             }.inkBotMargins()
                 .margins(.all, 0)
                 .minSize(height: 0)   // the row's own height, so its line meets the next row's
@@ -1197,12 +1217,12 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             )
             if isPrimary {
                 actions.moves = self.rowMoveActions(for: item.bot)
-                actions.activeChat = self.activeChats[item.bot.id]
+                actions.focus = self.activeChats[item.bot.id]
             }
             let muted = isPrimary && BotMuteCenter.shared.isMuted(item.bot.id)
             let current = isPrimary && self.currentProfile == item.bot.id
             actions.showActivity = { [weak self] in self?.openActivity(item.bot, account: item.accountId) }
-            let state = self.unifiedRoster?.metaByAccountId[item.accountId]?.statusLabel
+            let state = self.unifiedRoster?.metaByAccountId[item.accountId]?.actionStatus
             cell.contentConfiguration = UIHostingConfiguration {
                 BotRowView(
                     bot: item.bot,
@@ -1216,6 +1236,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             }.inkBotMargins()
             .margins(.all, 0)
             cell.accessibilityIdentifier = "bot-row-\(item.gatewayTitle)-\(item.bot.id)"
+            Self.registerSwipe(cell, title: item.bot.name, date: item.bot.lastActive, unread: item.bot.unread)
             cell.configurationUpdateHandler = { cell, state in
                 #if targetEnvironment(macCatalyst)
                 if DeviceWord.isMac { cell.backgroundConfiguration = MacListFocus.background(cell, state); return }
@@ -1231,13 +1252,15 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             let press = TilePress(cell.configurationState, marks: self.paneKeepsSelection)
             let isPrimary = item.accountId == self.services.account?.id
             let muted = isPrimary && BotMuteCenter.shared.isMuted(item.bot.id)
+            let focus = isPrimary ? self.activeChats[item.bot.id] : nil
             cell.contentConfiguration = UIHostingConfiguration {
                 PinnedTileView(
                     bot: item.bot,
                     press: press,
                     muted: muted,
                     accountId: item.accountId,
-                    gatewayTag: item.gatewayTag
+                    gatewayTag: item.gatewayTag,
+                    focus: focus
                 )
             }.inkBotMargins()
             .margins(.all, 0)
@@ -1259,6 +1282,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             }.inkBotMargins()
             .margins(.all, 0)
             cell.accessibilityIdentifier = "room-row-\(item.gatewayTitle)-\(item.room.name)"
+            Self.registerSwipe(cell, title: displayRoom.name, date: displayRoom.time, unread: displayRoom.unread)
             cell.configurationUpdateHandler = { cell, state in
                 #if targetEnvironment(macCatalyst)
                 if DeviceWord.isMac { cell.backgroundConfiguration = MacListFocus.background(cell, state); return }
@@ -1405,17 +1429,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     func reload(animated: Bool) {
         guard isViewLoaded else { return }
         needsReload = false
-        activeChats.removeAll(keepingCapacity: true)
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            for row in services.sessions where !row.archived && (row.isRunning || row.status == .working || row.status == .needsInput) {
-                if let old = activeChats[row.profile] {
-                    let replace = (old.status == .needsInput) != (row.status == .needsInput)
-                        ? row.status == .needsInput : (row.lastActive ?? .distantPast) > (old.lastActive ?? .distantPast)
-                    if !replace { continue }
-                }
-                activeChats[row.profile] = row
-            }
-        }
+        let store = sessionStore
+        activeChats = ListWork.byProfile(services.sessions) { store?.turnFailure(for: $0) != nil }
         currentProfile = InkBotHeader.currentBot(in: services)?.id
         var seen = Set<String>()
         let bots = services.bots.filter { seen.insert($0.id).inserted }
@@ -1440,7 +1455,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             unifiedRoster = nil
             if !query.isEmpty || activity != .all {
             // [groups] Show › narrows a search or an Activity filter to bots or to rooms; rooms follow the bots.
-            let results = kind == .groups ? [] : BotsBar.results(bots, query: query, activity: activity, showHidden: !collapsed.contains(.hidden))
+            let results = kind == .groups ? [] : BotsBar.results(bots, query: query, activity: activity,
+                                                                showHidden: !collapsed.contains(.hidden), focus: activeChats)
             // UX study #254: a hidden room is found only while Hidden is open, as a hidden bot.
             let roomResults = kind == .bots ? [] : GroupList.results(rooms.filter { !$0.hidden || !collapsed.contains(.hidden) }, query: query, activity: activity)
             sections = [BotListSection(id: .results, title: nil, bots: results, rooms: roomResults)]
@@ -1454,8 +1470,11 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             snapshot.appendItems((0..<(slowShown ? RosterStateCopy.slowSkeletonRows : RosterStateCopy.skeletonRows)).map { .skeleton($0) })
         } else {
             // [offline] §4.2: the last refresh failed and the last good list is still on show.
-            if !bots.isEmpty, rosterStates?.rosterFailure != nil { snapshot.appendSections([.notice]); snapshot.appendItems([.notice("stale")]) }
-            else { noticeRetryAt = nil }
+            if !bots.isEmpty, services.connection == .ready, let failure = rosterStates?.rosterFailure,
+               failure.message != BotStore.waitingMessage {
+                snapshot.appendSections([.notice])
+                snapshot.appendItems([.notice("stale")])
+            } else { noticeRetryAt = nil }
             let composed = composeSections(bots: bots, rooms: rooms, kind: kind)
             sections = composed.sections
             groupBlockCount = composed.groupCount
@@ -1777,7 +1796,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     /// Skeleton rows while the first roster is on its way: connecting, or connected with no answer yet. "No Bots Yet"
     /// waits for the roster to say so.
     private var showsSkeleton: Bool {
-        switch services.connection {
+        switch services.connection.forDisplay {
         case .connecting, .reconnecting: return true
         case .ready: return !services.botsLoaded
         default: return false
@@ -1827,6 +1846,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             let row = chatRows[key]
             hasher.combine(BotChatsStyle.saved)
             hasher.combine(row?.session)
+            if let row { hasher.combine(sessionStore?.turnFailure(for: row.session) != nil) }
             hasher.combine(row?.first)
             hasher.combine(row?.last)
             hasher.combine(row?.showsPin)
@@ -1939,7 +1959,15 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         // Keep room and reconnect controls in their own gateway sections. Bot rows retain
         // their scoped wire keys even when their headings are combined on iPhone.
         let mergeAgents = unifiedPhone && roster.gateways.allSatisfy { $0.rooms.isEmpty }
-        var groups = roster.gateways
+        // Pinned and hidden items live outside the gateway section. A gateway with
+        // only those items is still cached and should not gain an empty retry section.
+        var cached = Set(roster.pinnedBots.map(\.accountId))
+        cached.formUnion(roster.hiddenBots.map(\.accountId))
+        cached.formUnion(roster.pinnedRooms.map(\.accountId))
+        cached.formUnion(roster.hiddenRooms.map(\.accountId))
+        var groups = roster.gateways.filter {
+            !$0.bots.isEmpty || !$0.rooms.isEmpty || !cached.contains($0.meta.accountId) || $0.meta.actionStatus != nil
+        }
         if mergeAgents {
             let others = BotListLayout.recentAgents(groups.flatMap(\.bots))
             groups.removeAll { !$0.bots.isEmpty || (!$0.meta.isHydrating && $0.meta.statusLabel == nil) }
@@ -2057,7 +2085,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         // not arrive (with Try Again), never "No Bots Yet" or "No Group Chats".
         let failure = rosterStates?.rosterFailure
         var offline = false
-        if case .offline = services.connection { offline = true }
+        if case .offline = services.connection.forDisplay { offline = true }
         let unreachable = failure != nil || offline
         if !query.isEmpty, noResults {
             var empty = UIContentUnavailableConfiguration.search().inkBotScaled()
@@ -2103,27 +2131,16 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     #if targetEnvironment(macCatalyst)
     private var macOfflineShown: String?
-    /// [Mac AAA 2026-11-16] Launched with a saved gateway that doesn't answer, the Mac showed the saved bots and
-    /// "No Chat Open" with nothing but a red dot at the sidebar's foot: the list's stale card (§4.2) and the iPhone's
-    /// "Offline" header stand on the Bots list, which the Mac folds into its sidebar. The pane beside it says what is
-    /// wrong and what the app is doing, in the offline screen's words, with Try Again (the stale card's own retry), as
-    /// it shows the folded list's other states (Mac polish #4). Nil while connected, connecting or with no bots.
+    /// Real recovery uses the list's own empty state. The screenshot fixture can still
+    /// preview the unavailable state alongside its demo rows.
     var macOfflineState: UIContentUnavailableConfiguration? {
-        var offline: String?
-        if case .offline(let reason) = services.connection { offline = reason }
         #if DEBUG
-        if Self.debugOffline { offline = offline ?? "" }   // [Mac AAA 2026-11-17] tours: the state without a dead gateway
+        if Self.debugOffline {
+            let screen = OfflineCopy.screen(reason: "", hasAddress: true)
+            return InkBotEmptyState.configuration(symbol: GatewayRecovery.reconnect.symbol, title: screen.title, text: screen.recovery)
+        }
         #endif
-        // [bots-empty] The list's own state (now its background, not the page's `contentUnavailableConfiguration`):
-        // when it already says why (Couldn’t Load Bots with Try Again, every bot hidden), the pane does not talk over it.
-        guard let reason = offline, !services.bots.isEmpty, query.isEmpty, listEmptyState == nil else { return nil }
-        let screen = OfflineCopy.screen(reason: reason, hasAddress: true)
-        var state = InkBotEmptyState.configuration(symbol: ReconnectNotice.symbol(for: ""), title: screen.title, text: screen.recovery)
-        var retry = UIButton.Configuration.inkBotPush()
-        retry.title = RosterStateCopy.tryAgain
-        state.button = retry
-        state.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.retryFromNotice("stale") }
-        return state
+        return nil
     }
     #if DEBUG
     static var debugOffline = false
@@ -2135,14 +2152,12 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     static let subtitleDelay: TimeInterval = 2
     private var subtitleTimer: Timer?
 
-    /// The gateway link's state, under the title ("Offline" / "Reconnecting…", status ranking #1, spec 02 §6.5).
+    /// Only account states that need attention belong under the title.
     private func updateSubtitle() {
         guard inMore || UIDevice.current.userInterfaceIdiom != .phone else { return }
-        // Settings stream: with two or more gateways the switcher's subtitle is always there ("Offline · Studio").
+        // With two or more gateways the switcher owns the subtitle.
         if let titleSwitcher, titleSwitcher.isActive { subtitleTimer?.invalidate(); subtitleTimer = nil; titleSwitcher.apply(); return }
-        // [offline] §5.1, §5.2: one reading for every header and the reconnect notice ("Offline" after 120 s of
-        // reconnecting, "Signed Out" once the gateway ended the session).
-        let subtitle = OutageClock.shared.words(services.connection)
+        let subtitle = HeaderLink.navigationWords(services.connection)
         guard navigationItem.subtitle != subtitle else { subtitleTimer?.invalidate(); subtitleTimer = nil; return }
         if subtitle != nil && navigationItem.subtitle == nil {
             // Appearing: wait out a blip first.
@@ -2166,9 +2181,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     private func applySubtitle() {
         guard inMore || UIDevice.current.userInterfaceIdiom != .phone else { return }
         if let titleSwitcher, titleSwitcher.isActive { titleSwitcher.apply(); return }
-        // [offline] §5.1, §5.2: one reading for every header and the reconnect notice ("Offline" after 120 s of
-        // reconnecting, "Signed Out" once the gateway ended the session).
-        let subtitle = OutageClock.shared.words(services.connection)
+        let subtitle = HeaderLink.navigationWords(services.connection)
         if inkHeader?.isHidden == false {
             inkHeader?.rememberSubtitle(subtitle)
             return
@@ -2194,6 +2207,10 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     private func room(at indexPath: IndexPath) -> GroupRowModel? {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .room(let id), .roomTile(let id): return roomsByID[id]
+        case .scopedRoom(let key), .scopedRoomTile(let key):
+            guard UIDevice.current.userInterfaceIdiom == .phone, let item = unifiedRoster?.roomsByWireKey[key],
+                  item.accountId == services.account?.id else { return nil }
+            return item.room
         default: return nil
         }
     }
@@ -2225,9 +2242,8 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 guard self?.services.account?.id == account else { return }
                 self?.open(bot.id)
             }
-        } else if let session = activeChats[bot.id], bot.attention == nil,
-                  bot.needsInput == nil || session.status == .needsInput {
-            push(services.chat(for: session))
+        } else if let session = ListWork.destination(bot, focus: activeChats[bot.id]) {
+            push(services.chat(for: session), failure: sessionStore?.turnFailure(for: session))
         } else { open(bot.id) }
     }
 
@@ -2252,7 +2268,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 done(true)
                 RowMoreMenu.afterSwipe { self?.openShortcut(bot, account: account, history: history) }
             }
-            item.backgroundColor = history ? Theme.inkSwipe(.systemIndigo) : InkBotPalette.tint
+            item.backgroundColor = history ? InkBotPalette.actionNeutral : InkBotPalette.actionBlue
             item.image = UIImage(systemName: history ? "clock.arrow.circlepath" : "square.and.pencil")
             return item
         }
@@ -2280,7 +2296,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     }
 
     /// Push immediately. In-memory rows paint at once while disk and gateway reads run in parallel.
-    func open(_ id: String) {
+    func open(_ id: String, animated: Bool = true) {
         // [botslist] The pick may come while this list has never been on screen (a launch that lands on Sessions or in a
         // chat; Bot Info › Bot Chat from there): its own rows are then stale or empty, so the bot is looked up in the
         // roster itself, and a pick made before the first roster arrives waits for it (parity §3 L227).
@@ -2304,10 +2320,11 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         }
         Haptics.play(.soft)
         let chat = makeChat(services.chat(for: bot))
+        SessionStrip.configurePhoneEntry(chat, agent: true, services: services)
         chat.hidesBottomBarWhenPushed = true
         chat.navigationItem.largeTitleDisplayMode = .never
         opening = true
-        ChatViewController.push(chat, on: navigation) { [weak self] in
+        ListChatTransition.push(chat, on: navigation, animated: animated) { [weak self] in
             self?.opening = false
             // [botslist] A pick made from a search ends the search: Back shows the whole list (L174).
             if let self, self.isViewLoaded, self.searchController.isActive || !self.query.isEmpty { self.endSearchForPick() }
@@ -2402,21 +2419,28 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     }
 
     /// A new chat with the bot (row menu › New Chat, Bot Info › New Chat), pushed over the list like its Bot Chat.
-    func openNewChat(_ bot: Bot) {
-        guard let starter = services as? BotChatStarting else { return }
-        push(starter.newChat(for: bot, folder: nil))
+    func openNewChat(_ bot: Bot, animated: Bool = true) {
+        guard !opening, let starter = services as? BotChatStarting else { return }
+        push(starter.newChat(for: bot, folder: nil), failure: nil, agentEntry: true, animated: animated)
     }
 
     /// Pushes a chat for `model` over the list (Bot Info's recent chats and New Chat).
-    func push(_ model: any ChatSessionModel) {
+    func push(_ model: any ChatSessionModel, animated: Bool = true) {
+        push(model, failure: nil, animated: animated)
+    }
+
+    private func push(_ model: any ChatSessionModel, failure: String?, agentEntry: Bool = false, animated: Bool = true) {
         ChatViewController.dropHeldPush()   // [mac-feel]
         guard let navigation = navigationController, !opening else { return }
         Haptics.play(.soft)
         let chat = makeChat(model)
+        // A history row belongs to a specific conversation even inside the agent list.
+        SessionStrip.configurePhoneEntry(chat, agent: agentEntry, services: services)
+        (chat as? ChatViewController)?.listFailureOnAppear = failure
         chat.hidesBottomBarWhenPushed = true
         chat.navigationItem.largeTitleDisplayMode = .never
         opening = true
-        ChatViewController.push(chat, on: navigation) { [weak self] in self?.opening = false }
+        ListChatTransition.push(chat, on: navigation, animated: animated) { [weak self] in self?.opening = false }
     }
 
     /// The cell showing a bot (its row or tile), for anchoring a sheet or a tip.
@@ -2858,7 +2882,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                 }
             }
         case .chat(let key):   // [chats-under]
-            if let session = chatRows[key]?.session { push(services.chat(for: session)) }
+            if let session = chatRows[key]?.session { push(services.chat(for: session), failure: sessionStore?.turnFailure(for: session)) }
         case .more(let id):
             collectionView.deselectItem(at: indexPath, animated: true)
             openAllChats(of: id)
@@ -3222,6 +3246,11 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 }
 
 private extension GatewaySectionMeta {
+    /// A cached agent remains useful. Only states that require action belong next to its name.
+    var actionStatus: String? {
+        listStatus == "Signed Out" || listStatus == "Sleeping" ? statusLabel : nil
+    }
+
     // The primary account supplies English keys, pooled accounts supply localized labels.
     var listStatus: String? {
         if statusLabel == String(localized: "Signed Out") { return "Signed Out" }

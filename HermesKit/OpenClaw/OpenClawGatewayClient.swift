@@ -1728,56 +1728,13 @@ nonisolated final class OpenClawGatewayClient: OpenClawNativeRPC, ServerRequestA
     }
 
     private func handleAgentEvent(_ payload: JSONValue) {
-        let runId = payload["runId"]?.string ?? ""
-        let stream = (payload["stream"]?.string ?? "").lowercased()
-        let data = payload["data"] ?? .object([:])
-        let sessionKey = data["sessionKey"]?.string
-            ?? payload["sessionKey"]?.string
-            ?? bridge.withLock { $0.chat.session(for: runId) }
-            ?? ""
-        guard !sessionKey.isEmpty else { return }
-
-        switch stream {
-        case "tool":
-            let phase = (data["phase"]?.string ?? "").lowercased()
-            let toolId = data["toolCallId"]?.string ?? data["id"]?.string ?? "\(runId)-\(payload["seq"]?.int ?? 0)"
-            let toolName = data["name"]?.string ?? data["toolName"]?.string ?? "tool"
-            if phase == "start" {
-                var p: [String: JSONValue] = [
-                    "tool_id": .string(toolId),
-                    "name": .string(toolName),
-                ]
-                if let args = data["args"] ?? data["arguments"] ?? data["input"] {
-                    p["args"] = args
-                }
-                eventHub.yield(GatewayEvent(type: "tool.start", sessionId: sessionKey, seq: nextSeq(for: sessionKey), payload: .object(p)))
-            } else if phase == "result" || phase == "end" || phase == "complete" {
-                var p: [String: JSONValue] = [
-                    "tool_id": .string(toolId),
-                    "name": .string(toolName),
-                ]
-                if let result = OpenClawTranslation.toolResult(data) {
-                    p["result"] = result
-                    if result["success"]?.bool == false { p["error"] = result["error"] ?? true }
-                }
-                if let ms = data["durationMs"]?.double, ms.isFinite, ms >= 0 { p["duration_s"] = .number(ms / 1000) }
-                if let summary = data["summary"]?.nonEmptyString { p["summary"] = .string(summary) }
-                eventHub.yield(GatewayEvent(type: "tool.complete", sessionId: sessionKey, seq: nextSeq(for: sessionKey), payload: .object(p)))
-            }
-
-        case "thinking", "reasoning":
-            let text = data["delta"]?.string ?? data["text"]?.string ?? ""
-            if !text.isEmpty {
-                eventHub.yield(GatewayEvent(
-                    type: "reasoning.delta",
-                    sessionId: sessionKey,
-                    seq: nextSeq(for: sessionKey),
-                    payload: .object(["text": .string(text)])
-                ))
-            }
-
-        default:
-            break
+        let runID = payload["runId"]?.nonEmptyString ?? ""
+        guard let session = payload["sessionKey"]?.nonEmptyString
+                ?? payload["data"]?["sessionKey"]?.nonEmptyString
+                ?? bridge.withLock({ $0.chat.session(for: runID) }) else { return }
+        let updates = bridge.withLock { $0.chat.receiveAgent(payload, session: session) }
+        for update in updates {
+            eventHub.yield(GatewayEvent(type: update.type, sessionId: session, seq: nextSeq(for: session), payload: update.payload))
         }
     }
 

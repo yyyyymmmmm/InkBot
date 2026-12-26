@@ -102,6 +102,9 @@ protocol ComposerRowDock: UIView {}
 final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelegate, HoldsOwnGlass {
     var onMute: (() -> Void)?
     var onCenter: (() -> Void)?
+    var onExpand: (() -> Void)? {
+        didSet { redrawControls() }
+    }
     var onEnd: (() -> Void)?
     /// Copy Details for one turn's failure: what to copy (read when tapped).
     var problemDetail: (() -> String?)?
@@ -294,7 +297,13 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
 
     private func redrawControls() {
         guard let shown, let muted = shownMuted else { return }
-        let bar = TalkDockState.bar(shown, muted: muted)
+        var bar = TalkDockState.bar(shown, muted: muted)
+        if onExpand != nil {
+            bar.showsCenter = true
+            bar.centerSymbol = "arrow.up.left.and.arrow.down.right"
+            bar.centerLabel = String(localized: "Return to call")
+            bar.centerTitle = bar.centerLabel
+        }
         muteButton.configuration = iconConfig(bar.muteSymbol, color: muted ? ChatPalette.tint : ChatPalette.label, tinted: muted)
         muteButton.accessibilityLabel = bar.muteLabel
         muteButton.accessibilityTraits = muted ? [.button, .selected] : .button
@@ -789,7 +798,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
         noticeLabel.textColor = ChatPalette.label
         let line = NSMutableAttributedString()
         if let image = UIImage(systemName: "exclamationmark.triangle.fill", withConfiguration: UIImage.SymbolConfiguration(font: font, scale: .small))?
-            .withTintColor(.systemOrange, renderingMode: .alwaysOriginal) {
+            .withTintColor(ChatPalette.orange, renderingMode: .alwaysOriginal) {
             line.append(NSAttributedString(attachment: NSTextAttachment(image: image)))
             line.append(NSAttributedString(string: " "))
         }
@@ -815,7 +824,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
 
     @objc private func centerTapped() {
         Haptics.play(shown?.center == .sendNow ? .light : .rigid)
-        onCenter?()
+        if let onExpand { onExpand() } else { onCenter?() }
     }
 
     @objc private func endTapped() {
@@ -1017,7 +1026,7 @@ final class TalkNoticeDock: TalkGlassCard, UITextViewDelegate, ComposerRowDock {
         let paused = notice.kind == .paused
         icon.image = UIImage(systemName: paused ? "pause.circle.fill" : "exclamationmark.triangle.fill",
                              withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(24), weight: .semibold))
-        icon.tintColor = paused ? .systemOrange : .systemRed
+        icon.tintColor = paused ? ChatPalette.orange : ChatPalette.red
         titleLabel.text = notice.title
         messageLabel.text = notice.message
         detailView.text = notice.detail ?? ""

@@ -64,7 +64,7 @@ public static class ThinkingRow
     /// What decides the row: the chat's messages, whether a turn runs (ours or another process's), the bot's name.
     public sealed record Input(IReadOnlyList<ChatMessage> Messages, bool IsRunning, string BotName)
     {
-        public ToolCallStyle Style { get; init; } = ToolCallStyle.Bottom;
+        public ToolCallStyle Style { get; init; } = ToolCallStyle.Line;
         /// [questions] An open approval or question: the header says "Waiting for your reply" instead.
         public bool WaitsOnUser { get; init; }
         /// The roster a message to another bot names it by (`BotDMs.sender`).
@@ -88,6 +88,7 @@ public static class ThinkingRow
             Style = input.Style, Working = true, RunningTail = true, BotName = input.BotName,
         };
         var visible = ReplyLayout.Build(last, context).Count > 0;
+        if (input.Style == ToolCallStyle.Line && visible) return null;
         if ((!visible || ToolNowRows.Working(last)) && !SuppressesWaiting(last, input.Style)) return Row(input);
         return null;
     }
@@ -101,6 +102,9 @@ public static class ThinkingRow
     {
         var messages = input.Messages;
         var turn = messages.LastOrDefault(m => m.Role == Role.User)?.Id ?? messages.FirstOrDefault()?.Id ?? "pending";
+        // Only the initial wait belongs in the footer. Tool progress is part of the reply.
+        if (input.Style == ToolCallStyle.Line)
+            return new WaitingRow("Thinking", "Still thinking", false, false, turn);
         var call = ToolNowRows.Latest(messages[^1]);
         string? step = null;
         if (call != null)

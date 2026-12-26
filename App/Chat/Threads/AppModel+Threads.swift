@@ -29,16 +29,19 @@ final class BotChatThreads: ChatThreadsHost {
     }
 
     func start(text: String, under anchor: ChatMessage?) -> String? {
-        start(text: text, memo: nil, under: anchor)
+        start(text: text, attachments: [], memo: nil, under: anchor)
     }
 
-    func start(text: String, memo: MemoFile?, under anchor: ChatMessage?) -> String? {
-        guard let chat, let model, let bot = model.botStore?.bot(named: chat.profile) else { return nil }
-        return model.threadStore.start(text: text, memo: memo, in: chat, bot: bot, anchor: anchor)
+    func start(text: String, attachments: [DraftAttachment], memo: MemoFile?, under anchor: ChatMessage?) -> String? {
+        guard let chat, let model, model.client === chat.client, model.account?.id == chat.account.id,
+              let bot = model.botStore?.bot(named: chat.profile) else { return nil }
+        return model.threadStore.start(text: text, attachments: attachments, memo: memo,
+                                       in: chat, bot: bot, anchor: anchor)
     }
 
     func startQueued(_ item: QueuedMessage, under anchor: ChatMessage?) async -> Bool {
-        guard let chat, let model, let bot = model.botStore?.bot(named: chat.profile) else { return false }
+        guard let chat, let model, model.client === chat.client, model.account?.id == chat.account.id,
+              let bot = model.botStore?.bot(named: chat.profile) else { return false }
         return await model.threadStore.startQueued(item, in: chat, bot: bot, anchor: anchor)
     }
 

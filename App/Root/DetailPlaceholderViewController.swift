@@ -207,7 +207,7 @@ final class DetailPlaceholderViewController: UIViewController {
 
         [symbol, heading, detail].forEach(stack.addArrangedSubview)
         InkBotEmptyState.styleStack(stack, symbol: symbol)
-        stack.alignment = .center
+        stack.alignment = .fill
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isAccessibilityElement = true
         stack.accessibilityLabel = listIsEmpty ? String(localized: "Nothing Selected") : String(localized: "Nothing Selected. Choose an item from the list.")
@@ -218,25 +218,29 @@ final class DetailPlaceholderViewController: UIViewController {
         // [mac] #9: lifted like the lists' own empty states (`MacInset.emptyLift`).
         let centre = DeviceWord.isMac ? heading.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor, constant: -MacInset.emptyLift)
                                       : stack.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor)
+        // A split pane can start at zero width. Soft side margins yield during the transition.
+        let width = stack.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor)
+        width.priority = .defaultHigh
+        paneWidth = width
         NSLayoutConstraint.activate([
+            width,
+            stack.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor),
             stack.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             centre,
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: dp(24)),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -dp(24)),
         ])
-        if DeviceWord.isMac {
-            // [Mac AAA 2026-11-17] At 150 % in a laptop window "Nothing Open" stood one syllable a line ("Noth / ing /
-            // Ope / n"): centred in the stack, the words took their own width, and a multi-line label's own width can
-            // be the narrow one it was first laid out at (the pane collapsed at launch). On the Mac the block takes the
-            // room it has, up to the empty states' one measure (`MacInset.emptyMeasure`), and the words wrap in it,
-            // centred, at whole words.
-            stack.alignment = .fill
-            let wide = stack.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, constant: -dp(48))
-            wide.priority = .defaultHigh
-            measure.isActive = true
-            wide.isActive = true
-            for label in [heading, detail] { label.lineBreakMode = .byWordWrapping }
-        }
+        measure.isActive = true
+        for label in [heading, detail] { label.lineBreakMode = .byWordWrapping }
+        updateMeasure()
+    }
+
+    private var paneWidth: NSLayoutConstraint?
+    private func updateMeasure() {
+        let available = view.safeAreaLayoutGuide.layoutFrame.width
+        let inset = DeviceWord.isMac ? dp(24) : InkBotSpacing.inset(available)
+        let delta = -min(available, inset * 2)
+        if paneWidth?.constant != delta { paneWidth?.constant = delta }
+        let cap = DeviceWord.isMac ? MacInset.emptyMeasure : max(0, available + delta)
+        if measure.constant != cap { measure.constant = cap }
     }
 
     /// Match the next choice in Projects. Keep the neutral pane for the other iPad tabs.
@@ -279,8 +283,8 @@ final class DetailPlaceholderViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        updateMeasure()
         guard DeviceWord.isMac else { return }
-        if measure.constant != MacInset.emptyMeasure { measure.constant = MacInset.emptyMeasure }
         inkBotPlaceMacEmptyTitle()   // a folded list's state (offline, no bots) level with the lists' own, at the measure
     }
 }

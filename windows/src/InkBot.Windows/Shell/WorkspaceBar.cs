@@ -66,17 +66,17 @@ public sealed partial class WorkspaceBar : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Tab strip
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // + New Chat
 
-        _backButton = MakeIconButton("\uE72B", "Back", "Back (Alt+Left)", "workspace.back", () => BackClicked?.Invoke());
+        _backButton = MakeIconButton(new FontIcon { Glyph = "\uE72B", FontSize = 13 }, "Back", "Back (Alt+Left)", "workspace.back", () => BackClicked?.Invoke());
         _backButton.Margin = new Thickness(0, 0, 2, 0);
         Grid.SetColumn(_backButton, 0);
         Children.Add(_backButton);
 
-        _forwardButton = MakeIconButton("\uE72A", "Forward", "Forward (Alt+Right)", "workspace.forward", () => ForwardClicked?.Invoke());
+        _forwardButton = MakeIconButton(new FontIcon { Glyph = "\uE72A", FontSize = 13 }, "Forward", "Forward (Alt+Right)", "workspace.forward", () => ForwardClicked?.Invoke());
         _forwardButton.Margin = new Thickness(0, 0, 8, 0);
         Grid.SetColumn(_forwardButton, 1);
         Children.Add(_forwardButton);
 
-        _listToggleButton = MakeIconButton("\uE89F", "Hide List", "Hide List (Ctrl+Shift+L)", "workspace.listToggle", () => ToggleListClicked?.Invoke());
+        _listToggleButton = MakeIconButton(InkGlyph.Sidebar(), "Hide List", "Hide List (Ctrl+Shift+L)", "workspace.listToggle", () => ToggleListClicked?.Invoke());
         _listToggleButton.Margin = new Thickness(0, 0, 8, 0);
         _listToggleButton.Visibility = Visibility.Collapsed;
         Grid.SetColumn(_listToggleButton, 2);
@@ -101,7 +101,7 @@ public sealed partial class WorkspaceBar : Grid
         Grid.SetColumn(_scroll, 3);
         Children.Add(_scroll);
 
-        _addButton = MakeIconButton("\uE710", "New Chat", "New Chat (Ctrl+N)", "workspace.newChat", () => NewChatClicked?.Invoke());
+        _addButton = MakeIconButton(InkGlyph.Compose(16), "New Chat", "New Chat (Ctrl+N)", "workspace.newChat", () => NewChatClicked?.Invoke());
         Grid.SetColumn(_addButton, 4);
         Children.Add(_addButton);
 
@@ -371,11 +371,11 @@ public sealed partial class WorkspaceBar : Grid
         return menu;
     }
 
-    private static Button MakeIconButton(string glyph, string label, string tooltip, string automationId, Action onClick)
+    private static Button MakeIconButton(FrameworkElement glyph, string label, string tooltip, string automationId, Action onClick)
     {
         var btn = new Button
         {
-            Content = new FontIcon { Glyph = glyph, FontSize = 13 },
+            Content = glyph,
             Width = 28,
             Height = 28,
             Padding = new Thickness(0),

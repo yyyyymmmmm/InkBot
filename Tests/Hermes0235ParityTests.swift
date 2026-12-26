@@ -504,6 +504,94 @@ struct Hermes0235MainActorTests {
         #expect(client.restLog.contains { $0.method == "PUT" && $0.path == "/api/skills/lock" })
     }
 
+    @Test func hostedApprovalCardKeepsEachActivationOnItsOwnRequest() throws {
+        let card = RoomHostedApprovalCard()
+        var sent: [HostedPendingAction] = []
+        card.onDecision = { action, _ in sent.append(action) }
+        func button(_ id: String, in view: UIView) -> UIButton? {
+            if let control = view as? UIButton, control.accessibilityIdentifier == id { return control }
+            for child in view.subviews {
+                if let found = button(id, in: child) { return found }
+            }
+            return nil
+        }
+
+        let allow = "room.approval.allow"
+        let deny = "room.approval.deny"
+        var action = HostedPendingAction(kind: "approval", memberId: "ivy", taskId: "job", executionGeneration: 1,
+                                         requestId: "first", command: "pwd")
+        #expect(card.set(action: action, botName: "Ivy", busy: false))
+        let old = try #require(button(allow, in: card))
+        old.sendActions(for: .touchDown)
+        #expect(!card.set(action: action, botName: "Ivy", busy: false))
+        action.requestId = "second"
+        #expect(card.set(action: action, botName: "Ivy", busy: false))
+        old.sendActions(for: .primaryActionTriggered)
+        let replaced = try #require(button(allow, in: card))
+        #expect(old !== replaced)
+        action.choices = ["deny"]
+        #expect(card.set(action: action, botName: "Ivy", busy: false))
+        replaced.sendActions(for: .primaryActionTriggered)
+        #expect(button(allow, in: card) == nil)
+        let paused = try #require(button(deny, in: card))
+        #expect(card.set(action: action, botName: "Ivy", busy: true))
+        let disabled = try #require(button(deny, in: card))
+        #expect(!disabled.isEnabled)
+        disabled.sendActions(for: .primaryActionTriggered)
+        #expect(card.set(action: action, botName: "Ivy", busy: false))
+        paused.sendActions(for: .primaryActionTriggered)
+        let removed = try #require(button(deny, in: card))
+        card.clear()
+        removed.sendActions(for: .primaryActionTriggered)
+        #expect(sent.isEmpty)
+
+        #expect(card.set(action: action, botName: "Ivy", busy: false))
+        let current = try #require(button(deny, in: card))
+        current.sendActions(for: .touchDown)
+        current.sendActions(for: .touchCancel)
+        #expect(sent.isEmpty)
+        // Keyboard and accessibility primary actions require no touch-down.
+        current.sendActions(for: .primaryActionTriggered)
+        #expect(sent == [action])
+    }
+
+    @Test func hostedApprovalChoicesOnlyDefaultWhenAbsent() throws {
+        let fields: [String: JSONValue] = [
+            "kind": "approval", "member_id": "ivy", "task_id": "job", "execution_generation": 1, "request_id": "req-1"
+        ]
+        func choices(_ extras: [String: JSONValue]) -> [String]? {
+            HostedPendingAction(json: .object(fields.merging(extras) { _, new in new }))?.choices
+        }
+        #expect(choices([:]) == ["once", "deny"])
+        #expect(choices(["choices": ["deny"]]) == ["deny"])
+        #expect(choices(["approval": ["choices": []]]) == [])
+        #expect(choices(["approval": ["choices": "unexpected"]]) == [])
+    }
+
+    @Test func hostedApprovalRequiresAnExactReceipt() throws {
+        func check(_ result: JSONValue) throws {
+            try HostedApprovalIssue.check(result, requestId: "first", choice: .once)
+        }
+        try check(["approved": true, "result": ["prompt_id": "first", "status": "resolved"]])
+        try check(["approved": true, "result": ["resolved": 1]])
+        #expect(throws: HostedApprovalIssue.unavailable) {
+            try check(["approved": true, "result": ["prompt_id": "first", "status": "expired"]])
+        }
+        #expect(throws: HostedApprovalIssue.unavailable) {
+            try check(["approved": true, "result": ["resolved": 0]])
+        }
+        let unknown: [JSONValue] = [
+            ["ok": true], ["approved": false, "result": ["resolved": 1]],
+            ["approved": true, "result": ["prompt_id": "second", "status": "resolved"]],
+            ["approved": true, "result": ["status": "resolved"]],
+            ["approved": true, "result": ["request_id": "second", "resolved": 1]],
+            ["approved": true, "result": ["choice": "deny", "resolved": 1]]
+        ]
+        for receipt in unknown {
+            #expect(throws: HostedApprovalIssue.unconfirmed) { try check(receipt) }
+        }
+    }
+
     @Test func hostedRoomsApproveContinueContextAndPerProfileApprovalMode() async throws {
         let client = ParityFakeClient()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parity-hosted-\(UUID().uuidString)")
@@ -521,8 +609,14 @@ struct Hermes0235MainActorTests {
 
         client.rpcHandler = { method, params in
             switch method {
+            case "groups.approve":
+                return ["approved": true, "result": ["status": "resolved", "prompt_id": "req-1"]]
             case "groups.state":
-                return ["room": ["room_id": "room-1", "name": "Launch", "members": []], "driver_status": ["working": false, "pending_actions": []]]
+                // The write succeeded, but the first room refresh still reports the old action.
+                let stale: JSONValue = ["kind": "approval", "member_id": "ivy", "task_id": "t1", "execution_generation": 1,
+                                        "request_id": "req-1", "approval": ["command": "ls -la"]]
+                return ["room": ["room_id": "room-1", "name": "Launch", "members": []],
+                        "driver_status": ["working": false, "pending_actions": [stale]]]
             case "groups.log":
                 return ["events": [], "cursor": 0, "latest_seq": 0, "has_more": false]
             case "groups.context":
@@ -537,12 +631,24 @@ struct Hermes0235MainActorTests {
         }
 
         let action = HostedPendingAction(kind: "approval", memberId: "ivy", taskId: "t1", executionGeneration: 1,
-                                         requestId: "req-1", command: "ls -la", description: nil, choices: [])
-        // Group approvals only accept .once or .deny even when `choices` is empty.
+                                         requestId: "req-1", command: "ls -la")
+        var revised = action
+        revised.command = "pwd"
+        store.setRuntime(room.key) { $0.pendingActions = [revised] }
+        await #expect(throws: HostedApprovalIssue.unavailable) {
+            try await hosted.approve(room.key, action: action, choice: .once)
+        }
+        store.setRuntime(room.key) { $0.pendingActions = [action] }
+        // Group approvals only accept .once or .deny.
         await #expect(throws: BotWriteError.self) {
             try await hosted.approve(room.key, action: action, choice: .session)
         }
         try await hosted.approve(room.key, action: action, choice: .once)
+        #expect(store.room(room.key)?.pendingActions.isEmpty == true)
+        await #expect(throws: HostedApprovalIssue.unavailable) {
+            try await hosted.approve(room.key, action: action, choice: .once)
+        }
+        #expect(client.calls.filter { $0.method == "groups.approve" }.count == 1)
         #expect(client.calls.contains { $0.method == "groups.approve" && $0.params["request_id"]?.string == "req-1" })
 
         try await hosted.continueDiscussion(room.key, discussionEventId: "evt-1")

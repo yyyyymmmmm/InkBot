@@ -224,7 +224,7 @@ private struct CloudAgentDetail: View {
                     .padding(.top, dp(14))
             }
             .frame(maxWidth: CloudLayout.wide)
-            .padding(.horizontal, CloudLayout.gutter)
+            .connectionPageMargins(mac: CloudLayout.gutter)
             .padding(.top, dp(8))
             .padding(.bottom, dp(24))
             .frame(maxWidth: .infinity)
@@ -419,11 +419,11 @@ private struct CloudActionRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: dp(14)) {
+            HStack(spacing: dp(InkBotSpacing.itemGap)) {
                 CloudTile(symbol: symbol, tint: tint)
-                VStack(alignment: .leading, spacing: dp(2)) {
+                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
                     Text(title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
-                    Text(detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                    Text(detail).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -439,7 +439,7 @@ private struct CloudActionRow: View {
 }
 
 /// "Size        Pro · 4 GB ›": a settings row's title and value.
-private struct CloudValueLabel: View {
+struct CloudValueLabel: View {
     var title: String
     var value: String
     var chevron = false
@@ -448,21 +448,41 @@ private struct CloudValueLabel: View {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    init(title: String, value: String, chevron: Bool = false, menu: Bool = false, selectable: Bool = false) {
+        self.title = title
+        self.value = value
+        self.chevron = chevron
+        self.menu = menu
+        self.selectable = selectable
+    }
+
+    @ViewBuilder private func detail(_ style: Font.TextStyle) -> some View {
+        let label = Text(verbatim: value)
+            .font(Font.inkBot(style))
+            .foregroundStyle(Color.inkBotLabel2)
+            .fixedSize(horizontal: false, vertical: true)
+        if selectable { label.textSelection(.enabled) } else { label }
+    }
+
     var body: some View {
-        // A long value (an address) or a big text size puts the value under its title.
-        let stacked = typeSize.isAccessibilitySize || value.count > 24
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(2))) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: dp(12)))
-        HStack(spacing: dp(8)) {
-            layout {
-                Text(title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
-                if !stacked { Spacer(minLength: 8) }
-                if !value.isEmpty {
-                    let text = Text(value).font(Font.inkBot(stacked && !typeSize.isAccessibilitySize ? .subheadline : .body)).foregroundStyle(Color.inkBotLabel2)
-                        .lineLimit(stacked ? 2 : 1).truncationMode(.middle)
-                    if selectable { text.textSelection(.enabled) } else { text }
+        let name = Text(title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+            .fixedSize(horizontal: false, vertical: true)
+        // Measure both localized strings. Short character counts can still exceed a split pane.
+        HStack(spacing: dp(InkBotSpacing.controlGap)) {
+            ViewThatFits(in: .horizontal) {
+                if !typeSize.isAccessibilitySize {
+                    HStack(alignment: .firstTextBaseline, spacing: dp(InkBotSpacing.itemGap)) {
+                        name
+                        Spacer(minLength: 0)
+                        if !value.isEmpty { detail(.body) }
+                    }
+                }
+                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
+                    name
+                    if !value.isEmpty { detail(.subheadline) }
                 }
             }
-            if stacked { Spacer(minLength: 0) }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if chevron {
                 Image(systemName: "chevron.right").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
             } else if menu {
@@ -471,8 +491,8 @@ private struct CloudValueLabel: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, dp(16))
+        .padding(.vertical, dp(InkBotSpacing.controlGap))
         .frame(minHeight: dp(50))
-        .padding(.vertical, stacked ? dp(8) : 0)
         .contentShape(Rectangle())
         .opacity(enabled ? 1 : 0.45)
         .accessibilityElement(children: .combine)
@@ -553,7 +573,7 @@ struct CloudResizePage: View {
                 }
             }
             .frame(maxWidth: CloudLayout.wide)
-            .padding(.horizontal, CloudLayout.gutter)
+            .connectionPageMargins(mac: CloudLayout.gutter)
             .padding(.vertical, dp(16))
             .frame(maxWidth: .infinity)
         }
@@ -689,7 +709,7 @@ struct CloudVariablesPage: View {
                 }
             }
             .frame(maxWidth: CloudLayout.wide)
-            .padding(.horizontal, CloudLayout.gutter)
+            .connectionPageMargins(mac: CloudLayout.gutter)
             .padding(.vertical, dp(16))
             .frame(maxWidth: .infinity)
         }

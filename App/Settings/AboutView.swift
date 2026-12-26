@@ -23,7 +23,7 @@ struct AboutView: View {
     }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             Section {
                 VStack(spacing: dp(6)) {
                     WornAppIcon(side: dp(76)).padding(.bottom, dp(6))
@@ -52,9 +52,7 @@ struct AboutView: View {
                 }
                 .accessibilityIdentifier("about.credits")
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .environment(\.openURL, LinkOpener.openURLAction)
     }
 }
@@ -63,7 +61,7 @@ private struct InkBotCreditsView: View {
     let router: SettingsRouter
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             Section {
                 projectLink("Project Repository", symbol: "chevron.left.forwardslash.chevron.right", url: InkBotLinks.repository, id: "repository")
                 projectLink("Hermes Agent", symbol: "chevron.left.forwardslash.chevron.right", url: InkBotLinks.hermesAgent, id: "hermes-agent")
@@ -72,9 +70,7 @@ private struct InkBotCreditsView: View {
                 }
                 .accessibilityIdentifier("about.licenses")
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .environment(\.openURL, LinkOpener.openURLAction)
     }
 }
@@ -128,7 +124,7 @@ struct InkBotHelpView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-        List { Group {
+        InkBotSettingsList {
             Section {
                 answer("server.rack", "How do I connect to a server?",
                        "Open Manage Connections below, add your gateway and enter the address and credentials supplied by its administrator. If it is on a private network, connect to that network first.")
@@ -199,9 +195,7 @@ struct InkBotHelpView: View {
                 // Stress test 2026-10-28 round 7 (both): the header said "Diagnostics" right above the Diagnostics row.
                 Text("Troubleshooting")
             } }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .environment(\.openURL, LinkOpener.openURLAction)
         .onChange(of: logsExpanded) { _, expanded in
             // The final section can open below the fold. Keep both switches visible.
@@ -228,7 +222,7 @@ private func projectLink(_ title: String.LocalizationValue, symbol: String, url:
         HStack(spacing: dp(12)) {
             SettingsRowLabel(title: String(localized: title), systemImage: symbol)
             Spacer()
-            Image(systemName: "arrow.up.right").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
+            Image(systemName: "arrow.up.right").font(Font.inkBot(.footnote)).foregroundStyle(Color(uiColor: InkBotPalette.settingsChevron))
         }
         .accessibilityElement(children: .combine)
     }
@@ -323,7 +317,7 @@ struct LicensesView: View {
     static func reflow(_ text: String) -> String { LicenseNotices.reflow(text) }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             Section {
                 if let notices {
                     ForEach(notices) { notice in
@@ -331,12 +325,14 @@ struct LicensesView: View {
                             router.push(notice.name, LicenseTextView(notice: notice))
                         } label: {
                             HStack(spacing: dp(12)) {
-                                VStack(alignment: .leading, spacing: dp(2)) {
+                                VStack(alignment: .leading, spacing: DeviceWord.isMac ? dp(2) : dp(InkBotSpacing.titleGap)) {
                                     Text(notice.name).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                                     if !notice.meta.isEmpty {
                                         Text(notice.meta).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                                     }
                                 }
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 12)
                                 SettingsChevron()  // [mac] Stress test 2026-10-28 #51: no › on the Mac
                             }
@@ -360,9 +356,7 @@ struct LicensesView: View {
                     .padding(.bottom, dp(8))
                     .accessibilityIdentifier("licenses.intro")
             } }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .accessibilityIdentifier("licenses.list")
         .task {
             guard notices == nil else { return }

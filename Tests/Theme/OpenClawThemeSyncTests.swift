@@ -1,15 +1,15 @@
-// Only the built-in OpenClaw palettes have a matching local skin.
+// Retired wire names still round trip. No OpenClaw palette can replace the app’s two modes.
 import Foundation
 import Testing
 @testable import InkBot
 
 @MainActor @Suite struct OpenClawThemeSyncTests {
-    private var openClaw: ThemeSet { ThemeResolver.resolve(ThemeState(skinID: "codex", side: .openClaw)) }
+    private var openClaw: ThemeSet { ThemeResolver.resolve(ThemeState(side: .openClaw)) }
 
     @Test func localThemesUseStableWireNamesAndReadAllOlderAliases() throws {
         let mapping = ["ios": "claw", "notion": "knot", "github": "tide", "codex": "beacon",
                        "claude": "absolutely", "vscode": "phosphor", "deepseek": "miami", "paper": "manuscript"]
-        #expect(Set(mapping.keys) == Set(SkinCatalog.list(for: .openClaw).map(\.id)))
+        #expect(Set(mapping.keys).isDisjoint(with: SkinCatalog.list(for: .openClaw).map(\.id)))
         for (local, wire) in mapping {
             #expect(OpenClawThemeSync.gatewayThemeId(fromLocalSkinId: local) == wire)
             #expect(OpenClawThemeSync.matchingLocalSkinId(forGatewayThemeId: wire) == local)
@@ -21,7 +21,7 @@ import Testing
             #expect(OpenClawThemeSync.matchingLocalSkinId(forGatewayThemeId: old) == local)
             #expect(OpenClawThemeSync.matchingLocalSkinId(forGatewayThemeId: wire.uppercased()) == local)
             #expect(OpenClawThemeSync.matchingLocalSkinId(forGatewayThemeId: "user/" + wire) == nil)
-            #expect(SkinCatalog.resolved(stored: old, on: .openClaw).id == local)
+            #expect(SkinCatalog.resolved(stored: old, on: .openClaw).id == SkinCatalog.defaultID)
             #expect(SkinCatalog.skin(old, on: .openClaw) == nil)
         }
         #expect(OpenClawThemeSync.matchingLocalSkinId(forGatewayThemeId: "Rosé") == "claude")
@@ -65,8 +65,8 @@ import Testing
             "theme": .object(["id": .string("user/rose"), "name": .string("Dawn")])
         ])
         let imported = OpenClawThemeCatalog(response: saved, updating: original)
-        #expect(imported.currentName == SkinCatalog.skin("claude")?.label)
-        #expect(imported.localSkin?.id == "claude")
+        #expect(imported.currentName == "Rosé")
+        #expect(imported.localSkin == nil)
         #expect(imported.themes.map(\.id) == ["rose", "user/rose"])
         #expect(OpenClawThemeCatalog(response: saved, updating: imported) == imported)
     }
@@ -84,7 +84,7 @@ import Testing
             await model.perform(.refresh)
             #expect(applied.isEmpty)
             await model.perform(.pull)
-            #expect(applied == ["github/dark"])
+            #expect(applied.isEmpty)
             fake.on("themes.list") { _, _ in throw RPCError(code: -1, message: "Offline", data: nil) }
             await model.perform(.pull)
             #expect(model.errorMessage == "Offline")
@@ -95,11 +95,11 @@ import Testing
             await model.perform(.pull)
             #expect(model.errorMessage == nil)
             #expect(model.noticeMessage?.contains("only in the Control UI") == true)
-            #expect(applied == ["github/dark"])
+            #expect(applied.isEmpty)
         }
     }
 
-    @Test func explicitSaveUsesTheOpenClawIdAndHonorsTheReturnedMode() async {
+    @Test func onlyExplicitRemoteSelectionWritesAndHonorsTheReturnedMode() async throws {
         let fake = FakeOpenClawNativeClient()
         let model = OpenClawThemeSyncViewModel(gateway: { fake }) { _, _ in Issue.record("A save changed InkBot") }
         fake.on("themes.list") { _, _ in
@@ -109,15 +109,18 @@ import Testing
         fake.on("themes.set") { params, _ in
             ["current": ["id": params["id"] ?? .null, "mode": "dark", "scope": "profile"]]
         }
-        await ThemeTable.$testSet.withValue(openClaw) {
+        try await ThemeTable.$testSet.withValue(openClaw) {
             await model.perform(.refresh)
             #expect(model.canSave && model.canImport)
             await model.perform(.push)
+            #expect(fake.recordedCalls.map(\.method) == ["themes.list"])
+            let remote = try #require(model.catalog?.themes.first)
+            await model.perform(.select(remote))
             #expect(fake.recordedCalls.map(\.method) == ["themes.list", "themes.set"])
-            #expect(fake.recordedCalls.last?.params["id"]?.string == "beacon")
-            #expect(fake.recordedCalls.last?.params["mode"]?.string == AppearanceSetting.current.rawValue)
+            #expect(fake.recordedCalls.last?.params["id"]?.string == "user/example")
+            #expect(fake.recordedCalls.last?.params["mode"] == nil)
             #expect(model.catalog?.currentMode == "dark")
-            #expect(model.catalog?.localSkin?.id == "codex")
+            #expect(model.catalog?.localSkin == nil)
             #expect(model.catalog?.themes.first?.id == "user/example")
         }
     }
@@ -177,7 +180,7 @@ import Testing
         var applied: [String] = []
         let model = OpenClawThemeSyncViewModel(gateway: { fake }, follow: true) { id, _ in applied.append(id) }
         let finishSave = AsyncStream<Void>.makeStream()
-        fake.on("themes.list") { _, _ in ["current": ["id": "claw"]] }
+        fake.on("themes.list") { _, _ in ["current": ["id": "claw"], "themes": [["id": "beacon"]]] }
         fake.on("themes.set") { _, _ in
             for await _ in finishSave.stream {}
             return ["current": ["id": "beacon"]]
@@ -185,15 +188,18 @@ import Testing
         try await ThemeTable.$testSet.withValue(openClaw) {
             let observer = Task { await model.observe() }
             defer { observer.cancel(); finishSave.continuation.finish() }
-            try #require(await waitUntil { applied == ["ios"] })
-            let saving = Task { await model.perform(.push) }
+            try #require(await waitUntil { model.catalog?.currentId == "claw" && !model.busy })
+            #expect(applied.isEmpty)
+            let remote = try #require(model.catalog?.themes.first)
+            let saving = Task { await model.perform(.select(remote)) }
             try #require(await waitUntil { fake.recordedCalls.last?.method == "themes.set" })
             fake.on("themes.list") { _, _ in ["current": ["id": "tide"]] }
             fake.emitOpenClawEvent(name: "users.prefs.changed", payload: ["keys": ["ui.theme"]])
             await Task.yield()
             finishSave.continuation.finish()
             await saving.value
-            #expect(await waitUntil { applied == ["ios", "github"] })
+            #expect(await waitUntil { model.catalog?.currentId == "tide" })
+            #expect(applied.isEmpty)
             #expect(fake.recordedCalls.map(\.method) == ["themes.list", "themes.set", "themes.list"])
         }
     }

@@ -22,6 +22,19 @@ internal static class WorkingRingView
 {
     public const double Line = 1.25;
 
+    /// The same reduced-motion-aware indicator, at transcript scale. Only the arc moves.
+    public static Grid Mark(double size = 16, bool move = true)
+    {
+        var mark = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+        var color = Accent();
+        mark.Children.Add(new Border { BorderBrush = new SolidColorBrush(color), BorderThickness = new Thickness(1.5),
+            CornerRadius = new CornerRadius(8), Opacity = 0.24 });
+        if (move) mark.Children.Add(Ring(default, size / 2));
+        mark.Children.Add(new Border { Background = new SolidColorBrush(color), Width = 4, Height = 4, CornerRadius = new CornerRadius(2) });
+        AutomationProperties.SetAccessibilityView(mark, AccessibilityView.Raw);
+        return mark;
+    }
+
     /// The row with the ring over it when `on`; the row itself when not.
     public static UIElement Wrap(UIElement row, bool on, Thickness outset = default, double corner = 4)
     {

@@ -305,6 +305,18 @@ enum MorePages {
         }
     }
 
+    /// A button from an outgoing page can still fire while UIKit is pushing
+    /// its first destination. Only the current phone page can start a route.
+    /// A tab or split pane on larger devices has its own navigation policy.
+    static func activeStack(from source: UIViewController?) -> UINavigationController? {
+        guard let source, let stack = source.navigationController else { return nil }
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return stack }
+        guard stack.topViewController === source, stack.transitionCoordinator == nil,
+              !source.isMovingFromParent, !stack.isBeingDismissed else { return nil }
+        if let tabs = stack.parent as? UITabBarController, tabs.selectedViewController !== stack { return nil }
+        return stack
+    }
+
     // MARK: Opening a chat over More
 
     /// Pushes `session`'s chat on `navigation` (More's stack), as Artifacts' Show in Chat does.

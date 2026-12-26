@@ -52,7 +52,7 @@ nonisolated struct FileRowLayout: @unchecked Sendable {
     var name: CGRect
     var nameLines: Int
     var detail: CGRect
-    /// Quiet trailing open affordance; zero-sized on desktop and non-file resource rows.
+    /// Only the iPad presents the separate open glyph.
     var affordance: CGRect = .zero
     var mine: Bool
 }
@@ -69,13 +69,13 @@ nonisolated enum MediaLayout {
 
     /// One photo's frame (spec §7.3): ≤ 260 wide, ≤ 320 tall (then ≥ 150 wide), ≥ 100 tall; unknown → 260 × 195.
     static func single(width pw: Int?, height ph: Int?, maxWidth maxW: CGFloat) -> CGSize {
-        let cap = min(maxW, singleMax)
+        let cap = max(0, min(maxW, singleMax))
         guard let pw, let ph, pw > 0, ph > 0 else { return CGSize(width: floor(cap), height: unknownHeight) }
         var w = cap
         var h = w * CGFloat(ph) / CGFloat(pw)
         if h > singleMaxHeight {
             h = singleMaxHeight
-            w = max(singleMinWidth, min(maxW, singleMaxHeight * CGFloat(pw) / CGFloat(ph)))
+            w = min(cap, max(singleMinWidth, singleMaxHeight * CGFloat(pw) / CGFloat(ph)))
         }
         if h < singleMinHeight { h = singleMinHeight }
         return CGSize(width: floor(w), height: floor(h))
@@ -179,16 +179,14 @@ nonisolated enum MediaLayout {
         let name = ceil((item.attachment.name as NSString).size(withAttributes: [.font: nameFont(style)]).width)
         let detail = ceil((item.detail as NSString).size(withAttributes: [.font: detailFont(style)]).width)
         let trailing = rowHasAffordance(item) ? affordanceSize + affordanceGap : 0
-        return rowLead + circle + circleGap + max(name, detail + trailing + reserve) + rowTrail
+        return rowLead + circle + circleGap + max(name, detail + reserve) + trailing + rowTrail
     }
 
-    /// Only ordinary files get a quiet open affordance. Links and folders retain their existing compact resource row.
+    /// This geometry is measured off-main. DeviceWord is fixed by AppDelegate before layout starts.
+    static var compactFileCards: Bool { !DeviceWord.isMac && DeviceWord.name != "iPad" }
+
     static func rowHasAffordance(_ item: FileItem) -> Bool {
-        #if targetEnvironment(macCatalyst)
-        false
-        #else
-        item.attachment.kind == .file
-        #endif
+        !DeviceWord.isMac && !compactFileCards && item.attachment.kind == .file
     }
 
     /// One row at `width` (12 pt top/bottom padding, name up to 2 lines, detail under it; spec §7.3). `reserve`: room
@@ -196,8 +194,10 @@ nonisolated enum MediaLayout {
     static func row(_ item: FileItem, at origin: CGPoint, width: CGFloat, mine: Bool, style: ChatStyle, reserve: CGFloat = 0) -> FileRowLayout {
         let nameFont = nameFont(style), detailFont = detailFont(style)
         let textX = rowLead + circle + circleGap
-        let affordanceWidth = rowHasAffordance(item) ? affordanceSize + affordanceGap : 0
-        let textW = max(20, width - textX - rowTrail - affordanceWidth)
+        // A decorative chevron must never cost the filename its last few characters.
+        let room = max(0, width - textX - rowTrail)
+        let showsChevron = rowHasAffordance(item) && room >= affordanceSize + affordanceGap + 4 * nameFont.pointSize
+        let textW = room - (showsChevron ? affordanceSize + affordanceGap : 0)
         let line = ceil(nameFont.lineHeight)
         let measured = (item.attachment.name as NSString).boundingRect(with: CGSize(width: textW, height: .greatestFiniteMagnitude),
                                                                        options: [.usesLineFragmentOrigin],
@@ -205,19 +205,24 @@ nonisolated enum MediaLayout {
         let lines = measured.height > line * 1.5 ? 2 : 1
         let nameH = line * CGFloat(lines)
         let detailH = ceil(detailFont.lineHeight)
-        let textH = nameH + dp(2) + detailH
+        // Move metadata below the whole row if the clock or larger type would crowd it out.
+        let stacked = style.category.isAccessibilityCategory || textW - reserve < 6 * detailFont.pointSize
+        let gap = dp(4)
+        let textH = stacked ? nameH : nameH + gap + detailH
         let contentH = max(circle, textH)
-        let rowH = rowPadV + contentH + rowPadV
+        let rowH = rowPadV + contentH + rowPadV + (stacked ? gap + detailH : 0)
         let circleY = rowPadV + (contentH - circle) / 2
         let textY = rowPadV + (contentH - textH) / 2
-        let detailWidth = max(0, textW - reserve)
-        let affordance = rowHasAffordance(item)
+        let detailWidth = max(0, (stacked ? width - rowLead - rowTrail : textW) - reserve)
+        let detailX = stacked ? rowLead : textX
+        let detailY = (stacked ? rowPadV + contentH : textY + nameH) + gap
+        let affordance = showsChevron
             ? CGRect(x: textX + textW + affordanceGap, y: textY + (textH - affordanceSize) / 2,
                      width: affordanceSize, height: affordanceSize) : .zero
         return FileRowLayout(item: item, frame: CGRect(x: origin.x, y: origin.y, width: width, height: ceil(rowH)),
                              circle: CGRect(x: rowLead, y: circleY, width: circle, height: circle),
                              name: CGRect(x: textX, y: textY, width: textW, height: nameH), nameLines: lines,
-                             detail: CGRect(x: textX, y: textY + nameH + dp(2), width: detailWidth, height: detailH),
+                             detail: CGRect(x: detailX, y: detailY, width: detailWidth, height: detailH),
                              affordance: affordance, mine: mine)
     }
 

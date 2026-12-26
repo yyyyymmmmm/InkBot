@@ -405,7 +405,8 @@ final class ApprovalDockCard: UIView {
         }
         c.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(6), bottom: 0, trailing: dp(6))
         c.title = PromptLayout.buttonTitle(kind, approvalKind: approvalKind)
-        c.titleLineBreakMode = .byTruncatingTail
+        c.titleLineBreakMode = .byWordWrapping
+        c.titleAlignment = .center
         c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attrs in
             var a = attrs
             a.font = font

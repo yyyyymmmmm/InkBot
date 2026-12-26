@@ -25,6 +25,11 @@ nonisolated struct ActivityRowsInput: @unchecked Sendable {
     var holdingActions: Set<String> = []
     var showReasoning = true
     var toolProgressOff = false
+    /// Only the gateway's active checklist. No retained tasks or inferred reasoning.
+    var turnPlan: String?
+    var planFocus: String?
+    var compacting = false
+    var generatingTool: String?
     /// Measured reasoning seconds by message id and part index.
     var reasoningSeconds: [String: [Int: Double]] = [:]
     /// The chat's subagents, for the delegate card's live rows.
@@ -35,6 +40,16 @@ nonisolated struct ActivityRowsInput: @unchecked Sendable {
     var consolidatedHelperCalls: Set<String> = []
     /// The explained provider wait for the waiting capsule.
     var providerWait: String?
+    var initialDots = false
+    /// A public progress note can precede another operation. Ordinary prose
+    /// continues to suppress a stale indicator while the answer streams.
+    var interimPending = false
+    var waitingAfterNote: Bool {
+        guard interimPending, style == .line else { return false }
+        if compacting || providerWait != nil { return true }
+        guard !toolProgressOff, let generatingTool, !generatingTool.isEmpty else { return false }
+        return !ChatRunSummary.isSilent(generatingTool)
+    }
     /// The chat's profile and stored session (the generated image's download).
     var profile = ""
     /// The newest message when a hidden goal continuation went out (`StepRules.isWorking`).
@@ -265,12 +280,48 @@ nonisolated enum ActivityRows {
         case step
     }
 
+    /// A hidden successful summary must never take a failed step or a stopped turn with it.
+    static func retainsWorkLine(_ message: ChatMessage) -> Bool {
+        message.interrupted || message.error != nil || message.parts.contains {
+            if case .tool(let call) = $0 {
+                return call.state != .done || call.summary == String(localized: "Result unavailable")
+            }
+            return false
+        }
+    }
+
+    static func waitingForInput(_ input: ChatRowBuilder.Input) -> Bool {
+        if input.prompts?.approval != nil { return true }
+        switch input.prompts?.clarifyNote {
+        case .asked?, .undelivered?: return true
+        default: return false
+        }
+    }
+
+    /// Use the rows that actually survived filtering. Hidden reasoning alone, for example, still needs
+    /// the generic work indicator. A running image or helper already has its own progress affordance.
+    static func showsWork(_ rows: [ChatRow]) -> Bool {
+        rows.contains { row in
+            switch row.kind {
+            case .toolRun(let run): return run.line != nil || run.live
+            case .backgroundResult(let result): return result.helpersWorking
+            case .activity(.image(let image)): return image.running
+            case .bubble(let bubble): return bubble.media.contains { $0.rendering }
+            default: return false
+            }
+        }
+    }
+
     /// Whether `m`'s step blocks are not drawn: In Header always; Hide once the reply is done (not after Show Steps,
     /// and not while the fold still fades them).
     static func stepsHidden(_ m: ChatMessage, at index: Int, input: ChatRowBuilder.Input) -> Bool {
         let a = input.activity
         if a.style == .header { return true }
         guard a.hideSteps, !a.revealed.contains(m.id), !a.folding.contains(m.id) else { return false }
+        if a.style == .line {
+            if retainsWorkLine(m) { return false }
+            if waitingForInput(input), index == latestReplyIndex(input.messages) { return false }
+        }
         let working = StepRules.isWorking(m, at: index, in: input.messages, running: input.isRunning, turnAnchor: a.turnAnchor)
         return StepRules.state(m.parts, working: working) == .done
     }
@@ -296,6 +347,7 @@ nonisolated enum ActivityRows {
     static func suppressesWaiting(_ last: ChatMessage, input: ChatRowBuilder.Input) -> Bool {
         guard last.role == .assistant, !last.parts.isEmpty else { return false }
         if input.activity.style == .header { return true }
+        if input.activity.style == .line { return false }
         guard input.activity.toolProgressOff else { return false }
         return last.parts.allSatisfy { if case .tool = $0 { return true } else { return false } }
     }
@@ -313,10 +365,24 @@ nonisolated enum ActivityRows {
         !stepsHidden && input.activity.showReasoning
     }
 
+    /// The gateway may send a second reasoning block after using a tool.
+    /// Report only an observed total, never a turn duration or a partial sample.
+    static func thinkingTime(_ m: ChatMessage, input: ChatRowBuilder.Input) -> TimeInterval? {
+        guard input.activity.showReasoning, let durations = input.activity.reasoningSeconds[m.id] else { return nil }
+        var total: TimeInterval = 0
+        for (index, part) in m.parts.enumerated() {
+            guard case .reasoning(let text) = part, !ChatText.trimmed(text).isEmpty else { continue }
+            guard let seconds = durations[index], seconds.isFinite, seconds >= 0 else { return nil }
+            total += seconds
+        }
+        return total.isFinite && total > 0 && total < Double(Int.max) ? total : nil
+    }
+
     /// "Thinking" while open; "Thought for 7s" / "Thought briefly" when measured; "Thought" from history.
     static func thoughtTitle(_ m: ChatMessage, part: Int, live: Bool, input: ChatRowBuilder.Input) -> String {
         if live { return String(localized: "Thinking") }
-        guard let seconds = input.activity.reasoningSeconds[m.id]?[part] else { return String(localized: "Thought") }
+        guard let seconds = input.activity.reasoningSeconds[m.id]?[part],
+              seconds.isFinite, seconds >= 0, seconds < Double(Int.max) else { return String(localized: "Thought") }
         let whole = Int(seconds)
         return whole == 0 ? String(localized: "Thought briefly") : String(localized: "Thought for \(SubagentRules.formatElapsed(whole))")
     }

@@ -1,10 +1,7 @@
 import UIKit
 
-/// "Offline" / "Reconnecting…" under a page tab's title with one saved gateway, worded and timed as the Bots list's own
-/// (spec 02 §6.5: shown only once a problem has lasted 2 s, so a blip never bounces the bar). Verify round 2: with one
-/// unreachable gateway Bots and Sessions said "Reconnecting…" under a smaller title while Jobs, Kanban, Artifacts and
-/// More kept the large title with no word of it, so the header changed size between tabs. With two or more gateways the
-/// `GatewayTitleSwitcher` owns the subtitle (it leads with the same words) and this stays quiet.
+/// Account changes that require a decision can occupy a subtitle. Automatic
+/// recovery never resizes navigation bars across tabs.
 @MainActor final class LinkSubtitle {
     weak var host: UIViewController?
     let services: any AppServices
@@ -19,7 +16,7 @@ import UIKit
 
     isolated deinit { timer?.invalidate() }
 
-    private var words: String? { OutageClock.shared.words(services.connection) }   // [offline] one reading for every header
+    private var words: String? { HeaderLink.navigationWords(services.connection) }   // [offline] one reading for every header
 
     /// The link changed (or the switcher went away): show, keep or clear the line.
     func update() {

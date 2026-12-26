@@ -149,6 +149,17 @@ extension MainTabController {
         return screen
     }
 
+    /// A late list response must not pull the user away from an explicit
+    /// navigation choice. Keep verification of an already visible chat alive.
+    func cancelPendingChatRestore() {
+        switch launchChatWatch {
+        case .awaiting?, .starting?: break
+        case .verifying?, nil: return
+        }
+        launchChatWatch = nil
+        (services as? AppModel)?.onLaunchListsChange = nil
+    }
+
     private func watchLaunchLists(_ model: AppModel) {
         model.onLaunchListsChange = { [weak self, weak model] in
             guard let self, let model else { return }
@@ -283,15 +294,15 @@ extension AppModel {
         existing.session.stopObserving()
     }
 
-    /// `display.resume_last_session` from the gateway's config, once per sign-in, a moment after the link is first
-    /// ready (the gateway reads its whole config under one lock; the launch's own reads go first). Kept for the next
-    /// cold launch; a failed read keeps the last answer.
-    func readResumePreference() {
-        guard !resumePreferenceRead, let client, let account else { return }
-        resumePreferenceRead = true
+    /// A single background config reader updates the next launch's preference for both the app and Settings.
+    func readLaunchMetadata() {
+        guard let client, let account, !client.isShutDown else { return }
+        if !account.isOpenClaw, client.capabilities.contains(.hermesUpdate) {
+            settingsHub.refreshVersion(force: false)
+        }
+        guard client.capabilities.contains(.configEdit) else { return }
         let accountId = account.id
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3))
+        Task(priority: .utility) { [weak self] in
             // A new sign-in can reuse the account ID with a different client.
             guard !Task.isCancelled, self?.client === client, self?.account?.id == accountId,
                   let on = await Self.readResume(client), !Task.isCancelled,
@@ -305,6 +316,38 @@ extension AppModel {
         guard let data = try? await client.configData([]),   // [load-cache] shared with the launch's other readers
               let json = try? JSONValue.parse(data) else { return nil }
         return LaunchChatMemory.resume(config: json)
+    }
+}
+
+/// Wait once per activation, restarting the quiet interval after a foreground return or a local turn.
+/// No poll runs during an offline spell, a long tool call, or a background pause.
+@MainActor final class LaunchMetadataGate {
+    private let clock: any FlightClock
+    private var timer: (any FlightTimer)?
+    private var started = false
+
+    init(clock: any FlightClock = LiveFlightClock.shared) { self.clock = clock }
+
+    func update(connected: Bool, foreground: Bool, working: Bool, run: @escaping @MainActor () -> Void) {
+        guard !started else { return }
+        guard connected, foreground, !working else {
+            timer?.cancel()
+            timer = nil
+            return
+        }
+        guard timer == nil else { return }
+        timer = clock.schedule(after: 3) { [weak self] in
+            guard let self else { return }
+            self.timer = nil
+            self.started = true
+            run()
+        }
+    }
+
+    func reset() {
+        timer?.cancel()
+        timer = nil
+        started = false
     }
 }
 
@@ -420,20 +463,21 @@ extension SettingsRouter {
             return
         }
 
-        func open(on stack: UINavigationController?) {
+        @discardableResult func open(on stack: UINavigationController?, animated: Bool = true) -> Bool {
             // A gateway or roster change during dismissal must never redirect a prompt to a different bot.
             guard let stack, AppRoot.tabs(window) === root, app.account?.id == account, app.connection == .ready,
                   let bot = app.bots.first(where: { $0.id == profile }), let session = app.startChat(for: bot),
                   let chat = root.makeChat(session) as? ChatViewController else {
                 unavailable(in: window)
-                return
+                return false
             }
             let example = prompt?.trimmingCharacters(in: .whitespacesAndNewlines)
             if let example, !example.isEmpty { chat.libraryDraftOnAppear = example }
             else { chat.focusesOnAppear = true }
             chat.hidesBottomBarWhenPushed = true
             chat.navigationItem.largeTitleDisplayMode = .never
-            ChatViewController.push(chat, on: stack) {}
+            ChatViewController.push(chat, on: stack, animated: animated) {}
+            return true
         }
 
         // Keep the screen underneath, including any unsent draft. A Settings sheet owns a temporary stack.
@@ -452,6 +496,13 @@ extension SettingsRouter {
         }
         #endif
         if source.presentingViewController != nil {
+            if UIDevice.current.userInterfaceIdiom == .phone, root.split?.isDouble != true,
+               let stack = root.selectedViewController as? UINavigationController, stack !== source {
+                guard !source.isBeingPresented, source.presentedViewController == nil,
+                      stack.transitionCoordinator == nil, open(on: stack, animated: false) else { return }
+                source.dismiss(animated: !InkBotMotion.reduced)
+                return
+            }
             source.dismiss(animated: true, completion: openInWorkspace)
         } else {
             open(on: source)

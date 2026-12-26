@@ -4,6 +4,52 @@ import Testing
 
 @MainActor
 struct AIInboxTests {
+    @Test func passiveRefreshReusesOnlyItsOwnProfileAndKeepsTheSnapshotOnFailure() async throws {
+        let client = FakeGatewayClient()
+        client.onCall { _, _ in ["items": [["session_id": "digest", "unread": true]]] }
+        let inbox = AIInbox(client: client, defaults: nil)
+        await inbox.refresh(profile: "north", passive: true)
+        await inbox.refresh(profile: "north", passive: true)
+        await inbox.refresh(profile: "south", passive: true)
+        #expect(client.calls("inbox.list").count == 2)
+        #expect(inbox.unreadCount == 2)
+
+        client.onCall { _, _ in throw URLError(.notConnectedToInternet) }
+        await inbox.refresh(profile: "north")
+        #expect(inbox.failed(profile: "north"))
+        #expect(!inbox.failed(profile: "south"))
+        #expect(inbox.unreadCount == 2)
+        client.onCall { _, _ in ["items": []] }
+        await inbox.refresh(profile: "north", passive: true)
+        #expect(!inbox.failed(profile: "north"))
+        #expect(inbox.items.map(\.profile) == ["south"])
+    }
+
+    @Test func sharedRefreshCannotUndoAnAlreadyAcknowledgedRead() async throws {
+        let client = FakeGatewayClient()
+        let page: JSONValue = ["items": [["session_id": "digest", "unread": true]]]
+        client.onCall { _, _ in page }
+        let store = CronInboxStore(client: client)
+        await store.refresh(profile: "north")
+        let gate = AsyncStream<Void>.makeStream()
+        defer { gate.continuation.finish() }
+        client.onCall { method, _ in
+            if method == "inbox.read" { return ["session_id": "digest", "unread": false] }
+            for await _ in gate.stream { break }
+            return page
+        }
+        let refresh = Task { await store.refresh(profile: "north") }
+        try #require(await waitUntil { client.calls("inbox.list").count == 2 })
+        let observer = Task { await store.refresh(profile: "north", passive: true) }
+        #expect(await store.setRead(sessionId: "digest", read: true, profile: "north"))
+        gate.continuation.finish()
+        await refresh.value
+        await observer.value
+        #expect(client.calls("inbox.list").count == 2)
+        #expect(store.items.first?.unread == false)
+        #expect(store.unreadCount == 0)
+    }
+
     @Test func liveApprovalIsReadOnlyDeduplicatedAndRemovedOnCancel() async throws {
         let client = FakeGatewayClient()
         let inbox = AIInbox(client: client, defaults: nil)
@@ -33,6 +79,25 @@ struct AIInboxTests {
                                     payload: ["id": "request", "method": "approval", "reason": "timeout"]))
         inbox.updateApprovals(from: center)
         #expect(inbox.items.isEmpty)
+    }
+
+    @Test func archiveUndoIsIdempotentAndKeepsTheOtherFlags() async throws {
+        let client = FakeGatewayClient()
+        client.onCall { _, _ in
+            ["items": [["session_id": "receipt", "preview": "Report", "unread": true]]]
+        }
+        let inbox = AIInbox(client: client, defaults: nil)
+        await inbox.refresh(profile: "north")
+        let item = try #require(inbox.items.first)
+        inbox.toggleAction(item)
+        #expect(inbox.setArchived(true, id: item.id))
+        #expect(!inbox.setArchived(true, id: item.id))
+        #expect(!inbox.setArchived(false, id: "gone"))
+        #expect(inbox.unreadCount == 0)
+        #expect(inbox.setArchived(false, id: item.id))
+        #expect(!inbox.setArchived(false, id: item.id))
+        #expect(inbox.unreadCount == 1)
+        #expect(inbox.needsActionCount == 1)
     }
 
     @Test func scopedArchiveAndActionSurviveReload() async throws {

@@ -12,17 +12,21 @@ extension XCUIApplication {
         return rows.first { $0.isHittable } ?? anyChatMoreRow
     }
 
-    /// Chat Info contains the workspace and billing actions. Call with the chat menu open.
+    /// Phone chat actions live directly in ⋯. Larger layouts retain their information sheet.
     @MainActor func chatMoreRow(_ id: String, timeout: TimeInterval = 4) -> XCUIElement {
         let row = descendants(matching: .any).matching(identifier: "chat.more.\(id)").firstMatch
+        if UIDevice.current.userInterfaceIdiom == .phone, buttons["inkbot.chat.title"].firstMatch.exists {
+            _ = row.waitForExistence(timeout: timeout)
+            return row
+        }
         if ["info", "files", "changes", "export", "unread", "usage", "prices", "prompts"].contains(id),
            !tables["info.list"].exists {
             if anyChatMoreRow.exists {
                 coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.75)).tap()
                 _ = anyChatMoreRow.waitForNonExistence(timeout: timeout)
             }
-            let identity = buttons["inkbot.identity"].firstMatch
-            let title = identity.exists ? identity : descendants(matching: .any)["chat.title"].firstMatch
+            let compact = buttons[UIDevice.current.userInterfaceIdiom == .phone ? "inkbot.chat.title" : "inkbot.identity"].firstMatch
+            let title = compact.exists ? compact : descendants(matching: .any)["chat.title"].firstMatch
             title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap()
             let info = descendants(matching: .any)["chat.title.info"].firstMatch
             if id == "info" { return info }

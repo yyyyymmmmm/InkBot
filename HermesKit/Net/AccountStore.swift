@@ -113,9 +113,8 @@ import Foundation
     }
 
     func setRoutes(_ routes: GatewayRoutes?, for account: GatewayAccount) throws(GatewayFailure) {
-        guard let stored = storedByID[account.id], !stored.isOpenClaw, stored.ssh == nil,
-              try vault.update(stored.key, { $0.routes = routes }) else { throw .accountMissing }
-        try reload()
+        guard let stored = storedByID[account.id], current?.id == account.id else { throw .accountMissing }
+        apply(try vault.replaceRoutes(routes, expected: stored))
     }
 
     /// [cf-access] Sets or clears a saved gateway's Cloudflare Access token. False when it isn't saved. The gateway's

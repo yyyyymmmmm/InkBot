@@ -131,14 +131,30 @@ import UIKit
         if let live = target.chat as? LiveChatSession, live.menus.isBotChat {
             if let top = root.chatOnShow,
                (top.session as? LiveChatSession) === live { return }
-            root.presentedViewController?.dismiss(animated: false)
-            root.select(.bots)
-            root.botsViewController.navigationController?.popToRootViewController(animated: false)
-            root.botsViewController.open(live.profile)
+            guard let app = root.services as? AppModel else { return }
+            Task { @MainActor [weak root, weak app] in
+                guard let root, let app else { return }
+                let current: () -> Bool = {
+                    MainTabController.current(for: app) === root && app.account?.id == live.account.id
+                        && canReturn(to: live, target: TalkController.shared.pillTarget, client: app.client)
+                        && app.routeBots.contains { $0.id == live.profile }
+                }
+                guard await root.clearForRoute(valid: current), current() else { return }
+                if (root.chatOnShow?.session as? LiveChatSession) === live { return }
+                // The agent's default conversation may have changed while talking.
+                // Restore the held conversation, never a fresh one for that profile.
+                root.botsViewController.endSearchForPick()
+                _ = app.presentRouteChat(live, bot: true, root: root)
+            }
             return
         }
         guard let stored = target.storedSessionId else { return }
         NotificationHub.shared.open(stored, profile: target.profile.isEmpty ? nil : target.profile)
+    }
+
+    static func canReturn(to live: LiveChatSession, target: TalkController.PillTarget?, client: (any GatewayClient)?) -> Bool {
+        live.menus.isBotChat && !live.chatGone && client === live.client &&
+            target?.profile == live.profile && (target?.chat as? LiveChatSession) === live
     }
 
     /// Sign-out or a gateway switch: nothing of voice outlives its account.

@@ -41,7 +41,7 @@ public sealed partial class ChatPage
         {
             if (AppShutdown.Stopping || !Owns(opening)) return;
             ChatTitle = title;
-            TitleText.Text = title.ToUpperInvariant();
+            TitleText.Text = title;
             _composerFit.SetTitle(title);
         });
         // Try Again succeeded. Removing the subscription can't recall work already in the UI queue.

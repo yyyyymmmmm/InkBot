@@ -61,6 +61,12 @@ nonisolated struct ChatRow: @unchecked Sendable {
     /// Hash of everything besides content that changes the row's layout (corners, tail, time, expansion, gap).
     var variant: Int
 
+    /// The inline queue shares a model refresh key, but every send has its own receipt.
+    var outgoingID: String? {
+        guard case .bubble(let bubble) = kind, bubble.mine else { return nil }
+        return messageId == ChatRowBuilder.inlineTailMessageId ? bubble.followUpID : messageId
+    }
+
     var isBubble: Bool { if case .bubble = kind { return true } else { return false } }
 }
 
@@ -89,6 +95,7 @@ nonisolated struct ContextLineRow: Hashable {
 
 nonisolated struct BubbleRow {
     var mine: Bool
+    var followUpID: String? = nil
     var text: String
     /// Bot text is markdown; yours is inline markdown and code fences only (`UserMarkdown`, DECISION 2026-10-26).
     var markdown: Bool
@@ -157,8 +164,9 @@ nonisolated struct ActionsRow {
 
 nonisolated struct SendStateRow {
     var text: String
-    /// Red, and a button ("Check") — off while the check runs.
+    /// Check is read-only. Only an explicit rejection (for example a room send) is an error.
     var actionable: Bool
+    var rejected = false
 }
 
 nonisolated struct ToolRunRow {
@@ -169,8 +177,37 @@ nonisolated struct ToolRunRow {
     /// Wording, glyph and meta are made at layout time (off the main thread): `ChatRunSummary`.
     /// Tool Call Style › One Line: this row is the whole reply's line ("Worked for 42s · 5 steps").
     var line: OneLineRow? = nil
+    /// A single action normally opens its details. When a checklist disappears
+    /// under an open timeline, the same header must still close that timeline.
+    var opensSingleStep: Bool {
+        tools.count == 1 && line?.hasDetail != true && !(expanded && line?.processTitle != nil)
+    }
     /// [updates] The settled line alone between two real rows: drawn centred, as an update group's line.
     var group: UpdatesGroup? = nil
+}
+
+/// A bounded preview of the current turn's public checklist. The full list stays in Tasks.
+nonisolated struct TurnPlan: Hashable {
+    let key: String
+    let text: String
+
+    static func summary(_ items: [TodoItem]?) -> String? {
+        guard let items else { return nil }
+        var lines: [String] = []
+        var count = 0
+        for item in items where item.status == .inProgress || item.status == .pending {
+            guard lines.count < 3 else { count += 1; continue }
+            let text = item.content.prefix(161).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            guard !text.isEmpty else { continue }
+            count += 1
+            lines.append(text.count > 160 ? String(text.prefix(159)) + "…" : text)
+        }
+        guard !lines.isEmpty else { return nil }
+        if lines.count == 1 { return lines[0] }
+        var result = lines.enumerated().map { "\($0.offset + 1). \($0.element)" }
+        if count > lines.count { result.append(String(localized: "\(count - lines.count) more")) }
+        return result.joined(separator: "\n")
+    }
 }
 
 /// One Line (Tool Call Style): what a reply did, as one line above its words. Opened, it shows the reply's thought
@@ -185,6 +222,23 @@ nonisolated struct OneLineRow {
     /// ran 1 command, explored big.txt"): a cut-off list of steps said less than their count. nil: the title is short
     /// by construction ("Worked for 42s · 5 steps") and is never swapped.
     var short: String? = nil
+    /// The compact transcript label. Keep the richer title above for update groups and accessibility.
+    var processTitle: String? = nil
+    var processTime: String? = nil
+    var since: Date? = nil
+    var failed = false
+    var stopped = false
+    var awaitingInput = false
+    var plan: TurnPlan?
+    var hasDetail: Bool { plan != nil || thought != nil }
+
+    /// Show whole seconds only. Sub-second operations need no timestamp.
+    static func elapsed(_ seconds: Double) -> String? {
+        guard seconds.isFinite, seconds >= 1, seconds < Double(Int.max) else { return nil }
+        let whole = Int(seconds)
+        if whole == 1 { return String(localized: "1 second") }
+        return whole < 60 ? String(localized: "\(whole) seconds") : SubagentRules.formatElapsed(whole)
+    }
 }
 
 nonisolated struct ThoughtRow {
@@ -250,11 +304,6 @@ nonisolated enum ToolNowRows {
         return false
     }
 
-    /// The thinking row is drawn under `m` (the chat's running reply, a style that shows it).
-    static func speaksFor(_ m: ChatMessage, input: ChatRowBuilder.Input) -> Bool {
-        input.isRunning && input.messages.last?.id == m.id && working(m) && !ActivityRows.suppressesWaiting(m, input: input)
-    }
-
     /// At the Bottom (owner, 2026-10-28): while the turn runs, the reply draws no One Line row ("Using 2 tools" at the
     /// top of the screen said the step a second time); its line comes once the turn is done. Held for the whole turn,
     /// not only while a step runs, so the line doesn't come and go above words as the reply writes between steps.
@@ -304,6 +353,9 @@ nonisolated struct WaitingRow {
     var doing = false
     /// The turn has steps: a tap opens them all in the Steps sheet (owner, 2026-10-29: the row wasn't clickable).
     var opensSteps = false
+    /// First frame of the work line before the assistant has any visible steps.
+    var workLine = false
+    var initialDots = false
 }
 
 /// [groups] What a room adds to the rows (docs/spec/3x-groups.md §7.13): typing rows and the state under your sends.
@@ -516,15 +568,7 @@ nonisolated enum ChatRowBuilder {
         // Waiting capsule: the turn runs and nothing of the reply is visible yet. [questions] Not while the turn waits on
         // the user (an open question or approval): the header says "Waiting for your reply" (verify round 1: a reopened
         // chat showed "Waiting for <model>" over the question card).
-        let waitsOnUser: Bool = {
-            guard let prompts = input.prompts else { return false }
-            if prompts.approval != nil { return true }
-            switch prompts.clarifyNote {
-            case .asked?, .undelivered?: return true
-            default: return false
-            }
-        }()
-        if upper == messages.count, input.isRunning, !waitsOnUser, let last = messages.last {
+        if upper == messages.count, input.isRunning, !ActivityRows.waitingForInput(input), let last = messages.last {
             let answeringVoiceRecord = input.answeringVoiceRecord
                 || (last.role == .user && VoiceChatRecord.isRecord(last.plainText))
             if !answeringVoiceRecord {
@@ -535,11 +579,16 @@ nonisolated enum ChatRowBuilder {
                 }
                 let replyVisible = last.role == .assistant
                     && (rows.last?.messageId == last.id || (foldedHasText && !ToolNowRows.working(last)))
-                // [activity] In Header (and tool progress off) draw no steps: the status line says what runs (§10.4).
-                // [toolnow] It stays under a reply that is still working (a step runs, or it thinks between steps), and names
-                // the newest step; it goes once the reply is writing (including folded live-voice turns once text begins).
+                // A later helper batch can be drawn at an earlier anchor. Avoid duplicating it at the foot.
+                let hasWork: Bool = {
+                    guard input.activity.style == .line, last.role == .assistant else { return false }
+                    if ActivityRows.showsWork(made.at(messages.count - 1)) { return true }
+                    guard let batch = made.helpers.groups.last, batch.span.upperBound == messages.count - 1 else { return false }
+                    return batch.helpers.contains { $0.isLive }
+                }()
                 if last.role == .user || (last.role == .system && last.job != nil)
-                    || (last.role == .assistant && (!replyVisible || ToolNowRows.working(last))
+                    || (last.role == .assistant && !hasWork
+                        && (!replyVisible || ToolNowRows.working(last) || input.activity.waitingAfterNote)
                         && !ActivityRows.suppressesWaiting(last, input: input)) {
                     rows.append(waitingRow(input: input))
                     owners.append(-1)
@@ -579,7 +628,7 @@ nonisolated enum ChatRowBuilder {
                 }
                 if item.memo == nil || !item.text.isEmpty {
                     rows.append(userTextRow(id: "\(item.bubbleID)|b\(item.memo == nil ? 0 : 1)", messageId: inlineTailMessageId,
-                                            text: item.text, pending: true, input: input))
+                                            text: item.text, pending: true, input: input, followUpID: item.bubbleID))
                 }
                 let words = String(localized: "Waiting…")
                 rows.append(ChatRow(id: "\(item.bubbleID)|send", messageId: inlineTailMessageId, scope: input.scope,
@@ -604,9 +653,9 @@ nonisolated enum ChatRowBuilder {
         return out
     }
 
-    private static func userTextRow(id: String, messageId: String, text: String, pending: Bool, input: Input) -> ChatRow {
+    private static func userTextRow(id: String, messageId: String, text: String, pending: Bool, input: Input, followUpID: String? = nil) -> ChatRow {
         let waiting = messageId == inlineTailMessageId
-        let bubble = BubbleRow(mine: true, text: text, markdown: true, partIndex: 0, joinsAbove: false,
+        let bubble = BubbleRow(mine: true, followUpID: followUpID, text: text, markdown: true, partIndex: 0, joinsAbove: false,
                                joinsBelow: false, tail: waiting, time: nil, pending: pending,
                                streaming: false, speaker: String(localized: "You"), expanded: input.expanded.contains(id))
         return ChatRow(id: id, messageId: messageId, scope: input.scope, fingerprint: bubbleFingerprint(text, mine: true, speaker: "You"),
@@ -626,31 +675,95 @@ nonisolated enum ChatRowBuilder {
                        kind: .bubble(bubble), gapAbove: ChatMetrics.turnGap, variant: 0)
     }
 
+    /// The placeholder and its eventual disclosure share the same clock across cell replacements.
+    private static func turnID(_ messages: [ChatMessage], anchor: String?) -> String {
+        anchor ?? messages.last(where: { $0.role == .user || ($0.role == .system && $0.job != nil) })?.id
+            ?? messages.first?.id ?? "pending"
+    }
+
+    static func planKey(_ messages: [ChatMessage], anchor: String?) -> String {
+        "\(turnID(messages, anchor: anchor))|plan"
+    }
+
+    private static func turnStart(_ input: Input) -> Date {
+        TurnClock.start("\(input.scope)|\(turnID(input.messages, anchor: input.activity.turnAnchor))", now: input.now)
+    }
+
+    private static func currentPlan(_ input: Input) -> TurnPlan? {
+        guard input.isRunning, input.activity.style == .line,
+              let text = input.activity.turnPlan, !ActivityRows.waitingForInput(input) else { return nil }
+        return TurnPlan(key: planKey(input.messages, anchor: input.activity.turnAnchor), text: text)
+    }
+
+    /// A tool result says nothing about whether the model is finished. Only
+    /// show work in progress here. Per-tool outcomes belong in the sheet.
+    private static func betweenSteps(_ steps: [ToolCall], input: Input) -> String {
+        let activity = input.activity
+        if !activity.toolProgressOff, let tool = activity.generatingTool, !tool.isEmpty,
+           !ChatRunSummary.isSilent(tool) {
+            return ToolNow.preparing(tool)
+        }
+        if activity.compacting { return String(localized: "Organizing context…") }
+        if let wait = activity.providerWait, !wait.isEmpty { return wait }
+        if activity.turnPlan != nil, let focus = activity.planFocus {
+            let words = focus.prefix(161).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            if !words.isEmpty { return ToolNow.short(words) }
+        }
+        if !steps.isEmpty { return String(localized: "Working") }
+        return activity.turnPlan == nil ? String(localized: "Thinking") : String(localized: "Plan for this turn")
+    }
+
     private static func waitingRow(input: Input) -> ChatRow {
-        let turn = input.messages.last(where: { $0.role == .user || ($0.role == .system && $0.job != nil) })?.id
-            ?? input.messages.first?.id ?? "pending"
-        // [thinking] The bot by name, not the model (owner, 2026-10-27: "Waiting for <model>" said nothing useful).
-        // [toolnow] The newest step, in a few words ("Ivy is reading package.json…"), else "is thinking…" (before the first).
-        let call = ToolNowRows.latest(input.messages.last)
-        let step = call.map { ToolNowRows.phrase($0, bots: input.bots) }
-        let words = step.map { String(localized: "\(input.speakerName) is \($0)…") } ?? String(localized: "\(input.speakerName) is thinking…")
-        let label = ActivityRows.waitingLabel(words, input: input)
+        let workLine = input.activity.style == .line
+        // Before the first visible step, use the same words and alignment as the activity line.
+        let call = workLine && input.activity.toolProgressOff ? nil : ToolNowRows.latest(input.messages.last)
+        let words: String
+        if workLine {
+            if let call, call.state == .running {
+                words = ToolNow.workTitle(call)
+            } else {
+                words = betweenSteps(call.map { [$0] } ?? [], input: input)
+            }
+        } else {
+            let step = call.map { ToolNowRows.phrase($0, bots: input.bots) }
+            words = step.map { String(localized: "\(input.speakerName) is \($0)…") } ?? String(localized: "\(input.speakerName) is thinking…")
+        }
+        let label = workLine ? words : ActivityRows.waitingLabel(words, input: input)
         // No face on it (owner, 2026-10-27): the typing dots and the words only.
-        var row = WaitingRow(label: label, since: TurnClock.start(turn))
+        if let plan = currentPlan(input) {
+            // No assistant message yet. Like the waiting indicator, this provisional
+            // line belongs to the tail and is replaced by the first visible action.
+            let line = OneLineRow(title: label, glyph: .thinking, thought: nil, processTitle: label,
+                                  since: turnStart(input), plan: plan)
+            let open = input.expanded.contains(plan.key)
+            let run = ToolRunRow(tools: [], live: true, expanded: open, line: line)
+            var h = Hasher()
+            h.combine(label); h.combine(line.since); h.combine(plan)
+            return ChatRow(id: plan.key, messageId: "waiting", scope: input.scope, fingerprint: h.finalize(),
+                           kind: .toolRun(run), gapAbove: ChatMetrics.turnGap, variant: open ? 1 : 0)
+        }
+        var row = WaitingRow(label: label, since: turnStart(input), workLine: workLine)
+        row.initialDots = workLine && (input.activity.initialDots || words == String(localized: "Thinking")) && call == nil
+            && !input.activity.compacting && input.activity.generatingTool == nil && input.activity.providerWait == nil
         // Only a running step keeps its own words past 60 s; a finished one held through a long think doesn't.
         row.doing = call?.state == .running
-        let turnStart = (input.messages.lastIndex(where: { $0.role == .user || ($0.role == .system && $0.job != nil) }) ?? -1) + 1
-        row.opensSteps = input.messages[turnStart...].contains { m in
+        let firstReply = (input.messages.lastIndex(where: { $0.role == .user || ($0.role == .system && $0.job != nil) }) ?? -1) + 1
+        row.opensSteps = !(workLine && input.activity.toolProgressOff) && input.messages[firstReply...].contains { m in
             m.role == .assistant && m.parts.contains { if case .tool(let c) = $0 { return !ChatRunSummary.isSilent(c.name) } else { return false } }
         }
         // A provider's own wait line ("Retrying in 8s…") stays as it is.
-        if input.activity.providerWait?.isEmpty ?? true {
+        if workLine {
+            if words == String(localized: "Thinking") { row.longLabel = String(localized: "Still thinking") }
+        } else if input.activity.providerWait?.isEmpty ?? true {
             row.longLabel = call == nil
                 ? String(localized: "\(input.speakerName) is still thinking…")
                 : String(localized: "\(input.speakerName) is still working…")
         }
+        var h = Hasher()
+        h.combine(label); h.combine(row.longLabel); h.combine(row.opensSteps); h.combine(row.since)
+        h.combine(row.doing); h.combine(row.workLine); h.combine(row.initialDots)
         return ChatRow(id: "waiting", messageId: "waiting", scope: input.scope,
-                       fingerprint: RowHash.of(label + "|" + (row.longLabel ?? "") + (row.opensSteps ? "|steps" : "")),
+                       fingerprint: h.finalize(),
                        kind: .waiting(row), gapAbove: ChatMetrics.turnGap, variant: 0)
     }
 
@@ -976,11 +1089,11 @@ nonisolated enum ChatRowBuilder {
                 let trying = room.retrying.contains(m.id)
                 let words = trying ? String(localized: "Sending…") : String(localized: "Not Delivered · Try Again")
                 rows.append(ChatRow(id: "\(m.id)|send", messageId: m.id, scope: input.scope, fingerprint: RowHash.of(words),
-                                    kind: .sendState(SendStateRow(text: words, actionable: !trying)), gapAbove: 2, variant: 0))
+                                    kind: .sendState(SendStateRow(text: words, actionable: !trying, rejected: !trying)), gapAbove: 2, variant: 0))
             } else if m.error != nil {
                 // The send may not have reached the gateway (spec 04 §2.5): say so under the bubble, with a read-only Check.
                 let checking = input.expanded.contains(ChatRowBuilder.checkingKey(m.id))
-                let words = checking ? String(localized: "Checking Delivery…") : String(localized: "Delivery Unconfirmed · Check")
+                let words = deliveryCaption(m.id, expanded: input.expanded)
                 rows.append(ChatRow(id: "\(m.id)|send", messageId: m.id, scope: input.scope, fingerprint: RowHash.of(words),
                                     kind: .sendState(SendStateRow(text: words, actionable: !checking)), gapAbove: 2, variant: 0))
             } else if m.isPending, let sent = m.timestamp, input.now.timeIntervalSince(sent) >= ChatRowBuilder.sendingDelay {
@@ -1103,8 +1216,12 @@ nonisolated enum ChatRowBuilder {
 
         // [activity] Which step blocks this reply draws (In Header, After Reply › Hide; docs/spec/1x-activity.md §10).
         let stepsHidden = ActivityRows.stepsHidden(m, at: index, input: input)
-        // One Line: the reply's steps and thoughts gather here and draw as one line above its first row.
+        // One stable disclosure follows the latest public update that led to work.
+        // An answer arriving after those steps stays below it, including on replay.
         let oneLine = ToolCallSettings.folds(input.activity.style)
+        let compact = input.activity.style == .line
+        var lastWordsEnd = before
+        var lineIndex = before
         var folded: [ToolCall] = []
         /// [updates] One Line: the subagents of the reply's delegate cards, said on its line instead of a card each.
         var helpers: [ToolCards.DelegateRow] = []
@@ -1239,7 +1356,10 @@ nonisolated enum ChatRowBuilder {
                 // Words with only silent things between them (a to-do update, hidden thinking) are one bubble: the reply
                 // reads as one message, not a stack of fragments. Words the bot wrote before going back to work (a
                 // progress note, then steps) are their own bubble, in every style, stacked tight with the next.
-                defer { workedSinceWords = false }
+                defer {
+                    lastWordsEnd = rows.count
+                    workedSinceWords = false
+                }
                 if !workedSinceWords, let last = rows.indices.last, last >= before, rows[last].messageId == m.id,
                    case .bubble(var joined) = rows[last].kind, !joined.mine, joined.memo == nil,
                    joined.media.isEmpty {                     // a picture card isn't words: they get their own bubble
@@ -1276,6 +1396,10 @@ nonisolated enum ChatRowBuilder {
                 if trimmed.isEmpty { continue }
                 if !ActivityRows.drawsThought(stepsHidden: stepsHidden, input: input) { continue }     // [activity] §9.4
                 if oneLine {
+                    if compact {
+                        lineIndex = lastWordsEnd
+                        workedSinceWords = true
+                    }
                     thoughts.append(trimmed)
                     if firstThought == nil { firstThought = i }
                     continue
@@ -1402,13 +1526,15 @@ nonisolated enum ChatRowBuilder {
                     if oneLine, case .activity(.delegate(let d)) = card.kind {
                         // [updates] No bordered card per subagent: the line says "2 helpers working", then
                         // "Worked for 42s · 2 helpers"; opened, the call is one of its steps (owner, 2026-10-27).
+                        if compact { lineIndex = lastWordsEnd }
                         folded.append(call)
                         helpers += d.rows
                         continue
                     }
                     rows.append(card)
                     continue
-                case .step: break
+                case .step:
+                    if compact && call.name != "clarify" { lineIndex = lastWordsEnd }
                 }
                 if ChatRunSummary.standsAlone(call.name) || ChatRunSummary.isSilent(call.name) {
                     flushRun(endingAt: i - 1)
@@ -1424,7 +1550,7 @@ nonisolated enum ChatRowBuilder {
         // At the Bottom: no line above a reply while its turn runs; the thinking row names its steps (ToolNowRows.holdsLine).
         if oneLine, !folded.isEmpty || !thoughts.isEmpty, !ToolNowRows.holdsLine(m, input: input) {
             rows.insert(oneLineRow(m, steps: folded, thoughts: thoughts, firstThought: firstThought,
-                                   lastVisiblePart: lastVisiblePart, input: input, helpers: helpers), at: before)
+                                   lastVisiblePart: lastVisiblePart, input: input, helpers: helpers), at: lineIndex)
         }
 
         if rows.count > before { appendReactions(m, mine: false, input: input, into: &rows) }
@@ -1467,6 +1593,11 @@ nonisolated enum ChatRowBuilder {
             // report" note is gone, owner 2026-10-27).
         } else if m.interrupted {
             if produced {
+                // A stopped work line already carries this status. Keep the old caption on a text-only reply.
+                if input.activity.style == .line, rows[before...].contains(where: {
+                    if case .toolRun(let run) = $0.kind { return run.line?.stopped == true }
+                    return false
+                }) { return }
                 rows.append(ChatRow(id: "\(m.id)|stopped", messageId: m.id, scope: input.scope, fingerprint: RowHash.of("Stopped"),
                                     kind: .caption(String(localized: "Stopped")), gapAbove: 4, variant: 0))
             } else {
@@ -1478,25 +1609,60 @@ nonisolated enum ChatRowBuilder {
         }
     }
 
-    /// One Line: the reply's line. While it works, its latest step ("Running a command", "Thinking"); once it has
-    /// moved on to writing or is done, "Worked for 42s · 5 steps" when the time is known (this device saw it run), else
-    /// what it did ("Explored 2 files, ran 3 commands").
+    /// A stable disclosure before the answer. Its compact label changes in place; settled
+    /// rows also carry a longer description for update groups and spoken detail.
     static func oneLineRow(_ m: ChatMessage, steps: [ToolCall], thoughts: [String], firstThought: Int?, lastVisiblePart: Int,
                            input: Input, helpers: [ToolCards.DelegateRow] = []) -> ChatRow {
         let id = "\(m.id)|line"
         let latest = lastVisiblePart >= 0 && lastVisiblePart < m.parts.count ? m.parts[lastVisiblePart] : nil
-        let working: Bool = {
-            let externalTail = input.externalWorking && m.id == input.messages.last?.id   // [external-turn]
-            guard m.isStreaming || externalTail, let latest else { return false }
-            if case .text = latest { return false }
-            return true
+        let compact = input.activity.style == .line
+        let tail = m.id != input.activity.turnAnchor && ActivityRows.latestReplyIndex(input.messages)
+            .map { input.messages[$0].id == m.id } == true
+        let awaiting = compact && ActivityRows.waitingForInput(input)
+            && ActivityRows.latestReplyIndex(input.messages).map { input.messages[$0].id == m.id } == true
+        let isWriting: Bool = { if case .text? = latest { return true }; return false }()
+        let terminal = m.interrupted || m.error != nil
+        // A running helper or image represented by a dedicated disclosure owns the live indicator.
+        let hasLiveCard: Bool = {
+            guard compact, case .tool(let call)? = m.parts.last, call.state == .running else { return false }
+            return call.name == "image_generate" || input.activity.consolidatedHelperCalls.contains(call.id)
         }()
+        // A turn can span several assistant rows. Only its newest reply owns
+        // the animation. Writing or handing off to a card is not a terminal event.
+        let busy = input.isRunning || input.externalWorking
+        let inFlight = !terminal && (m.isStreaming || (busy && (tail || (compact && ActivityRows.inLatestTurn(m, input: input)))))
+        let active = !terminal && !awaiting && !hasLiveCard && (compact ? tail && inFlight : m.isStreaming || (tail && input.externalWorking))
+        let runningStep = steps.last(where: { $0.state == .running })
+        // Prose is its own progress indicator. Only keep a spinner over it for a
+        // real concurrent operation. Keep the disclosure and its plan accessible.
+        let writing = compact && active && isWriting && runningStep == nil && !(tail && input.activity.waitingAfterNote)
+        let working = active && (compact ? !writing : !isWriting && latest != nil)
+        let thinking: Bool = {
+            if case .reasoning? = latest { return compact && input.activity.showReasoning }
+            return false
+        }()
+        let plan = active && tail ? currentPlan(input) : nil
+        // The gateway may publish or finish the checklist while tools are still
+        // running. Either the initial plan or the reply itself can own the tap.
+        let expanded = input.expanded.contains(id) || (compact && active && tail && !input.expanded.isEmpty
+            && input.expanded.contains(plan?.key ?? planKey(input.messages, anchor: input.activity.turnAnchor)))
+        // A turn includes writing and tool latency. Never label that total as
+        // thinking, and never use the first interval to represent several.
+        let measured: Double? = compact ? nil : (input.turnSeconds[m.id] ?? { () -> Double? in
+            if steps.isEmpty { return nil }
+            guard steps.allSatisfy({ $0.durationSeconds != nil }) else { return nil }
+            return steps.reduce(0.0) { $0 + ($1.durationSeconds ?? 0) }
+        }())
+        let seconds: Double? = measured.flatMap { $0.isFinite && $0 >= 0 && $0 < Double(Int.max) ? $0 : nil }
         var title: String
         var glyph: ChatGlyph
         var meta: String?
         var short: String?
         let helping = helpers.filter { $0.status.isLive }
-        if !helping.isEmpty {
+        if awaiting {
+            title = input.prompts?.approval == nil ? String(localized: "Waiting for your reply") : String(localized: "Waiting for confirmation")
+            glyph = .worked
+        } else if !helping.isEmpty && !terminal {
             // [updates] Subagents at work, even after the reply has written: what they are, not a card each.
             if helping.count == 1 {
                 let goal = ChatText.trimmed(helping[0].goal)
@@ -1505,24 +1671,28 @@ nonisolated enum ChatRowBuilder {
                 title = String(localized: "\(helping.count) helpers working")
             }
             glyph = .subagent
-        } else if working, case .reasoning? = latest {
-            title = String(localized: "Thinking")
-            glyph = .thinking
-        } else if working, let step = steps.last, ToolNowRows.speaksFor(m, input: input) {
-            // [toolnow] The thinking row under it names the step that runs; this line doesn't say it twice.
-            title = String(localized: "Working")
-            glyph = ChatRunSummary.glyph(forSummary: ChatRunSummary.summarize([step], live: true))
-            if steps.count > 1 { meta = String(localized: "\(steps.count) steps") }
-        } else if working, let step = steps.last {
-            title = ChatRunSummary.summarize([step], live: true)   // still working: present tense between steps too
-            glyph = ChatRunSummary.glyph(forSummary: title)
-            if steps.count > 1 { meta = String(localized: "\(steps.count) steps") }   // a long run reads as getting on
+        } else if working {
+            if let step = runningStep {
+                let action = ToolNow.workTitle(step)
+                // When the current action is already visible below, the heading gives the overall progress.
+                if compact, expanded, steps.count > 1 || !thoughts.isEmpty || plan != nil {
+                    title = String(localized: "Working")
+                } else {
+                    title = action
+                }
+                glyph = ChatRunSummary.glyph(forSummary: action)
+            } else {
+                title = compact ? betweenSteps(thinking ? [] : steps, input: input) : String(localized: "Thinking")
+                glyph = .thinking
+            }
+            if !compact { title = ActivityRows.waitingLabel(title, input: input) }
+        } else if compact {
+            title = String(localized: "Work process")
+            glyph = .note
         } else if steps.isEmpty {
             title = ActivityRows.thoughtTitle(m, part: firstThought ?? 0, live: false, input: input)
             glyph = .thinking
         } else {
-            let timed = steps.allSatisfy { $0.durationSeconds != nil }
-            let seconds = input.turnSeconds[m.id] ?? (timed ? steps.reduce(0) { $0 + ($1.durationSeconds ?? 0) } : nil)
             if let seconds {
                 let whole = Int(seconds.rounded())
                 title = whole < 1 ? String(localized: "Worked briefly") : String(localized: "Worked for \(SubagentRules.formatElapsed(whole))")
@@ -1556,10 +1726,30 @@ nonisolated enum ChatRowBuilder {
                 }
             }
         }
-        let live = working || !helping.isEmpty
+        let live = working || (!helping.isEmpty && !terminal && !awaiting && (!compact || active))
         let thought = thoughts.isEmpty ? nil : thoughts.joined(separator: "\n\n")
-        let expanded = input.expanded.contains(id)
+        var line = OneLineRow(title: title, glyph: glyph, thought: thought, meta: meta, short: short)
+        if compact {
+            line.awaitingInput = awaiting
+            // A recovered attempt must not paint the answer red. Keep real
+            // interruptions, turn errors and unconfirmed calls distinguishable.
+            if !live && !awaiting && !inFlight {
+                if m.interrupted {
+                    line.stopped = true
+                    line.title = String(localized: "Stopped")
+                } else if m.error != nil {
+                    line.failed = true
+                    line.title = String(localized: "Couldn’t finish")
+                } else if steps.contains(where: { $0.state == .running || $0.summary == String(localized: "Result unavailable") }) {
+                    line.awaitingInput = true
+                    line.title = String(localized: "Result unconfirmed")
+                }
+            }
+            line.processTitle = line.title
+        }
+        line.plan = plan
         var content = Hasher()
+        if let plan { content.combine(plan) }
         for t in steps {
             content.combine(t.id)
             content.combine(t.name)
@@ -1569,8 +1759,16 @@ nonisolated enum ChatRowBuilder {
             if let summary = t.summary { RowHash.addSampled(summary, to: &content) } else { content.combine(-1) }
             if let note = t.note { RowHash.add(note, to: &content) } else { content.combine(-2) }
             content.combine(t.outputRisk)
+            content.combine(t.progress)
+            content.combine(t.durationSeconds)
         }
-        RowHash.add(title, to: &content)
+        content.combine(line.processTitle)
+        content.combine(line.processTime)
+        content.combine(line.since)
+        content.combine(line.failed)
+        content.combine(line.stopped)
+        content.combine(line.awaitingInput)
+        RowHash.add(line.title, to: &content)
         RowHash.add(thought ?? "", to: &content)
         RowHash.add(meta ?? "", to: &content)
         if let short { RowHash.add(short, to: &content) }   // only when set: other rows keep their layouts
@@ -1578,7 +1776,7 @@ nonisolated enum ChatRowBuilder {
         content.combine(live)
         for h in helpers { content.combine(h.status) }
         var row = ToolRunRow(tools: steps, live: live, expanded: expanded)
-        row.line = OneLineRow(title: title, glyph: glyph, thought: thought, meta: meta, short: short)
+        row.line = line
         return ChatRow(id: id, messageId: m.id, scope: input.scope, fingerprint: content.finalize(), kind: .toolRun(row),
                        gapAbove: ChatMetrics.turnGap, variant: expanded ? 1 : 0)
     }
@@ -1595,6 +1793,7 @@ nonisolated enum ChatRowBuilder {
             if let summary = t.summary { RowHash.addSampled(summary, to: &content) } else { content.combine(-1) }
             if let note = t.note { RowHash.add(note, to: &content) } else { content.combine(-2) }
             content.combine(t.outputRisk)
+            content.combine(t.progress)
         }
         content.combine(live)
         var variant = Hasher()
@@ -1611,6 +1810,16 @@ nonisolated enum ChatRowBuilder {
     static func dismissedErrorKey(_ messageId: String) -> String { "\(messageId)|err-dismissed" }
     /// The `expanded` entry for a delivery Check in flight under your message.
     static func checkingKey(_ messageId: String) -> String { "\(messageId)|checking" }
+
+    static func notFoundKey(_ id: String) -> String { "\(id)|delivery-missing" }
+    static func checkFailedKey(_ id: String) -> String { "\(id)|delivery-unavailable" }
+
+    static func deliveryCaption(_ id: String, expanded: Set<String>) -> String {
+        if expanded.contains(checkingKey(id)) { return String(localized: "Checking Delivery…") }
+        if expanded.contains(notFoundKey(id)) { return String(localized: "Not in recent messages · Check again") }
+        if expanded.contains(checkFailedKey(id)) { return String(localized: "Couldn’t verify delivery · Check again") }
+        return String(localized: "Delivery Unconfirmed · Check")
+    }
 
     /// The error card's second line (spec 06 §5.6.1): a short raw error (≤ 160 characters, one line) is the reason
     /// itself; anything longer gets the generic wording, and the raw text stays behind Details. A card without Retry
@@ -1767,6 +1976,10 @@ nonisolated enum ChatRowBuilder {
             // bubbles 2 and 6 pt apart. No gap above it or under it.
             if centredWorkLine(rows[r]) { rows[r].gapAbove = min(rows[r].gapAbove, 0) }
             if centredWorkLine(rows[r - 1]), case .bubble = rows[r].kind { rows[r].gapAbove = 0 }
+            if case .toolRun(let work) = rows[r - 1].kind, work.line?.processTitle != nil,
+               rows[r].messageId == rows[r - 1].messageId, case .bubble = rows[r].kind {
+                rows[r].gapAbove = work.expanded ? ChatMetrics.turnGap : 0
+            }
             // [openclaw-chat] "Replying to …" belongs to the words under it: close over them, and straight under the
             // reply's work line as the words would be.
             if case .contextLine(let line) = rows[r - 1].kind, line.what == .replyingTo, case .bubble = rows[r].kind { rows[r].gapAbove = 2 }
@@ -1790,6 +2003,7 @@ nonisolated enum ChatRowBuilder {
         case .bubble(let b): return b.mine
         case .sendState: return true
         case .reactions(let r): return r.mine
+        case .toolRun(let run) where run.line?.processTitle != nil: return false  // Same baseline as its initial wait.
         case .prompt, .activity, .error, .waiting, .phoneResult, .caption, .stoppedEarly, .actions: return false
         case .day, .notice, .modelFallback, .backgroundResult, .toolRun, .thought, .slashOutput, .thread, .contextLine: return nil
         }

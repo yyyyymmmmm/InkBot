@@ -91,9 +91,11 @@ final class RootSplitController: UIViewController {
     private let focusToggle = UIButton(type: .system)
     private var pinnedDrawer: InkBotDrawerController?
     private var usesSidebarTabs = false
+    // Keep a 44 pt minimum target. At accessibility sizes the title needs its full line height.
+    private var tabletControlHeight: CGFloat { max(InkBotSpacing.iconSlot, ceil(tabletTitle.font.lineHeight) + InkBotSpace.s8) }
     private var tabletTopInset: CGFloat {
         guard policy.usesTabletBar else { return 0 }
-        return 48 + (isViewLoaded ? max(0, view.safeAreaInsets.top - windowRect.minY) : 0)
+        return tabletControlHeight + InkBotSpace.s4 + (isViewLoaded ? max(0, view.safeAreaInsets.top - windowRect.minY) : 0)
     }
     private var pinnedWidth: CGFloat { policy.canPin && !navigationHidden ? policy.panelWidth : 0 }
 
@@ -128,6 +130,13 @@ final class RootSplitController: UIViewController {
         tabletTitle.font = InkBotFont.preferred(.headline)
         tabletTitle.adjustsFontForContentSizeCategory = true
         tabletTitle.textAlignment = .center
+        tabletTitle.textColor = InkBotPalette.label
+        tabletTitle.accessibilityTraits.insert(.header)
+        tabletTitle.lineBreakMode = .byTruncatingTail
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self]) { (vc: RootSplitController, _) in
+            vc.tabletTitle.font = InkBotFont.preferred(.headline)
+            vc.view.setNeedsLayout()
+        }
         for child in [navigationToggle, listToggleButton, focusToggle, tabletTitle] as [UIView] { tabletBar.addSubview(child) }
         view.addSubview(tabletBar)
     }
@@ -190,31 +199,43 @@ final class RootSplitController: UIViewController {
         let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
         let width = windowRect.width
         tabletBar.frame = CGRect(x: windowRect.minX, y: windowRect.minY, width: width, height: tabletTopInset)
-        let compact = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        let buttonWidth: CGFloat = compact ? 52 : 94
-        let y = tabletTopInset - 46
-        let side = 16 + buttonWidth * 2
-        navigationToggle.frame = CGRect(x: rtl ? width - 8 - buttonWidth : 8, y: y, width: buttonWidth, height: 44)
-        listToggleButton.frame = CGRect(x: rtl ? width - side + 4 : 12 + buttonWidth, y: y, width: buttonWidth, height: 44)
-        for (button, title) in [(navigationToggle, String(localized: "Sidebar")), (listToggleButton, String(localized: "List"))] {
+        let controls = [(navigationToggle, String(localized: "Sidebar")), (listToggleButton, String(localized: "List"))]
+        let font = InkBotFont.preferred(.body)
+        let labelWidth = controls.map { ($0.1 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        let naturalWidth = max(94, ceil(labelWidth + font.lineHeight + InkBotSpace.s24))
+        // Leave the page title a readable centre column, including in narrower Stage Manager windows.
+        let compact = traitCollection.preferredContentSizeCategory.isAccessibilityCategory || 4 * naturalWidth + 192 > width
+        let buttonWidth: CGFloat = compact ? 52 : naturalWidth
+        let height = tabletControlHeight
+        let y = tabletTopInset - height - InkBotSpace.s2
+        let gap = InkBotSpacing.controlGap
+        let side = 3 * gap + buttonWidth * 2
+        for (index, control) in controls.enumerated() {
+            let (button, title) = control
+            let x = gap + CGFloat(index) * (buttonWidth + gap)
+            button.frame = CGRect(x: rtl ? width - x - buttonWidth : x, y: y, width: buttonWidth, height: height)
             let target: String? = compact ? nil : title
             if button.configuration?.title != target { button.configuration?.title = target }
         }
         if navigationToggle.isSelected != inkBotNavigationVisible { navigationToggle.isSelected = inkBotNavigationVisible }
         if listToggleButton.isSelected == isListCollapsedForUser { listToggleButton.isSelected = !isListCollapsedForUser }
-        focusToggle.frame = CGRect(x: rtl ? 12 : width - 60, y: y, width: 48, height: 44)
+        focusToggle.frame = CGRect(x: rtl ? 12 : width - 60, y: y, width: 48, height: height)
         if focusToggle.isSelected != inkBotFocused || focusToggle.currentImage == nil {
             focusToggle.isSelected = inkBotFocused
             focusToggle.setImage(UIImage(systemName: inkBotFocused ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"), for: .normal)
-            focusToggle.accessibilityLabel = inkBotFocused ? String(localized: "Show List") : String(localized: "Hide List")
+            focusToggle.accessibilityLabel = String(localized: "Focus")
         }
         focusToggle.isEnabled = canToggleList
-        tabletTitle.frame = CGRect(x: side, y: y, width: max(0, width - side * 2), height: 44)
+        tabletTitle.frame = CGRect(x: side, y: y, width: max(0, width - side * 2), height: height)
         let currentTitle = tabs.selectedViewController?.tabBarItem.title
         if tabletTitle.text != currentTitle { tabletTitle.text = currentTitle }
         navigationToggle.accessibilityLabel = inkBotNavigationVisible ? String(localized: "Hide Sidebar") : String(localized: "Show Sidebar")
         listToggleButton.isEnabled = canToggleList
         listToggleButton.accessibilityLabel = isListCollapsedForUser ? String(localized: "Show List") : String(localized: "Hide List")
+        focusToggle.accessibilityHint = inkBotFocused ? String(localized: "Show List") : String(localized: "Hide List")
+        for button in [navigationToggle, listToggleButton, focusToggle] where button.toolTip != button.accessibilityLabel {
+            button.toolTip = button.accessibilityLabel
+        }
     }
     #endif
 

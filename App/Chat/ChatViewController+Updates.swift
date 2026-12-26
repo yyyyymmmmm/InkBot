@@ -79,8 +79,13 @@ extension ChatViewController {
             },
             openFile: { [weak self] path in self?.activityCellOpenFile(path: path) },
             reviewChanges: { [weak self] in
-                // The Changes page takes the sheet's place.
-                self?.dismiss(animated: true) { self?.activityCellReviewChanges(highlighting: nil) }
+                guard let self else { return }
+                if self.traitCollection.userInterfaceIdiom == .phone {
+                    // Like an individual file, return to this group at its current scroll position.
+                    self.activityCellReviewChanges(highlighting: nil)
+                } else {
+                    self.dismiss(animated: true) { [weak self] in self?.activityCellReviewChanges(highlighting: nil) }
+                }
             },
             openLink: { [weak self] url, page in
                 guard let self else { return }

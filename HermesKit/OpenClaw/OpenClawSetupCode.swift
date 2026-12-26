@@ -121,6 +121,11 @@ nonisolated enum OpenClawSetupCode {
 
     /// Decode an OpenClaw QR setup code from raw image data (Photos picker or screenshot file).
     static func decodeImage(_ imageData: Data) -> Result<OpenClawSetupLink, OpenClawSetupCodeError> {
+        imagePayloads(imageData).flatMap(parsePayloads)
+    }
+
+    /// Image extraction is common to both gateway types. Only the selected engine may interpret the payload.
+    static func imagePayloads(_ imageData: Data) -> Result<[String], OpenClawSetupCodeError> {
         guard let ciImage = CIImage(data: imageData) else { return .failure(.unreadableImage) }
         let detector = CIDetector(
             ofType: CIDetectorTypeQRCode,
@@ -131,6 +136,10 @@ nonisolated enum OpenClawSetupCode {
         let payloads = features.compactMap { ($0 as? CIQRCodeFeature)?.messageString }
         guard !payloads.isEmpty else { return .failure(.noQRCodeFound) }
 
+        return .success(payloads)
+    }
+
+    static func parsePayloads(_ payloads: [String]) -> Result<OpenClawSetupLink, OpenClawSetupCodeError> {
         var rejection: OpenClawSetupCodeError = .notOpenClawSetupCode
         for payload in payloads {
             switch parse(payload) {

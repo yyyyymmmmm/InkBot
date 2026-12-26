@@ -134,7 +134,8 @@ public class BotRowFaceTests
         Assert.DoesNotContain("IsWorking", face);
         Assert.DoesNotContain("CornerDot", items);                                       // no ad hoc dots left
         // Each badge as the Mac draws it.
-        Assert.Contains("BotList.FaceBadge.Working: face.Children.Add(WorkingBadge(BotList.BadgeSize(size)))", face);
+        Assert.Contains("if (bot.NeedsInput != null) face.Children.Add(WaitingBadge", face);
+        Assert.Contains("WorkingBadge(BotList.BadgeSize(size), tile || !WorkingRing.IsOn)", face);
         Assert.Contains("BotList.FaceBadge.Unread: face.Children.Add(PresenceDot(BotList.PresenceSize(size)))", face);
         Assert.Contains("BotList.FaceBadge.Waiting: face.Children.Add(WaitingBadge(BotList.WaitingSize(size)))", face);
         // The bot row: its face as a row's, the ring round the whole row.
@@ -144,9 +145,9 @@ public class BotRowFaceTests
         // The unread presence dot is the label colour (`Color.inkBotLabel`), not the accent; the working dots sit on the accent.
         var presence = Regex.Match(items, @"private static Grid PresenceDot\(double dot\)(?<b>.*?)\n    \}", RegexOptions.Singleline).Groups["b"].Value;
         Assert.Contains("TextFillColorPrimaryBrush", presence);
-        var working = Regex.Match(items, @"private static Grid WorkingBadge\(double badge\)(?<b>.*?)\n    \}", RegexOptions.Singleline).Groups["b"].Value;
-        Assert.Contains("BotList.WorkingDots(badge)", working);
-        Assert.Contains("AccentFillColorDefaultBrush", working);
-        Assert.Contains("TypingDots.Count", working);
+        var working = Regex.Match(items, @"private static Grid WorkingBadge\(double badge, bool move\)(?<b>.*?)\n    \}", RegexOptions.Singleline).Groups["b"].Value;
+        Assert.Contains("WorkingRingView.Mark(badge, move)", working);
+        Assert.Contains("RingedBadge(badge, mark)", working);
+        Assert.DoesNotContain("TypingDots", working);
     }
 }

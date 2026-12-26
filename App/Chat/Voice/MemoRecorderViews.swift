@@ -32,7 +32,8 @@ enum MemoRecorderStyle {
 
     static func button(symbol: String, size: CGFloat, color: UIColor, label: String, id: String) -> UIButton {
         var config = UIButton.Configuration.plain()
-        config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .regular))
+        config.image = InkGlyph.image(symbol, size: size + 2)
+            ?? UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .regular))
         config.baseForegroundColor = color
         config.contentInsets = .zero
         let button = UIButton(configuration: config).inkBotPad()
@@ -650,7 +651,8 @@ final class MemoRecorderOverlay: UIView {
         circle.layer.shadowOffset = CGSize(width: 0, height: dp(4))
         circle.layer.shadowPath = CGPath(ellipseIn: circle.bounds, transform: nil)
         addSubview(circle)
-        micGlyph.image = UIImage(systemName: "mic.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(26), weight: .regular))
+        micGlyph.image = InkGlyph.image("mic.fill", size: 30)
+            ?? UIImage(systemName: "mic.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(26), weight: .regular))
         micGlyph.tintColor = .white
         micGlyph.contentMode = .center
         micGlyph.frame = circle.bounds

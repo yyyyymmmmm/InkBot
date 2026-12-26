@@ -1,3 +1,4 @@
+import GameController
 import UIKit
 
 // Re-resolve on selection so a connection change cannot open another account's page.
@@ -38,10 +39,10 @@ extension MainTabController {
     func openGlobalSearch(query: String = "") {
         guard let navigation = selectedViewController as? UINavigationController else { return }
         if let search = navigation.topViewController as? InkBotGlobalSearch {
-            PageBarCapsule.on(search)?.openSearch()
+            search.focusSearch()
             return
         }
-        navigation.pushViewController(InkBotGlobalSearch(tabs: self, query: query), animated: true)
+        navigation.pushViewController(InkBotGlobalSearch(tabs: self, query: query), animated: !inkBotDrawer.routing && !InkBotMotion.reduced)
     }
 
     func toggleInkBotDrawer() { inkBotDrawer.toggle() }
@@ -76,6 +77,9 @@ extension MainTabController {
     /// Drawer selections are list requests. TasksHub still needs a concrete editor host.
     @discardableResult
     func openDrawerTool(_ id: String) -> UIViewController? {
+        if inkBotDrawer.routing,
+           let dashboard = (selectedViewController as? UINavigationController)?.topViewController as? InkBotTasksController,
+           dashboard.isShowingSection(id) { return dashboard }
         if id == "tasks" || id == "goals" { return openInkBotWorkPage(id) }
         return openInkBotTool(id)
     }
@@ -95,15 +99,27 @@ extension MainTabController {
         if ["tasks", "jobs", "goals", "kanban"].contains(id) { return nil }
         #endif
         if TabChoice.pageIDs.contains(id), let tab = placedTab(tagged: TabChoice.page(id).tag) {
-            inkBotPick(tab)
+            if !inkBotDrawer.routing || selectedViewController !== tab { inkBotPick(tab) }
             return (tab as? UINavigationController)?.topViewController
         }
         guard let nav = selectedViewController as? UINavigationController,
               let row = pages?.moreSections().lazy.flatMap({ $0.rows() }).first(where: { $0.id == id }),
               !row.dimmed, let page = row.make() else { return nil }
         page.hidesBottomBarWhenPushed = true
-        nav.pushViewController(page, animated: true)
+        nav.pushViewController(page, animated: !inkBotDrawer.routing && !InkBotMotion.reduced)
         return page
+    }
+}
+
+/// Track the user's committed destination independently of the pan's continuous
+/// progress. A cancelled drag settles back to the same side without a cue.
+@MainActor struct InkBotDrawerFeedback {
+    private var open = false
+
+    mutating func commit(open target: Bool, phone: Bool) {
+        guard phone, open != target else { return }
+        open = target
+        Haptics.play(.light)
     }
 }
 
@@ -112,10 +128,19 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
     private weak var tabs: MainTabController?
     private weak var current: InkBotDrawerController?
     private var animator: UIViewPropertyAnimator?
+    private static let revealDuration: TimeInterval = 0.25
+    private static let revealKey = "inkbot.drawer.reveal"
+    private weak var slidingLayer: CALayer?
     private var start: CGFloat = 0
+    private var feedback = InkBotDrawerFeedback()
     private weak var originalStack: UINavigationController?
     private weak var originalPage: UIViewController?
+    // Floating iPad tools can restore their directory. Phone destinations
+    // belong to the live navigation stack and never retain a drawer.
     private var held: InkBotDrawerController?
+    private(set) var routing = false
+    var isOpen: Bool { current?.progress == 1 && animator == nil && !routing }
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone && tabs?.split?.isDouble != true }
 
     func install(on host: MainTabController) {
         tabs = host
@@ -158,6 +183,7 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
         case .began:
             start = current == nil ? 0 : 1
             if start == 0 { present() }
+            if phone, current != nil { Haptics.prepare(.light) }
         case .changed:
             guard let drawer = current else { return }
             drawer.move(to: start + pan.translation(in: drawer.view).x / drawer.width)
@@ -172,15 +198,21 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
 
     func refresh() {
         current?.refresh()
+        if let tabs { InkBotDrawerTools.refreshVisible(in: tabs) }
         #if !targetEnvironment(macCatalyst)
         tabs?.split?.refreshPinnedDrawer()
         #endif
     }
     func toggle() {
-        guard animator == nil else { return }
+        guard animator == nil, !routing else { return }
         if current != nil { close() } else { present(); animate(to: true) }
     }
     func focusSearch() {
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            if current == nil { tabs?.openGlobalSearch() }
+            else { perform(returnToTools: false) { [weak self] in self?.tabs?.openGlobalSearch() } }
+            return
+        }
         #if !targetEnvironment(macCatalyst)
         if tabs?.split?.focusPinnedDrawerSearch() == true { return }
         #endif
@@ -193,6 +225,7 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
         guard let surface = parent.viewIfLoaded, surface.window != nil else { return }
         // Both the menu button and interactive pan capture the page as a moving snapshot.
         // Use the last committed frame without waiting for the render server.
+        tabs.cancelPendingChatRestore()
         SpringRowPan.dismissAll(animated: false)
         surface.endEditing(true)
         let drawer = InkBotDrawerController(tabs: tabs, pinned: false) { [weak self] in self?.close() }
@@ -220,9 +253,55 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
             held = nil
             originalStack = nil
             if let current { detach(current) }
-        } else { animate(to: false) }
+        } else if !routing && animator == nil { animate(to: false) }
     }
+
+    /// Explicit menu selection. Background teardown and account resets use
+    /// close(animated: false) directly and remain silent.
+    func closeForMenuSelection() {
+        guard current != nil else { return }
+        feedback.commit(open: false, phone: phone)
+        close(animated: false)
+    }
+
+    // The first settings screen can take longer to build than a fade.
+    // Keep the current drawer intact until the system sheet covers it.
+    func prepareForSheet() -> (() -> Void)? {
+        guard let drawer = current, phone else {
+            close(animated: false)
+            return nil
+        }
+        feedback.commit(open: false, phone: phone)
+        drawer.lockControls()
+        return { [weak self, weak drawer] in
+            guard let self, let drawer, self.current === drawer else { return }
+            self.close(animated: false)
+        }
+    }
+
+    // A compact action sheet leaves its background visible throughout.
+    func closeForPresentation() {
+        guard let drawer = current else { return }
+        feedback.commit(open: false, phone: phone)
+        guard phone, !InkBotMotion.reduced else { close(animated: false); return }
+        animator?.stopAnimation(true)
+        drawer.lockControls()
+        let fade = UIViewPropertyAnimator(duration: 0.18, curve: .easeOut) {
+            drawer.view.alpha = 0
+        }
+        animator = fade
+        fade.addCompletion { [weak self, weak drawer] _ in
+            guard let self, let drawer, self.current === drawer else { return }
+            self.animator = nil
+            self.detach(drawer)
+        }
+        fade.startAnimation()
+    }
+
     private func detach(_ drawer: InkBotDrawerController) {
+        feedback = InkBotDrawerFeedback()
+        slidingLayer?.removeAnimation(forKey: Self.revealKey)
+        slidingLayer = nil
         if let pan = drawer.pan { drawer.view.removeGestureRecognizer(pan) }
         drawer.willMove(toParent: nil)
         drawer.view.removeFromSuperview()
@@ -231,6 +310,11 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
         current = nil
     }
     func perform(returnToTools: Bool, _ action: @escaping () -> Void) {
+        if phone {
+            guard let drawer = current, isOpen, let tabs, tabs.presentedViewController == nil else { return }
+            revealDestination(in: tabs, drawer: drawer, action)
+            return
+        }
         let drawer = current
         let origin = tabs?.selectedViewController as? UINavigationController
         let last = origin?.topViewController
@@ -249,6 +333,41 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
         }
     }
 
+    /// A single animation owns the move. Push while covered, then slide the
+    /// live destination with the panel. No second screenshot or deferred push.
+    private func revealDestination(in tabs: MainTabController, drawer: InkBotDrawerController, _ action: () -> Void) {
+        // Confirm the choice before building the destination. The following
+        // reveal, fade or immediate close shares this same committed state.
+        feedback.commit(open: false, phone: phone)
+        drawer.lockControls()
+        drawer.view.endEditing(true)
+        routing = true
+        UIView.performWithoutAnimation { action() }
+        routing = false
+        guard current === drawer else { return }
+        // A remote action can present its own sheet instead of navigating.
+        guard tabs.presentedViewController == nil else { closeForPresentation(); return }
+        // The task dashboard can switch sections without replacing its controller.
+        if !InkBotMotion.reduced, let page = tabs.selectedViewController?.viewIfLoaded {
+            drawer.view.superview?.bringSubviewToFront(drawer.view)
+            drawer.revealContent()
+            // Move only the presentation layer. Keyboard and safe-area layout
+            // always see the destination at its final size and position.
+            let slide = CABasicAnimation(keyPath: "transform.translation.x")
+            slide.isAdditive = true
+            slide.fromValue = drawer.width
+            slide.toValue = 0
+            slide.duration = Self.revealDuration
+            slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            slidingLayer = page.layer
+            page.layer.add(slide, forKey: Self.revealKey)
+            animate(to: false, revealing: true)
+        } else {
+            close(animated: false)
+            UIAccessibility.post(notification: .screenChanged, argument: nil)
+        }
+    }
+
     func didShow(_ page: UIViewController, in nav: UINavigationController) {
         guard let saved = held, nav === originalStack, page === originalPage else { return }
         held = nil
@@ -259,16 +378,24 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
         current?.restore(from: saved)
         animate(to: true)
     }
-    private func animate(to open: Bool, then: (() -> Void)? = nil) {
+    private func animate(to open: Bool, revealing: Bool = false, then: (() -> Void)? = nil) {
         guard let drawer = current else { then?(); return }
+        feedback.commit(open: open, phone: phone)
         animator?.stopAnimation(true)
-        if !open { drawer.view.endEditing(true) } else if !drawer.search.isFirstResponder { drawer.becomeFirstResponder() }
-        let transition = UIViewPropertyAnimator(duration: InkBotMotion.reduced ? 0 : 0.27, dampingRatio: 0.9) {
-            drawer.move(to: open ? 1 : 0)
+        if !open {
+            drawer.view.endEditing(true)
+        } else if !drawer.search.isFirstResponder, GCKeyboard.coalesced != nil {
+            // Route Escape to the drawer without requesting text input on a touch-only device.
+            drawer.becomeFirstResponder()
         }
+        let duration = InkBotMotion.reduced ? 0 : (revealing ? Self.revealDuration : 0.27)
+        let transition = revealing
+            ? UIViewPropertyAnimator(duration: duration, curve: .easeOut)
+            : UIViewPropertyAnimator(duration: duration, dampingRatio: 0.9)
+        transition.addAnimations { drawer.move(to: open ? 1 : 0) }
         animator = transition
         transition.addCompletion { [weak self, weak drawer] _ in
-            guard let self, let drawer else { return }
+            guard let self, let drawer, self.current === drawer else { return }
             self.animator = nil
             if !open { self.detach(drawer) }
             UIAccessibility.post(notification: .screenChanged, argument: open ? drawer.heading : nil)
@@ -287,10 +414,10 @@ private final class DrawerGroupHeader: UIControl {
         super.init(frame: frame)
         backgroundColor = .clear
         titleLabel.font = InkBotFont.preferred(.subheadline).pagesWeight(.semibold)
-        titleLabel.textColor = InkBotPalette.label2
+        titleLabel.textColor = InkBotPalette.settingsHint
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.numberOfLines = 1
-        chevron.tintColor = InkBotPalette.label2
+        chevron.tintColor = InkBotPalette.settingsChevron
         chevron.contentMode = .center
         for child in [titleLabel, chevron] as [UIView] {
             child.translatesAutoresizingMaskIntoConstraints = false
@@ -327,14 +454,15 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
             view is UIControl || super.touchesShouldCancel(in: view)
         }
     }
-    private let list = DrawerList(frame: .zero, style: .plain)
-    private lazy var inboxRow = DrawerInboxRow { [weak self] in self?.openInbox() }
+    // Transparent section headings must scroll with their rows, never float over them.
+    private let list = DrawerList(frame: .zero, style: .grouped)
+    private lazy var inboxRow = DrawerInboxRow(phoneWorkspace: usesAgentMenu) { [weak self] in self?.openInbox() }
 
     private func openInbox() {
         guard let source = inboxRow.inbox, source.isCurrent,
               let origin = tabs?.selectedViewController as? UINavigationController,
               let page = origin.topViewController, !(page is CronInboxViewController) else { return }
-        // The floating drawer must detach before the push. Back belongs to the original stack, not Tools.
+        // Back belongs to the original stack, not the tools directory.
         choose { [weak origin, weak page] tabs in
             guard let origin, let page, tabs.selectedViewController === origin, origin.topViewController === page,
                   tabs.drawerInbox.inbox === source, source.isCurrent else { return }
@@ -344,12 +472,26 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
                 split.dismissInkBotPanels()
                 source.open(from: split.detail, makeChat: tabs.makeChat)
             } else {
-                source.open(from: origin, makeChat: tabs.makeChat)
+                source.open(from: origin, animated: !tabs.inkBotDrawer.routing, makeChat: tabs.makeChat)
             }
         }
     }
 
     private func placeInbox() {
+        if usesAgentMenu {
+            let h = list.rowHeight
+            let w = list.bounds.width
+            let sectionHeight = DrawerPhoneSection.height(in: traitCollection)
+            workspaceTitle.frame = CGRect(x: 0, y: 0, width: w, height: sectionHeight)
+            phoneSearch.frame = CGRect(x: 0, y: sectionHeight, width: w, height: h)
+            inboxRow.frame = CGRect(x: 0, y: phoneSearch.frame.maxY, width: w, height: h)
+            let bottom = inboxRow.inbox == nil ? phoneSearch.frame.maxY : inboxRow.frame.maxY
+            let size = CGSize(width: w, height: bottom + InkBotSpacing.itemGap)
+            guard list.tableHeaderView !== phoneActions || phoneActions.frame.size != size else { return }
+            phoneActions.frame.size = size
+            list.tableHeaderView = phoneActions
+            return
+        }
         let header = inboxRow.inbox == nil || !matchesInbox ? nil : inboxRow
         let size = CGSize(width: list.bounds.width, height: list.rowHeight)
         guard list.tableHeaderView !== header || (header != nil && inboxRow.frame.size != size) else { return }
@@ -358,7 +500,26 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
     }
 
     private var matchesInbox = true
-    let heading = UILabel()
+    private let headingLabel = UILabel()
+    private let agentButton = DrawerAgentButton(frame: .zero)
+    private let phoneActions = UIView()
+    private lazy var workspaceTitle = DrawerPhoneSection("workspace",
+        title: String(localized: "inkbot.drawer.workspace", defaultValue: "Workspace"))
+    private lazy var manageTitle = DrawerPhoneSection("management", title: String(localized: "Manage"))
+    private lazy var phoneSearch = DrawerPhoneAction("search", symbol: "magnifyingglass",
+                                                     title: String(localized: "Search Everywhere")) { [weak self] in
+        self?.choose { $0.openGlobalSearch() }
+    }
+    private lazy var phoneUsage = DrawerPhoneAction("usage", symbol: "chart.bar",
+        title: String(localized: "inkbot.drawer.usage", defaultValue: "Usage Statistics")) { [weak self] in
+        self?.choose { _ = $0.openDrawerTool("usage") }
+    }
+    private lazy var phoneSettings = DrawerPhoneAction("settings", symbol: "gearshape",
+                                                      title: String(localized: "Settings")) { [weak self] in
+        self?.tabs?.showSettings()
+    }
+    private var usesAgentMenu: Bool { !pinned && UIDevice.current.userInterfaceIdiom == .phone }
+    var heading: UIView { usesAgentMenu ? agentButton : headingLabel }
     let search = UITextField()
     private let searchSurface = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
     private var headingTop: NSLayoutConstraint!
@@ -372,9 +533,19 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         }
     }
     private(set) var progress: CGFloat = 0
-    var width: CGFloat { max(1, pinned ? view.bounds.width : view.bounds.width < 600 ? view.bounds.width * 0.79 : min(355, view.bounds.width * 0.76)) }
+    /// Shared by the panel frame, pan progress and destination reveal.
+    static func phoneWidth(_ available: CGFloat) -> CGFloat {
+        max(1, min(320, (available * 0.80).rounded()))
+    }
+
+    var width: CGFloat {
+        let w = view.bounds.width
+        if usesAgentMenu { return Self.phoneWidth(w) }
+        return max(1, pinned ? w : w < 600 ? w * 0.79 : min(355, w * 0.76))
+    }
     private var folded: Set<String> = ["workspace"]
     private var isFiltering = false
+    private var showsAllTools = false
     private struct Entry {
         let id: String
         let name: String
@@ -382,6 +553,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         var selected = false
         var status: String?
         var enabled = true
+        var keepsDrawerOpen = false
         let run: (MainTabController) -> Void
     }
     private struct Section {
@@ -390,6 +562,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         let entries: [Entry]
     }
     private var groups: [Section] = []
+    private var phoneTools: InkBotDrawerTools?
     init(tabs: MainTabController, pinned: Bool, onClose: @escaping () -> Void) {
         self.tabs = tabs
         self.pinned = pinned
@@ -400,20 +573,43 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = ChatPalette.sidebar
+        view.backgroundColor = InkBotPalette.drawer
         view.accessibilityViewIsModal = !pinned
         view.accessibilityIdentifier = "inkbot.drawer"
-        heading.adjustsFontForContentSizeCategory = true
-        heading.textColor = InkBotPalette.label
-        heading.accessibilityTraits = .header
+        if usesAgentMenu {
+            agentButton.accessibilityIdentifier = "inkbot.drawer.agent"
+            agentButton.accessibilityHint = String(localized: "Choose the agent for new chats")
+            agentButton.accessibilityTraits.insert(.header)
+            agentButton.showsMenuAsPrimaryAction = true
+            agentButton.setContentCompressionResistancePriority(.required, for: .vertical)
+            phoneActions.addSubview(workspaceTitle)
+            phoneActions.addSubview(phoneSearch)
+            phoneActions.addSubview(inboxRow)
+            footer.axis = .vertical
+            [manageTitle, phoneUsage, phoneSettings].forEach { footer.addArrangedSubview($0) }
+            // Resolve the roster and recovery action on demand. A reconnect can
+            // finish while this drawer is visible.
+            agentButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] complete in
+                MainActor.assumeIsolated {
+                    guard let tabs = self?.tabs else { complete([]); return }
+                    complete(InkBotHeader.drawerChoices(in: tabs))
+                }
+            }])
+        } else {
+            headingLabel.adjustsFontForContentSizeCategory = true
+            headingLabel.textColor = InkBotPalette.label
+            headingLabel.accessibilityTraits = .header
+            headingLabel.accessibilityIdentifier = "inkbot.drawer.title"
+        }
         list.accessibilityIdentifier = "inkbot.drawer.list"
-        heading.accessibilityIdentifier = "inkbot.drawer.title"
         list.delegate = self
         list.dataSource = self
         list.backgroundColor = .clear
         list.keyboardDismissMode = .onDrag
         list.separatorStyle = .none
         list.sectionHeaderTopPadding = 0
+        list.sectionFooterHeight = .leastNormalMagnitude
+        list.estimatedSectionFooterHeight = 0
         list.contentInsetAdjustmentBehavior = .never
         list.contentInset.bottom = 12
         updateFonts()
@@ -426,9 +622,76 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
             }
             owner.move(to: owner.progress)
         }
-        list.estimatedRowHeight = 44
+        list.estimatedRowHeight = usesAgentMenu ? DrawerPhoneStyle.rowHeight(traitCollection) : 44
         list.register(UITableViewCell.self, forCellReuseIdentifier: "row")
-        search.placeholder = String(localized: "Search Chats")
+        if !usesAgentMenu { installAdaptiveFooter() }
+        InkBotScrollEdges.prepare(list)
+        list.automaticallyAdjustsScrollIndicatorInsets = false
+        // A solid, fixed identity row. Only the footer floats over scrolling content.
+        list.topEdgeEffect.isHidden = true
+        list.clipsToBounds = true
+        if usesAgentMenu {
+            list.bottomEdgeEffect.isHidden = true
+            list.alwaysBounceVertical = false
+            list.insetsContentViewsToSafeArea = false
+        }
+        for child in [list, heading, footer] as [UIView] {
+            child.translatesAutoresizingMaskIntoConstraints = false
+            panel.addSubview(child)
+        }
+        view.addSubview(panel)
+        // The panel begins off-screen. Its own safe area can be zero for the entire
+        // transition. Anchor to the stationary container and account for the window insets.
+        headingTop = heading.topAnchor.constraint(equalTo: view.topAnchor, constant: 12)
+        footerBottom = footer.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -8)
+        let footerInset: CGFloat = usesAgentMenu ? 0 : pinned ? 10 : 20
+        let bottom = usesAgentMenu ? footer.topAnchor : panel.bottomAnchor
+        let resting = footer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        resting.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            headingTop,
+            heading.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 20),
+            heading.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -20),
+            list.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: usesAgentMenu ? InkBotSpacing.itemGap : InkBotSpace.s8),
+            list.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            list.bottomAnchor.constraint(equalTo: bottom, constant: usesAgentMenu ? -InkBotSpacing.controlGap : 0),
+            footer.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: footerInset),
+            footer.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -footerInset),
+            resting, footerBottom
+        ])
+        if !usesAgentMenu {
+            footer.bottomAnchor.constraint(lessThanOrEqualTo: view.keyboardLayoutGuide.topAnchor, constant: -6).isActive = true
+            footer.heightAnchor.constraint(equalToConstant: 45).isActive = true
+        }
+        if !pinned {
+            front.isAccessibilityElement = true
+            front.accessibilityIdentifier = "inkbot.drawer.front"
+            front.accessibilityLabel = String(localized: "Close")
+            front.accessibilityTraits = .button
+            front.backgroundColor = InkBotPalette.page
+            front.addAction(UIAction { [weak self] _ in self?.onClose() }, for: .touchUpInside)
+            edgeShadow.isUserInteractionEnabled = false
+            edgeShadow.layer.shadowColor = UIColor.black.cgColor
+            edgeShadow.layer.shadowOffset = CGSize(width: -7, height: 0)
+            edgeShadow.layer.shadowRadius = 21
+            edgeShadow.layer.cornerCurve = .continuous
+            view.addSubview(edgeShadow)
+            front.layer.cornerCurve = .continuous
+            snapshotClip.clipsToBounds = true
+            snapshotClip.isUserInteractionEnabled = false
+            front.addSubview(snapshotClip)
+            contentWash.isUserInteractionEnabled = false
+            contentWash.backgroundColor = DrawerPhoneStyle.scrim
+            front.addSubview(contentWash)
+            view.addSubview(front)
+            installSnapshot()
+        }
+        refresh()
+    }
+
+    private func installAdaptiveFooter() {
+        search.placeholder = String(localized: "Search Chats and Tools")
         search.accessibilityIdentifier = "inkbot.drawer.search"
         search.textColor = InkBotPalette.label
         search.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 16, height: 1))
@@ -451,7 +714,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
             configuration.contentInsets = .zero
             configuration.cornerStyle = .capsule
             let b = UIButton(configuration: configuration)
-            b.tintColor = InkBotPalette.label
+            b.tintColor = InkBotPalette.navIcon
             b.accessibilityLabel = title
             b.addAction(UIAction { _ in action() }, for: .touchUpInside)
             b.widthAnchor.constraint(equalToConstant: 45).isActive = true
@@ -473,73 +736,49 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         compose.accessibilityIdentifier = "inkbot.drawer.compose"
         [settings, searchSurface, compose].forEach { footer.addArrangedSubview($0) }
         footer.spacing = 8
-        InkBotScrollEdges.prepare(list)
-        list.automaticallyAdjustsScrollIndicatorInsets = false
-        // A solid, fixed identity row. Only the footer floats over scrolling content.
-        list.topEdgeEffect.isHidden = true
         // UIKit computes the soft edge from controls inside the registered view.
         // A transparent sibling has no controls and leaves the last rows unblurred.
         let bottomEdge = UIScrollEdgeElementContainerInteraction()
         bottomEdge.edge = .bottom
         bottomEdge.scrollView = list
         footer.addInteraction(bottomEdge)
-        for child in [list, heading, footer] as [UIView] {
-            child.translatesAutoresizingMaskIntoConstraints = false
-            panel.addSubview(child)
-        }
-        view.addSubview(panel)
-        // The panel begins off-screen. Its own safe area can be zero for the entire
-        // transition. Anchor to the stationary container and account for the window insets.
-        headingTop = heading.topAnchor.constraint(equalTo: view.topAnchor, constant: 12)
-        footerBottom = footer.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -8)
-        let resting = footer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        resting.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            headingTop,
-            heading.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 20),
-            heading.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -20),
-            list.topAnchor.constraint(equalTo: heading.bottomAnchor),
-            list.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
-            list.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
-            list.bottomAnchor.constraint(equalTo: panel.bottomAnchor),
-            footer.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: pinned ? 10 : 20),
-            footer.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: pinned ? -10 : -20),
-            resting, footerBottom,
-            footer.bottomAnchor.constraint(lessThanOrEqualTo: view.keyboardLayoutGuide.topAnchor, constant: -6),
-            footer.heightAnchor.constraint(equalToConstant: 45)
-        ])
-        if !pinned {
-            front.isAccessibilityElement = true
-            front.accessibilityIdentifier = "inkbot.drawer.front"
-            front.accessibilityLabel = String(localized: "Close")
-            front.accessibilityTraits = .button
-            front.backgroundColor = InkBotPalette.page
-            front.addAction(UIAction { [weak self] _ in self?.onClose() }, for: .touchUpInside)
-            edgeShadow.isUserInteractionEnabled = false
-            edgeShadow.layer.shadowColor = UIColor.black.cgColor
-            edgeShadow.layer.shadowOffset = CGSize(width: -12, height: 0)
-            edgeShadow.layer.shadowRadius = 32
-            edgeShadow.layer.cornerCurve = .continuous
-            view.addSubview(edgeShadow)
-            front.layer.cornerCurve = .continuous
-            snapshotClip.clipsToBounds = true
-            snapshotClip.isUserInteractionEnabled = false
-            front.addSubview(snapshotClip)
-            contentWash.isUserInteractionEnabled = false
-            contentWash.backgroundColor = .white
-            front.addSubview(contentWash)
-            view.addSubview(front)
-            installSnapshot()
-        }
-        refresh()
     }
 
     private func updateFonts() {
-        heading.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: InkBotFont.system(ofSize: pinned ? 20 : 24, weight: .bold))
-        search.font = InkBotFont.preferred(.body)
-        list.rowHeight = max(44, InkBotFont.preferred(.body).lineHeight + InkBotSpace.s16)
+        if usesAgentMenu {
+            agentButton.updateFonts()
+            list.rowHeight = DrawerPhoneStyle.rowHeight(traitCollection)
+            for row in [phoneSearch, phoneUsage, phoneSettings] {
+                row.invalidateIntrinsicContentSize()
+                row.setNeedsLayout()
+            }
+            inboxRow.setNeedsLayout()
+        } else {
+            headingLabel.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: InkBotFont.system(ofSize: pinned ? 20 : 24, weight: .bold))
+            search.font = InkBotFont.preferred(.body)
+            list.rowHeight = max(44, InkBotFont.preferred(.body).lineHeight + InkBotSpace.s16)
+        }
     }
 
+    func lockControls() {
+        // Keep the full-screen view hit-testable until the transition ends.
+        panel.isUserInteractionEnabled = false
+        front.isUserInteractionEnabled = false
+        pan?.isEnabled = false
+    }
+
+    func revealContent() {
+        snapshot = nil
+        view.backgroundColor = .clear
+        panel.backgroundColor = InkBotPalette.drawer
+        front.backgroundColor = .clear
+        // The solid snapshot used to cover the inside of the shadow. Keep
+        // only its leading edge now that the live page is visible underneath.
+        let edge = CALayer()
+        edge.frame = edgeShadow.bounds.offsetBy(dx: -edgeShadow.bounds.width, dy: 0)
+        edge.backgroundColor = UIColor.black.cgColor
+        edgeShadow.layer.mask = edge
+    }
 
     private func installSnapshot() {
         guard let snapshot else { return }
@@ -553,7 +792,8 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
     func move(to fraction: CGFloat) {
         progress = pinned ? 1 : max(0, min(1, fraction))
         let w = width, height = view.bounds.height
-        panel.frame = CGRect(x: (progress - 1) * w, y: 0, width: w, height: height)
+        let left = usesAgentMenu ? max(view.safeAreaInsets.left, view.window?.safeAreaInsets.left ?? 0) : 0
+        panel.frame = CGRect(x: (progress - 1) * w + left, y: 0, width: max(0, w - left), height: height)
         if pinned { return }
         // Keep a single full-window coordinate space. Never add the status-bar inset
         // to a snapshot that already contains it, or resize UIKit's snapshot view.
@@ -576,10 +816,11 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         let radius: CGFloat = progress > 0.001 ? max(34, safe.top, safe.bottom, safe.left, safe.right) : 0
         front.layer.cornerRadius = radius
         front.layer.masksToBounds = true
-        // White over dark raises the card's luminance. Fading a snapshot over
-        // the same dark page colour used to erase the boundary entirely.
-        contentWash.alpha = (traitCollection.userInterfaceStyle == .dark ? 0.10 : 0.48) * progress
-        edgeShadow.layer.shadowOpacity = Float(progress * 0.28)
+        // Attenuate the frozen page only. Keep the same scrim over the live
+        // destination while it slides into place, without a second capture.
+        snapshotClip.alpha = 1 - 0.32 * progress
+        contentWash.alpha = progress
+        edgeShadow.layer.shadowOpacity = Float(progress * 0.13)
         edgeShadow.layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: radius).cgPath
     }
     override func viewWillLayoutSubviews() {
@@ -595,7 +836,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         guard !list.bounds.isEmpty else { return }
         placeInbox()
         let top: CGFloat = 0
-        let bottom = max(0, panel.bounds.height - footer.frame.minY) + 40
+        let bottom = usesAgentMenu ? InkBotSpacing.controlGap : max(0, panel.bounds.height - footer.frame.minY) + 40
         let previous = list.contentInset
         guard abs(top - previous.top) > 0.5 || abs(bottom - previous.bottom) > 0.5 else { return }
         let y = list.contentOffset.y + previous.top
@@ -625,6 +866,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
     @objc private func searchChanged() { refresh(); list.setContentOffset(CGPoint(x: 0, y: -list.adjustedContentInset.top), animated: false) }
     func restore(from old: InkBotDrawerController) {
         folded = old.folded
+        showsAllTools = old.showsAllTools
         search.text = old.search.text
         refresh()
         list.layoutIfNeeded()
@@ -639,7 +881,13 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         guard isViewLoaded, let tabs else { return }
         let services = tabs.services
         let bot = InkBotHeader.currentBot(in: services)
-        heading.text = pinned ? "InkBot" : (bot?.name ?? "InkBot")
+        let name = pinned ? "InkBot" : (bot?.name ?? "InkBot")
+        if usesAgentMenu {
+            agentButton.display(bot, account: services.account)
+            reloadWorkspace(tabs)
+            return
+        }
+        headingLabel.text = name
         let query = (search.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         isFiltering = !query.isEmpty
         func matches(_ title: String) -> Bool { query.isEmpty || title.localizedStandardContains(query) }
@@ -674,10 +922,16 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
                 list.pickArchivedSide(true)
             })
         }
+        if isFiltering {
+            // Keep the wider search available even if the local list has no matches.
+            primary.insert(Entry(id: "search-all", name: String(localized: "Search Everywhere"),
+                                 icon: UIImage(systemName: "magnifyingglass")) { $0.openGlobalSearch(query: query) }, at: 0)
+        }
         var sections = [Section(id: "tabs", title: String(localized: "Navigation Tabs"), entries: primary)]
         var seen = Set(["settings", "discord-invite", "search", "searchAll", "tools"])
         let toolGroups = tabs.pages?.moreSections() ?? []
         var tools: [Entry] = []
+        var hasOtherTools = false
         let workspaceNames = [
             QuickTileStore.rowID: String(localized: "Quick Actions"),
             "spawn-tree": String(localized: "Subagents"),
@@ -691,7 +945,10 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
                 let id = row.id
                 if SettingsDirectory.isSetupPage(id) || (TabChoice.pageIDs.contains(id) && tabs.placedTab(tagged: TabChoice.page(id).tag) != nil) { continue }
                 // Keep the full registry searchable, including tools added by plugins.
-                if !isFiltering && ![QuickTileStore.rowID, "files", "jobs", "artifacts"].contains(id) { continue }
+                if !isFiltering && ![QuickTileStore.rowID, "files", "jobs", "artifacts"].contains(id) {
+                    hasOtherTools = true
+                    guard showsAllTools else { continue }
+                }
                 let title = workspaceNames[id] ?? row.title
                 guard matches(title) || matches(row.title) || (!query.isEmpty && (matches(id) || MorePages.keywords(for: id).contains(where: matches))) else { continue }
                 let icon = symbols[id].flatMap { UIImage(systemName: $0) } ?? MoreViewController.glyph(row, configuration: UIImage.SymbolConfiguration(pointSize: 22)) ?? UIImage(systemName: id == "gateway" ? "server.rack" : "square.grid.2x2")
@@ -707,6 +964,26 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         }
         let priority = [QuickTileStore.rowID, "files", "computer"]
         tools.sort { (priority.firstIndex(of: $0.id) ?? 100) < (priority.firstIndex(of: $1.id) ?? 100) }
+        if hasOtherTools {
+            let toggle = Entry(id: "tools-toggle",
+                               name: showsAllTools ? String(localized: "Show Fewer") : String(localized: "Show All Tools"),
+                               icon: UIImage(systemName: showsAllTools ? "chevron.up" : "square.grid.2x2"),
+                               keepsDrawerOpen: true) { [weak self] _ in
+                guard let self else { return }
+                self.showsAllTools.toggle()
+                self.refresh()
+                self.list.layoutIfNeeded()
+                if let section = self.groups.firstIndex(where: { $0.id == "workspace" }),
+                   let row = self.groups[section].entries.firstIndex(where: { $0.id == "tools-toggle" }) {
+                    let path = IndexPath(row: row, section: section)
+                    self.list.scrollToRow(at: path, at: .middle, animated: false)
+                    UIAccessibility.post(notification: .layoutChanged, argument: self.list.cellForRow(at: path))
+                }
+            }
+            // Keep the disclosure in place above the extra rows, even when the list expands.
+            let common = Set(priority + ["jobs", "artifacts"])
+            tools = tools.filter { common.contains($0.id) } + [toggle] + tools.filter { !common.contains($0.id) }
+        }
         let chats = services.sessions.filter { !$0.archived && $0.profile == bot?.id && matches($0.title) }
             .sorted { ($0.lastActive ?? .distantPast) > ($1.lastActive ?? .distantPast) }
             .prefix(query.isEmpty ? 6 : 80)
@@ -720,16 +997,16 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         if !pinned || isFiltering {
             sections.append(Section(id: "recent", title: String(localized: "Recent Chats"), entries: chats))
         }
-        sections.append(Section(id: "workspace", title: isFiltering ? String(localized: "Tools") : String(localized: "Common Tools"), entries: tools))
+        sections.append(Section(id: "workspace", title: isFiltering || showsAllTools ? String(localized: "Tools") : String(localized: "Common Tools"), entries: tools))
         groups = sections.filter { !$0.entries.isEmpty }
         list.reloadData()
     }
-    private static func remoteActions(for bot: Bot, in tabs: MainTabController) -> [BotMenuNode] {
+    static func remoteActions(for bot: Bot, in tabs: MainTabController) -> [BotMenuNode] {
         guard tabs.services.account?.isOpenClaw != true else { return [] }
         return [BotMenuHooks.Slot.screen, .watchBrowser].compactMap { BotMenuHooks.item($0, bot, tabs) }.filter { !$0.disabled }
     }
 
-    private static func showRemoteActions(in tabs: MainTabController) {
+    static func showRemoteActions(in tabs: MainTabController) {
         guard let bot = InkBotHeader.currentBot(in: tabs.services) else { return }
         let choices = remoteActions(for: bot, in: tabs)
         guard !choices.isEmpty else { return }
@@ -746,23 +1023,54 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
     }
 
     func numberOfSections(in tableView: UITableView) -> Int { groups.count }
+    private func reloadWorkspace(_ tabs: MainTabController) {
+        let inbox = tabs.drawerInbox.inbox
+        inboxRow.bind(inbox?.isCurrent == true ? inbox : nil)
+        placeInbox()
+        phoneUsage.isHidden = InkBotToolLink.row("usage", account: tabs.services.account?.id) == nil
+        let tools = InkBotDrawerTools(tabs: tabs)
+        phoneTools = tools
+        var entries = tools.common.map { tool in
+            Entry(id: tool.id, name: tool.title, icon: tool.icon, status: tool.status, enabled: tool.enabled) {
+                tool.open(in: $0)
+            }
+        }
+        if !tools.all.isEmpty {
+            entries.append(Entry(id: "tools", name: String(localized: "inkbot.tools.title", defaultValue: "All Tools"),
+                                  icon: InkGlyph.barImage("square.grid.2x2", size: 23)) {
+                InkBotDrawerTools.showAll(in: $0)
+            })
+        }
+        groups = entries.isEmpty ? [] : [Section(id: "workspace", title: String(localized: "Common Tools"), entries: entries)]
+        list.reloadData()
+    }
+
+    func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt path: IndexPath,
+                   point: CGPoint) -> UIContextMenuConfiguration? {
+        guard usesAgentMenu, let tabs else { return nil }
+        let id = groups[path.section].entries[path.row].id
+        return id == "tools" ? nil : InkBotDrawerTools.contextMenu(for: id, in: tabs)
+    }
+
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         let group = groups[section]
-        return folded.contains(group.id) && !isFiltering ? 0 : group.entries.count
+        return !usesAgentMenu && folded.contains(group.id) && !isFiltering ? 0 : group.entries.count
     }
     /// Vertical insets of a group heading. The first group sits under the bot name, so its title is
     /// pushed down to clear the heading and pulled closer to its first row; the rest keep the section gap.
     private func groupHeaderInsets(_ section: Int) -> (top: CGFloat, bottom: CGFloat) {
         section == 0
-            ? (InkBotSpace.s32 + InkBotSpace.s1, InkBotSpace.s8)
+            ? (InkBotSpace.s12, InkBotSpace.s8)
             : (InkBotSpacing.sectionGap, InkBotSpacing.fieldGap)
     }
     func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+        if usesAgentMenu { return DrawerPhoneSection.height(in: traitCollection) }
         let inset = groupHeaderInsets(section)
         return max(44, ceil(InkBotFont.preferred(.subheadline).lineHeight) + inset.top + inset.bottom)
     }
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         let group = groups[section]
+        if usesAgentMenu { return DrawerPhoneSection("tools", title: group.title) }
         let inset = groupHeaderInsets(section)
         let header = DrawerGroupHeader()
         header.titleLabel.text = group.title
@@ -778,7 +1086,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         if section > 0 {
             let line = UIView()
             line.isUserInteractionEnabled = false
-            line.backgroundColor = InkBotPalette.separator
+            line.backgroundColor = InkBotPalette.settingsHair
             line.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(line)
             NSLayoutConstraint.activate([
@@ -804,22 +1112,51 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         content.image = item.icon
         content.imageProperties.maximumSize = CGSize(width: 27, height: 24)
         content.imageProperties.reservedLayoutSize = CGSize(width: item.icon == nil ? 0 : 30, height: 24)
-        content.imageProperties.tintColor = InkBotPalette.label
+        content.imageProperties.tintColor = item.selected ? InkBotPalette.tint : InkBotPalette.navIcon
         content.prefersSideBySideTextAndSecondaryText = true
         content.imageToTextPadding = InkBotSpacing.itemGap
         content.textProperties.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: InkBotFont.system(ofSize: 17, weight: item.selected ? .semibold : (item.icon == nil ? .regular : .medium)))
         content.secondaryTextProperties.font = InkBotFont.preferred(.footnote)
-        content.secondaryTextProperties.color = InkBotPalette.label2
+        content.secondaryTextProperties.color = InkBotPalette.settingsHint
         content.secondaryTextProperties.numberOfLines = 1
         content.textProperties.color = InkBotPalette.label
         content.textProperties.numberOfLines = 1
         content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20)
+        if usesAgentMenu, let tabs {
+            content.textProperties.font = DrawerPhoneStyle.rowFont(traitCollection)
+            content.textProperties.adjustsFontSizeToFitWidth = true
+            content.textProperties.minimumScaleFactor = 0.8
+            content.imageProperties.reservedLayoutSize = CGSize(width: DrawerPhoneStyle.glyphWidth, height: 24)
+            content.imageProperties.maximumSize = CGSize(width: 24, height: 24)
+            content.imageProperties.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 20, weight: .regular)
+            content.imageToTextPadding = DrawerPhoneStyle.gap
+            let directory = item.id == "tools"
+            if directory {
+                let mark = UIImageView(image: UIImage(systemName: "chevron.forward",
+                    withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)))
+                mark.tintColor = InkBotPalette.settingsChevron
+                mark.isAccessibilityElement = false
+                cell.accessoryView = mark
+            } else {
+                cell.accessoryView = nil
+            }
+            cell.accessibilityCustomActions = directory ? nil : phoneTools?.accessibilityActions(for: item.id, in: tabs)
+        }
         cell.preservesSuperviewLayoutMargins = false
         cell.directionalLayoutMargins = .zero
         cell.contentConfiguration = content
         var bg = UIBackgroundConfiguration.clear()
-        bg.backgroundColor = item.selected ? InkBotPalette.label.withAlphaComponent(InkBotAlpha.selected) : .clear
-        bg.cornerRadius = list.rowHeight / 2
+        bg.backgroundColor = item.selected ? InkBotPalette.cellPressed : .clear
+        bg.cornerRadius = usesAgentMenu ? DrawerPhoneStyle.highlightRadius : list.rowHeight / 2
+        if usesAgentMenu {
+            cell.configurationUpdateHandler = { cell, state in
+                var background = UIBackgroundConfiguration.clear()
+                background.cornerRadius = DrawerPhoneStyle.highlightRadius
+                background.backgroundInsets = DrawerPhoneStyle.highlightInset
+                background.backgroundColor = state.isHighlighted || state.isSelected ? InkBotPalette.cellPressed : .clear
+                cell.backgroundConfiguration = background
+            }
+        }
         cell.backgroundConfiguration = bg
         cell.accessibilityIdentifier = "inkbot.drawer." + item.id
         cell.accessibilityTraits = item.selected ? [.selected, .button] : .button
@@ -830,13 +1167,22 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
     func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
         tableView.deselectRow(at: path, animated: false)
         let section = groups[path.section]
-        choose(returnToTools: section.id == "workspace", section.entries[path.row].run)
+        let item = section.entries[path.row]
+        guard item.enabled else { return }
+        if usesAgentMenu, item.id == "computer", let tabs {
+            item.run(tabs)
+            tabs.inkBotDrawer.closeForPresentation()
+        } else if item.keepsDrawerOpen {
+            if let tabs { item.run(tabs) }
+        } else {
+            choose(returnToTools: section.id == "workspace" || item.id == "search-all", item.run)
+        }
     }
 }
 
 /// Full search remains reachable from the drawer, including settings, commands and other agents.
 /// Results route through the original search implementation and the active gateway's registry.
-private final class InkBotGlobalSearch: UIViewController {
+private final class InkBotGlobalSearch: UIViewController, KeySearchable {
     private weak var tabs: MainTabController?
     private var engine: MoreSearchUI?
     private var initial: String?
@@ -852,13 +1198,61 @@ private final class InkBotGlobalSearch: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = InkBotPalette.groupedPage
-        engine = MoreSearchUI(host: self, menu: nil) { [weak tabs] in tabs?.pages?.moreSections() ?? [] }
+        engine = MoreSearchUI(host: self, menu: nil, globalTabs: tabs) { [weak tabs] in tabs?.pages?.moreSections() ?? [] }
+        guard let bar = engine?.globalSearchBar else { return }
+        navigationItem.hidesBackButton = true
+        navigationItem.titleView = bar
+        let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak self] _ in self?.closeSearch() })
+        close.accessibilityIdentifier = "inkbot.search.close"
+        navigationItem.rightBarButtonItem = close
+        if let initial, !initial.isEmpty {
+            bar.text = initial
+            engine?.updateQuery(initial)
+        }
+    }
+
+    func focusSearch() {
+        if let bar = engine?.globalSearchBar {
+            guard navigationController?.topViewController === self, bar.window != nil else { return }
+            bar.searchTextField.becomeFirstResponder()
+        } else {
+            engine?.openSearch()
+        }
+    }
+
+    func openSearchFromKeyboard() { focusSearch() }
+
+    @objc private func closeSearch() {
+        guard let nav = navigationController, nav.topViewController === self, !isMovingFromParent else { return }
+        engine?.globalSearchBar?.searchTextField.resignFirstResponder()
+        nav.popViewController(animated: !InkBotMotion.reduced)
+    }
+
+    override func accessibilityPerformEscape() -> Bool {
+        guard engine?.globalSearchBar != nil else { return super.accessibilityPerformEscape() }
+        closeSearch()
+        return true
+    }
+
+    override var keyCommands: [UIKeyCommand]? {
+        guard engine?.globalSearchBar != nil else { return super.keyCommands }
+        return [UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(closeSearch))]
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        if initial != nil, engine?.globalSearchBar != nil { focusSearch() }
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if let initial {
             self.initial = nil
+            // The title view can attach late during a regular animated push.
+            if let bar = engine?.globalSearchBar {
+                if !bar.searchTextField.isFirstResponder { focusSearch() }
+                return
+            }
             engine?.openSearch()
             if let search = navigationItem.searchController {
                 search.searchBar.text = initial

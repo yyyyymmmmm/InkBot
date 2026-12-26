@@ -89,7 +89,7 @@ final class ChatThreadCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     private func recolor() {
         glyph.strokeColor = (hovering ? ChatPalette.label : ChatPalette.label2).resolvedColor(with: traitCollection).cgColor
         nameLabel.textColor = hovering ? ChatPalette.label : ChatPalette.label2
-        tailLabel.textColor = problem ? .systemRed : ChatPalette.label3
+        tailLabel.textColor = problem ? ChatPalette.red : ChatPalette.label2
         chevron.tintColor = hovering ? ChatPalette.label2 : ChatPalette.label3
         switch tint {
         case .accent(let red, let green, let blue): line.backgroundColor = UIColor(red: red, green: green, blue: blue, alpha: 1)
@@ -112,7 +112,6 @@ final class ChatThreadCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         tailLabel.font = base.scaledFont(for: InkBotFont.system(ofSize: 13, weight: .regular))
         nameLabel.text = thread.name
         tailLabel.text = thread.tail.map { "· \($0)" }
-        tailLabel.isHidden = thread.tail == nil
         let side = min(frames.header.height - dp(2), max(15, ceil(nameLabel.font.pointSize * 1.15)))
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -124,10 +123,18 @@ final class ChatThreadCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         chevron.frame = CGRect(x: frames.header.maxX - caret, y: frames.header.minY, width: caret, height: frames.header.height)
         let textX = glyph.frame.maxX + 5
         let room = max(0, chevron.frame.minX - dp(8) - textX)
-        let nameWidth = min(room, ceil(nameLabel.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: frames.header.height)).width))
+        let measured = CGSize(width: CGFloat.greatestFiniteMagnitude, height: frames.header.height)
+        let gap = dp(4)
+        let tail = thread.tail == nil ? 0 : ceil(tailLabel.sizeThatFits(measured).width)
+        // Keep the count beside a long title when it fits. Give a failure status priority over the title.
+        let budget = room * (problem ? 0.55 : 0.40)
+        let reserve = tail <= budget || problem ? min(tail, budget) : 0
+        let nameWidth = min(max(0, room - (reserve > 0 ? reserve + gap : 0)), ceil(nameLabel.sizeThatFits(measured).width))
         nameLabel.frame = CGRect(x: textX, y: frames.header.minY, width: nameWidth, height: frames.header.height)
-        tailLabel.frame = CGRect(x: nameLabel.frame.maxX + dp(5), y: frames.header.minY,
-                                 width: max(0, room - nameWidth - dp(5)), height: frames.header.height)
+        let tailWidth = max(0, room - nameWidth - gap)
+        tailLabel.isHidden = thread.tail == nil || (!problem && tailWidth < tail)
+        tailLabel.frame = CGRect(x: nameLabel.frame.maxX + gap, y: frames.header.minY,
+                                 width: tailWidth, height: frames.header.height)
         line.frame = frames.line
         preview.frame = frames.previewFrame
         preview.isHidden = frames.previewFrame.height == 0

@@ -54,12 +54,12 @@ nonisolated struct ProactiveDeckGeometry: @unchecked Sendable {
 nonisolated enum ProactiveDeckLayout {
     // [deck-polish] The other cards' measures (PromptLayout: side, width, padding, the action row).
     static let side: CGFloat = PromptLayout.cardSide
-    static let padH: CGFloat = 14
+    static let padH: CGFloat = InkBotSpacing.cardInset
     static let padV: CGFloat = 12
-    static let buttonGap: CGFloat = 8
+    static let buttonGap: CGFloat = InkBotSpacing.controlGap
     /// Header row to title, title to pitch.
     static let headerGap: CGFloat = 10
-    static let titleGap: CGFloat = 4
+    static let titleGap: CGFloat = InkBotSpacing.titleGap
     /// Above and below the hairline over the buttons (as a draft's).
     static let aboveDivider: CGFloat = 13
     static let belowDivider: CGFloat = 11
@@ -88,7 +88,7 @@ nonisolated enum ProactiveDeckLayout {
         let titleFont = PromptFonts.font(.headline, category, weight: .semibold, cap: 26)
         let pitchFont = PromptFonts.font(.subheadline, category, cap: 22)
         let buttonFont = PromptFonts.font(.subheadline, category, weight: .semibold, cap: 22)
-        let countFont = PromptFonts.font(.caption1, category, weight: .medium, cap: 18)
+        let countFont = PromptFonts.font(.footnote, category, weight: .medium, cap: 20)
         let sourceFont = PromptFonts.font(.caption1, category, cap: 18)
         let settledFont = PromptFonts.font(.footnote, category, weight: .medium, cap: 20)
 
@@ -96,7 +96,7 @@ nonisolated enum ProactiveDeckLayout {
         let top = gap + dp(4)
 
         // All cards handled: compact single-line settled pill.
-        let pillH = max(32, ceil(settledFont.lineHeight) + MacIdiom.pt(14))
+        let pillH = max(row.undoId == nil ? 32 : InkBotSpacing.iconSlot, ceil(settledFont.lineHeight) + MacIdiom.pt(14))
         if row.pendingTasks.isEmpty {
             let settledText = row.undoId == nil ? settledLabel(for: row) : undoLabel(row)
             let measured = TextKitLayout(PromptLayout.text(settledText, settledFont, ChatPalette.label2), width: cardW - 44)
@@ -124,7 +124,8 @@ nonisolated enum ProactiveDeckLayout {
         let headerFont = PromptFonts.font(.subheadline, category, cap: 26)
         let headerBoldFont = PromptFonts.font(.subheadline, category, weight: .semibold, cap: 26)
         let mark = ceil(min(28, max(22, headerFont.pointSize * 1.4)))
-        let headerH = max(mark, ceil(headerFont.lineHeight))
+        // A 44-point undo target overlaps only the vertical insets, never the title.
+        let headerH = max(mark, ceil(headerFont.lineHeight), InkBotSpace.s32 + InkBotSpace.s2)
         let innerW = cardW - 2 * padH
 
         // The action row: Hide and Start trailing, as a draft's Don't Send and Send; stacked full width (Start first)
@@ -164,7 +165,7 @@ nonisolated enum ProactiveDeckLayout {
         var undoFrame: CGRect?
         if row.undoId != nil {
             let measured = TextKitLayout(PromptLayout.text(undoLabel(row), settledFont, ChatPalette.label2), width: cardW - 44)
-            let w = min(innerW - mark - dp(40), ceil(measured.size.width) + dp(50))
+            let w = min(max(InkBotSpacing.iconSlot, innerW - mark - dp(40)), ceil(measured.size.width) + dp(50))
             undoFrame = CGRect(x: deckFrame.maxX - padH - w + dp(6), y: top + padV + ((headerH - pillH) / 2).rounded(),
                                width: w, height: pillH)
         }
@@ -856,9 +857,20 @@ nonisolated enum ProactiveDeckLayout {
         var title = AttributedString(ProactivePlugin.hiddenWords,
                                      attributes: AttributeContainer([.font: g.settledFont, .foregroundColor: ChatPalette.label2]))
         if row.canUndo {
-            title += AttributedString(" · ", attributes: AttributeContainer([.font: g.settledFont, .foregroundColor: ChatPalette.label2]))
-            title += AttributedString(ProactivePlugin.undoTitle,
-                                      attributes: AttributeContainer([.font: g.settledFont, .foregroundColor: ChatPalette.tint]))
+            let undo = AttributedString(ProactivePlugin.undoTitle,
+                                        attributes: AttributeContainer([.font: g.settledFont, .foregroundColor: ChatPalette.tintText]))
+            // The action must remain visible when the status and icon no longer fit.
+            let full = ProactiveDeckLayout.undoLabel(row)
+            let available = frame.width - c.contentInsets.leading - c.contentInsets.trailing
+            let symbolWidth = (c.image?.size.width ?? 0) + c.imagePadding
+            if ceil((full as NSString).size(withAttributes: [.font: g.settledFont]).width) + symbolWidth <= available {
+                title += AttributedString(" · ", attributes: AttributeContainer([.font: g.settledFont, .foregroundColor: ChatPalette.label2]))
+                title += undo
+            } else {
+                title = undo
+                c.image = nil
+                c.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(4), bottom: 0, trailing: dp(4))
+            }
         }
         c.attributedTitle = title
         c.titleLineBreakMode = .byTruncatingTail

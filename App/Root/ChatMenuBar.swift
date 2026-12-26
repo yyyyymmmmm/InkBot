@@ -219,7 +219,11 @@ extension AppDelegate {
                 if let row = chat?.menus?.menuBarRow(id) {
                     enabled = true
                     switch id {
-                    case .info: if !DeviceWord.isMac { command.title = String(localized: "Chat Info") }
+                    case .info:
+                        if !DeviceWord.isMac {
+                            command.title = chat?.menus?.usesAgentSpace == true ? String(localized: "Agent") : String(localized: "Chat Info")
+                            (command as? UIKeyCommand)?.discoverabilityTitle = command.title
+                        }
                     case .export: command.title = String(localized: "Export Chat…")
                     case .delete: command.title = ChatMenuBar.deleteTitle
                     case .files: command.title = ChatMenuBar.filesTitle

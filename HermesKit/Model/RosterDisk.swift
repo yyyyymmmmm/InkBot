@@ -11,6 +11,8 @@ nonisolated struct LaunchStoreSnapshot: Sendable {
     let directory: URL
     let bots: BotDeviceState?
     let roster: RosterCacheFile?
+    let profiles: [RosterProfile]
+    let photoIndex: BotPhotoIndexFile?
     let sessions: SessionsDeviceState?
     let marks: SessionMarksCacheFile?
     let rows: SessionsCacheFile?
@@ -20,10 +22,21 @@ nonisolated struct LaunchStoreSnapshot: Sendable {
         func read<T: Decodable>(_ kind: String) -> T? {
             RosterDisk.read(T.self, from: RosterDisk.url(directory, kind, account))
         }
-        return Self(accountID: account.id, directory: directory,
-                    bots: read(RosterDisk.botStateKind), roster: read(RosterDisk.rosterKind),
-                    sessions: read(RosterDisk.sessionStateKind), marks: read(RosterDisk.sessionMarksKind),
-                    rows: read(RosterDisk.sessionsKind), sync: GatewaySync.readKnown(accountID: account.id))
+        // The largest file (the conversation list) can decode alongside the smaller indexes.
+        // Keep this bounded to two readers even on accounts with many agents.
+        async let rows = loadRows(account: account, directory: directory)
+        let roster: RosterCacheFile? = read(RosterDisk.rosterKind)
+        let profiles = roster.map { BotStore.decodeRows($0.profiles) } ?? []
+        let index = BotPhotoStore.folder(directory, account).appendingPathComponent(BotPhotoStore.indexName)
+        let photos = RosterDisk.read(BotPhotoIndexFile.self, from: index)
+        return await Self(accountID: account.id, directory: directory,
+                          bots: read(RosterDisk.botStateKind), roster: roster, profiles: profiles, photoIndex: photos,
+                          sessions: read(RosterDisk.sessionStateKind), marks: read(RosterDisk.sessionMarksKind),
+                          rows: rows, sync: GatewaySync.readKnown(accountID: account.id))
+    }
+
+    private static func loadRows(account: GatewayAccount, directory: URL) -> SessionsCacheFile? {
+        RosterDisk.read(SessionsCacheFile.self, from: RosterDisk.url(directory, RosterDisk.sessionsKind, account))
     }
 
     func matches(_ account: GatewayAccount, _ root: URL) -> Bool {

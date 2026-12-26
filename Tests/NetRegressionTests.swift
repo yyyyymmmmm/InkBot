@@ -9,6 +9,26 @@ import Testing
 
 /// Pure pieces: no gateway needed.
 @Suite struct NetBoundaryTests {
+    @Test func onlyOpeningHistoryUsesInteractiveREST() {
+        let query = [URLQueryItem(name: "order", value: "latest"), URLQueryItem(name: "include_compacted", value: "true")]
+        let core = ChatCorePath.sessionMessages("demo")
+        let plugin = ChatCorePath.pluginSessionMessages(routeName: "demo", session: "demo")
+        for path in [core, plugin] {
+            #expect(HTTPTransport.isOpeningHistory(path, query: query, priority: .medium))
+            #expect(!HTTPTransport.isOpeningHistory(path, query: query, priority: .utility))
+            for name in ["before_cursor", "offset"] {
+                let next = query + [URLQueryItem(name: name, value: "1")]
+                #expect(!HTTPTransport.isOpeningHistory(path, query: next, priority: .userInitiated))
+            }
+            HTTPTransport.$backgroundRead.withValue(true) {
+                #expect(!HTTPTransport.isOpeningHistory(path, query: query, priority: .userInitiated))
+            }
+        }
+        #expect(!HTTPTransport.isOpeningHistory(core, query: [], priority: .high))
+        #expect(!HTTPTransport.isOpeningHistory("/nested" + core, query: query, priority: .high))
+        #expect(!HTTPTransport.isOpeningHistory(core + "/1", query: query, priority: .high))
+    }
+
     @Test func notSentErrorsCarryTheirReason() {
         let error = RPCError.notSent(.paused)
         #expect(error.isNotConnected && !error.isTimeout && !error.isConnectionLost)
@@ -195,9 +215,11 @@ struct TransportPoolTests {
             try await untilDeadline(.now + .seconds(5), late: { TimedOut(what: "both pools' first requests") }) {
                 async let me = Self.get(transport, "/api/auth/me", .control)
                 async let status = Self.get(transport, "/api/status", .bulk)
-                let (a, b) = try await (me, status)
+                async let interactive = Self.get(transport, "/api/status", .interactive)
+                let (a, b, c) = try await (me, status, interactive)
                 Self.expectMe(a)
                 Self.expectStatus(b)
+                Self.expectStatus(c)
             }
             #expect(transport.requestsInFlight == 0)
         }

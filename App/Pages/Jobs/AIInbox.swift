@@ -23,7 +23,13 @@ final class AIInbox {
         guard let client = services.gateway, services.account?.id == client.account.id else { return nil }
         if let current = objc_getAssociatedObject(services, &association) as? AIInbox,
            current.client === client, current.isCurrent { return current }
+        #if DEBUG && targetEnvironment(simulator)
+        let ephemeral = UserDefaults.standard.bool(forKey: "InkBotDemoInbox") &&
+            UserDefaults.standard.bool(forKey: "InkBotDemoAllGateways")
+        let inbox = AIInbox(client: client, defaults: ephemeral ? nil : .standard)
+        #else
         let inbox = AIInbox(client: client)
+        #endif
         inbox.services = services
         inbox.bound = true
         objc_setAssociatedObject(services, &association, inbox, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
@@ -91,6 +97,12 @@ final class AIInbox {
         return store
     }
 
+    func hasSnapshot(profile: String?) -> Bool {
+        if client.account.isOpenClaw { return true }
+        let sources = selected(profile)
+        return !sources.isEmpty && sources.allSatisfy { $0.supported || $0.loadError != nil }
+    }
+
     func loading(profile: String?) -> Bool { selected(profile).contains { $0.loading } }
     func failed(profile: String?) -> Bool { selected(profile).contains { $0.loadError != nil } }
     private func selected(_ profile: String?) -> [CronInboxStore] {
@@ -98,15 +110,24 @@ final class AIInbox {
         return owners.compactMap { stores[$0] }
     }
 
-    func refresh(profile: String? = nil) async {
+    func refresh(profile: String? = nil, passive: Bool = false) async {
         guard isCurrent else { return }
         syncApprovals()
         guard !client.account.isOpenClaw else { return }
         let owners = profile.map { Set([Self.owner($0)]) } ?? profiles
-        await withTaskGroup(of: Void.self) { group in
-            for owner in owners {
+        await withChildTasks(of: Void.self) { group in
+            // Keep RPC slots available for the current conversation, even with
+            // many profiles. Local approvals remain independent of these reads.
+            var active = 0
+            for owner in owners.sorted() {
+                if active == 2 {
+                    _ = await group.next()
+                    active -= 1
+                }
+                guard isCurrent, !Task.isCancelled else { break }
                 let source = store(profile: owner)
-                group.addTask { await source.refresh(profile: owner) }
+                active += 1
+                group.addTask { await source.refresh(profile: owner, passive: passive) }
             }
         }
         syncApprovals()
@@ -177,18 +198,31 @@ final class AIInbox {
         }
     }
 
-    private func flip(_ item: Item, _ bit: Int) {
-        guard isCurrent, items.contains(where: { $0.id == item.id }) else { return }
+    @discardableResult
+    private func updateFlag(_ bit: Int, id: String, to desired: Bool? = nil) -> Bool {
+        guard isCurrent, items.contains(where: { $0.id == id }) else { return false }
         var next = defaults?.dictionary(forKey: key) as? [String: Int] ?? flags
-        let value = (next[item.id] ?? 0) ^ bit
-        next[item.id] = value == 0 ? nil : value
+        let old = next[id] ?? 0
+        if let desired, desired == (old & bit != 0) {
+            if flags != next { flags = next }
+            return false
+        }
+        let value = old ^ bit
+        next[id] = value == 0 ? nil : value
         defaults?.set(next, forKey: key)
         flags = next
+        return true
     }
 
-    func toggleArchive(_ item: Item) { flip(item, Flag.archived) }
+    /// Undo targets the original account and message, never a row index or a newer toggle.
+    @discardableResult
+    func setArchived(_ archived: Bool, id: String) -> Bool {
+        updateFlag(Flag.archived, id: id, to: archived)
+    }
+
+    func toggleArchive(_ item: Item) { updateFlag(Flag.archived, id: item.id) }
     func toggleAction(_ item: Item) {
-        if item.run != nil { flip(item, Flag.action) }
+        if item.run != nil { updateFlag(Flag.action, id: item.id) }
     }
 
     func setRead(_ item: Item, read: Bool) async {
@@ -196,7 +230,7 @@ final class AIInbox {
         failedReads[item.id] = nil
         guard current.unread == read else { return }
         guard let run = current.run else {
-            flip(current, Flag.read)
+            updateFlag(Flag.read, id: current.id)
             return
         }
         let token = UUID()

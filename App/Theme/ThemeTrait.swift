@@ -111,36 +111,11 @@ nonisolated enum ThemedColor {
         }
     }
 
-    /// [a11y] The standard look under Increase Contrast, light and dark (the web's `ios-high-contrast` class,
-    /// phone-ios-tokens.css:158-176). `InkBotPaletteContrastTests` polices the ratios.
-    static let increasedLight = increased(dark: false)
-    static let increasedDark = increased(dark: true)
-
-    private static func increased(dark: Bool) -> ThemeTokens {
-        func pick(_ light: RGBA, _ darkValue: RGBA) -> RGBA { dark ? darkValue : light }
-        var tokens = ThemeResolver.base(dark: dark)
-        let ink = pick(RGBA(hex: 0x000000), RGBA(hex: 0xFFFFFF))
-        tokens.label = ink
-        tokens.label2 = ink.alpha(0.85)
-        tokens.label3 = ink.alpha(0.6)
-        tokens.tint = pick(RGBA(hex: 0x0040DD), RGBA(hex: 0x6BB0FF))
-        tokens.tintText = pick(RGBA(hex: 0x0033B8), RGBA(hex: 0x6BB0FF))
-        // Opaque, and 3:1 against the page and a card (darker than the system's #C6C6C8, which measures 1.7:1 on
-        // this skin's near-white page).
-        tokens.separator = pick(RGBA(hex: 0x85858A), RGBA(hex: 0x6C6C70))
-        tokens.promptEdge = tokens.separator
-        tokens.decisionEdge = tokens.separator
-        tokens.decisionTagBg = tokens.tint.alpha(dark ? 0.22 : 0.14)
-        let decisionGround = tokens.decisionCard.over(tokens.page.over(.white))
-        tokens.decisionTagFg = ThemeMath.readable(tokens.tintText, text: dark ? .white : .black,
-                                                  on: [tokens.decisionTagBg.over(decisionGround), decisionGround], ratio: 4.5)
-        tokens.fill3 = pick(RGBA(118, 118, 128, 0.2), RGBA(118, 118, 128, 0.32))
-        tokens.orange = pick(RGBA(hex: 0xA82A00), RGBA(hex: 0xFFB340))
-        tokens.red = pick(RGBA(hex: 0xB00012), RGBA(hex: 0xFF6961))
-        tokens.meTime = .white
-        if !dark { tokens.resolveAskSurface(increasedContrast: true) }
-        return tokens
-    }
+    // Legacy trait collections without a theme generation get the same high-contrast
+    // adjustments as the active window. Keep both modes together to resolve once.
+    private static let increased = ThemeResolver.resolve(ThemeState(highContrast: true))
+    static let increasedLight = increased.light
+    static let increasedDark = increased.dark
 
     /// The page behind grouped lists. iOS's own grouped grey (at the level of the screen: a sheet's is the raised
     /// one) in the standard look and the iOS System skin, so those screens are exactly what they were; the skin's

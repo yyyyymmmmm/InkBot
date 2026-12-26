@@ -93,6 +93,7 @@ nonisolated enum PhoneCallPresentation {
     static func pickup(_ call: PhoneCallRecord) -> String? {
         guard call.outcome == .voicemail, let ring = call.ringSeconds else { return nil }
         let seconds = max(1, Int(ring.rounded()))
+        if seconds == 1 { return String(localized: "picked up in 1 second") }
         return String(localized: "picked up in \(seconds) seconds")
     }
 

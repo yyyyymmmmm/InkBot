@@ -10,7 +10,9 @@ nonisolated struct OpenClawChatRuns {
         var started = false
         var text = ""
         var taggedText: String?
+        var plan: JSONValue?
         var lastSequence: Int?
+        var lastAgentSequence: Int?
         var startedAt: Double?
 
         mutating func delta(_ event: JSONValue) -> Update? {
@@ -60,6 +62,89 @@ nonisolated struct OpenClawChatRuns {
 
     func session(for runID: String) -> String? { runs[runID]?.session }
 
+    /// The first visible event may come from agent, before either chat.send's
+    /// acknowledgement or chat.delta. Both streams must own a single turn:
+    /// a second message.start would reset the pending reasoning and tool row.
+    mutating func receiveAgent(_ payload: JSONValue, session: String) -> [Update] {
+        let id = payload["runId"]?.nonEmptyString ?? active[session] ?? session
+        guard !finished.contains(id), active[session] == nil || active[session] == id,
+              runs[id] == nil || runs[id]?.session == session,
+              let update = Self.agentUpdate(payload) else { return [] }
+        var run = runs[id] ?? Run(session: session)
+        if let seq = payload["seq"]?.int {
+            if let last = run.lastAgentSequence, seq <= last { return [] }
+            run.lastAgentSequence = seq
+        }
+        // A late progress notification or a manual compression outside a
+        // conversation cannot, by itself, start a new reply.
+        if !run.started && update.type == "tool.progress" { return [] }
+        if !run.started && update.type == "status.update" && runs[id] == nil { return [] }
+        if update.type == "todo.updated" { run.plan = update.payload }
+        let start = !run.started
+        run.started = true
+        runs[id] = run
+        active[session] = id
+        return start ? [Update(type: "message.start"), update] : [update]
+    }
+
+    private static func agentUpdate(_ payload: JSONValue) -> Update? {
+        guard let data = payload["data"] else { return nil }
+        let phase = data["phase"]?.string?.lowercased()
+        switch payload["stream"]?.string?.lowercased() {
+        case "plan":
+            guard phase == "update", let plan = Self.planSnapshot(data) else { return nil }
+            return Update(type: "todo.updated", payload: plan)
+        case "compaction":
+            if phase == "start" { return Update(type: "status.update", payload: ["kind": "compacting"]) }
+            if phase == "end" { return Update(type: "status.update", payload: ["kind": "compacted"]) }
+            return nil
+        case "thinking", "reasoning":
+            let text = data["delta"]?.string ?? data["text"]?.string ?? ""
+            return text.isEmpty ? nil : Update(type: "reasoning.delta", payload: ["text": .string(text)])
+        case "tool":
+            var p: [String: JSONValue] = [:]
+            // Keep id-less replies id-less so the live fold can pair them with
+            // their start by name. The two frames have different sequence numbers.
+            if let id = data["toolCallId"]?.nonEmptyString ?? data["id"]?.nonEmptyString { p["tool_id"] = .string(id) }
+            if let name = data["name"]?.nonEmptyString ?? data["toolName"]?.nonEmptyString { p["name"] = .string(name) }
+            switch phase {
+            case "start":
+                p["args"] = data["args"] ?? data["arguments"] ?? data["input"]
+                return Update(type: "tool.start", payload: .object(p))
+            case "update":
+                // Never promote shell output or incremental tool results to status text.
+                guard p["tool_id"] != nil, data["outputOnly"]?.bool != true,
+                      data["percent"]?.double != nil || data["progress"]?.double != nil else { return nil }
+                for key in ["percent", "progress", "total", "message"] { p[key] = data[key] }
+                return Update(type: "tool.progress", payload: .object(p))
+            case "result", "end", "complete":
+                if let result = OpenClawTranslation.toolResult(data) {
+                    p["result"] = result
+                    if result["success"]?.bool == false { p["error"] = result["error"] ?? true }
+                }
+                if let ms = data["durationMs"]?.double, ms.isFinite, ms >= 0 { p["duration_s"] = .number(ms / 1000) }
+                if let summary = data["summary"]?.nonEmptyString { p["summary"] = .string(summary) }
+                return Update(type: "tool.complete", payload: .object(p))
+            default: return nil
+            }
+        default: return nil
+        }
+    }
+
+    /// chat.history.inFlightRun.plan and agent.plan carry the same full snapshot.
+    /// Older providers use strings for pending items.
+    private static func planSnapshot(_ data: JSONValue) -> JSONValue? {
+        guard let steps = data["steps"]?.array else { return nil }
+        let todos = steps.enumerated().compactMap { index, item -> JSONValue? in
+            let state = item.string == nil ? item["status"]?.string : "pending"
+            guard let state, TodoStatus(rawValue: state) != nil,
+                  let title = item.nonEmptyString ?? item["step"]?.nonEmptyString else { return nil }
+            return ["id": .string("step-\(index)"), "content": .string(title), "status": .string(state)]
+        }
+        guard !todos.isEmpty || steps.isEmpty else { return nil }
+        return ["todos": .array(todos)]
+    }
+
     mutating func acknowledge(_ runID: String, session: String) {
         guard !runID.isEmpty, runs[runID] == nil, !finished.contains(runID) else { return }
         runs[runID] = Run(session: session)
@@ -80,6 +165,7 @@ nonisolated struct OpenClawChatRuns {
                 }
             }
             run.started = true
+            if let plan = history?["plan"].flatMap(Self.planSnapshot) { run.plan = plan }
             run.startedAt = OpenClawTranslation.unixSeconds(history?["startedAt"]) ?? run.startedAt
             runs[current] = run
             active[session] = current
@@ -88,6 +174,7 @@ nonisolated struct OpenClawChatRuns {
         }
         guard let current = active[session], let run = runs[current] else { return ["running": false] }
         var fields: [String: JSONValue] = ["running": true]
+        fields["todo_state"] = run.plan
         if !run.text.isEmpty { fields["inflight"] = ["assistant": .string(run.text)] }
         if let startedAt = run.startedAt { fields["turn_started_at"] = .number(startedAt) }
         return .object(fields)
@@ -191,6 +278,7 @@ nonisolated extension OpenClawTranslation {
         fields["runId"] = run?["runId"]
         fields["text"] = run?["text"]
         fields["startedAt"] = run?["startedAt"]
+        fields["plan"] = run?["plan"]
         return fields.isEmpty ? nil : .object(fields)
     }
 

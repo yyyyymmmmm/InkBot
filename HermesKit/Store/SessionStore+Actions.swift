@@ -220,6 +220,16 @@ extension SessionStore {
         (recents + unreadRows + cron + messaging + archivedRows).first { $0.id == session.id && $0.profile == session.profile }
     }
 
+    /// Search uses the snapshot's indexes, not a fresh concatenation and scan of every slice per cell.
+    func matchesLocalSearch(_ session: SessionSummary, query: String) -> Bool {
+        var row = rowsById[session.id]
+        if let candidate = row, candidate.profile != session.profile {
+            // Two profiles may have identical session IDs. The preview index excludes unread-only rows.
+            row = previewRows[Self.writeKey(id: session.id, profile: session.profile)] ?? storedRow(session)
+        }
+        return SessionSearch.matches(session, query: query, cwd: row?.cwd, lineageRoot: row?.lineageRootId)
+    }
+
     // MARK: - Pin
 
     /// Pin / Unpin: the row moves to (or out of) Pinned now; a failure moves it back and throws.
@@ -318,6 +328,19 @@ extension SessionStore {
     /// the pull says so).
     @discardableResult
     func loadArchived() async -> Bool {
+        guard !stopped, !Task.isCancelled else { return false }
+        if let archiveLoad { return await archiveLoad.value }
+        let task = Task { [weak self] () -> Bool in
+            guard let self, !self.stopped, !Task.isCancelled else { return false }
+            defer { if !Task.isCancelled { self.archiveLoad = nil } }
+            return await self.readArchived()
+        }
+        archiveLoad = task
+        return await task.value
+    }
+
+    private func readArchived() async -> Bool {
+        let initial = archivedRows
         if archivedRows.isEmpty { archivedLoadState = .loading; onChange?() }
         let query = [URLQueryItem(name: "limit", value: "200"), URLQueryItem(name: "offset", value: "0"),
                      URLQueryItem(name: "min_messages", value: "0"), URLQueryItem(name: "archived", value: "only"),
@@ -325,26 +348,45 @@ extension SessionStore {
         do {
             let client = self.client
             let path = Self.legacyPath
-            let rows = try await Task.detached(priority: .utility) {
+            let request = Task.detached(priority: .utility) {
                 let data = try await client.rest("GET", path, query: query, body: nil)
                 let json = try JSONValue.parseFast(data)
-                return (json["sessions"]?.array ?? []).compactMap(SidebarSessionRow.init(json:))
-            }.value
+                guard let sessions = json["sessions"]?.array else { throw CocoaError(.fileReadCorruptFile) }
+                // Some gateways backfill live pins on every page. Older versions omit the flag.
+                return sessions.compactMap(SidebarSessionRow.init(json:)).filter { $0.archived != false }
+            }
+            var rows = try await withTaskCancellationHandler {
+                try await request.value
+            } onCancel: { request.cancel() }
+            guard !stopped, !Task.isCancelled else { return false }
+            if initial != archivedRows {
+                // An archive, restore, delete or title edit that finished during this GET wins.
+                func key(_ row: SidebarSessionRow) -> String { Self.writeKey(id: row.id, profile: row.profile) }
+                let old = Dictionary(initial.map { (key($0), $0) }, uniquingKeysWith: { first, _ in first })
+                let current = Dictionary(archivedRows.map { (key($0), $0) }, uniquingKeysWith: { first, _ in first })
+                let changed = Set(old.keys).union(current.keys).filter { old[$0] != current[$0] }
+                rows = archivedRows.filter { changed.contains(key($0)) } + rows.filter { !changed.contains(key($0)) }
+            }
             let earlier = Dictionary((archivedRows + recents + cron + messaging).map { (Self.writeKey(id: $0.id, profile: $0.profile), $0) },
                                      uniquingKeysWith: { first, _ in first })
-            archivedRows = rows
+            let changed = archivedRows != rows
+            if changed { archivedRows = rows; writeCache() }
             // [read-sync] Owner 2026-11-19: a chat read and then archived on another device reaches this one only here
             // (the list's pages leave archived chats out), so this read takes the gateway's read marks as a list page
             // does. Without it the chat's count stayed past what this device had seen: unread, and an unread archived
             // chat sits in its project's Active pile, with Unarchive as its only offer.
             if device.unread.absorbGatewayReads(archivedRows, previous: earlier) { persistState() }
+            let archivedLoadStateBeforeRead = archivedLoadState
             archivedLoadState = .ready
             AppLog.trace("sessions", "archived list: \(archivedRows.count) rows")
-            rebuild(force: true)
-            schedulePRDiscovery()
-            refreshLatest()
+            rebuild(force: archivedLoadStateBeforeRead != .ready)
+            if changed {
+                schedulePRDiscovery()
+                refreshLatest()
+            }
             return false
         } catch {
+            guard !stopped, !Task.isCancelled else { return false }
             AppLog.note("sessions", "archived list failed, kept \(archivedRows.count) rows: \(SessionsLoadWords.reason(for: error))")
             archivedLoadState = archivedRows.isEmpty
                 ? .failed(message: SessionsLoadWords.reason(for: error), busy: RosterRules.isGatewayBusy(error)) : .ready
@@ -1043,6 +1085,7 @@ extension SessionStore {
     /// nil means global (no detail reads); an empty set means resolve every scoped miss.
     func progressiveSearch(_ query: String, profiles: [String], known: Set<String>?,
                            publish: (@MainActor (SearchBatch) -> Void)? = nil) async -> SearchBatch {
+        guard !stopped, !Task.isCancelled, !client.isGatewayDown else { return SearchBatch(failed: true) }
         let owners = Array(Set(profiles.isEmpty ? ["default"] : profiles)).sorted()
         let client = self.client
         var batch = SearchBatch()

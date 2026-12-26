@@ -7,6 +7,7 @@ import UIKit
 
 nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, GatewayPluginSockets, GatewayDisplaySockets, GatewayTerminalSockets, GatewayKanbanSockets, ClientActivityReporting, Sendable {   // VOICE: GatewayTransfers; [browser] GatewayPluginSockets; [screen] GatewayDisplaySockets; [terminal] GatewayTerminalSockets; [kanban-live] GatewayKanbanSockets
     let account: GatewayAccount
+    let gatewayRoutes: GatewayRoutes?
 
     private let auth: GatewayAuth
     private let connection: GatewayConnection
@@ -27,6 +28,7 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     let outage = OutageGate()
     /// [load-cache] `GET /api/config` shared by the readers that only read it.
     let configReads = SharedConfigReads()
+    private let modelReads = SharedConfigReads(keepAnswers: false)
     let retryDue = Locked<Date?>(nil)
     let retryHub = Broadcast<Date?>()
 
@@ -41,6 +43,7 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
         self.account = stored.gatewayAccount ?? GatewayAccount(id: stored.url + "|" + stored.username, baseURL: base,
                                                                kind: stored.isNous ? .nous : .password, username: nil, label: stored.url)
         self.transport = transport
+        self.gatewayRoutes = stored.routes
         let sshRoute = transport.sshRoute ?? stored.ssh.map { SSHTunnelRoute(tunnels: .shared, savedLocalPort: $0.localPort) }
         self.sshRoute = sshRoute
         let auth = GatewayAuth(stored: stored, base: base, transport: transport, vault: vault, verified: verified,
@@ -54,6 +57,9 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
         let connection = GatewayConnection(base: base, socketProfile: socketProfile, auth: auth, transport: transport,
                                            outlets: outlets, timing: timing)
         self.connection = connection
+        transport.routeFallback.set { [weak connection] in
+            Task { await connection?.routeFellBack() }
+        }
         let (stream, continuation) = AsyncStream.makeStream(of: GatewayConnection.Command.self, bufferingPolicy: .unbounded)
         self.commands = continuation
         self.pathWatcher = watchNetwork ? PathWatcher(watchLAN: transport.routing.automatic) { change in continuation.yield(.path(change)) } : nil
@@ -97,12 +103,28 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     }
 
     func configData(_ query: [URLQueryItem], maxAge: TimeInterval) async throws -> Data {
-        try await configReads.data(query, maxAge: maxAge) { [self] in try await rest("GET", HermesPath.config, query: query, body: nil) }
+        guard !closed.value else { throw GatewayFailure.connectionChanged }
+        return try await configReads.data(query, maxAge: maxAge) { [self] in try await rest("GET", HermesPath.config, query: query, body: nil) }
     }
 
     /// `rest` with an explicit timeout (seconds, clamped to 1…120).
     func rest(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data?, timeout: TimeInterval) async throws -> Data {
-        try await send(method, path, query: query, body: body, contentType: "application/json", timeout: min(max(timeout, 1), 120))
+        let budget = min(max(timeout, 1), 120)
+        if method == "GET", body == nil, path == ChatCorePath.modelOptions {
+            // Settings, the job editor and new-chat picker can request the same catalogue simultaneously.
+            // The first two items below are local identity only, never sent to the gateway.
+            guard !closed.value else { throw GatewayFailure.connectionChanged }
+            try Task.checkCancellation()
+            let key = [URLQueryItem(name: "budget", value: String(budget)),
+                       URLQueryItem(name: "generation", value: transport.routing.hop?.generation.uuidString)] + query
+            let data = try await modelReads.data(key) { [self] in
+                try await send(method, path, query: query, body: nil, contentType: "application/json", timeout: budget)
+            }
+            try Task.checkCancellation()
+            guard !closed.value else { throw GatewayFailure.connectionChanged }
+            return data
+        }
+        return try await send(method, path, query: query, body: body, contentType: "application/json", timeout: budget)
     }
 
     // VOICE (spec 1x-voice §2.2, R5): multipart uploads and transcription need their own body type and up to 600 s.
@@ -125,15 +147,16 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
         // [load-cache] A write may change the config: what SharedConfigReads kept goes before it is sent and once it
         // is answered (a read that started meanwhile isn't kept either).
         let mayChangeConfig = !read && !(method == "POST" && path == LogUploader.route)
-        if mayChangeConfig { configReads.invalidate() }
-        defer { if mayChangeConfig { configReads.invalidate() } }
+        if mayChangeConfig { invalidateConfigurationReads() }
+        defer { if mayChangeConfig { invalidateConfigurationReads() } }
         if read, !outage.admit() {
             AppLog.trace("net", "read \(AppLog.path(url)) held: gateway known down (\(outage.heldFailure.code))")
             throw outage.heldFailure
         }
         let data: Data, response: HTTPURLResponse
         do {
-            (data, response) = try await auth.send(request)
+            let opening = method == "GET" && body == nil && HTTPTransport.isOpeningHistory(path, query: query, priority: Task.currentPriority)
+            (data, response) = try await auth.send(request, pool: opening ? .interactive : nil)
             if read { outage.note(status: response.statusCode) }
         } catch {
             if read, !Task.isCancelled { outage.note(failure: GatewayFailure.from(error)) }
@@ -146,6 +169,11 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
         return data
     }
 
+    private func invalidateConfigurationReads() {
+        configReads.invalidate()
+        modelReads.invalidate()
+    }
+
     /// Throws `RPCError` only (the contract), or `CancellationError` when the caller's task is cancelled:
     /// - the gateway's own error answer (its code and message);
     /// - `isTimeout`: sent, no answer within `timeout`;
@@ -155,8 +183,8 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     func call(_ method: String, _ params: JSONValue, timeout: Duration) async throws -> JSONValue {
         // [load-cache] As a REST write: the config readers' kept answer goes before and after.
         let writesConfig = SharedConfigReads.writes(rpc: method)
-        if writesConfig { configReads.invalidate() }
-        defer { if writesConfig { configReads.invalidate() } }
+        if writesConfig { invalidateConfigurationReads() }
+        defer { if writesConfig { invalidateConfigurationReads() } }
         if closed.value {
             AppLog.trace("net", "call \(method) not sent: client already shut down")
             throw RPCError.notSent(.connectionChanged)
@@ -195,6 +223,10 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
 
     var latestReady: JSONValue? { ready.value }
     var connectionState: ConnectionState { state }
+
+    /// The socket that actually reached gateway.ready, not the next REST request's tentative route.
+    static let routeChanged = Notification.Name("InkBot.GatewayRouteChanged")
+    var activeGatewayRoute: URL? { closed.value ? nil : connection.connectedRoute.value }
 
     func appDidBecomeActive() {
         guard !closed.value else { return }
@@ -384,6 +416,7 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
             return !done
         }
         guard first else { return false }
+        invalidateConfigurationReads()
         pathWatcher?.stop()
         commands.yield(.shutdown)
         commands.finish()
@@ -546,6 +579,9 @@ nonisolated final class PathWatcher: @unchecked Sendable { // State lives on `qu
             if change != .none { self.report(change) }
         }
         pendingWork = work
-        queue.asyncAfter(deadline: .now() + PathChange.settleSeconds, execute: work)
+        // Automatic mode verifies the existing socket before changing it. A shorter debounce
+        // on viable paths avoids spending two seconds on a vanished Wi-Fi interface.
+        let settle = watchLAN && path.status == .satisfied ? 0.35 : PathChange.settleSeconds
+        queue.asyncAfter(deadline: .now() + settle, execute: work)
     }
 }

@@ -4,6 +4,7 @@
 //
 // Rows covered: L440 (test10–test16), L441 (test17–test21).
 
+import UIKit
 import XCTest
 
 extension ComposerUITests {
@@ -384,7 +385,7 @@ extension ComposerUITests {
         }
     }
 
-    /// §9.7: a command row in the drawer stars from its hold menu (Favorite / Unfavorite) and from a leading swipe, in
+    /// §9.7: a command row in the drawer stars from its hold menu (Favorite / Unfavorite) and from a swipe, in
     /// the store the Commands sheet's star writes; the drawer's Favorites section follows at once. The keyboard's
     /// frame before, under and after the menu is logged (a context menu used to lower it).
     @MainActor func test24_FavoriteFromTheDrawer() throws {
@@ -411,12 +412,12 @@ extension ComposerUITests {
             XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Favorites")).firstMatch.waitForExistence(timeout: 5), "Favorites leads the drawer")
             Thread.sleep(forTimeInterval: 0.6)
             IPad.shot(app, "drawer-favorite-starred-\(name)", in: self)
-            // A leading swipe on /stop stars it too; its hold menu now reads Unfavorite… after one more swipe, gone again.
+            // A swipe stars /stop. Its hold menu can then remove it from Favorites.
             clear(app)
             type(app, "/sto")
             let stop = row(app, "/stop")
             XCTAssertTrue(stop.waitForExistence(timeout: 6))
-            stop.swipeRight()
+            if UIDevice.current.userInterfaceIdiom == .phone { stop.swipeLeft() } else { stop.swipeRight() }
             let swipe = app.buttons["Favorite"]
             if swipe.waitForExistence(timeout: 3) { IPad.shot(app, "drawer-favorite-swipe-\(name)", in: self); swipe.tap() }
             Thread.sleep(forTimeInterval: 1)

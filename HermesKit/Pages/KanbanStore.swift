@@ -52,6 +52,7 @@ final class KanbanStore {
     /// The shown board's snapshot (optimistic edits applied).
     private(set) var board: KanbanBoard?
     private(set) var boardError: String?
+    private(set) var loadInterrupted = false
     private(set) var loadingBoard = false
     private(set) var profiles: [KanbanProfile] = []
     /// `default_assignee` ('' when unset: an unassigned Ready task never runs).
@@ -536,6 +537,7 @@ final class KanbanStore {
             board = fresh
             boardReadOKAt = Date()
             boardError = nil
+            loadInterrupted = false
             loadingBoard = false
             if let latest = fresh.latestEventId {
                 // REST advanced beyond the socket: the socket can still answer pings while losing events.
@@ -569,6 +571,7 @@ final class KanbanStore {
         } catch {
             guard generation == boardGeneration, slug == self.slug, !(error is CancellationError) else { return nil }
             boardReadOKAt = nil   // gateway.ready reads again: the last word on this board is a failure
+            loadInterrupted = GatewayFailure.from(error).interruptsRead
             boardError = PagesREST.reason(error)
             loadingBoard = false
             onChange?()
@@ -617,6 +620,7 @@ final class KanbanStore {
         UserDefaults.standard.set(stored, forKey: Self.slugKey(account))
         boardGeneration += 1
         boardError = nil
+        loadInterrupted = false
         paintBoardFromCache()
         onChange?()
         Task { [weak self] in

@@ -16,12 +16,9 @@
 // - `-InkBotDebugLaunchHold <seconds>`       keep the launch screen up that long (screenshots of its states)
 // - `-InkBotDebugExposeStatus YES`           the offline screen's visible countdown is readable by UI tests (VoiceOver
 //                                        hears fixed words, never the number, so tests could not see it otherwise)
-// - `-InkBotDebugNoticeStay <seconds>`       the reconnect notice stays that long instead of 6 s (a UI test taps the
-//                                        bar buttons under it)
 // With `-InkBotDebugExposeStatus YES` the window also carries a one-point element "debug.activations" whose value counts
 // the activations that were returns and the ones that were not ("returns=1 moments=2"), so a UI test can tell that a
-// pull of the notification shade really reached `sceneDidBecomeActive`, and (once the reconnect notice has shown) an
-// element "debug.notice" whose value is the record of every sentence the notice put up: when, for how long, where.
+// pull of the notification shade really reached `sceneDidBecomeActive`.
 // [settings] … and "debug.power" ("saving still" / "normal moving"). `notifyutil -p hqn.power.toggle` (or the same
 // Darwin notification posted by a UI test) flips saving while the app runs.
 
@@ -62,49 +59,6 @@ enum OfflineDebug {
     static var storageFailure: Bool { defaults.string(forKey: "InkBotDebugStorageFailure") == "YES" }
     static var launchHold: TimeInterval { defaults.double(forKey: "InkBotDebugLaunchHold") }
     static var exposesStatus: Bool { defaults.bool(forKey: "InkBotDebugExposeStatus") }
-    static var noticeStay: TimeInterval? {
-        let seconds = defaults.double(forKey: "InkBotDebugNoticeStay")
-        return seconds > 0 ? seconds : nil
-    }
-
-    // The reconnect notice's record: "debug.notice" carries one line per sentence put up, oldest first (the last 16):
-    // "<shown at, seconds since 1970>;<seconds it stayed, -1 while up>;<x>,<y>,<width>,<height>;<sentence>".
-    private struct NoticeEntry { var start: Date; var end: Date?; var frame: CGRect; var sentence: String }
-    private static var notices: [NoticeEntry] = []
-    private static var noticeCount = 0
-    private static weak var noticeView: UIView?
-
-    static func noticeShown(_ sentence: String, frame: CGRect, in window: UIWindow?) {
-        guard exposesStatus else { return }
-        notices.append(NoticeEntry(start: Date(), end: nil, frame: frame, sentence: sentence))
-        noticeCount += 1
-        if notices.count > 16 { notices.removeFirst(notices.count - 16) }
-        publishNotices(in: window)
-    }
-
-    static func noticeGone() {
-        guard exposesStatus, let last = notices.indices.last, notices[last].end == nil else { return }
-        notices[last].end = Date()
-        publishNotices(in: noticeView?.window)
-    }
-
-    private static func publishNotices(in window: UIWindow?) {
-        let view = noticeView ?? {
-            let view = UIView(frame: CGRect(x: dp(2), y: 0, width: 1, height: 1))
-            view.isUserInteractionEnabled = false
-            view.isAccessibilityElement = true
-            view.accessibilityIdentifier = "debug.notice"
-            noticeView = view
-            return view
-        }()
-        if let window, view.superview !== window { window.addSubview(view) }
-        let lines = notices.map { entry -> String in
-            let stayed = entry.end.map { String(format: "%.2f", $0.timeIntervalSince(entry.start)) } ?? "-1"
-            let frame = [entry.frame.minX, entry.frame.minY, entry.frame.width, entry.frame.height].map { String(Int($0.rounded())) }.joined(separator: ",")
-            return String(format: "%.2f", entry.start.timeIntervalSince1970) + ";\(stayed);\(frame);\(entry.sentence)"
-        }
-        view.accessibilityValue = "n=\(noticeCount)\n" + lines.joined(separator: "\n")
-    }
 
     private static var returns = 0
     private static var moments = 0

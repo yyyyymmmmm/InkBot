@@ -317,7 +317,7 @@ import UIKit
         }
     }
 
-    @Test func aCustomSolidColorIsStoredAdaptsAndSkipsBlur() throws {
+    @Test func retiredSolidColorsAreNotRestoredAndKeepTheirStoredValues() throws {
         let (app, chats, suite, folder) = pair()
         app.setBlur(true)
         app.setColor(0x1E3A6E)
@@ -325,7 +325,8 @@ import UIKit
         #expect(app.source == .color(0x1E3A6E) && app.drawnIsSolid)
         #expect(BackdropWords.value(of: app) == String(localized: "Custom Color"))
         #expect(chats.followsApp && chats.drawn?.source == .color(0x1E3A6E) && chats.drawnIsSolid)
-        #expect(Backdrop(place: .app, defaults: suite, folder: folder).source == .color(0x1E3A6E))
+        #expect(Backdrop(place: .app, defaults: suite, folder: folder).source == nil)
+        #expect(suite.string(forKey: "hqn.appBackground.color") == "#1E3A6E")
         // Blur stays stored for photos, but solid pictures are made unblurred.
         let pic = try #require(app.picture(for: UITraitCollection(userInterfaceStyle: .dark)))
         #expect(!pic.blur && app.blur)
@@ -333,6 +334,8 @@ import UIKit
         // Switching to a preset clears the color key; garbage color reads as None; reset clears color.
         app.setPreset(.solidSage)
         #expect(suite.object(forKey: "hqn.appBackground.color") == nil && app.drawnIsSolid)
+        #expect(Backdrop(place: .app, defaults: suite, folder: folder).source == nil)
+        #expect(suite.string(forKey: "hqn.appBackground.preset") == BackdropPreset.solidSage.rawValue)
         suite.removeObject(forKey: "hqn.appBackground.preset")
         suite.set("#ZZZZZZ", forKey: "hqn.appBackground.color")
         #expect(Backdrop(place: .app, defaults: suite, folder: folder).source == nil)

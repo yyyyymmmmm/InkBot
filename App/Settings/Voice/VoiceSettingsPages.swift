@@ -61,7 +61,7 @@ import UIKit
         #endif
         var top = presenter
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-        SettingsScreens.presentSettings(from: top, services: model) { navigation in
+        SettingsScreens.presentDestination(from: top, services: model) { navigation in
             guard let root = navigation.viewControllers.first as? SettingsRootController else { return }
             let router = root.router
             let own = profile.isEmpty || profile == "default"
@@ -79,6 +79,10 @@ import UIKit
         }
     }
 
+    static func openDictationShortcut(router: SettingsRouter) {
+        router.push(String(localized: "Dictation Shortcut"), DictationShortcutPage())
+    }
+
     static func openDiagnostics(router: SettingsRouter) {
         let model = VoiceDiagnosticsModel(services: router.services)
         let page = SettingsPageController(title: String(localized: "Voice Diagnostics"), VoiceDiagnosticsView(model: model))
@@ -93,25 +97,25 @@ struct VoiceSectionView: View {
     let router: SettingsRouter
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             Section {
                 ForEach(VoiceSettingsCatalog.section.pages.filter { !Self.empty($0, store: router.gatewaySettings?.configStore) }) { page in
                     ValueRow(title: page.title, value: nil, systemImage: page.symbol) { ConfigScreens.open(page: page, router: router) }
                         .accessibilityIdentifier("config-page.\(page.key)")
                 }
             }
-            if !DeviceWord.isMac { DictationShortcutSection() }
-            if let client = (router.services as? AppModel)?.client {
+            if !DeviceWord.isMac || (router.services as? AppModel)?.client != nil {
                 Section {
-                    NavRow(title: String(localized: "Phone Calls (Beta)"), systemImage: "phone") {
-                        router.push(String(localized: "Phone Calls (Beta)"), PhoneSettingsView(accountID: client.account.id))
+                    if !DeviceWord.isMac { DictationShortcutRow(router: router) }
+                    if let client = (router.services as? AppModel)?.client {
+                        ValueRow(title: String(localized: "Phone Calls (Beta)"), value: nil, systemImage: "phone") {
+                            router.push(String(localized: "Phone Calls (Beta)"), PhoneSettingsView(accountID: client.account.id))
+                        }
+                        .accessibilityIdentifier("settings.phone-calls")
                     }
-                    .accessibilityIdentifier("settings.phone-calls")
-                } header: { InkBotSectionLabel { Text("Calls") } }
+                }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)
         #endif
@@ -125,30 +129,6 @@ struct VoiceSectionView: View {
         guard page.id == "transcription", let store, store.config != nil else { return false }
         let hidden = VoiceSettingsCatalog.hiddenNow(on: page, config: store.config)
         return store.fields(page).allSatisfy { hidden.contains($0.key) }
-    }
-}
-
-/// A row that opens something: a title, a line that says what, and a chevron.
-struct VoiceHintRow: View {
-    var title: String
-    var hint: String
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(alignment: .center, spacing: dp(16)) {
-                VStack(alignment: .leading, spacing: dp(4)) {
-                    Text(title).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
-                    Text(hint).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                SettingsChevron()  // [mac] Stress test 2026-10-28 #51: no › on the Mac
-            }
-            .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
-            .contentShape(Rectangle())
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -180,6 +160,21 @@ struct VoiceConversationPage: View {
         GatewayWordsWire.offered(config: router.gatewaySettings?.configStore?.config)
     }
 
+    /// Keep remote transcription, download and fallback notices visible. A working local
+    /// recognizer already identifies itself in the source picker.
+    static func transcriptionNotice(on: Bool, source: LiveWordsSource, gatewayOffered: Bool?,
+                                    local: LiveWords.Readiness, better: Bool, highAccuracy: ParakeetWords.Readiness) -> String? {
+        if !on { return VoiceSettingsCatalog.liveWordsNote(on: false, readiness: local) }
+        if source == .hermes { return VoiceSettingsCatalog.wordsFromHermesNote(offered: gatewayOffered) }
+        if better && highAccuracy == .ready { return nil }
+        let download = VoiceSettingsCatalog.betterWordsNote(on: better, readiness: highAccuracy)
+        switch local {
+        case .downloading, .unavailable:
+            let fallback = VoiceSettingsCatalog.liveWordsNote(on: true, readiness: local)
+            return [fallback, download].compactMap { $0 }.joined(separator: " ")
+        default: return download
+        }
+    }
 
     private var wordsFromBinding: Binding<LiveWordsSource> {
         Binding(get: { wordsFrom }, set: { source in
@@ -211,8 +206,27 @@ struct VoiceConversationPage: View {
         return tags.contains(wordsLanguage) ? tags : tags + [wordsLanguage]
     }
 
+    @ViewBuilder private func engineLabel(_ choice: TalkEngine) -> some View {
+        if DeviceWord.isMac {
+            InkBotOptionRowLabel(title: VoiceSettingsCatalog.engineTitle(choice), selected: shownEngine == choice,
+                                 detail: VoiceSettingsCatalog.engineHint(choice))
+        } else {
+            HStack(spacing: dp(InkBotSpacing.itemGap)) {
+                InkBotFormRow(value: choice == .gptLive
+                    ? String(localized: "settings.voice.live-rate", defaultValue: "~5¢/min") : nil) {
+                    Text(VoiceSettingsCatalog.engineTitle(choice))
+                        .font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+                }
+                InkBotCheckMark(selected: shownEngine == choice, reservesSpace: true)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+            .accessibilityHint(VoiceSettingsCatalog.engineHint(choice))
+        }
+    }
+
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             Section {
                 ForEach(TalkEngine.allCases, id: \.self) { choice in
                     Button {
@@ -220,18 +234,7 @@ struct VoiceConversationPage: View {
                         engine = choice
                         TalkController.chosenEngine = choice
                     } label: {
-                        HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 16) {   // [mac] Stress test 2026-10-28 #51 (round 6): the radio on the first line, not centred on the hint; round 7: the one radio gap
-                            InkBotRadioMark(selected: shownEngine == choice)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
-                            VStack(alignment: .leading, spacing: dp(4)) {
-                                Text(VoiceSettingsCatalog.engineTitle(choice)).foregroundStyle(Color.inkBotLabel)
-                                Text(VoiceSettingsCatalog.engineHint(choice)).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            Spacer(minLength: 0)
-                            InkBotCheckMark(selected: shownEngine == choice)
-                        }
-                        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
-                        .contentShape(Rectangle())
+                        engineLabel(choice)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(shownEngine == choice ? [.isButton, .isSelected] : .isButton)
@@ -240,22 +243,16 @@ struct VoiceConversationPage: View {
                 }
             } header: { InkBotSectionLabel {
                 Text("Voice Model")
-            } } footer: { InkBotSectionFooter {
-                Text(VoiceSettingsCatalog.engineNote)
-            } }
-            LiveVoiceSection(engine: shownEngine, router: router)   // [voice picker]
-            Section {
-                ValueRow(title: String(localized: "settings.voice.how-works", defaultValue: "How Voice Works"), value: nil) {
-                    guard let presenter = router.presenter else { return }
-                    TalkIntroSheet.present(.info, name: String(localized: "your bot"), from: presenter)
+            } } footer: {
+                if DeviceWord.isMac {
+                    InkBotSectionFooter { Text(VoiceSettingsCatalog.engineNote) }
+                } else if shownEngine.isLive {
+                    InkBotSectionFooter {
+                        Text(String(localized: "settings.voice.live-requirements", defaultValue: "GPT-Live requires an OpenAI key. Grok Live requires the InkBot add-on and a Grok login on your computer. If unavailable, calls continue in Standard."))
+                    }
                 }
-                .accessibilityHint(VoiceSettingsCatalog.howHint)
-                .help(VoiceSettingsCatalog.howHint)
-                .accessibilityIdentifier("voice.settings.how")
-            } header: { InkBotSectionLabel {
-                // Stress test 2026-10-28 #98, round 2 (both): every section on the page is named, not only the first.
-                Text("Help")
-            } }
+            }
+            LiveVoiceSection(engine: shownEngine, router: router)   // [voice picker]
             Section {
                 // Uniform 1-line rows in Live Words: details live in the section footer, accessibility hints, and Mac tooltips.
                 SwitchRow(title: VoiceSettingsCatalog.liveWordsTitle, isOn: Binding(
@@ -323,14 +320,12 @@ struct VoiceConversationPage: View {
                 .accessibilityIdentifier("voice.settings.word-fixes")
             } header: { InkBotSectionLabel {
                 Text("Live Words")
-            } } footer: { InkBotSectionFooter {
-                // With the larger model listening, Apple's engine (and whether it can run here) no longer matters.
-                Text(liveWords && wordsFrom == .hermes ? VoiceSettingsCatalog.wordsFromHermesNote(offered: hermesWordsOffered)
-                     : [VoiceSettingsCatalog.liveWordsNote(on: liveWords, readiness: betterWords && betterWordsReadiness == .ready ? .unknown : liveWordsReadiness),
-                        VoiceSettingsCatalog.betterWordsNote(on: liveWords && betterWords, readiness: betterWordsReadiness)]
-                    .compactMap { $0 }.joined(separator: " "))
-                    .accessibilityIdentifier("voice.settings.live-words-note")
-            } }
+            } } footer: {
+                if let note = Self.transcriptionNotice(on: liveWords, source: wordsFrom, gatewayOffered: hermesWordsOffered,
+                                                       local: liveWordsReadiness, better: betterWords, highAccuracy: betterWordsReadiness) {
+                    InkBotSectionFooter { Text(note).accessibilityIdentifier("voice.settings.live-words-note") }
+                }
+            }
             .task {
                 let offered = await LiveWordsEngine.offeredLocales()
                 let mine = LiveWordsEngine.choices(preferred: Locale.preferredLanguages, keyboards: LiveWords.keyboardLanguages)
@@ -353,10 +348,15 @@ struct VoiceConversationPage: View {
                     .accessibilityHint(sendHint)
                     .help(sendHint)
                     .accessibilityIdentifier("voice.settings.send-on-release")
-            } header: { InkBotSectionLabel {
-                Text("Microphone")
-            } }
+            }
             Section {
+                ValueRow(title: String(localized: "settings.voice.how-works", defaultValue: "How Voice Works"), value: nil) {
+                    guard let presenter = router.presenter else { return }
+                    TalkIntroSheet.present(.info, name: String(localized: "your bot"), from: presenter)
+                }
+                .accessibilityHint(VoiceSettingsCatalog.howHint)
+                .help(VoiceSettingsCatalog.howHint)
+                .accessibilityIdentifier("voice.settings.how")
                 ValueRow(title: String(localized: "Voice Diagnostics"), value: nil) {
                     VoiceSettingsScreens.openDiagnostics(router: router)
                 }
@@ -364,11 +364,9 @@ struct VoiceConversationPage: View {
                 .help(VoiceSettingsCatalog.diagnosticsHint)
                 .accessibilityIdentifier("voice.settings.diagnostics")
             } header: { InkBotSectionLabel {
-                Text("Diagnostics")
+                Text("Help")
             } }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)
         #endif
@@ -399,7 +397,7 @@ struct VoiceFieldsPage: View {
     @State private var phoneVoiceLabel = PhoneVoicePreference.automatic
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             if readsReplies {
                 Section {
                     SwitchRow(title: String(localized: "Read Replies Aloud"), isOn: Binding(
@@ -410,28 +408,21 @@ struct VoiceFieldsPage: View {
                             TalkController.readsRepliesAloud = on
                         }))
                         .accessibilityIdentifier("voice.settings.read-replies")
-                } header: { InkBotSectionLabel {
-                    // Stress test 2026-10-28 #98, round 2 (both): named like the Voice section under it.
-                    Text("Read Aloud")
-                } }
-                // This iPhone: which voice reads replies (§7.7). Never written to the gateway's tts.provider.
-                Section {
+                    // This device's reading voice is independent of the gateway's tts.provider.
                     ForEach(PhoneVoiceChoice.allCases, id: \.self) { choice in
                         Button {
                             Haptics.play(.selection)
                             replyVoice = choice
                             PhoneVoiceChoice.set(choice)
                         } label: {
-                            InkBotOptionRowLabel(title: choice.title, selected: replyVoice == choice)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
-                            .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
-                            .contentShape(Rectangle())
+                            InkBotOptionRowLabel(title: choice.title, selected: replyVoice == choice)
                         }
                         .accessibilityAddTraits(replyVoice == choice ? .isSelected : [])
                         .accessibilityIdentifier("voice.settings.reply-voice.\(choice.rawValue)")
                         .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
                     }
                 } header: { InkBotSectionLabel {
-                    Text(String(localized: "Voice"))
+                    Text("Read Aloud")
                 } } footer: {
                     if suggestsBetterVoice {
                         InkBotSectionFooter {
@@ -455,7 +446,6 @@ struct VoiceFieldsPage: View {
                     Text("These Text to Speech settings are \(SettingsWords.possessive(botName)) own.")
                         .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color.inkBotLabel2)
-                        .padding(.vertical, dp(2))
                         .accessibilityIdentifier("voice.settings.bot-scope")
                 }
             }
@@ -466,13 +456,10 @@ struct VoiceFieldsPage: View {
                 Section {
                     Text("Connect to your gateway to change these settings.")
                         .foregroundStyle(Color.inkBotLabel2)
-                        .padding(.vertical, dp(6))
                         .accessibilityIdentifier("voice.settings.no-gateway")
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .inkBotMacListHeight()   // [mac] Stress test 2026-10-31 (#9 again): Speech to Text's empty state centred, not near the top
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)
@@ -537,7 +524,8 @@ struct VoiceGatewayFields: View {
                     .accessibilityIdentifier("voice.settings.empty")
                 }
             }
-            let sections = VoiceSettingsCatalog.sections(fields, key: \.key, closesSection: Self.hasFooter)
+            // Descriptions are hints, not visible footers. Group only by provider boundaries.
+            let sections = Self.groups(fields)
             ForEach(sections, id: \.first?.key) { section in
                 Section {
                     ForEach(section) { field in row(field) }
@@ -548,7 +536,9 @@ struct VoiceGatewayFields: View {
         }
     }
 
-    private static func hasFooter(_ field: ConfigFieldModel) -> Bool { field.control != .toggle && field.description != nil }
+    static func groups(_ fields: [ConfigFieldModel]) -> [[ConfigFieldModel]] {
+        VoiceSettingsCatalog.sections(fields, key: \.key) { _ in false }
+    }
 
     @ViewBuilder private func row(_ field: ConfigFieldModel) -> some View {
         if field.key == "tts.elevenlabs.voice_id" {
@@ -613,7 +603,7 @@ struct ElevenLabsVoicePage: View {
     private var client: (any GatewayClient)? { (services as? AppModel)?.client }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             ConfigFailureSection(store: store)
             // Your named voices first; a custom voice's ID below them (UX study #49).
             if voices.phase == .loading {
@@ -626,9 +616,7 @@ struct ElevenLabsVoicePage: View {
                             store.set(Self.key, .string(voice.id))
                             text = voice.id
                         } label: {
-                            InkBotOptionRowLabel(title: voice.label, selected: voice.id == current)   // [mac] Stress test 2026-10-28 #51: a leading radio on the Mac
-                            .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
-                            .contentShape(Rectangle())
+                            InkBotOptionRowLabel(title: voice.label, selected: voice.id == current)
                         }
                         .accessibilityAddTraits(voice.id == current ? .isSelected : [])
                         .accessibilityIdentifier("config-option.\(voice.id)")
@@ -655,9 +643,7 @@ struct ElevenLabsVoicePage: View {
                     EmptyView()
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(store.failure?.text)
         .onAppear {
             guard !started else { return }
@@ -688,19 +674,15 @@ struct WordFixesPage: View {
     @State private var confirmingRemoveAll = false
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             Section {
                 ForEach(fixes, id: \.heard) { fix in
                     HStack(alignment: .center, spacing: dp(12)) {
-                        VStack(alignment: .leading, spacing: dp(4)) {
-                            Text(fix.meant).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
-                            Text(VoiceSettingsCatalog.wordFixHeard(fix.heard)).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
-                                .fixedSize(horizontal: false, vertical: true)
+                        InkBotFormRow(value: VoiceSettingsCatalog.wordFixHeard(fix.heard)) {
+                            Text(fix.meant).foregroundStyle(Color.inkBotLabel)
                         }
-                        Spacer(minLength: 0)
                         MacRemoveButton(identifier: "voice.word-fixes.remove.\(fix.heard)") { remove(fix) }
                     }
-                    .inkBotRowPadding(4)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("voice.word-fixes.\(fix.heard)")
                     // A mouse has no swipe: the same Delete on a right-click (and a touch and hold).
@@ -730,9 +712,7 @@ struct WordFixesPage: View {
                         .accessibilityIdentifier("voice.word-fixes.remove-all")
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)
         #endif
@@ -767,7 +747,7 @@ struct AddWordFixPage: View {
     }
 
     var body: some View {
-        Form {
+        Form { Group {
             Section {
                 TextField("Heard as (e.g. clawed code)", text: $heard)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -784,7 +764,7 @@ struct AddWordFixPage: View {
                     .disabled(!canSave)
                     .accessibilityIdentifier("voice.word-fix.save")
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .inkBotGroupedPage()
         .onAppear { focused = true }

@@ -63,21 +63,21 @@ struct GroupRowView: View {
 
     private var large: Bool { typeSize.isAccessibilitySize }
     /// [desktoplook2] The desktop roster's metrics (as `BotRowView`'s desktop row): 32 pt face, one-line preview, 60 pt.
-    private var desk: Bool { Theme.isDesktop && !large }
+    private var desk: Bool { Theme.isDesktop && !large && !BotRowMetrics.phone }
 
     var body: some View {
         HStack(alignment: large ? .top : .center, spacing: 0) {
             HStack(alignment: large ? .top : .center, spacing: desk ? DesktopRows.gap : BotRowMetrics.gap) {
                 // [compact] A bot row's metrics (BotRowMetrics): the face, gap, padding and height match the rows around it.
                 GroupAvatar(image: room.image, faces: room.faces, size: desk ? DesktopRows.face : BotRowMetrics.face)
+                    .frame(width: desk ? DesktopRows.face : BotRowMetrics.slot)
                     .padding(.top, large ? dp(4) : 0)
-                VStack(alignment: .leading, spacing: desk || Density.compact ? dp(1) : dp(4)) {   // [ui-sizing] Compact, as a bot row
+                VStack(alignment: .leading, spacing: desk ? dp(1) : BotRowMetrics.textGap) {
                     HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                             Text(room.name)
-                                // [mac-polish-1209] Mac: regular at rest, medium while unread, so the list isn't all bold; the iPhone keeps semibold.
-                                .font(Font.inkBot(desk ? DesktopRows.titleStyle : Density.compact ? .callout : .body,
-                                              weight: DeviceWord.isMac ? (room.unread ? .medium : .regular) : .semibold))
+                                .font(Font.inkBot(desk ? DesktopRows.titleStyle : BotRowMetrics.title,
+                                                  weight: BotRowMetrics.weight(unread: room.unread)))
                                 .foregroundStyle(Color.inkBotLabel)
                                 .lineLimit(large ? nil : 1)
                             // Hidden, as a hidden bot's row says (audit 05-10).
@@ -101,10 +101,10 @@ struct GroupRowView: View {
                         }
                     }
                 }
-                .frame(minHeight: desk ? 0 : Density.ios(52, 34))
+                .frame(minHeight: desk || BotRowMetrics.phone ? 0 : Density.ios(52, 34))
             }
             .padding(.vertical, desk ? DesktopRows.padV : BotRowMetrics.padV)
-            .padding(.horizontal, ListGutter.side)   // [botsminimal] no ⋯: the time meets the edge
+            .rosterColumn()
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
@@ -137,9 +137,9 @@ struct GroupRowView: View {
     private var bottomLine: some View {
         HStack(alignment: .top, spacing: dp(6)) {
             Text(room.line)
-                .font(Font.inkBot(desk ? DesktopRows.previewStyle : Density.compact ? .footnote : .subheadline))
+                .font(Font.inkBot(desk ? DesktopRows.previewStyle : BotRowMetrics.detail))
                 .foregroundStyle(lineColor)
-                .lineLimit(large ? 3 : desk ? DesktopRows.previewLines : Density.compact ? 1 : 2)
+                .lineLimit(large ? 3 : desk ? DesktopRows.previewLines : (BotRowMetrics.phone || Density.compact) ? 1 : 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !large { marks(topPadded: true) }
         }
@@ -161,7 +161,7 @@ struct GroupRowView: View {
                 .padding(.top, topPadded ? max(0, (previewLine - min(glyph, 26)) / 2) : 0)
         }
         if room.unread {
-            let dot = desk ? 8 : Density.ios(16, 10)   // [ui-sizing] a bot row's dot, Compact's too
+            let dot: CGFloat = desk || BotRowMetrics.phone ? 8 : Density.ios(16, 10)
             Circle()
                 .fill(room.muted ? Color.inkBotLabel3 : Color.inkBotTint)
                 .frame(width: dot, height: dot)

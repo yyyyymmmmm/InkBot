@@ -142,12 +142,11 @@ final class OtherAppsViewController: UIViewController, UICollectionViewDelegate 
                     RowMoreMenu.open(menu, from: cell)
                 }
             }
-            cell.contentConfiguration = UIHostingConfiguration {
-                SessionRowView(session: displayed, ownerName: owner.name, ownerHead: owner.head,
-                               time: ListTime.string(session.lastActive), busy: busy, detail: detail, muted: muted,
-                               titleLines: 2, onMore: onMore)
-            }.inkBotMargins()
-            .margins(.all, 0)
+            let content = SessionRowView(session: displayed, ownerName: owner.name, ownerHead: owner.head,
+                                         time: ListTime.string(session.lastActive), busy: busy, detail: detail, muted: muted,
+                                         titleLines: 2, onMore: onMore)
+            content.registerSwipe(on: cell)
+            cell.contentConfiguration = UIHostingConfiguration { content }.inkBotMargins().margins(.all, 0)
             cell.accessibilityIdentifier = "session-row-\(session.id)"
             cell.configurationUpdateHandler = { cell, state in
                 #if targetEnvironment(macCatalyst)

@@ -195,7 +195,7 @@ struct ConnectAppsSetupView: View {
     @State private var triedGatewayKey = false
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             Section {
                 VStack(spacing: dp(12)) {
                     HStack(spacing: dp(10)) {
@@ -288,8 +288,6 @@ struct ConnectAppsSetupView: View {
                 .padding(.vertical, dp(4))
             }
         }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("connect-apps.setup")
         .onChange(of: model.phase) { key = "" }
@@ -326,7 +324,7 @@ struct ConnectAppsHomeView: View {
     private func open(_ toolkit: ComposioToolkit) { push(ConnectAppController(model: model, toolkit: toolkit, push: push)) }
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             if !model.query.trimmingCharacters(in: .whitespaces).isEmpty {
                 results
             } else {
@@ -353,15 +351,13 @@ struct ConnectAppsHomeView: View {
                         .accessibilityIdentifier("connect-category-\(category.id)")
                     }
                     Button { push(SearchPageHost(rootView: ConnectAllAppsView(model: model, push: push)).titled(String(localized: "All Apps"))) } label: {
-                        browseRow("All Apps", symbol: "square.grid.2x2.fill", color: Color(uiColor: UIColor(rgb: 0x636366)))
+                        browseRow(String(localized: "All Apps"), symbol: "square.grid.2x2.fill", color: Color(uiColor: UIColor(rgb: 0x636366)))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("connect-apps.all")
                 } header: { InkBotSectionLabel { Text("Browse") } }
             }
         }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
         .searchable(text: $model.query, prompt: "Search Apps")
         .refreshable { await model.loadHome(); await model.loadBots() }
         .accessibilityIdentifier("connect-apps.home")
@@ -393,6 +389,7 @@ struct ConnectAppsHomeView: View {
     }
 
     private var botsRow: some View {
+        #if targetEnvironment(macCatalyst)
         let words = model.botsRow
         return HStack(spacing: dp(12)) {
             if model.onBots.isEmpty {
@@ -410,6 +407,10 @@ struct ConnectAppsHomeView: View {
         }
         .padding(.vertical, dp(4))
         .contentShape(Rectangle())
+        #else
+        let selection = model.botStates == nil ? nil : "\(model.onBots.count)/\(model.bots.count)"
+        return SettingsDisclosureFace(title: String(localized: "Bots"), systemImage: "person.2", value: selection)
+        #endif
     }
 
     @ViewBuilder private var connectedSection: some View {
@@ -459,6 +460,7 @@ struct ConnectAppsHomeView: View {
     }
 
     private func browseRow(_ title: String, symbol: String, color: Color) -> some View {
+        #if targetEnvironment(macCatalyst)
         HStack(spacing: dp(12)) {
             Image(systemName: symbol).font(Font.inkBotSystem(size: 14, weight: .semibold)).foregroundStyle(.white).frame(width: dp(29), height: dp(29))
                 .background(color, in: RoundedRectangle(cornerRadius: dp(8))).accessibilityHidden(true)
@@ -466,6 +468,9 @@ struct ConnectAppsHomeView: View {
             SettingsChevron()
         }
         .contentShape(Rectangle())
+        #else
+        SettingsDisclosureFace(title: title, systemImage: symbol, value: nil)
+        #endif
     }
 
     @ViewBuilder private var results: some View {
@@ -500,6 +505,7 @@ struct ConnectAppRow: View {
 
     var body: some View {
         Button { open(toolkit) } label: {
+            #if targetEnvironment(macCatalyst)
             HStack(spacing: dp(12)) {
                 AppLogo(slug: toolkit.slug, name: toolkit.name, logo: toolkit.logo, size: dp(34))
                 VStack(alignment: .leading, spacing: dp(4)) {
@@ -519,6 +525,19 @@ struct ConnectAppRow: View {
             }
             .padding(.vertical, dp(4))
             .contentShape(Rectangle())
+            #else
+            HStack(spacing: dp(SettingsListMetrics.iconGap)) {
+                AppLogo(slug: toolkit.slug, name: toolkit.name, logo: toolkit.logo, size: dp(SettingsListMetrics.iconSlot))
+                    .accessibilityHidden(true)
+                SettingsRowLabel(title: toolkit.name, keepsColumn: false,
+                                 value: toolkit.needsSignIn ? String(localized: "Needs a new sign-in")
+                                    : (style == .list && toolkit.connected ? String(localized: "Connected") : nil),
+                                 valueColor: toolkit.needsSignIn ? Color.inkBotOrange : nil)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                SettingsChevron()
+            }
+            .contentShape(Rectangle())
+            #endif
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("connect-app-row-\(toolkit.slug)")
@@ -536,7 +555,7 @@ struct ConnectCategoryView: View {
     @State private var filter = ""
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             Section {
                 if let error {
                     ConnectNotice(notice: .init(title: String(localized: "Couldn’t Load Apps"), message: error, isError: true))
@@ -548,12 +567,8 @@ struct ConnectCategoryView: View {
                 } else {
                     SkeletonLine(); SkeletonLine(); SkeletonLine()
                 }
-            } footer: { InkBotSectionFooter {
-                Text("\(DeviceWord.Tap) an app to see what your bots can do with it, then connect it.")
-            } }
+            }
         }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
         .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search \(category.title)")
         .task { await load() }
     }
@@ -585,7 +600,7 @@ struct ConnectAllAppsView: View {
     @State private var generation = 0
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             Section {
                 if let error, items == nil {
                     ConnectNotice(notice: .init(title: String(localized: "Couldn’t Load Apps"), message: error, isError: true))
@@ -606,8 +621,6 @@ struct ConnectAllAppsView: View {
                 }
             }
         }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Apps")
         .accessibilityIdentifier("connect-apps.all-list")
         .task { await load(reset: true) }
@@ -648,7 +661,7 @@ struct ConnectAppsBotsView: View {
     @Bindable var model: ComposioModel
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             if model.readOnly {
                 Section { Text("This gateway is read-only. Turn bots on from a gateway you can change.").foregroundStyle(Color.inkBotLabel2).padding(.vertical, dp(4)) }
             } else {
@@ -692,8 +705,6 @@ struct ConnectAppsBotsView: View {
                 }
             } }
         }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
         .accessibilityIdentifier("connect-apps.bots")
         .task { if model.botStates == nil { await model.loadBots() } }
     }
@@ -787,6 +798,7 @@ private struct ComposioAccessSummary: View {
 }
 
 struct ConnectAppView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: ComposioModel
     @State var toolkit: ComposioToolkit
     @Bindable var connect: ComposioConnect
@@ -812,7 +824,7 @@ struct ConnectAppView: View {
     private var name: String { toolkit.name }
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             appHeader
             if !fine { authorization }
             if let account = toolkit.account, toolkit.connected { accountSection(account) }
@@ -827,7 +839,6 @@ struct ConnectAppView: View {
                 Section { connectButton.listRowBackground(Color.clear).inkBotDesktopBareRow() }
             }
         }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !DeviceWord.isMac && !fine && !toolkit.noAuth {
                 connectButton
@@ -836,7 +847,6 @@ struct ConnectAppView: View {
                     .background(Color.inkBotGroupedPage)
             }
         }
-        .inkBotSettingsList()
         .accessibilityIdentifier("connect-app.page")
         .interactiveDismissDisabled(connect.phase == .signIn)
         .task { if tools == nil { await loadActions() } }
@@ -1067,25 +1077,30 @@ struct ConnectAppView: View {
         let identity = model.identities[account.id]
         let title = account.title(number: number, identity: identity)
         HStack(spacing: dp(12)) {
-            VStack(alignment: .leading, spacing: dp(4)) {
-                Text(title).foregroundStyle(Color.inkBotLabel).lineLimit(1).truncationMode(.middle)
-                if let email = account.emailLine(identity: identity) {
-                    Text(email).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1).truncationMode(.middle)
+            Button { openAccount(account) } label: {
+                HStack(spacing: dp(8)) {
+                    VStack(alignment: .leading, spacing: dp(4)) {
+                        Text(title).font(Font.inkBot(.body, weight: .medium)).foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 2).truncationMode(.middle)
+                        if let email = account.emailLine(identity: identity) {
+                            Text(email).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(typeSize.isAccessibilitySize ? nil : 2).truncationMode(.middle)
+                        }
+                        if account.needsSignIn {
+                            Text("Needs a new sign-in").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotOrange)
+                        } else {
+                            let date = ComposioCatalog.connectedDate(account.createdAt)
+                            Text([String(localized: "Connected"), date].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+                        }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    SettingsChevron().accessibilityHidden(true)
                 }
-                if account.needsSignIn {
-                    Text("Needs a new sign-in").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotOrange)
-                } else {
-                    let date = ComposioCatalog.connectedDate(account.createdAt)
-                    Text([String(localized: "Connected"), date].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
-                }
+                .frame(minHeight: dp(44))
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture { openAccount(account) }
+            .buttonStyle(InkBotPressStyle.row)
             .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { openAccount(account) }
             .accessibilityIdentifier("connect-app.account-\(number)")
             if busyAccount == account.id {
                 ProgressView()
@@ -1102,9 +1117,6 @@ struct ConnectAppView: View {
                 .inkBotIconLabel("\(title) Options")
                 .accessibilityIdentifier("connect-app.account-menu-\(number)")
             }
-            SettingsChevron()
-                .onTapGesture { openAccount(account) }
-                .accessibilityHidden(true)
         }
         .padding(.vertical, dp(4))
     }
@@ -1259,6 +1271,7 @@ final class ConnectAccountController: UIHostingController<InkBotScaledRoot<Conne
 /// One account of an app: its name, who it is signed in as, its state and date, Composio's code for it, and
 /// Disconnect. The account comes from the model's list, so a rename here shows on the app page too.
 struct ConnectAccountView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: ComposioModel
     let toolkit: ComposioToolkit
     let accountID: String
@@ -1279,15 +1292,13 @@ struct ConnectAccountView: View {
     private var account: ComposioAccount? { list.first { $0.id == accountID } }
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             if let account {
                 content(account)
             } else {
                 Section { Text("This account is no longer connected.").foregroundStyle(Color.inkBotLabel2) }
             }
         }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
         .accessibilityIdentifier("connect-account.page")
         .task {
             // Asked again on open: a renamed or re-signed account may have changed.
@@ -1304,7 +1315,7 @@ struct ConnectAccountView: View {
             VStack(spacing: dp(8)) {
                 AppLogo(slug: toolkit.slug, name: toolkit.name, logo: toolkit.logo, size: dp(56))
                 Text(title).font(Font.inkBot(.title2, weight: .inkBotBold)).foregroundStyle(Color.inkBotLabel).multilineTextAlignment(.center)
-                    .lineLimit(2).truncationMode(.middle).accessibilityIdentifier("connect-account.title")
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 3).truncationMode(.middle).accessibilityIdentifier("connect-account.title")
                 if account.needsSignIn {
                     ConnectorStateBadge(words: String(localized: "Needs a new sign-in"), tone: .warn)
                     if !account.reason.isEmpty {
@@ -1366,7 +1377,7 @@ struct ConnectAccountView: View {
                 if let notice { Text(notice).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("connect-account.notice") }
                 else { Text("Your bots pick an account by its name.") }
                 if !account.wordID.isEmpty {
-                    Text("Composio code: \(account.wordID)").font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel3).textSelection(.enabled)
+                    Text("Composio code: \(account.wordID)").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
                         .accessibilityIdentifier("connect-account.code")
                 }
             }
@@ -1427,7 +1438,7 @@ struct ConnectActionsView: View {
 
     var body: some View {
         let shown = tools.filter { filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter) || $0.description.localizedCaseInsensitiveContains(filter) }
-        List {
+        InkBotSettingsList {
             if shown.isEmpty { Text("No Results for “\(filter)”").foregroundStyle(Color.inkBotLabel2) }
             ForEach(shown) { tool in
                 VStack(alignment: .leading, spacing: dp(4)) {
@@ -1437,8 +1448,6 @@ struct ConnectActionsView: View {
                 .padding(.vertical, dp(4))
             }
         }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
         .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Actions")
         .accessibilityIdentifier("connect-app.actions-list")
     }

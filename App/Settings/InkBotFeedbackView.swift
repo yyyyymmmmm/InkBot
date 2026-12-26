@@ -51,7 +51,7 @@ struct InkBotFeedbackView: View {
     }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             if let receipt {
                 Section {
                     Label("Feedback submitted", systemImage: "checkmark.circle")
@@ -87,9 +87,7 @@ struct InkBotFeedbackView: View {
                 }
             }
             if !service.records.isEmpty { history }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .tint(Color.inkBotTint)
         .navigationTitle("Feedback")
         .navigationBarTitleDisplayMode(.inline)
@@ -134,7 +132,7 @@ struct InkBotFeedbackView: View {
                                 .clipShape(.rect(cornerRadius: 8))
                                 .overlay(alignment: .topTrailing) {
                                     Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette)
-                                        .foregroundStyle(Color.inkBotLabel, .background)
+                                        .foregroundStyle(Color.inkBotLabel, Color.inkBotGroupedCard)
                                 }
                         }
                         .buttonStyle(.borderless)
@@ -167,8 +165,8 @@ struct InkBotFeedbackView: View {
 
     private var privacy: some View {
         Section {
-            HStack(spacing: dp(12)) {
-                Image(systemName: "envelope").frame(width: dp(28)).foregroundStyle(Color.inkBotLabel).accessibilityHidden(true)
+            HStack(spacing: dp(SettingsListMetrics.iconGap)) {
+                SettingsIndexIcon(symbol: "envelope")
                 TextField("Email or WeChat ID", text: $contact, prompt: Text("Email or WeChat ID").foregroundColor(.inkBotLabel2))
                     .autocorrectionDisabled().textInputAutocapitalization(.never)
                     .onChange(of: contact) { _, value in

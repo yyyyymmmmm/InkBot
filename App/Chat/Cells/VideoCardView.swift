@@ -207,7 +207,7 @@ final class VideoCardView: UIView {
 
         // Pin badge
         pinBadge.contentMode = .center
-        pinBadge.tintColor = .white
+        pinBadge.tintColor = ChatPalette.onTintFill
         pinBadge.backgroundColor = ChatPalette.orange
         pinBadge.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
         pinBadge.clipsToBounds = true

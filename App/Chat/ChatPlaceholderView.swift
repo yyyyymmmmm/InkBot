@@ -9,6 +9,7 @@ import UIKit
 final class ChatPlaceholderView: UIView, UITextFieldDelegate {
     enum Mode: Equatable {
         case loading
+        case working
         case failed(String)
         case empty(name: String, head: JSONValue?, profile: String, intro: Intro = Intro())
     }
@@ -400,6 +401,8 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
     /// What the intro left out to fit its room (see layoutSubviews), shown again before each fitting.
     private var squeezed: [UIView] = []
 
+    private var firstWorkLine: UIStackView?
+
     private func apply() {
         unsqueeze()
         starterList?.removeFromSuperview()
@@ -414,7 +417,30 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
         for label in [titleLabel, roleLabel, bodyLabel] { label.textAlignment = .center }
         bodyLabel.textColor = ChatPalette.label2
         skeleton.isHidden = !loading
-        stack.isHidden = loading || mode == nil
+        stack.isHidden = loading || mode == .working || mode == nil
+        if mode == .working {
+            if firstWorkLine == nil {
+                let orb = WorkProgressOrb()
+                orb.widthAnchor.constraint(equalToConstant: dp(17)).isActive = true
+                orb.heightAnchor.constraint(equalTo: orb.widthAnchor).isActive = true
+                let label = UILabel()
+                label.font = InkBotFont.preferred(.subheadline)
+                label.adjustsFontForContentSizeCategory = true
+                label.textColor = ChatPalette.label
+                label.text = String(localized: "Working…")
+                let line = UIStackView(arrangedSubviews: [orb, label])
+                line.alignment = .center
+                line.spacing = dp(8)
+                line.accessibilityIdentifier = "chat.waitingForFirstRow"
+                line.isAccessibilityElement = true
+                line.accessibilityLabel = label.text
+                addSubview(line)
+                firstWorkLine = line
+            }
+        } else {
+            firstWorkLine?.removeFromSuperview()
+            firstWorkLine = nil
+        }
         switch mode {
         case .failed(let reason):
             head.isHidden = true
@@ -509,6 +535,16 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        if let line = firstWorkLine {
+            card.isHidden = true
+            let side = ChatMetrics.sideInset
+            let size = line.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+            let height = min(bounds.height, max(dp(44), size.height))
+            let width = min(max(0, bounds.width - 2 * side), size.width)
+            let x = effectiveUserInterfaceLayoutDirection == .rightToLeft ? bounds.maxX - side - width : side
+            line.frame = CGRect(x: x, y: max(0, bounds.maxY - height - dp(8)), width: width, height: height)
+            return
+        }
         let side = ChatMetrics.sideInset
         let column = bounds.width - 2 * side
         // [Mac AAA 2026-11-16] The skeleton keeps to the reading column the rows will draw in (centred, at most

@@ -276,14 +276,14 @@ final class ScreenControlBar: UIView {
         controlRow.alignment = stacked ? .fill : .center
         buttons.axis = large ? .vertical : .horizontal
         buttons.distribution = stacked && !large ? .fillEqually : .fill
-        // Side by side, the caption and the buttons are one line each: a stack view splits a row in half between
-        // texts that may wrap, whatever their sizes. Stacked (large text, or two buttons on a narrow screen) they wrap.
-        caption.numberOfLines = stacked ? 0 : 1
-        caption.adjustsFontSizeToFitWidth = !stacked
-        caption.minimumScaleFactor = 0.8
+        // Portrait has room for a second line. Reserve the single-line bar for landscape
+        // typing, where the remote screen and keyboard need the available height.
+        caption.numberOfLines = stacked ? 0 : (short ? 1 : 2)
+        caption.adjustsFontSizeToFitWidth = false
+        caption.accessibilityLabel = model.caption
         for button in [take, give, force] {
             var config = button.configuration
-            config?.titleLineBreakMode = large ? .byWordWrapping : .byTruncatingTail
+            config?.titleLineBreakMode = stacked ? .byWordWrapping : .byTruncatingTail
             button.configuration = config
         }
 

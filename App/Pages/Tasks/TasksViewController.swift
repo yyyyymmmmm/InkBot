@@ -204,7 +204,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
     }
 
     private lazy var addItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(image: UIImage(systemName: "plus"), primaryAction: UIAction { [weak self] _ in self?.newTask() })
+        let item = UIBarButtonItem(image: InkGlyph.barImage("plus"), primaryAction: UIAction { [weak self] _ in self?.newTask() })
         item.accessibilityLabel = String(localized: "New Task")
         item.accessibilityIdentifier = "tasks.new"
         DesktopBars.markThin(item)
@@ -227,7 +227,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         let menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
             MainActor.assumeIsolated { done(self?.selectionMoveChoices() ?? []) }
         }])
-        let item = UIBarButtonItem(title: String(localized: "Move To"), image: UIImage(systemName: "folder"), menu: menu)
+        let item = UIBarButtonItem(title: String(localized: "Move To"), image: InkGlyph.barImage("folder"), menu: menu)
         item.accessibilityIdentifier = "tasks.select.move"
         item.accessibilityLabel = String(localized: "Move To")
         DesktopBars.markThin(item)
@@ -256,7 +256,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         return item
     }
     private lazy var selectDoneItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(title: String(localized: "Mark Done"), image: UIImage(systemName: "checkmark.circle"),
+        let item = UIBarButtonItem(title: String(localized: "Mark Done"), image: InkGlyph.barImage("checkmark.circle"),
                                    primaryAction: UIAction { [weak self] _ in self?.markSelectedDone() })
         item.accessibilityIdentifier = "tasks.select.mark-done"
         item.accessibilityLabel = String(localized: "Mark Done")
@@ -264,9 +264,9 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         return item
     }()
     private lazy var selectDeleteItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(title: String(localized: "Delete"), image: UIImage(systemName: "trash"),
+        let item = UIBarButtonItem(title: String(localized: "Delete"), image: InkGlyph.barImage("trash"),
                                    primaryAction: UIAction { [weak self] _ in self?.deleteSelected() })
-        item.tintColor = .systemRed
+        item.tintColor = InkBotPalette.red
         item.accessibilityIdentifier = "tasks.select.delete"
         item.accessibilityLabel = String(localized: "Delete")
         DesktopBars.markThin(item)
@@ -277,7 +277,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         let menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
             MainActor.assumeIsolated { done(self?.menuItems() ?? []) }
         }])
-        let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: menu)
+        let item = UIBarButtonItem(image: InkGlyph.barImage("ellipsis"), menu: menu)
         item.accessibilityLabel = String(localized: "More")
         item.accessibilityIdentifier = "tasks.more"
         DesktopBars.markThin(item)
@@ -546,27 +546,17 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                 target.notices.show(text, seconds: 4)
                 return
             }
-            // [goals] A task opened from a goal's page stands over that page: the top sheet says it.
-            var top = sheet
-            while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-            let root = (top as? UINavigationController)?.viewControllers.first ?? top
-            if let model = TodoSheet.model(of: root) {
-                model.show(text)
-            } else if let goal = root as? GoalPageHost {
-                goal.model.show(text)
-            } else if let host = root as? NewTodoHost, host.model.saving {
-                return   // New Task says why on its own line
-            } else if let host = root as? NewGoalHost, host.model.saving {
-                return   // [goals] so does New Goal
-            } else {
-                // Over a sheet (Tasks Settings, New Task): the page's own notice would be under it, out of sight.
-                PagesHUD.show(text, symbol: "exclamationmark.triangle", from: root, duration: 4)
-            }
+            TaskSheets.notice(text, over: sheet)
         }
         store.onRefreshFailed = { [weak self] _ in
-            guard let self, self.view.window != nil, self.presentedViewController == nil else { return }
-            self.notices.show("Couldn’t refresh. Showing what was saved.")
+            guard let self, !self.store.loadInterrupted else { return }
+            self.showRefreshFailure()
         }
+    }
+
+    private func showRefreshFailure() {
+        guard viewIfLoaded?.window != nil, presentedViewController == nil else { return }
+        notices.show(String(localized: "Couldn’t Refresh"))
     }
 
     #if targetEnvironment(macCatalyst)
@@ -665,7 +655,9 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
                 config.headerMode = .supplementary
             }
             config.headerTopPadding = 0
-            config.leadingSwipeActionsConfigurationProvider = { [weak self] path in self?.leadingSwipe(path) }
+            if UIDevice.current.userInterfaceIdiom != .phone {
+                config.leadingSwipeActionsConfigurationProvider = { [weak self] path in self?.leadingSwipe(path) }
+            }
             config.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.trailingSwipe(path) }
             config.springRows(in: self?.collectionView)
             let layout = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
@@ -697,6 +689,11 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
     private func configureDataSource() {
         let taskCell = UICollectionView.CellRegistration<TaskListCell, String> { [weak self] cell, _, id in
             guard let self, let row = self.rows[id] else { return }
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                let size = UIFontMetrics(forTextStyle: .callout).scaledValue(for: 22, compatibleWith: cell.traitCollection)
+                let leading = ListGutter.side + min(30, InkBotFont.scaled(size)).rounded() + dp(12)
+                SpringRowPan.identity(on: cell, leadingWidth: leading, time: row.words.when, title: row.title)
+            }
             cell.onMeasure = { [weak self] height in self?.measured(id, height) }
             cell.contentConfiguration = UIHostingConfiguration {
                 TodoRowView(row: row, toggle: { [weak self] in self?.toggleDone(id) },
@@ -716,6 +713,11 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         let ideaRowCell = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, id in
             guard let self, let card = self.ideaCards[id] else { return }
             let enabled = !self.store.readOnlyGateway
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                let title = card.idea.title.isEmpty ? String(localized: "Untitled Idea") : card.idea.title
+                let leading = dp(20) + InkBotFont.scaled(22) + dp(12)
+                SpringRowPan.identity(on: cell, leadingWidth: self.ideaOpen.id == id ? nil : leading, time: nil, title: title)
+            }
             // One view for both states: it opens and closes by itself (`ideaOpen`), with the cell's height.
             cell.contentConfiguration = UIHostingConfiguration {
                 TaskIdeaCell(card: card, open: self.ideaOpen, enabled: enabled,
@@ -1662,8 +1664,9 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
 
     private func pulledToRefresh() {
         let suggested = (isOverviewRoot || current == .suggested || DeviceWord.isMac) ? ideas : nil
-        pull.refresh(collectionView) { [store] in
+        pull.refresh(collectionView) { [weak self, store] in
             await store.refresh(force: true)
+            if store.hasList, store.loadInterrupted { self?.showRefreshFailure() }
         } companion: {
             await suggested?.refresh(force: true)
         }
@@ -2083,9 +2086,8 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             // A bot asked to help hears about it now, in the task's own chat on its page, and says what it would take.
             if task.helper != nil {
                 self.openTask(task.id, asking: task.whoKind == .bot ? TaskNow.startRequest : TodoWords.helpQuestion)
-            } else if self.rows[task.id] != nil {
-                self.notices.show("Added “\(task.title)”")
-            } else {
+            } else if self.rows[task.id] == nil {
+                // The sheet already confirms additions to this list, including for VoiceOver.
                 // It landed in another view: say which, with the way there.
                 let home = self.home(of: task)
                 self.notices.show(String(localized: "Added “\(task.title)” to \(home.name)"), seconds: 5, action: (String(localized: "Show"), { [weak self] in
@@ -2134,6 +2136,13 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
 
     private func openTask(_ id: String, asking question: String?, atReply: Bool, attempt: Int, token: Int) {
         guard token == openWaitToken else { return }
+        // A slow notification lookup must not take over another tab or
+        // dismiss a sheet the user opened in the meantime.
+        if attempt > 0, UIDevice.current.userInterfaceIdiom == .phone {
+            guard viewIfLoaded?.window != nil, navigationController?.topViewController === self,
+                  presentedViewController == nil, navigationController?.presentedViewController == nil,
+                  !isMovingFromParent, !isBeingDismissed else { return }
+        }
         // [notify] Audit 2026-11-19: a task's alert on a launch with no list yet chose the page before the task was
         // read, and stayed the bare page (no chat) once it came. A task not in hand waits for a fresh read (≤ 10 s).
         if store.task(id) == nil, attempt == 0 || ((store.loading || !store.hasList) && attempt < 20) {
@@ -2174,28 +2183,15 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             return
         }
         #endif
-        let sheet = TodoSheet.make(taskID: id, store: store, context: context)
-        TodoSheet.model(of: sheet.viewControllers.first)?.onMarkedDone = { [weak self] task in self?.offerUndoDone(task) }
-        // [tasks-first] A bot given the task from its who row: the page opens again with that bot's conversation.
-        TodoSheet.model(of: sheet.viewControllers.first)?.onAssigned = { [weak self] words in self?.openTask(id, asking: words) }
-        if atReply {
-            (sheet.viewControllers.first as? ChatViewController)?.opensAtReply()   // [notify] from the reply's top
-            TodoSheet.model(of: sheet.viewControllers.first)?.tuck(.alert)   // the reply first, the task as its bar
-        }
-        present(sheet, animated: true) { [weak self, weak sheet] in
-            guard let self, let question, let task = self.store.task(id) else { return }
-            TodoSheet.model(of: sheet?.viewControllers.first)?.openChat(task, question: question)
+        TaskSheets.presentTask(id, store: store, context: context, from: self, question: question, atReply: atReply) { [weak self] words in
+            self?.openTask(id, asking: words)
         }
     }
 
     /// [tasks] Marked done (from its page or the list): offers Undo. A repeating task (`.me` or `.together`) has
     /// already rolled forward to its next date, so it has no Undo.
     private func offerUndoDone(_ task: TodoTask) {
-        guard task.repeatRule == nil || task.whoKind == .bot else { return }
-        UndoPill.show(label: String(localized: "Marked Done"), wayBack: String(localized: "“\(task.title)” is back on the list"), in: self) { [weak self] in
-            guard let self else { return }   // the pill plays Undo's tap
-            Task { if await !self.store.setDone(task.id, false) { PagesHaptics.error() } }
-        }
+        TaskSheets.offerUndo(task, store: store, in: self)
     }
 
     /// A task opened from somewhere else (a chat card, a push) scrolls into view in the list, so its row is beside
@@ -2386,27 +2382,26 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         }
     }
 
-    /// Leading: Add. Trailing: Dismiss (a full swipe does it).
-    private func ideaSwipe(_ id: String, leading: Bool) -> UISwipeActionsConfiguration? {
+    private func ideaAction(_ id: String, add: Bool) -> UIContextualAction? {
         guard idea(id) != nil, !store.readOnlyGateway else { return nil }
         let action: UIContextualAction
-        if leading {
+        if add {
             action = UIContextualAction(style: .normal, title: String(localized: "Add")) { [weak self] _, _, finish in
                 self?.addIdea(id, start: false)
                 finish(true)
             }
             action.image = UIImage(systemName: "plus")
-            action.backgroundColor = .systemGreen
+            action.backgroundColor = InkBotPalette.actionGreen
         } else {
             action = UIContextualAction(style: .destructive, title: String(localized: "Dismiss")) { [weak self] _, _, finish in
                 self?.dismissIdea(id)
                 finish(true)
             }
             action.image = UIImage(systemName: "xmark")
+            action.backgroundColor = InkBotPalette.actionRed
+            action.swipeReceiptTitle = String(localized: "Dismissed")
         }
-        let config = UISwipeActionsConfiguration(actions: [action])
-        config.performsFirstActionWithFullSwipe = leading
-        return config
+        return action
     }
 
     // MARK: Lists (the add-on's sections, inkbot-bridge 0.1.0)
@@ -2631,6 +2626,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
 
     private func setSelecting(_ on: Bool) {
         guard on != selecting else { return }
+        if UIDevice.current.userInterfaceIdiom == .phone { SpringRowPan.dismissAll(animated: false) }
         if on { PagesHaptics.selection() }
         selecting = on
         picked = []
@@ -2923,14 +2919,11 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
     func openGoal(_ id: String, chat: Bool = false, plan: String? = nil) {
         guard store.goal(id) != nil || !store.hasList else { notices.show("That goal isn’t there anymore."); return }
         if let presented = presentedViewController { presented.dismiss(animated: false) }
-        let ask: (GoalPageModel?) -> Void = { [weak self] model in
-            guard let self, let plan, let model, let chat = model.chat, let goal = self.store.goal(id) else { return }
-            // [goals step 6] Never the same ask twice for one goal within a minute (a double tap, Edit Goal then the button).
-            guard GoalPlanAsks.mayAsk(id) else { AppLog.note("goals", "plan ask skipped: asked under a minute ago"); return }
-            model.sendHidden(GoalBots.planRequest(goal, typed: plan, now: Date()), display: plan, in: chat)
-            AppLog.note("goals", "plan asked of the goal's lead")
-        }
         #if targetEnvironment(macCatalyst)
+        let ask: (GoalPageModel?) -> Void = { [weak self] model in
+            guard let self, let plan else { return }
+            TaskSheets.askForPlan(plan, id: id, model: model, store: self.store)
+        }
         if let tasksWin = tasksWindow {
             let page = GoalPage.page(goalID: id, store: store, context: context, beside: false)
             tasksWin.openDetail(page, animated: true)
@@ -2947,10 +2940,7 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             return
         }
         #endif
-        let sheet = GoalPage.make(goalID: id, store: store, context: context, chat: chat)
-        present(sheet, animated: true) {
-            if plan != nil { ask(GoalPage.model(of: sheet.viewControllers.first)) }
-        }
+        TaskSheets.presentGoal(id, store: store, context: context, from: self, chat: chat, plan: plan)
     }
 
     /// [goals] `-InkBotPagesOpenGoal "<title>"`: the Goals view, then that goal's page.
@@ -3211,24 +3201,39 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
         present(sheet, animated: true)
     }
 
-    private func leadingSwipe(_ path: IndexPath) -> UISwipeActionsConfiguration? {
+    private func quickAction(_ path: IndexPath) -> UIContextualAction? {
         guard !selecting else { return nil }
-        if let id = ideaID(at: path) { return ideaSwipe(id, leading: true) }
+        if let id = ideaID(at: path) { return ideaAction(id, add: true) }
         guard let id = taskID(at: path), let task = store.task(id) else { return nil }
         let done = UIContextualAction(style: .normal, title: task.isDone ? String(localized: "Not Done") : String(localized: "Done")) { [weak self] _, _, finish in
-            self?.toggleDone(id)
+            guard let self, !self.selecting, self.store.task(id)?.isDone == task.isDone else { finish(false); return }
+            self.toggleDone(id)
             finish(true)
         }
         done.image = UIImage(systemName: task.isDone ? "arrow.uturn.backward" : "checkmark")
-        done.backgroundColor = task.isDone ? InkBotPalette.tint : .systemGreen
-        let config = UISwipeActionsConfiguration(actions: [done])
+        done.backgroundColor = task.isDone ? InkBotPalette.actionBlue : InkBotPalette.actionGreen
+        return done
+    }
+
+    private func leadingSwipe(_ path: IndexPath) -> UISwipeActionsConfiguration? {
+        guard let action = quickAction(path) else { return nil }
+        let config = UISwipeActionsConfiguration(actions: [action])
         config.performsFirstActionWithFullSwipe = true
         return config
     }
 
     private func trailingSwipe(_ path: IndexPath) -> UISwipeActionsConfiguration? {
         guard !selecting else { return nil }
-        if let id = ideaID(at: path) { return ideaSwipe(id, leading: false) }
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        guard !phone || !store.readOnlyGateway else { return nil }
+        if let id = ideaID(at: path) {
+            guard !phone || !addingIdeas.contains(id), let dismiss = ideaAction(id, add: false) else { return nil }
+            var actions = [dismiss]
+            if phone, let add = ideaAction(id, add: true) { actions.append(add) }
+            let config = UISwipeActionsConfiguration(actions: actions)
+            config.performsFirstActionWithFullSwipe = false
+            return config
+        }
         guard let id = taskID(at: path) else { return nil }
         let delete = UIContextualAction(style: .destructive, title: String(localized: "Delete")) { [weak self] _, view, finish in
             guard let self else { finish(false); return }
@@ -3236,24 +3241,28 @@ final class TasksViewController: UIViewController, UICollectionViewDelegate, UIS
             finish(false)
         }
         delete.image = UIImage(systemName: "trash.fill")
+        delete.backgroundColor = InkBotPalette.actionRed
         var actions = [delete]
-        if let task = store.task(id), !task.isDone {
+        if phone {
+            guard let action = quickAction(path) else { return nil }
+            actions.append(action)
+        } else if let task = store.task(id), !task.isDone {
             let schedule = UIContextualAction(style: .normal, title: String(localized: "Schedule")) { [weak self] _, view, finish in
                 guard let self else { finish(false); return }
                 self.showScheduleSheet(for: id, source: self.collectionView.cellForItem(at: path) ?? view)
                 finish(true)
             }
             schedule.image = UIImage(systemName: "calendar")
-            schedule.backgroundColor = InkBotPalette.tint
+            schedule.backgroundColor = InkBotPalette.actionBlue
             actions.append(schedule)
         }
-        if isStale(path) {
+        if !phone, isStale(path) {
             let keep = UIContextualAction(style: .normal, title: String(localized: "Keep")) { [weak self] _, _, finish in
                 self?.keep(id)
                 finish(true)
             }
             keep.image = UIImage(systemName: "pin.fill")
-            keep.backgroundColor = InkBotPalette.tint
+            keep.backgroundColor = InkBotPalette.actionBlue
             actions.append(keep)
         }
         let config = UISwipeActionsConfiguration(actions: actions)
@@ -3280,5 +3289,74 @@ private final class TaskListCell: SoftCardListCell {
         let fitted = super.preferredLayoutAttributesFitting(layoutAttributes)
         onMeasure?(fitted.size.height)
         return fitted
+    }
+}
+
+
+/// A detail has the same chat, undo and error handling whether it opened from
+/// the compact dashboard or the full task list. Neither list needs to host the other.
+@MainActor
+enum TaskSheets {
+    static func notice(_ text: String, over sheet: UIViewController) {
+        // [goals] A task opened from a goal's page stands over that page: the top sheet says it.
+        var top = sheet
+        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+        let root = (top as? UINavigationController)?.viewControllers.first ?? top
+        if let model = TodoSheet.model(of: root) {
+            model.show(text)
+        } else if let goal = root as? GoalPageHost {
+            goal.model.show(text)
+        } else if let host = root as? NewTodoHost, host.model.saving {
+            return   // New Task says why on its own line
+        } else if let host = root as? NewGoalHost, host.model.saving {
+            return   // [goals] so does New Goal
+        } else {
+            // Over a sheet (Tasks Settings, New Task): the page's own notice would be under it, out of sight.
+            PagesHUD.show(text, symbol: "exclamationmark.triangle", from: root, duration: 4)
+        }
+    }
+
+    static func offerUndo(_ task: TodoTask, store: TasksStore, in owner: UIViewController) {
+        guard task.repeatRule == nil || task.whoKind == .bot else { return }
+        UndoPill.show(label: String(localized: "Marked Done"), wayBack: String(localized: "“\(task.title)” is back on the list"), in: owner) { [weak store] in
+            guard let store else { return }
+            Task { if await !store.setDone(task.id, false) { PagesHaptics.error() } }
+        }
+    }
+
+    static func presentTask(_ id: String, store: TasksStore, context: MorePages.Context, from owner: UIViewController,
+                            question: String?, atReply: Bool = false, animated: Bool = true,
+                            onAssigned: @escaping (String) -> Void) {
+        let sheet = TodoSheet.make(taskID: id, store: store, context: context)
+        let model = TodoSheet.model(of: sheet.viewControllers.first)
+        model?.onMarkedDone = { [weak owner, weak store] task in
+            guard let owner, let store else { return }
+            offerUndo(task, store: store, in: owner)
+        }
+        model?.onAssigned = onAssigned
+        if atReply {
+            (sheet.viewControllers.first as? ChatViewController)?.opensAtReply()
+            model?.tuck(.alert)
+        }
+        owner.present(sheet, animated: animated) { [weak sheet, weak store] in
+            guard let question, let task = store?.task(id) else { return }
+            TodoSheet.model(of: sheet?.viewControllers.first)?.openChat(task, question: question)
+        }
+    }
+
+    static func presentGoal(_ id: String, store: TasksStore, context: MorePages.Context,
+                            from owner: UIViewController, chat: Bool = false, plan: String? = nil) {
+        let sheet = GoalPage.make(goalID: id, store: store, context: context, chat: chat)
+        owner.present(sheet, animated: true) { [weak sheet, weak store] in
+            guard let plan, let store else { return }
+            askForPlan(plan, id: id, model: GoalPage.model(of: sheet?.viewControllers.first), store: store)
+        }
+    }
+
+    static func askForPlan(_ plan: String, id: String, model: GoalPageModel?, store: TasksStore) {
+        guard let model, let chat = model.chat, let goal = store.goal(id) else { return }
+        guard GoalPlanAsks.mayAsk(id) else { AppLog.note("goals", "plan ask skipped: asked under a minute ago"); return }
+        model.sendHidden(GoalBots.planRequest(goal, typed: plan, now: Date()), display: plan, in: chat)
+        AppLog.note("goals", "plan asked of the goal's lead")
     }
 }

@@ -5,6 +5,11 @@ import UIKit
 /// Respects horizontal safe areas (iPhone Duo's vertical status/bar column) and follows the keyboard.
 final class ArtifactAskBar: UIView, UITextViewDelegate {
     var onSend: ((String) -> Void)?
+    /// A library viewer can outlive its account. A local refusal must leave the original text,
+    /// selection and keyboard in place. Once handed off, delivery belongs to the chat.
+    var attemptSend: ((String) -> Bool)?
+    private let failure = UILabel()
+    private lazy var collapsedFailure = failure.heightAnchor.constraint(equalToConstant: 0)
 
     private let backdrop = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
     private let desktopPlate = UIView()
@@ -14,9 +19,9 @@ final class ArtifactAskBar: UIView, UITextViewDelegate {
     private var fieldHeight: NSLayoutConstraint!
     private var themeObserver: NSObjectProtocol?
 
-    private static let minFieldHeight: CGFloat = MacIdiom.pt(28)
+    private static let minFieldHeight: CGFloat = DeviceWord.isMac ? MacIdiom.pt(28) : 44
     private static let maxLines: CGFloat = 4
-    private static let sendSide: CGFloat = MacIdiom.pt(30)
+    private static let sendSide: CGFloat = DeviceWord.isMac ? MacIdiom.pt(30) : 44
 
     /// Formats the user's question/edit request for the artifact's bot, plus the shorter chat bubble display text.
     nonisolated static func message(_ question: String, file: String, path: String? = nil, isPage: Bool) -> (text: String, display: String) {
@@ -47,13 +52,23 @@ final class ArtifactAskBar: UIView, UITextViewDelegate {
         desktopPlate.layer.borderWidth = InkBotShape.hairline
         addSubview(desktopPlate)
 
+        failure.font = InkBotFont.preferred(.footnote)
+        failure.adjustsFontForContentSizeCategory = true
+        failure.numberOfLines = 0
+        failure.textColor = InkBotTone.danger.uiColor
+        failure.translatesAutoresizingMaskIntoConstraints = false
+        failure.accessibilityIdentifier = "artifact.ask.failure"
+        failure.isHidden = true
+        addSubview(failure)
+
         field.translatesAutoresizingMaskIntoConstraints = false
         field.font = InkBotFont.preferred(.body)
         field.adjustsFontForContentSizeCategory = true
         field.backgroundColor = .clear
         field.textColor = ChatPalette.label
         field.tintColor = ChatPalette.caret
-        field.textContainerInset = UIEdgeInsets(top: dp(4), left: 0, bottom: dp(4), right: 0)
+        let fieldInset = DeviceWord.isMac ? dp(4) : dp(10)
+        field.textContainerInset = UIEdgeInsets(top: fieldInset, left: 0, bottom: fieldInset, right: 0)
         field.textContainer.lineFragmentPadding = 0
         field.isScrollEnabled = false
         field.delegate = self
@@ -65,7 +80,7 @@ final class ArtifactAskBar: UIView, UITextViewDelegate {
         placeholder.text = Self.placeholderText(for: botName)
         placeholder.font = field.font
         placeholder.adjustsFontForContentSizeCategory = true
-        placeholder.textColor = ChatPalette.label3
+        placeholder.textColor = ChatPalette.label2
         placeholder.lineBreakMode = .byTruncatingTail
         placeholder.isAccessibilityElement = false
         addSubview(placeholder)
@@ -77,6 +92,9 @@ final class ArtifactAskBar: UIView, UITextViewDelegate {
         look.baseBackgroundColor = ChatPalette.tintFill
         look.baseForegroundColor = ChatPalette.onTintFill
         look.contentInsets = .zero
+        if !DeviceWord.isMac {
+            look.background.backgroundInsets = .init(top: 6, leading: 6, bottom: 6, trailing: 6)
+        }
         sendButton.configuration = look
         sendButton.translatesAutoresizingMaskIntoConstraints = false
         sendButton.isEnabled = false
@@ -98,7 +116,11 @@ final class ArtifactAskBar: UIView, UITextViewDelegate {
             desktopPlate.bottomAnchor.constraint(equalTo: bottomAnchor),
             desktopPlate.leadingAnchor.constraint(equalTo: leadingAnchor),
             desktopPlate.trailingAnchor.constraint(equalTo: trailingAnchor),
-            field.topAnchor.constraint(equalTo: topAnchor, constant: dp(6)),
+            collapsedFailure,
+            failure.topAnchor.constraint(equalTo: topAnchor, constant: dp(6)),
+            failure.leadingAnchor.constraint(equalTo: field.leadingAnchor),
+            failure.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -dp(14)),
+            field.topAnchor.constraint(equalTo: failure.bottomAnchor),
             field.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -dp(6)),
             field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: dp(14)),
             field.trailingAnchor.constraint(equalTo: sendButton.leadingAnchor, constant: -dp(8)),
@@ -165,7 +187,7 @@ final class ArtifactAskBar: UIView, UITextViewDelegate {
         }
         field.textColor = ChatPalette.label
         field.tintColor = ChatPalette.caret
-        placeholder.textColor = ChatPalette.label3
+        placeholder.textColor = ChatPalette.label2
         var look = sendButton.configuration
         look?.baseBackgroundColor = ChatPalette.tintFill
         look?.baseForegroundColor = ChatPalette.onTintFill
@@ -192,6 +214,7 @@ final class ArtifactAskBar: UIView, UITextViewDelegate {
     }
 
     func textViewDidChange(_ textView: UITextView) {
+        if !failure.isHidden { showFailure(false) }
         let trimmed = (textView.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         placeholder.isHidden = !(textView.text ?? "").isEmpty
         sendButton.isEnabled = !trimmed.isEmpty
@@ -221,14 +244,34 @@ final class ArtifactAskBar: UIView, UITextViewDelegate {
 
     @objc private func submitFromKey() { submit() }
 
+    private func showFailure(_ failed: Bool) {
+        failure.text = failed ? String(localized: "Not sent. Your question is still here.") : nil
+        failure.isHidden = !failed
+        collapsedFailure.isActive = !failed
+        var look = sendButton.configuration
+        look?.image = UIImage(systemName: failed ? "arrow.clockwise" : "arrow.up",
+                              withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(13), weight: .bold))
+        sendButton.configuration = look
+        sendButton.accessibilityLabel = failed ? String(localized: "Try Again") : String(localized: "Send")
+        if failed { InkBotAnnounce.say(failure.text, priority: .high, coalesce: true) }
+    }
+
     func submit() {
         let trimmed = (field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        let unchecked = attemptSend == nil ? onSend : nil
+        if let attemptSend {
+            guard attemptSend(trimmed) else {
+                showFailure(true)
+                Haptics.play(.error)
+                return
+            }
+        } else if unchecked == nil { return }
         Haptics.play(.light)
         field.text = ""
         textViewDidChange(field)
         field.resignFirstResponder()
-        onSend?(trimmed)
+        unchecked?(trimmed)
     }
 }
 

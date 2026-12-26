@@ -182,7 +182,7 @@ public sealed class SettingsColumnWindowTests : IDisposable
             string Ink(string normal, string contrast) => hc ? $"contrast:{revision}:{contrast}" : $"{(dark ? "dark" : "light")}:{normal}";
             Assert.Equal(Ink("InkBotSettingsMarkBrush", "Highlight"), row.Background?.Key);
             Assert.Equal(Ink("InkBotLabelBrush", "HighlightText"), label.Foreground?.Key);
-            Assert.Equal(Ink("InkBotTintTextBrush", "HighlightText"), icon.Foreground?.Key);
+            Assert.Equal(Ink("InkBotSettingsIconBrush", "HighlightText"), icon.Foreground?.Key);
             Assert.Equal(hc ? ElementHighContrastAdjustment.None : ElementHighContrastAdjustment.Application, label.HighContrastAdjustment);
             if (gatewayMarked)
             {

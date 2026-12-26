@@ -1083,12 +1083,13 @@ struct KanbanTaskView: View {
                 if busy { ProgressView().controlSize(.mini) }
                 else { Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.caption2, weight: .semibold)).foregroundStyle(Color.inkBotLabel3) }
             }
-            // One height for every value, so a tile with a bot's face and one with words are the same size.
+            // Keep a common baseline for short values but allow longer names to wrap.
             HStack(spacing: dp(8)) { value() }
                 .frame(minHeight: dp(24))
                 .font(Font.inkBot(.body, weight: .semibold))
                 .foregroundStyle(Color.inkBotLabel)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, dp(14))
         .padding(.vertical, dp(12))

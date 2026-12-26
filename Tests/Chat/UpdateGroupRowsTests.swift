@@ -259,7 +259,16 @@ struct UpdateGroupRowsTests {
             let found = lines(rows).filter { $0.row.group != nil } .map(\.id) + rows.compactMap { row in
                 if case .toolRun(let t) = row.kind, t.group != nil { return row.id } else { return nil }
             }
-            #expect(found.count == 2 && Set(found).count == 2, "\(style) \(rows.map(\.id))")
+            if style == .line {
+                // The first run is an inline disclosure. Only the second run opens a grouped sheet.
+                #expect(found == ["a|dm2|grp"])
+                #expect(rows.contains { row in
+                    guard row.id == "a|line", case .toolRun(let run) = row.kind else { return false }
+                    return run.group == nil && run.line != nil && run.tools.map(\.id) == ["c0"]
+                })
+            } else {
+                #expect(found.count == 2 && Set(found).count == 2, "\(style) \(rows.map(\.id))")
+            }
             #expect(found.contains("a|dm2|grp"), "\(style) \(found)")
             let opened = members(input(split, style: style), line: "a|dm2|grp")
             #expect(opened.map(\.id) == ["a|dm2|in", "a|dm3|in", "b|line|in"], "\(style) \(rows.map(\.id))")

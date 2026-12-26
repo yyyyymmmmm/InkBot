@@ -28,7 +28,16 @@ final class TalkEndToEndTests: XCTestCase {
         XCTAssertTrue(mute.waitForExistence(timeout: 10))
         XCTAssertTrue(waitUntil(timeout: 8) { mute.isHittable })
         shot(app, "orb-active")
-        // The black canvas can have fully functional controls even when Metal never drew.
+        let captions = app.buttons["talk.orb.captions"].firstMatch
+        XCTAssertTrue(captions.isHittable)
+        XCTAssertLessThan(mute.frame.midX, hangUp.frame.midX)
+        XCTAssertLessThan(hangUp.frame.midX, captions.frame.midX)
+        XCTAssertFalse(app.buttons["talk.orb.center"].exists)
+        XCTAssertFalse(app.buttons["talk.orb.interrupt"].exists)
+        let enabled = captions.value as? String
+        captions.tap()
+        XCTAssertTrue(waitUntil(timeout: 3) { captions.value as? String != enabled })
+        // The orb must have contrast against both the day and night page.
         let screen = app.screenshot().image
         let w = screen.size.width, h = screen.size.height
         let region = CGRect(x: 0, y: h * 0.28, width: w, height: h * 0.36)
@@ -40,20 +49,64 @@ final class TalkEndToEndTests: XCTestCase {
             ctx.draw(image, in: CGRect(x: 0, y: 0, width: 128, height: 128))
             return true
         }
-        XCTAssertTrue(rendered && pixels.filter { $0 > 24 }.count > 40, "The particle field must be visible")
+        XCTAssertTrue(rendered && pixels.filter { abs(Int($0) - Int(pixels[0])) > 12 }.count > 40, "The particle field must be visible")
         mute.tap()
         minimize.tap()
         XCTAssertTrue(minimize.waitForNonExistence(timeout: 5))
         XCTAssertTrue(waitUntil(timeout: 6) { self.probe(app)["muted"] as? Bool == true })
         XCTAssertEqual(probe(app)["conversations"] as? Int, 1)
         shot(app, "orb-minimized")
-        call.tap()
+        let expand = app.buttons["talk.dock.center"].firstMatch
+        XCTAssertTrue(expand.waitForExistence(timeout: 5))
+        expand.tap()
         XCTAssertTrue(hangUp.waitForExistence(timeout: 6))
+        XCTAssertNotEqual(captions.value as? String, enabled)
+        captions.tap()
         shot(app, "orb-muted")
         mute.tap()
         hangUp.tap()
         XCTAssertTrue(hangUp.waitForNonExistence(timeout: 5))
         XCTAssertTrue(waitUntil(timeout: 6) { self.probe(app)["conversations"] as? Int == 0 })
+    }
+
+    @MainActor func testOrbAutoSendAndSpokenInterruption() throws {
+        let long = Array(repeating: "We can practice the opening together.", count: 6).joined(separator: " ")
+        try account.control("/__fixture/voice", ["transcripts": ["Help me rehearse", "One line at a time"]])
+        try account.control("/__fixture/plan", ["plans": [["replyText": long], ["replyText": "Sounds good."]]])
+        let app = launch(script: "say:1.5;barge-speaking:1.5;hold", speaks: true, opens: "ivy")
+        let call = talk(app).firstMatch
+        XCTAssertTrue(call.waitForExistence(timeout: 10))
+        call.tap()
+        let end = app.buttons["talk.orb.end"].firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitUntil(timeout: 45) { self.prompts().count == 2 })
+        let sent = prompts()
+        XCTAssertEqual(sent.first?["text"] as? String, "Help me rehearse")
+        XCTAssertEqual(sent.last?["text"] as? String, "One line at a time")
+        XCTAssertEqual(sent.last?["interrupted"] as? Bool, true)
+        XCTAssertTrue(waitUntil(timeout: 8) { self.ledger("streams").first?["stopped"] as? Bool == true })
+        XCTAssertTrue(end.isHittable)
+        end.tap()
+    }
+
+    @MainActor func testOrbCaptionAndTapToInterrupt() throws {
+        let long = Array(repeating: "An opening line for the rehearsal.", count: 8).joined(separator: " ")
+        try account.control("/__fixture/voice", ["transcripts": ["Read it aloud"]])
+        try account.control("/__fixture/plan", ["plans": [["replyText": long]]])
+        let app = launch(script: "say:1.5;hold", speaks: true, opens: "ivy")
+        let call = talk(app).firstMatch
+        XCTAssertTrue(call.waitForExistence(timeout: 10))
+        call.tap()
+        let words = app.staticTexts["talk.orb.status"].firstMatch
+        XCTAssertTrue(waitUntil(timeout: 35) { words.exists && words.label.contains("rehearsal") })
+        let orb = app.buttons["talk.orb.interrupt"].firstMatch
+        XCTAssertTrue(orb.waitForExistence(timeout: 5))
+        shot(app, "orb-reply")
+        orb.tap()
+        XCTAssertTrue(waitUntil(timeout: 10) { self.ledger("streams").first?["stopped"] as? Bool == true })
+        XCTAssertTrue(orb.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(prompts().count, 1)
+        app.buttons["talk.orb.end"].firstMatch.tap()
     }
 
     @MainActor func testE01b_NoCallPromotionWithTipsEnabled() throws {

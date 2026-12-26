@@ -296,16 +296,21 @@ struct PhoneCallScreen: View {
     }
 
     private func goal(_ call: PhoneCallRecord) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        let expandable = call.purpose.count > 55 || call.purpose.contains(where: \.isNewline) || typeSize.isAccessibilitySize
+        return HStack(alignment: .firstTextBaseline) {
             Text("\(Text("Goal").inkBotWeight(.semibold, in: .footnote))\(Text(" · " + call.purpose).foregroundStyle(Color.inkBotLabel2))")
                 .font(Font.inkBot(.footnote))
-                .lineLimit(3)
+                .lineLimit(expandable ? 3 : nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("phone.call.goal")
-            if call.purpose.count > 55 || call.purpose.contains(where: \.isNewline) || typeSize.isAccessibilitySize {
-                Button("Show Full Goal", systemImage: "arrow.up.left.and.arrow.down.right") { showingGoal = true }
-                    .labelStyle(.iconOnly).frame(minWidth: dp(44), minHeight: dp(44))
+            if expandable {
+                Button { showingGoal = true } label: {
+                    Label("Show Full Goal", systemImage: "arrow.up.left.and.arrow.down.right")
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: InkBotSpacing.iconSlot, minHeight: InkBotSpacing.iconSlot)
+                        .contentShape(Rectangle())
+                }
             }
         }
         .padding(.horizontal, dp(12)).padding(.vertical, dp(8))
@@ -419,8 +424,7 @@ struct PhoneCallScreen: View {
     /// "End this call?" with its two answers. Keep call takes the red button's place, so a tap that keeps landing in
     /// that spot never ends the call. At the largest text sizes the words sit above the answers.
     private func hangUpQuestion(_ call: PhoneCallRecord) -> some View {
-        let big = typeSize.isAccessibilitySize
-        let layout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(8))) : AnyLayout(HStackLayout(spacing: dp(10)))
+        let big = typeSize >= .xxLarge
         let end = Button("End Call", role: .destructive) {
             guard hangUpGuard.confirm() else { return }
             hangUpDisarmTask?.cancel()
@@ -449,17 +453,29 @@ struct PhoneCallScreen: View {
         .contentShape(.capsule)
         .buttonStyle(.plain)
         .accessibilityIdentifier("phone.hangup.cancel")
-        return layout {
-            Text("End This Call?")
-                .font(Font.inkBot(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.inkBotLabel)
-                .lineLimit(big ? 2 : 1).minimumScaleFactor(0.8)
-                .accessibilityIdentifier("phone.hangup.prompt")
-            if !big { Spacer(minLength: 4) }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: dp(InkBotSpacing.controlGap)) { end; keep }.fixedSize(horizontal: true, vertical: false)
-                VStack(spacing: dp(8)) { end; keep }
+        let prompt = Text("End This Call?")
+            .font(Font.inkBot(.subheadline, weight: .semibold))
+            .foregroundStyle(Color.inkBotLabel)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("phone.hangup.prompt")
+        return ViewThatFits(in: .horizontal) {
+            if !big {
+                HStack(spacing: dp(InkBotSpacing.controlGap)) {
+                    prompt.fixedSize()
+                    Spacer(minLength: 0)
+                    end.fixedSize()
+                    keep.fixedSize()
+                }
             }
+            VStack(spacing: dp(InkBotSpacing.controlGap)) {
+                prompt.multilineTextAlignment(.center)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: dp(InkBotSpacing.controlGap)) { end; keep }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(spacing: dp(InkBotSpacing.controlGap)) { end; keep }
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, dp(14)).padding(.vertical, big ? dp(12) : dp(6))
         .background(Color.phoneCardFill, in: .rect(cornerRadius: big ? dp(22) : dp(32)))
@@ -642,7 +658,7 @@ struct PhoneConversation: View {
         let alignment: HorizontalAlignment = owner ? .center : assistant ? .trailing : .leading
         return VStack(alignment: alignment, spacing: dp(4)) {
             if !owner {
-                Text(speaker).font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2).padding(.horizontal, dp(6))
+                Text(speaker).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).padding(.horizontal, dp(6))
             }
             Text(owner ? "\(speaker): \(line.text)" : line.text)
                 .font(Font.inkBot(owner ? .footnote : .subheadline))
@@ -672,7 +688,7 @@ private struct PhoneCallSummary: View {
             VStack(spacing: dp(10)) {
                 hero
                 if controller.historySaveFailed {
-                    PhoneHistoryWarning(controller: controller).padding(dp(14)).phoneCard(radius: 18)
+                    PhoneHistoryWarning(controller: controller).padding(dp(InkBotSpacing.cardInset)).phoneCard(radius: 18)
                 }
                 if !call.purpose.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     card(String(localized: "GOAL")) {
@@ -733,12 +749,20 @@ private struct PhoneCallSummary: View {
                 card(nil) {
                     VStack(spacing: dp(8)) {
                         ForEach(PhoneCallPresentation.facts(call, sendsResults: sendsResults)) { fact in
-                            let layout = typeSize.isAccessibilitySize
-                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4))) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-                            layout {
-                                Text(fact.id).frame(maxWidth: .infinity, alignment: .leading)
-                                Text(fact.value).foregroundStyle(Color.inkBotLabel2)
-                                    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                            ViewThatFits(in: .horizontal) {
+                                if !typeSize.isAccessibilitySize {
+                                    HStack(alignment: .firstTextBaseline) {
+                                        Text(fact.id).fixedSize()
+                                        Spacer(minLength: dp(InkBotSpacing.controlGap))
+                                        Text(fact.value).foregroundStyle(Color.inkBotLabel2).fixedSize()
+                                    }
+                                }
+                                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
+                                    Text(fact.id)
+                                    Text(fact.value).foregroundStyle(Color.inkBotLabel2)
+                                }
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -811,11 +835,11 @@ private struct PhoneCallSummary: View {
     private func card<Content: View>(_ title: String?, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: dp(6)) {
             if let title {
-                Text(title).font(Font.inkBot(.caption, weight: .bold)).foregroundStyle(Color.inkBotLabel2)
+                Text(title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                     .accessibilityAddTraits(.isHeader)
             }
             content().font(Font.inkBot(.subheadline)).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(dp(14)).frame(maxWidth: .infinity, alignment: .leading).phoneCard(radius: 18)
+        .padding(dp(InkBotSpacing.cardInset)).frame(maxWidth: .infinity, alignment: .leading).phoneCard(radius: 18)
     }
 }

@@ -137,7 +137,7 @@ import Foundation
     }
 
     @discardableResult
-    private func gate(background: Bool) -> Gate? {
+    private func gate(background: Bool, delaySatisfied: Bool = false) -> Gate? {
         guard isActive() else {
             if !owed { AppLog.trace("net", "\(tag): owed (app not active)") }
             owed = true
@@ -159,7 +159,7 @@ import Foundation
             }
             return gate
         }
-        if background {
+        if background && !delaySatisfied {
             let now = clock.now()
             let wait = max(Self.seconds(gap()) - (now - lastStart), quietUntil - now)
             if wait > 0 {
@@ -170,12 +170,12 @@ import Foundation
                 timer = clock.schedule(after: wait) { [weak self] in
                     guard let self else { gate.open(); return }
                     let settle = self.takeTimed()
-                    if let next = self.gate(background: false) { next.whenOpen { settle?.open() } } else { settle?.open() }
+                    if let next = self.gate(background: true, delaySatisfied: true) { next.whenOpen { settle?.open() } } else { settle?.open() }
                 }
                 return gate
             }
         }
-        return start()
+        return start(background: background)
     }
 
     private func takeTimed() -> Gate? {
@@ -185,7 +185,7 @@ import Foundation
         return timed
     }
 
-    private func start() -> Gate {
+    private func start(background: Bool) -> Gate {
         // A scheduled run is overtaken by this one: whoever waited on it is covered by this run.
         let settle = takeTimed()
         let began = clock.now()
@@ -196,7 +196,7 @@ import Foundation
         running = gate
         let work = self.work
         Task { @MainActor [weak self] in
-            await work()
+            await HTTPTransport.$backgroundRead.withValue(background) { await work() }
             if let self {
                 if let slowAfter = self.slowAfter, self.clock.now() - began >= Self.seconds(slowAfter) {
                     self.quietUntil = self.clock.now() + Self.seconds(self.quietFor)

@@ -69,7 +69,7 @@ import AVFoundation
 
     /// Opens a gateway file (a tap on a file row, "Tap to open" on a too-large photo).
     func open(path: String, name: String, context: MediaContext, from vc: UIViewController, row: FileRowView?,
-              bytes: Int64? = nil) {
+              bytes: Int64? = nil, in space: InkAgentSpaceController? = nil) {
         if InkFilePage.enabled {
             let title = MediaStore.fileName(name, path: path)
             let chat = vc as? ChatViewController
@@ -104,7 +104,7 @@ import AVFoundation
                     page.process = { [weak chat] in chat?.prepareFileDraft(path) }
                 }
             }
-            page.show(from: vc)
+            page.show(from: space ?? vc, origin: vc)
             return
         }
         fetch(path: path, name: name, context: context, from: vc, row: row, share: .open)
@@ -357,6 +357,13 @@ extension MediaLoader {
 /// The caller supplies the original account-scoped loader, never a path inferred from a label.
 @MainActor final class InkFilePage: UIViewController, QLPreviewControllerDataSource {
     static var enabled: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    static func copyNameAction(_ name: String, host: UIViewController) -> UIAction {
+        UIAction(title: String(localized: "Copy File Name"), image: UIImage(systemName: "doc.on.doc")) { [weak host] _ in
+            UIPasteboard.general.string = name
+            Haptics.play(.success)
+            InkBotToast.copied(over: host?.view)
+        }
+    }
     private let name: String
     private let origin: String
     private let loader: @MainActor () async throws -> URL
@@ -389,6 +396,12 @@ extension MediaLoader {
     var pin: (() -> UIAction?)?
     var source: (() -> Void)?
     var process: (() -> Void)?
+    // A destination prepared under the sheet only needs the sheet dismissal.
+    var stageSource: (() -> Bool)?
+    var stageProcess: (() -> Bool)?
+    var keepsPreviewForDialogs = false
+    private weak var sourceSpace: InkAgentSpaceController?
+    private var leaving = false
     var reader: ((URL) -> UIViewController?)?
     var details: (() -> Void)?
     var valid: () -> Bool = { true }
@@ -397,25 +410,26 @@ extension MediaLoader {
          load: @escaping @MainActor () async throws -> URL) {
         self.name = name
         self.origin = origin
-        self.bytes = bytes
+        self.bytes = bytes.flatMap { $0 >= 0 ? $0 : nil }
         self.local = local
         self.loader = load
         super.init(nibName: nil, bundle: nil)
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(from host: UIViewController) {
-        guard host.presentedViewController == nil else { return }
-        self.host = host
+    func show(from host: UIViewController, origin: UIViewController? = nil) {
+        guard host.presentedViewController == nil, !host.isBeingDismissed else { return }
+        self.host = origin ?? host
+        sourceSpace = host as? InkAgentSpaceController
         let nav = UINavigationController(rootViewController: self)
         if transferOnly { nav.modalPresentationStyle = .fullScreen }
         else { nav.sheetPresentationController?.detents = [.large()] }
-        host.present(nav, animated: true)
+        host.present(nav, animated: !InkBotMotion.reduced)
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = InkBotPalette.page
         view.accessibilityIdentifier = "file.page"
         navigationItem.largeTitleDisplayMode = .never
         if navigationController?.viewControllers.first === self {
@@ -430,7 +444,7 @@ extension MediaLoader {
         more.accessibilityIdentifier = transferOnly ? "file.more" : "file.pendingMenu"
         more.accessibilityLabel = String(localized: "More")
         navigationItem.rightBarButtonItem = more
-        navigationItem.title = name
+        navigationItem.title = String(localized: "File")
         stage.frame = view.bounds
         stage.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(stage)
@@ -438,10 +452,11 @@ extension MediaLoader {
     }
 
     private func render(_ status: String? = nil, _ button: String? = nil, busy: Bool = false, perform: (() -> Void)? = nil) {
-        let content = FileLanding(name: name, bytes: bytes, transferOnly: transferOnly, origin: origin, status: status, button: button, busy: busy,
-                                  action: perform, output: { [weak self] in self?.export(save: $0) })
+        let content = FileLanding(name: name, bytes: bytes, transferOnly: transferOnly, status: status, button: button, busy: busy,
+                                  action: perform, canExport: valid(), output: { [weak self] in self?.export(save: $0) })
         if let panel { panel.rootView = content; return }
         let panel = UIHostingController(rootView: content)
+        panel.view.backgroundColor = InkBotPalette.page
         self.panel = panel
         addChild(panel)
         panel.view.frame = stage.bounds
@@ -455,20 +470,24 @@ extension MediaLoader {
         guard !started else { return }
         started = true
         if transferOnly {
+            guard valid() else { render(String(localized: "File unavailable")); return }
+            guard bytes == nil else { return }
             transfer = Task { [weak self, probe, local, loader] in
                 let size: Int64?
                 if local, let file = try? await loader() {
                     size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
                 } else { size = await probe?() }
-                guard !Task.isCancelled, let self, self.valid() else { return }
-                self.bytes = size ?? self.bytes
+                guard !Task.isCancelled, let self else { return }
+                guard self.valid() else { self.render(String(localized: "File unavailable")); return }
+                self.bytes = size
                 self.render()
             }
         } else { loadFile() }
     }
 
     private func export(save: Bool) {
-        guard valid() else { return }
+        guard valid() else { render(String(localized: "File unavailable")); return }
+        guard presentedViewController == nil else { return }
         guard let url else {
             output = save
             loadFile()
@@ -480,43 +499,56 @@ extension MediaLoader {
 
     private func options() -> [UIMenuElement] {
         guard valid() else { return [] }
-        var items: [UIMenuElement] = []
-        if url != nil || transferOnly {
+        var exports: [UIMenuElement] = []
+        var conversation: [UIMenuElement] = []
+        var preview: [UIMenuElement] = []
+        if panel == nil, url != nil {
             for save in [true, false] {
                 let item = UIAction(title: save ? String(localized: "Save to Files") : String(localized: "Share"),
                                     image: UIImage(systemName: save ? "square.and.arrow.down" : "square.and.arrow.up")) { [weak self] _ in
                     self?.export(save: save)
                 }
                 item.accessibilityIdentifier = save ? "file.save" : "file.share"
-                items.append(item)
+                exports.append(item)
             }
         }
+        exports.append(Self.copyNameAction(name, host: self))
         if let viewer = children.compactMap({ $0 as? ArtifactTextViewController }).first,
-           let toggle = viewer.fileModeAction { items.append(toggle) }
+           let toggle = viewer.fileModeAction { preview.append(toggle) }
         if let process {
             let item = UIAction(title: String(localized: "Continue processing"), image: UIImage(systemName: "sparkles")) { [weak self] _ in
-                guard let self, self.valid() else { return }
-                self.leave(process)
+                guard let self, self.valid(), !self.leaving else { return }
+                if self.keepsPreviewForDialogs { process() }
+                else { self.openChat(process, stage: self.stageProcess) }
             }
             item.accessibilityIdentifier = "file.process"
-            items.append(item)
+            conversation.append(item)
         }
         if let source {
-            let item = UIAction(title: String(localized: "Show in Chat"), image: UIImage(systemName: "bubble.left")) { [weak self] _ in self?.leave(source) }
+            let item = UIAction(title: String(localized: "Show in Chat"), image: UIImage(systemName: "bubble.left")) { [weak self] _ in
+                guard let self, self.valid() else { return }
+                self.openChat(source, stage: self.stageSource)
+            }
+            item.subtitle = origin.isEmpty ? nil : origin
             item.accessibilityIdentifier = "file.source"
-            items.append(item)
+            conversation.append(item)
         }
-        if let action = pin?() { items.append(action) }
+        if let action = pin?() { exports.append(action) }
         if let details {
-            items.append(UIAction(title: String(localized: "File Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in self?.leave(details) })
+            preview.append(UIAction(title: String(localized: "File Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                guard let self, self.valid(), !self.leaving else { return }
+                if self.keepsPreviewForDialogs { details() } else { self.leave(details) }
+            })
         }
         if let url, FilePreviewPresenter.supportsQuickLook(url) {
-            items.append(UIAction(title: String(localized: "Open in Quick Look"), image: UIImage(systemName: "arrow.up.left.and.arrow.down.right")) { [weak self] _ in
+            preview.append(UIAction(title: String(localized: "Open in Quick Look"), image: UIImage(systemName: "arrow.up.left.and.arrow.down.right")) { [weak self] _ in
                 guard let self else { return }
                 QuickLookPresenter.present(url: url, from: self)
             })
         }
-        return items
+        return [conversation, exports, preview].filter { !$0.isEmpty }.map {
+            UIMenu(options: .displayInline, children: $0)
+        }
     }
 
     private func cancel() {
@@ -526,7 +558,7 @@ extension MediaLoader {
         progressWatch = nil
     }
 
-    /// Remote files say they are downloading, with the percent and the bytes already in, until the file is local.
+    /// File size stays under the name; progress occupies a separate line.
     private func watchDownload(_ id: UUID) {
         guard !local, let path = gateway?.path else { return }
         progressWatch = TransferProgressCenter.shared.observe(FilePreviewPresenter.progressKey(path)) { [weak self] fraction in
@@ -536,21 +568,19 @@ extension MediaLoader {
     }
 
     private func showFetching(_ fraction: Double?) {
-        let status = local ? String(localized: "Opening file…") : downloadLine(fraction)
+        let status: String
+        if local {
+            status = String(localized: "Opening file…")
+        } else if let fraction, fraction.isFinite {
+            let percent = Int(min(1, max(0, fraction)) * 100)
+            status = String(localized: "Downloading… \(percent) %")
+        } else {
+            status = String(localized: "Downloading…")
+        }
         render(status, String(localized: "Cancel"), busy: true) { [weak self] in
             self?.cancel()
             self?.render(String(localized: "Cancelled"), String(localized: "Try Again")) { [weak self] in self?.loadFile() }
         }
-    }
-
-    private func downloadLine(_ fraction: Double?) -> String {
-        guard let fraction else { return String(localized: "Downloading…") }
-        let percent = Int((fraction * 100).rounded(.down))
-        let head = String(localized: "Downloading… \(percent) %")
-        guard let total = bytes, total > 0 else { return head }
-        let got = Int64((Double(total) * min(1, max(0, fraction))).rounded())
-        let style = ByteCountFormatStyle(style: .file)
-        return "\(head) · \(style.format(got)) / \(style.format(total))"
     }
 
     private func loadFile() {
@@ -562,7 +592,7 @@ extension MediaLoader {
         let fetch = loader
         transfer = Task { [weak self] in
             do {
-                if let self, !self.local, self.bytes == nil {
+                if let self, !self.local, self.bytes == nil, !self.transferOnly {
                     self.bytes = await self.probe?()
                     try Task.checkCancellation()
                     guard self.request == id else { return }
@@ -572,11 +602,11 @@ extension MediaLoader {
                 let url = try await fetch()
                 try Task.checkCancellation()
                 guard let self, self.request == id else { return }
+                self.progressWatch = nil
                 guard self.valid() else { self.render(String(localized: "File unavailable"), nil); return }
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 self.bytes = Int64(size)
                 self.url = url
-                self.progressWatch = nil
                 self.navigationItem.rightBarButtonItem?.accessibilityIdentifier = "file.more"
                 if let save = self.output {
                     self.output = nil
@@ -599,9 +629,18 @@ extension MediaLoader {
                     self.embed(reader)
                     return
                 }
-                if HTMLPageSheet.opens(url), let host = self.host {
-                    let source = self.gateway.map { FilePreviewPresenter.pageSource($0.path, $0.context, from: host) }
-                    self.leave { HTMLPageSheet.present(url, source: source, from: host) }
+                if HTMLPageSheet.opens(url) {
+                    // The transfer page already owns the sheet. Attach its live
+                    // reader here so the chat never flashes between two modals.
+                    let source = self.gateway.flatMap { gateway in
+                        self.host.map { FilePreviewPresenter.pageSource(gateway.path, gateway.context, from: $0) }
+                    }
+                    let reader = HTMLPageSheet(file: url, source: source)
+                    reader.title = HTMLPageSheet.titleInPage(url) ?? self.name
+                    self.embed(reader)
+                    self.navigationItem.title = reader.title
+                    self.navigationItem.subtitle = reader.navigationItem.subtitle
+                    self.navigationItem.rightBarButtonItems = reader.navigationItem.rightBarButtonItems
                     return
                 }
                 if suffix == "pdf", let document = PDFDocument(url: url), !document.isLocked, document.pageCount > 0 {
@@ -615,7 +654,9 @@ extension MediaLoader {
                     return
                 }
                 let archive = ["zip","rar","7z","tar","gz","bz2","xz"].contains(url.pathExtension.lowercased())
-                if !archive, await FilePreviewPresenter.canPreview(url), self.request == id {
+                let canPreview = archive ? false : await FilePreviewPresenter.canPreview(url)
+                guard !Task.isCancelled, self.request == id else { return }
+                if canPreview {
                     let preview = QLPreviewController()
                     preview.dataSource = self
                     self.embed(preview)
@@ -624,13 +665,36 @@ extension MediaLoader {
                 }
             } catch {
                 guard let self, self.request == id, !Task.isCancelled else { return }
-                let reason = (error as? MediaLoadError)?.fileMessage ?? MoreWorkspace.openFailure(error)
+                self.progressWatch = nil
+                let reason = Self.failureMessage(error)
                 self.render(reason, String(localized: "Try Again")) { [weak self] in self?.loadFile() }
             }
         }
     }
 
+    /// Keep raw HTTP details and filesystem paths out of the landing page.
+    private static func failureMessage(_ error: Error) -> String {
+        if MoreWorkspace.isTooLarge(error) { return ArtifactFiles.tooLargeText }
+        if let media = error as? MediaLoadError {
+            switch media {
+            case .unreachable: return String(localized: "Can’t reach the gateway.")
+            case .unavailable: return String(localized: "File unavailable")
+            default: return media.fileMessage
+            }
+        }
+        switch PagesREST.status(error) {
+        case 403: return MediaLoadError.forbidden.fileMessage
+        case 404: return MediaLoadError.notFound.fileMessage
+        default:
+            if (error as? GatewayFailure)?.isNoAnswer == true || error is URLError {
+                return String(localized: "Can’t reach the gateway.")
+            }
+            return String(localized: "Couldn’t Open File")
+        }
+    }
+
     private func embed(_ controller: UIViewController) {
+        navigationItem.title = name
         panel?.willMove(toParent: nil)
         panel?.view.removeFromSuperview()
         panel?.removeFromParent()
@@ -645,12 +709,33 @@ extension MediaLoader {
         controller.didMove(toParent: self)
     }
 
+    private func openChat(_ follow: @escaping () -> Void, stage: (() -> Bool)?) {
+        guard let nav = navigationController, nav.topViewController === self,
+              !leaving, !nav.isBeingDismissed, presentedViewController == nil else { return }
+        if nav.viewControllers.first === self {
+            // "Show in Chat" on a file reached from the space returns through
+            // both covers in a single dismissal. Closing the file alone stays in Files.
+            if let cover = sourceSpace?.navigationController, let presenter = cover.presentingViewController,
+               cover.presentedViewController === nav {
+                leaving = true
+                cancel()
+                presenter.dismiss(animated: !InkBotMotion.reduced, completion: follow)
+                return
+            }
+            if stage?() == true { leave(nil); return }
+        }
+        leave(follow)
+    }
+
     private func leave(_ follow: (() -> Void)?) {
+        guard !leaving, let nav = navigationController, nav.topViewController === self, !nav.isBeingDismissed else { return }
+        leaving = true
         cancel()
-        if navigationController?.viewControllers.first === self {
-            dismiss(animated: true, completion: follow)
+        if nav.viewControllers.first === self {
+            dismiss(animated: !InkBotMotion.reduced, completion: follow)
         } else {
-            navigationController?.popViewController(animated: true)
+            // A follow-up may push another page. Never start it during a pop.
+            nav.popViewController(animated: follow == nil && !InkBotMotion.reduced)
             follow?()
         }
     }
@@ -667,259 +752,102 @@ extension MediaLoader {
     func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> any QLPreviewItem { url! as NSURL }
 }
 
-// OneDay FileOpenView transferLanding, with InkBot's file handlers and accessibility IDs.
-private enum FileColors {
-    static func pair(_ day: Int, _ night: Int) -> Color {
-        Color(uiColor: UIColor { @Sendable traits in
-            let rgb = traits.userInterfaceStyle == .dark ? night : day
-            return UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
-                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
-        })
-    }
-    static let filePaper = pair(0xEDEEEF, 0x454549)
-    static let fileFold = pair(0xFFFFFF, 0x77777B)
-    static let primaryText = Color.primary
-    static let secondaryText = Color.secondary
-    static let shadowBase = Color.black
-    static let muted = pair(0x6B6B6B, 0x9B9B9B)
-    static let fileActionFill = pair(0x206DE5, 0x85B0FF)
-    static let fileActionSurface = pair(0xEAEAEA, 0x2C2C2E)
-    static let fileActionText = pair(0xFFFFFF, 0x000000)
-    static let link = pair(0x0052D9, 0x85B0FF)
-}
-
 private struct FileLanding: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    private enum Output { case save }
     let name: String
     let bytes: Int64?
     let transferOnly: Bool
-    let origin: String
     let status: String?
     let button: String?
     let busy: Bool
     let action: (() -> Void)?
+    let canExport: Bool
     let output: (Bool) -> Void
 
-    @ViewBuilder var body: some View {
-        if !transferOnly, let status, let button {
-            if busy {
-                VStack(spacing: 16) {
-                    ProgressView()
-                    Text(status).font(Font.inkBot(.callout)).foregroundStyle(Color.inkBotLabel2)
-                        .accessibilityIdentifier("file.status")
-                    Text(verbatim: name).font(Font.inkBot(.callout)).foregroundStyle(Color.inkBotLabel2)
-                    if let bytes { Text(ByteCountFormatStyle(style: .file).format(bytes)).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel3) }
-                    command(button)
+    var body: some View {
+        // The name is never clipped. Extra space centers the file above its actions.
+        // On a short display or with large text the whole layout can scroll.
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: InkBotSpacing.sectionGap) {
+                    Spacer(minLength: 0)
+                    document
+                    Spacer(minLength: 0)
+                    controls
                 }
                 .multilineTextAlignment(.center)
-                .padding(20)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        HStack(alignment: .top, spacing: 12) {
-                            document
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: name).font(Font.inkBot(.title3).weight(.semibold)).lineLimit(3)
-                                Text([(name as NSString).pathExtension.uppercased(), bytes.map { ByteCountFormatStyle(style: .file).format($0) }]
-                                    .compactMap { $0 }.joined(separator: " · ")).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
-                                Text(origin).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
-                            }
-                        }
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack(alignment: .top, spacing: 12) {
-                                if button == String(localized: "Try Again"), status != String(localized: "Cancelled") {
-                                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
-                                }
-                                Text(status).font(Font.inkBot(.callout)).accessibilityIdentifier("file.status")
-                            }
-                            command(button)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
-                }
+                .frame(maxWidth: 520)
+                .padding(.horizontal, InkBotSpace.s24)
+                .padding(.vertical, InkBotSpace.s20)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
-        } else { transferLanding }
-    }
-
-    private func command(_ title: String) -> some View {
-        Button(title) { action?() }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .accessibilityIdentifier("file.action")
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background(Color.inkBotPage)
+        .accessibilityIdentifier(transferOnly ? "file.transfer.page" : "file.preview.page")
     }
 
     private var document: some View {
-        let ext = (name as NSString).pathExtension.uppercased()
-        let sheet = ["CSV", "XLS", "XLSX"].contains(ext)
-        let base = sheet ? 0x35A05A : ext == "PDF" ? 0xD93A3A : 0x4877CC
-        let fold = sheet ? 0x2A8549 : ext == "PDF" ? 0xB92C2C : 0x305DAB
-        return ZStack {
-            DocShape(fold: 11.56).fill(FileColors.pair(base, base))
-            DocFoldShape(fold: 11.56).fill(FileColors.pair(fold, fold))
-            Text(sheet ? "X" : String(ext.prefix(4)))
-                .font(Font.inkBotSystem(size: sheet ? 14.45 : 8.91, weight: .bold, design: .rounded))
-                .foregroundStyle(.white).padding(.top, 6)
-        }
-        .frame(width: 37.56, height: 48.16)
-        .frame(width: 56, height: 56)
-        .accessibilityHidden(true)
-    }
-
-    private var transferLanding: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                if busy { ProgressView() } else { TransferDocumentIcon() }
+        VStack(spacing: InkBotSpacing.sectionGap) {
+            MediaKindIcon(kind: MediaKinds.kind(ofName: name), fileName: name, size: dp(72))
+                .accessibilityHidden(true)
+            VStack(spacing: InkBotSpacing.itemGap) {
                 Text(verbatim: name)
-                    .font(Font.inkBot(.subheadline).weight(.medium))
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                    .truncationMode(.middle)
+                    .font(Font.inkBot(.title3, weight: .semibold))
+                    .foregroundStyle(Color.inkBotLabel)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("file.transfer.name")
                 if let bytes {
                     Text(ByteCountFormatStyle(style: .file).format(bytes))
-                        .font(Font.inkBot(.footnote))
-                        .foregroundStyle(FileColors.muted)
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
                         .accessibilityIdentifier("file.transfer.size")
                 }
-                VStack(spacing: 8) {
-                    Text(status ?? String(localized: "Unable to preview"))
-                        .font(Font.inkBot(.subheadline))
-                        .foregroundStyle(FileColors.muted)
-                        .accessibilityIdentifier("file.status")
-                    if let button {
-                        Button(button) { action?() }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.capsule)
-                            .accessibilityIdentifier("file.action")
-                    } else {
-                        transferActions
-                    }
+            }
+        }
+    }
+
+    private var controls: some View {
+        VStack(spacing: InkBotSpacing.itemGap) {
+            HStack(spacing: InkBotSpace.s8) {
+                if busy {
+                    ProgressView().controlSize(.small).accessibilityHidden(true)
+                } else if button != nil, status != String(localized: "Cancelled") {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(Color.inkBotOrange).accessibilityHidden(true)
                 }
+                Text(status ?? String(localized: "Unable to preview"))
+                    .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("file.status")
             }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: 520)
-            .padding(20)
-            .padding(.top, 8)
-            .frame(maxWidth: .infinity)
-        }
-        .defaultScrollAnchor(.center, for: .alignment)
-        .scrollBounceBehavior(.basedOnSize)
-        .background(FileColors.pair(0xFFFFFF, 0x121212))
-        .accessibilityIdentifier("file.transfer.page")
-    }
-
-    @ViewBuilder
-    private var transferActions: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(spacing: 8) { outputButtons }
-        } else {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { outputButtons }
-                    .fixedSize(horizontal: true, vertical: false)
-                VStack(spacing: 8) { outputButtons }
+            if let button, let action {
+                Button(action: action) {
+                    Text(button).frame(minHeight: dp(44)).padding(.horizontal, InkBotSpace.s12)
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .accessibilityIdentifier("file.action")
+            } else if canExport {
+                Button { output(true) } label: {
+                    Text("Save to Files").font(Font.inkBot(.body, weight: .semibold))
+                        .foregroundStyle(Color(uiColor: ChatPalette.onTintFill))
+                        .padding(.horizontal, InkBotSpace.s24)
+                        .padding(.vertical, InkBotSpace.s12)
+                        .frame(minWidth: dp(200), minHeight: dp(48))
+                        .background(Color(uiColor: ChatPalette.tintFill), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("file.save")
+                Button { output(false) } label: {
+                    Text("Share").font(Font.inkBot(.body, weight: .medium))
+                        .frame(minWidth: dp(88), minHeight: dp(44))
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("file.share")
             }
         }
-    }
-
-    @ViewBuilder
-    private var outputButtons: some View {
-        outputButton(.save, title: String(localized: "Save"))
-            .accessibilityIdentifier("file.save")
-    }
-
-    private func outputButton(_ output: Output, title: String) -> some View {
-        let primary = output == .save
-        let surface = primary ? FileColors.fileActionFill : FileColors.fileActionSurface
-        return Button {
-            self.output(primary)
-        } label: {
-            Text(title)
-                .font(Font.inkBot(.body))
-                .foregroundStyle(primary ? FileColors.fileActionText : FileColors.link)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .frame(minHeight: 34)
-                .background(surface, in: Capsule())
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-}
-
-private struct TransferDocumentIcon: View {
-    var body: some View {
-        let paper = DocShape(fold: 12)
-        ZStack(alignment: .bottom) {
-            paper.fill(FileColors.filePaper)
-                .overlay(paper.stroke(FileColors.primaryText.opacity(0.10), lineWidth: 0.5))
-                .shadow(color: FileColors.shadowBase.opacity(0.12), radius: 0.8, y: 0.5)
-            DocFoldShape(fold: 12, radius: 4)
-                .fill(FileColors.fileFold)
-                .shadow(color: FileColors.shadowBase.opacity(0.18), radius: 1.4, y: 1.2)
-                .clipShape(paper)
-            Image(systemName: "questionmark")
-                .font(Font.inkBot(.caption).weight(.bold))
-                .foregroundStyle(FileColors.secondaryText)
-                .dynamicTypeSize(...DynamicTypeSize.large)
-                .padding(.bottom, 6)
-        }
-        .frame(width: 35, height: 42)
-        .accessibilityHidden(true)
-    }
-}
-
-/// 文档形：圆角矩形＋右上折角切口
-private nonisolated struct DocShape: Shape {
-    let fold: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        let r = min(rect.width, rect.height) * 0.13
-        var p = Path()
-        p.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.maxX - fold, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + fold))
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
-        p.addArc(
-            center: CGPoint(x: rect.maxX - r, y: rect.maxY - r),
-            radius: r, startAngle: .degrees(0),
-            endAngle: .degrees(90), clockwise: false
-        )
-        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
-        p.addArc(
-            center: CGPoint(x: rect.minX + r, y: rect.maxY - r),
-            radius: r, startAngle: .degrees(90),
-            endAngle: .degrees(180), clockwise: false
-        )
-        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
-        p.addArc(
-            center: CGPoint(x: rect.minX + r, y: rect.minY + r),
-            radius: r, startAngle: .degrees(180),
-            endAngle: .degrees(270), clockwise: false
-        )
-        p.closeSubpath()
-        return p
-    }
-}
-
-/// 折角三角（深一档同色）
-private nonisolated struct DocFoldShape: Shape {
-    let fold: CGFloat
-    var radius: CGFloat = 0
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: rect.maxX - fold, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + fold))
-        let corner = CGPoint(x: rect.maxX - fold, y: rect.minY + fold)
-        p.addLine(to: CGPoint(x: corner.x + radius, y: corner.y))
-        if radius > 0 {
-            p.addQuadCurve(to: CGPoint(x: corner.x, y: corner.y - radius), control: corner)
-        }
-        p.closeSubpath()
-        return p
     }
 }

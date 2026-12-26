@@ -153,7 +153,8 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
                 let tv = UITextView()
                 tv.translatesAutoresizingMaskIntoConstraints = false
                 tv.isEditable = false
-                tv.font = InkBotFont.mono(ofSize: 13)
+                tv.font = InkBotFont.mono(13, like: .footnote)
+                tv.adjustsFontForContentSizeCategory = true
                 tv.textColor = InkBotPalette.label
                 tv.backgroundColor = InkBotPalette.sheetPage
                 tv.textContainerInset = UIEdgeInsets(top: dp(16), left: dp(16), bottom: dp(16), right: dp(16))

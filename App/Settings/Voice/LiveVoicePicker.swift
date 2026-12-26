@@ -153,7 +153,7 @@ import UIKit
 
 // MARK: - One voice's row
 
-/// A voice in a list: its name and feel (a tap picks it and plays its sample), and ▶ to hear it without picking.
+/// Tap a name to select and play a sample. The play button previews without selecting.
 /// `prefix` starts its identifiers (`voice.settings.voice`, `bot-voice`).
 struct LiveVoiceRow: View {
     let engine: TalkEngine
@@ -165,36 +165,30 @@ struct LiveVoiceRow: View {
 
     var body: some View {
         let isPlaying = samples.playing == LiveVoiceSamples.tag(engine, voice.id)
-        HStack(alignment: .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 12) {
+        HStack(alignment: .center, spacing: DeviceWord.isMac ? MacForm.radioGap : dp(InkBotSpacing.itemGap)) {
             Button {
                 Haptics.play(.selection)
                 samples.play(engine, voice.id)
                 pick()
             } label: {
-                HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 16) {
-                    InkBotRadioMark(selected: selected)
-                    VStack(alignment: .leading, spacing: dp(2)) {
-                        Text(voice.name).foregroundStyle(Color.inkBotLabel)
-                        Text(voice.feel).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
-                    }
-                    Spacer(minLength: 0)
-                    InkBotCheckMark(selected: selected)
-                }
-                .contentShape(Rectangle())
+                InkBotOptionRowLabel(title: voice.name, selected: selected, detail: DeviceWord.isMac ? voice.feel : nil)
+                    .frame(minHeight: DeviceWord.isMac ? nil : 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityHint(DeviceWord.isMac ? "" : voice.feel)
             .accessibilityIdentifier("\(prefix).\(voice.id)")
             Button {
                 Haptics.play(.selection)
                 samples.toggle(engine, voice.id)
             } label: {
                 Image(systemName: isPlaying ? "stop.circle.fill" : "play.circle.fill")
-                    .font(.system(size: dp(26)))   // a11y-font-ok: a glyph sized to its fixed 44 pt button
+                    .font(.system(size: dp(SettingsListMetrics.iconSlot)))   // a11y-font-ok: a glyph sized to its fixed 44 pt button
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(Color.inkBotTint)
-                    .frame(width: dp(44), height: dp(44))
+                    .frame(width: max(44, dp(44)), height: max(44, dp(44)))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -206,23 +200,18 @@ struct LiveVoiceRow: View {
     }
 }
 
-/// A hand-written voice in config.yaml, matching `LiveVoiceRow`'s 2-line layout so the voice list stays uniform.
+/// A custom voice follows the same layout without an unavailable preview button.
 private struct CustomLiveVoiceRow: View {
     let name: String
 
     var body: some View {
-        HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 16) {
-            InkBotRadioMark(selected: true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).foregroundStyle(Color.inkBotLabel)
-                Text("Custom voice").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-            }
-            Spacer(minLength: 0)
-            InkBotCheckMark(selected: true)
-        }
-        .frame(minHeight: 44)
-        .inkBotRowPadding(0)
-        .inkBotRadioRow()
+        InkBotOptionRowLabel(title: name, selected: true, detail: DeviceWord.isMac ? String(localized: "Custom voice") : nil)
+            .accessibilityHint(DeviceWord.isMac ? "" : String(localized: "Custom voice"))
+            .frame(minHeight: DeviceWord.isMac ? nil : 44)
+            .inkBotRowPadding(0)
+            .inkBotRadioRow()
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isSelected)
     }
 }
 
@@ -269,7 +258,6 @@ struct LiveVoiceSection: View {
                     LiveVoiceRow(engine: engine, voice: voice, selected: current == voice.id, prefix: "voice.settings.voice") { pick(voice) }
                 }
                 if !LiveVoices.voices(engine).contains(where: { $0.id == current }) {
-                    // A voice written by hand in config.yaml: matches the 2-line height of every LiveVoiceRow above it.
                     CustomLiveVoiceRow(name: LiveVoices.name(current, engine))
                         .accessibilityIdentifier("voice.settings.voice.custom")
                 }
@@ -294,9 +282,7 @@ struct LiveVoiceSection: View {
                 .accessibilityHint(note)
                 .help(note)
                 .accessibilityIdentifier("voice.settings.voice.standard")
-            } header: { InkBotSectionLabel {
-                Text("Voice")
-            } }
+            }
         }
     }
 
@@ -369,7 +355,7 @@ struct BotVoicePage: View {
     private var current: String { LiveVoices.current(engine, config: store.config) }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             ConfigFailureSection(store: store)
             if store.config == nil {
                 LoadingSection(text: String(localized: "Loading settings…"))
@@ -379,17 +365,14 @@ struct BotVoicePage: View {
                         LiveVoiceRow(engine: engine, voice: voice, selected: current == voice.id, prefix: "bot-voice") { pick(voice) }
                     }
                     if !LiveVoices.voices(engine).contains(where: { $0.id == current }) {
-                        // A voice written by hand in config.yaml: matches the 2-line height of every LiveVoiceRow above it.
-                        CustomLiveVoiceRow(name: LiveVoices.name(current, engine))
+                            CustomLiveVoiceRow(name: LiveVoices.name(current, engine))
                             .accessibilityIdentifier("bot-voice.custom")
                     }
                 } header: { InkBotSectionLabel {
                     Text("\(engine.title) Voice")
                 } }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(store.failure?.text)
         .task { await store.load() }
         .onDisappear { samples.stop() }

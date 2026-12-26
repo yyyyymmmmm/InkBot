@@ -235,6 +235,10 @@ nonisolated enum HostedRoomLog {
     private var watchers: [String: Task<Void, Never>] = [:]
     private var shown: Set<String> = []
     private var sending: Set<String> = []
+    private var answering: Set<UUID> = []
+    private var stateReads: [UUID: UUID] = [:]
+    /// The gateway can confirm a write before its room state catches up. Never keep command text here.
+    private var settledApprovals: [UUID: Set<String>] = [:]
     private(set) var retrying: Set<String> = []
     private var eventsTask: Task<Void, Never>?
     private var seenBroadcasts: [String] = []
@@ -483,15 +487,26 @@ nonisolated enum HostedRoomLog {
 
     /// Who is working right now (`groups.state`): the room's running state and the member on turn.
     private func readState(_ key: String) async -> Bool {
-        guard let room = store.room(key), let ref = room.hosted else { return false }
-        guard let result = try? await client.hostedRoomState(profile: ref.owner, roomId: ref.roomId)
-        else { return room.running }
+        guard !closed, !store.isClosed, let room = store.room(key), let ref = room.hosted else { return false }
+        let id = room.uid.value
+        let read = UUID()
+        stateReads[id] = read
+        defer { if stateReads[id] == read { stateReads[id] = nil } }
+        // A late poll must not restore an approval superseded by a newer state or a decision.
+        guard let result = try? await client.hostedRoomState(profile: ref.owner, roomId: ref.roomId),
+              !closed, !store.isClosed, stateReads[id] == read, store.room(key)?.uid.value == id
+        else { return store.room(key)?.running ?? false }
         let driver = result["driver_status"]
         let activity = driver?["member_activity"]?.array ?? []
         let working = driver?["working"]?.bool == true || !activity.isEmpty
         let busy = activity.first { ["running", "queued", "waiting"].contains($0["status"]?.string ?? "running") } ?? activity.first
         let member = busy?["member_id"]?.string.flatMap { id in room.members.first { HostedRoomLog.memberId($0) == id } }
-        let pendingActions = (driver?["pending_actions"]?.array ?? []).compactMap(HostedPendingAction.init(json:))
+        var pendingActions = (driver?["pending_actions"]?.array ?? []).compactMap(HostedPendingAction.init(json:))
+        if let settled = settledApprovals[id] {
+            let stale = settled.intersection(pendingActions.map(\.id))
+            settledApprovals[id] = stale.isEmpty ? nil : stale
+            pendingActions.removeAll { stale.contains($0.id) }
+        }
         let waiting = !pendingActions.isEmpty
         let routingModes = driver?["routing_modes"]?.array?.compactMap(\.string)
         let maxContinues = driver?["max_continues"]?.int
@@ -676,7 +691,9 @@ nonisolated enum HostedRoomLog {
 
     /// Answers a member's pending approval inside a hosted group chat (`groups.approve`).
     func approve(_ key: String, action: HostedPendingAction, choice: ApprovalChoice) async throws {
-        guard let room = store.room(key), let ref = room.hosted else { return }
+        guard !closed, !store.isClosed, !Task.isCancelled, !client.isShutDown, store.account.id == client.account.id,
+              let room = store.room(key), let ref = room.hosted,
+              room.pendingActions.first(where: \.isApproval) == action else { throw HostedApprovalIssue.unavailable }
         guard action.isApproval, action.executionGeneration >= 1,
               let requestId = action.requestId, !requestId.isEmpty else {
             throw BotWriteError(title: String(localized: "Couldn’t Answer Approval"), reason: String(localized: "This group chat approval is no longer available."))
@@ -684,21 +701,43 @@ nonisolated enum HostedRoomLog {
         guard choice == .once || choice == .deny else {
             throw BotWriteError(title: String(localized: "Couldn’t Answer Approval"), reason: String(localized: "Group approvals only support Allow Once or Deny."))
         }
-        if !action.choices.isEmpty, !action.choices.contains(choice.rawValue) {
+        if !action.choices.contains(choice.rawValue) {
             throw BotWriteError(title: String(localized: "Couldn’t Answer Approval"), reason: String(localized: "That choice is not offered for this approval."))
         }
         if choice == .once, !action.isReviewableApproval {
             throw BotWriteError(title: String(localized: "Couldn’t Answer Approval"), reason: String(localized: "Allow once requires a reviewable command or description."))
         }
+        let id = room.uid.value
+        guard answering.insert(id).inserted else { throw HostedApprovalIssue.unavailable }
+        defer { answering.remove(id) }
+        let receipt: JSONValue
         do {
-            try await client.approveHostedRoomAction(profile: ref.owner, roomId: ref.roomId, memberId: action.memberId,
-                                                     taskId: action.taskId, executionGeneration: action.executionGeneration,
-                                                     choice: choice.rawValue, requestId: requestId)
-            _ = await readState(key)
-            pull(key)
+            receipt = try await client.approveHostedRoomAction(profile: ref.owner, roomId: ref.roomId, memberId: action.memberId,
+                                                               taskId: action.taskId, executionGeneration: action.executionGeneration,
+                                                               choice: choice.rawValue, requestId: requestId)
         } catch let error as RPCError {
+            if error.isTimeout || error.isConnectionLost {
+                _ = await readState(key)
+                throw HostedApprovalIssue.unconfirmed
+            }
             throw BotWriteError(title: String(localized: "Couldn’t Answer Approval"), reason: Self.words(error))
         }
+        guard !closed, !store.isClosed, store.room(key)?.uid.value == id else { throw HostedApprovalIssue.unavailable }
+        func settle() {
+            stateReads[id] = nil
+            settledApprovals[id, default: []].insert(action.id)
+            store.setRuntime(key) { $0.pendingActions.removeAll { $0.id == action.id } }
+        }
+        do {
+            try HostedApprovalIssue.check(receipt, requestId: requestId, choice: choice)
+        } catch {
+            if error as? HostedApprovalIssue == .unavailable { settle() }
+            _ = await readState(key)
+            throw error
+        }
+        settle()
+        pull(key)
+        _ = await readState(key)
     }
 
     /// Resumes a hosted group discussion paused at its round limit (`groups.continue`).

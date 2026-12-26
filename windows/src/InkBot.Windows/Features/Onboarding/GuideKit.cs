@@ -65,7 +65,7 @@ public static class GuideKit
     public static FrameworkElement Page(string heading, IEnumerable<UIElement> content, IEnumerable<UIElement>? footer = null,
         TextBlock? error = null, bool centred = false)
     {
-        var column = new StackPanel { Spacing = 18, MaxWidth = ContentWidth, Padding = new Thickness(24, centred ? 0 : 12, 24, 32) };
+        var column = new StackPanel { Spacing = 20, MaxWidth = ContentWidth, Padding = new Thickness(24, centred ? 0 : 12, 24, 32) };
         if (heading.Length > 0) column.Children.Add(Heading(heading));
         foreach (var c in content) column.Children.Add(c);
         if (error != null) column.Children.Add(error);
@@ -142,12 +142,12 @@ public static class GuideKit
     /// A row of a chooser: its symbol, a title and a line, the whole row one button.
     public static Button ChoiceRow(string glyph, string title, string text, Action action)
     {
-        var grid = new Grid { ColumnSpacing = 14, Padding = new Thickness(4, 6, 4, 6) };
+        var grid = new Grid { ColumnSpacing = 12, Padding = new Thickness(4, 6, 4, 6) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(new FontIcon { Glyph = glyph, FontSize = 20, Foreground = Brush("AccentTextFillColorPrimaryBrush"), VerticalAlignment = VerticalAlignment.Center });
-        var words = new StackPanel { Spacing = 2 };
+        var words = new StackPanel { Spacing = 4 };
         words.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         words.Children.Add(new TextBlock { Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = Brush("TextFillColorSecondaryBrush") });
         Grid.SetColumn(words, 1);
@@ -284,7 +284,7 @@ public static class GuideKit
         var g = new Grid { ColumnSpacing = 12 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var words = new StackPanel { Spacing = 2 };
+        var words = new StackPanel { Spacing = 4 };
         words.Children.Add(new TextBlock { Text = OnboardingCopy.Tailnet.ToggleTitle, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         words.Children.Add(new TextBlock { Text = OnboardingCopy.Tailnet.ToggleText, FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = Brush("TextFillColorSecondaryBrush") });
         g.Children.Add(words);

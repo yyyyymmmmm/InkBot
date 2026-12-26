@@ -173,7 +173,7 @@ struct VaultAddView: View {
     @State private var saving = false
 
     var body: some View {
-        Form {
+        Form { Group {
             Section {
                 InkBotSegmentedPicker(String(localized: "Kind"), options: [(String(localized: "Login"), "login"), (String(localized: "Card"), "payment"), (String(localized: "Address"), "address")],
                                   selection: $kind)   // [desktoplook3]
@@ -218,8 +218,9 @@ struct VaultAddView: View {
                     .disabled(saving)
                     .accessibilityIdentifier("vault-add.save")
             }
-        }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotSettingsSpacing()
+        .inkBotGroupedPage()
         .onDisappear { password = ""; cvc = ""; cardNumber = "" }
     }
 
@@ -292,7 +293,7 @@ struct BillingPageView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             if let error, state == nil {
                 LoadFailureSection(title: String(localized: "Couldn’t Load Billing"), text: error) { Task { await load() } }
             } else if let state {
@@ -300,9 +301,7 @@ struct BillingPageView: View {
             } else {
                 LoadingSection()
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .task { await load() }
         .refreshable { await load() }
         .environment(\.openURL, LinkOpener.openURLAction)   // [links-browser]
@@ -414,7 +413,7 @@ struct SessionsSettingsView: View {
     private var storedDays: Int { max(1, store.value("sessions.auto_archive_days")?.int ?? 30) }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             ConfigFailureSection(store: store)
             if store.config == nil {
                 if case .failed(let text) = store.phase {
@@ -445,37 +444,37 @@ struct SessionsSettingsView: View {
                                 .accessibilityIdentifier("sessions.auto-archive-days")
                             Text("days").foregroundStyle(Color.inkBotLabel2)
                         }
-                        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                     }
                 }
                 if let account = router.services.account {
-                    Section {
-                        if DeviceWord.isMac {
-                            // [mac] Stress test 2026-10-28 #51 (review): the folder typed in place, not a page for one field.
+                    if DeviceWord.isMac {
+                        Section {
                             DefaultProjectFolderField(router: router, account: account.id, folder: $folder)
-                        } else {
-                        Button {
-                            router.push(String(localized: "Default Project Folder"), DefaultProjectFolderPage(router: router, account: account.id) { folder = $0 ?? "" })
-                        } label: {
-                            HStack {
-                                Text("Folder").foregroundStyle(Color.inkBotLabel)
-                                Spacer(minLength: 12)
-                                Text(folder.isEmpty ? String(localized: "Not Set") : folder).foregroundStyle(Color.inkBotLabel2)
-                                    .lineLimit(1).truncationMode(.middle)
-                                    .accessibilityIdentifier("sessions.default-folder")
-                                SettingsChevron()  // [mac] Stress test 2026-10-28 #51: no › on the Mac
+                        } header: { InkBotSectionLabel { Text("Default Project Folder") } }
+                    } else {
+                        Section {
+                            Button {
+                                router.push(String(localized: "Default Project Folder"),
+                                            DefaultProjectFolderPage(router: router, account: account.id) { folder = $0 ?? "" })
+                            } label: {
+                                HStack(spacing: dp(InkBotSpacing.controlGap)) {
+                                    Text("Default Project Folder").foregroundStyle(Color.inkBotLabel)
+                                        .layoutPriority(1)
+                                    Spacer(minLength: 0)
+                                    Text(folder.isEmpty ? String(localized: "Not Set") : folder)
+                                        .font(Font.inkBot(.subheadline))
+                                        .foregroundStyle(Color.inkBotLabel2)
+                                        .lineLimit(1).truncationMode(.middle)
+                                        .accessibilityIdentifier("sessions.default-folder")
+                                    SettingsChevron()
+                                }
+                                .contentShape(Rectangle())
                             }
-                            .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
                         }
-                        }
-                    } header: { InkBotSectionLabel {
-                        Text("Default Project Folder")
-                    } }
+                    }
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(store.failure?.text)
         .task {
             await store.load()
@@ -582,7 +581,7 @@ struct DefaultProjectFolderPage: View {
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             Section {
                 TextField("/Users/you/Projects/app", text: $text)
                     .textInputAutocapitalization(.never)
@@ -610,9 +609,7 @@ struct DefaultProjectFolderPage: View {
                     .accessibilityIdentifier("sessions.default-folder.clear")
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if checking {

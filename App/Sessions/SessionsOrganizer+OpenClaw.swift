@@ -29,7 +29,7 @@ extension SessionsOrganizer {
             self.newChat(profile: profile, folder: group.defaultDirectory, start: ["category": .string(group.name)])
         }
         if let profile { start(profile) }
-        else { chooseBot(project: (group.name, []), start) }
+        else { chooseBot(project: (group.name, []), startsChat: true, start) }
     }
 
     func openOpenClawManageSessions() {
@@ -435,23 +435,29 @@ struct OpenClawGroupsManagerSheet: View {
 private struct OpenClawGroupRowLabel: View {
     var group: OpenClawGroupEntry
     var chosen: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(alignment: .center, spacing: dp(12)) {
             OCRowIcon(systemName: "folder", tone: chosen ? .accent : .neutral)
-            VStack(alignment: .leading, spacing: dp(2)) {
+            VStack(alignment: .leading, spacing: InkBotListStyle.textGap) {
                 Text(group.name)
                     .font(OCLook.rowTitle.weight(.medium))
                     .foregroundStyle(Color.inkBotLabel)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 Text(group.cwd ?? String(localized: "No default folder"))
                     .font(OCLook.mono)
                     .foregroundStyle(Color.inkBotLabel2)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     .truncationMode(.middle)
+                if group.worktree, typeSize.isAccessibilitySize {
+                    OCChip(String(localized: "Auto-worktree"), tone: .accent)
+                }
             }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if group.worktree {
+            if group.worktree, !typeSize.isAccessibilitySize {
                 OCChip(String(localized: "Auto-worktree"), tone: .accent)
             }
             Image(systemName: "chevron.right")

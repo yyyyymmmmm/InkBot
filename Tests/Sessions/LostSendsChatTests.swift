@@ -42,14 +42,14 @@ struct LostSendsChatTests {
         #expect(await waitUntil { h.lastUser?.error == LiveChatSession.unconfirmedMark })
         let account = h.client.account.id
         let kept = store.entries(accountId: account, profile: "default", chatId: h.stored)
-        #expect(kept.map(\.text) == ["call the plumber"] && kept.first?.id == h.lastUser?.id && kept.first?.after == 11)
+        #expect(kept.map(\.text) == ["  call the plumber "] && kept.first?.id == h.lastUser?.id && kept.first?.after == 11)
         #expect(changes == 1)
 
         // The chat is opened again (another screen, or the next launch): the bubble is back, marked, once.
         let (h2, s2) = try harness(store, rows: rows)
         #expect(await h2.open())
         let back = s2.messages.filter { $0.role == .user && $0.error == LiveChatSession.unconfirmedMark }
-        #expect(back.map(\.plainText) == ["call the plumber"] && s2.messages.last?.id == back.first?.id)
+        #expect(back.map(\.plainText) == ["  call the plumber "] && s2.messages.last?.id == back.first?.id)
         #expect(back.first?.id.hasPrefix("local-user-lost-") == true && back.first?.isLocal == true)
         #expect(store.entries(accountId: account, profile: "default", chatId: h.stored).map(\.id) == back.map(\.id))
         s2.refresh()
@@ -65,6 +65,79 @@ struct LostSendsChatTests {
         let (h3, s3) = try harness(store, rows: rows)
         #expect(await h3.open())
         #expect(s3.messages.map(\.plainText) == ["first", "an answer"])
+    }
+
+    @Test func restoredLongSendDispatchesOriginalTextOnlyAfterConfirmation() async throws {
+        let base = BotsTest.tempDirectory()
+        let store = LostSends(base: base)
+        let (h, _) = try harness(store, rows: rows)
+        let body = "    " + String(repeating: "text\n", count: 1_000) + "end marker  \n"
+        store.note(accountId: h.client.account.id, profile: "default", chatId: h.stored,
+                   entry: .init(id: "long", text: body, at: Date(), after: 11))
+        store.flush()
+        let (opened, session) = try harness(LostSends(base: base), rows: rows)
+        #expect(await opened.open())
+        let bubble = try #require(session.messages.last)
+        #expect(bubble.plainText == body && bubble.error == LiveChatSession.unconfirmedMark)
+        #expect(!session.isIncompleteLostSend(bubble.id))
+        guard case .confirm(let review) = await session.reviewSendAgain(bubble.id) else {
+            Issue.record("Expected a resend confirmation for a complete text message")
+            return
+        }
+        #expect(opened.client.calls("prompt.submit").isEmpty)
+        #expect(session.sendAgain(after: review))
+        #expect(await waitUntil { opened.client.calls("prompt.submit").count == 1 })
+        let sent = try #require(opened.client.calls("prompt.submit").first?.params["text"]?.string)
+        #expect(sent.utf8.elementsEqual(body.utf8))
+    }
+
+    @Test func aLegacyPreviewIsNeverProofOfDeliveryOrSafeToResend() async throws {
+        let base = BotsTest.tempDirectory()
+        let (h, _) = try harness(nil, rows: rows)
+        let account = h.client.account.id
+        let file = LostSends.file(accountId: account, base: base)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let key = LostSends.key(profile: "default", chatId: h.stored)
+        let prefix = String(repeating: "x", count: 2_000)
+        let legacy: [String: Any] = ["id": "clipped", "text": prefix, "at": 0, "after": 11]
+        try JSONSerialization.data(withJSONObject: ["v": 1, "chats": [key: [legacy]]]).write(to: file)
+        let history = rows + [["role": "user", "content": JSONValue.string(prefix), "row_id": 12, "timestamp": 1_791_590_005]]
+        for _ in 0..<2 {
+            let store = LostSends(base: base)
+            let (opened, session) = try harness(store, rows: history)
+            #expect(await opened.open())
+            let bubble = try #require(session.messages.last)
+            #expect(bubble.error == LiveChatSession.unconfirmedMark)
+            #expect(session.isIncompleteLostSend(bubble.id))
+            guard case .incomplete = await session.reviewSendAgain(bubble.id) else {
+                Issue.record("A legacy excerpt cannot be submitted")
+                return
+            }
+            #expect(opened.client.calls("prompt.submit").isEmpty)
+            store.flush()
+        }
+    }
+
+    @Test func aRecoveredAttachmentCaptionCannotBeSentAlone() async throws {
+        let base = BotsTest.tempDirectory()
+        let store = LostSends(base: base)
+        let (h, session) = try harness(store, rows: rows)
+        #expect(await h.open())
+        let id = "local-user-test-file"
+        session.appendMessage(ChatMessage(id: id, role: .user, parts: [.text("review the attached file")]))
+        session.inFlightAttachments[id] = ["file"]
+        session.noteLostSend(id, memo: false)
+        store.flush()
+        let (opened, restored) = try harness(LostSends(base: base), rows: rows)
+        #expect(await opened.open())
+        let bubble = try #require(restored.messages.last)
+        #expect(bubble.plainText == "review the attached file")
+        #expect(restored.isIncompleteLostSend(bubble.id))
+        guard case .incomplete = await restored.reviewSendAgain(bubble.id) else {
+            Issue.record("A restored attachment caption cannot be submitted alone")
+            return
+        }
+        #expect(opened.client.calls("prompt.submit").isEmpty)
     }
 
     /// Even if another device continued the chat, the unconfirmed send returns below all stored replies.
@@ -171,7 +244,11 @@ struct LostSendsChatTests {
         s.send("two")
         #expect(await waitUntil { s.messages.last?.plainText == "two" && s.messages.last?.error == LiveChatSession.unconfirmedMark })
         let second = try #require(s.messages.last?.id)
-        s.sendAgain(second)
+        guard case .confirm(let review) = await s.reviewSendAgain(second) else {
+            Issue.record("Expected a resend confirmation")
+            return
+        }
+        #expect(s.sendAgain(after: review))
         #expect(await waitUntil { s.messages.last?.plainText == "two" && s.messages.last?.error == LiveChatSession.unconfirmedMark
             && s.messages.last?.id != second })
         let kept = store.entries(accountId: account, profile: "default", chatId: h.stored)

@@ -25,7 +25,7 @@ import UIKit
     }
 
     static let gap: CGFloat = 12
-    static let side: CGFloat = 18
+    static let side: CGFloat = InkBotSpace.s20
     static var titleFont: UIFont { InkBotFont.preferred(.body).pagesWeight(.semibold) }
     static var tileHeight: CGFloat { max(108, ceil(titleFont.lineHeight) * 2 + 66) }
 
@@ -53,7 +53,7 @@ import UIKit
                 pair.interItemSpacing = .fixed(gap)
                 rows.append(pair)
             }
-            let tail: CGFloat = count.isMultiple(of: 2) ? 0 : 58
+            let tail: CGFloat = count.isMultiple(of: 2) ? 0 : max(64, ceil(titleFont.lineHeight) * 2 + 16)
             if tail > 0 { rows.append(NSCollectionLayoutItem(layoutSize: size(tail))) }
             let total = CGFloat(count / 2) * height + tail + CGFloat(rows.count - 1) * gap
             let group = NSCollectionLayoutGroup.vertical(layoutSize: size(total), subitems: rows)
@@ -147,7 +147,6 @@ final class MoreToolCell: UICollectionViewCell {
         icon.image = MoreLauncher.symbol(row)
         // Terminal's charcoal list tile is a backdrop for a white glyph. Here the glyph
         // stands alone, so use the theme's foreground ink on both light and dark cards.
-        let tint = row.id == "terminal" ? InkBotPalette.label.withAlphaComponent(0.68) : row.tile
         icon.tintColor = InkBotPalette.label
         value.font = InkBotFont.preferred(.footnote)
         value.text = status?.text
@@ -178,10 +177,20 @@ final class MoreToolCell: UICollectionViewCell {
         options.frame = frame(w - 47, wide ? (h - 44) / 2 : 3, 44, 44)
         if wide {
             icon.frame = frame(16, (h - 27) / 2, 27, 27)
-            let room = w - 56 - trailing
-            let used = min(room, ceil(name.intrinsicContentSize.width))
-            name.frame = frame(56, 0, used, h)
-            value.frame = frame(64 + used, 0, room - used - 8, h)
+            let room = max(0, w - 56 - trailing)
+            let used = ceil(name.intrinsicContentSize.width)
+            let statusWidth = ceil(value.intrinsicContentSize.width)
+            if statusWidth > 0 && used + 8 + statusWidth > room {
+                value.textAlignment = .natural
+                let statusHeight = ceil(value.font.lineHeight)
+                let titleHeight = min(ceil(name.font.lineHeight) * (used > room ? 2 : 1), max(0, h - 4 - statusHeight))
+                let top = max(0, (h - titleHeight - 4 - statusHeight) / 2)
+                name.frame = frame(56, top, room, titleHeight)
+                value.frame = frame(56, top + titleHeight + 4, room, statusHeight)
+            } else {
+                name.frame = frame(56, 0, min(room, used), h)
+                value.frame = frame(64 + used, 0, room - used - 8, h)
+            }
         } else {
             let room = w - 15 - trailing
             let lines = name.sizeThatFits(CGSize(width: room, height: .greatestFiniteMagnitude))
@@ -228,7 +237,7 @@ final class MoreAccountCell: UICollectionViewCell {
         } else {
             contentConfiguration = UIHostingConfiguration {
                 Label(row.title, systemImage: "gearshape").font(Font.inkBot(.subheadline, weight: .medium))
-                    .foregroundStyle(Color.inkBotLabel).padding(.horizontal, 12).frame(height: 42)
+                    .foregroundStyle(Color.inkBotLabel).padding(.horizontal, 12).frame(minHeight: 44)
                     .background(Color(uiColor: InkBotPalette.fill3), in: Capsule())
                     .accessibilityAddTraits(.isButton)
             }.margins(.leading, 0).margins(.trailing, 12).margins(.vertical, 0)

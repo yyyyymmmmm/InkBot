@@ -26,6 +26,87 @@ import UIKit
         return view.subviews.flatMap(buttons)
     }
 
+    @Test func settingsNavigationTapsOncePerPushAndBack() throws {
+        let root = UIViewController()
+        let staged = UIViewController()
+        let navigation = UINavigationController(rootViewController: root)
+        navigation.setViewControllers([root, staged], animated: false)
+        let feedback = SettingsNavigationFeedback()
+        feedback.attach(to: navigation)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let detail = UIViewController()
+        defer { window.isHidden = true }
+        let cues = heard {
+            window.rootViewController = navigation
+            window.isHidden = false
+            window.layoutIfNeeded()
+            feedback.navigationController(navigation, didShow: staged, animated: true)
+            navigation.pushViewController(detail, animated: false)
+            navigation.view.layoutIfNeeded()
+            navigation.popViewController(animated: false)
+            navigation.view.layoutIfNeeded()
+        }
+        #expect(cues == [.soft, .soft])
+    }
+
+    @Test func settingsPopTapsAtStartAndNeverAgainOnCancellation() {
+        let root = UIViewController()
+        let navigation = UINavigationController(rootViewController: root)
+        let feedback = SettingsNavigationFeedback()
+        feedback.attach(to: navigation)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = navigation
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let page = UIViewController()
+        let cues = heard {
+            feedback.navigationController(navigation, willShow: page, animated: true)
+            feedback.navigationController(navigation, didShow: page, animated: true)
+            // A gesture already started the pop. Returning to the original page adds no second tap.
+            feedback.navigationController(navigation, willShow: root, animated: true)
+            feedback.navigationController(navigation, didShow: page, animated: true)
+            feedback.navigationController(navigation, willShow: root, animated: true)
+            feedback.navigationController(navigation, didShow: root, animated: true)
+            UserDefaults.standard.set(false, forKey: Haptics.key)
+            feedback.navigationController(navigation, willShow: page, animated: true)
+            feedback.navigationController(navigation, didShow: page, animated: true)
+        }
+        #expect(cues == [.soft, .soft, .soft])
+    }
+
+    @Test func settingsSelectionAndAutomaticReturnShareACue() {
+        let cues = heard {
+            Haptics.play(.selection)
+            Haptics.settingsTransition()
+        }
+        #expect(cues == [.selection])
+    }
+
+    @Test func drawerCommitsOneLightTapPerChange() {
+        var drawer = InkBotDrawerFeedback()
+        let cues = heard {
+            drawer.commit(open: false, phone: true) // cancelled opening pan
+            drawer.commit(open: true, phone: true)
+            drawer.commit(open: true, phone: true)  // cancelled closing pan
+            drawer.commit(open: false, phone: true) // menu selection
+            drawer.commit(open: false, phone: true) // its reveal animation
+        }
+        #expect(cues == [.light, .light])
+    }
+
+    @Test func drawerFeedbackStaysLocalAndHonorsTheHapticsSwitch() {
+        var drawer = InkBotDrawerFeedback()
+        let cues = heard {
+            drawer.commit(open: true, phone: false)
+            drawer.commit(open: false, phone: false)
+            UserDefaults.standard.set(false, forKey: Haptics.key)
+            drawer.commit(open: true, phone: true)
+            drawer.commit(open: false, phone: true)
+        }
+        #expect(cues.isEmpty)
+    }
+
     /// The Undo pill's Undo: a light tap once, then nothing for a second press while it fades.
     @Test func undoTapsOnce() {
         let host = UIViewController()

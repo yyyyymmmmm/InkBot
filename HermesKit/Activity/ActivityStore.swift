@@ -344,9 +344,20 @@ final class ActivityObservation {
 
     /// The resume (or activate) answer: its `todo_state` (§2.4).
     func applyResume(_ result: JSONValue, runtimeId: String) {
-        guard var chat = chats[runtimeId], let state = result["todo_state"], state != .null else { return }
-        let running = result["running"]?.bool == true
-        if chat.todos.restore(state, running: running, now: now()) {
+        guard var chat = chats[runtimeId], !chat.interrupted else { return }
+        let running = result["running"]?.bool
+        let changed: Bool
+        if let state = result["todo_state"], state != .null {
+            // An empty placeholder without a run state says nothing about a live turn.
+            if running == nil, (TodoRules.parseRevision(state) ?? 0) == 0,
+               TodoRules.parseTodos(state)?.isEmpty == true { return }
+            changed = chat.todos.restore(state, running: running == true, now: now())
+        } else {
+            // Reconnect may have missed message.complete. An explicitly idle
+            // gateway ends the live plan even if it omitted the task snapshot.
+            changed = running == false && chat.todos.dropActive()
+        }
+        if changed {
             chat.version += 1
             chats[runtimeId] = chat
             markDirty(runtimeId)

@@ -117,6 +117,11 @@ extension AppModel {
         hub.bindDirectory(to: client)
         hub.face = { [weak self] profile in self?.peekFace(profile) }
         hub.scopedFace = { [weak self] accountId, profile in self?.peekFace(profile, accountId: accountId) }
+        hub.scopedOwner = { [weak self] accountID in
+            guard let store = self?.signIn.store, let account = store.accounts.first(where: { $0.id == accountID }),
+                  let saved = store.stored(account) else { return nil }
+            return PushPolicy.owner(url: saved.url, username: saved.username)
+        }
         hub.isRoomMemberSession = { [weak self] stored in self?.groupsHub.isMemberSession(stored) ?? false }
         // [photoheads] A bot's photo arrived, changed or went: the face kept for pushed alerts is drawn again.
         BotFaces.shared.onFacesChanged = { [weak self] in
@@ -481,6 +486,26 @@ extension AppModel {
 
     // MARK: Socket events
 
+    /// Only an on-screen conversation owns its completion cue. Other chats go through the notification
+    /// pipeline so a push and the socket can't each play a sound for the same reply.
+    func playReplyCueIfNeeded(_ event: GatewayEvent) {
+        guard ViewingBeat.inFront, event.payload["status"]?.string != "error", !event.sessionId.isEmpty else { return }
+        let profile: String
+        let stored: String
+        if let chat = [focusedChat, threadPanel?.parent.value].compactMap({ $0 }).first(where: {
+            $0.runtimeSessionId == event.sessionId && $0.observing && !$0.covered
+        }) {
+            profile = chat.profile
+            stored = chat.readSessionId ?? event.sessionId
+        } else if let tracked = runningChats[event.sessionId], let focusedChat, focusedChat.observing, !focusedChat.covered,
+                  threadStore.isDrawn(storedId: tracked.storedId, profile: tracked.profile, in: focusedChat) {
+            profile = tracked.profile
+            stored = tracked.storedId ?? event.sessionId
+        } else { return }
+        guard NotificationHub.shared.allowsAlert(kind: event.type, profile: profile, session: stored) else { return }
+        CompletionCue.turnEnded(sessionKey: stored)
+    }
+
     /// [all-gateways] A finished or failed reply on a pooled secondary gateway raises a local alert / peek tagged with its gateway.
     func notificationsSecondaryTurnEnded(account secondaryAccount: GatewayAccount, event: GatewayEvent, profile: String, bot: Bot?) {
         guard isAllGatewaysActive, secondaryAccount.id != account?.id else { return }
@@ -719,7 +744,8 @@ extension AppModel {
         // A second tap during a push replaces the first, but must not mutate UIKit's
         // stack mid-transition. Only the still-current ticket can resume navigation.
         guard !route.waitingForTransition, !route.verifying, !route.readingTasks else { return }
-        if let transition = root.chatOnShow?.navigationController?.transitionCoordinator {
+        let selected = root.selectedViewController as? UINavigationController
+        if let transition = root.chatOnShow?.navigationController?.transitionCoordinator ?? selected?.transitionCoordinator {
             route.waitingForTransition = true
             if transition.animate(alongsideTransition: nil, completion: { [weak self, weak route] _ in
                 DispatchQueue.main.async {
@@ -810,7 +836,7 @@ extension AppModel {
             if root.guardedSheet != nil { _ = clearForAlert(root); return }
             let destination = bot.map { chat(for: $0) } ?? chat(for: summary)
             guard let live = destination as? LiveChatSession, key.matches(live), !live.chatGone,
-                  clearForAlert(root) else { return }
+                  clearForAlert(root, openingChat: true) else { return }
             ChatViewController.landsNext = (stored, CACurrentMediaTime())
             _ = presentRouteChat(live, bot: bot != nil, root: root)
         }
@@ -847,7 +873,7 @@ extension AppModel {
 
     /// Keep one sheet question alive across rapid taps. Re-resolve the newest target after
     /// consent, never use pre-await roster objects. Keep cancels all taps covered by the question.
-    private func clearForAlert(_ root: MainTabController) -> Bool {
+    private func clearForAlert(_ root: MainTabController, openingChat: Bool = false) -> Bool {
         guard let route = Self.pendingAlert, route.owner === self, route.client === client else { return false }
         if root.guardedSheet != nil {
             Self.askingRoot = root
@@ -873,19 +899,26 @@ extension AppModel {
         }
         cancelPendingAlert()
         root.presentedViewController?.dismiss(animated: false)
+        // A chat can replace the drawer snapshot with its own live surface.
+        // Other destinations own their presentation and need an uncovered tab.
+        if !openingChat { root.clearRouteOverlay() }
         return true
     }
 
     /// Authorized destinations show their shell immediately. Do not hold a push for first rows:
     /// an older delayed push could otherwise replace a newer tap or cross a gateway switch.
     func presentRouteChat(_ session: any ChatSessionModel, bot: Bool, root: MainTabController) -> ChatViewController? {
-        root.select(bot ? .bots : .sessions)
-        let stack = bot ? root.botsViewController.navigationController : root.sessionsViewController.navigationController
-        guard let stack, let screen = makeChatScreen(session) as? ChatViewController else { return nil }
-        ChatViewController.dropHeldPush()
-        stack.popToRootViewController(animated: false)
+        guard let screen = makeChatScreen(session) as? ChatViewController else { return nil }
         screen.hidesBottomBarWhenPushed = true
         screen.navigationItem.largeTitleDisplayMode = .never
+        if UIDevice.current.userInterfaceIdiom == .phone, root.split?.isDouble != true {
+            return root.placeRoutedChat(screen, bot: bot) ? screen : nil
+        }
+        root.select(bot ? .bots : .sessions)
+        let stack = bot ? root.botsViewController.navigationController : root.sessionsViewController.navigationController
+        guard let stack else { return nil }
+        ChatViewController.dropHeldPush()
+        stack.popToRootViewController(animated: false)
         stack.pushViewController(screen, animated: true)
         return screen
     }
@@ -936,6 +969,36 @@ extension AppModel {
 }
 
 extension MainTabController {
+    /// The floating drawer is a child of the root, not a presented sheet.
+    /// Only remove it once a valid route is allowed to leave the current screen.
+    fileprivate func clearRouteOverlay() {
+        if UIDevice.current.userInterfaceIdiom == .phone, split?.isDouble != true {
+            inkBotDrawer.close(animated: false)
+        }
+    }
+
+    /// On a phone an external chat replaces the old detail, with Back leading
+    /// to its list. Install the destination before exposing a different tab.
+    func placeRoutedChat(_ screen: ChatViewController, bot: Bool, animated: Bool = true) -> Bool {
+        let tab: InkBotTab = bot ? .bots : .sessions
+        guard let stack = listStack(tab), let list = stack.viewControllers.first else { return false }
+        cancelPendingChatRestore()
+        ChatViewController.dropHeldPush()
+        let install = {
+            let onScreen = self.selectedViewController === stack && stack.viewIfLoaded?.window != nil
+            let animate = animated && onScreen && !self.inkBotDrawer.routing && !InkBotMotion.reduced
+            stack.setViewControllers([list, screen], animated: animate)
+            if self.selectedViewController !== stack { self.select(tab) }
+        }
+        if inkBotDrawer.isOpen, presentedViewController == nil {
+            inkBotDrawer.perform(returnToTools: false, install)
+        } else {
+            clearRouteOverlay()
+            install()
+        }
+        return stack.topViewController === screen && selectedViewController === stack
+    }
+
     /// A sheet over the tabs that guards unsaved edits (it is modal in presentation), nil when none does.
     var guardedSheet: UIViewController? {
         MainBotRequest.presented(over: self).last { $0.isModalInPresentation && !($0 is UIAlertController) }
@@ -946,6 +1009,12 @@ extension MainTabController {
     /// delegate's question, else a plain "Close This Sheet?"). True once nothing is presented; false when the sheet was
     /// kept, asked nothing, or is still up 30 s later, and then the chat doesn't open.
     func clearForRoute(until deadline: Double? = nil, valid: () -> Bool = { true }) async -> Bool {
+        guard await clearRouteSheet(until: deadline, valid: valid) else { return false }
+        clearRouteOverlay()
+        return true
+    }
+
+    private func clearRouteSheet(until deadline: Double?, valid: () -> Bool) async -> Bool {
         func allowed() -> Bool {
             !Task.isCancelled && valid() && (deadline.map { Date().timeIntervalSince1970 * 1000 < $0 } ?? true)
         }
@@ -968,7 +1037,7 @@ extension MainTabController {
             let discard = await withCheckedContinuation { continuation in
                 let answer = AlertAnswer(continuation, unanswered: false)
                 let alert = UIAlertController(title: String(localized: "Close This Sheet?"),
-                                              message: String(localized: "It isn’t finished, and anything not saved in it is lost. Close it to open the chat."),
+                                              message: String(localized: "Changes you made may not be saved."),
                                               preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: String(localized: "Keep Open"), style: .cancel) { _ in answer.answer(false) })
                 alert.addAction(UIAlertAction(title: String(localized: "Close"), style: .destructive) { _ in answer.answer(true) })
@@ -1001,7 +1070,7 @@ extension MainTabController {
                     guard allowed() else { return false }
                     try? await Task.sleep(for: .milliseconds(50))
                 }
-                return presentedViewController == nil
+                return presentedViewController == nil && allowed()
             }
             try? await Task.sleep(for: .milliseconds(50))
         }

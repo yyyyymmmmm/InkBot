@@ -778,7 +778,9 @@ final class PromptChipView: UIView {
         label.font = InkBotFont.preferred(.subheadline)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = ChatPalette.label
+        label.numberOfLines = 2
         label.lineBreakMode = .byTruncatingTail
+        icon.setContentCompressionResistancePriority(.required, for: .horizontal)
         let row = UIStackView(arrangedSubviews: [icon, label])
         row.spacing = dp(6)
         row.alignment = .center

@@ -173,7 +173,7 @@ final class ComposerDrawerController: NSObject, UITableViewDataSource, UITableVi
         panel.table.dataSource = self
         panel.table.delegate = self
         SpringRowPan.install(on: panel.table) { [weak self] path, leading in
-            guard leading else { return nil }
+            guard !leading else { return nil }
             return self?.springActions(at: path)
         }
         scope = currentScope
@@ -698,7 +698,7 @@ final class ComposerDrawerController: NSObject, UITableViewDataSource, UITableVi
         // [favorite-commands] Owner 2026-10-31 "Need to be able to favorite the / commands": a star on a command row.
         // Filled and always there on a favourite; hollow on the Mac's row under the pointer or marked from the keys.
         // A click on it stars or unstars without picking the row. The iPhone shows the filled star only (its hold menu
-        // and leading swipe add one, as before).
+        // and row swipe add one, as before).
         if host.toggleFavoriteCommand != nil, let command = ComposerDrawerModel.favoriteCommand(row) {
             let on = starred.contains(command)
             let hollow = DeviceWord.isMac && (indexPath == highlighted || indexPath == hovered)
@@ -714,7 +714,7 @@ final class ComposerDrawerController: NSObject, UITableViewDataSource, UITableVi
 
     // MARK: Favorite / Unfavorite (§9.7)
 
-    /// A command row's star, as Sessions pins a chat: the hold menu and a leading swipe. The same store as the Commands
+    /// A command row's star: the hold menu and a row swipe. The same store as the Commands
     /// sheet's star, and the drawer redraws at once (its Favorites section follows).
     private func favoriteToggle(at indexPath: IndexPath) -> (command: String, title: String, image: String, short: String, run: () -> Void)? {
         guard let toggle = host.toggleFavoriteCommand, sections.indices.contains(indexPath.section),
@@ -792,7 +792,13 @@ final class ComposerDrawerController: NSObject, UITableViewDataSource, UITableVi
     #endif
 
     func tableView(_ tableView: UITableView, leadingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-        guard tableView.gestureRecognizers?.contains(where: { $0 is SpringRowPan }) != true else { return nil }
+        guard UIDevice.current.userInterfaceIdiom != .phone else { return nil }
+        return springActions(at: indexPath)?.shortTitles()
+    }
+
+    func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              tableView.gestureRecognizers?.contains(where: { $0 is SpringRowPan }) != true else { return nil }
         return springActions(at: indexPath)?.shortTitles()
     }
 
@@ -803,9 +809,10 @@ final class ComposerDrawerController: NSObject, UITableViewDataSource, UITableVi
             done(true)
         }
         action.image = UIImage(systemName: item.image + ".fill")
-        action.backgroundColor = .systemYellow
+        action.accessibilityLabel = item.title
+        action.backgroundColor = InkBotPalette.actionOrange
         let config = UISwipeActionsConfiguration(actions: [action])
-        config.performsFirstActionWithFullSwipe = true
+        config.performsFirstActionWithFullSwipe = UIDevice.current.userInterfaceIdiom != .phone
         return config
     }
 
@@ -1006,13 +1013,14 @@ final class ComposerDrawerCell: UITableViewCell {
             content.textProperties.font = titleFont
             content.textProperties.color = row.tappable ? titleColor : ChatPalette.label2
         }
-        content.textProperties.numberOfLines = row.tappable ? 1 : 0
-        content.textProperties.lineBreakMode = .byTruncatingMiddle
+        let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        content.textProperties.numberOfLines = row.tappable ? (large ? 3 : 1) : 0
+        content.textProperties.lineBreakMode = large ? .byTruncatingTail : .byTruncatingMiddle
         content.secondaryText = row.detail.isEmpty ? nil : row.detail
         content.secondaryTextProperties.font = InkBotFont.preferred(.subheadline, compatibleWith: traitCollection)
         content.secondaryTextProperties.color = ChatPalette.label2
-        content.secondaryTextProperties.numberOfLines = 2
-        content.textToSecondaryTextVerticalPadding = 2
+        content.secondaryTextProperties.numberOfLines = large ? 4 : 2
+        content.textToSecondaryTextVerticalPadding = dp(4)
         content.image = head
         content.imageProperties.maximumSize = CGSize(width: dp(24), height: dp(24))
         content.imageToTextPadding = dp(10)

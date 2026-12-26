@@ -19,10 +19,11 @@ nonisolated enum BotActivityFilter: String, CaseIterable, Sendable {
 
     /// `HB/row-helpers.ts` `rosterActivityMatches`: Active Now is a bot working now; Recently Active, a message in the
     /// last 7 days; Older, none.
-    func matches(_ bot: Bot, now: Date = Date()) -> Bool {
+    func matches(_ bot: Bot, now: Date = Date(), focus: ListWork.Focus? = nil) -> Bool {
         switch self {
         case .all: return true
-        case .active: return bot.isWorking
+        // A side chat may own the live task while the bot's main chat is idle.
+        case .active: return ListWork.agent(bot, focus: focus) == .running
         case .recent, .older:
             let recent = bot.lastActive.map { now.timeIntervalSince($0) <= BotsBar.recentWindow } ?? false
             return self == .recent ? recent : !recent
@@ -81,8 +82,9 @@ nonisolated enum BotsBar {
 
     /// The rows a search or a filter shows, in list order. A search finds hidden bots too (as before); a filter alone
     /// shows them only while Show Hidden Bots is on.
-    static func results(_ bots: [Bot], query: String, activity: BotActivityFilter, showHidden: Bool, now: Date = Date()) -> [Bot] {
+    static func results(_ bots: [Bot], query: String, activity: BotActivityFilter, showHidden: Bool,
+                        now: Date = Date(), focus: [String: ListWork.Focus] = [:]) -> [Bot] {
         let base = query.isEmpty ? BotList.sorted(bots) : BotList.search(bots, query: query)
-        return base.filter { (showHidden || !query.isEmpty || !$0.hidden) && activity.matches($0, now: now) }
+        return base.filter { (showHidden || !query.isEmpty || !$0.hidden) && activity.matches($0, now: now, focus: focus[$0.id]) }
     }
 }

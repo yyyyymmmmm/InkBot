@@ -156,6 +156,36 @@ struct PagesOffMainTests {
 
 @MainActor
 struct ArtifactsStoreTests {
+    @Test func unchangedLibraryDoesNotProbeEveryFileUntilPulled() async throws {
+        let listing: JSONValue = ["sessions": [["id": "a", "profile": "default", "message_count": 1, "last_active": 1]]]
+        let client = PagesFakeClient { request in
+            if request.path == ArtifactsStore.sessionsPath { return listing }
+            return [:]
+        }
+        let store = ArtifactsStore(client: client, account: client.account, directory: nil, scope: "default")
+        let record = ArtifactRecord(id: "saved", kind: .file, value: "/docs/demo.pdf", href: "/docs/demo.pdf",
+                                    label: "demo.pdf", sessionId: "a", profile: "default", sessionTitle: "A", timestamp: 1)
+        let entry = ArtifactIndexEntry(stamp: "1|1|", at: 1, artifacts: [record])
+        store.index.seed([ArtifactIndex.key(profile: "default", id: "a"): entry])
+        store.pageShown()
+        #expect(store.artifacts.map(\.id) == ["saved"])
+        try #require(await waitUntil { !store.refreshing })
+        #expect(client.log.map(\.path) == [ArtifactsStore.sessionsPath])
+        store.refresh(explicit: true)
+        try #require(await waitUntil { !store.refreshing })
+        #expect(client.log.filter { $0.path == AppPagesPath.fsStat }.count == 1)
+        client.respond { _ in throw URLError(.notConnectedToInternet) }
+        store.refresh(explicit: false)
+        try #require(await waitUntil { !store.refreshing })
+        #expect(store.loadError != nil)
+        #expect(store.artifacts.map(\.id) == ["saved"])
+        client.respond { _ in listing }
+        store.retryInterruptedPass()
+        try #require(await waitUntil { !store.refreshing })
+        #expect(store.loadError == nil)
+        #expect(store.artifacts.map(\.id) == ["saved"])
+    }
+
     @Test func aScopeChangeOffScreenReadsNothing() async throws {
         let client = PagesFakeClient { _ in ["sessions": []] }
         let store = ArtifactsStore(client: client, account: client.account, directory: nil)

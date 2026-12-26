@@ -5,6 +5,10 @@ import UIKit
     static func present(from screen: ChatViewController, app: AppModel) {
         guard !DeviceWord.isMac, screen.presentedViewController == nil else { return }
         #if !targetEnvironment(macCatalyst)
+        if UIDevice.current.userInterfaceIdiom == .phone, app.account?.isOpenClaw == false {
+            present(from: screen, app: app, profile: screen.session.profile.isEmpty ? "default" : screen.session.profile)
+            return
+        }
         if app.account?.isOpenClaw == false, let drawer = screen.botChatsDrawer {
             drawer.showChats(profile: screen.session.profile.isEmpty ? "default" : screen.session.profile)
             return
@@ -55,8 +59,11 @@ private final class PhoneBotChatsController: UIViewController, UITableViewDataSo
         table.dataSource = self
         table.delegate = self
         table.rowHeight = UITableView.automaticDimension
-        table.estimatedRowHeight = 56
+        table.estimatedRowHeight = InkBotListStyle.minimumHeight
         table.accessibilityIdentifier = "phone-bot-chats.list"
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (page: PhoneBotChatsController, _) in
+            page.table.reloadData()
+        }
         table.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(table)
         NSLayoutConstraint.activate([
@@ -108,12 +115,18 @@ private final class PhoneBotChatsController: UIViewController, UITableViewDataSo
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
         cell.backgroundColor = InkBotPalette.card
         var content = UIListContentConfiguration.subtitleCell()
-        content.textProperties.font = InkBotFont.preferred(.body)
+        let compact = InkBotListStyle.compact
+        let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let titleStyle: UIFont.TextStyle = compact ? .subheadline : .body
+        content.textProperties.font = .menusFont(titleStyle, weight: .medium)
         content.textProperties.color = InkBotPalette.label
-        content.secondaryTextProperties.font = InkBotFont.preferred(.caption1)
+        content.secondaryTextProperties.font = InkBotFont.preferred(compact ? .footnote : .subheadline)
         content.secondaryTextProperties.color = InkBotPalette.label2
-        content.textProperties.numberOfLines = 2
-        content.secondaryTextProperties.numberOfLines = 2
+        content.textProperties.numberOfLines = large ? 0 : 2
+        content.secondaryTextProperties.numberOfLines = large ? 4 : 2
+        content.textToSecondaryTextVerticalPadding = InkBotListStyle.textGap
+        content.imageProperties.reservedLayoutSize = CGSize(width: InkBotSpace.s24, height: InkBotSpace.s24)
+        content.imageToTextPadding = InkBotSpace.s12
         if indexPath.section == 0 {
             content.text = String(localized: "New Chat")
             content.image = UIImage(systemName: "square.and.pencil")
@@ -124,6 +137,7 @@ private final class PhoneBotChatsController: UIViewController, UITableViewDataSo
             let needsInput = chat.status == .needsInput
             let working = chat.isRunning || chat.status == .working
             content.text = chat.title
+            if needsInput || chat.unread { content.textProperties.font = .menusFont(titleStyle, weight: .semibold) }
             let time = ListTime.string(chat.lastActive)
             if needsInput {
                 content.secondaryText = String(localized: "Needs Your Input")
@@ -143,6 +157,8 @@ private final class PhoneBotChatsController: UIViewController, UITableViewDataSo
             cell.accessibilityValue = needsInput ? String(localized: "Needs Your Input") : working ? String(localized: "Working") : chat.unread ? String(localized: "Unread") : nil
             cell.accessoryType = .disclosureIndicator
         }
+        let minimumHeight = indexPath.section == 0 ? dp(44) : InkBotListStyle.minimumHeight
+        cell.contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: minimumHeight).isActive = true
         cell.contentConfiguration = content
         return cell
     }
@@ -157,7 +173,7 @@ private final class PhoneBotChatsController: UIViewController, UITableViewDataSo
                 guard let navigation = screen.navigationController, navigation.topViewController === screen,
                       app.openNewChat(like: screen.session, draft: "", replacing: screen, keepBot: keepBot) else { return }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                    (navigation.topViewController as? ChatViewController)?.focusComposer()
+                    navigation.paneChat?.focusComposer()
                 }
             }
         } else {
@@ -172,9 +188,24 @@ private final class PhoneBotChatsController: UIViewController, UITableViewDataSo
 
 #if !targetEnvironment(macCatalyst)
 extension PhoneBotChats {
-    /// An explicit Chats command works even if the owner assigned the edge to another tool.
+    /// Use one scoped history on iPhone. The tablet keeps its dedicated drawer.
     static func present(from host: UIViewController, app: AppModel, profile: String?) {
         guard app.account?.isOpenClaw == false, host.presentedViewController == nil else { return }
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            if let profile, let bot = app.botStore?.bot(named: profile) {
+                if let chat = host as? ChatViewController, SessionStripRules.sameBot(chat.session.profile, profile) {
+                    InkAgentSpace.present(app: app, screen: chat, history: true)
+                } else {
+                    InkAgentSpace.present(app: app, bot: bot, from: host, history: true)
+                }
+            } else if let root = MainTabController.current(for: app) {
+                root.select(.sessions)
+                let list = root.sessionsViewController
+                list.navigationController?.popToRootViewController(animated: false)
+                list.pickBot(profile)
+            }
+            return
+        }
         if let screen = host as? ChatViewController, let drawer = screen.botChatsDrawer {
             drawer.showChats(profile: profile)
             return

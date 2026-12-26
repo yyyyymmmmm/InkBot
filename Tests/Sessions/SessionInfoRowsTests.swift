@@ -229,6 +229,10 @@ import Testing
         #expect(SessionInfoRows.gatewayNote(.ready) == "Connected" && SessionInfoRows.gatewayNote(.offline(reason: "x")) == "Offline")
         #expect(SessionInfoRows.gatewayNote(.reconnecting(attempt: 2)) == "Reconnecting…" && SessionInfoRows.gatewayNote(.connecting) == "Connecting…")
         #expect(SessionInfoRows.gatewayNote(.signedOut(reason: "x")) == "Signed Out")
+        let routes = GatewayRoutes(lan: "https://lan.example.com", remote: "https://edge.example.com", mode: .automatic)!
+        #expect(SessionInfoRows.gatewayNote(.ready, routes: routes, active: routes.lan) == String(localized: "Connected via LAN"))
+        #expect(SessionInfoRows.gatewayNote(.ready, routes: routes, active: routes.remote) == String(localized: "Connected remotely"))
+        #expect(SessionInfoRows.gatewayNote(.offline(reason: "x"), routes: routes, active: routes.lan) == "Offline")
         #expect(SessionInfoRows.host(URL(string: "http://127.0.0.1:9970")!) == "127.0.0.1:9970")
         #expect(SessionInfoRows.host(URL(string: "https://hq.example.com/path")!) == "hq.example.com")
     }

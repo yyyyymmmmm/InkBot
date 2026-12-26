@@ -55,45 +55,13 @@ final class Theme {
     /// which draws its own glyphs). A DEBUG build draws the other with `-InkBotDebugInkIcons tiles`, to compare.
     enum InkIcons { case tiles, plain }
 
-    /// [paper-ink] A switch that is on, in a skin whose switch tint is too bright for iOS's white thumb (Paper dark
-    /// ivory, Cyberpunk neon green, Everforest dark sage, Catppuccin/Rosé Pine dark lavender, Mono grey): keeps the
-    /// skin's tint when white already reads on it (>= 3:1), else darkens it until the white thumb clearly separates.
-    /// Cached and `@Sendable`: SwiftUI resolves `Color(uiColor:)` off the main thread during animations and transitions.
-    private nonisolated static let plainInkSwitchColor = UIColor { @Sendable traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0x9C / 255, green: 0x9B / 255, blue: 0x93 / 255, alpha: 1)
-            : InkBotPalette.tintText.resolvedColor(with: traits)
-    }
-
-    private nonisolated static let contrastInkSwitchColor = UIColor { @Sendable traits in
-        let set = ThemeTable.set(generation: traits[ThemeGenerationTrait.self])
-        let high = traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast
-        let tokens = set.tokens(dark: traits.userInterfaceStyle == .dark, increaseContrast: high)
-        // Start from the brand `tint` (not lightened `tintText`) so switches stay rich in the skin's own hue.
-        let raw = tokens.tintFill.over(tokens.page.over(.white))
-        if RGBA.white.contrast(with: raw) >= 3.0 { return raw.uiColor }
-        var track = raw
-        var keep = 96.0
-        while keep > 10, RGBA.white.contrast(with: track) < 3.2 {
-            keep -= 4
-            track = raw.mixOklab(keep, .black)
-        }
-        return track.uiColor
-    }
-
     static var usesInkBotPalette: Bool {
         let id = ThemeTable.current.state.skinID
         return SkinCatalog.skin(id) != nil
     }
 
-    static var inkSwitch: UIColor? {
-        let desktop = isDesktop
-        guard desktop || usesInkBotPalette || ThemeTable.current.light.ownLook?.iconTile != nil else { return nil }
-        if !desktop, ThemeTable.current.light.ownLook?.plainIcons == true {
-            return plainInkSwitchColor
-        }
-        return contrastInkSwitchColor
-    }
+    /// The switch thumb stays white in both modes, unlike an icon on a filled button.
+    static var inkSwitch: UIColor? { InkBotPalette.toggleOn }
 
     /// [paper-ink] A swipe action's or status colour that is only a hue (iOS's indigo, blue): in Paper the theme's
     /// graphite instead, a warm grey white reads on in both modes (7:1). Red and orange keep their meaning.

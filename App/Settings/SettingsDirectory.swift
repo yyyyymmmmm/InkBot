@@ -303,7 +303,7 @@ enum SettingsDestination: Hashable, Identifiable {
             case ChatSettingsRows.sendWhileBusy: return "paperplane"
             case ChatSettingsRows.dictationShortcut: return "mic"
             case ChatSettingsRows.openLinksIn: return "safari"
-            case "tool-calls": return "wrench.and.screwdriver"
+            case "tool-calls", ChatSettingsRows.workSummary: return "square.3.layers.3d"
             case "phone-calls": return "phone"
             case "openclaw:skills", "openclaw:skill-workshop": return CapabilitiesTab.skills.symbol
             case "openclaw:plugins": return CapabilitiesTab.plugins.symbol

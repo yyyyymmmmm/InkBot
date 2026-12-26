@@ -1,6 +1,7 @@
 // Settings › Gateway (spec 1x-settings §3.4, §4.3–4.5): the saved gateways (check on the one in use; tap to switch;
 // Rename and Remove by swipe, menu or Edit; Add Gateway…), the connection in use, and Sign Out.
 
+import Combine
 import Observation
 import SwiftUI
 import UIKit
@@ -18,6 +19,7 @@ final class GatewayPageModel {
     var host = ""
     /// The gateway ended this phone's session and "Sign in again" was put off: the Connection card offers it.
     var signedOut = false
+    private(set) var routes: GatewayRouteEditor?
     /// [all-gateways] Optional unified view showing bots from every saved gateway together.
     var allGateways = AllGatewaysMode.isOn
 
@@ -96,6 +98,7 @@ final class GatewayPageModel {
     }
 
     func stop() {
+        routes?.stop()
         if let token { gateways?.stopObserving(token) }
         token = nil
         if let allGatewaysToken { NotificationCenter.default.removeObserver(allGatewaysToken) }
@@ -137,6 +140,19 @@ final class GatewayPageModel {
             cloud?.appear()
         }
         signedOut = (services as? AppModel)?.offlineHub.sessionEnded ?? false
+        if let app = services as? AppModel, let account = current?.account,
+           app.account?.id == account.id, app.supportsGatewayRoutes {
+            let saved = app.gatewayRoutes
+            if routes?.accountID != account.id || routes?.saved != saved {
+                routes?.stop()
+                routes = GatewayRouteEditor(account: account, saved: saved)
+            }
+            routes?.connection = app.connection
+            routes?.active = (app.client as? LiveGatewayClient)?.activeGatewayRoute
+        } else {
+            routes?.stop()
+            routes = nil
+        }
         allGateways = AllGatewaysMode.isOn
         onTitleChange?(pageTitle)
     }
@@ -432,79 +448,303 @@ final class GatewayPageController: UIHostingController<InkBotScaledRoot<GatewayP
     }
 }
 
-private struct GatewayRouteSection: View {
-    let app: AppModel
-    let accountID: String
-    @State private var saved: GatewayRoutes?
-    @State private var enabled: Bool
-    @State private var mode: GatewayRoutes.Mode
-    @State private var lan: String
-    @State private var remote: String
-    @State private var failed = false
+/// The form always edits a copy. An invalid pair must never be interpreted as turning off routing.
+nonisolated struct GatewayRouteDraft: Equatable {
+    var enabled: Bool
+    var mode: GatewayRoutes.Mode
+    var lan: String
+    var remote: String
 
-    init(app: AppModel, account: GatewayAccount) {
-        self.app = app
-        accountID = account.id
-        let routes = app.gatewayRoutes
-        _saved = State(initialValue: routes)
-        _enabled = State(initialValue: routes != nil)
-        _mode = State(initialValue: routes?.mode ?? .automatic)
-        _lan = State(initialValue: routes?.lan.absoluteString ?? "")
-        _remote = State(initialValue: routes?.remote.absoluteString ?? account.baseURL.absoluteString)
+    init(base: URL, saved: GatewayRoutes?) {
+        let local = GatewayAddress.cleartextAllowed(host: base.host ?? "") && !GatewayAddress.throughTailscale(base)
+        enabled = saved != nil
+        mode = saved?.mode ?? .automatic
+        lan = saved?.lan.absoluteString ?? (local ? base.absoluteString : "")
+        remote = saved?.remote.absoluteString ?? (local ? "" : base.absoluteString)
     }
 
+    var routes: GatewayRoutes? {
+        enabled ? GatewayRoutes(lan: lan, remote: remote, mode: mode) : nil
+    }
+
+    func canSave(over saved: GatewayRoutes?) -> Bool {
+        if !enabled { return saved != nil }
+        guard let routes else { return false }
+        return routes != saved
+    }
+
+    func fieldError(local: Bool) -> String? {
+        let text = (local ? lan : remote).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard enabled, !text.isEmpty else { return nil }
+        guard let url = GatewayRoutes.explicitAddress(text) else {
+            return String(localized: "Enter a full address starting with https:// or http://.")
+        }
+        if !local, url == GatewayRoutes.explicitAddress(lan) {
+            return String(localized: "Use different addresses for LAN and remote access.")
+        }
+        return nil
+    }
+}
+
+/// Kept by the page, not a recycled List row. Scrolling past the form must not cancel a save.
+@MainActor @Observable
+final class GatewayRouteEditor {
+    let accountID: String
+    let base: URL
+    let saved: GatewayRoutes?
+    var connection: ConnectionState = .connecting
+    var active: URL? {
+        didSet {
+            guard active != oldValue, !editing, !saving else { return }
+            stop()
+            lanCheck = nil
+            remoteCheck = nil
+        }
+    }
+    var editing = false
+    var draft: GatewayRouteDraft {
+        didSet {
+            guard draft != oldValue else { return }
+            stop()
+            failure = nil
+            lanCheck = nil
+            remoteCheck = nil
+        }
+    }
+    private(set) var failure: String?
+    private(set) var checking = false
+    private(set) var saving = false
+    private(set) var lanCheck: GatewayRouting.Probe?
+    private(set) var remoteCheck: GatewayRouting.Probe?
+    @ObservationIgnored private var work: Task<Void, Never>?
+
+    init(account: GatewayAccount, saved: GatewayRoutes?) {
+        accountID = account.id
+        base = account.baseURL
+        self.saved = saved
+        draft = GatewayRouteDraft(base: account.baseURL, saved: saved)
+    }
+
+    func stop() {
+        work?.cancel()
+        work = nil
+        checking = false
+        saving = false
+    }
+
+    func cancel() {
+        stop()
+        failure = nil
+        draft = GatewayRouteDraft(base: base, saved: saved)
+        editing = false
+    }
+
+    func check(manual: Bool) {
+        guard !checking, !saving, let routes = draft.routes else { return }
+        if !manual, routes != saved || lanCheck != nil || remoteCheck != nil { return }
+        checking = true
+        work = Task { [weak self] in
+            // Only a deliberate test of both addresses may contact a disabled route.
+            if manual || routes.mode == .automatic {
+                let report = await GatewayRouting.check(routes)
+                guard !Task.isCancelled else { return }
+                self?.lanCheck = report.lan
+                self?.remoteCheck = report.remote
+            } else {
+                let local = routes.mode == .lanOnly
+                let probe = await GatewayRouting.check(local ? routes.lan : routes.remote, lan: local)
+                guard !Task.isCancelled else { return }
+                if local { self?.lanCheck = probe } else { self?.remoteCheck = probe }
+            }
+            self?.checking = false
+            self?.work = nil
+        }
+    }
+
+    func save(in app: AppModel) {
+        guard !saving, draft.canSave(over: saved) else { return }
+        stop()
+        failure = nil
+        saving = true
+        let routes = draft.routes
+        work = Task { [weak self, accountID, saved] in
+            do {
+                try Task.checkCancellation()
+                guard app.gatewayRoutes == saved else { throw GatewayFailure.connectionChanged }
+                try await app.setGatewayRoutes(routes, accountID: accountID)
+                // The settings hub replaces this editor on success.
+                Haptics.play(.success)
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.failure = Self.failureWords(error as? GatewayFailure)
+                Haptics.play(.error)
+            }
+            self?.saving = false
+            self?.work = nil
+        }
+    }
+
+    static func failureWords(_ failure: GatewayFailure?) -> String {
+        switch failure {
+        case .invalidDestination:
+            String(localized: "The gateway states don’t match. Check that both addresses reach the same gateway, then try again.")
+        case .notHermes, .hostRejected:
+            String(localized: "Couldn’t verify the gateway. Check the address and access controls.")
+        case .authRejected, .blocked, .sessionEnded, .signedOut, .noPassword:
+            String(localized: "This address didn’t accept your session. Check that both addresses reach the same gateway and review access controls.")
+        case .unreachable, .timeout, .unavailable, .socketDead:
+            String(localized: "Couldn’t connect. Test the addresses or choose another route.")
+        case .some(let reason): reason.message
+        case nil: String(localized: "Couldn’t save gateway addresses. Try again.")
+        }
+    }
+
+    var status: String {
+        SessionInfoRows.gatewayNote(connection, routes: saved, active: active)
+    }
+}
+
+private struct GatewayRouteSection: View {
+    let app: AppModel
+    @Bindable var editor: GatewayRouteEditor
+
+    private var modifying: Bool { editor.editing || editor.saved == nil }
+
     var body: some View {
-        let draft = enabled ? GatewayRoutes(lan: lan, remote: remote, mode: mode) : nil
         Section {
-            Toggle("Use two gateway addresses", isOn: $enabled)
-                .tint(Color.inkBotTint)
-                .accessibilityIdentifier("gateway.routes.enabled")
-            if enabled {
-                Picker("Gateway routing", selection: $mode) {
-                    Text("Prefer LAN automatically").tag(GatewayRoutes.Mode.automatic)
-                    Text("LAN only").tag(GatewayRoutes.Mode.lanOnly)
-                    Text("Remote only").tag(GatewayRoutes.Mode.remoteOnly)
-                }
-                address("LAN address", text: $lan, id: "gateway.routes.lan")
-                address("Remote address", text: $remote, id: "gateway.routes.remote")
-                if draft == nil {
-                    Text("Enter two different HTTP or HTTPS addresses.")
-                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
+            HStack(spacing: dp(SettingsListMetrics.iconGap)) {
+                SettingsIndexIcon(symbol: editor.connection == .ready ? "checkmark.circle" : "network")
+                InkBotFormRow(value: editor.saved.map { modeTitle($0.mode) }) {
+                    Text(editor.status).foregroundStyle(Color.inkBotLabel)
                 }
             }
-            if enabled || saved != nil {
-                Button("Save and reconnect") {
-                    do {
-                        try app.setGatewayRoutes(draft, accountID: accountID)
-                        saved = draft
-                        failed = false
-                        Haptics.play(.success)
-                    } catch {
-                        failed = true
-                        Haptics.play(.error)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("gateway.routes.status")
+            .onAppear { editor.check(manual: false) }
+            .onChange(of: editor.active) { _, active in
+                if active != nil { editor.check(manual: false) }
+            }
+
+            if modifying {
+                Toggle("Use LAN and Remote Addresses", isOn: $editor.draft.enabled)
+                    .tint(Color.inkBotTint)
+                    .disabled(editor.saving)
+                    .accessibilityIdentifier("gateway.routes.enabled")
+            }
+            if editor.draft.enabled {
+                address(local: true)
+                address(local: false)
+                if modifying {
+                    Picker("Gateway routing", selection: $editor.draft.mode) {
+                        Text(modeTitle(.automatic)).tag(GatewayRoutes.Mode.automatic)
+                        Text(modeTitle(.lanOnly)).tag(GatewayRoutes.Mode.lanOnly)
+                        Text(modeTitle(.remoteOnly)).tag(GatewayRoutes.Mode.remoteOnly)
                     }
+                    .disabled(editor.saving)
+                    .accessibilityIdentifier("gateway.routes.mode")
                 }
-                .disabled((enabled && draft == nil) || draft == saved)
-                .accessibilityIdentifier("gateway.routes.save")
+                Button { editor.check(manual: true) } label: {
+                    if editor.checking { Text("Checking…") } else { Text("Test Both Addresses") }
+                }
+                .disabled(editor.saving || editor.checking || editor.draft.routes == nil)
+                .accessibilityIdentifier("gateway.routes.test")
+            } else if editor.saved != nil {
+                VStack(alignment: .leading, spacing: dp(4)) {
+                    Text("Use the original address after saving.")
+                    Text(SettingsRootModel.wrappable(editor.base.absoluteString))
+                        .foregroundStyle(Color.inkBotLabel2)
+                        .accessibilityLabel(editor.base.absoluteString)
+                }
             }
-            if failed { Text("Couldn’t save gateway addresses. Try again.").foregroundStyle(Color.inkBotRed) }
-        } footer: {
-            if enabled {
-                InkBotSectionFooter {
-                    Text("Only enter addresses you trust for the same gateway. Both can receive your session. HTTP is not encrypted. Automatic mode checks the LAN on Wi-Fi or Ethernet before using the remote address.")
+            if !modifying {
+                Button("Edit Routes") { editor.editing = true }
+                    .accessibilityIdentifier("gateway.routes.edit")
+            } else if editor.draft.enabled || editor.saved != nil {
+                if let failure = editor.failure {
+                    InkBotBanner(tone: .danger, title: String(localized: "Changes not saved"), message: failure,
+                                  recordError: false)
+                        .accessibilityIdentifier("gateway.routes.failure")
                 }
-            } else if saved != nil {
-                InkBotSectionFooter { Text("Use the original address after saving.") }
+                Button { editor.save(in: app) } label: {
+                    if editor.saving { Text("Verifying…") } else { Text("Verify and Save") }
+                }
+                .disabled(editor.saving || !editor.draft.canSave(over: editor.saved))
+                .accessibilityIdentifier("gateway.routes.save")
+                if editor.saved != nil || editor.saving {
+                    Button("Cancel") {
+                        editor.cancel()
+                        editor.check(manual: false)
+                    }
+                        .accessibilityIdentifier("gateway.routes.cancel")
+                }
+            }
+        } header: {
+            InkBotSectionLabel { Text("Connection Routes") }
+        } footer: {
+            if modifying, editor.draft.enabled {
+                InkBotSectionFooter {
+                    Text("Use two trusted addresses for the same gateway. Both can receive your session. HTTP is not encrypted.")
+                }
             }
         }
     }
 
-    private func address(_ label: LocalizedStringKey, text: Binding<String>, id: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(Font.inkBot(.subheadline, weight: .semibold))
-            TextField(label, text: text, prompt: Text(verbatim: "http://… / https://…"))
-                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .accessibilityIdentifier(id)
+    private func modeTitle(_ mode: GatewayRoutes.Mode) -> String {
+        switch mode {
+        case .automatic: String(localized: "Prefer LAN automatically")
+        case .lanOnly: String(localized: "LAN only")
+        case .remoteOnly: String(localized: "Remote only")
+        }
+    }
+
+    private func address(local: Bool) -> some View {
+        let label = local ? String(localized: "LAN address") : String(localized: "Remote address")
+        let id = local ? "gateway.routes.lan" : "gateway.routes.remote"
+        let text = local ? $editor.draft.lan : $editor.draft.remote
+        let probe = local ? editor.lanCheck : editor.remoteCheck
+        return VStack(alignment: .leading, spacing: dp(6)) {
+            LabeledContent {
+                if editor.checking {
+                    ProgressView().controlSize(.small).accessibilityLabel("Checking…")
+                } else if let probe {
+                    Text(probeWords(probe))
+                        .foregroundStyle(Color.inkBotLabel2)
+                        .monospacedDigit()
+                        .accessibilityIdentifier(id + ".result")
+                }
+            } label: {
+                Text(label).font(Font.inkBot(.subheadline, weight: .semibold))
+            }
+            .font(Font.inkBot(.subheadline))
+            if modifying {
+                TextField(label, text: text, prompt: Text(verbatim: "https://…"))
+                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .disabled(editor.saving)
+                    .accessibilityIdentifier(id)
+                if let error = editor.draft.fieldError(local: local) {
+                    Text(error).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
+                }
+            } else {
+                Text(SettingsRootModel.wrappable(text.wrappedValue))
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(text.wrappedValue)
+                    .accessibilityIdentifier(id)
+            }
+        }
+    }
+
+    private func probeWords(_ probe: GatewayRouting.Probe) -> String {
+        switch probe.issue {
+        case .notOnLAN: return String(localized: "No local network")
+        case .timeout: return String(localized: "Timed out")
+        case .unreachable: return String(localized: "Unreachable")
+        case .tls: return String(localized: "Check certificate")
+        case .unexpectedResponse: return String(localized: "Check address or access controls")
+        case nil:
+            if let ms = probe.milliseconds { return String(localized: "Reachable · \(ms) ms") }
+            return String(localized: "Unreachable")
         }
     }
 }
@@ -549,13 +789,13 @@ struct GatewayPageView: View {
                         .onTapGesture { if !model.editing { model.tap(row) } }
                         .accessibilityAddTraits(row.isCurrent ? [.isButton, .isSelected] : .isButton)
                         .accessibilityIdentifier("gateway-row-\(row.title)")
-                        .springSwipeActions() {
+                        .springSwipeActions {
                             if !row.isCurrent {
                                 // Red, but not the destructive role: that role animates the row out at once, before the
                                 // confirm, and the list's own update then crashed (row counts disagreed).
-                                Button("Remove") { model.remove(row) }.tint(.red)
+                                SwipeCommand(String(localized: "Remove"), "minus.circle", InkBotPalette.actionRed) { model.remove(row) }
                             }
-                            Button(SwipeTitle.short(String(localized: "Rename"))) { model.rename(row) }.tint(.gray).accessibilityLabel("Rename")
+                            SwipeCommand(String(localized: "Rename"), "pencil", InkBotPalette.actionBlue) { model.rename(row) }
                         }
                         .contextMenu {
                             if CloudGatewayFlow.isCloud(row.account.baseURL), !row.isCurrent {
@@ -568,13 +808,15 @@ struct GatewayPageView: View {
                         }
                 }
                 Button { model.addGateway() } label: {
-                    if DeviceWord.isMac { Text("Add Gateway…") } else { Label("Add Gateway…", systemImage: "plus") }
+                    if DeviceWord.isMac { Text("Add Gateway…") }
+                    else { SettingsRowLabel(title: String(localized: "Add Gateway…"), systemImage: "plus") }
                 }
                 .accessibilityIdentifier("gateway.add")
                 .inkBotMacPushButton(leading: true)   // [mac] Stress test 2026-10-28 #51: a push button under the list's rows, at its leading edge
                 .inkBotMacSettingsControl()   // [mac] Stress test 2026-10-28 round 10: 59 pt like the rows (it was 62)
                 Button { model.addCloudGateway() } label: {
-                    if DeviceWord.isMac { Text(CloudCopy.menuTitle) } else { Label(CloudCopy.menuTitle, systemImage: "cloud") }
+                    if DeviceWord.isMac { Text(CloudCopy.menuTitle) }
+                    else { SettingsRowLabel(title: CloudCopy.menuTitle, systemImage: "cloud") }
                 }
                 .accessibilityIdentifier("gateway.add-cloud")
                 .inkBotMacPushButton(leading: true)
@@ -602,8 +844,8 @@ struct GatewayPageView: View {
 
             connectionSettings
 
-            if let app = model.services as? AppModel, let account = model.current?.account, app.supportsGatewayRoutes {
-                GatewayRouteSection(app: app, account: account).id(account.id)
+            if let app = model.services as? AppModel, let routes = model.routes {
+                GatewayRouteSection(app: app, editor: routes).id(ObjectIdentifier(routes))
             }
 
             if model.canShowAllGateways {
@@ -634,10 +876,7 @@ struct GatewayPageView: View {
                                 Text(current.label ?? String(localized: "Add Name…"))
                                     .foregroundStyle(current.label == nil ? Color.inkBotTintText : Color.inkBotLabel2)
                                 if !DeviceWord.isMac {
-                                    Image(systemName: "chevron.forward")
-                                        .font(Font.inkBot(.footnote, weight: .semibold))
-                                        .foregroundStyle(Color.inkBotLabel3)
-                                        .accessibilityHidden(true)
+                                    SettingsChevron()
                                 }
                             }
                         } label: {
@@ -681,7 +920,6 @@ struct GatewayPageView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityLabel(model.address)
                             }
-                            .padding(.vertical, dp(6))
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Address")
@@ -756,6 +994,10 @@ struct GatewayPageView: View {
         #endif
         }
         .inkBotSettingsList()
+        .onReceive(NotificationCenter.default.publisher(for: LiveGatewayClient.routeChanged)) { _ in
+            // A handover may keep the same account and remain ready throughout.
+            model.routes?.active = ((model.services as? AppModel)?.client as? LiveGatewayClient)?.activeGatewayRoute
+        }
         .accessibilityIdentifier("gateway.list")
     }
 }
@@ -777,7 +1019,7 @@ struct GatewayRowView: View {
 
     var body: some View {
         // At accessibility sizes the check (or the Edit buttons) goes under the text, so the address keeps the width.
-        let large = typeSize.isAccessibilitySize
+        let large = typeSize.isAccessibilitySize || (!DeviceWord.isMac && editing && typeSize >= .xxLarge)
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(6))) : AnyLayout(HStackLayout(spacing: dp(12)))
         layout {
             // [mac] Stress test 2026-10-31: the Mac's option list, a radio leading the row as on every other page (#51);
@@ -785,7 +1027,10 @@ struct GatewayRowView: View {
             HStack(alignment: .firstTextBaseline, spacing: DeviceWord.isMac ? MacForm.radioGap : 0) {
             InkBotRadioMark(selected: row.isCurrent)
             VStack(alignment: .leading, spacing: dp(4)) {
-                HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
+                let heading = large
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: dp(InkBotSpacing.fieldGap)))
+                heading {
                     Text(SettingsRootModel.wrappable(row.title))
                         .font(Font.inkBot(.body))
                         .foregroundStyle(Color.inkBotLabel)
@@ -793,7 +1038,7 @@ struct GatewayRowView: View {
                         .accessibilityLabel(row.title)
                     if row.account.isOpenClaw {
                         Text(GatewayEngine.openclaw.displayName)
-                            .font(Font.inkBot(.caption2, weight: .semibold))
+                            .font(Font.inkBot(.caption, weight: .semibold))
                             .foregroundStyle(Color.inkBotTintText)
                             .padding(.horizontal, dp(6))
                             .padding(.vertical, dp(2))
@@ -845,14 +1090,14 @@ struct GatewayRowView: View {
             if let manage, !editing, !removing {
                 Button(action: manage) {
                     Image(systemName: "info.circle").font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotTint)
-                        .contentShape(Rectangle().inset(by: -10))   // [ui-sizing] a 44 pt touch (was ~22)
+                        .frame(minWidth: DeviceWord.isMac ? nil : 44, minHeight: DeviceWord.isMac ? nil : 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(CloudCopy.manageAgent)
                 .accessibilityIdentifier("gateway-row-manage-\(row.title)")
             }
         }
-        .inkBotRowPadding(6)   // [mac] Stress test 2026-10-28 round 10: none on the Mac, so the row is its lines and the list's room (89 pt)
         .accessibilityElement(children: editing || manage != nil || update?.update != nil || update?.run != nil ? .contain : .combine)
     }
 
@@ -873,7 +1118,8 @@ struct GatewayRowView: View {
                     Text(run.isRunning ? (run.rowStatus.map { "\(run.rowTitle) \($0)" } ?? run.rowTitle) : run.headline)
                         .font(font)
                         .foregroundStyle(Color.inkBotTintText)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
                 }
             }

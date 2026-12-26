@@ -297,8 +297,8 @@ final class MacSettingsModalController: UIViewController {
         let padH: CGFloat = bounds.width < 760 ? 16 : 32
         let topSafe = max(MacGlassShell.topBarHeight + 8, 44)
         let padBottom: CGFloat = 24
-        let availW = max(520, bounds.width - padH * 2)
-        let availH = max(420, bounds.height - topSafe - padBottom)
+        let availW = max(1, bounds.width - padH * 2)
+        let availH = max(1, bounds.height - topSafe - padBottom)
         let cardW = min(980, availW)
         let cardH = min(740, availH)
         let cardX = ((bounds.width - cardW) / 2).rounded()
@@ -318,7 +318,7 @@ final class MacSettingsModalController: UIViewController {
 
         let pixel = InkBotShape.pixel(traitCollection.displayScale)
         let preferredSidebar: CGFloat = 244
-        let sidebarWidth = min(preferredSidebar, max(206, (cardBounds.width * 0.28).rounded()))
+        let sidebarWidth = min(preferredSidebar, cardBounds.width * 0.4, max(206, (cardBounds.width * 0.28).rounded()))
         let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
         let (menuRect, rest) = cardBounds.divided(atDistance: min(sidebarWidth, cardBounds.width), from: rtl ? .maxXEdge : .minXEdge)
         let dividerRect = CGRect(x: rtl ? menuRect.minX - pixel : menuRect.maxX, y: 0, width: pixel, height: cardBounds.height)
@@ -986,9 +986,10 @@ private struct MacSettingsSidebarView: View {
                     // [mac-polish-1209] Regular at rest, medium when chosen (was medium/semibold): one step, as the main sidebar.
                     .font(Font(MacSidebar.font(MacSidebar.placeSize, weight: on ? .medium : .regular)))
                     .foregroundStyle(on && !Theme.isDesktop ? Color.inkBotTintText : Color(uiColor: MacSidebar.nameInk(marked: on)))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.88)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .truncationMode(.tail)
+                    .padding(.vertical, InkBotSpacing.titleGap)
                 Spacer(minLength: 4)
                 if let capIssue {
                     Text(capIssue.text)
@@ -1009,6 +1010,7 @@ private struct MacSettingsSidebarView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? [.isSelected] : [])
+        .help(title)
         .accessibilityIdentifier("settings.nav.\(item.storageKey)")
     }
 
@@ -1062,6 +1064,7 @@ private struct MacSettingsSidebarView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help([result.context, result.label].filter { !$0.isEmpty }.joined(separator: " · "))
                 .accessibilityIdentifier("settings.result.\(result.id)")
             }
         }

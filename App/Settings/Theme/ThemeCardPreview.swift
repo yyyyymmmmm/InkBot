@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// A tiny conversation in the candidate theme. Both the Look picker and the palette grid show
-/// the same reply and outgoing message, with the candidate's accent, ink, corners and bubble style.
+/// A tiny conversation in the selected desktop layout, using the current appearance.
 struct ThemeCardPreview: View {
     var state: ThemeState
-    var split: Bool
     var radius: CGFloat
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -19,17 +17,10 @@ struct ThemeCardPreview: View {
             return set.tokens(dark: dark, increaseContrast: increased)
         }
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return HStack(spacing: 0) {
-            if split && set.forcedDark == nil {
-                conversation(tokens(dark: false))
-                conversation(tokens(dark: true))
-            } else {
-                conversation(tokens(dark: scheme == .dark))
-            }
-        }
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
-        .accessibilityHidden(true)
+        return conversation(tokens(dark: scheme == .dark))
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
+            .accessibilityHidden(true)
     }
 
     private func conversation(_ colors: ThemeTokens) -> some View {
@@ -50,7 +41,6 @@ struct ThemeCardPreview: View {
             func line(_ x: CGFloat, _ y: CGFloat, _ length: CGFloat, _ ink: RGBA) {
                 box(CGRect(x: x, y: y, width: length, height: h * 0.05), h * 0.025, ink)
             }
-            // A small bot face keeps the accent visible even with a custom outgoing message color.
             let face = min(width * 0.21, h * 0.23)
             let top = h * 0.29 - face / 2
             box(CGRect(x: inset, y: top, width: face, height: face), face * 0.36, colors.tintFill)

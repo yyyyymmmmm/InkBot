@@ -90,6 +90,54 @@ struct ActivityStoreTests {
         #expect(TodoRules.chipWords(store.activity(rid).retainedTodos, previous: true) == "Previous tasks 1/2")
     }
 
+    @Test func rebindRetainsOnlyTheRightChatsLivePlanUntilExplicitIdle() {
+        let next = "rebound"
+        store.bind(runtimeId: rid, profile: "default", storedId: "s1")
+        store.bind(runtimeId: "other", profile: "default", storedId: "s2")
+        event("todo.updated", ["todos": [["id": "1", "content": "Read", "status": "in_progress"]], "revision": 3])
+        event("todo.updated", ["todos": [["id": "2", "content": "Write", "status": "pending"]], "revision": 4], sid: "other")
+        store.bind(runtimeId: next, profile: "default", storedId: "s1")
+        let placeholder: JSONValue = ["revision": 0, "todos": []]
+        store.applyResume(["running": true, "todo_state": placeholder], runtimeId: next)
+        store.applyResume(["todo_state": placeholder], runtimeId: next)
+        event("todo.updated", ["todos": [], "revision": 5]) // Late frame for the old runtime.
+        #expect(TurnPlan.summary(store.activity(next).liveTodos) == "Read")
+        #expect(store.activity(rid).liveTodos == nil)
+        store.applyResume(["running": false, "todo_state": placeholder], runtimeId: next)
+        #expect(store.activity(next).liveTodos == nil)
+        #expect(store.activity(next).retainedTodos.first?.content == "Read")
+        event("todo.updated", ["todos": [["id": "1", "content": "Old", "status": "pending"]], "revision": 2], sid: next)
+        #expect(store.activity(next).liveTodos == nil)
+        #expect(TurnPlan.summary(store.activity("other").liveTodos) == "Write")
+        store.applyResume(["running": false], runtimeId: "other")
+        #expect(store.activity("other").liveTodos == nil)
+        #expect(store.activity("other").retainedTodos.first?.content == "Write")
+    }
+
+    @Test func stopWhileReconnectingRejectsStalePlanButAcceptsTheNextTurn() {
+        let session = LiveChatSession(client: client, account: client.account, profile: "default", storedSessionId: "s1", title: "Hermes",
+                                      head: nil, cache: makeTempCache(), resolveSessionId: nil, frameMode: .manual)
+        session.activityLink.store = store
+        let snapshot: JSONValue = ["running": true, "todo_state": ["revision": 3, "todos": [
+            ["id": "a", "content": "Read notes", "status": "in_progress"]]]]
+        session.turn.interrupted = true
+        session.activityBound(snapshot, runtimeId: rid)
+        #expect(session.activity.liveTodos == nil && session.activity.retainedTodos.isEmpty)
+        session.turn.interrupted = false
+        session.activityFrame()
+        event("todo.updated", ["todos": [["id": "b", "content": "Write report", "status": "pending"]], "revision": 4])
+        #expect(TurnPlan.summary(session.activity.liveTodos) == "Write report")
+        session.turn.interrupted = true
+        session.activityStopPressed()
+        session.activityBound(snapshot, runtimeId: "fresh")
+        event("todo.updated", ["todos": [["id": "a", "content": "Delayed", "status": "pending"]]], sid: "fresh")
+        #expect(session.activity.liveTodos == nil && session.activity.retainedTodos.isEmpty)
+        session.turn.interrupted = false
+        session.activityBound(["running": true], runtimeId: "fresh")
+        event("todo.updated", ["todos": [["id": "c", "content": "New request", "status": "pending"]]], sid: "fresh")
+        #expect(TurnPlan.summary(session.activity.liveTodos) == "New request")
+    }
+
     @Test func listReadsUseStrictParamsAndReconcile() async {
         let roster = Mutex<JSONValue>(["subagents": [["subagent_id": "sa_1", "goal": "Read", "status": "running", "started_at": 100.0,
                                                        "last_tool": "read_file", "accepting_steer": true]], "delegations": []])

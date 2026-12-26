@@ -598,6 +598,8 @@ nonisolated struct SessionSummary: Identifiable, Hashable, Sendable {
     var lastResult: String? = nil
     /// The current question or approval from this chat's open prompt, never a typed answer.
     var inputDetail: String? = nil
+    /// Known only for an attached prompt. A gateway-only wait supplies no kind or question text.
+    var inputKind: NeedsInput? = nil
     /// The sign-in Hermes stamped on it (`SidebarSessionRow.userId`), for a refused edit's words.
     var owner: String? = nil
     /// nil means not coding, not yet known, or unavailable; `.none` is a confirmed absence.
@@ -678,6 +680,8 @@ nonisolated struct ToolCall: Hashable, Sendable {
     var note: String? = nil
     /// [v0.23.x] Output risk notice reported by `tool.output_risk` (never cached).
     var outputRisk: ToolOutputRisk? = nil
+    /// Ephemeral progress from the gateway. Never persisted in transcript caches.
+    var progress: ToolProgress? = nil
 }
 
 nonisolated enum ChatPart: Hashable, Sendable {

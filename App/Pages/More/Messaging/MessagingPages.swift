@@ -95,12 +95,12 @@ enum MessagingPages {
     }
 
     static func open(_ platform: MessagingPlatform, model: MessagingModel) {
-        guard let navigation = model.host?.navigationController else { return }
+        guard let navigation = MorePages.activeStack(from: model.host) else { return }
         let page = MorePageController(title: DeviceWord.isMac ? platform.name : "", identifier: "messaging.platform.page",
                                       MessagingPlatformView(model: model, platformId: platform.id))
         page.keyRefresh = { [weak model] in Task { await model?.refresh() } }   // [Mac UI check 2026-11-13] ⌘R, as a pull (the Mac has no pull)
         page.onAppear = { [weak model, weak page] in model?.front = page }
-        navigation.pushViewController(page, animated: true)
+        navigation.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 
     /// The app's key page (Settings › Keys) over this platform's keys.
@@ -114,7 +114,7 @@ enum MessagingPages {
     }
 
     static func openKey(_ key: MessagingEnvVar, platform: MessagingPlatform, model: MessagingModel) {
-        guard !model.readOnly, let navigation = model.host?.navigationController else { return }
+        guard !model.readOnly, let navigation = MorePages.activeStack(from: model.front ?? model.host) else { return }
         let keys = EnvKeysModel(api: nil, readOnly: model.readOnly)
         let id = platform.id, name = platform.name
         keys.store = EnvKeyStore(
@@ -127,11 +127,11 @@ enum MessagingPages {
         let page = MorePageController(title: key.label, identifier: "messaging.key.page",
                                       EnvKeyEditor(key: key.key, label: key.label, model: keys))
         page.retained = [keys]
-        navigation.pushViewController(page, animated: true)
+        navigation.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 
     static func openTelegram(model: MessagingModel) {
-        guard model.canWrite, let host = model.front ?? model.host else { return }
+        guard model.canWrite, let host = model.front ?? model.host, host.presentedViewController == nil else { return }
         let setup = model.telegramSetup()
         let profile = model.profile
         let page = MorePageController(title: String(localized: "Set Up with Telegram"), identifier: "messaging.telegram.sheet", TelegramSetupView(setup: setup))
@@ -249,7 +249,6 @@ struct MessagingChannelMark: View {
 private struct MessagingDirectory: View {
     @Bindable var model: MessagingModel
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         switch model.phase {
@@ -452,7 +451,7 @@ private struct MessagingDirectory: View {
                 .multilineTextAlignment(.leading)
                 if !typeSize.isAccessibilitySize, let bot = model.context.botChoices.first(where: { $0.id == model.profile }) {
                     ZStack {
-                        Circle().fill(Color.white.opacity(scheme == .dark ? 0.08 : 0.42))
+                        Circle().fill(Color.inkBotAccentSoft)
                         HeadImage(raw: bot.head, profile: bot.id, size: dp(58))
                             .background(Color.white, in: Circle())
                             .padding(dp(4))
@@ -460,7 +459,7 @@ private struct MessagingDirectory: View {
                         Image(systemName: "ellipsis.bubble.fill")
                             .font(Font.inkBot(.largeTitle))
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(Color.white, Color.blue)
+                            .foregroundStyle(Color.inkBotOnTintFill, Color.inkBotTintFill)
                             .offset(x: dp(31), y: -dp(28))
                     }
                     .frame(width: dp(98), height: dp(98))
@@ -468,8 +467,7 @@ private struct MessagingDirectory: View {
                 }
             }
             .padding(dp(20))
-            .background(LinearGradient(colors: [Color.inkBotAccentSoft, Color.cyan.opacity(scheme == .dark ? 0.22 : 0.18)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing))
+            .background(Color.inkBotGroupedCard)
             .contentShape(Rectangle())
         }
         .buttonStyle(InkBotPressStyle.card)
@@ -667,17 +665,24 @@ struct MessagingCatalogRow: View {
     var canWrite: Bool
     var install: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(alignment: .center, spacing: dp(12)) {
+        let stack = typeSize.isAccessibilitySize
+        let row = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(8)))
+                        : AnyLayout(HStackLayout(alignment: .center, spacing: dp(12)))
+        let title = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4)))
+                          : AnyLayout(HStackLayout(spacing: dp(6)))
+        row {
             MessagingChannelMark(id: item.name, symbol: "puzzlepiece.extension.fill", size: DeviceWord.isMac ? 30 : 42)
             VStack(alignment: .leading, spacing: dp(4)) {
-                HStack(spacing: dp(6)) {
+                title {
                     Text(item.title)
-                        .font(Font.inkBot(.body))
+                        .font(Font.inkBot(.body, weight: .medium))
                         .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(item.badgeWord)
-                        .font(Font.inkBot(.caption2, weight: .semibold))
+                        .font(Font.inkBot(.caption, weight: .medium))
                         .foregroundStyle(Color.inkBotLabel2)
                         .padding(.horizontal, dp(6))
                         .padding(.vertical, dp(2))
@@ -687,17 +692,17 @@ struct MessagingCatalogRow: View {
                     Text(item.summary)
                         .font(Font.inkBot(.subheadline))
                         .foregroundStyle(Color.inkBotLabel2)
-                        .lineLimit(2)
+                        .lineLimit(stack ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if item.isBlocked, !item.blockedReason.isEmpty {
                     Text(item.blockedReason)
-                        .font(Font.inkBot(.caption))
+                        .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color.inkBotOrange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 8)
+            if !stack { Spacer(minLength: 8) }
             if installing {
                 ProgressView()
                     .controlSize(.small)
@@ -733,6 +738,8 @@ struct MessagingStatusLine: View {
     var status: MessagingStatus
     var lines = 2
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
             Circle().fill(status.tone.color).frame(width: dp(8), height: dp(8)).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
@@ -740,7 +747,7 @@ struct MessagingStatusLine: View {
             Text(status.text)
                 .font(Font.inkBot(.subheadline))
                 .foregroundStyle(status.tone == .bad ? Color.inkBotRed : Color.inkBotLabel2)
-                .lineLimit(lines)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : lines)
                 .multilineTextAlignment(.leading)
         }
     }
@@ -751,11 +758,13 @@ struct MessagingRow: View {
     var status: MessagingStatus
     var added: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: dp(12)) {
+        HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: dp(12)) {
             MessagingChannelMark(id: platform.id, symbol: platform.symbol, size: 30)
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(platform.name).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
+                Text(platform.name).font(Font.inkBot(.body, weight: .medium)).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                 if added {
                     MessagingStatusLine(status: status)
                 } else if !platform.description.isEmpty {
@@ -763,7 +772,7 @@ struct MessagingRow: View {
                         .font(Font.inkBot(.subheadline))
                         .foregroundStyle(Color.inkBotLabel2)
                         .multilineTextAlignment(.leading)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 }
             }
             Spacer(minLength: 8)
@@ -1120,12 +1129,11 @@ struct MessagingPlatformView: View {
                 .padding(.vertical, dp(6))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("messaging.approved.\(person.userId)")
-                .springSwipeActions() {
+                .springSwipeActions {
                     if model.canWrite {
                         // Asks first, so the row stays put until the answer.
-                        Button("Remove") { model.askRemove(person) }
-                            .tint(.red)
-                            .accessibilityIdentifier("messaging.remove.\(person.userId)")
+                        SwipeCommand(String(localized: "Remove"), "person.fill.xmark", InkBotPalette.actionRed,
+                                     id: "messaging.remove.\(person.userId)") { model.askRemove(person) }
                     }
                 }
                 .contextMenu {

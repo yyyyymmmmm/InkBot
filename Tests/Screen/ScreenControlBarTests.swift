@@ -22,7 +22,9 @@ struct ScreenControlBarTests {
         let slim = bar.heightAnchor.constraint(equalToConstant: 0)
         slim.priority = UILayoutPriority(240)
         NSLayoutConstraint.activate([
-            bar.leadingAnchor.constraint(equalTo: root.view.leadingAnchor), bar.trailingAnchor.constraint(equalTo: root.view.trailingAnchor),
+            // A scene can reset its window to the portrait screen size. Size the content
+            // explicitly so each case exercises its actual target width.
+            bar.leadingAnchor.constraint(equalTo: root.view.leadingAnchor), bar.widthAnchor.constraint(equalToConstant: width),
             bar.bottomAnchor.constraint(equalTo: root.view.bottomAnchor), slim,
         ])
         return (window, bar)

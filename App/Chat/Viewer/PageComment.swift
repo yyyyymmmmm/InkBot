@@ -127,6 +127,7 @@ final class PageCommentBox: UIViewController, UITextViewDelegate, UIPopoverPrese
     private let onClose: () -> Void
     private var sent = false
     private static let width: CGFloat = MacIdiom.pt(300)
+    private static let sendSide: CGFloat = DeviceWord.isMac ? MacIdiom.pt(28) : 44
 
     /// `onClose` runs when the box goes without a comment sent (the ring on the page is let go).
     init(target: PageComment.Target, onSend: @escaping (String) -> Void, onClose: @escaping () -> Void) {
@@ -166,7 +167,8 @@ final class PageCommentBox: UIViewController, UITextViewDelegate, UIPopoverPrese
         field.backgroundColor = .clear
         field.textColor = ChatPalette.label
         field.tintColor = ChatPalette.caret
-        field.textContainerInset = .zero
+        let inset = DeviceWord.isMac ? 0 : dp(10)
+        field.textContainerInset = UIEdgeInsets(top: inset, left: 0, bottom: inset, right: 0)
         field.textContainer.lineFragmentPadding = 0
         field.isScrollEnabled = false
         field.delegate = self
@@ -175,7 +177,9 @@ final class PageCommentBox: UIViewController, UITextViewDelegate, UIPopoverPrese
 
         placeholder.text = String(localized: "Add a comment")
         placeholder.font = field.font
-        placeholder.textColor = ChatPalette.label3
+        placeholder.textColor = ChatPalette.label2
+        placeholder.adjustsFontForContentSizeCategory = true
+        placeholder.lineBreakMode = .byTruncatingTail
         placeholder.isAccessibilityElement = false
 
         var look = UIButton.Configuration.filled()
@@ -184,6 +188,9 @@ final class PageCommentBox: UIViewController, UITextViewDelegate, UIPopoverPrese
         look.baseBackgroundColor = ChatPalette.tintFill
         look.baseForegroundColor = ChatPalette.onTintFill
         look.contentInsets = .zero
+        if !DeviceWord.isMac {
+            look.background.backgroundInsets = .init(top: 6, leading: 6, bottom: 6, trailing: 6)
+        }
         sendButton.configuration = look
         sendButton.isEnabled = false
         sendButton.accessibilityLabel = String(localized: "Send Comment")
@@ -202,14 +209,15 @@ final class PageCommentBox: UIViewController, UITextViewDelegate, UIPopoverPrese
             field.topAnchor.constraint(equalTo: caption.bottomAnchor, constant: dp(6)),
             field.leadingAnchor.constraint(equalTo: caption.leadingAnchor),
             field.trailingAnchor.constraint(equalTo: sendButton.leadingAnchor, constant: -dp(8)),
-            field.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(28)),
+            field.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.sendSide),
             field.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -dp(10)),
-            placeholder.topAnchor.constraint(equalTo: field.topAnchor),
+            placeholder.topAnchor.constraint(equalTo: field.topAnchor, constant: inset),
+            placeholder.trailingAnchor.constraint(lessThanOrEqualTo: field.trailingAnchor),
             placeholder.leadingAnchor.constraint(equalTo: field.leadingAnchor),
             sendButton.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -dp(10)),
             sendButton.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -dp(10)),
-            sendButton.widthAnchor.constraint(equalToConstant: dp(28)),
-            sendButton.heightAnchor.constraint(equalToConstant: dp(28)),
+            sendButton.widthAnchor.constraint(equalToConstant: Self.sendSide),
+            sendButton.heightAnchor.constraint(equalToConstant: Self.sendSide),
         ])
         fit()
     }
@@ -224,14 +232,21 @@ final class PageCommentBox: UIViewController, UITextViewDelegate, UIPopoverPrese
         if !sent { onClose() }
     }
 
-    /// As tall as its words, up to about six lines; then the words scroll.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        fit()
+    }
+
+    /// Use the actual popover width when the system narrows it beside the keyboard.
     private func fit() {
-        let room = Self.width - dp(14) - dp(8) - dp(28) - dp(10)
-        let most = ceil((field.font?.lineHeight ?? 20) * 6)
+        let nominal = Self.width - dp(14) - dp(8) - Self.sendSide - dp(10)
+        let room = field.bounds.width > 0 ? field.bounds.width : nominal
+        let most = ceil((field.font?.lineHeight ?? 20) * 6 + field.textContainerInset.top + field.textContainerInset.bottom)
         let wanted = ceil(field.sizeThatFits(CGSize(width: room, height: .greatestFiniteMagnitude)).height)
         field.isScrollEnabled = wanted > most
         let captionHeight = ceil(caption.font.lineHeight)
-        let size = CGSize(width: Self.width, height: 12 + captionHeight + dp(6) + max(28, min(wanted, most)) + 10)
+        let fieldHeight = max(Self.sendSide, min(wanted, most))
+        let size = CGSize(width: Self.width, height: dp(12) + captionHeight + dp(6) + fieldHeight + dp(10))
         if preferredContentSize != size { preferredContentSize = size }
     }
 

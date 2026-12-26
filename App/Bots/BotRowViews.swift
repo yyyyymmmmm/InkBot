@@ -2,6 +2,71 @@
 
 import SwiftUI
 
+extension ListWork {
+    @MainActor var ink: Color {
+        switch self {
+        case .failure: .inkBotRed
+        case .waiting, .delivery: .inkBotOrange
+        case .running, .waking: .inkBotTintText
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .waiting(.reply): "questionmark.bubble"
+        case .waiting, .failure: "exclamationmark.circle"
+        case .delivery: "clock"
+        case .running, .waking: "circle.dotted"
+        }
+    }
+}
+
+/// One animation per working row. The ring stops on detachment and under Reduce Motion.
+struct ListWorkMark: View {
+    let state: ListWork
+    var size: CGFloat = dp(12)
+
+    var body: some View {
+        Group {
+            if state.moving {
+                StatusWorkingRing(size: size, lineWidth: max(dp(1.5), size * 0.14))
+            } else {
+                Image(systemName: state.symbol)
+                    .font(Font.inkBotSystem(size: size, weight: .medium))
+                    .foregroundStyle(state.ink)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Shares the same baseline and inset on both phone lists. The badge is an
+/// overlay, so receiving a new turn never moves the avatar or the preview.
+struct AvatarWorkBubble: View {
+    let face: CGFloat
+    @Environment(\.layoutDirection) private var direction
+    @Environment(\.inkBotBadgeRing) private var ring
+
+    static func size(for face: CGFloat) -> CGSize {
+        let height = min(19, max(12, (face * 0.37).rounded()))
+        return CGSize(width: (height * 1.8).rounded(), height: height)
+    }
+
+    var body: some View {
+        let size = Self.size(for: face)
+        let dot = size.height * 0.36
+        WorkingBadgeDotsView(dot: dot, gap: dot * 0.32, bubble: true)
+            .frame(width: size.width, height: size.height)
+            .background(Color.inkBotGroupedCard, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.inkBotStroke, lineWidth: 0.5))
+            .background(Capsule().fill(ring ?? Color.inkBotPage).padding(-2))
+            .offset(x: direction == .rightToLeft ? -4 : 4, y: 2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 /// A bot's head with its status badge (bottom-right, 2 pt outside, ringed in the page colour; spec 06 §6.1).
 struct BotAvatar: View {
     @Environment(\.inkBotBadgeRing) private var ring
@@ -9,72 +74,42 @@ struct BotAvatar: View {
     var size: CGFloat
     /// [all-gateways] Optional gateway account id scoping photo & mood lookups when rendering bots from multiple gateways.
     var accountId: String? = nil
-    /// [botslist] A pinned tile has no second line: its standing problem (an orange dot) and "Waking up…" (a small
-    /// spinner) show in the badge's place instead (docs/spec/3x-botslist.md §8, §9).
-    var activeChat: SessionSummary? = nil
+    /// A tile has no subtitle. Its one mark belongs on the face, including the Mac rail.
+    var focus: ListWork.Focus? = nil
+    // Retain the existing tile and rail initializer labels across the two layouts.
     var tile = false
-    /// The working arc round the face: a pinned tile only (a row rings the whole row).
     var faceArc = false
     /// Only an isolated face (the Mac rail) needs its own unread dot. A row or tile marks the name instead.
     var presence = false
-    /// [working-ring] Theme › Working Ring (owner 2026-11-15: where the ring was all that said a bot works, say it).
-    private let ringOn = WorkingRing.isOn
+    private var work: ListWork? { ListWork.agent(bot, focus: focus) }
 
     var body: some View {
-        // [perf] The face's ring shape (a head resolve and a photo lookup) only when the ring is drawn: a row never is.
-        // [working-ring] The working state only: the ring's own gate reads Working Ring, so it follows the switch live.
-        let arc = faceArc && BotList.showsArc(bot, ring: true)
-        HeadImage(raw: bot.head, profile: bot.id, accountId: accountId, size: size, working: bot.isWorking, moods: true)
-            .agentActivity(activeChat, waiting: bot.needsInput != nil)
-            // [mac-polish-1209] On the Mac the badge's ring is cut out of the face, so the row behind (chosen, hovered,
-            // the panel) shows through; a ring painted in one fixed colour read as a sticker on a chosen row.
+        let state = work
+        let badge = Self.badgeSize(size)
+        HeadImage(raw: bot.head, profile: bot.id, accountId: accountId, size: size)
             .modifier(BadgeCutout(spot: DeviceWord.isMac ? badgeSpot : nil))
-            .workingArc(arc, shape: arc ? WorkingArc.faceShape(raw: bot.head, profile: bot.id, size: size) : .circle,
-                        lineWidth: WorkingArc.faceLine, outset: WorkingArc.faceOutset)
             .overlay(alignment: .bottomTrailing) {
-                let status = tile ? BotList.rowStatus(bot) : .idle
-                // [working-ring] A standing problem stays until the bot's next good reply, so a tile asked to try again
-                // showed only the orange badge, the ring alone saying it works. Ring off: the working dots while it works.
-                let workingOverProblem = BotList.tileShowsWorkingOverProblem(bot, status: status, ringOn: ringOn)
-                if status == .attention && !workingOverProblem {
-                    AttentionBadge(height: Self.badgeSize(size)).offset(x: dp(2), y: 2)
-                } else if status == .waking {
-                    ProgressView().controlSize(.small)
-                        .frame(width: Self.badgeSize(size), height: Self.badgeSize(size))
-                        // [mac-polish-1209] On the Mac the ring is cut out of the face (`BadgeCutout`), not painted:
-                        // this read the outer `ring`, so the spinner kept a page-coloured disc on a chosen row.
-                        .background(Circle().fill(DeviceWord.isMac ? Color.clear : (ring ?? Color.inkBotPage)).padding(-dp(2)))
-                        .offset(x: dp(2), y: 2)
-                        .accessibilityHidden(true)
-                } else if status == .needsInput {
-                    // A face with no line beside it (a pinned tile, the Mac's sidebar) had no cue that its bot waits
-                    // for you: the working dots, or nothing. The orange dot, as a waiting chat's Sessions row wears.
-                    WaitingBadge(height: Self.presenceSize(size) + 2).offset(x: 1, y: 1)
-                } else {
-                    // [presence] The display for "Using its computer", the dots for a running turn or browser use.
-                    switch BotList.rowBadge(bot) {
-                    case .working: WorkingBadge(height: Self.badgeSize(size)).offset(x: dp(2), y: 2)
-                    case .computer: ComputerBadge(height: Self.badgeSize(size)).offset(x: dp(2), y: 2)
-                    case nil:
-                        if presence, bot.unread { PresenceDot(height: Self.presenceSize(size)).offset(x: 1, y: 1) }
+                if let state {
+                    if state == .running, BotRowMetrics.phone {
+                        AvatarWorkBubble(face: size)
+                    } else if state == .running, BotList.rowBadge(bot) == .computer {
+                        ComputerBadge(height: badge).offset(x: dp(2), y: 2)
+                    } else {
+                        ListWorkMark(state: state, size: badge - dp(2))
+                            .frame(width: badge, height: badge)
+                            .background(Circle().fill(ring ?? Color.inkBotPage).padding(-dp(2)))
+                            .offset(x: dp(2), y: 2)
                     }
+                } else if presence, bot.unread {
+                    PresenceDot(height: Self.presenceSize(size)).offset(x: 1, y: 1)
                 }
             }
-            .environment(\.inkBotBadgeRing, DeviceWord.isMac ? Color.clear : ring)   // [mac-polish-1209] cut out, not painted
+            .environment(\.inkBotBadgeRing, DeviceWord.isMac ? Color.clear : ring)
     }
 
-    /// [mac-polish-1209] Where the overlay's badge sits (as the branches above choose it), for `BadgeCutout`.
     private var badgeSpot: BadgeSpot? {
-        let status = tile ? BotList.rowStatus(bot) : .idle
-        if status == .attention && !BotList.tileShowsWorkingOverProblem(bot, status: status, ringOn: ringOn) {
-            return BadgeSpot(side: Self.badgeSize(size), x: dp(2), y: 2)
-        }
-        if status == .waking { return BadgeSpot(side: Self.badgeSize(size), x: dp(2), y: 2) }
-        if status == .needsInput { return BadgeSpot(side: Self.presenceSize(size) + 2, x: 1, y: 1) }
-        switch BotList.rowBadge(bot) {
-        case .working, .computer: return BadgeSpot(side: Self.badgeSize(size), x: dp(2), y: 2)
-        case nil: return presence && bot.unread ? BadgeSpot(side: Self.presenceSize(size), x: 1, y: 1) : nil
-        }
+        if work != nil { return BadgeSpot(side: Self.badgeSize(size), x: dp(2), y: 2) }
+        return presence && bot.unread ? BadgeSpot(side: Self.presenceSize(size), x: 1, y: 1) : nil
     }
 
     /// `clamp(14, 0.36 × head, 22)`: 20 pt on a 56 pt head.
@@ -92,19 +127,6 @@ struct PresenceDot: View {
     var body: some View {
         Circle()
             .fill(Color.inkBotLabel)
-            .frame(width: height, height: height)
-            .background(Circle().fill(ring ?? Color.inkBotPage).padding(-dp(2)))
-            .accessibilityHidden(true)
-    }
-}
-
-/// Waiting for the person (an approval, a question): an orange dot with the other badges' 2 pt page-colour ring.
-struct WaitingBadge: View {
-    var height: CGFloat
-    @Environment(\.inkBotBadgeRing) private var ring
-    var body: some View {
-        Circle()
-            .fill(Color.inkBotOrange)
             .frame(width: height, height: height)
             .background(Circle().fill(ring ?? Color.inkBotPage).padding(-dp(2)))
             .accessibilityHidden(true)
@@ -155,111 +177,117 @@ private struct WorkingBadgeDotsView: UIViewRepresentable {
     var dot: CGFloat
     var gap: CGFloat
 
-    func makeUIView(context: Context) -> DotsLayerView { DotsLayerView(dot: dot, gap: gap) }
-    func updateUIView(_ view: DotsLayerView, context: Context) { view.update(dot: dot, gap: gap) }
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: DotsLayerView, context: Context) -> CGSize {
+    var bubble = false
+    func makeUIView(context: Context) -> WorkingDotsLayerView { WorkingDotsLayerView(dot: dot, gap: gap, bubble: bubble) }
+    func updateUIView(_ view: WorkingDotsLayerView, context: Context) { view.update(dot: dot, gap: gap) }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: WorkingDotsLayerView, context: Context) -> CGSize {
         proposal.replacingUnspecifiedDimensions(by: CGSize(width: dot * 3 + gap * 2, height: dot))
-    }
-
-    final class DotsLayerView: UIView {
-        private var dot: CGFloat
-        private var gap: CGFloat
-        private let dotLayers = [CALayer(), CALayer(), CALayer()]
-        private var visibilityObserver: NSObjectProtocol?
-
-        init(dot: CGFloat, gap: CGFloat) {
-            self.dot = dot
-            self.gap = gap
-            super.init(frame: .zero)
-            isUserInteractionEnabled = false
-            backgroundColor = .clear
-            for d in dotLayers {
-                d.opacity = 0.3
-                layer.addSublayer(d)
-            }
-            registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (v: DotsLayerView, _) in
-                v.applyColor()
-            }
-            visibilityObserver = NotificationCenter.default.addObserver(forName: AppVisibility.didChange, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.syncAnimation() }
-            }
-            applyColor()
-        }
-
-        isolated deinit {
-            if let visibilityObserver { NotificationCenter.default.removeObserver(visibilityObserver) }
-        }
-
-        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-        func update(dot: CGFloat, gap: CGFloat) {
-            guard self.dot != dot || self.gap != gap else { return }
-            self.dot = dot
-            self.gap = gap
-            setNeedsLayout()
-        }
-
-        private func applyColor() {
-            let color = InkBotPalette.onTintFill.resolvedColor(with: traitCollection).cgColor
-            for d in dotLayers { d.backgroundColor = color }
-        }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            let totalW = dot * 3 + gap * 2
-            let startX = (bounds.width - totalW) * 0.5
-            let y = (bounds.height - dot) * 0.5
-            let r = dot * 0.5
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            for (i, d) in dotLayers.enumerated() {
-                d.frame = CGRect(x: startX + CGFloat(i) * (dot + gap), y: y, width: dot, height: dot)
-                d.cornerRadius = r
-            }
-            CATransaction.commit()
-        }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            syncAnimation()
-        }
-
-        private func syncAnimation() {
-            guard window != nil, !InkBotMotion.reduced, AppVisibility.shared.isVisible else {
-                for d in dotLayers { d.removeAnimation(forKey: "wave") }
-                return
-            }
-            let now = CACurrentMediaTime()
-            let cycle = now.truncatingRemainder(dividingBy: 1.2)
-            let ease = CAMediaTimingFunction(name: .easeInEaseOut)
-            for (i, d) in dotLayers.enumerated() {
-                guard d.animation(forKey: "wave") == nil else { continue }
-                let anim = CAKeyframeAnimation(keyPath: "opacity")   // motion-ok: skipped when InkBotMotion.reduced
-                anim.values = [0.3, 1.0, 0.3, 0.3]
-                anim.keyTimes = [0.0, 0.25, 0.5, 1.0]
-                anim.timingFunctions = [ease, ease, CAMediaTimingFunction(name: .linear)]
-                anim.duration = 1.2
-                anim.repeatCount = .infinity
-                anim.beginTime = now - cycle + Double(i) * 0.2
-                anim.preferredFrameRateRange = InkBotMotion.pulseFrameRate
-                d.add(anim, forKey: "wave")
-            }
-        }
     }
 }
 
-/// [botslist] A standing problem on a pinned tile: an orange circle with the working badge's 2 pt page-colour ring.
-struct AttentionBadge: View {
-    var height: CGFloat
-    @Environment(\.inkBotBadgeRing) private var ring
-    var body: some View {
-        Image(systemName: "exclamationmark")
-            .font(Font.inkBotSystem(size: height * 0.55, weight: .heavy))
-            .foregroundStyle(.white)
-            .frame(width: height, height: height)
-            .background(Circle().fill(Color.inkBotOrange))
-            .background(Circle().fill(ring ?? Color.inkBotPage).padding(-dp(2)))
-            .accessibilityHidden(true)
+/// Shared typing wave for the agent badge and a restored turn awaiting its first row.
+final class WorkingDotsLayerView: UIView {
+    private var dot: CGFloat
+    private var gap: CGFloat
+    private let dotLayers = [CALayer(), CALayer(), CALayer()]
+    private var animationObservers: [NSObjectProtocol] = []
+    private let bubble: Bool
+
+    private let ink: UIColor
+
+    init(dot: CGFloat, gap: CGFloat, ink: UIColor = InkBotPalette.onTintFill, bubble: Bool = false) {
+        self.bubble = bubble
+        self.ink = ink
+        self.dot = dot
+        self.gap = gap
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+        for d in dotLayers {
+            d.opacity = 0.3
+            layer.addSublayer(d)
+        }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (v: WorkingDotsLayerView, _) in
+            v.applyColor()
+        }
+        let notifications = [AppVisibility.didChange, InkBotAccessibility.didChange, PowerState.changed,
+                             UIAccessibility.reduceMotionStatusDidChangeNotification]
+        animationObservers = notifications.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.syncAnimation() }
+            }
+        }
+        applyColor()
+    }
+
+    isolated deinit {
+        for token in animationObservers { NotificationCenter.default.removeObserver(token) }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func update(dot: CGFloat, gap: CGFloat) {
+        guard self.dot != dot || self.gap != gap else { return }
+        self.dot = dot
+        self.gap = gap
+        setNeedsLayout()
+    }
+
+    private func applyColor() {
+        for (i, d) in dotLayers.enumerated() {
+            let color = bubble ? InkBotPalette.workDots[i] : ink
+            d.backgroundColor = color.resolvedColor(with: traitCollection).cgColor
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let totalW = dot * 3 + gap * 2
+        let startX = (bounds.width - totalW) * 0.5
+        let y = (bounds.height - dot) * 0.5
+        let r = dot * 0.5
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (i, d) in dotLayers.enumerated() {
+            d.frame = CGRect(x: startX + CGFloat(i) * (dot + gap), y: y, width: dot, height: dot)
+            d.cornerRadius = r
+        }
+        CATransaction.commit()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        syncAnimation()
+    }
+
+    private func syncAnimation() {
+        guard window != nil, !InkBotMotion.reduced, AppVisibility.shared.isVisible,
+              !bubble || !InkBotMotion.decorativeStill else {
+            for d in dotLayers { d.removeAnimation(forKey: "wave"); d.opacity = bubble ? 1 : 0.65 }
+            return
+        }
+        let now = CACurrentMediaTime()
+        let duration: CFTimeInterval = bubble ? 2.05 : 1.2
+        let cycle = now.truncatingRemainder(dividingBy: duration)
+        let ease = CAMediaTimingFunction(name: .easeInEaseOut)
+        for (i, d) in dotLayers.enumerated() {
+            guard d.animation(forKey: "wave") == nil else { continue }
+            d.opacity = bubble ? 1 : 0.3
+            let anim = CAKeyframeAnimation(keyPath: bubble ? "transform.translation.y" : "opacity") // motion-ok: syncAnimation guards reduced motion
+            if bubble {
+                anim.values = [0, -1.8, 0, 0]
+                anim.keyTimes = [0.0, 0.095, 0.21, 1.0]
+            } else {
+                anim.values = [0.3, 1.0, 0.3, 0.3]
+                anim.keyTimes = [0.0, 0.25, 0.5, 1.0]
+            }
+            anim.timingFunctions = [ease, ease, CAMediaTimingFunction(name: .linear)]
+            anim.duration = duration
+            anim.repeatCount = .infinity
+            anim.beginTime = now - cycle + Double(i) * (bubble ? 0.13 : 0.2) - duration
+            anim.preferredFrameRateRange = InkBotMotion.pulseFrameRate
+            d.add(anim, forKey: "wave")
+        }
     }
 }
 
@@ -328,7 +356,7 @@ extension EnvironmentValues {
 struct BotRowActions {
     var open: () -> Void
     var markRead: () -> Void
-    var activeChat: SessionSummary? = nil
+    var focus: ListWork.Focus? = nil
     var showActivity: (() -> Void)? = nil
     /// [a11y] Named actions on the row (a pinned bot's Move Earlier / Move Later at accessibility sizes).
     var moves: [BotAccessibilityAction] = []
@@ -350,20 +378,41 @@ extension View {
     }
 }
 
-/// The iOS/Native bot row's geometry; scales with UI Scale on Mac (`MacGlyph.chromeScale`) so faces and heights don't freeze while text grows.
+/// Keep the avatar column, group chats, loading rows and nested-chat guides on the same axis.
 @MainActor enum BotRowMetrics {
+    static var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     private static var macFactor: CGFloat { DeviceWord.isMac ? MacGlyph.chromeScale : 1 }
-    static var face: CGFloat { (Density.ios(44, 34) * macFactor).rounded() }
-    static var gap: CGFloat { Density.ios(12, 10) }
+    static var face: CGFloat {
+        if phone { return InkBotListStyle.compact ? InkBotListStyle.avatar : 44 }
+        return (Density.ios(44, 34) * macFactor).rounded()
+    }
+    static var slot: CGFloat { phone ? max(face, InkBotListStyle.slot) : face }
+    static var gap: CGFloat { phone ? InkBotListStyle.gap : Density.ios(12, 10) }
+    static var textGap: CGFloat { phone ? InkBotListStyle.textGap : (Density.compact ? dp(1) : dp(4)) }
     static var leading: CGFloat { ListGutter.side }
-    static var padV: CGFloat { Density.ios(10, 6) }
-    static var minHeight: CGFloat { (Density.ios(74, 50) * macFactor).rounded() }
-    /// Where the separator starts: under the text.
-    static var textLeading: CGFloat { leading + face + gap }
+    static var padV: CGFloat { phone ? InkBotListStyle.verticalInset : Density.ios(10, 6) }
+    static var minHeight: CGFloat { phone ? InkBotListStyle.minimumHeight : (Density.ios(74, 50) * macFactor).rounded() }
+    static var title: Font.TextStyle {
+        if phone { return InkBotListStyle.compact ? .subheadline : .body }
+        return Density.compact ? .callout : .body
+    }
+    static var detail: Font.TextStyle {
+        (phone ? InkBotListStyle.compact : Density.compact) ? .footnote : .subheadline
+    }
+
+    static func weight(unread: Bool) -> Font.Weight {
+        if DeviceWord.isMac { return unread ? .medium : .regular }
+        return phone && !unread ? .medium : .semibold
+    }
 }
 
-/// One bot row: 44 pt head, name + time, preview, unread circle at the trailing edge. [botsminimal] No ⋯: a
-/// long press holds the row's menu (owner, 2026-10-27).
+extension View {
+    @ViewBuilder func rosterColumn() -> some View {
+        if BotRowMetrics.phone { inkBotColumn() }
+        else { padding(.horizontal, BotRowMetrics.leading) }
+    }
+}
+
 struct BotRowView: View {
     var bot: Bot
     var time: String
@@ -385,9 +434,7 @@ struct BotRowView: View {
     private var large: Bool { typeSize.isAccessibilitySize }
     private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     private var phoneRow: Bool { isPhone && !large }
-    /// [mac-polish-1209] The name's weight. On the Mac a resting row is regular and an unread or working one medium
-    /// (every row was semibold, so nothing stood out); the iPhone keeps semibold.
-    private var nameWeight: Font.Weight { DeviceWord.isMac ? (bot.unread || bot.isWorking ? .medium : .regular) : .semibold }
+    private var nameWeight: Font.Weight { BotRowMetrics.weight(unread: bot.unread || (DeviceWord.isMac && bot.isWorking)) }
     /// The live mute, so VoiceOver reads a timed one's end ("Muted until 6:30 PM").
     private var muteForVoiceOver: BotMute? { muted ? BotMuteCenter.shared.mute(of: bot.id) : nil }
 
@@ -397,13 +444,22 @@ struct BotRowView: View {
 
     @ViewBuilder private var currentBadge: some View {
         if isCurrent {
-            Text(String(localized: "Current"))
-                .font(Font.inkBot(phoneRow ? .caption : .caption2, weight: .medium))
-                .foregroundStyle(Color.inkBotTintText)
-                .padding(.horizontal, phoneRow ? 7 : dp(6)).padding(.vertical, dp(2))
-                .background(Color.inkBotTint.opacity(0.10), in: RoundedRectangle(cornerRadius: phoneRow ? 6 : 20, style: .continuous))
-                .lineLimit(1)
-                .fixedSize()
+            if isPhone {
+                // Selection belongs to the identity even when the activity button opens a different chat.
+                Image(systemName: "checkmark")
+                    .font(Font.inkBot(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.inkBotTintText)
+                    .fixedSize()
+                    .accessibilityHidden(true) // The row announces "Current" as its value.
+            } else {
+                Text(String(localized: "Current"))
+                    .font(Font.inkBot(.caption2, weight: .medium))
+                    .foregroundStyle(Color.inkBotTintText)
+                    .padding(.horizontal, dp(6)).padding(.vertical, dp(2))
+                    .background(Color.inkBotTint.opacity(0.10), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .lineLimit(1)
+                    .fixedSize()
+            }
         }
     }
 
@@ -422,6 +478,17 @@ struct BotRowView: View {
                 .truncationMode(.middle)
             if large {
                 VStack(alignment: .leading, spacing: dp(2)) { name; gateway }
+            } else if phoneRow {
+                // Never squeeze the gateway to a single character alongside a long name or status.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: InkBotSpace.s4) {
+                        name
+                        Text("·").foregroundStyle(Color.inkBotLabel2)
+                        gateway
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: InkBotSpace.s2) { name; gateway }
+                }
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: dp(4)) {
                     name
@@ -441,7 +508,7 @@ struct BotRowView: View {
     private var desktopBody: some View {
         HStack(alignment: .center, spacing: 0) {
             HStack(alignment: .center, spacing: DesktopRows.gap) {
-                BotAvatar(bot: bot, size: DesktopRows.face, accountId: accountId)
+                HeadImage(raw: bot.head, profile: bot.id, accountId: accountId, size: DesktopRows.face)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
                         HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
@@ -459,11 +526,12 @@ struct BotRowView: View {
                             .lineLimit(1)
                             .fixedSize()
                     }
-                    let line = BotList.secondLine(bot)
+                    let line = expandedDetail
                     HStack(alignment: .center, spacing: dp(6)) {
+                        if let work { ListWorkMark(state: work) }
                         previewText(line, in: DesktopRows.previewStyle)
                             .font(Font.inkBot(DesktopRows.previewStyle))
-                            .foregroundStyle(line.tone == .tint ? Color.inkBotTintText : line.tone == .attention ? Color.inkBotOrange : Color.inkBotLabel2)
+                            .foregroundStyle(detailInk(line.tone))
                             .lineLimit(bot.step != nil && BotList.rowStatus(bot) == .working ? 1 : DesktopRows.previewLines)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if muted { Image(systemName: "bell.slash.fill").font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true) }
@@ -477,24 +545,41 @@ struct BotRowView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(BotList.accessibilityLabel(bot, time: time, muted: muted, mute: muteForVoiceOver, gatewayTag: gatewayTag))
+            .accessibilityLabel(rowLabel)
             .accessibilityValue(isCurrent ? String(localized: "Current") : "")
             .accessibilityAddTraits(.isButton)
             .botAccessibilityActions(actions.moves)
         }
         .frame(minHeight: DesktopRows.height)
         .frame(height: DesktopRows.fixedHeight)
-        .rowArc(BotList.showsArc(bot, ring: true))   // [working-ring] the gate reads the switch
     }
 
     private var iosBody: some View {
         return HStack(alignment: large ? .top : .center, spacing: 0) {
-            HStack(alignment: large ? .top : .center, spacing: phoneRow ? InkBotSpacing.itemGap : BotRowMetrics.gap) {
-                BotAvatar(bot: bot, size: phoneRow ? InkBotSpacing.iconSlot : BotRowMetrics.face, accountId: accountId, activeChat: actions.activeChat)
+            HStack(alignment: large ? .top : .center, spacing: BotRowMetrics.gap) {
+                HeadImage(raw: bot.head, profile: bot.id, accountId: accountId, size: BotRowMetrics.face)
+                    .frame(width: BotRowMetrics.face, height: BotRowMetrics.face)
+                    .overlay(alignment: .bottomTrailing) {
+                        if hasWorkingBubble { AvatarWorkBubble(face: BotRowMetrics.face) }
+                    }
+                    .overlay {
+                        if hasWorkingBubble, let show = actions.showActivity {
+                            Button(action: show) {
+                                Color.clear.frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(String(localized: "Working"))
+                        }
+                    }
+                    .frame(width: BotRowMetrics.slot)
                     .padding(.top, large ? dp(4) : 0)
-                VStack(alignment: .leading, spacing: phoneRow ? InkBotSpacing.titleGap : (Density.compact ? dp(1) : dp(4))) {
+                VStack(alignment: .leading, spacing: BotRowMetrics.textGap) {
                     topLine
-                    bottomLine
+                    if phoneRow || hasWorkingBubble {
+                        if let detail = phoneDetail { bottomLine(detail) }
+                    } else {
+                        bottomLine(expandedDetail)
+                    }
                     // [a11y] At accessibility sizes the pin, bell and unread dot sit on the time's line, so the
                     // preview keeps the row's whole width (stress round 1: it was squeezed into a narrow column).
                     if large {
@@ -508,92 +593,142 @@ struct BotRowView: View {
                         }
                     }
                 }
-                .frame(minHeight: Density.ios(52, 34))
+                .frame(minHeight: isPhone ? 0 : Density.ios(52, 34))
                 if phoneRow {
-                    HStack(spacing: 6) {
-                        marks(topPadded: false)
-                        if let show = actions.showActivity, activity != nil {
-                            Button(action: show) {
-                                HStack(spacing: InkBotSpacing.fieldGap) { phoneActivity }
-                                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        } else { phoneActivity }
-                        if bot.unread { phoneUnreadColumn }
-                    }
-                    .font(Font.inkBot(.footnote))
-                    .lineLimit(1)
-                    .foregroundStyle(Color.inkBotLabel2)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.leading, 4)
+                    phoneAccessories
+                        .font(Font.inkBot(.footnote))
+                        .lineLimit(1)
+                        .foregroundStyle(Color.inkBotLabel2)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
-            .padding(.vertical, phoneRow ? InkBotSpace.s8 : BotRowMetrics.padV)
+            .padding(.vertical, BotRowMetrics.padV)
             .inkBotColumn(fallback: BotRowMetrics.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(rowLabel)
             .accessibilityActions {
-                if phoneRow, let show = actions.showActivity, let activity { Button(activity.label, action: show) }
+                if isPhone, let show = actions.showActivity, let activity { Button(activity.label, action: show) }
             }
             .accessibilityValue(isCurrent ? String(localized: "Current") : "")
             .accessibilityAddTraits(.isButton)
             .botAccessibilityActions(actions.moves)
         }
-        .frame(minHeight: large ? 0 : phoneRow ? 70 : BotRowMetrics.minHeight)
-        .rowArc(BotList.showsArc(bot, ring: true))   // [working-ring] the gate reads the switch
+        .frame(minHeight: large ? 0 : BotRowMetrics.minHeight)
     }
 
     private var rowLabel: String {
+        // The badge may represent another chat. Do not append stale activity from the default chat.
+        let spoken: String?
+        if let work {
+            spoken = (phoneRow || hasWorkingBubble) ? BotList.spoken([work.label, phoneDetail?.text ?? ""]) : expandedDetail.text
+        } else {
+            spoken = nil
+        }
         let base = BotList.accessibilityLabel(bot, time: phoneRow && !bot.unread ? "" : time, muted: muted,
-                                              mute: muteForVoiceOver, gatewayTag: gatewayTag, speaksUnread: !isPhone)
+                                              mute: muteForVoiceOver, gatewayTag: gatewayTag, speaksUnread: !isPhone,
+                                              visibleLine: spoken)
         guard isPhone else { return base }
-        let extra = [phoneRole, activity?.label, PhoneBotUnreadBadge.spoken(bot)]
+        let extra = [phoneRole, work == nil ? activity?.label : nil, PhoneBotUnreadBadge.spoken(bot)]
         return ([base] + extra.compactMap { $0 }.filter { !base.contains($0) }).joined(separator: ", ")
     }
 
+    private var work: ListWork? { ListWork.agent(bot, focus: actions.focus) }
+
+    private var hasWorkingBubble: Bool { isPhone && work == .running }
+
+    private var phoneDetail: (text: String, tone: BotList.Tone)? {
+        guard let work else { return BotList.phoneDetail(bot) }
+        if work == .failure, let attention = bot.attention { return (attention, .attention) }
+        if work == .running {
+            // Keep the activity attached to its own chat, including when the
+            // main chat has a newer but unrelated preview.
+            let step = actions.focus == nil ? bot.step : actions.focus?.session.step
+            if let step { return (LiveSteps.line(step), .secondary) }
+            let preview = actions.focus == nil ? bot.preview : actions.focus?.session.preview
+            let words = RosterPreview.cleanPreviewText(preview)
+            if !words.isEmpty, words != bot.name {
+                return (words, .secondary)
+            }
+            // A different conversation can own this activity. Never borrow the default chat's status.
+            if actions.focus == nil, BotList.rowStatus(bot) == .browser || BotList.rowStatus(bot) == .computer {
+                return BotList.secondLine(bot)
+            }
+        }
+        if let role = phoneRole { return (role, .secondary) }
+        return nil
+    }
+
+    private var expandedDetail: (text: String, tone: BotList.Tone) {
+        if let work {
+            if work == .delivery { return (String(localized: "Delivery unconfirmed"), .attention) }
+            if work == .failure { return (bot.attention ?? work.label, .attention) }
+            if case .waiting = work { return (work.label, .attention) }
+            if work == .running, let chat = actions.focus?.session {
+                return (chat.step.map(LiveSteps.line) ?? String(localized: "Working…"), .secondary)
+            }
+        }
+        if let role = phoneRole { return (role, .secondary) }
+        return BotList.secondLine(bot)
+    }
+
     private var phoneRole: String? {
-        guard UIDevice.current.userInterfaceIdiom == .phone, bot.previewPrefix == nil, bot.attention == nil,
-              (!large || BotList.rowStatus(bot) == .idle),
-              let role = bot.role?.trimmingCharacters(in: .whitespacesAndNewlines), !role.isEmpty else { return nil }
-        return role
+        guard isPhone, !large || BotList.rowStatus(bot) == .idle else { return nil }
+        return BotList.phoneRole(bot)
     }
 
     private var activity: (label: String, symbol: String, color: Color)? {
-        if bot.needsInput == nil && bot.attention == nil, let chat = actions.activeChat {
-            if chat.status == .needsInput { return (String(localized: "Needs attention"), "circle.fill", .inkBotOrange) }
-            return (String(localized: "Working"), "ellipsis", .inkBotTint)
+        if let work { return (work.label, work.symbol, work.ink) }
+        guard let gatewayState, !gatewayState.isEmpty else { return nil }
+        let label = switch gatewayState {
+        case "Sleeping": String(localized: "Sleeping")
+        case "Connecting…": String(localized: "Connecting…")
+        case "Offline": String(localized: "Offline")
+        case "Signed Out": String(localized: "Signed Out")
+        default: gatewayState
         }
-        switch BotList.rowStatus(bot) {
-        case .attention: return (String(localized: "Needs attention"), "exclamationmark.circle", .inkBotOrange)
-        case .needsInput:
-            let text = switch bot.needsInput {
-            case .approval: String(localized: "Awaiting confirmation")
-            case .reply: String(localized: "Awaiting reply")
-            default: String(localized: "Needs attention")
+        return (label, label == String(localized: "Sleeping") ? "moon" : "network", .inkBotLabel2)
+    }
+
+    /// A live activity can open a different chat. Keep its hit target separate from the bot's unread count.
+    @ViewBuilder private var phoneAccessories: some View {
+        let hasMarks = muted || (bot.pinned && BotPinnedLook.saved != .rows)
+        if (activity != nil && !hasWorkingBubble) || hasMarks || bot.unread {
+            VStack(alignment: .trailing, spacing: InkBotSpace.s2) {
+                if !hasWorkingBubble {
+                    if let show = actions.showActivity, activity != nil {
+                        Button(action: show) {
+                            phoneActivity
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        phoneActivity
+                    }
+                }
+                if hasMarks || bot.unread {
+                    HStack(spacing: InkBotSpace.s4) {
+                        marks(topPadded: false)
+                        if bot.unread {
+                            if !time.isEmpty { timeText }
+                            PhoneBotUnreadBadge(bot: bot)
+                        }
+                    }
+                }
             }
-            return (text, "circle.fill", .inkBotOrange)
-        case .waking: return (String(localized: "Waking up…"), "ellipsis", .inkBotTint)
-        case .working, .browser, .computer: return (String(localized: "Working"), "ellipsis", .inkBotTint)
-        case .idle:
-            guard let gatewayState, !gatewayState.isEmpty else { return nil }
-            let label = switch gatewayState {
-            case "Sleeping": String(localized: "Sleeping")
-            case "Connecting…": String(localized: "Connecting…")
-            case "Offline": String(localized: "Offline")
-            case "Signed Out": String(localized: "Signed Out")
-            default: gatewayState
-            }
-            return (label, label == String(localized: "Sleeping") ? "moon" : "network", .inkBotLabel2)
         }
     }
 
     @ViewBuilder private var phoneActivity: some View {
         if let activity {
             HStack(spacing: dp(4)) {
-                Image(systemName: activity.symbol)
-                    .font(Font.inkBotSystem(size: activity.symbol == "circle.fill" ? 7 : 14))
+                if let work {
+                    ListWorkMark(state: work)
+                } else {
+                    Image(systemName: activity.symbol).font(Font.inkBotSystem(size: dp(12)))
+                }
                 Text(activity.label)
                     .font(Font.inkBot(.caption, weight: .medium))
             }
@@ -601,16 +736,14 @@ struct BotRowView: View {
             .padding(.horizontal, dp(8))
             .padding(.vertical, dp(4))
             .background(activity.color.opacity(0.10), in: Capsule())
-        } else {
-            currentBadge
         }
     }
 
     private var topLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
             HStack(alignment: .firstTextBaseline, spacing: phoneRow ? 8 : dp(6)) {
-                identity(Density.compact ? .callout : .body)
-                if !phoneRow { currentBadge }
+                identity(BotRowMetrics.title)
+                currentBadge
                 if bot.hidden {
                     Image(systemName: "eye.slash")
                         .font(Font.inkBotSystem(size: min(glyph, 26)))
@@ -650,16 +783,20 @@ struct BotRowView: View {
         return Text("\(Text(prefix).foregroundStyle(Color.inkBotLabel))\(rest)")
     }
 
-    private var bottomLine: some View {
-        let line: (text: String, tone: BotList.Tone) = phoneRole.map { return ($0, .secondary) } ?? BotList.secondLine(bot)
+    private func detailInk(_ tone: BotList.Tone) -> Color {
+        switch tone {
+        case .secondary: .inkBotLabel2
+        case .tint: .inkBotTintText
+        case .attention: work?.ink ?? .inkBotOrange
+        }
+    }
+
+    private func bottomLine(_ line: (text: String, tone: BotList.Tone)) -> some View {
         return HStack(alignment: .top, spacing: dp(6)) {
-            // [botslist] "Waking up…" has a small spinner before the words (`bot-row.tsx:198`).
-            if BotList.rowStatus(bot) == .waking {
-                ProgressView().controlSize(.mini).frame(height: previewLine).accessibilityHidden(true)
-            }
-            previewText(line, in: Density.compact ? .footnote : .subheadline)
-                .font(Font.inkBot(!phoneRow && Density.compact ? .footnote : .subheadline))
-                .foregroundStyle(line.tone == .tint ? Color.inkBotTint : line.tone == .attention ? Color.inkBotOrange : Color.inkBotLabel2)
+            if !phoneRow, !hasWorkingBubble, let work { ListWorkMark(state: work).frame(height: previewLine) }
+            previewText(line, in: BotRowMetrics.detail)
+                .font(Font.inkBot(BotRowMetrics.detail))
+                .foregroundStyle(detailInk(line.tone))
                 // [mac] Stress test 2026-10-28: one line in both looks. [toolnow] A step's line too: the row keeps its
                 // height as the steps change.
                 .lineLimit(large ? 3 : 1)
@@ -702,7 +839,7 @@ private struct PhoneBotUnreadBadge: View {
             if let count = ConversationUnreadBadge.label(unread: bot.unread, count: bot.unreadMessageCount) {
                 Text(count)
                     .font(Font.inkBot(.caption2, weight: .semibold))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(Color.inkBotPage)
                     .padding(.horizontal, dp(6))
                     .padding(.vertical, dp(2))
                     .frame(minWidth: dp(17), minHeight: dp(17))
@@ -735,6 +872,7 @@ struct PinnedTileView: View {
     var accountId: String? = nil
     /// [all-gateways] Optional gateway subtitle under the name when pinned bots span multiple gateways.
     var gatewayTag: String? = nil
+    var focus: ListWork.Focus? = nil
     /// [compact] 60 pt (was 72): the pinned row was the tallest thing on the Bots tab (owner 2026-10-17: too big).
     /// On Mac, compact 42 pt heads keep 4 pinned bots cleanly aligned in a single horizontal strip.
     static var face: CGFloat { DeviceWord.isMac ? InkBotFont.scaled(42) : Density.ios(60, 44) }
@@ -744,7 +882,7 @@ struct PinnedTileView: View {
         let faceSide = DeviceWord.isMac ? Self.face : (Theme.isDesktop ? InkBotFont.scaled(48) : Self.face)
         VStack(spacing: DeviceWord.isMac ? dp(4) : (Theme.isDesktop ? dp(8) : Self.gap)) {
             // Unread shows once, as the circle beside the name: the face's corner dot made it two (owner, 2026-10-28).
-            BotAvatar(bot: bot, size: faceSide, accountId: accountId, tile: true, faceArc: true, presence: false)
+            BotAvatar(bot: bot, size: faceSide, accountId: accountId, focus: focus, tile: true, faceArc: true, presence: false)
                 .modifier(TileHalo(press: press, shape: WorkingArc.faceShape(raw: bot.head, profile: bot.id,
                                                        size: faceSide)))
             VStack(spacing: dp(1)) {
@@ -792,7 +930,8 @@ struct PinnedTileView: View {
     private var tileLabel: String {
         let isPhone = UIDevice.current.userInterfaceIdiom == .phone
         let base = BotList.accessibilityLabel(bot, time: "", muted: muted, mute: muted ? BotMuteCenter.shared.mute(of: bot.id) : nil,
-                                              gatewayTag: gatewayTag, speaksUnread: !isPhone)
+                                              gatewayTag: gatewayTag, speaksUnread: !isPhone,
+                                              visibleLine: ListWork.agent(bot, focus: focus)?.label)
         guard isPhone, let unread = PhoneBotUnreadBadge.spoken(bot) else { return base }
         return [base, unread].joined(separator: ", ")
     }
@@ -943,9 +1082,9 @@ struct BotSectionHeaderView: View {
 
     private var dotColor: Color {
         switch gatewayTone {
-        case .online: Color(uiColor: .systemGreen)
-        case .pending: Color(uiColor: .systemOrange)
-        case .offline, nil: Color(uiColor: .systemGray2)
+        case .online: Color.inkBotGreen
+        case .pending: Color.inkBotOrange
+        case .offline, nil: Color.inkBotLabel3
         }
     }
 
@@ -981,8 +1120,8 @@ struct BotSectionHeaderView: View {
         HStack(spacing: 6) {
             leadingGatewayChrome
             Text(title)
-                .font(Font.inkBot(.headline, weight: .semibold))
-                .foregroundStyle(Color.inkBotLabel)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
                 .lineLimit(1)
             trailingGatewayGlyph
             Spacer(minLength: 0)
@@ -1114,14 +1253,12 @@ private struct SectionHeaderAccessibility: ViewModifier {
     }
 }
 
-/// Cold-load placeholder at the rows' own metrics: a 50 pt circle (a drawn head's shape) and two lines at 40 % and 78 %
-/// width, in the one placeholder (`InkBotSkeleton`).
+/// The loading placeholders use the same inset and minimum height as the loaded rows.
 struct BotSkeletonRowView: View {
     var body: some View {
-        // [ui-sizing 2026-11-09] The real row's gap and padding (12/10, Compact 10/6): at 14/14 the placeholders stood
-        // 4-12 pt taller than the rows that replaced them, so the list jumped as it loaded.
         HStack(spacing: BotRowMetrics.gap) {
             InkBotSkeletonCircle(size: BotRowMetrics.face)
+                .frame(width: BotRowMetrics.slot)
             GeometryReader { geo in
                 VStack(alignment: .leading, spacing: dp(8)) {
                     InkBotSkeletonBar(width: geo.size.width * 0.4, height: dp(15))
@@ -1130,9 +1267,9 @@ struct BotSkeletonRowView: View {
                 .frame(maxHeight: .infinity)
             }
         }
-        .frame(height: BotRowMetrics.face)
+        .frame(height: BotRowMetrics.phone ? BotRowMetrics.minHeight - 2 * BotRowMetrics.padV : BotRowMetrics.face)
         .padding(.vertical, BotRowMetrics.padV)
-        .padding(.horizontal, BotRowMetrics.leading)
+        .rosterColumn()
         .frame(minHeight: BotRowMetrics.minHeight)
         .inkBotSkeletonShine()   // [skeleton] the one light, in step with every other placeholder (was a pulse)
     }

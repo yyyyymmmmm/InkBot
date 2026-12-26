@@ -72,7 +72,7 @@ final class CapabilitiesViewController: UIHostingController<InkBotScaledRoot<Cap
     /// The trailing `ellipsis` menu (3x §3.2): what it holds depends on the list, read when it opens.
     private func installMenu() {
         if model.tab == .connectors, !model.readOnly {
-            let add = UIBarButtonItem(image: UIImage(systemName: "plus"), primaryAction: UIAction { [weak self] _ in
+            let add = UIBarButtonItem(image: InkGlyph.barImage("plus"), primaryAction: UIAction { [weak self] _ in
                 guard let self, !self.model.readOnly else { return }
                 self.addConnector()
             })
@@ -88,7 +88,7 @@ final class CapabilitiesViewController: UIHostingController<InkBotScaledRoot<Cap
         let menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
             MainActor.assumeIsolated { done(self?.menuItems() ?? []) }
         }])
-        let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: menu)
+        let item = UIBarButtonItem(image: InkGlyph.barImage("ellipsis"), menu: menu)
         item.accessibilityLabel = String(localized: "\(model.tab.title) Actions")
         item.accessibilityIdentifier = "capabilities.more"
         if !DeviceWord.isMac {
@@ -222,8 +222,8 @@ struct CapabilitiesView: View {
         return VStack(spacing: 0) {
             if !searching {
                 directoryTabs
-                    .padding(.horizontal, dp(20))
-                    .padding(.vertical, dp(10))
+                    .padding(.horizontal, dp(SettingsListMetrics.pageInset))
+                    .padding(.top, dp(SettingsListMetrics.sectionSpacing))
             }
             if sharesDirectoryBackdrop {
                 directoryResults(searching: searching).clipped()
@@ -255,14 +255,14 @@ struct CapabilitiesView: View {
     }
 
     private func directoryList(search: Bool) -> some View {
-        List {
+        List { Group {
             if model.tab == .connectors {
                 ConnectorsSections(model: model, router: router, directoryOnly: !search)
             } else {
                 refreshFailure
                 pageSections
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .listStyle(.insetGrouped)
         #if targetEnvironment(macCatalyst)
@@ -471,7 +471,7 @@ struct SkillsSections: View {
                                     Image(systemName: "square.stack.3d.up.fill")
                                         .font(Font.inkBot(.title2))
                                         .foregroundStyle(Color.inkBotTintText)
-                                        .frame(width: InkBotFont.scaled(42))
+                                        .frame(width: SkillRowMetrics.slot).accessibilityHidden(true)
                                     Text("Explore more skills")
                                         .font(Font.inkBot(.callout, weight: .semibold))
                                         .foregroundStyle(Color.inkBotLabel)
@@ -483,7 +483,7 @@ struct SkillsSections: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(InkBotPressStyle.card)
-                            .listRowBackground(Color.inkBotTint.opacity(0.08))
+                            .listRowBackground(Color.inkBotGroupedCard)
                             .accessibilityIdentifier("skills.explore")
                         }
                     }
@@ -692,19 +692,29 @@ extension View {
     }
 }
 
-/// [mac] Stress test 2026-10-28 round 8: a skill row's gap between its lines and room above and under. The Desktop Look's
-/// 3 and 3 made Skills' two-line rows 84 pt against the iOS look's 76, while every other page's rows match in both looks
-/// (their text is one size on the Mac). The Mac takes the iOS look's in both; the iPhone and iPad keep each look's own.
-enum SkillRowMetrics {
-    @MainActor static var lineGap: CGFloat { Theme.isDesktop && !DeviceWord.isMac ? 3 : 1 }
-    @MainActor static var pad: CGFloat { Theme.isDesktop && !DeviceWord.isMac ? 3 : 0 }
-    /// [mac-audit] Owner 2026-11-02 (round-4 #10): on the Mac a skill's name is regular, as every other two-line row's
-    /// title is (Vault, Bot Profiles, Connectors' settings); the iPhone keeps its semibold.
-    @MainActor static var titleWeight: Font.Weight { DeviceWord.isMac ? .regular : .semibold }
+/// The directory, installed rows and their loading bars use the same icon column.
+/// Native desktop rows keep their own font and spacing.
+@MainActor enum SkillRowMetrics {
+    static var compact: Bool { !DeviceWord.isMac && !Theme.isDesktop && InkBotListStyle.compact }
+    static var icon: CGFloat { Theme.isDesktop || DeviceWord.isMac ? 34 : SettingsListMetrics.iconSlot }
+    static var side: CGFloat { InkBotFont.scaled(icon) }
+    static var slot: CGFloat { side }
+    static var gap: CGFloat { dp(SettingsListMetrics.iconGap) }
+    static var lineGap: CGFloat { DeviceWord.isMac ? 1 : Theme.isDesktop ? 3 : InkBotListStyle.textGap }
+    static var pad: CGFloat { Theme.isDesktop && !DeviceWord.isMac ? 3 : 0 }
+    static var inset: CGFloat { Theme.isDesktop || DeviceWord.isMac ? dp(8) : 0 }
+    // The surrounding settings list already adds its vertical insets.
+    static var height: CGFloat {
+        Theme.isDesktop || DeviceWord.isMac ? dp(54) : dp(SettingsListMetrics.minimumRowHeight - 2 * SettingsListMetrics.verticalInset)
+    }
+    static var titleWeight: Font.Weight { .regular }
+    static var titleFont: Font { Font.inkBot(DeviceWord.isMac ? .callout : .body) }
+    static var summaryFont: Font { Font.inkBot(DeviceWord.isMac || compact ? .footnote : .subheadline) }
 }
 
 /// An installed row opens the skill. Its switch is independent and never navigates.
 struct SkillRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let skill: SkillInfo
     let busy: Bool
     let toggle: (Bool) -> Void
@@ -723,23 +733,31 @@ struct SkillRow: View {
     var body: some View {
         let title = SkillPresentation.title(skill.name)
         let purpose = SkillPresentation.purpose(skill.name, description: skill.description)
-        HStack(spacing: dp(14)) {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4))) : AnyLayout(HStackLayout(spacing: dp(12)))
+        layout {
             Button(action: open) {
-                ConnectedAppLabel(title: title, subtitle: purpose.isEmpty ? caption : purpose, tone: .quiet) {
-                    SkillIcon(name: skill.name, category: skill.category, size: Theme.isDesktop ? 34 : 42)
+                let status = skill.locked ? String(localized: "Locked") : ""
+                ConnectedAppLabel(title: title, subtitle: DeviceWord.isMac ? (purpose.isEmpty ? caption : purpose) : status, tone: .quiet) {
+                    SkillIcon(name: skill.name, category: skill.category, size: SkillRowMetrics.icon)
                 }
             }
             .buttonStyle(InkBotPressStyle.card)
             .accessibilityElement(children: .combine)
-            .accessibilityValue(purpose.isEmpty ? "" : caption)
+            .accessibilityLabel(title)
+            .accessibilityValue(caption)
+            .accessibilityHint(purpose)
             .accessibilityIdentifier("skill-row-\(skill.name)")
-            Toggle("", isOn: Binding(get: { skill.enabled }, set: { toggle($0) }))
-                .labelsHidden()
-                .inkBotMacRowSwitch()
-                .tint(Color.inkBotTintFill)
+            let control = Toggle("Enabled", isOn: Binding(get: { skill.enabled }, set: { toggle($0) }))
+                .tint(Color(uiColor: InkBotPalette.toggleOn))
                 .disabled(busy)
                 .accessibilityLabel(title)
                 .accessibilityIdentifier("skill-switch-\(skill.name)")
+            if stacked {
+                control.padding(.bottom, dp(12))
+            } else {
+                control.labelsHidden().inkBotMacRowSwitch()
+            }
         }
         .connectedRowInsets()
     }
@@ -760,23 +778,27 @@ struct OfficialSkillRow: View {
         let layout = wide ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(6))) : AnyLayout(HStackLayout(spacing: dp(14)))
         layout {
             Button(action: open) {
-                HStack(spacing: dp(14)) {
-                    SkillIcon(name: skill.name, category: skill.category, size: Theme.isDesktop ? 34 : 42)
-                    VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(title).font(Font.inkBot(.callout, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.inkBotLabel)
-                        Text(purpose.isEmpty ? SkillPresentation.category(skill.category) : purpose)
-                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                            .lineLimit(wide ? nil : 2)
+                HStack(alignment: wide ? .top : .center, spacing: SkillRowMetrics.gap) {
+                    SkillIcon(name: skill.name, category: skill.category, size: SkillRowMetrics.icon)
+                        .frame(width: SkillRowMetrics.slot).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: SkillRowMetrics.lineGap) {
+                        Text(title).font(SkillRowMetrics.titleFont).foregroundStyle(Color.inkBotLabel)
+                        if DeviceWord.isMac {
+                            Text(purpose.isEmpty ? SkillPresentation.category(skill.category) : purpose)
+                                .font(SkillRowMetrics.summaryFont).foregroundStyle(Color.inkBotLabel2)
+                                .lineLimit(wide ? nil : 2)
+                        }
                     }
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if !canInstall && !installing { SettingsChevron() }
                 }
-                .padding(.vertical, dp(8))
-                .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
+                .padding(.vertical, SkillRowMetrics.inset)
+                .frame(minHeight: SkillRowMetrics.height)
                 .contentShape(Rectangle())
             }
             .buttonStyle(InkBotPressStyle.card)
+            .accessibilityHint(DeviceWord.isMac ? "" : purpose)
             .accessibilityIdentifier("skill-preview-\(skill.name)")
             if installing {
                 ProgressView().frame(minWidth: dp(60), minHeight: dp(44))
@@ -847,11 +869,9 @@ nonisolated enum SkillDiscovery {
 private struct SkillFeature: View {
     let feature: SkillDiscovery.Feature
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let skill = feature.skill
-        let dark = scheme == .dark
         HStack(spacing: dp(6)) {
             VStack(alignment: .leading, spacing: dp(12)) {
                 HStack(spacing: dp(8)) {
@@ -877,11 +897,9 @@ private struct SkillFeature: View {
         }
         .padding(.trailing, dp(10))
         .frame(maxWidth: .infinity, minHeight: dp(146))
-        .foregroundStyle(Color(uiColor: UIColor(hex: dark ? 0xF5F3FF : 0x1F1A45)))
+        .foregroundStyle(Color.inkBotLabel)
         .multilineTextAlignment(.leading)
-        .background(LinearGradient(colors: [Color(uiColor: UIColor(hex: dark ? 0x302D53 : 0xEFEBFF)),
-                                           Color(uiColor: UIColor(hex: dark ? 0x403979 : 0xD0CAFF))],
-                                   startPoint: .leading, endPoint: .trailing))
+        .background(Color.inkBotGroupedCard)
         .clipShape(RoundedRectangle(cornerRadius: dp(22), style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: dp(22), style: .continuous))
     }
@@ -921,7 +939,7 @@ private struct SkillFeatureArt: View {
             }
             Image(systemName: "sparkles")
                 .font(Font.inkBot(.title2, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.inkBotTint)
                 .offset(x: dp(39), y: dp(-40))
         }
     }

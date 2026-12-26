@@ -73,10 +73,9 @@ internal static class SettingsPanes
     /// A page a target names ("theme", "tool-calls"…), for search results and deep links.
     public static (string Title, Func<FrameworkElement> Make)? PageFor(SettingsPage page, string target) => target switch
     {
-        "theme" => ("Theme", () => Theme()),
+        "theme" => ("Appearance", () => Appearance(page)), // Old deep links land on the mode picker.
         ChatBubbles.Target => (ChatBubbles.Label, () => ChatBubblesPage()),
         BackdropPrefs.Target => (BackdropPrefs.Title, () => BackgroundsPane.Make()),
-        "tool-calls" => ("Tool Calls", () => ToolCalls()),
         "notifications" => ("Notifications", () => Notifications()),
         "proactivity-beta" => (ProactivityBeta.PageLabel, () => ProactivityBetaPane.Make(page)),
         // [proactivity-080] A search hit on one of its subpages: the pane, which opens the subpage once loaded.
@@ -237,14 +236,14 @@ internal static class SettingsPanes
     {
         CornerRadius = new CornerRadius(10),
         Padding = new Thickness(7, 1, 7, 2),
-        Background = Kit.B("SystemFillColorCriticalBrush"),
+        Background = Kit.B("InkBotRedBrush"),
         VerticalAlignment = VerticalAlignment.Center,
         Child = new TextBlock
         {
             Text = text,
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
+            Foreground = Kit.B("InkBotPageBrush"),
         },
     };
 
@@ -252,7 +251,7 @@ internal static class SettingsPanes
     {
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         trailing.Children.Add(badge);
-        trailing.Children.Add(new FontIcon { Glyph = "", FontSize = 11, Foreground = Kit.B("TextFillColorTertiaryBrush"), VerticalAlignment = VerticalAlignment.Center });
+        trailing.Children.Add(new FontIcon { Glyph = "", FontSize = 11, Foreground = Kit.B("InkBotSettingsChevronBrush"), VerticalAlignment = VerticalAlignment.Center });
         var row = Kit.Row(glyph, title, null, trailing, id);
         var button = new Button
         {
@@ -275,8 +274,8 @@ internal static class SettingsPanes
 
     private static string BackdropSummary()
     {
-        var app = BackdropPainter.Prefs.Load(BackdropPlace.App);
-        var chats = BackdropPainter.Prefs.Load(BackdropPlace.Chats);
+        var app = BackdropPainter.Prefs.LoadWallpaper(BackdropPlace.App);
+        var chats = BackdropPainter.Prefs.LoadWallpaper(BackdropPlace.Chats);
         if (app.Source != null) return app.Summary(app);
         return chats.Summary(app);
     }
@@ -286,19 +285,9 @@ internal static class SettingsPanes
         var state = ThemeService.State;
         var reduceTransparency = SystemReduceTransparency();
 
-        UIElement lightOrDark;
-        if (global::Hermes.Core.Settings.Appearance.ForcedBy(state.Skin) is { } forced)
-        {
-            lightOrDark = Kit.Row(GHalf, "Light or Dark", null,
-                new TextBlock { Text = forced.Title(), Foreground = Kit.B("TextFillColorSecondaryBrush") },
-                "row:appearance");
-        }
-        else
-        {
-            lightOrDark = Kit.Picker(GHalf, "Light or Dark", null,
-                [.. Enum.GetValues<AppearanceSetting>().Select(a => (a.Title(), a))], ThemeService.Chosen,
-                a => ThemeService.SetAppearance(a), "row:appearance");
-        }
+        var lightOrDark = Kit.Picker(GHalf, "Appearance Mode", null,
+            [.. Enum.GetValues<AppearanceSetting>().Select(a => (a.Title(), a))], ThemeService.Chosen,
+            a => ThemeService.SetAppearance(a), "row:appearance");
 
         var transparencyToggle = Kit.Toggle(GTransparency, SettingsWords.WindowTransparencyLabel, null,
             WindowTransparency.IsEffective(reduceTransparency),
@@ -342,11 +331,10 @@ internal static class SettingsPanes
 
         return Kit.Page(
             Kit.Section("Look", SettingsWords.AppearanceLookFooter(state, reduceTransparency),
-                LookModePicker(state),
                 lightOrDark,
+                LookModePicker(state),
                 Kit.Picker(GPalette, "Window Icon", "Notifications use your selection after restart.",
                     InkBotIcons.Choices, InkBotIcons.Current, InkBotIcons.Select, "row:window-icon"),
-                Kit.Nav(GPalette, "Theme", state.Skin.Label, () => Go(page, "theme"), "settings.theme-row"),
                 transparencyToggle,
                 highContrastRow,
                 cornersRow),
@@ -647,8 +635,8 @@ internal static class SettingsPanes
     private static FrameworkElement ChatBubblesPage()
     {
         var state = ThemeService.State;
-        var appBg = BackdropPainter.Prefs.Load(BackdropPlace.App);
-        var hasChatBackground = BackdropPainter.Prefs.Load(BackdropPlace.Chats).EffectiveSource(appBg) != null;
+        var appBg = BackdropPainter.Prefs.LoadWallpaper(BackdropPlace.App);
+        var hasChatBackground = BackdropPainter.Prefs.LoadWallpaper(BackdropPlace.Chats).EffectiveSource(appBg) != null;
         var footer = string.Join("\n\n", ChatBubbles.Footer(state, hasChatBackground: hasChatBackground));
         UIElement? tinted = null;
         if (ChatBubbles.ShowsStyle(state))
@@ -850,103 +838,6 @@ internal static class SettingsPanes
         return stack;
     }
 
-    // ---------------------------------------------------------------- Theme (the grid, High Contrast)
-
-    private static FrameworkElement Theme()
-    {
-        var state = ThemeService.State;
-        var cols = ThemeService.AccessibilityTextSize ? 1 : 2;
-        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
-        for (var c = 0; c < cols; c++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var skins = SkinCatalog.All;
-        for (var i = 0; i < skins.Count; i++)
-        {
-            if (i % cols == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var card = SkinCard(skins[i], skins[i].Id == state.SkinId, state);
-            Grid.SetRow(card, i / cols);
-            Grid.SetColumn(card, i % cols);
-            grid.Children.Add(card);
-        }
-        var notes = new StackPanel { Spacing = 6 };
-        notes.Children.Add(Kit.Footer(SettingsWords.GridNote));
-        if (state.Skin.HasOneLook) notes.Children.Add(Kit.Footer(SettingsWords.OneLookNote(state.Skin)));
-        var top = new StackPanel { Spacing = 8 };
-        top.Children.Add(grid);
-        top.Children.Add(notes);
-        return Kit.Page(
-            top,
-            state.DesktopLook
-                ? Kit.Section(null, SettingsWords.ContrastNote,
-                    Kit.Toggle(null, "High Contrast", null, state.HighContrast, on => ThemeService.SetHighContrast(on), "theme.highContrast"))
-                : null);
-    }
-
-    private static FrameworkElement SkinCard(Skin skin, bool chosen, ThemeState state)
-    {
-        var preview = new Grid { Height = 72, CornerRadius = new CornerRadius(state.DesktopLook ? Math.Min(6, state.ShapeRadius(ShapeRole.Control, 6)) : 6) };
-        var looks = skin.HasOneLook ? new[] { skin.Light } : [skin.Light, skin.Dark!];
-        for (var i = 0; i < looks.Length; i++)
-        {
-            preview.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var panel = Swatch(looks[i]);
-            Grid.SetColumn(panel, i);
-            preview.Children.Add(panel);
-        }
-        var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        name.Children.Add(new TextBlock { Text = skin.Label, FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        if (skin.OnlyModeTag is { } tag)
-        {
-            var pill = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 1, 8, 2), Background = Kit.B("InkBotPressedBrush") };
-            var tagRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            tagRow.Children.Add(new FontIcon { Glyph = tag == "Dark Only" ? "" : "", FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
-            tagRow.Children.Add(new TextBlock { Text = tag, FontSize = 12, FontWeight = FontWeights.SemiBold });
-            pill.Child = tagRow;
-            name.Children.Add(pill);
-        }
-        var head = new Grid();
-        head.Children.Add(name);
-        if (chosen)
-            head.Children.Add(new FontIcon { Glyph = "", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Right, Foreground = Kit.B("AccentTextFillColorPrimaryBrush") });
-        var stack = new StackPanel { Spacing = 6 };
-        stack.Children.Add(preview);
-        stack.Children.Add(head);
-        stack.Children.Add(new TextBlock { Text = skin.Description, FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = Kit.B("TextFillColorSecondaryBrush") });
-        var button = new Button
-        {
-            Content = stack, Padding = new Thickness(10), HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Top,
-            CornerRadius = new CornerRadius(state.ShapeRadius(ShapeRole.Card, 10)),
-            BorderThickness = new Thickness(chosen ? 2 : 1), Background = Kit.B("CardBackgroundFillColorDefaultBrush"),
-            BorderBrush = chosen ? Kit.B("AccentFillColorDefaultBrush") : Kit.B("CardStrokeColorDefaultBrush"),
-        };
-        AutomationProperties.SetName(button, skin.Label + (chosen ? ", chosen" : ""));
-        AutomationProperties.SetHelpText(button, skin.Description);
-        AutomationProperties.SetAutomationId(button, "theme.skin." + skin.Id);
-        button.Click += (_, _) => { if (!chosen) ThemeService.PickSkin(skin.Id); };
-        return button;
-    }
-
-    private static FrameworkElement Swatch(SkinSeeds s)
-    {
-        SolidColorBrush C(Rgba c) => new(ThemeService.ToColor(c));
-        var g = new Grid { Background = C(s.Background), Padding = new Thickness(8) };
-        var lines = new StackPanel { Spacing = 5 };
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        top.Children.Add(new Border { Width = 26, Height = 8, CornerRadius = new CornerRadius(2), Background = C(s.Brand) });
-        top.Children.Add(new Border { Width = 46, Height = 4, CornerRadius = new CornerRadius(2), Background = C(s.Foreground), VerticalAlignment = VerticalAlignment.Center });
-        lines.Children.Add(top);
-        lines.Children.Add(new Border { Width = 76, Height = 3, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, Background = C(s.MutedForeground) });
-        lines.Children.Add(new Border { Height = 12, CornerRadius = new CornerRadius(2), Background = C(s.Card) });
-        g.Children.Add(lines);
-        g.Children.Add(new Border
-        {
-            Width = 28, Height = 9, CornerRadius = new CornerRadius(2), BorderThickness = new Thickness(1), BorderBrush = C(s.Border),
-            Background = C(s.Input), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-        });
-        return g;
-    }
-
     // ---------------------------------------------------------------- Chat (ChatSettingsPage.swift)
 
     private static FrameworkElement Chat(SettingsPage page)
@@ -985,9 +876,9 @@ internal static class SettingsPanes
         }
 
         return Kit.Page(
+            WorkActivity(),
             // 1. Conversation Display
             Kit.Section("Conversation Display", null,
-                Kit.Nav(GWrench, "Tool Calls", ChatDisplaySettings.Style.Title(), () => Go(page, "tool-calls"), "settings.tool-calls"),
                 Kit.Toggle(GClock, "Fewer Timestamps", SettingsWords.FewerTimestampsNote, ChatDisplaySettings.FewerTimestamps,
                     on => ChatDisplaySettings.FewerTimestamps = on, "row:fewer-timestamps"),
                 Kit.Toggle(GSmile, "Message Reactions", SettingsWords.MessageReactionsNote, ChatDisplaySettings.Reactions,
@@ -1036,31 +927,23 @@ internal static class SettingsPanes
         return section;
     }
 
-    private static FrameworkElement ToolCalls()
+    private static FrameworkElement WorkActivity()
     {
-        var host = new ContentControl { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        void Draw()
+        var summary = new TextBlock
         {
-            var style = ChatDisplaySettings.Style;
-            var styles = Enum.GetValues<ToolCallStyle>().Select(s => Radio("style", s.Title(), s.Detail(), s == style, () =>
+            Text = "Completed · 6 steps     18s", FontSize = 12, Foreground = Kit.B("TextFillColorSecondaryBrush"),
+            Visibility = ChatDisplaySettings.ShowSummary ? Visibility.Visible : Visibility.Collapsed,
+        };
+        var preview = new StackPanel { Spacing = 4, Margin = new Thickness(14, 10, 14, 10) };
+        preview.Children.Add(new TextBlock { Text = "After completion", FontSize = 12, Foreground = Kit.B("TextFillColorSecondaryBrush") });
+        preview.Children.Add(summary);
+        preview.Children.Add(new TextBlock { Text = "Weekly report sent to the product group.", TextWrapping = TextWrapping.Wrap });
+        return Kit.Section("Work Activity", "Review steps in More. Approvals and errors stay visible.",
+            Kit.Toggle(GWrench, "Show summary after reply", null, ChatDisplaySettings.ShowSummary, on =>
             {
-                ChatDisplaySettings.Style = s;
-                AppLog.Note("settings", $"tool call style set to {s}");
-                Draw();
-            }, "settings.tool-call-style." + s.Title())).ToArray();
-            var after = ChatDisplaySettings.AfterReply;
-            var afters = Enum.GetValues<ToolCallsAfterReply>().Select(a => Radio("after", a.Title(), null, a == after, () =>
-            {
-                ChatDisplaySettings.AfterReply = a;
-                AppLog.Note("settings", $"tool calls after reply set to {a}");
-                Draw();
-            }, "settings.tool-calls-after-reply." + a.Title())).ToArray();
-            host.Content = Kit.Page(
-                Kit.Section("Tool Call Style", SettingsWords.ToolCallStyleFooter, styles),
-                style != ToolCallStyle.Header ? Kit.Section("Tool Calls After Reply", SettingsWords.AfterReplyFooter, afters) : null);
-        }
-        Draw();
-        return host;
+                ChatDisplaySettings.ShowSummary = on;
+                summary.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            }, "row:work-summary"), preview);
     }
 
     private static RadioButton Radio(string group, string title, string? detail, bool on, Action pick, string id)

@@ -166,7 +166,7 @@ struct ManagedDirectoryRow: View {
                 }
                 openDetails()
             }) {
-                ManagedLogo(app: app, size: Theme.isDesktop ? 34 : 42)
+                ManagedLogo(app: app, size: SkillRowMetrics.icon)
             }
             .connectedRowInsets()
         } else {
@@ -207,16 +207,16 @@ struct ManagedAppRow: View {
         if fromCache { return String(localized: "Last saved · Not verified") }
         if connecting { return String(localized: "Connecting") }
         if app.needsAttention || app.orgLocked || app.state == .connecting || app.state == .unknown { return app.stateWord }
-        if showDescription, !app.directoryPurpose.isEmpty { return app.directoryPurpose }
+        if DeviceWord.isMac, showDescription, !app.directoryPurpose.isEmpty { return app.directoryPurpose }
         return app.stateWord
     }
 
     var body: some View {
-        HStack(spacing: dp(14)) {
+        HStack(spacing: SkillRowMetrics.gap) {
             Button(action: open) {
                 ConnectedAppLabel(title: app.name, subtitle: subtitle,
                                   tone: fromCache ? .quiet : ConnectorTone.of(app, connecting: connecting)) {
-                    ManagedLogo(app: app, size: Theme.isDesktop ? 34 : 42)
+                    ManagedLogo(app: app, size: SkillRowMetrics.icon)
                 }
             }
             .buttonStyle(InkBotPressStyle.card)

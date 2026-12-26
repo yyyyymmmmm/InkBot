@@ -140,7 +140,7 @@ extension LiveChatSession {
         // Transport seq orders delivery; execution_generation identifies the actual turn.
         // A replayed terminal can arrive under a fresh seq after the next prompt has gone out.
         if let generation = event.generation, event.sessionId == runtimeSessionId,
-           Self.isTurnFrame(event.type) || event.type == "session.info" {
+           Self.isTurnFrame(event.type) || event.type == "session.info" || event.type == "status.update" {
             if let cursor = turnCursor, cursor.runtime == event.sessionId, generation < cursor.generation { return }
             if let prior = previousTurnCursor, prior.runtime == event.sessionId, generation <= prior.generation,
                turn.busy, !turn.submitHeld { return }
@@ -219,11 +219,21 @@ extension LiveChatSession {
         if consumeQueueEvent(event) { return }
         let p = event.payload
         let type = event.type
-        if type.hasPrefix("message.") || type.hasPrefix("tool.") || type.hasPrefix("reasoning.") || type == "error" {
-            if type != "tool.generating" { turn.generatingTool = nil }
+        // A replay may miss the matching compacted/ready edge. Once the model has
+        // resumed work, an obsolete compression banner must not cover the next action.
+        // Empty transport frames carry no answer and must not clear a live wait.
+        // Preserve whitespace tokens (indentation) and OpenClaw replacements.
+        let emptyFrame = !account.isOpenClaw
+            && (type == "message.delta" || type == "reasoning.delta" || type == "reasoning.available" || type == "message.interim")
+            && LiveChatSession.coerceText(p["text"]).isEmpty
+        if !emptyFrame && ProviderWait.clearingEvents.contains(type) {
+            if type != "tool.generating", turn.generatingTool != nil {
+                turn.generatingTool = nil
+                changes.markState()
+            }
+            if turn.compacting { turn.compacting = false; changes.markState() }
+            if turn.providerWait != nil { turn.providerWait = nil; changes.markState() }
         }
-        // [activity] An explained provider wait ends with the turn's next real frame (docs/spec/1x-activity.md §8.2).
-        if turn.providerWait != nil, ProviderWait.clearingEvents.contains(type) { turn.providerWait = nil; changes.markState() }
         switch type {                                       // [doubled-reply] the turn's own edges
         case "message.start", "error": noteCatchUp(type)
         case "message.complete":
@@ -252,9 +262,17 @@ extension LiveChatSession {
         case "message.interim":
             flushDeltas(); onInterim(LiveChatSession.coerceText(p["text"]))
         case "tool.generating":
-            if !turn.interrupted { turn.generatingTool = p["name"]?.string }
+            let name = p["name"]?.nonEmptyString
+            if turn.busy, !turn.interrupted, turn.generatingTool != name {
+                turn.generatingTool = name
+                changes.markState()
+            }
         case "tool.start":
             flushDeltas(); onToolStart(p)
+        case "tool.progress":
+            guard turn.busy, !turn.interrupted, let id = p["tool_id"]?.nonEmptyString,
+                  toolOwner(id) != nil else { return }
+            turn.pendingToolProgress[id] = p
         case "tool.complete":
             flushDeltas(); onToolComplete(p)
         case "tool.output_risk":
@@ -262,11 +280,18 @@ extension LiveChatSession {
         case "plugin.card":
             flushDeltas(); onPluginCard(p)
         case "status.update":
+            let prior = turn.compacting
             switch p["kind"]?.string {
-            case "compacting", "compressing": turn.compacting = true
+            case "compacting", "compressing":
+                if !turn.interrupted {
+                    turn.compacting = true
+                    turn.generatingTool = nil
+                    turn.providerWait = nil
+                }
             case "compacted", "ready": turn.compacting = false
             default: break
             }
+            if turn.compacting != prior { changes.markState() }
             activityStatusUpdate(p)       // [activity] the fallback-model notice line (§8.3)
             noteModelFallback(p)          // [sessions-m9] Session Info › Answered by (3x-sessions §10.3)
         case "message.complete":
@@ -516,10 +541,12 @@ extension LiveChatSession {
         guard !turn.interrupted, !text.isEmpty else { return }
         let sid = ensureLiveMessage()
         updateMessage(sid) { m in
-            guard TranscriptMerge.texts(m.parts).isEmpty else { return }
-            let at = m.parts.firstIndex { if case .reasoning = $0 { return true } else { return false } } ?? 0
-            m.parts.removeAll { if case .reasoning = $0 { return true } else { return false } }
-            m.parts.insert(.reasoning(text), at: min(at, m.parts.count))
+            // Hermes emits one non-streaming preview per model response. A
+            // tool separates responses even though they share a chat bubble.
+            let start = (m.parts.lastIndex(where: TranscriptMerge.isTool) ?? -1) + 1
+            guard !m.parts[start...].contains(where: TranscriptMerge.isText) else { return }
+            if case .reasoning(let streamed)? = m.parts.last, streamed.hasPrefix(text) { return }
+            m.parts.replaceSubrange(start..., with: [.reasoning(text)])
         }
         turn.openPart = nil
         turn.sawAssistantPayload = true
@@ -552,6 +579,31 @@ extension LiveChatSession {
     }
 
     // MARK: Tools (04 §4.3)
+
+    /// A progress packet never creates a call, reopens a completed one, or
+    /// supplies the actual result. Only the latest packet per call per frame
+    /// needs redaction, formatting and potential layout invalidation.
+    func flushToolProgress() {
+        guard !turn.pendingToolProgress.isEmpty else { return }
+        let batch = turn.pendingToolProgress
+        turn.pendingToolProgress = [:]
+        guard turn.busy, !turn.interrupted else { return }
+        for (id, payload) in batch {
+            guard let owner = toolOwner(id), let row = indexById[owner],
+                  let index = messages[row].parts.lastIndex(where: {
+                      if case .tool(let tool) = $0 { return tool.id == id }
+                      return false
+                  }), case .tool(var call) = messages[row].parts[index], call.state == .running,
+                  let progress = ToolProgress(payload), progress != call.progress else { continue }
+            if turn.providerWait != nil || turn.compacting {
+                turn.providerWait = nil
+                turn.compacting = false
+                changes.markState()
+            }
+            call.progress = progress
+            updateMessage(owner) { $0.parts[index] = .tool(call) }
+        }
+    }
 
     /// The message already holding this tool call (it may be an earlier, sealed one), searched from the newest.
     func toolOwner(_ toolId: String) -> String? {
@@ -654,7 +706,7 @@ extension LiveChatSession {
         if args.isEmpty, let silent { args = silent.args }
         if let inner = ToolNow.unwrap(name, args: args) { name = inner.name; args = inner.args }
         let result = p["result"] ?? p["result_text"]
-        let isError = p["error"].isTruthy
+        let isError = p["is_error"]?.bool == true || p["error"].isTruthy
         let duration = p["duration_s"]?.double
         let inlineDiff = p["inline_diff"]?.string
         turn.sawAssistantPayload = true
@@ -667,7 +719,7 @@ extension LiveChatSession {
             for part in messages[index].parts {
                 guard case .tool(let c) = part, c.id == toolId else { continue }
                 existingArgsText = c.argsText
-                if name == "tool_call" { name = c.name }   // the start already named the call inside the bridge
+                if name == "tool_call" || p["name"]?.nonEmptyString == nil { name = c.name }
             }
             if args.isEmpty, let t = existingArgsText, let o = ChatJSON.parse(string: t)?.object { args = o }
         }

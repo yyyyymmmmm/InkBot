@@ -208,7 +208,11 @@ final class WebhooksModel {
                 routes.removeAll { $0.name == route.name }
                 PagesHaptics.success()
                 then?()
-                if let host { PagesHUD.show(String(localized: "Webhook Deleted"), symbol: "trash", from: host) }
+                if let host, host.viewIfLoaded?.window != nil {
+                    InkBotAnnounce.say(String(localized: "Webhook Deleted"))
+                } else if let host {
+                    PagesHUD.show(String(localized: "Webhook Deleted"), symbol: "trash", from: host)
+                }
                 reload()
             } catch {
                 busy.remove(route.name)
@@ -265,15 +269,15 @@ enum WebhooksPages {
     }
 
     static func open(_ route: WebhookRoute, model: WebhooksModel) {
-        guard let navigation = model.host?.navigationController else { return }
+        guard let navigation = MorePages.activeStack(from: model.host) else { return }
         let page = MorePageController(title: route.name, identifier: "webhooks.detail.page", WebhookDetailView(model: model, name: route.name))
         page.keyRefresh = { [weak model] in Task { await model?.refresh() } }   // [Mac UI check 2026-11-13] ⌘R, as a pull (the Mac has no pull)
         page.onAppear = { [weak model, weak page] in model?.front = page }
-        navigation.pushViewController(page, animated: true)
+        navigation.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 
     static func newWebhook(_ model: WebhooksModel) {
-        guard model.canCreate, let host = model.front ?? model.host else { return }
+        guard model.canCreate, let host = model.front ?? model.host, host.presentedViewController == nil else { return }
         let sheet = UINavigationController()
         let form = MorePageController(title: String(localized: "New Webhook"), identifier: "webhooks.new.sheet", WebhookFormView(
             model: model,
@@ -441,16 +445,13 @@ struct WebhooksListView: View {
             }
         }
         .padding(.vertical, dp(6))
-        .springSwipeActions() {
+        .springSwipeActions {
             if model.canWrite {
-                Button("Delete") { model.askDelete(route) }
-                    .tint(.red)
-                    .accessibilityIdentifier("webhooks.swipe.delete")
+                SwipeCommand(String(localized: "Delete"), "trash", InkBotPalette.actionRed,
+                             id: "webhooks.swipe.delete") { model.askDelete(route) }
             }
-            Button(SwipeTitle.short(String(localized: "Copy URL"))) { model.copyURL(route) }
-                .accessibilityLabel("Copy URL")
-                .tint(Color(uiColor: Theme.inkSwipe(.systemBlue)))   // [paper-ink]
-                .accessibilityIdentifier("webhooks.swipe.copy")
+            SwipeCommand(String(localized: "Copy URL"), "doc.on.doc", InkBotPalette.actionBlue,
+                         id: "webhooks.swipe.copy") { model.copyURL(route) }
         }
         .contextMenu {
             Button("Copy URL", systemImage: "doc.on.doc") { model.copyURL(route) }

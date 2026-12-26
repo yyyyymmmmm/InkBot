@@ -326,7 +326,7 @@ import UIKit
         guard let composer, let drafts = MemoAccountStores.shared.drafts, drafts.draft(for: scope) != nil else { return }
         let liftSource = composer.memoLiftBox()
         guard let draft = drafts.take(scope) else { return }
-        let text = composer.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = composer.text
         composer.text = ""
         if MemoPlayer.shared.isCurrent(draft.path) { MemoPlayer.shared.stop() }
         screen?.sendMemo(draft, text: text, liftSource: liftSource)
@@ -339,7 +339,7 @@ import UIKit
         // A held memo sent with the keyboard down: nothing raises it by itself (spec §3.8). Only programmatic focus
         // waits (`ChatViewController.focusComposer`); a tap on the field always focuses it.
         if !keyboardWasUp { composer.focusSuppressedUntil = CACurrentMediaTime() + 1.5 }
-        let text = composer.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = composer.text
         composer.text = ""
         screen?.sendMemo(file, text: text, liftSource: liftSource)
     }

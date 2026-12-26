@@ -4,6 +4,39 @@ import Testing
 @testable import InkBot
 
 @Suite(.serialized) @MainActor struct SessionTitleOrderingTests {
+    @Test func explicitLengthRefusalKeepsTheOriginalAndDoesNotReplayOverHTTP() async {
+        let f = MenusFixtureChat()
+        f.session.title = "Previous"
+        let typed = String(repeating: "墨", count: 101)
+        f.script.on("session.title") { _, _ in
+            throw RPCError(code: 4022, message: "Title too long (101 chars, max 100)", data: nil)
+        }
+        let replay = Mutex(false)
+        f.client.onRest { _, _ in
+            replay.withLock { $0 = true }
+            throw HTTPError(status: 400, body: nil)
+        }
+        do {
+            _ = try await f.session.rename(to: typed)
+            Issue.record("Expected gateway refusal")
+        } catch {
+            #expect((error as? RPCError)?.code == 4022)
+        }
+        #expect(f.params("session.title").first?["title"]?.string == typed)
+        #expect(f.session.title == "Previous")
+        #expect(replay.withLock { $0 } == false)
+    }
+
+    @Test func permissiveGatewayReceivesLongManualTitleIntact() async throws {
+        let f = MenusFixtureChat()
+        let typed = String(repeating: "研发记录🌱", count: 40) + "｜0421"
+        f.script.on("session.title") { p, _ in ["title": p["title"] ?? ""] }
+        let answer = try await f.session.rename(to: typed)
+        #expect(f.params("session.title").first?["title"]?.string == typed)
+        #expect(answer == typed)
+        #expect(f.session.title == typed)
+    }
+
     @Test func sessionsListRenameWinsOverLiveAutomaticSave() async throws {
         let f = MenusFixtureChat()
         f.session.title = "New Chat"

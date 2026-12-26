@@ -208,7 +208,11 @@ struct PullRequestCardView: View {
                         Button { onOther(other.focus) } label: {
                             HStack(spacing: dp(10)) {
                                 PullRequestGlyph(state: other.state, size: 16)
-                                Text(other.label).foregroundStyle(Color.inkBotLabel).lineLimit(1)
+                                Text(other.label).foregroundStyle(Color.inkBotLabel)
+                                    .lineLimit(2)
+                                    .truncationMode(.middle)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 8)
                                 SettingsChevron()
                             }
@@ -268,7 +272,7 @@ struct PullRequestCardView: View {
                 } label: {
                     Text(card.mergeTitle)
                         .font(Font.inkBot(.subheadline, weight: .semibold))
-                        .foregroundStyle(isReady ? Color.white : Color.inkBotOnTintFill)
+                        .foregroundStyle(Color.inkBotOnTintFill)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, dp(12))
                         .background(isReady ? Color.inkBotGreen : Color.inkBotTintFill, in: RoundedRectangle(cornerRadius: InkBotShape.radius(12, .control), style: .continuous))
@@ -282,7 +286,7 @@ struct PullRequestCardView: View {
                 } label: {
                     Text(card.fixChecksTitle)
                         .font(Font.inkBot(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.inkBotOnTintFill)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, dp(12))
                         .background(Color.inkBotRed, in: RoundedRectangle(cornerRadius: InkBotShape.radius(12, .control), style: .continuous))

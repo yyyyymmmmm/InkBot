@@ -581,6 +581,7 @@ struct ProjectPageHeader: View {
                 }
                 .padding(.horizontal, picked ? dp(8) : dp(4)).frame(minHeight: dp(32))
                 .overlay { if picked { Capsule().strokeBorder(Color.inkBotTint, lineWidth: dp(1.5)) } }
+                .frame(minWidth: controlHeight, minHeight: controlHeight)
                 .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -596,7 +597,9 @@ struct ProjectPageHeader: View {
 
     /// The four coding stages share filters with the list below.
     private var codingPipelineBar: some View {
-        HStack(spacing: dp(4)) {
+        let columns = typeSize.isAccessibilitySize ? 2 : 4
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: InkBotSpace.s4), count: columns),
+                         spacing: InkBotSpace.s4) {
             pipelineSegment(.ready, dot: Color.inkBotGreen)
             pipelineSegment(.needsYou, dot: Color.inkBotOrange)
             pipelineSegment(.inFlight, dot: nil)
@@ -628,8 +631,9 @@ struct ProjectPageHeader: View {
                 Text(bucket.label)
                     .font(Font.inkBot(.caption2, weight: picked ? .semibold : .regular))
                     .foregroundStyle(picked ? Color.inkBotLabel : Color.inkBotLabel2)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, dp(6))
@@ -660,23 +664,31 @@ struct ProjectPageHeader: View {
         case .unsupported:
             icon = "info.circle"; tint = Color.inkBotLabel2
         }
-        return HStack(spacing: dp(6)) {
-            Image(systemName: icon)
-                .font(Font.inkBot(.caption))
-                .foregroundStyle(tint)
-                .accessibilityHidden(true)
-            Text(health.message)
-                .font(Font.inkBot(.caption))
-                .foregroundStyle(Color.inkBotLabel2)
-                .lineLimit(2)
-            Spacer(minLength: 4)
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: InkBotSpace.s4))
+                             : AnyLayout(HStackLayout(spacing: InkBotSpace.s8))
+        return layout {
+            HStack(alignment: .firstTextBaseline, spacing: InkBotSpace.s6) {
+                Image(systemName: icon)
+                    .foregroundStyle(tint)
+                    .accessibilityHidden(true)
+                Text(health.message)
+                    .foregroundStyle(Color.inkBotLabel2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(Font.inkBot(.footnote))
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let title = health.actionTitle, let onHealthAction {
-                Button(title, action: onHealthAction)
-                    .font(Font.inkBot(.caption, weight: .semibold))
-                    .foregroundStyle(Color.inkBotTintText)
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                    .accessibilityIdentifier("sessions.projectPage.codingHealth.action")
+                Button(action: onHealthAction) {
+                    Text(title)
+                        .font(Font.inkBot(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.inkBotTintText)
+                        .frame(minWidth: controlHeight, minHeight: controlHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .layoutPriority(1)
+                .accessibilityIdentifier("sessions.projectPage.codingHealth.action")
             }
         }
         .padding(.horizontal, dp(10))
@@ -705,7 +717,7 @@ private struct ProjectFolderDetails: View {
     }
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             field(String(localized: "Gateway"), gateway)
             if folder == SessionProjects.homeKey {
                 field(String(localized: "Home"), String(localized: "Chats with no project"))
@@ -716,7 +728,6 @@ private struct ProjectFolderDetails: View {
             field(String(localized: "Default bot"), defaultBot)
             if !bots.isEmpty { field(String(localized: "Bots in this project"), bots.joined(separator: ", ")) }
         }
-        .settingsList()
         .inkBotMacSettingsRows()
         .accessibilityIdentifier("sessions.projectPage.folderDetails")
     }
@@ -932,7 +943,7 @@ extension SessionsViewController {
                 }
             }
             action.image = UIImage(systemName: "checkmark.circle.fill")
-            action.backgroundColor = .systemGreen
+            action.backgroundColor = InkBotPalette.actionGreen
             action.accessibilityLabel = String(localized: "Ask \(botName) to Merge")
             return action
         }
@@ -946,7 +957,7 @@ extension SessionsViewController {
                 }
             }
             action.image = UIImage(systemName: "wrench.and.screwdriver.fill")
-            action.backgroundColor = .systemRed
+            action.backgroundColor = InkBotPalette.actionRed
             action.accessibilityLabel = String(localized: "Ask \(botName) to Fix Checks")
             return action
         }

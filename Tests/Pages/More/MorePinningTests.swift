@@ -102,6 +102,29 @@ import UIKit
         #expect(TabOrder.tabs(for: "two", in: defaults) == TabOrder.defaultTabs)
     }
 
+    @Test func failureIsLocalAndReservesListSpaceUntilCleared() throws {
+        let page = UIViewController()
+        page.view.frame = CGRect(x: 0, y: 0, width: 375, height: 600)
+        let list = UIScrollView(frame: page.view.bounds)
+        page.view.addSubview(list)
+        let failure = PageActionFailure()
+        failure.show("Couldn’t pin", in: page, identifier: "first") { Issue.record("Unexpected retry") }
+        failure.show("Couldn’t prepare files", in: page, identifier: "second")
+        page.view.layoutIfNeeded()
+        failure.layout(list: list, above: 60)
+        #expect(failure.isShowing)
+        #expect(!page.view.subviews.contains { $0.accessibilityIdentifier == "first" })
+        let current = try #require(page.view.subviews.first { $0.accessibilityIdentifier == "second" })
+        #expect(current.frame.height > 0)
+        #expect(current.frame.maxY <= page.view.bounds.maxY - 60)
+        #expect(list.contentInset.bottom >= 60 + current.frame.height)
+        failure.clear()
+        failure.layout(list: list, above: 60)
+        #expect(!failure.isShowing)
+        #expect(current.superview == nil)
+        #expect(list.contentInset.bottom == 60)
+    }
+
     @Test func aChangedGatewayLayoutOrWorkspaceInvalidatesThePicker() throws {
         let pin = try #require(plan("files"))
         #expect(plan("files", account: "two") != pin)

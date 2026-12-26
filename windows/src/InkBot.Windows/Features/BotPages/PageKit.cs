@@ -50,13 +50,13 @@ public static class Kit
     /// A section's heading over its card (InkBotSectionLabel).
     public static TextBlock SectionLabel(string text) => new()
     {
-        Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Secondary, Margin = new Thickness(12, 16, 0, 6),
+        Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Foreground = Secondary, Margin = new Thickness(14, 20, 14, 6),
     };
 
     /// A section's footnote under its card (InkBotSectionFooter).
     public static TextBlock Footer(string text, Brush? color = null) => new()
     {
-        Text = text, FontSize = 12, Foreground = color ?? Secondary, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 6, 12, 0),
+        Text = text, FontSize = 12, Foreground = color ?? Secondary, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 6, 14, 0),
     };
 
     /// A grouped card: rows with a hairline between them.
@@ -99,6 +99,7 @@ public static class Kit
         v.TextAlignment = TextAlignment.Right;
         v.HorizontalAlignment = HorizontalAlignment.Right;
         var row = Row(Text(label), v);
+        InkBot.Shell.FieldLayout.Fit(row, v, 0, 1);
         AutomationProperties.SetName(row, $"{label}, {value}");
         if (copyable) row.ContextFlyout = CopyMenu(value);
         return row;
@@ -177,10 +178,11 @@ public static class Kit
     /// A state centred in the page: a glyph, a title, a line, and its buttons (MoreEmptyState / ContentUnavailableView).
     public static FrameworkElement State(string glyph, string title, string text, params Button[] actions)
     {
-        var s = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        var s = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             MaxWidth = 440, Margin = new Thickness(20, 40, 20, 60) };
-        s.Children.Add(new FontIcon { Glyph = glyph, FontSize = 36, Foreground = Tertiary, Margin = new Thickness(0, 0, 0, 4) });
+        s.Children.Add(new FontIcon { Glyph = glyph, FontSize = 36, Foreground = Secondary, Margin = new Thickness(0, 0, 0, 6) });
         var t = Text(title, 18, bold: true);
+        AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         t.TextAlignment = TextAlignment.Center;
         s.Children.Add(t);
         if (text.Length > 0)
@@ -191,8 +193,8 @@ public static class Kit
         }
         if (actions.Length > 0)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 8, 0, 0) };
+            var row = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 14, 0, 0) };
             foreach (var a in actions) row.Children.Add(a);
             s.Children.Add(row);
         }

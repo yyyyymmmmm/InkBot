@@ -18,7 +18,7 @@ struct InkBotSectionTitle: View {
     var count: Int? = nil
     /// Words after the name, softer than it ("Tomorrow  Fri, Nov 13").
     var detail: String? = nil
-    /// Lines the name may take (two at the accessibility text sizes).
+    /// Lines at ordinary sizes. At accessibility sizes let the whole heading wrap.
     var lines: Int? = 1
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -32,7 +32,7 @@ struct InkBotSectionTitle: View {
 
     var body: some View {
         let _ = Theme.touch()
-        let limit = lines.map { typeSize.isAccessibilitySize ? max($0, 2) : $0 }
+        let limit = typeSize.isAccessibilitySize ? nil : lines
         let rest = [detail, count.map { "\($0)" }].compactMap { $0 }
         Group {
             if Theme.isDesktop {
@@ -138,6 +138,7 @@ enum InkBotSectionHeaderStyle {
         content.textProperties.color = InkBotPalette.label2
         content.textProperties.transform = .none
         content.textProperties.adjustsFontForContentSizeCategory = true
+        content.textProperties.numberOfLines = UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory ? 0 : 2
         if Theme.isDesktop, let text {   // [desktoplook2] the desktop's label
             content.attributedText = NSAttributedString(string: DesktopLayout.labelText(text), attributes: DesktopLayout.labelAttributes())
         }

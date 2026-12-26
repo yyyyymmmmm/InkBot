@@ -5,27 +5,41 @@ import simd
 
 struct TalkParticleOrb: View {
     let level: (() -> Double)?
+    var thinking = false
+    var quiet = false
+    var interrupt: (() -> Void)?
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var stage = Stage()
     @State private var failed = false
     @State private var lastDrag: CGSize = .zero
+    @GestureState private var touching = false
 
     var body: some View {
         GeometryReader { geo in
             if reduced || failed {
-                Image(systemName: "waveform.circle")
-                    .resizable().scaledToFit().foregroundStyle(.indigo)
-                    .frame(width: 96, height: 96)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Circle()
+                    .stroke(Color.inkBotTint, style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: [1, 8]))
+                    .padding(geo.size.width * 0.23)
+                    .contentShape(Circle())
+                    .onTapGesture { interrupt?() }
             } else {
-                SphereSurface(stage: stage, failed: $failed)
+                SphereSurface(stage: stage, failed: $failed, level: level, light: scheme == .light, thinking: thinking)
                     .frame(width: geo.size.width, height: geo.size.height)
-                    .onAppear { stage.level = level }
+                    .contentShape(Circle())
                     .gesture(
                         DragGesture(minimumDistance: 0)
+                            .updating($touching) { _, active, _ in active = true }
                             .onChanged { g in
+                                guard !quiet else { return }
                                 let st = stage
                                 st.viewSize = geo.size
+                                if !st.pressing {
+                                    st.beganAt = g.time
+                                    st.armed = interrupt != nil
+                                    st.moved = false
+                                }
+                                st.moved = st.moved || abs(g.translation.width) + abs(g.translation.height) >= 12
                                 st.pressing = true
                                 let dx = Float(g.translation.width - lastDrag.width)
                                 let dy = Float(g.translation.height - lastDrag.height)
@@ -39,16 +53,30 @@ struct TalkParticleOrb: View {
                                 let st = stage
                                 st.pressing = false
                                 lastDrag = .zero
-                                if abs(g.translation.width) + abs(g.translation.height) < 12 {
+                                if !quiet, !st.moved, abs(g.translation.width) + abs(g.translation.height) < 12 {
                                     st.viewSize = geo.size
                                     st.addTap(at: g.location)
                                     st.yawVel = 0; st.pitchVel = 0
+                                    if st.armed && g.time.timeIntervalSince(st.beganAt) < 0.35 { interrupt?() }
                                 }
                             }
                     )
             }
         }
-        .accessibilityHidden(true)
+        .onChange(of: touching) {
+            if !touching { stage.pressing = false; lastDrag = .zero }
+        }
+        .onChange(of: quiet) {
+            if quiet { stage.pressing = false; stage.armed = false; lastDrag = .zero }
+        }
+        .accessibilityRepresentation {
+            if let interrupt {
+                Button(action: interrupt) {
+                    Text(thinking ? String(localized: "Stop") : String(localized: "Interrupt"))
+                }
+                .accessibilityIdentifier("talk.orb.interrupt")
+            }
+        }
     }
 
     // MARK: - Shared clock / voice model
@@ -82,12 +110,30 @@ struct TalkParticleOrb: View {
         return Voice(low: low, mid: mid, high: high, energy: energy)
     }
 
-    /// Touch state shared between SwiftUI gestures and the renderer (main thread only).
+    struct Spring {
+        var x = 0.0, velocity = 0.0
+        let response: Double, zeta: Double
+        mutating func step(_ dt: Double, target: Double) {
+            let w = 2 * Double.pi / response
+            velocity += (w * w * (target - x) - 2 * zeta * w * velocity) * dt
+            x += velocity * dt
+        }
+    }
+
+    /// Touch state shared between SwiftUI gestures and the renderer on the main thread.
     final class Stage {
+        var light = false
+        var thinking = false
+        var loudness = Spring(response: 0.16, zeta: 0.70)
+        var morph = Spring(response: 0.92, zeta: 0.74)
+        var touch = Spring(response: 0.30, zeta: 0.7)
         var level: (() -> Double)?
         var yaw: Float = 0, pitch: Float = 0
         var yawVel: Float = 0, pitchVel: Float = 0
         var pressing = false
+        var beganAt = Date.distantPast
+        var armed = false
+        var moved = false
         var press: Float = 0
         var taps: [SIMD4<Float>] = Array(repeating: SIMD4<Float>(0, 0, 1, 99), count: 4)
         var tapIndex = 0
@@ -112,6 +158,7 @@ struct TalkParticleOrb: View {
         float4 time;   // p, seconds, aspect(w/h), widthPx
         float4 voice;  // low, mid, high, energy
         float4 view;   // yaw, pitch, press, particleCount
+        float4 appearance; // light, thinking, reserved, reserved
         float4 taps[4];
     };
 
@@ -190,8 +237,8 @@ struct TalkParticleOrb: View {
         pos = float3(pos.x, pos.y * cx - pos.z * sx, pos.y * sx + pos.z * cx);
 
         float depth = 3.6 - pos.z * 0.36;
-        float s = 0.40 * 3.6 / depth;
-        float2 c = float2(pos.x * s, (pos.y * s + 0.10) * aspect);
+        float s = 0.53 * (1.0 - 0.18 * u.appearance.y) * 3.6 / depth;
+        float2 c = float2(pos.x * s, pos.y * s * aspect);
 
         float2 rd = float2(pos.x, pos.y);
         float rl = length(rd);
@@ -213,38 +260,24 @@ struct TalkParticleOrb: View {
         sc = mix(sc, float3(0.80, 0.93, 1.00), step(0.88, a4));
         float3 col = mix(idleCol, sc, smoothstep(0.05, 0.85, energy));
 
+        bool day = u.appearance.x > 0.5;
+        if (day) {
+            float3 cool = mix(float3(.16,.30,.83), float3(.21,.63,.99), smoothstep(.08,.98,a5));
+            float3 live = mix(float3(.28,.22,.81), float3(.06,.62,.97), smoothstep(.18,.96,a5));
+            col = mix(cool, live, energy);
+        }
+        col = mix(col, day ? float3(.32,.24,.76) : float3(.60,.57,1.), u.appearance.y * .7);
         float tw = 0.62 + 0.38 * sin(TAU * (p * floor(2.0 + a0 * 4.0) + a1));
         float edge = 1.0 - 0.35 * abs(g);
         float b = tw * edge * (0.74 + 0.22 * low) / sqrt(stretch);
-        o.col = float4(col * b, 1.0);
+        o.col = float4(col, b * (day ? 1.78 : 1.35));
         return o;
     }
 
     fragment float4 particleF(VOut in [[stage_in]]) {
         float r2 = dot(in.uv, in.uv);
         float a = max(0.0, exp(-r2 * 3.4) - 0.0334);
-        return float4(in.col.rgb * a, 1.0);
-    }
-
-    vertex VOut bgV(uint vid [[vertex_id]]) {
-        VOut o;
-        float2 q = float2((vid == 1u) ? 3.0 : -1.0, (vid == 2u) ? 3.0 : -1.0);
-        o.pos = float4(q, 0.0, 1.0);
-        o.uv = q;
-        o.col = float4(0.0);
-        return o;
-    }
-
-    fragment float4 bgF(VOut in [[stage_in]], constant U &u [[buffer(0)]]) {
-        float aspect = u.time.z;
-        float energy = max(u.voice.w, u.view.z);
-        float2 q = float2(in.uv.x, in.uv.y / aspect - 0.10);
-        float d = length(q);
-        float3 tint = mix(float3(0.45, 0.42, 0.50), float3(0.20, 0.30, 0.95), energy);
-        float3 c = float3(0.004, 0.004, 0.007) + tint * exp(-d * d * 3.0) * (0.018 + 0.030 * energy);
-        float n = fract(sin(dot(in.pos.xy, float2(12.9898, 78.233))) * 43758.5453);
-        c += (n - 0.5) / 255.0;
-        return float4(c, 1.0);
+        return float4(in.col.rgb, saturate(in.col.a * a));
     }
     """
 
@@ -254,6 +287,7 @@ struct TalkParticleOrb: View {
         var time = SIMD4<Float>(repeating: 0)
         var voice = SIMD4<Float>(repeating: 0)
         var view = SIMD4<Float>(repeating: 0)
+        var appearance = SIMD4<Float>(repeating: 0)
         var taps: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) =
             (SIMD4<Float>(0, 0, 1, 99), SIMD4<Float>(0, 0, 1, 99), SIMD4<Float>(0, 0, 1, 99), SIMD4<Float>(0, 0, 1, 99))
     }
@@ -264,7 +298,6 @@ struct TalkParticleOrb: View {
         let device: MTLDevice
         let queue: MTLCommandQueue
         var particlePSO: MTLRenderPipelineState!
-        var bgPSO: MTLRenderPipelineState!
         var last = CACurrentMediaTime()
         let particleCount = 9000
 
@@ -277,27 +310,21 @@ struct TalkParticleOrb: View {
             view.device = dev
             view.colorPixelFormat = .bgra8Unorm
             view.preferredFramesPerSecond = 60
-            view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+            view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
             view.isPaused = false
             view.enableSetNeedsDisplay = false
             do {
                 let lib = try dev.makeLibrary(source: TalkParticleOrb.shaderSource, options: nil)
-                let bg = MTLRenderPipelineDescriptor()
-                bg.vertexFunction = lib.makeFunction(name: "bgV")
-                bg.fragmentFunction = lib.makeFunction(name: "bgF")
-                bg.colorAttachments[0].pixelFormat = view.colorPixelFormat
-                bgPSO = try dev.makeRenderPipelineState(descriptor: bg)
-
                 let pd = MTLRenderPipelineDescriptor()
                 pd.vertexFunction = lib.makeFunction(name: "particleV")
                 pd.fragmentFunction = lib.makeFunction(name: "particleF")
                 let ca = pd.colorAttachments[0]!
                 ca.pixelFormat = view.colorPixelFormat
                 ca.isBlendingEnabled = true
-                ca.sourceRGBBlendFactor = .one
-                ca.destinationRGBBlendFactor = .one
+                ca.sourceRGBBlendFactor = .sourceAlpha
+                ca.destinationRGBBlendFactor = .oneMinusSourceAlpha
                 ca.sourceAlphaBlendFactor = .one
-                ca.destinationAlphaBlendFactor = .one
+                ca.destinationAlphaBlendFactor = .oneMinusSourceAlpha
                 particlePSO = try dev.makeRenderPipelineState(descriptor: pd)
             } catch {
                 // The enclosing view falls back to a static symbol.
@@ -311,13 +338,24 @@ struct TalkParticleOrb: View {
             guard let rpd = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
                   let cmd = queue.makeCommandBuffer() else { return }
             let now = CACurrentMediaTime()
-            let dt = Float(min(0.05, now - last))
+            let frameInterval = now - last
+            let dt = Float(min(0.05, frameInterval))
             last = now
             let t = now - appStart
             let p = (t / TalkParticleOrb.loopPeriod).truncatingRemainder(dividingBy: 1)
             // The original loop is preview-only. Use the shader's native press envelope for live audio.
             let v = stage.level == nil ? TalkParticleOrb.voiceAt(p) : Voice()
-            let level = Float(min(1, max(0, stage.level?() ?? 0)))
+            let sample = stage.level?() ?? 0
+            let level = sample.isFinite ? min(1, max(0, sample)) : 0
+            // Integrate Stringers' springs at 240 Hz. The actual call replaces the scripted syllables.
+            var remaining = min(0.25, max(0, frameInterval))
+            while remaining > 0 {
+                let h = min(remaining, 1.0 / 240.0)
+                stage.loudness.step(h, target: level)
+                stage.morph.step(h, target: stage.thinking ? 1 : 0)
+                stage.touch.step(h, target: stage.pressing ? 1 : 0)
+                remaining -= h
+            }
 
             let st = stage
             st.press += ((st.pressing ? 1 : 0) - st.press) * (1 - exp(-dt * (st.pressing ? 5 : 3)))
@@ -336,14 +374,13 @@ struct TalkParticleOrb: View {
             var u = Uniforms()
             u.time = SIMD4<Float>(Float(p), Float(t.truncatingRemainder(dividingBy: 600)), Float(size.width / max(1, size.height)), Float(size.width))
             u.voice = SIMD4<Float>(Float(v.low), Float(v.mid), Float(v.high), Float(v.energy))
-            u.view = SIMD4<Float>(st.yaw, st.pitch, max(st.press, level), Float(particleCount))
+            u.appearance = SIMD4<Float>(st.light ? 1 : 0, Float(st.morph.x), 0, 0)
+            let input = max(Float(st.loudness.x), st.press, Float(st.touch.x) * 0.35)
+            u.view = SIMD4<Float>(st.yaw, st.pitch, input, Float(particleCount))
             u.taps = (st.taps[0], st.taps[1], st.taps[2], st.taps[3])
 
             guard let enc = cmd.makeRenderCommandEncoder(descriptor: rpd) else { return }
             enc.setVertexBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
-            enc.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
-            enc.setRenderPipelineState(bgPSO)
-            enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             enc.setRenderPipelineState(particlePSO)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: particleCount)
             enc.endEncoding()
@@ -355,6 +392,9 @@ struct TalkParticleOrb: View {
     struct SphereSurface: UIViewRepresentable {
         let stage: Stage
         @Binding var failed: Bool
+        let level: (() -> Double)?
+        let light: Bool
+        let thinking: Bool
         final class Surface: MTKView {
             override func didMoveToWindow() {
                 super.didMoveToWindow()
@@ -373,8 +413,9 @@ struct TalkParticleOrb: View {
         func makeCoordinator() -> Coordinator { Coordinator() }
         func makeUIView(context: Context) -> MTKView {
             let view = Surface(frame: .zero, device: MTLCreateSystemDefaultDevice())
-            view.isOpaque = true
-            view.backgroundColor = .black
+            view.isOpaque = false
+            view.layer.isOpaque = false
+            view.backgroundColor = .clear
             context.coordinator.renderer = Renderer(view: view, stage: stage)
             if context.coordinator.renderer == nil {
                 Task { @MainActor in failed = true }
@@ -382,7 +423,11 @@ struct TalkParticleOrb: View {
             view.delegate = context.coordinator.renderer
             return view
         }
-        func updateUIView(_ uiView: MTKView, context: Context) {}
+        func updateUIView(_ uiView: MTKView, context: Context) {
+            stage.level = level
+            stage.light = light
+            stage.thinking = thinking
+        }
         static func dismantleUIView(_ view: MTKView, coordinator: Coordinator) {
             view.isPaused = true
             view.delegate = nil
@@ -392,75 +437,247 @@ struct TalkParticleOrb: View {
 
 }
 
+/// The toggle lasts for this call, including minimize/restore. It never changes recording or ASR.
+@Observable @MainActor final class TalkOrbCaptions {
+    var enabled = true
+    var heard = ""
+    var reply = ""
+
+    func receive(_ fragment: LiveTranscriptFragment) {
+        if fragment.speaker == .user {
+            reply = ""
+        } else {
+            reply = String((reply + fragment.text).suffix(640))
+        }
+    }
+
+    static func canInterrupt(_ phase: TalkDockView.Phase) -> Bool {
+        phase == .speaking || phase == .thinking
+    }
+
+    func line(for phase: TalkDockView.Phase) -> String? {
+        guard enabled else { return nil }
+        let text: String
+        switch phase {
+        case .listening, .stillListening, .transcribing: text = heard
+        case .speaking: text = reply
+        default: return nil
+        }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : String(trimmed.suffix(640))
+    }
+
+    static func status(_ phase: TalkDockView.Phase) -> String {
+        switch phase {
+        case .starting: String(localized: "Connecting voice")
+        case .listening, .stillListening: String(localized: "I’m listening")
+        case .lostSpeech: String(localized: "Please say that again")
+        case .transcribing: String(localized: "Processing speech")
+        case .thinking: String(localized: "Thinking it over")
+        case .speaking: String(localized: "Voice reply")
+        case .muted: String(localized: "Muted")
+        case .reconnecting: String(localized: "Reconnecting…")
+        }
+    }
+}
+
 /// A presentation of the current conversation. Audio stays with TalkController when minimized.
 struct TalkOrbScreen: View {
     let name: String
-    let state: TalkDockView
+    let avatar: HeadImage
+    let phase: TalkDockView.Phase
+    let captions: TalkOrbCaptions
     let muted: Bool
     let problem: String?
     let level: () -> Double
     let elapsed: TimeInterval
     let minimize: () -> Void
     let mute: () -> Void
-    let center: () -> Void
+    let interrupt: () -> Void
     let end: () -> Void
-    @Environment(\.verticalSizeClass) private var verticalSize
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @ScaledMetric(relativeTo: .title3) private var captionHeight: CGFloat = 76
+    @State private var clippedAbove = false
 
     var body: some View {
-        let controls = TalkDockState.bar(state, muted: muted)
-        ZStack {
-            Color.black.ignoresSafeArea()
-            TalkParticleOrb(level: level)
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 640, maxHeight: 640)
-                .offset(y: verticalSize == .compact ? 0 : -20)
-            VStack(spacing: 8) {
-                HStack {
-                    button("chevron.down", String(localized: "Minimize"), "minimize", minimize, size: 44)
-                    Spacer()
-                    Text(TalkDockState.formatElapsed(elapsed)).font(Font.inkBot(.subheadline)).monospacedDigit()
-                    Spacer()
-                    TalkOrbRoute().frame(width: 28, height: 44).frame(width: 44, height: 44)
-                }
-                Text(name).font(Font.inkBot(.title2).weight(.semibold)).lineLimit(1)
-                Spacer(minLength: 8)
-                Text(problem ?? TalkDockState.shortTitle(state))
-                    .font(Font.inkBot(.headline)).multilineTextAlignment(.center)
-                    .lineLimit(3).accessibilityIdentifier("talk.orb.status")
-                HStack(spacing: 24) {
-                    button(controls.muteSymbol, controls.muteLabel, "mute", mute, selected: muted)
-                    if controls.showsCenter {
-                        button(controls.centerSymbol, controls.centerLabel, "center", center)
+        GeometryReader { geo in
+            let landscape = geo.size.height < 425 && geo.size.width > geo.size.height
+            VStack(spacing: 0) {
+                header
+                if landscape {
+                    HStack(spacing: 0) {
+                        orb
+                        VStack(spacing: 8) {
+                            subtitle
+                            controls
+                        }
+                        .frame(width: geo.size.width * 0.53)
                     }
-                    button("phone.down.fill", String(localized: "End Voice Conversation"), "end", end)
+                } else {
+                    orb
+                    subtitle.frame(height: min(geo.size.height * 0.25, captionHeight))
+                    controls.padding(.top, min(24, geo.size.height * 0.025))
                 }
-                .padding(.top, 12)
             }
-            .padding(.horizontal, 20).padding(.vertical, 16)
-            .foregroundStyle(Color.white)
+            .padding(.top, 6)
+            .padding(.bottom, landscape ? 6 : min(42, geo.size.height * 0.052))
         }
-        .environment(\.colorScheme, .dark)
+        .foregroundStyle(Color.inkBotLabel)
+        .background(Color.inkBotPage.ignoresSafeArea())
         .accessibilityAction(.escape, minimize)
     }
 
-    private func button(_ symbol: String, _ label: String, _ id: String, _ action: @escaping () -> Void,
-                        size: CGFloat = 60, selected: Bool = false) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(Font.inkBot(.title3).weight(.medium))
-                .foregroundStyle(selected ? Color.black : Color.white)
-                .frame(width: size, height: size)
-                .background(id == "end" ? Color.red : (selected ? Color.white : Color.white.opacity(0.18)), in: Circle())
-                .contentShape(Circle())
+    private var header: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Button(action: minimize) {
+                Image(systemName: "chevron.down")
+                    .font(Font.inkBot(.body, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .background(Color.inkBotGroupedCard, in: Circle())
+            .overlay(Circle().strokeBorder(Color.inkBotStroke, lineWidth: 0.5))
+            .accessibilityLabel(String(localized: "Minimize"))
+            .accessibilityIdentifier("talk.orb.minimize")
+            VStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    avatar.accessibilityHidden(true)
+                    Text(verbatim: name)
+                        .font(Font.inkBot(.callout, weight: .semibold))
+                        .lineLimit(1).truncationMode(.middle)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .padding(.leading, InkBotSpace.s6).padding(.trailing, InkBotSpace.s12)
+                .frame(minHeight: 36)
+                .background(Color.inkBotGroupedCard, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.inkBotStroke, lineWidth: 0.5))
+                .frame(maxWidth: 190)
+                Text(verbatim: (elapsed < 600 ? "0" : "") + TalkDockState.formatElapsed(elapsed))
+                    .font(Font.inkBot(.footnote)).monospacedDigit()
+                    .foregroundStyle(Color.inkBotLabel2)
+            }
+            .padding(.top, 4)
+            .frame(maxWidth: .infinity)
+            TalkOrbRoute()
+                .frame(width: 44, height: 44)
+                .background(Color.inkBotGroupedCard, in: Circle())
+                .overlay(Circle().strokeBorder(Color.inkBotStroke, lineWidth: 0.5).allowsHitTesting(false))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label).accessibilityIdentifier("talk.orb." + id)
+        .padding(.horizontal, 20)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private var orb: some View {
+        let quiet = phase == .muted || phase == .reconnecting || phase == .starting
+        return GeometryReader { area in
+            let side = min(480, area.size.width, area.size.height)
+            TalkParticleOrb(level: level, thinking: phase == .thinking, quiet: quiet,
+                            interrupt: TalkOrbCaptions.canInterrupt(phase) ? interrupt : nil)
+                .frame(width: side, height: side)
+                .opacity(quiet ? 0.44 : 1)
+                .animation(reduced ? nil : .spring(response: 0.45, dampingFraction: 0.9), value: quiet)
+                .position(x: area.size.width / 2, y: area.size.height / 2)
+        }
+    }
+
+    private var subtitle: some View {
+        let line = captions.line(for: phase)
+        let text = problem ?? line ?? TalkOrbCaptions.status(phase)
+        let isCaption = problem == nil && line != nil
+        return VStack(spacing: InkBotSpacing.titleGap) {
+            ScrollView(.vertical) {
+                Text(verbatim: text)
+                    .font(Font.inkBot(isCaption ? .title3 : .body, weight: .medium))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("talk.orb.status")
+            }
+            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(.center, for: .alignment)
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > 1
+            } action: { _, above in
+                clippedAbove = above
+            }
+            .mask {
+                // Keep a partially scrolled previous line from leaving a row of dots above the subtitle.
+                LinearGradient(stops: [
+                    .init(color: clippedAbove ? .clear : .inkBotLabel, location: 0),
+                    .init(color: .inkBotLabel, location: 0.13)
+                ], startPoint: .top, endPoint: .bottom)
+            }
+            .id(phase)
+            .transition(.opacity)
+            if muted && phase != .muted {
+                Label(String(localized: "Muted"), systemImage: "mic.slash")
+                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+            }
+        }
+        .padding(.horizontal, InkBotSpacing.sectionGap)
+        .animation(reduced ? nil : .spring(response: 0.45, dampingFraction: 0.9), value: phase)
+    }
+
+    private var controls: some View {
+        HStack(alignment: .top, spacing: 0) {
+            key(muted ? "mic.slash.fill" : "mic", muted ? String(localized: "Unmute") : String(localized: "Mute"),
+                "mute", selected: muted, action: mute)
+            key("phone.down.fill", String(localized: "Hang Up"), "end", action: end)
+            key(captions.enabled ? "captions.bubble.fill" : "captions.bubble",
+                String(localized: "Captions"), "captions", selected: captions.enabled) {
+                captions.enabled.toggle()
+            }
+            .accessibilityValue(captions.enabled ? String(localized: "On") : String(localized: "Off"))
+        }
+        .frame(maxWidth: 306)
+        .padding(.horizontal, 8)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private func key(_ symbol: String, _ title: String, _ id: String, selected: Bool = false,
+                     action: @escaping () -> Void) -> some View {
+        let hang = id == "end"
+        let fill: Color = hang ? .inkBotRed : selected ? .inkBotLabel : .inkBotControl
+        return Button(action: action) {
+            VStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .font(Font.inkBot(.title2, weight: .medium))
+                    .foregroundStyle(hang || selected ? Color.inkBotPage : Color.inkBotLabel)
+                    .frame(width: 60, height: 60)
+                    .background(fill, in: Circle())
+                    .contentTransition(reduced ? .identity : .symbolEffect(.replace))
+                Text(verbatim: title)
+                    .font(Font.inkBot(.subheadline, weight: .medium))
+                    .foregroundStyle(hang ? Color.inkBotRed : Color.inkBotLabel2)
+                    .lineLimit(1).minimumScaleFactor(0.76)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(OrbPressStyle())
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("talk.orb." + id)
+    }
+}
+
+private struct OrbPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduced ? 0.93 : 1)
+            .opacity(configuration.isPressed ? 0.76 : 1)
+            .animation(reduced ? nil : .spring(response: 0.34, dampingFraction: 0.45), value: configuration.isPressed)
     }
 }
 
 private struct TalkOrbRoute: UIViewRepresentable {
     func makeUIView(context: Context) -> TalkRouteButton {
         let button = TalkRouteButton(compact: true)
-        button.tintColor = .white
+        button.tintColor = ChatPalette.label
+        button.accessibilityIdentifier = "talk.orb.route"
         return button
     }
     func updateUIView(_ uiView: TalkRouteButton, context: Context) {}
@@ -468,6 +685,6 @@ private struct TalkOrbRoute: UIViewRepresentable {
 
 #if DEBUG
 #Preview("Voice particle orb") {
-    TalkParticleOrb(level: nil).background(Color.black)
+    TalkParticleOrb(level: nil).background(Color.inkBotPage)
 }
 #endif

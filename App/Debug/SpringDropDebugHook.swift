@@ -38,7 +38,7 @@ import UniformTypeIdentifiers
     private static func wait(_ root: MainTabController, bot: String, tries: Int,
                              ready: @escaping (BotsViewController, CGPoint) -> Void) {
         let tabs = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-            .compactMap { ($0.rootViewController as? MainTabController) ?? ($0.rootViewController as? RootSplitController)?.tabs }
+            .compactMap { AppRoot.tabs($0) }
             .first ?? root
         let list = tabs.botsViewController
         if let point = list.debugRowCenter(bot) { return ready(list, point) }

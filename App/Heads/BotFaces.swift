@@ -45,6 +45,9 @@ final class BotFaces {
     @ObservationIgnored private var cache: [ScopedBotKey: Decoded] = [:]
     /// `(accountId, profile)` → the fingerprint being decoded.
     @ObservationIgnored private var decoding: [ScopedBotKey: String] = [:]
+    /// The on-screen face, notification picture and share roster may all need the
+    /// same bytes at once. Copies do not populate the visible faces' memory cache.
+    @ObservationIgnored private var photoReads: [ScopedBotKey: (fingerprint: String, task: Task<UIImage?, Never>)] = [:]
     @ObservationIgnored private let views = NSHashTable<HeadView>.weakObjects()
     /// Per-account monotonic epoch: bumped when that account's store is replaced or cleared so stale decodes drop.
     @ObservationIgnored private var storeEpochs: [String: Int] = [:]
@@ -84,6 +87,7 @@ final class BotFaces {
             clearSecondaryStores(notifyViews: false)
             cache.removeAll()
             decoding.removeAll()
+            photoReads.removeAll()
             version &+= 1
             for view in views.allObjects { view.syncPhoto() }
             return
@@ -178,6 +182,7 @@ final class BotFaces {
         storeEpochs[accountId, default: 0] &+= 1
         cache = cache.filter { $0.key.accountId != accountId }
         decoding = decoding.filter { $0.key.accountId != accountId }
+        photoReads = photoReads.filter { $0.key.accountId != accountId }
     }
 
     private func isRegistered(_ candidate: BotPhotoStore) -> Bool {
@@ -320,6 +325,24 @@ final class BotFaces {
         }
     }
 
+    private func readPhoto(_ key: ScopedBotKey, fingerprint: String, from target: BotPhotoStore) async -> UIImage? {
+        if let read = photoReads[key], read.fingerprint == fingerprint { return await read.task.value }
+        let task = Task { [weak self, weak target] () -> UIImage? in
+            let slots = Self.decodeSlots
+            do { try await slots.acquire() } catch { return nil }
+            defer { Task { await slots.release() } }
+            guard let self, let target, self.isRegistered(target),
+                  target.fingerprint(for: key.profile) == fingerprint else { return nil }
+            if let held = self.cache[key], held.fingerprint == fingerprint { return held.image }
+            let data = await target.photoData(for: key.profile)
+            return await Self.decodeOffMain(data)
+        }
+        photoReads[key] = (fingerprint, task)
+        let image = await task.value
+        if photoReads[key]?.task == task { photoReads[key] = nil }
+        return image
+    }
+
     private func decode(_ profile: String, fingerprint: String, from target: BotPhotoStore) {
         let accountId = target.account.id
         let key = ScopedBotKey(accountId: accountId, profile: profile)
@@ -327,13 +350,9 @@ final class BotFaces {
         decoding[key] = fingerprint
         let epoch = storeEpochs[accountId, default: 0]
         Task { [weak self, weak target] in
-            let slots = Self.decodeSlots
-            do { try await slots.acquire() } catch { return }
-            defer { Task { await slots.release() } }
-            guard self?.decoding[key] == fingerprint, self?.storeEpochs[accountId, default: 0] == epoch else { return }
-            let data = await target?.photoData(for: profile)
-            let image = await Self.decodeOffMain(data)
-            guard let self, let target, self.storeEpochs[accountId, default: 0] == epoch,
+            guard let self, let target, self.decoding[key] == fingerprint, self.storeEpochs[accountId, default: 0] == epoch else { return }
+            let image = await self.readPhoto(key, fingerprint: fingerprint, from: target)
+            guard self.storeEpochs[accountId, default: 0] == epoch,
                   self.isRegistered(target) else { return }
             guard self.decoding[key] == fingerprint else { return }       // a newer picture is being decoded
             self.decoding[key] = nil
@@ -458,8 +477,7 @@ final class BotFaces {
         let key = ScopedBotKey(accountId: targetId, profile: profile)
         if let held = cache[key], held.fingerprint == fingerprint { return (held.image, fingerprint) }
         let epoch = storeEpochs[targetId, default: 0]
-        let data = await target.photoData(for: profile)
-        let image = await Self.decodeOffMain(data)
+        let image = await readPhoto(key, fingerprint: fingerprint, from: target)
         guard self.storeEpochs[targetId, default: 0] == epoch,
               self.isRegistered(target),
               target.fingerprint(for: profile) == fingerprint else { return nil }

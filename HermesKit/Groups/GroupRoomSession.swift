@@ -15,7 +15,11 @@ import Foundation
     private var lastName: String
     private var observing = false
     private var revisions: [String: Int] = [:]
-    private var chromeSignature = ""
+    private struct ChromeSignature: Equatable {
+        let state: String
+        let actions: [HostedPendingAction]
+    }
+    private var chromeSignature: ChromeSignature?
     private var gone = false
     /// What `messages` was last built from: a store change that touched none of it (another room's round, this room's
     /// Activity line or typing state) does not build the rows again.
@@ -220,8 +224,10 @@ import Foundation
     }
 
     func approveHosted(_ action: HostedPendingAction, choice: ApprovalChoice) async throws {
-        guard let hosted = store.hostedRooms else { return }
-        try await hosted.approve(roomKey, action: action, choice: choice)
+        guard let room, let hosted = store.hostedRooms, hostedApprovals.first == action else {
+            throw HostedApprovalIssue.unavailable
+        }
+        try await hosted.approve(room.key, action: action, choice: choice)
     }
 
     func continueHostedDiscussion() async throws {
@@ -307,13 +313,13 @@ import Foundation
         messages = out
     }
 
-    private func signature(_ room: GroupRoom, seats: [GroupSeat]) -> String {
+    private func signature(_ room: GroupRoom, seats: [GroupSeat]) -> ChromeSignature {
         let turn = room.turn.map { "\($0.name)|\($0.thread)|\($0.waitingOnUser)" } ?? "-"
-        let approvals = room.pendingActions.map(\.id).joined(separator: ",")
         let pause = room.pausedDiscussion?.discussionEventId ?? "-"
-        return "\(room.name)|\(room.running)|\(turn)|\(room.holds.keys.sorted().joined(separator: ","))|\(seats.map(\.display).joined(separator: ","))"
+        let state = "\(room.name)|\(room.running)|\(turn)|\(room.holds.keys.sorted().joined(separator: ","))|\(seats.map(\.display).joined(separator: ","))"
             + "|\(room.undelivered.keys.sorted().joined(separator: ","))|\(engine.allRetrying.sorted().joined(separator: ","))"
-            + "|\(approvals)|\(pause)"
+            + "|\(pause)"
+        return ChromeSignature(state: state, actions: room.pendingActions)
     }
 
     private func emit(_ change: ChatChange) { onChange?(change) }

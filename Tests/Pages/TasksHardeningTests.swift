@@ -303,6 +303,11 @@ struct TasksHardeningTests {
         #expect(store2.pendingCount == 0)
         #expect(Set(store2.tasks.map(\.id)) == ["t_1", "t_server_new"])
         #expect(store2.task("t_1")?.isDone == true)
+        PagesCache.flush()
+        let reopened = TasksStore(api: TasksAPI(client: onlineClient), account: onlineClient.account, directory: dir)
+        reopened.prepare()
+        #expect(reopened.pendingCount == 0)
+        #expect(Set(reopened.tasks.map(\.id)) == ["t_1", "t_server_new"])
     }
 
     // MARK: 6. Thread-safe TodoDates

@@ -4,6 +4,127 @@ import Testing
 @testable import InkBot
 
 @MainActor @Suite(.serialized) struct PerformancePipelineTests {
+    @Test func launchSeedOwnsDecodedProfilesAndPhotoIndexIncludingMisses() async throws {
+        let client = BotsFakeGatewayClient()
+        let account = client.account
+        let directory = BotsTest.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let missing = await LaunchStoreSnapshot.load(account: account, directory: directory)
+        let roster = RosterDisk.url(directory, RosterDisk.rosterKind, account)
+        let rows: [JSONValue] = [BotsTest.row("ivy", display: "Ivy"), .null, BotsTest.row("ivy", display: "Wren")]
+        try JSONEncoder().encode(RosterCacheFile(at: 1000, profiles: rows)).write(to: roster)
+        let folder = BotPhotoStore.folder(directory, account)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(BotPhotoStore.indexName)
+        let file = BotPhotoIndexFile(order: ["ivy"], assets: true)
+        try JSONEncoder().encode(file).write(to: url)
+        let seed = await LaunchStoreSnapshot.load(account: account, directory: directory)
+        #expect(seed.profiles.map(\.name) == ["ivy"])
+        #expect(seed.profiles.first?.displayName == "Ivy")
+        let cold = BotStore(client: client, account: account, cacheDirectory: directory, autoStart: false, snapshot: missing)
+        defer { cold.stop() }
+        #expect(cold.profiles.isEmpty)
+        #expect(cold.photos.order.isEmpty)
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.removeItem(at: roster)
+        let warm = BotStore(client: client, account: account, cacheDirectory: directory, autoStart: false, snapshot: seed)
+        defer { warm.stop() }
+        #expect(warm.photos.order == ["ivy"])
+        #expect(warm.photos.supportsAssets)
+        #expect(warm.profiles == seed.profiles)
+        var other = account
+        other.id = "https://example.com|wren"
+        let isolated = BotStore(client: BotsFakeGatewayClient(account: other), account: other, cacheDirectory: directory,
+                                autoStart: false, snapshot: seed)
+        defer { isolated.stop() }
+        #expect(isolated.profiles.isEmpty)
+        #expect(isolated.photos.order.isEmpty)
+        #expect(!isolated.photos.supportsAssets)
+        #expect(client.restCalls.isEmpty)
+    }
+
+    @Test func archiveSearchReusesAccountSnapshotAndSharesOneRead() async throws {
+        let client = BotsFakeGatewayClient()
+        let directory = BotsTest.tempDirectory()
+        client.onREST { _, _, _, _ in
+            try await Task.sleep(for: .milliseconds(30))
+            return Data(#"{"sessions":[{"id":"done","profile":"ivy","source":"desktop","archived":true,"title":"Demo","message_count":2},{"id":"live","profile":"ivy","archived":false,"pinned":true}]}"#.utf8)
+        }
+        let store = SessionStore(client: client, account: client.account, cacheDirectory: directory,
+                                 timing: .fast, autoStart: false)
+        let first = Task { await store.loadArchived() }
+        let second = Task { await store.loadArchived() }
+        _ = await first.value
+        _ = await second.value
+        #expect(client.restCalls.count == 1)
+        #expect(store.archivedSessions.map(\.id) == ["done"])
+        store.stop()
+        RosterDiskWriter.shared.flush()
+
+        let seed = await LaunchStoreSnapshot.load(account: client.account, directory: directory)
+        let warm = SessionStore(client: client, account: client.account, cacheDirectory: directory,
+                                timing: .fast, autoStart: false, snapshot: seed)
+        defer { warm.stop() }
+        #expect(warm.archivedLoadState == .idle)
+        let row = try #require(warm.archivedSessions.first)
+        #expect(warm.matchesLocalSearch(row, query: "demo"))
+        #expect(client.restCalls.count == 1)
+        var other = client.account
+        other.id = "https://example.com|wren"
+        other.baseURL = URL(string: "https://example.com")!
+        other.username = "wren"
+        let isolated = SessionStore(client: BotsFakeGatewayClient(account: other), account: other,
+                                    cacheDirectory: directory, timing: .fast, autoStart: false, snapshot: seed)
+        defer { isolated.stop() }
+        #expect(isolated.archivedSessions.isEmpty)
+        client.onREST { _, _, _, _ in Data("{}".utf8) }
+        let kept = await warm.loadArchived()
+        #expect(kept && warm.archivedSessions.map(\.id) == ["done"])
+        warm.forget(id: "done", profile: "ivy", deleting: true)
+        RosterDiskWriter.shared.flush()
+        let afterDelete = SessionStore(client: client, account: client.account, cacheDirectory: directory,
+                                       timing: .fast, autoStart: false)
+        defer { afterDelete.stop() }
+        #expect(afterDelete.archivedSessions.isEmpty)
+    }
+
+    @Test func localSearchKeepsSameIDInOtherProfilesSeparate() throws {
+        let client = BotsFakeGatewayClient()
+        let store = SessionStore(client: client, account: client.account, cacheDirectory: BotsTest.tempDirectory(),
+                                 timing: .fast, autoStart: false)
+        defer { store.stop() }
+        store.recents = ["ivy", "wren"].map { SidebarSessionRow(id: "same", profile: $0, source: "desktop", messageCount: 2) }
+        store.recents[0].cwd = "/demo/alpha"
+        store.recents[1].lineageRootId = "original"
+        store.rebuild()
+        let ivy = try #require(store.sessions.first { $0.profile == "ivy" })
+        let wren = try #require(store.sessions.first { $0.profile == "wren" })
+        #expect(store.matchesLocalSearch(ivy, query: "alpha"))
+        #expect(!store.matchesLocalSearch(wren, query: "alpha"))
+        #expect(store.matchesLocalSearch(wren, query: "original"))
+        #expect(!store.matchesLocalSearch(ivy, query: "original"))
+    }
+
+    @Test func concurrentBotChecksShareAnRPCWithoutCachingAbsence() async throws {
+        let client = BotsFakeGatewayClient()
+        client.on("session.list") { _ in
+            try await Task.sleep(for: .milliseconds(30))
+            return ["sessions": []]
+        }
+        let store = BotStore(client: client, account: client.account, cacheDirectory: BotsTest.tempDirectory(),
+                             timing: .fast, autoStart: false)
+        defer { store.stop() }
+        let first = Task { try await store.registryLookup(name: "ivy", displayName: "Ivy") }
+        let second = Task { try await store.registryLookup(name: "ivy", displayName: "Ivy") }
+        _ = try await first.value
+        _ = try await second.value
+        #expect(client.calls("session.list").count == 1)
+        client.on("session.list") { _ in ["sessions": [["title": "Bot Chat", "id": "new", "preview": "Hello"]]] }
+        let fresh = try await store.registryLookup(name: "ivy", displayName: "Ivy")
+        #expect(fresh?.id == "new")
+        #expect(client.calls("session.list").count == 2)
+    }
+
     @Test func snapshotSurvivesRemovalAndSlimReadPublishesOnce() async throws {
         let client = BotsFakeGatewayClient()
         let directory = BotsTest.tempDirectory()

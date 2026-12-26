@@ -321,6 +321,8 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
         pillConfig.title = String(localized: "New Updates Available")
         pillConfig.image = UIImage(systemName: "arrow.clockwise")
         pillConfig.imagePadding = 6
+        pillConfig.titleLineBreakMode = .byWordWrapping
+        pillConfig.titleAlignment = .center
         pillConfig.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .footnote)
         pillConfig.baseForegroundColor = InkBotPalette.label
         pillConfig.contentInsets = NSDirectionalEdgeInsets(top: dp(8), leading: dp(14), bottom: dp(8), trailing: dp(14))
@@ -358,7 +360,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
             updateButton.trailingAnchor.constraint(equalTo: updatePill.contentView.trailingAnchor),
             updateButton.topAnchor.constraint(equalTo: updatePill.contentView.topAnchor),
             updateButton.bottomAnchor.constraint(equalTo: updatePill.contentView.bottomAnchor),
-            updateButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(36)),
+            updateButton.heightAnchor.constraint(greaterThanOrEqualToConstant: DeviceWord.isMac ? dp(36) : dp(44)),
         ])
 
         // [page-refine] The bar, as Grok Bot's page has it: Comment by itself, the rest (Find, Reload, Share…) under
@@ -550,8 +552,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
         if let nextURL {
             file = nextURL
             load()
-            show(String(localized: "Updated"), for: 2)
-            InkBotAnnounce.say(String(localized: "Page updated"))
+            InkBotAnnounce.say(String(localized: "Updating…"))
         } else {
             readAgain(note: String(localized: "Updated"))
         }

@@ -143,19 +143,20 @@ final class EditBotController: UIHostingController<InkBotScaledRoot<EditBotView>
     /// [photoheads] Opened from Bot Info's face for a photo: the picker comes up once the page is in.
     var pickOnAppear: BotPhotoPicker.Source?
 
-    init(info: BotInfoController) {
+    init(info: BotInfoController, pictureOnly: Bool = false) {
         self.info = info
         let model = EditBotModel(info: info.model)
         self.model = model
         super.init(rootView: InkBotScaledRoot(EditBotView(model: model, editHead: {}, choosePhoto: { _ in })))
         rootView = InkBotScaledRoot(EditBotView(model: model, editHead: { [weak self] in self?.openEditHead() },
-                               choosePhoto: { [weak self] source in self?.choosePhoto(source) }))       // [photoheads]
-        title = String(localized: "Edit Bot")
+                               choosePhoto: { [weak self] source in self?.choosePhoto(source) }, pictureOnly: pictureOnly))       // [photoheads]
+        title = pictureOnly ? String(localized: "inkbot.space.avatar", defaultValue: "Avatar") : String(localized: "Edit Bot")
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.hidesBackButton = true
         navigationItem.leftBarButtonItem = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak self] _ in
             self?.confirmLeaving { self?.navigationController?.popViewController(animated: true) }
         })
+        if pictureOnly { navigationItem.leftBarButtonItem?.accessibilityIdentifier = "inkbot.space.cancelAvatar" }
         saveItem = UIBarButtonItem(title: String(localized: "Save"), style: .prominent, target: self, action: #selector(save))
         saveItem.accessibilityIdentifier = "edit-bot.save"
         navigationItem.rightBarButtonItem = saveItem
@@ -290,22 +291,25 @@ struct EditBotView: View {
     @Bindable var model: EditBotModel
     var editHead: () -> Void
     var choosePhoto: (BotPhotoPicker.Source) -> Void
+    var pictureOnly = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let bot = model.bot
         Form {
-            Section {
-                Text("Appearance and role for \(bot.name).")
-                    .font(Font.inkBot(.subheadline))
-                    .foregroundStyle(Color.inkBotLabel2)
-                    .listRowBackground(Color.clear)
-                    // Item 6: on the section labels' own edge below (16 pt in from the card) in both looks, not 12
-                    // pt further left, which the Desktop Look's own "4" did (it lined up only by chance in iOS).
-                    .listRowInsets(EdgeInsets(top: 0, leading: dp(16), bottom: 0, trailing: dp(4)))
-                    .inkBotDesktopBareRow()                 // [desktoplook2] a note on the page, not a field
+            if !pictureOnly {
+                Section {
+                    Text("Appearance and role for \(bot.name).")
+                        .font(Font.inkBot(.subheadline))
+                        .foregroundStyle(Color.inkBotLabel2)
+                        .listRowBackground(Color.clear)
+                        // Item 6: on the section labels' own edge below (16 pt in from the card) in both looks, not 12
+                        // pt further left, which the Desktop Look's own "4" did (it lined up only by chance in iOS).
+                        .listRowInsets(EdgeInsets(top: 0, leading: dp(16), bottom: 0, trailing: dp(4)))
+                        .inkBotDesktopBareRow()                 // [desktoplook2] a note on the page, not a field
+                }
+                .listSectionSpacing(.compact)
             }
-            .listSectionSpacing(.compact)
             Section {
                 if model.supportsPictures {
                     picturePicker(bot)       // [photoheads] Head | Upload
@@ -331,24 +335,26 @@ struct EditBotView: View {
                 // [edit-picture] The note stands under the card, not inside it (design pick 22 as approved).
                 if pictureNoteBelow { headNote }
             } }
-            Section {
-                // Empty means no custom title, so the field is never filled with the name (that would save one).
-                TextField(model.defaultName, text: $model.title)
-                    .textInputAutocapitalization(.words)
-                    .foregroundStyle(Color.inkBotLabel)   // [theme review] the skin's ink, not the system's black
-                    .focused($focused, equals: .title)
-                    .onSubmit { if DeviceWord.isMac { model.submit?() } }
-                    .accessibilityIdentifier("edit-bot.title")
-            } header: { InkBotSectionLabel { Text("Display Name") } } footer: { InkBotSectionFooter {   // UX study #184: the footer's own word
-                Text(BotInfoWords.titleFooter(defaultName: model.defaultName))
-            } }
-            Section {
-                TextField("What should this bot help with?", text: $model.description, axis: .vertical)
-                    .lineLimit(Theme.isDesktop ? 3...8 : 2...8)   // [compact] iOS look: two lines empty (was three), growing as it fills
-                    .foregroundStyle(Color.inkBotLabel)   // [theme review] the skin's ink, not the system's black
-                    .focused($focused, equals: .description)
-                    .accessibilityIdentifier("edit-bot.description")
-            } header: { InkBotSectionLabel { Text("Description") } }
+            if !pictureOnly {
+                Section {
+                    // Empty means no custom title, so the field is never filled with the name (that would save one).
+                    TextField(model.defaultName, text: $model.title)
+                        .textInputAutocapitalization(.words)
+                        .foregroundStyle(Color.inkBotLabel)   // [theme review] the skin's ink, not the system's black
+                        .focused($focused, equals: .title)
+                        .onSubmit { if DeviceWord.isMac { model.submit?() } }
+                        .accessibilityIdentifier("edit-bot.title")
+                } header: { InkBotSectionLabel { Text("Display Name") } } footer: { InkBotSectionFooter {   // UX study #184: the footer's own word
+                    Text(BotInfoWords.titleFooter(defaultName: model.defaultName))
+                } }
+                Section {
+                    TextField("What should this bot help with?", text: $model.description, axis: .vertical)
+                        .lineLimit(Theme.isDesktop ? 3...8 : 2...8)   // [compact] iOS look: two lines empty (was three), growing as it fills
+                        .foregroundStyle(Color.inkBotLabel)   // [theme review] the skin's ink, not the system's black
+                        .focused($focused, equals: .description)
+                        .accessibilityIdentifier("edit-bot.description")
+                } header: { InkBotSectionLabel { Text("Description") } }
+            }
         }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .contentMargins(.top, 0, for: .scrollContent)

@@ -19,53 +19,35 @@ public sealed class ThemeAndGlassParityTests
     // ---------------------------------------------------------------- Current skins
 
     [Fact]
-    public void SkinsAreTheTenCurrentPalettesWithoutOwnLooks()
+    public void RetiredPaletteIdsResolveWithoutChangingSavedPreferences()
     {
-        string[] expected =
-        [
-            "featherBlue", "pineMist", "ios", "notion", "github", "codex", "claude", "vscode", "deepseek", "paper",
-        ];
-        Assert.Equal(expected, SkinCatalog.All.Select(s => s.Id));
-        Assert.Empty(SkinCatalog.All.Where(s => s.HasOneLook));
-        Assert.Empty(SkinCatalog.All.Where(s => s.OwnLook != null));
-        Assert.All(SkinCatalog.All, s => Assert.Null(s.OnlyModeTag));
-        Assert.All(SkinCatalog.All, s => Assert.Null(s.SansFamily));
-
-        var codex = SkinCatalog.Find("codex")!;
-        Assert.Equal("Codex", codex.Label);
-        Assert.Equal(Rgba.Hex(0x0061B8), codex.Light.Brand);
-        Assert.Equal(Rgba.Hex(0x181818), codex.Dark!.Background);
-
-        var notion = SkinCatalog.Find("notion")!;
-        Assert.Equal("Notion", notion.Label);
-        Assert.Equal(Rgba.Hex(0x195FA0), notion.Light.Brand);
-        Assert.Equal(Rgba.Hex(0x191919), notion.Dark!.Background);
-
-        Assert.Equal(Rgba.Hex(0x245DE5), SkinCatalog.Find("featherBlue")!.Light.Primary);
-        Assert.Equal(Rgba.Hex(0x0D1117), SkinCatalog.Find("github")!.Dark!.Background);
-        Assert.Equal(Rgba.Hex(0xFFFCF0), SkinCatalog.Find("paper")!.Light.Background);
-
-        // Retired ids resolve on read; they are not catalog entries.
-        Assert.Null(SkinCatalog.Find("vercel"));
-        Assert.Null(SkinCatalog.Find("night-owl"));
-        Assert.Null(SkinCatalog.Find("lobster"));
-        Assert.Equal("codex", SkinCatalog.Resolved("vercel").Id);
-        Assert.Equal("github", SkinCatalog.Resolved("night-owl").Id);
-        Assert.Equal("claude", SkinCatalog.Resolved("lobster").Id);
-        Assert.Equal("paper", SkinCatalog.Resolved("everforest").Id);
-        Assert.Equal("notion", SkinCatalog.Resolved("rose-pine").Id);
-        Assert.Equal("vscode", SkinCatalog.Resolved("cyberpunk").Id);
-        Assert.Equal("deepseek", SkinCatalog.Resolved("factory-dark").Id);
+        var skin = Assert.Single(SkinCatalog.All);
+        Assert.False(skin.HasOneLook);
+        Assert.Null(skin.OwnLook);
+        Assert.Null(skin.OnlyModeTag);
+        Assert.Null(skin.SansFamily);
+        Assert.Equal(Rgba.Hex(0x214EB8), skin.Light.Brand);
+        Assert.Equal(Rgba.Hex(0xABC5FF), skin.Dark!.Brand);
+        var prefs = new MemPrefs();
+        var store = new ThemeStore(prefs);
+        foreach (var old in new[] { "vercel", "night-owl", "lobster", "everforest", "rose-pine", "cyberpunk", "factory-dark",
+            "pineMist", "ios", "notion", "github", "codex", "claude", "vscode", "deepseek", "paper" })
+        {
+            Assert.Null(SkinCatalog.Find(old));
+            prefs.Set(ThemeStore.Key.Skin, old);
+            Assert.Same(skin, store.Load().Skin);
+            Assert.Equal(old, prefs.Get(ThemeStore.Key.Skin));
+        }
     }
 
     [Fact]
-    public void LegacyFactoryDarkResolvesToDeepSeekAndFollowsAppearanceInBothLooks()
+    public void LegacyFactoryDarkFollowsAppearanceInBothLooks()
     {
         var store = new ThemeStore(new MemPrefs());
         store.PickSkin("factory-dark");
         var state = store.Load();
-        Assert.Equal("deepseek", state.SkinId);
-        Assert.Equal("DeepSeek", state.Skin.Label);
+        Assert.Equal(SkinCatalog.DefaultId, state.SkinId);
+        Assert.Equal("InkBot", state.Skin.Label);
         Assert.Null(state.Skin.OnlyModeTag);
         Assert.False(Appearance.DrawsDark(state.Skin, AppearanceSetting.System, systemDark: false));
         Assert.True(Appearance.DrawsDark(state.Skin, AppearanceSetting.System, systemDark: true));
@@ -74,14 +56,14 @@ public sealed class ThemeAndGlassParityTests
 
         var native = ThemeResolver.Resolve(state);
         Assert.Null(native.ForcedDark);
-        Assert.True(Close(native.Light.Page, ThemeResolver.Chrome(state.Skin.Light, dark: false)));
-        Assert.Equal(Rgba.Hex(0xF4F6FC), native.Light.Sidebar);
-        Assert.Equal(Rgba.Hex(0x374FC8), native.Light.Tint);
+        Assert.True(Close(native.Light.Page, state.Skin.Light.Background));
+        Assert.Equal(Rgba.Hex(0xFFFFFF), native.Light.Sidebar);
+        Assert.Equal(Rgba.Hex(0x305BCB), native.Light.Tint);
         Assert.True(native.Light.Label.Over(native.Light.CellPressed).Contrast(native.Light.CellPressed) >= 4.5);
         Assert.True(native.Light.MeText.Over(native.Light.MeBubble).Contrast(native.Light.MeBubble) >= 4.5);
-        Assert.True(Close(native.Dark.Page, ThemeResolver.Chrome(state.Skin.Dark!, dark: true)));
-        Assert.Equal(Rgba.Hex(0x191A1F), native.Dark.Sidebar);
-        Assert.Equal(Rgba.Hex(0x9CAFFF), native.Dark.Tint);
+        Assert.True(Close(native.Dark.Page, state.Skin.Dark!.Background));
+        Assert.Equal(Rgba.Hex(0x1D1F22), native.Dark.Sidebar);
+        Assert.Equal(Rgba.Hex(0x9CB9FF), native.Dark.Tint);
         Assert.True(native.Dark.MeText.Over(native.Dark.MeBubble).Contrast(native.Dark.MeBubble) >= 4.5);
 
         var desktop = ThemeResolver.Resolve(state with { DesktopLook = true });
@@ -305,9 +287,12 @@ public sealed class ThemeAndGlassParityTests
             Assert.Equal(1.0, WindowTransparency.FallbackShellColor(std, dark: true).A, 3);
 
             var custom = ThemeResolver.Resolve(ThemeState.Default with { SkinId = "deepseek" });
-            Assert.Equal(0.52, WindowTransparency.GlassVeilColor(custom, dark: true).A, 3);
-            Assert.Equal(0.50, WindowTransparency.GlassVeilColor(custom, dark: false).A, 3);
-            Assert.Equal(0.78, WindowTransparency.CanvasSurfaceColor(custom, dark: true, transparent: true).A, 3);
+            foreach (var dark in new[] { false, true })
+            {
+                Assert.Equal(WindowTransparency.GlassVeilColor(std, dark), WindowTransparency.GlassVeilColor(custom, dark));
+                Assert.Equal(WindowTransparency.CanvasSurfaceColor(std, dark, true), WindowTransparency.CanvasSurfaceColor(custom, dark, true));
+                Assert.Equal(std.Tokens(dark).SidebarPanel, WindowTransparency.FallbackShellColor(custom, dark));
+            }
         }
         finally
         {

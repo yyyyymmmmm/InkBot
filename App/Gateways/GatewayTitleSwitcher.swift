@@ -75,7 +75,7 @@ import UIKit
     private var announcedSwitch: String?
 
     /// The link problem's words, as the Bots list words them.
-    private var linkWords: String? { OutageClock.shared.words(services.connection) }   // [offline] one reading for every header
+    private var linkWords: String? { HeaderLink.navigationWords(services.connection) }   // [offline] one reading for every header
 
     private func isAllGatewaysActive(in rows: [GatewayAccountRow]) -> Bool {
         let accounts = rows.map(\.account)
@@ -87,7 +87,7 @@ import UIKit
         rows.contains(where: { $0.account.isOpenClaw }) ? String(localized: "All Hermes Gateways") : String(localized: "All Gateways")
     }
 
-    /// "Switching to X…", "Offline · All Gateways", "All Gateways", "Offline · X", "X"; a news dot first when another gateway has news.
+    /// Keep the current destination stable during a network handoff.
     var subtitleText: String {
         let rows = gateways.accounts
         if let switching = gateways.switchingTo, let row = rows.first(where: { $0.id == switching }) {

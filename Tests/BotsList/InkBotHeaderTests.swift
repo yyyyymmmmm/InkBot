@@ -15,6 +15,18 @@ struct InkBotHeaderTests {
             canonicalSessionId: nil, head: nil)
     }
 
+    @Test func phoneListMetricsRespectTypeAndToolbarSpace() {
+        #expect(InkBotHeaderMetrics.height(compact: false) == 84)
+        #expect(InkBotHeaderMetrics.height(compact: true) == 52)
+        #expect(InkBotHeaderMetrics.chatHeight(compact: false, active: true) == 102)
+        #expect(InkBotHeaderMetrics.chatHeight(compact: true, active: true) == 52)
+        #expect(InkBotListStyle.usesCompactRows(requested: true, category: .large))
+        #expect(!InkBotListStyle.usesCompactRows(requested: false, category: .large))
+        #expect(!InkBotListStyle.usesCompactRows(requested: true, category: .accessibilityMedium))
+        #expect(InkBotListStyle.slot >= InkBotListStyle.avatar)
+        #expect(InkBotListStyle.minimumHeight >= InkBotListStyle.avatar + 2 * InkBotListStyle.verticalInset)
+    }
+
     @Test func agentTitleKeepsLongNamesAccessibleAtLargeSizes() throws {
         let button = UIButton(type: .system)
         let title = String(repeating: "Messaging ", count: 6)
@@ -117,30 +129,89 @@ struct InkBotHeaderTests {
         #expect(header.secondaryButton.isHidden)
     }
 
-    @Test func identityIsCenteredAndDoesNotCoverTheActions() throws {
+    @Test func phoneHeaderKeepsTheSameGlyphCentersWithPageOwnedActions() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let services = TabRecordingServices()
+        let host = SessionsViewController(services: services) { _ in UIViewController() }
+        let create = UIBarButtonItem(image: UIImage(systemName: "square.and.pencil"), primaryAction: UIAction { _ in })
+        let more = UIBarButtonItem(image: nil, menu: UIMenu(children: []))
+        let header = InkBotHeader(host: host, services: services, scrollView: nil,
+                                  title: "Demo", search: {}, add: create, secondary: more)
+        header.isHidden = false
+        header.frame = CGRect(x: 0, y: 0, width: 375, height: InkBotHeaderMetrics.phoneListHeight)
+        let expected = try #require(InkGlyph.barImage("plus"))
+        #expect(header.addButton.image(for: .normal)?.pngData() == expected.pngData())
+        let page = UIButton(type: .system)
+        page.setImage(InkGlyph.barImage("line.3.horizontal.decrease"), for: .normal)
+        for rtl in [false, true] {
+            header.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+            for owned in [false, true] {
+                page.isHidden = !owned
+                if owned { header.installPageAction(page) }
+                header.update(add: create, secondary: owned ? nil : more)
+                header.layoutIfNeeded()
+                let first = header.addButton
+                let second = owned ? page : header.secondaryButton
+                for button in [first, second] {
+                    button.layoutIfNeeded()
+                    let image = try #require(button.imageView)
+                    #expect(button.bounds.size == CGSize(width: 44, height: 44))
+                    #expect(abs(image.center.x - button.bounds.midX) < 1)
+                }
+                #expect(second.frame.midX - first.frame.midX == (rtl ? -44 : 44))
+            }
+        }
+    }
+
+    @Test func headingIsCenteredAndDoesNotCoverTheActions() throws {
         let services = TabRecordingServices()
         services.account = account()
         services.bots = [bot(String(repeating: "Wren", count: 16))]
         let host = UIViewController()
         let list = UIScrollView()
         let create = UIBarButtonItem(image: UIImage(systemName: "plus"), primaryAction: UIAction { _ in })
+        var searches = 0
         let header = InkBotHeader(host: host, services: services, scrollView: list, title: "Demo",
-                                   search: {}, add: create, secondary: nil)
+                                   search: { searches += 1 }, add: create, secondary: nil)
         header.willAppear(false)
-        let identity = try #require(header.subviews.first { $0.accessibilityIdentifier == "inkbot.identity" })
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let titleID = phone ? "inkbot.pageTitle" : "inkbot.identity"
+        let identity = try #require(header.subviews.first { $0.accessibilityIdentifier == titleID })
+        if phone {
+            #expect(header.subviews.compactMap { $0 as? InkBotIdentityButton }.isEmpty)
+            #expect((identity as? UILabel)?.text == "Demo")
+            #expect(header.arrivalAvatar == nil)
+            let more = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: []))
+            header.update(add: create, secondary: more)
+            #expect(header.secondaryButton.menu?.children.isEmpty == true)
+        }
         for width: CGFloat in [320, 390, 430] {
-            header.frame = CGRect(x: 0, y: 0, width: width, height: 100)
+            header.frame = CGRect(x: 0, y: 0, width: width, height: phone ? InkBotHeaderMetrics.phoneListHeight : 84)
             header.layoutIfNeeded()
             #expect(abs(identity.frame.midX - width / 2) <= 1)
             let add = header.addButton.convert(header.addButton.bounds, to: header)
             #expect(add.width == 44 && add.height == 44)
             #expect(add.midY == 22)
+            if phone {
+                let fields = header.subviews.filter { $0.accessibilityIdentifier == "inkbot.search" }
+                #expect(fields.count == 1)
+                let field = try #require(fields.first as? UIButton)
+                #expect(header.addButton.superview?.subviews.contains { $0.accessibilityIdentifier == "inkbot.search" } == false)
+                #expect(!identity.frame.intersects(add))
+                #expect(field.frame.minY == identity.frame.maxY + InkBotHeaderMetrics.searchGap)
+                #expect(field.frame.height == 44)
+                #expect(field.frame.width == width - 2 * InkBotSpacing.inset(width))
+                #expect(field.frame.maxY == header.bounds.height)
+                field.sendActions(for: .primaryActionTriggered)
+                continue
+            }
             let button = try #require(identity as? InkBotIdentityButton)
             let face = try #require(button.avatar.subviews.first { $0 is HeadView })
             #expect(face.convert(face.bounds, to: header).maxX <= add.minX - 4)
             let search = try #require(header.addButton.superview?.subviews.first { $0.accessibilityIdentifier == "inkbot.search" })
             #expect(header.addButton.frame.maxX == search.frame.minX)
         }
+        if phone { #expect(searches == 3) }
     }
 
     @Test func phaseFollowsOnlyTheCurrentTurn() throws {
@@ -162,7 +233,7 @@ struct InkBotHeaderTests {
         let other = try ChatHarness(stored: "another").make()
         #expect(ChatViewController.identityPhase(for: other) == nil)
         live.turn.compacting = true
-        #expect(phase() == String(localized: "Summarizing…"))
+        #expect(phase() == String(localized: "Organizing context…"))
         #expect(!live.statusIsWork())
         live.connection = .offline(reason: "Test")
         #expect(phase() == nil)
@@ -206,7 +277,7 @@ struct InkBotHeaderTests {
         #expect(phase() == String(localized: "Working…"))
         appendTool("web_search")
         live.turn.compacting = true
-        #expect(phase() == String(localized: "Summarizing…"))
+        #expect(phase() == String(localized: "Organizing context…"))
         live.turn.compacting = false
         live.turn.waitingForOwner = .runningReply
         #expect(phase() == nil)
@@ -226,12 +297,109 @@ struct InkBotHeaderTests {
                       "params": ["session_id": "rt-header", "command": "ls", "description": "list", "request_id": "q1"]]))
         #expect(live.promptStatusText != nil)
         #expect(phase() == nil)
+        #expect(ChatViewController.identityActivity(for: live, phase: nil, helpers: true) == .work(.waiting(.approval)))
+    }
+
+    @Test func scopedActivityNeverLeaksFromAWorkingSiblingIntoAnIdleChat() throws {
+        let services = TabRecordingServices()
+        services.account = account()
+        var current = bot("ivy")
+        current.isWorking = true
+        let source = InkBotIdentityButton(listAccessories: InkBotListIdentityAccessories())
+        let chat = InkBotChatIdentity(phone: false, onTap: {})
+        chat.frame = CGRect(x: 0, y: 0, width: 320, height: 52)
+        source.configure(bot: current, services: services)
+        #expect(source.mark.activity == .work(.running))
+        services.sessions = [SessionSummary(id: "other", profile: current.id, title: "Review", preview: nil,
+                                            lastActive: nil, source: nil, unread: false, isRunning: true,
+                                            status: .needsInput, inputKind: .reply)]
+        source.configure(bot: current, services: services)
+        #expect(source.mark.activity == .work(.waiting(.reply)))
+        chat.update(bot: current, services: services, compact: true, menu: nil)
+        let button = chat.identity
+        let face = try #require(button.avatar.subviews.compactMap { $0 as? HeadView }.first)
+        #expect(!face.working && button.mark.isHidden)
+        let frame = button.frame
+        chat.update(bot: current, services: services, compact: true, menu: nil, activity: .thinking)
+        let orb = try #require(button.mark.subviews.compactMap { $0 as? WorkProgressOrb }.first)
+        #expect(orb.pulses && !button.mark.isHidden)
+        #expect(button.bounds.contains(button.mark.frame))
+        #expect(button.accessibilityValue?.contains(String(localized: "Thinking…")) == true)
+        chat.update(bot: current, services: services, compact: true, menu: nil, activity: .work(.running))
+        #expect(!orb.pulses && !orb.isHidden)
+        orb.syncAnimation(reduced: true)
+        #expect(!orb.isSpinning && orb.layer.animation(forKey: WorkProgressOrb.pulseKey) == nil)
+        chat.update(bot: current, services: services, compact: true, menu: nil, activity: .work(.failure))
+        #expect(orb.isHidden && !button.mark.isHidden)
+        #expect(frame == button.frame)
+        chat.update(bot: current, services: services, compact: true, menu: nil)
+        #expect(button.mark.isHidden && frame == button.frame)
+        for link in [ConnectionState.connecting, .reconnecting(attempt: 1), .offline(reason: GatewayFailure.paused.code)] {
+            services.connection = link
+            source.configure(bot: current, services: services)
+            #expect(source.mark.isHidden && source.accessibilityValue == nil)
+        }
+    }
+
+    @Test func identityMarksOnlyTheLastSettledFailure() throws {
+        let live = try ChatHarness().make()
+        live.connection = .ready
+        func mark() -> InkBotIdentityActivity? {
+            ChatViewController.identityActivity(for: live, phase: nil, helpers: false)
+        }
+        live.messages = [ChatMessage(id: "question", role: .user, parts: [], timestamp: nil, rowId: nil, error: "test")]
+        #expect(mark() == .work(.delivery))
+        live.messages.append(ChatMessage(id: "reply", role: .assistant, parts: [], timestamp: nil, rowId: nil, error: "test"))
+        #expect(mark() == .work(.failure))
+        live.messages[1].interrupted = true
+        #expect(mark() == nil)
+        live.messages.append(ChatMessage(id: "next", role: .user, parts: [], timestamp: nil, rowId: nil))
+        #expect(mark() == nil)
+        #expect(ChatViewController.identityActivity(for: live, phase: nil, helpers: true) == .work(.running))
+        live.connection = .reconnecting(attempt: 1)
+        #expect(ChatViewController.identityActivity(for: live, phase: nil, helpers: true) == nil)
+    }
+
+    @Test func titleFaceUsesSharedMotionAndStopsWhenReused() throws {
+        guard !DeviceWord.isMac else { return }
+        let priorVisibility = AppVisibility.shared.visibleOverride
+        AppVisibility.shared.visibleOverride = true
+        defer { AppVisibility.shared.visibleOverride = priorVisibility }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 140))
+        let title = ChatTitleView()
+        title.title = "Ivy"
+        let face = HeadView(side: 34)
+        title.accessory = face
+        title.identityActivity = .thinking
+        title.frame = CGRect(origin: .zero, size: title.intrinsicContentSize)
+        window.addSubview(title)
+        title.layoutIfNeeded()
+        let mark = title.identityMark
+        let orb = try #require(mark.subviews.compactMap { $0 as? WorkProgressOrb }.first)
+        #expect(face.bounds.width == InkBotHeaderMetrics.compactAvatar)
+        #expect(face.frame.minX == InkBotHeaderMetrics.compactInset)
+        orb.syncAnimation(reduced: false)
+        #expect(!orb.isSpinning && orb.layer.animation(forKey: WorkProgressOrb.pulseKey) != nil)
+        orb.syncAnimation(reduced: true)
+        #expect(orb.layer.animation(forKey: WorkProgressOrb.pulseKey) == nil)
+        title.identityActivity = .work(.running)
+        title.layoutIfNeeded()
+        orb.syncAnimation(reduced: false)
+        #expect(orb.isSpinning)
+        mark.finish()
+        #expect(!orb.isSpinning && mark.activity == nil)
+        title.identityActivity = .work(.waiting(.approval))
+        title.layoutIfNeeded()
+        #expect(mark.alpha == 1 && !mark.isHidden)
+        title.accessory = UIView()
+        title.layoutIfNeeded()
+        #expect(mark.isHidden)
     }
 
     @Test func chatPhaseFitsOnePlateAndClearsOnReuse() throws {
         let services = TabRecordingServices()
         var taps = 0
-        let detail = InkBotChatIdentity { taps += 1 }
+        let detail = InkBotChatIdentity(phone: false) { taps += 1 }
         let phase = String(repeating: "正在思考", count: 12)
         for compact in [false, true] {
             for width: CGFloat in [320, 402] {
@@ -262,7 +430,7 @@ struct InkBotHeaderTests {
                     #expect(button.frame.height == 44)
                 } else {
                     #expect(name.frame.midX + plate.frame.minX == button.avatar.frame.midX)
-                    #expect(height == 118)
+                    #expect(height == 102)
                 }
                 detail.update(bot: bot("ivy"), services: services, compact: compact, menu: nil)
                 #expect(status.superview == nil)
@@ -279,8 +447,8 @@ struct InkBotHeaderTests {
         let services = TabRecordingServices()
         let current = bot("ivy")
         let menu = UIMenu(children: [UIAction(title: current.name) { _ in }])
-        let detail = InkBotChatIdentity(onTap: {})
-        detail.frame = CGRect(x: 0, y: 0, width: 390, height: 100)
+        let detail = InkBotChatIdentity(phone: false, onTap: {})
+        detail.frame = CGRect(x: 0, y: 0, width: 390, height: 84)
         for compact in [false, true] {
             services.connection = compact ? .signedOut(reason: "Test") : .ready
             detail.update(bot: current, services: services, compact: compact, menu: menu)
@@ -299,26 +467,30 @@ struct InkBotHeaderTests {
         let services = TabRecordingServices()
         services.account = account()
         let source = InkBotIdentityButton(listAccessories: InkBotListIdentityAccessories())
-        let detail = InkBotChatIdentity(onTap: {})
+        let detail = InkBotChatIdentity(phone: false, onTap: {})
         for id in ["ink", "小赫", String(repeating: "Agent", count: 12)] {
             let current = bot(id)
             source.configure(bot: current, services: services)
             for width: CGFloat in [320, 390, 402, 430, 600] {
                 for compact in [false, true] {
                     source.place(in: width, compact: compact)
-                    detail.frame = CGRect(x: 0, y: 0, width: width, height: compact ? 52 : 100)
+                    detail.frame = CGRect(x: 0, y: 0, width: width, height: compact ? 52 : 84)
                     detail.update(bot: current, services: services, compact: compact, menu: nil)
                     #expect(source.frame.midX == width / 2)
                     #expect(detail.identity.frame.midX == source.frame.midX)
+                    let phoneRow = compact && UIDevice.current.userInterfaceIdiom == .phone
+                    if !phoneRow {
+                        #expect(detail.identity.frame.width == source.frame.width)
+                    }
                     #expect(detail.identity.frame.height == source.frame.height)
                     #expect(detail.identity.avatar.frame.size == source.avatar.frame.size)
                     #expect(detail.identity.accessibilityLabel == current.name)
                     #expect(detail.identity.accessibilityValue == source.accessibilityValue)
-                    #expect(detail.identity.frame.height == (compact ? 44 : 96))
+                    #expect(detail.identity.frame.height == (compact ? 44 : 80))
                     let avatar = detail.identity.avatar
                     let face = try #require(avatar.subviews.first { $0 is HeadView })
                     #expect(face.frame == avatar.bounds)
-                    #expect(face.frame.width == (compact ? 32 : 68))
+                    #expect(face.frame.width == (compact ? 32 : 52))
                     let plate = try #require(detail.identity.subviews.compactMap { $0 as? UIVisualEffectView }.first)
                     let listPlate = try #require(source.subviews.first { $0 is UIVisualEffectView })
                     #expect(plate.frame.height == (compact ? 44 : 30))
@@ -329,11 +501,253 @@ struct InkBotHeaderTests {
                     let name = try #require(plate.contentView.subviews.first as? UILabel)
                     #expect(name.text == current.name)
                     #expect(name.textAlignment == .center)
-                    #expect(name.frame.minX == (compact ? avatar.frame.maxX + 6 : 12))
+                    let gap: CGFloat = phoneRow ? 8 : 6
+                    #expect(name.frame.minX == (compact ? avatar.frame.maxX + gap : 12))
                     #expect(name.frame.width == max(0, plate.bounds.width - name.frame.minX - 12))
+                    if phoneRow {
+                        let natural = ceil(name.intrinsicContentSize.width)
+                        let chatLimit = min(200, width - 2 * (InkBotSpacing.inset(width) + 60))
+                        #expect(plate.frame.width == min(chatLimit, natural + 46 + 12))
+                        let listLimit = min(200, width - 2 * (InkBotSpacing.inset(width) + 92))
+                        #expect(listPlate.frame.width == min(listLimit, natural + 46 + 28))
+                        detail.update(bot: current, services: services, compact: true, menu: nil, extraChatAction: true)
+                        #expect(plate.frame.width == min(listLimit, natural + 46 + 12))
+                    }
                     if !compact { #expect(avatar.frame.midX == plate.frame.midX) }
                 }
             }
         }
+    }
+}
+
+@MainActor
+struct InkBotChatHeadingTests {
+    @Test func compactTitlesRespectAvailableSpaceAndKeepDisambiguatingText() {
+        #expect(InkTitleFit.maxWidth(in: 320, available: 220) == 160)
+        #expect(InkTitleFit.maxWidth(in: 393, available: 240) == 184)
+        #expect(InkTitleFit.maxWidth(in: 430, available: 108) == 108)
+        let font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        #expect(InkTitleFit.display("短标题", width: 138, font: font) == "短标题")
+        let lead = "每周进展与下一轮验收安排｜"
+        for suffix in ["0728", "0729", "正式版", "测试版", "v1.2.3"] {
+            let shown = InkTitleFit.display(lead + suffix, width: 138, font: font)
+            #expect(shown.hasPrefix("每"))
+            #expect(shown.contains("…"))
+            #expect(shown.hasSuffix(suffix))
+            #expect((shown as NSString).size(withAttributes: [.font: font]).width <= 139)
+        }
+        let date = InkTitleFit.display(lead + "2026-12-23", width: 138, font: font)
+        #expect(date.hasSuffix("12-23"))
+        let peers = [lead + "海风", lead + "雪山"]
+        let labels = peers.map { InkTitleFit.display($0, width: 138, font: font, peers: peers) }
+        #expect(labels[0] != labels[1])
+        for size: CGFloat in [15, 22] {
+            let type = UIFont.systemFont(ofSize: size, weight: .semibold)
+            let emoji = "👩🏽‍💻"
+            let raw = String(repeating: emoji, count: 80) + " 0729"
+            let shown = InkTitleFit.display(raw, width: 138, font: type)
+            #expect(shown.hasSuffix("0729"))
+            #expect(shown.hasPrefix(emoji))
+            #expect(shown.allSatisfy { String($0) == emoji || " …0729".contains($0) })
+            #expect((shown as NSString).size(withAttributes: [.font: type]).width <= 139)
+        }
+    }
+
+    @Test func titleWritesAcceptWhitespaceNormalizationButRejectMissingText() {
+        let title = String(repeating: "Quarterly review ", count: 10) + "\n0729"
+        let flat = title.replacingOccurrences(of: "\n", with: " ")
+        #expect(InkTitleDetail.matches(stored: flat, requested: title))
+        #expect(!InkTitleDetail.matches(stored: String(flat.prefix(100)), requested: title))
+        #expect(!InkTitleDetail.matches(stored: String(flat.dropLast()) + "8", requested: title))
+        let hint = String(localized: "inkbot.title.tooLong", defaultValue: "This gateway accepts up to 100 characters")
+        let refusal = MenusError("Title too long (101 chars, max 100)")
+        #expect(InkTitleDetail.message(for: refusal, owner: nil) == hint)
+        #expect(InkTitleDetail.message(for: MenusError("Title too long (401 chars, max 400)"), owner: nil) != hint)
+    }
+
+    @Test func agentNamePlateLeavesTheFullTouchTargetAndAccessibleName() throws {
+        let space = InkAgentSpaceController()
+        space.loadViewIfNeeded()
+        space.view.traitOverrides.preferredContentSizeCategory = .large
+        space.view.updateTraitsIfNeeded()
+        space.view.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
+        let name = String(repeating: "Weekly review ", count: 14) + "0729"
+        space.update(name: name, raw: nil, profile: "ivy", accountId: nil, activity: nil)
+        space.view.layoutIfNeeded()
+        let controls = space.view.subviews.flatMap { $0.subviews }
+        let button = try #require(controls.first { $0.accessibilityIdentifier == "inkbot.space.name" })
+        let plate = try #require(button.subviews.compactMap { $0 as? UIVisualEffectView }.first)
+        #expect(button.accessibilityLabel == name)
+        #expect(button.bounds.height >= 44)
+        #expect(button.bounds.width <= 184)
+        #expect(plate.bounds.height == 36)
+        #expect(plate.frame.midY == button.bounds.midY)
+    }
+
+    @Test func topicArtUsesStableColorsAndDistinctShapes() throws {
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        let dark = UITraitCollection(userInterfaceStyle: .dark)
+        var shapes = Set<Data>()
+        for topic in InkSpaceTopic.allCases {
+            let art = InkSpaceArt(topic: topic, icon: topic.icon, key: "fixture")
+            let image = art.image(in: light)
+            #expect(image.size == CGSize(width: 36, height: 36))
+            #expect(image.renderingMode == .alwaysOriginal)
+            shapes.insert(try #require(image.pngData()))
+        }
+        #expect(shapes.count == InkSpaceTopic.allCases.count)
+        var statusArt = Set<Data>()
+        for icon in ["questionmark.bubble", "exclamationmark.triangle", "waveform", "checkmark"] {
+            let art = InkSpaceArt(topic: .mail, icon: icon, key: "fixture")
+            let other = InkSpaceArt(topic: .code, icon: icon, key: "fixture")
+            let png = try #require(art.image(in: light).pngData())
+            #expect(png == other.image(in: light).pngData())
+            #expect(!shapes.contains(png))
+            statusArt.insert(png)
+        }
+        #expect(statusArt.count == 4)
+        var colors = Set<Data>()
+        for index in 0..<16 {
+            let key = "fixture-\(index)"
+            let art = InkSpaceArt(topic: .conversation, icon: "InkSpaceTalk", key: key)
+            let repeated = InkSpaceArt(topic: .conversation, icon: "InkSpaceTalk", key: key)
+            let png = try #require(art.image(in: light).pngData())
+            #expect(repeated.image(in: light).pngData() == png)
+            #expect(art.image(in: dark).pngData() != png)
+            colors.insert(png)
+        }
+        #expect(colors.count >= 3)
+    }
+
+    @Test func spaceArtDescribesContentRatherThanCompletionState() throws {
+        let examples: [(String, InkSpaceTopic)] = [
+            ("日程安排", .calendar), ("邮件摘要", .mail), ("资料备份", .archive),
+            ("Project notes", .notes), ("Website report", .web), ("路线规划", .route),
+            ("旅行清单", .checklist), ("季度报告", .document), ("Ideas", .idea),
+            ("图表", .chart), ("Reading list", .reading), ("Planet", .conversation)
+        ]
+        for (title, expected) in examples {
+            #expect(InkSpaceTopic.resolve(title: title, detail: nil) == expected)
+        }
+        #expect(InkSpaceTopic.resolve(title: "邮件摘要", detail: "日历已更新") == .mail)
+        #expect(InkSpaceTopic.resolve(title: "Update", detail: "gallery.png") == .image)
+        #expect(InkSpaceTopic.resolve(title: "Update", detail: "新建文件夹") == .archive)
+        for topic in InkSpaceTopic.allCases {
+            let icon = topic.icon
+            let image = icon.hasPrefix("InkSpace") ? UIImage(named: icon) : UIImage(systemName: icon)
+            #expect(image != nil, "Missing activity glyph: \(icon)")
+        }
+        for name in ["sample.md", "sample.pdf", "sample.zip", "sample.png"] {
+            let art = try #require(InkSpaceFileArt.image(for: name))
+            #expect(art.size == CGSize(width: 36, height: 36))
+        }
+    }
+
+    private let bot = Bot(id: "ivy", name: "Ivy", role: nil, preview: nil, lastActive: nil, isWorking: false,
+                          unread: false, pinned: false, pinOrder: nil, sectionName: nil, hidden: false,
+                          canonicalSessionId: nil, head: nil)
+
+    @Test func topicLeadsOnlyWhenTheSessionHasItsOwnName() throws {
+        let services = TabRecordingServices()
+        services.connection = .ready
+        let header = InkBotChatIdentity(phone: true, onTap: {})
+        header.frame = CGRect(x: 0, y: 0, width: 390, height: 52)
+        let button = try #require(header.phoneTitle)
+        for title in ["", "New Chat", "Untitled Chat", String(localized: "New Chat"), "  IVY  "] {
+            header.update(bot: bot, services: services, compact: true, menu: nil, topic: title)
+            #expect(button.accessibilityLabel == bot.name)
+            #expect(button.accessibilityValue == nil)
+        }
+        header.update(bot: bot, services: services, compact: true, menu: nil, topic: " Project brief ")
+        #expect(button.accessibilityIdentifier == "inkbot.chat.title")
+        #expect(button.accessibilityLabel == "Project brief")
+        #expect(button.accessibilityValue == bot.name)
+        #expect(button.face.isDescendant(of: button))
+        #expect(button.subviews.contains { $0 is UIVisualEffectView })
+        header.update(bot: bot, services: services, compact: true, menu: nil, topic: "Project brief", botChat: true)
+        #expect(button.accessibilityLabel == bot.name)
+        #expect(button.accessibilityValue == nil)
+    }
+
+    #if DEBUG
+    @Test func phoneRouteOpensSpaceFromOneStableNativeTitle() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        final class Chat: FakeChatSession {
+            override var botName: String { "Ivy" }
+        }
+        let model = Chat(count: 0, title: "Project brief")
+        let chat = ChatViewController(session: model)
+        chat.loadViewIfNeeded()
+        var taps = 0
+        chat.onInkAgentSpace = { taps += 1 }
+        let title = try #require(chat.inkSpaceSourceView as? InkBotPhoneChatTitle)
+        #expect(chat.navigationItem.titleView === title)
+        #expect(title.face === chat.inkSpaceAvatarSource)
+        #expect(title.accessibilityLabel == model.title)
+        #expect(title.menu == nil)
+        title.sendActions(for: .primaryActionTriggered)
+        #expect(taps == 1)
+        chat.inkSpaceUsesAgentName = true
+        #expect(title.accessibilityLabel == model.botName)
+        chat.inkSpaceUsesAgentName = false
+        #expect(title.accessibilityLabel == model.title)
+        #expect(chat.navigationItem.titleView === title)
+    }
+    #endif
+
+    @Test func titleFitsBetweenActionsAndKeepsTheMenuAndWorkStatus() throws {
+        let services = TabRecordingServices()
+        services.connection = .ready
+        let menu = UIMenu(children: [UIAction(title: "Details") { _ in }])
+        let topic = String(repeating: "周报", count: 20)
+        var taps = 0
+        let header = InkBotChatIdentity(phone: true) { taps += 1 }
+        let button = try #require(header.phoneTitle)
+        for width: CGFloat in [320, 390, 430] {
+            header.frame = CGRect(x: 0, y: 0, width: width, height: 52)
+            button.traitOverrides.preferredContentSizeCategory = width == 320 ? .accessibilityExtraExtraExtraLarge : .large
+            button.updateTraitsIfNeeded()
+            header.update(bot: bot, services: services, compact: true, menu: menu, activity: .thinking,
+                          extraChatAction: width == 320, topic: topic)
+            button.layoutIfNeeded()
+            #expect(button.frame.midX == width / 2)
+            #expect(button.frame.height == 44 && button.frame.width >= 44)
+            #expect(button.frame.width <= min(184, width / 2))
+            #expect(button.frame.minX >= InkBotSpacing.inset(width) + (width == 320 ? 92 : 60))
+            #expect(button.fullTitle == topic)
+            #expect(button.accessibilityLabel == topic)
+            #expect(button.accessibilityValue?.contains(bot.name) == true)
+            #expect(button.accessibilityValue?.contains(String(localized: "Thinking…")) == true)
+            #expect(button.menu != nil && header.barTarget.menu != nil)
+            #expect(button.showsMenuAsPrimaryAction && header.barTarget.showsMenuAsPrimaryAction)
+            #expect(!header.barTarget.isAccessibilityElement && header.barTarget.bounds.size == button.bounds.size)
+            #expect(!button.ring.isHidden && button.mark.isHidden)
+            let plate = try #require(button.subviews.compactMap { $0 as? UIVisualEffectView }.first)
+            #expect(plate.bounds.height == 34)
+            #expect(plate.frame.midY == button.bounds.midY)
+            #expect(button.face.bounds.size == CGSize(width: 24, height: 24))
+            let content = try #require(button.face.superview)
+            let labels = content.subviews.compactMap { $0 as? UILabel }
+            let title = try #require(labels.first)
+            #expect(labels.count == 1)
+            #expect(title.numberOfLines == 1)
+            #expect(title.text != topic)
+            #expect(title.text?.contains("…") == true)
+            #expect(content.bounds.contains(title.frame))
+            #expect(content.bounds.contains(button.ring.frame))
+            #expect(button.ring.frame.contains(button.face.frame))
+            #expect(!title.frame.intersects(button.ring.frame))
+            let before = button.frame
+            header.update(bot: bot, services: services, compact: true, menu: nil,
+                          extraChatAction: width == 320, topic: topic)
+            #expect(header.mark.isHidden && button.ring.isHidden && button.frame == before)
+            header.update(bot: bot, services: services, compact: true, menu: nil,
+                          activity: .work(.waiting(.approval)), extraChatAction: width == 320, topic: topic)
+            #expect(!header.mark.isHidden && button.ring.isHidden && button.frame == before)
+            #expect(button.menu == nil && header.barTarget.menu == nil)
+        }
+        button.sendActions(for: .primaryActionTriggered)
+        header.barTarget.sendActions(for: .primaryActionTriggered)
+        #expect(taps == 2)
     }
 }

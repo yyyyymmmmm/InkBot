@@ -75,11 +75,22 @@ public sealed class LatestStepsTests
         var steps = LatestSteps.Of(HistoryFold.Fold(rows));
         Assert.Equal(["c"], steps.Select(s => s.Call.Id));   // the earlier turn's stays with it; the quiet to-do isn't listed
         Assert.Empty(LatestSteps.Of([]));
-        // A prompt with no reply yet: the Mac's walk starts at the newest message and steps back over every non-prompt
-        // before it, so the turn before the prompt still shows until the reply's own rows arrive. Kept as the Mac has it.
+        // A new prompt cannot inherit a previous turn's history.
         var waiting = HistoryFold.Fold(rows.Select(r => r?.DeepClone()).Append(JsonNode.Parse("""{"role":"user","content":"third","row_id":10}""")));
         Assert.Equal(Role.User, waiting[^1].Role);
-        Assert.Equal(["c"], LatestSteps.Of(waiting).Select(s => s.Call.Id));
+        Assert.Empty(LatestSteps.Of(waiting));
+    }
+
+    [Fact]
+    public void ThoughtHistoryRespectsScopeAndDisplayFlags()
+    {
+        ChatMessage[] messages = [
+            new("old", Role.Assistant, [new ReasoningPart("Earlier")]),
+            new("new", Role.User, [new TextPart("Summarize")]),
+            new("reply", Role.Assistant, [new ReasoningPart("Plan")]),
+        ];
+        Assert.Equal("reply", Assert.Single(LatestSteps.WithThought(messages, true)).Id);
+        Assert.Empty(LatestSteps.WithThought(messages, false));
     }
 
     [Fact]

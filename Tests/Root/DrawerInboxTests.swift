@@ -14,6 +14,12 @@ import UIKit
 }
 
 @MainActor struct DrawerInboxTests {
+    @Test func phoneWidthLeavesTheChatEdgeReachable() {
+        for (container, expected) in [(320, 256), (375, 300), (390, 312), (393, 314), (402, 320), (430, 320), (844, 320)] {
+            #expect(InkBotDrawerController.phoneWidth(CGFloat(container)) == CGFloat(expected))
+        }
+    }
+
     @Test func drawerAndSchedulesShareUnreadUntilGatewayChanges() async throws {
         let pages = DrawerInboxFixture()
         let client = pages.client
@@ -118,6 +124,94 @@ import UIKit
         tabs.drawerInbox.stop()
         drawer.refresh()
         #expect(table.tableHeaderView == nil)
+    }
+
+    @Test func phoneStagesToolBeforeRevealingTheNavigationStack() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let tabs = MainTabController(services: TabRecordingServices()) { _ in UIViewController() }
+        window.rootViewController = tabs
+        window.isHidden = false
+        defer {
+            tabs.inkBotDrawer.close(animated: false)
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        window.layoutIfNeeded()
+        let navigation = try #require(tabs.selectedViewController as? UINavigationController)
+        let original = try #require(navigation.topViewController)
+        let count = navigation.viewControllers.count
+        let drawer = tabs.inkBotDrawer
+        drawer.toggle()
+        for _ in 0..<200 where !drawer.isOpen { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(drawer.isOpen)
+        let panel = try #require(tabs.children.first { $0 is InkBotDrawerController })
+
+        // Check in the selection's main-actor turn. A second push scheduled
+        // from a close completion would still have the original page on top.
+        drawer.perform(returnToTools: true) {
+            #expect(panel.viewIfLoaded?.window === window)
+            InkBotDrawerTools.showAll(in: tabs)
+        }
+        let tool = try #require(navigation.topViewController as? UITableViewController)
+        #expect(tool.tableView.accessibilityIdentifier == "inkbot.tools.list")
+        #expect(navigation.viewControllers.count == count + 1)
+        #expect(navigation.transitionCoordinator?.isAnimated != true)
+        #expect(!drawer.isOpen)
+        drawer.perform(returnToTools: false) {
+            Issue.record("A second selection fired while the tool was being revealed")
+        }
+
+        for _ in 0..<200 where panel.parent != nil { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(panel.parent == nil)
+        #expect(navigation.topViewController === tool)
+        navigation.popViewController(animated: false)
+        #expect(navigation.topViewController === original)
+        #expect(!tabs.children.contains { $0 is InkBotDrawerController })
+    }
+
+    @Test func phoneWorkspaceKeepsSearchAndCountSeparateAtLargeSizes() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let pages = DrawerInboxFixture()
+        let tabs = MainTabController(services: TabRecordingServices()) { _ in UIViewController() }
+        tabs.loadViewIfNeeded()
+        tabs.drawerInbox.start(pages)
+        defer { tabs.drawerInbox.stop() }
+        let drawer = InkBotDrawerController(tabs: tabs, pinned: false) {}
+        drawer.loadViewIfNeeded()
+        let panel = try #require(drawer.view.subviews.first { $0.subviews.contains { $0 is UITableView } })
+        let list = try #require(panel.subviews.compactMap { $0 as? UITableView }.first)
+        let footer = try #require(panel.subviews.compactMap { $0 as? UIStackView }.first)
+        let header = try #require(list.tableHeaderView)
+        let inbox = try #require(header.subviews.compactMap { $0 as? DrawerInboxRow }.first)
+        let search = try #require(header.subviews.first { $0.accessibilityIdentifier == "inkbot.drawer.search" })
+        #expect(drawer.search.superview == nil)
+        #expect(footer.arrangedSubviews.contains { $0.accessibilityIdentifier == "inkbot.drawer.settings" })
+        #expect(!footer.arrangedSubviews.contains { $0.accessibilityIdentifier == "inkbot.drawer.compose" })
+        inbox.display(unread: 101)
+        for (w, h): (CGFloat, CGFloat) in [(320, 568), (390, 844), (844, 390)] {
+            drawer.view.frame = CGRect(x: 0, y: 0, width: w, height: h)
+            drawer.view.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            drawer.view.updateTraitsIfNeeded()
+            drawer.move(to: 1)
+            drawer.view.setNeedsLayout()
+            drawer.view.layoutIfNeeded()
+            inbox.layoutIfNeeded()
+            #expect(drawer.heading.frame.height >= 44)
+            #expect(list.frame.minY >= drawer.heading.frame.maxY)
+            #expect(list.frame.maxY <= footer.frame.minY)
+            #expect(footer.frame.maxY <= drawer.view.bounds.maxY)
+            #expect(search.frame.height >= 44)
+            #expect(search.frame.maxY <= inbox.frame.minY)
+            #expect(inbox.frame.maxY <= header.bounds.height)
+            #expect(inbox.badge.text == "99+")
+            #expect(!inbox.caption.frame.intersects(inbox.badge.frame))
+        }
+        tabs.drawerInbox.stop()
+        drawer.refresh()
+        #expect(inbox.isHidden)
+        #expect(list.tableHeaderView?.bounds.height == search.frame.maxY + InkBotSpacing.itemGap)
     }
 
     @Test func clearingUnreadKeepsInboxAvailable() {

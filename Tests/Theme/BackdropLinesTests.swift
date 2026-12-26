@@ -33,12 +33,19 @@ import UIKit
     }
 
     @Test func theLinesAreNeverAPictureOfThePersonsOwn() {
-        let (_, chats, _) = pair()
-        #expect(chats.drawn == nil && chats.chosen == nil && !chats.showsPicture)
-        #expect(chats.shows == chats.drawsLines, "with no picture chosen, only the lines can show")
-        #expect(chats.shownDim == (chats.drawsLines ? 0 : chats.dim), "the page lays no Dim over the lines")
-        chats.setPreset(.ocean)
-        #expect(chats.showsPicture == !Theme.isDesktop, "a picture shows in the Native look alone, as before")
+        for desktop in [false, true] {
+            ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(desktopLook: desktop))) {
+                let (app, chats, _) = pair()
+                app.setDim(24)
+                #expect(chats.drawn == nil && chats.chosen == nil && !chats.showsPicture)
+                #expect(chats.shows == chats.drawsLines, "with no picture chosen, only the lines can show")
+                #expect(chats.shownDim == (chats.drawsLines ? 0 : 24), "only a picture inherits app dimming")
+                app.setPreset(.ocean)
+                #expect(chats.followsApp && chats.drawn?.source == .preset(.ocean))
+                #expect(chats.showsPicture == !desktop, "a picture shows in the Native look alone")
+                #expect(chats.shownDim == (chats.drawsLines ? 0 : 24))
+            }
+        }
     }
 
     @Test func theLinesAreDrawnInTheInkOnAClearGround() throws {

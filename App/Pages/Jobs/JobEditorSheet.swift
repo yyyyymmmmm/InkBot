@@ -32,7 +32,7 @@ final class JobEditorHostController: UIHostingController<InkBotScaledRoot<JobEdi
         let actions = UIDeferredMenuElement.uncached { [weak self] resolve in
             resolve(self?.editorActions() ?? [])
         }
-        let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: [actions]))
+        let item = UIBarButtonItem(image: InkGlyph.barImage("ellipsis"), menu: UIMenu(children: [actions]))
         item.accessibilityLabel = String(localized: "More")
         item.accessibilityIdentifier = "job.editor.more"
         return item

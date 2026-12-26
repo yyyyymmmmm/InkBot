@@ -466,6 +466,51 @@ struct OpenClawWave1Tests {
         #expect(TabOrderPage.fallback("openclaw-workboard").title == "Workboard")
     }
 
+    @Test("OpenClaw silently restores a paused socket and replaces an unresponsive retained socket once")
+    func returningFromBackgroundRecoversWithoutManualRetry() async throws {
+        let server = try LoopbackRotateWSServer()
+        defer { server.stop() }
+        let states = Locked<[ConnectionState]>([])
+        let readyCount = Locked(0)
+        let credentials = OpenClawCredentials(
+            token: nil, bootstrapToken: nil, password: nil, deviceToken: "test-operator",
+            devicePrivateKey: OpenClawDeviceIdentity.generatePrivateKey(), clientId: "openclaw-ios"
+        )
+        var timing = OpenClawConnection.Timing.standard
+        timing.backgroundGrace = 0.2
+        timing.wakeTimeout = .milliseconds(250)
+        timing.pingInterval = .seconds(60)
+        let connection = OpenClawConnection(
+            base: URL(string: "http://127.0.0.1:\(server.port)")!, credentials: credentials, timing: timing,
+            callbacks: .init(
+                onReady: { _ in readyCount.mutate { $0 += 1 } }, onEvent: { _, _, _ in },
+                onState: { value in states.mutate { $0.append(value) } },
+                onFailure: { _ in }, onRetryDue: { _ in }, onDeviceToken: { _ in }
+            )
+        )
+        defer { Task { await connection.shutdown() } }
+        await connection.start()
+        for _ in 0..<100 where readyCount.value < 1 { try await Task.sleep(for: .milliseconds(40)) }
+        try #require(readyCount.value == 1)
+        await connection.enteredBackground()
+        for _ in 0..<50 where states.value.last == .ready { try await Task.sleep(for: .milliseconds(40)) }
+        try #require(states.value.last == .offline(reason: GatewayFailure.paused.code))
+        await connection.becameActive()
+        await connection.becameActive()
+        for _ in 0..<100 where readyCount.value < 2 { try await Task.sleep(for: .milliseconds(40)) }
+        try #require(readyCount.value == 2)
+
+        // This server deliberately ignores WebSocket control pings. A retained transport
+        // reaches the probe deadline and recovers without a tap or a second dial.
+        await connection.enteredBackground()
+        await connection.becameActive()
+        await connection.becameActive()
+        for _ in 0..<100 where readyCount.value < 3 { try await Task.sleep(for: .milliseconds(40)) }
+        #expect(readyCount.value == 3)
+        #expect(server.seenAuthTokens.count == 3)
+        #expect(states.value.map(\.forDisplay).allSatisfy { $0 == .ready || $0 == .connecting })
+    }
+
     // MARK: - A4: Self-token rotation updates actor credentials before disconnect so reconnect uses new token
 
     @Test("Self operator device.token.rotate updates live credentials before socket closes and ignores non-operator role")

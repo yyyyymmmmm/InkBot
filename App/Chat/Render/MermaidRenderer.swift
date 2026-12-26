@@ -26,7 +26,7 @@ nonisolated enum MermaidRenderer {
     static func palette(for traits: UITraitCollection) -> Palette {
         let dark = traits.userInterfaceStyle == .dark
         let bg = ChatPalette.codeFill.resolvedColor(with: traits)
-        let card = (dark ? UIColor(white: 0.17, alpha: 1) : UIColor.white).resolvedColor(with: traits)
+        let card = InkBotPalette.groupedCard.resolvedColor(with: traits)
         let stroke = ChatPalette.separator.resolvedColor(with: traits)
         let accent = ChatPalette.tint.resolvedColor(with: traits)
         let label = ChatPalette.label.resolvedColor(with: traits)

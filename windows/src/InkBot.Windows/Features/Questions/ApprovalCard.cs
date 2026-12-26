@@ -19,7 +19,7 @@ internal sealed class ApprovalCard
 {
     public const int CommandClampLines = 8;
 
-    private readonly TextBlock _expiry = Text("", 12, "TextFillColorTertiaryBrush");
+    private readonly TextBlock _expiry = Text("", 12, "TextFillColorSecondaryBrush");
 
     public Border View { get; }
     public ApprovalCardState State { get; }
@@ -39,7 +39,7 @@ internal sealed class ApprovalCard
         meta.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         meta.Children.Add(Text(a.ShowsDescription ? "Command details" : "Command", 12, "TextFillColorSecondaryBrush"));
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        if (s.Total > 1) trailing.Children.Add(Text($"{s.Position} / {s.Total}", 11, "TextFillColorTertiaryBrush"));
+        if (s.Total > 1) trailing.Children.Add(Text($"{s.Position} / {s.Total}", 12, "TextFillColorSecondaryBrush"));
         _expiry.Text = expiry;
         trailing.Children.Add(_expiry);
         Grid.SetColumn(trailing, 1);
@@ -126,6 +126,22 @@ internal sealed class ApprovalCard
             Add(ApprovalButton.Run, "Run", accent: true);
         }
         if (a.Answering != null) foreach (var b in buttons) b.IsEnabled = false;
+        // The controls stay in the same order and keep their original click bindings on resize.
+        // Measure the horizontal actions once before stacking so compressed labels never hide a choice.
+        if (buttons.Count > 1)
+        {
+            double naturalWidth = 0;
+            stack.SizeChanged += (_, e) =>
+            {
+                if (e.NewSize.Width <= 0 || e.NewSize.Width == e.PreviousSize.Width) return;
+                if (row.Orientation == Orientation.Horizontal)
+                    naturalWidth = buttons.Sum(b => b.DesiredSize.Width) + (buttons.Count - 1) * row.Spacing;
+                var narrow = e.NewSize.Width < naturalWidth;
+                row.Orientation = narrow ? Orientation.Vertical : Orientation.Horizontal;
+                row.HorizontalAlignment = narrow ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+                foreach (var button in buttons) button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            };
+        }
         stack.Children.Add(row);
         Actions = row;
 

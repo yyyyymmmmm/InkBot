@@ -261,6 +261,7 @@ final class GroupBotsPickerController: UIHostingController<InkBotScaledRoot<Grou
 }
 
 struct GroupBotsPickerView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: GroupPickerModel
     var choose: () -> Void
 
@@ -380,7 +381,8 @@ struct GroupBotsPickerView: View {
             .padding(.trailing, dp(10))
             .padding(.vertical, dp(6))
             .background(Color.inkBotLabel3.opacity(0.18), in: Capsule())
-            .contentShape(Capsule().inset(by: -5))   // [ui-sizing] the chip as drawn, a 44 pt touch (was ~34)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(locked ? bot.name : String(localized: "Remove \(bot.name) from selection"))
@@ -393,15 +395,20 @@ struct GroupBotsPickerView: View {
         return Button { model.tap(bot.id) } label: {
             HStack(spacing: dp(12)) {
                 HeadImage(raw: bot.head, profile: bot.id, size: dp(40))
-                VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(bot.name).foregroundStyle(Color.inkBotLabel)
+                VStack(alignment: .leading, spacing: dp(4)) {
+                    Text(bot.name).font(Font.inkBot(.body, weight: .medium))
+                        .foregroundStyle(Color.inkBotLabel)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let role = bot.role, !role.isEmpty {
-                        Text(role).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(2)
+                        Text(role).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: locked ? "lock.fill" : (on ? "checkmark.circle.fill" : "circle"))
                     .font(locked ? .body : .title3)
+                    .fixedSize()
                     .foregroundStyle(on && !locked ? Color.inkBotTint : Color.inkBotLabel3)
             }
             .padding(.vertical, dp(4))
@@ -409,7 +416,7 @@ struct GroupBotsPickerView: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(bot.name)
+        .accessibilityLabel([bot.name, bot.role].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityValue(locked ? String(localized: "Selected, can’t be removed") : (on ? String(localized: "Selected") : String(localized: "Not selected")))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("group-picker.bot.\(bot.id)")

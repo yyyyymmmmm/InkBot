@@ -1,7 +1,5 @@
-// Tool Call Style and Tool Calls After Reply (docs/spec/1x-activity.md §10.1): device-local, in UserDefaults
-// (`hq.chat.toolCallStyle` absent = At the Bottom, `hq.chat.toolCallsAfterReply` absent = keep). Launch arguments such as
-// `-hq.chat.toolCallStyle bubbles` work for tests (the argument domain). Changes post `ToolCallSettings.didChange`.
-// All of it is drawing only: what Hermes sends and stores is untouched.
+// Work activity is displayed at the start of the reply. Keep the legacy layout keys intact for older synced
+// clients. Only the visibility of the completed summary is editable here. Provider data is unchanged.
 
 import Foundation
 
@@ -66,6 +64,15 @@ nonisolated enum ToolCallSettings {
     static let fileChangesLookKey = "hq.chat.fileChanges"
     static let didChange = Notification.Name("hq.chat.toolCallSettingsDidChange")
 
+    /// A legacy layout is only selectable by an explicit UI-test launch argument, never by synced or stored values.
+    static let presentationStyle: ToolCallStyle = {
+        #if DEBUG
+        if let raw = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[styleKey] as? String,
+           let override = ToolCallStyle(rawValue: raw) { return override }
+        #endif
+        return .line
+    }()
+
     static var style: ToolCallStyle {
         // At the Bottom is the default since 2026-10-28 (owner; One Line was, from 2026-10-19): a stored "rows" keeps Rows.
         get { UserDefaults.standard.string(forKey: styleKey).flatMap(ToolCallStyle.init(rawValue:)) ?? .bottom }
@@ -104,9 +111,10 @@ nonisolated enum ToolCallSettings {
     /// One Line and At the Bottom fold a reply's steps into one line (they differ only while it runs).
     static func folds(_ style: ToolCallStyle) -> Bool { style == .line || style == .bottom }
 
-    /// After Reply applies only outside In Header (R:src/tool-calls-row.tsx:24).
-    static var hidesSteps: Bool { style != .header && afterReply == .hide }
+    static var showsSummary: Bool {
+        get { afterReply == .keep }
+        set { afterReply = newValue ? .keep : .hide }
+    }
 
-    /// The Settings row's value: the style alone, e.g. "At the Bottom" (UX study #110: was "Rows · Keep"; 2026-11-02 dropped ", hidden after reply").
-    static var summary: String { SettingsWords.toolCallsSummary(style: style.title, hidesAfterReply: hidesSteps) }
+    static var hidesSteps: Bool { presentationStyle != .header && !showsSummary }
 }

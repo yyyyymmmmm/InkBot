@@ -24,6 +24,23 @@ nonisolated enum InkBotPalette {
     // Head's page); a main-actor provider closure trapped there (EXC_BREAKPOINT in New Task).
     /// Page / list background.
     static let page = ThemedColor.make(\.page)
+    static let drawer = ThemedColor.make(\.drawer)
+    static let navIcon = ThemedColor.make(\.navIcon)
+    static let settingsField = ThemedColor.make(\.settingsField)
+    static let settingsHint = ThemedColor.make(\.settingsHint)
+    static let settingsIcon = ThemedColor.make(\.settingsIcon)
+    static let settingsChevron = ThemedColor.make(\.settingsChevron)
+    static let settingsHair = ThemedColor.make(\.settingsHair)
+    static let toggleOn = ThemedColor.make(\.toggleOn)
+    static let toggleOff = ThemedColor.make(\.toggleOff)
+
+    /// UIKit draws white text and artwork on swipe actions even in dark mode.
+    static let actionNeutral = InkBotTonePalette.day.seeds.mutedForeground.uiColor
+    static let actionBlue = InkBotTonePalette.day.seeds.primary.uiColor
+    static let actionRed = InkBotTonePalette.day.seeds.destructive.uiColor
+    static let actionOrange = InkBotTonePalette.day.orange.uiColor
+    static let actionGreen = InkBotTonePalette.day.green.uiColor
+
     /// Root pane surface inside the Mac floating glass canvas: `.clear` inside `macCanvas` (when window transparency
     /// is active) so the canvas's unified translucent surface shows through; `InkBotPalette.page` everywhere else.
     static let panePage = UIColor { @Sendable traits in
@@ -46,6 +63,8 @@ nonisolated enum InkBotPalette {
         #endif
         return groupedPage.resolvedColor(with: traits)
     }
+    // A decorative ink wave. Its shape and accessible label carry the state without colour.
+    static let workDots: [UIColor] = [.systemIndigo, .systemTeal, .systemPink]
     static let label = ThemedColor.make(\.label)
     static let label2 = ThemedColor.make(\.label2)
     /// [paper-icons] A row icon's tile in a skin with ink icons (`Theme.inkIcons`).
@@ -170,20 +189,8 @@ nonisolated enum InkBotPalette {
         }
         return solidSheetCard.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.4 : 0.55)
     }
-    /// [glass] iOS's raised card colour, always opaque: inside a glass sheet iOS resolves its card colours see-through
-    /// and the chat's bubbles behind then tinted the values (verification round 3), so this resolves it without the
-    /// sheet's glass. A sheet's card off the glass; what `sheetCard` thins on it.
-    static let solidSheetCard = UIColor { @Sendable traits in
-        // A skin's own card is a plain opaque colour: glass cannot thin it.
-        // [mac-audit] #8: and the Mac's dark card in the page's hue (`ThemedColor.macDarkGrouped`).
-        guard !ThemedColor.paintsGroupedPage(traits) else { return card.resolvedColor(with: traits) }
-        let plain = UITraitCollection { t in
-            t.userInterfaceStyle = traits.userInterfaceStyle
-            t.userInterfaceLevel = .elevated
-            t.accessibilityContrast = traits.accessibilityContrast
-        }
-        return UIColor.secondarySystemGroupedBackground.resolvedColor(with: plain)
-    }
+    /// This surface is opaque on both appearances, even in a raised presentation.
+    static let solidSheetCard = groupedCard
     /// [glass-design] Secondary words standing on a sheet's glass itself (an empty state's line): the primary label
     /// while the sheet sits on glass, where label 2 measured 3.2:1 over the blurred chat; label 2 off the glass.
     static let glassInk2 = UIColor { @Sendable traits in
@@ -836,6 +843,11 @@ extension Color {
 private struct GroupedPageModifier: ViewModifier {
     // Some fixed-header directories put this list over a wallpaper owned by the whole page.
     var parentAllowsCards: Bool?
+    #if targetEnvironment(macCatalyst)
+    private let settingsLayout = false
+    #else
+    @Environment(\.inkBotSettingsLayout) private var settingsLayout
+    #endif
     @State private var allowsCards = false
     @Environment(\.inkBotGlassSheet) private var glassSheet
     @Environment(\.inkBotChatLead) private var chatLead
@@ -911,9 +923,10 @@ private struct GroupedPageModifier: ViewModifier {
                 // [backdrop-cards] On Soft Cards a little more room between sections, so each plate keeps its own.
                 // [soft-card-type] docs/InkBot-视觉设计规范.md §01/§02: every grouped page keeps the 20 pt page margin
                 // and the 12 pt room under its bar, unless it sets its own.
-                .contentMargins(.horizontal, dp(InkBotSpacing.sectionGap), for: .scrollContent)
-                .contentMargins(.top, dp(BackdropCards.topGap), for: .scrollContent)
-                .listSectionSpacing(cards ? .custom(BackdropPlates.sectionSpacing) : .compact)
+                .contentMargins(.horizontal, dp(settingsLayout ? SettingsListMetrics.pageInset : InkBotSpacing.sectionGap), for: .scrollContent)
+                .contentMargins(.top, dp(settingsLayout ? InkBotSpacing.itemGap : BackdropCards.topGap), for: .scrollContent)
+                .listSectionSpacing(settingsLayout ? .custom(dp(SettingsListMetrics.sectionSpacing))
+                                    : (cards ? .custom(BackdropPlates.sectionSpacing) : .compact))
                 .tint(Self.inkTint)
                 .inkBotInkSwitches()   // [paper-ink]
         }

@@ -70,7 +70,7 @@ public static class SettingsFeature
     {
         foreach (var (arg, name) in new[]
                  {
-                     ("row:appearance", "appearance"), ("theme", "theme"), ("tool-calls", "tool-calls"), ("row:completion-sound", "sounds"),
+                     ("row:appearance", "appearance"), ("tool-calls", "tool-calls"), ("row:completion-sound", "sounds"),
                      ("notifications", "notifications"), ("voice", "voice"), ("sessions", "project-folder"), ("about", "about"),
                      ("diagnostics", "diagnostics"), ("gateway", "gateway"),
                  })
@@ -84,28 +84,24 @@ public static class SettingsFeature
         try
         {
             ThemeService.SetAppearance(AppearanceSetting.Dark);
-            ThemeService.PickSkin("rose-pine");
-            Navigator.Open("settings", "theme");
+            Navigator.Open("settings", "row:appearance");
             await Task.Delay(1200);
-            await shot("settings-theme-rose-pine-dark");
+            await shot("settings-appearance-dark");
             ThemeService.SetDesktopLook(true);
-            ThemeService.PickSkin("midnight");
             ThemeService.SetUiScale(125);
             Navigator.Open("settings", "row:ui-scale");
             await Task.Delay(1200);
-            await shot("settings-midnight-desktop-look-125");
+            await shot("settings-dark-desktop-look-125");
             ThemeService.SetAppearance(AppearanceSetting.Light);
-            ThemeService.PickSkin("paper");
             ThemeService.SetUiScale(90);
             Navigator.Open("sessions");
             await Task.Delay(1500);
-            await shot("settings-paper-light-90-sessions");
+            await shot("settings-light-90-sessions");
         }
         finally
         {
             ThemeService.SetUiScale(before.UiScalePercent);
             ThemeService.SetDesktopLook(before.DesktopLook);
-            ThemeService.PickSkin(before.SkinId);
             ThemeService.SetAppearance(chosen);
         }
     }

@@ -77,6 +77,24 @@ struct OnboardingGateTests {
 
     let sheet = OnboardingFlow.Mode.sheet(title: "Add Gateway", cancelIdentifier: "add-gateway.cancel")
 
+    @Test func cloudReplacesOnlyAnIdleConnectionSheet() throws {
+        let rootFlow = flow(.root)
+        let signedOut = try #require(rootFlow.navigationController as? OnboardingNavigationController)
+        let cloud = UIViewController()
+        signedOut.replaceFormWithCloud(cloud)
+        #expect(signedOut.topViewController !== cloud)
+        let add = flow(sheet)
+        let sheetNavigation = try #require(add.navigationController as? OnboardingNavigationController)
+        add.go(.start)
+        sheetNavigation.replaceFormWithCloud(cloud)
+        #expect(sheetNavigation.topViewController === cloud)
+        #expect(sheetNavigation.viewControllers.count == 1)
+        #expect(sheetNavigation.onboardingFlow == nil)
+        #expect(AddGatewayFlow.openFlow(under: sheetNavigation) == nil)
+        sheetNavigation.replaceFormWithCloud(UIViewController())
+        #expect(sheetNavigation.topViewController === cloud)
+    }
+
     @Test func accessReturnsToItsOriginAndForgetsOnlySecrets() {
         for entry in [OnboardingEntry.welcome, .form] {
             let flow = flow(entry: entry)
@@ -94,6 +112,41 @@ struct OnboardingGateTests {
             #expect(model.accessId.isEmpty && model.accessSecret.isEmpty)
             #expect(!model.accessOpen && !model.reviewing)
         }
+    }
+
+    @Test func returningFromPartnerFormClearsCredentials() {
+        let flow = flow()
+        let model = flow.formModel
+        model.fromPartnerPicker = true
+        flow.go(.connect)
+        model.address = "https://studio.example"
+        model.username = "sample"
+        model.password = "sample"
+        flow.back()
+        #expect(flow.current == .welcome)
+        #expect(!model.fromPartnerPicker && model.password.isEmpty)
+        #expect(model.address == "https://studio.example")
+        model.choosePartner(.openclaw)
+        #expect(model.engine == .openclaw && model.openClawEntry == .choices)
+        #expect(model.address.isEmpty && model.username.isEmpty)
+        model.openClawSecret = "sample"
+        model.openClawSetupCodeInput = "sample"
+        model.choosePartner(.hermes)
+        #expect(model.openClawSecret.isEmpty && model.openClawSetupCodeInput.isEmpty)
+        #expect(!model.reviewing && !model.checking)
+        model.accessOpen = true
+        model.accessId = "sample"
+        model.accessSecret = "sample"
+        model.choosePartner(.openclaw)
+        #expect(!model.accessOpen && model.accessId.isEmpty && model.accessSecret.isEmpty)
+    }
+
+    @Test func partnerIntroMotionEndpoints() {
+        #expect(IntroMotion.period == 2.75)
+        #expect(IntroMotion.ease(-1) == 0)
+        #expect(IntroMotion.ease(1.2) == 1)
+        #expect(IntroMotion.spring(-1, decay: 27, frequency: 43).value == 0)
+        #expect(abs(IntroMotion.spring(1, decay: 27, frequency: 43).value - 1) < 0.0001)
     }
 
     @Test func startStacks() {

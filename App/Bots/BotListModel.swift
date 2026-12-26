@@ -3,6 +3,89 @@
 
 import Foundation
 
+/// A single state for a conversation subtitle, its agent badge and the split-list rail.
+/// An idle row has no state. Losing a running signal alone never confirms success.
+nonisolated enum ListWork: Hashable, Sendable {
+    case waiting(NeedsInput), delivery, failure, running, waking
+
+    var label: String {
+        switch self {
+        case .waiting(.approval): String(localized: "Awaiting confirmation")
+        case .waiting(.reply): String(localized: "Awaiting reply")
+        case .waiting(.waiting), .failure: String(localized: "Needs action")
+        case .delivery: String(localized: "Check delivery")
+        case .running: String(localized: "Working")
+        case .waking: String(localized: "Waking up…")
+        }
+    }
+
+    var moving: Bool { self == .running || self == .waking }
+
+    private var rank: Int {
+        switch self {
+        case .waiting: 0
+        case .delivery: 1
+        case .failure: 2
+        case .running, .waking: 3
+        }
+    }
+
+    static func chat(_ row: SessionSummary, failed: Bool = false) -> Self? {
+        if row.status == .needsInput { return .waiting(row.inputKind ?? .waiting) }
+        if row.pending?.failed == true { return .delivery }
+        if failed { return .failure }
+        if row.isRunning || row.status == .working { return .running }
+        return nil
+    }
+
+    /// Never store a provider error or infer delivery from the message preview.
+    struct Focus: Hashable, Sendable {
+        let state: ListWork
+        let session: SessionSummary
+    }
+
+    /// A single pass over the current account. A pending decision wins even over a more recent running chat.
+    static func byProfile(_ rows: [SessionSummary], failed: (SessionSummary) -> Bool) -> [String: Focus] {
+        var result: [String: Focus] = [:]
+        for row in rows where !row.archived {
+            guard let state = chat(row, failed: failed(row)) else { continue }
+            if let old = result[row.profile] {
+                if old.state.rank < state.rank { continue }
+                if old.state.rank == state.rank, (old.session.lastActive ?? .distantPast) >= (row.lastActive ?? .distantPast) { continue }
+            }
+            result[row.profile] = Focus(state: state, session: row)
+        }
+        return result
+    }
+
+    static func agent(_ bot: Bot, focus: Focus? = nil) -> Self? {
+        if let input = bot.needsInput { return .waiting(input) }
+        let state = focus?.session.profile == bot.id ? focus?.state : nil
+        if case .waiting? = state { return state }
+        if state == .delivery || bot.previewPrefix == RosterPreview.notDeliveredPrefix { return .delivery }
+        if state == .failure || bot.attention != nil { return .failure }
+        if state == .running { return .running }
+        switch BotList.rowStatus(bot) {
+        case .waking: return .waking
+        case .browser, .computer, .working: return .running
+        default: return nil
+        }
+    }
+
+    /// A badge tap must resolve to the conversation represented by the badge, never a sibling that's just busy.
+    static func destination(_ bot: Bot, focus: Focus?) -> SessionSummary? {
+        guard let focus, focus.session.profile == bot.id else { return nil }
+        if bot.needsInput != nil {
+            guard focus.session.status == .needsInput,
+                  bot.canonicalSessionId == nil || bot.canonicalSessionId == focus.session.id else { return nil }
+        } else {
+            guard focus.state == agent(bot, focus: focus) else { return nil }
+            if focus.state == .delivery && bot.previewPrefix == RosterPreview.notDeliveredPrefix { return nil }
+        }
+        return focus.session
+    }
+}
+
 nonisolated enum BotListSectionID: Hashable, Sendable {
     case tiles
     case pinned
@@ -130,9 +213,9 @@ nonisolated enum BotList {
     enum RowStatus: Sendable { case attention, waking, needsInput, browser, computer, working, idle }
 
     static func rowStatus(_ bot: Bot) -> RowStatus {
+        if bot.needsInput != nil { return .needsInput }
         if bot.attention != nil, !bot.waking { return .attention }
         if bot.waking { return .waking }
-        if bot.needsInput != nil { return .needsInput }                                        // [questions] approval, reply
         // A pending draft keeps its line, and so does a send that may not have arrived ([botslist] L189).
         if bot.presence?.browserLine != nil, bot.previewPrefix != "Draft:", bot.previewPrefix != RosterPreview.notDeliveredPrefix { return .browser }
         if bot.presence?.usingComputer == true { return .computer }
@@ -145,18 +228,36 @@ nonisolated enum BotList {
     static func secondLine(_ bot: Bot) -> (text: String, tone: Tone) {
         switch rowStatus(bot) {
         case .attention: return (bot.attention ?? "", .attention)
-        case .waking: return ("Waking up…", .secondary)
+        case .waking: return (String(localized: "Waking up…"), .secondary)
         case .needsInput: return (bot.needsInput?.statusText ?? "", .attention)
         case .browser: return (bot.presence?.browserLine ?? "", .tint)
-        case .computer: return ("Using its computer", .tint)
-        case .working: return (bot.step.map(LiveSteps.line) ?? "Working…", .secondary)   // [toolnow]
+        case .computer: return (String(localized: "Using its computer"), .tint)
+        case .working: return (bot.step.map(LiveSteps.line) ?? String(localized: "Working…"), .secondary)   // [toolnow]
         case .idle: break
         }
         if let preview = bot.preview.map(withoutTableRules).map(withFileNames)?.trimmingCharacters(in: .whitespacesAndNewlines), !preview.isEmpty {
             return (preview, .secondary)
         }
         if let role = bot.role?.trimmingCharacters(in: .whitespacesAndNewlines), !role.isEmpty { return (role, .secondary) }
-        return ("No messages yet", .secondary)
+        return (String(localized: "No messages yet"), .secondary)
+    }
+
+    static func phoneRole(_ bot: Bot) -> String? {
+        guard bot.previewPrefix == nil, bot.attention == nil,
+              let role = bot.role?.trimmingCharacters(in: .whitespacesAndNewlines), !role.isEmpty else { return nil }
+        return role
+    }
+
+    /// A phone shows the active state separately. Keep useful details and avoid saying the same status twice.
+    static func phoneDetail(_ bot: Bot) -> (text: String, tone: Tone)? {
+        if let role = phoneRole(bot) { return (role, .secondary) }
+        switch rowStatus(bot) {
+        case .needsInput, .waking: return nil
+        case .working where bot.step == nil: return nil
+        case .idle where bot.preview?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false:
+            return nil
+        default: return secondLine(bot)
+        }
     }
 
     /// [keys] 2026-11-14 (Mac full pass, round 3): a reply that is a table left its divider row in the preview
@@ -256,11 +357,12 @@ nonisolated enum BotList {
     /// VoiceOver: "<name>. <line>. <time>. Unread. Pinned. Muted. Hidden" (present parts only, `row-status.ts:51-53`).
     /// `mute`: the live mute, so a timed one is read with its end ("Muted until 6:30 PM", as Bot Info shows it).
     static func accessibilityLabel(_ bot: Bot, time: String, muted: Bool = false, mute: BotMute? = nil,
-                                   gatewayTag: String? = nil, speaksUnread: Bool = true) -> String {
-        var second = secondLine(bot).text
+                                   gatewayTag: String? = nil, speaksUnread: Bool = true, visibleLine: String? = nil) -> String {
+        var second = visibleLine ?? secondLine(bot).text
         // [botslist] The preview's lead is spoken too: "Not Delivered: …", "Draft: …", "From Ivy: …" (it is on the row).
-        if rowStatus(bot) == .idle, let prefix = bot.previewPrefix, !prefix.isEmpty,
-           let preview = bot.preview?.trimmingCharacters(in: .whitespacesAndNewlines), !preview.isEmpty {
+        if visibleLine == nil, rowStatus(bot) == .idle, let prefix = bot.previewPrefix, !prefix.isEmpty,
+           let preview = bot.preview?.trimmingCharacters(in: .whitespacesAndNewlines), !preview.isEmpty,
+           !second.hasPrefix(prefix) {
             second = "\(prefix) \(second)"
         }
         // The row and tile replace their children with this label. Include the full qualifier even when clipped.

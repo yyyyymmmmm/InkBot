@@ -62,6 +62,26 @@ struct ComposerPrimaryTests {
         #expect(pick(memoSend: false, dictating: true) == .disabled)
     }
 
+    @MainActor @Test func fieldAnnouncesTheFullTargetAndRestoresItAfterAReadOnlyState() {
+        let composer = ComposerView(frame: CGRect(x: 0, y: 0, width: 390, height: 100))
+        composer.setPlaceholder("Write a message…", fieldLabel: "Message Ivy")
+        composer.text = "Draft"
+        #expect(composer.textView.accessibilityLabel == "Message Ivy")
+        composer.viewOnlyReason = "Read only"
+        composer.setPlaceholder("Reply in thread…")
+        composer.layoutIfNeeded()
+        #expect(composer.textView.accessibilityLabel == "Read only")
+        #expect(composer.textView.alpha == 0)
+        #expect(composer.textView.accessibilityElementsHidden)
+        #expect(composer.primaryView.accessibilityTraits.contains(.notEnabled))
+        composer.viewOnlyReason = nil
+        #expect(composer.textView.alpha == 1)
+        #expect(!composer.textView.accessibilityElementsHidden)
+        #expect(composer.textView.accessibilityLabel == "Reply in thread…")
+        #expect(!composer.primaryView.accessibilityTraits.contains(.notEnabled))
+        #expect(composer.text == "Draft")
+    }
+
     @MainActor @Test func micModeControlsComposerMicAvailabilityAndLabels() {
         let composer = ComposerView(frame: CGRect(x: 0, y: 0, width: 390, height: 100))
         composer.micAvailable = true
@@ -86,8 +106,10 @@ struct ComposerPrimaryTests {
         composer.dictationPrimaryHidden = true
         #expect(composer.primaryView.alpha == 0)
         #expect(!composer.primaryView.isUserInteractionEnabled)
+        #expect(!composer.primaryView.isAccessibilityElement)
         composer.dictationPrimaryHidden = false
         #expect(composer.primaryView.alpha == 1)
+        #expect(composer.primaryView.isAccessibilityElement)
         #expect(composer.primaryView.accessibilityLabel == "Send Dictation")
     }
 

@@ -126,12 +126,15 @@ import SwiftUI
     }
 
     private func orbContent() -> TalkOrbScreen? {
-        guard isLiveHere, !questionShown, let call = controller.live, let state = controller.view else { return nil }
+        guard isLiveHere, !questionShown, let call = controller.live else { return nil }
         let current: () -> TalkController? = { [weak call, weak controller] in
             guard let call, controller?.live === call else { return nil }
             return controller
         }
-        return TalkOrbScreen(name: name, state: state, muted: controller.isMuted, problem: controller.problem,
+        let profile = call.chat.profile.isEmpty ? "default" : call.chat.profile
+        let avatar = HeadImage(raw: bot?.head, profile: profile, size: 28)
+        return TalkOrbScreen(name: name, avatar: avatar, phase: call.orbPhase, captions: call.captions,
+                             muted: controller.isMuted, problem: controller.problem,
                              level: {
                                  guard let owner = current(), let live = owner.live,
                                        live.state.status == .speaking || (live.state.status == .listening && !owner.isMuted) else { return 0 }
@@ -139,7 +142,7 @@ import SwiftUI
                              },
                              elapsed: controller.elapsed,
                              minimize: { [weak self] in self?.closeOrb() },
-                             mute: { current()?.toggleMute() }, center: { current()?.centerTapped() },
+                             mute: { current()?.toggleMute() }, interrupt: { current()?.interruptFromOrb() },
                              end: { current()?.end() })
     }
 
@@ -149,8 +152,9 @@ import SwiftUI
         let host = UIHostingController(rootView: content)
         host.modalPresentationStyle = .overFullScreen
         host.modalTransitionStyle = .crossDissolve
-        host.overrideUserInterfaceStyle = .dark
-        host.view.backgroundColor = .black
+        host.view.backgroundColor = ChatPalette.page
+        controller.live?.usesOrb = true
+        dock?.onExpand = { [weak self] in self?.openCall() }
         orb = host
         screen.present(host, animated: !InkBotMotion.reduced) { [weak self] in
             if self?.isLiveHere != true || self?.questionShown == true { self?.closeOrb() }
@@ -159,13 +163,14 @@ import SwiftUI
 
     private func closeOrb() {
         guard let orb, !orb.isBeingPresented, !orb.isBeingDismissed else { return }
+        showWords(controller.words(in: chat))
         orb.dismiss(animated: !InkBotMotion.reduced)
     }
 
     func beginTalk(expanded: Bool = false) {
         guard isOnScreen, allowsTalk, !isLiveHere, let voice else { return }
         let intent = TalkIntroIntent()
-        intent.expanded = expanded
+        intent.expanded = expanded || screen?.traitCollection.userInterfaceIdiom == .phone
         introIntent = intent
         voice.retireTip { [weak self] in self?.offerIntroOrStart(intent) }
     }
@@ -323,8 +328,9 @@ import SwiftUI
 
     /// This chat's conversation heard new words (empty: none to show).
     func showWords(_ words: LiveWordsText) {
-        self.words = words
-        guard let dock, let screen, dock.showWords(words), dock.window != nil else { return }
+        let visible = controller.live?.captions.enabled == false ? LiveWordsText() : words
+        self.words = visible
+        guard let dock, let screen, dock.showWords(visible), dock.window != nil else { return }
         InkBotMotion.animate(InkBotMotion.fade, changes: { screen.view.layoutIfNeeded() })
     }
 
@@ -333,6 +339,9 @@ import SwiftUI
         bar.showWords(words)
         bar.onMute = { TalkController.shared.toggleMute() }
         bar.onCenter = { TalkController.shared.centerTapped() }
+        if controller.live?.usesOrb == true {
+            bar.onExpand = { [weak self] in self?.openCall() }
+        }
         bar.onEnd = { TalkController.shared.end() }
         bar.problemDetail = { TalkController.shared.problemDetail }
         dock = bar

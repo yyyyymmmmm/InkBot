@@ -478,7 +478,15 @@ nonisolated enum ToolPresentation {
         if let o = record {
             d.stdout = (o["stdout"]?.string ?? o["output"]?.string ?? o["content"]?.string).map { ChatText.clip($0, max: 8192) }
             d.stderr = o["stderr"]?.string.flatMap { ChatText.firstNonSpaceByte($0) == nil ? nil : ChatText.clip($0, max: 2048) }
-            if let code = o["exit_code"]?.int { d.exitCode = code }
+            if let code = o["exit_code"]?.int {
+                d.exitCode = code
+                // History may retain the exit status but omit the live frame’s error flag.
+                // Honor an explicit success (e.g. a wrapper interpreting a probe's nonzero exit).
+                if code != 0, toolName == "terminal" || toolName == "execute_code",
+                   o["success"] != .bool(true), o["ok"] != .bool(true) {
+                    d.failed = true
+                }
+            }
             // The projection keeps display fields only: a result whose keys were all dropped (an edit's `path` and
             // `inline_diff`, shown as Changes) has no output to show, not an empty "{ }" (verification round 3).
             if d.stdout == nil && d.stderr == nil, !o.isEmpty, case .object(let kept) = projectResult(.object(o)), !kept.isEmpty {

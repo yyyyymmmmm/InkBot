@@ -98,6 +98,19 @@ nonisolated struct AccountVault: Sendable {
         }
     }
 
+    /// Route validation is asynchronous. Commit only if this is still the same active configuration.
+    /// Keep any credentials renewed during validation and return the committed snapshot in the same lane.
+    func replaceRoutes(_ routes: GatewayRoutes?, expected: StoredAccount) throws(GatewayFailure) -> SavedAccounts {
+        try serialized { () throws(GatewayFailure) -> SavedAccounts in
+            guard !signedOutPending, var list = try raw(), let current = list.active,
+                  current.key == expected.key, current.routes == expected.routes, current.access == expected.access,
+                  current.hasSession, !current.isOpenClaw, current.ssh == nil else { throw .connectionChanged }
+            list.update(current.key) { $0.routes = routes }
+            try store(list)
+            return list
+        }
+    }
+
     /// `update`, off the caller's thread, best effort.
     func updateLater(_ key: String, _ change: @escaping @Sendable (inout StoredAccount) -> Void) {
         let vault = self

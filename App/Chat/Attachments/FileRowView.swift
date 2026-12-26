@@ -106,8 +106,9 @@ final class FileRowView: UIControl {
         #else
         card.isHidden = !ordinaryFile
         #endif
-        card.frame = bounds.insetBy(dx: MediaLayout.cardInset, dy: MediaLayout.cardInset)
-        card.layer.cornerRadius = MacIdiom.pt(10)
+        let compact = MediaLayout.compactFileCards && ordinaryFile
+        card.frame = compact ? bounds.insetBy(dx: 0, dy: InkBotSpace.s2) : bounds.insetBy(dx: MediaLayout.cardInset, dy: MediaLayout.cardInset)
+        card.layer.cornerRadius = compact ? InkBotSpace.s14 : MacIdiom.pt(10)
         circle.isHidden = !resource
         glyph.contentMode = resource ? .center : .scaleAspectFit
         if resource {
@@ -152,9 +153,10 @@ final class FileRowView: UIControl {
         let highContrast = traitCollection.accessibilityContrast == .high
         let fill: CGFloat = layout.mine ? 0.08 : 0.055
         let rim: CGFloat = layout.mine ? 0.12 : 0.10
-        card.backgroundColor = ink.withAlphaComponent(highContrast ? fill + 0.025 : fill)
+        let paper = MediaLayout.compactFileCards && !layout.mine
+        card.backgroundColor = paper ? ChatPalette.page : ink.withAlphaComponent(highContrast ? fill + 0.025 : fill)
         card.layer.borderColor = ink.withAlphaComponent(highContrast ? rim + 0.10 : rim).cgColor
-        card.layer.borderWidth = card.isHidden ? 0 : 0.5
+        card.layer.borderWidth = card.isHidden || (paper && !highContrast) ? 0 : 0.5
 
         // Template links and folders follow the bubble; document artwork keeps its original colors.
         let tint = layout.mine ? ink : ChatPalette.tint.resolvedColor(with: traitCollection)
@@ -170,10 +172,23 @@ final class FileRowView: UIControl {
     private func refreshDetail() {
         let text = sendStage ?? override ?? baseDetail
         detail.text = text
+        detail.isHidden = text.isEmpty
         guard let item else { return }
+        if let layout, MediaLayout.compactFileCards, item.attachment.kind == .file {
+            // Keep room for the time when the bubble reserves part of the metadata line.
+            var rect = layout.name
+            if text.isEmpty, layout.detail.width >= layout.name.width {
+                rect.origin.y = layout.circle.midY - rect.height / 2
+            }
+            name.frame = rect
+        }
         let link = item.attachment.kind == .link
         let kind = link ? String(localized: "Link") : (item.attachment.kind == .folder ? String(localized: "Folder") : String(localized: "File"))
-        accessibilityLabel = link ? String(localized: "Link, \(item.attachment.gatewayPath ?? item.attachment.name)") : String(localized: "\(kind), \(item.attachment.name), \(text)")
+        if text.isEmpty {
+            accessibilityLabel = item.attachment.name
+        } else {
+            accessibilityLabel = link ? String(localized: "Link, \(item.attachment.gatewayPath ?? item.attachment.name)") : String(localized: "\(kind), \(item.attachment.name), \(text)")
+        }
         accessibilityHint = link ? String(localized: "Opens the page") : (item.attachment.kind == .folder ? nil : String(localized: "Opens the file"))
     }
 

@@ -67,14 +67,7 @@ import UIKit
             let accountId = account.id
             config.onSaved = { GatewayLaunchPrefs.remember($0, accountId: accountId) }
             configStore = config
-            // Read once, after launch has settled, so "Reopen Last Chat on Launch" is known before Settings is ever opened.
-            Task {
-                try? await Task.sleep(for: .seconds(4))
-                // [load-cache] The answer the launch's other readers share (MainTabController's Reopen Last Chat read).
-                if let data = try? await client.configData([]), let record = try? JSONValue.parseFast(data) {
-                    GatewayLaunchPrefs.remember(record, accountId: accountId)
-                }
-            }
+            // AppModel.readLaunchMetadata owns the speculative preference and version checks.
         }
         if versionFor != account.id { version = nil; versionReadAt = nil; versionFor = account.id }
         switcher.start()
@@ -82,8 +75,6 @@ import UIKit
             if let raw = RosterText.trimmed(client.latestReady?["version"]) {
                 version = Self.cleanVersion(raw)
             }
-        } else if client.capabilities.contains(.hermesUpdate) {
-            refreshVersion(force: false)
         }
         notify()
     }
@@ -112,9 +103,11 @@ import UIKit
         }
         versionReadAt = Date()
         let account = model?.account?.id
-        Task { [weak self] in
-            guard let data = try? await client.get(AppPagesPath.status), let value = try? JSONValue.parse(data),
-                  let raw = RosterText.trimmed(value["version"]), let self, self.model?.account?.id == account else { return }
+        Task(priority: force ? .userInitiated : .utility) { [weak self] in
+            guard self?.model?.client === client, !client.isShutDown,
+                  let data = try? await client.get(AppPagesPath.status), let value = try? JSONValue.parse(data),
+                  let raw = RosterText.trimmed(value["version"]), let self,
+                  self.model?.client === client, self.model?.account?.id == account else { return }
             let shown = Self.cleanVersion(raw)
             if shown != self.version { self.version = shown; self.notify() }
         }
@@ -457,10 +450,14 @@ extension AppModel: SettingsServices {
     var rosterCount: Int { botStore?.profiles.count ?? 0 }
 
     func adoptSignedInAccount(_ account: GatewayAccount) {
+        adoptSignedInAccount(account, snapshot: nil)
+    }
+
+    func adoptSignedInAccount(_ account: GatewayAccount, snapshot: LaunchStoreSnapshot?) {
         // [notifications] The old gateway's alerts go and this phone leaves its push list with that account's own
         // session (its client already ended with the sign-in).
         notificationsLeftForAdded(stored: self.account.flatMap { signIn.store.stored($0) })
-        activateSwitched(account)
+        activateSwitched(account, snapshot: snapshot)
         settingsHub.switcher.switched(to: account.id)
         settingsHub.accountsChanged()
         MainTabController.current?.gatewayDidSwitch()
@@ -478,8 +475,19 @@ extension AppModel: SettingsServices {
 
     var gatewayRoutes: GatewayRoutes? { account.flatMap { signIn.store.stored($0)?.routes } }
 
-    func setGatewayRoutes(_ routes: GatewayRoutes?, accountID: String) throws {
-        guard let account, account.id == accountID else { throw GatewayFailure.connectionChanged }
+    /// Test the candidate without disturbing the current connection. A second window, sign-out or
+    /// gateway switch can replace the client or its settings while validation is suspended.
+    func setGatewayRoutes(_ routes: GatewayRoutes?, accountID: String) async throws {
+        guard let account, account.id == accountID, let client, supportsGatewayRoutes else {
+            throw GatewayFailure.connectionChanged
+        }
+        let previous = gatewayRoutes
+        guard previous != routes else { return }
+        try Task.checkCancellation()
+        try await signIn.validateRoutes(routes, for: account)
+        try Task.checkCancellation()
+        guard self.account?.id == accountID, self.client === client, !client.isShutDown,
+              supportsGatewayRoutes, gatewayRoutes == previous else { throw GatewayFailure.connectionChanged }
         try signIn.setRoutes(routes, for: account)
         activateSwitched(account)
         settingsHub.accountsChanged()

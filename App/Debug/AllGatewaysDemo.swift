@@ -13,6 +13,7 @@ import UIKit
     private static var activeModel: AppModel?
 
     static func install(in window: UIWindow) -> MainTabController {
+        Haptics.installProbeIfAsked()
         let vault = AccountVault(
             service: "hqn.demo.allgateways.\(UUID().uuidString)",
             signedOutKey: "hqn.demo.allgateways.signedOut.\(UUID().uuidString)"
@@ -418,6 +419,10 @@ private struct DemoGatewayFixture: Sendable {
 private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable {
     private struct State: Sendable {
         var retryPDF = false
+        #if targetEnvironment(simulator)
+        var unreadDeliveries: Set<String> = ["demo-brief-run"]
+        let inboxTime = Date().timeIntervalSince1970
+        #endif
         var createdJobs: [JSONValue] = []
         var editedJobs: [String: JSONValue] = [:]
         var connection: ConnectionState = .ready
@@ -647,7 +652,8 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
         }
         let conversation = UserDefaults.standard.bool(forKey: "InkBotConversationPreview")
             && [AppPagesPath.sessionMessages("demo-thread-0"), AppPagesPath.sessionMessages("demo-thread-1")].contains(path)
-        if conversation || path == AppPagesPath.sessionMessages("demo-brief-run") || (path.contains(AppPagesPath.sessionsPrefix) && path.hasSuffix("/history")) {
+        let delivery = path == AppPagesPath.sessionMessages("demo-brief-run") || path == AppPagesPath.sessionMessages("demo-summary-run")
+        if conversation || delivery || (path.contains(AppPagesPath.sessionsPrefix) && path.hasSuffix("/history")) {
             let comps = path.split(separator: "/")
             if let idx = comps.firstIndex(of: "sessions"), idx + 1 < comps.count {
                 let sid = String(comps[idx + 1])
@@ -661,6 +667,31 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
 
     func call(_ method: String, _ params: JSONValue, timeout: Duration) async throws -> JSONValue {
         switch method {
+        #if targetEnvironment(simulator)
+        case AppPagesMethod.inboxList where UserDefaults.standard.bool(forKey: "InkBotDemoInbox"):
+            guard (params["profile"]?.string ?? "default") == "default" else { return ["items": []] }
+            return state.withLock { snapshot -> JSONValue in
+                let first: JSONValue = [
+                    "session_id": "demo-brief-run", "job_id": "demo-brief", "job_name": "整理项目晨报",
+                    "delivered_at": .number(snapshot.inboxTime - 600), "preview": "今天优先确认设计稿，再安排版本验收。",
+                    "unread": .bool(snapshot.unreadDeliveries.contains("demo-brief-run"))
+                ]
+                let second: JSONValue = [
+                    "session_id": "demo-summary-run", "job_id": "demo-summary", "job_name": "汇总本周设计反馈",
+                    "delivered_at": .number(snapshot.inboxTime - 86_400), "preview": "共收到 12 条反馈，其中 5 条与搜索相关。",
+                    "unread": .bool(snapshot.unreadDeliveries.contains("demo-summary-run"))
+                ]
+                return ["items": .array([first, second])]
+            }
+        case AppPagesMethod.inboxRead where UserDefaults.standard.bool(forKey: "InkBotDemoInbox"):
+            let session = params["session_id"]?.string ?? ""
+            let read = params["read"]?.bool ?? true
+            state.withLock { snapshot -> Void in
+                if read { snapshot.unreadDeliveries.remove(session) }
+                else { snapshot.unreadDeliveries.insert(session) }
+            }
+            return ["session_id": .string(session), "unread": .bool(!read)]
+        #endif
         case "profiles.list":
             return .object(["profiles": .array(fixture.profiles)])
         case "session.active_list":
@@ -721,6 +752,10 @@ private nonisolated final class DemoMultiGatewayClient: GatewayClient, Sendable 
                         ("assistant", "**产品周报**\n\n- 新增用户 1,280 人，增长 12%\n- 次日留存率 42%，提高 3 个百分点\n- 收到 36 条反馈，主要涉及搜索\n\n**下周计划**\n\n优化会话搜索。周五邀请 5 位用户试用新版，记录找到目标文件所需的时间。")]
             }
             if sessionId == "demo-thread-1" { return [("user", "只保留与移动端有关的动态。")] }
+        }
+        if sessionId == "demo-summary-run" {
+            return [("user", "汇总本周设计反馈。"),
+                    ("assistant", "共收到 12 条反馈，其中 5 条与搜索相关。\n\n建议优先改善搜索结果排序。")]
         }
         return sessionId == "demo-brief-run" ? [
             ("user", "整理项目最新进展。"),

@@ -2,9 +2,8 @@
 // message whose `prompt.submit` got no answer is marked "Delivery unconfirmed" in its chat; this keeps its words per
 // chat so the Sessions row can say "Not Delivered: <words>" (the web's `row-pending.ts`), and so the chat can put the
 // marked bubble back when it opens again (the row must never point at a message the chat no longer shows).
-// One per process, as `QueueStash`. On disk: one small JSON file per account,
-// `{"v":1,"chats":{"<profile>\u{1F}<stored id>":[{id,text,at}]}}`, written 0.3 s after the last change, off the main
-// thread. At most 20 entries per chat, 2,000 characters each.
+// One protected file per account, encoded on a serial queue. Keep whole messages for recovery.
+// v1 stored trimmed previews and didn't record whether files were attached.
 
 import Foundation
 
@@ -18,10 +17,13 @@ import Foundation
         var text: String
         var at: Date
         var after: Int? = nil
+        /// Only a known complete text send is safe to replay. Missing on older saves.
+        var completeText: Bool? = true
     }
 
     nonisolated static let maxEntries = 20
-    nonisolated static let maxCharacters = 2_000
+    nonisolated static let previewCharacters = 160
+    nonisolated static let accountTextBudget = 8 * 1024 * 1024
     /// Device and gateway clocks may differ slightly; row ids break ties only within this window.
     nonisolated static let clockSkewTolerance: TimeInterval = 60
 
@@ -46,16 +48,33 @@ import Foundation
 
     /// A send was marked: kept (an entry with the same id is replaced; the oldest goes past twenty).
     func note(accountId: String, profile: String, chatId: String, entry: Entry) {
-        let text = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !chatId.isEmpty, !text.isEmpty else { return }
+        guard !chatId.isEmpty, !entry.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         loadIfNeeded(accountId)
         let key = Self.key(profile: profile, chatId: chatId)
         var list = accounts[accountId]?[key] ?? []
         list.removeAll { $0.id == entry.id }
-        list.append(Entry(id: entry.id, text: String(text.prefix(Self.maxCharacters)), at: entry.at, after: entry.after))
+        list.append(entry)
         if list.count > Self.maxEntries { list.removeFirst(list.count - Self.maxEntries) }
         accounts[accountId, default: [:]][key] = list
+        Self.limitText(&accounts[accountId, default: [:]])
         changed(accountId)
+    }
+
+    /// Evict whole oldest records across chats. Always retain the newest send, even if
+    /// that one message alone exceeds the budget. A partial prompt is never a safe retry.
+    nonisolated static func limitText(_ chats: inout [String: [Entry]], budget: Int = accountTextBudget) {
+        var bytes = chats.values.reduce(0) { sum, list in list.reduce(sum) { $0 + $1.text.utf8.count } }
+        guard bytes > budget else { return }
+        let oldest = chats.flatMap { key, list in list.map { (key: key, entry: $0) } }.sorted {
+            if $0.entry.at != $1.entry.at { return $0.entry.at < $1.entry.at }
+            return $0.key < $1.key
+        }
+        for (key, entry) in oldest.dropLast() {
+            guard bytes > budget else { break }
+            chats[key]?.removeAll { $0.id == entry.id }
+            if chats[key]?.isEmpty == true { chats[key] = nil }
+            bytes -= entry.text.utf8.count
+        }
     }
 
     /// The mark cleared (delivered after all, sent again, deleted).
@@ -90,6 +109,15 @@ import Foundation
     /// The oldest lost send of a chat: what its row names.
     func first(accountId: String, profile: String, chatId: String) -> Entry? {
         entries(accountId: accountId, profile: profile, chatId: chatId).first
+    }
+
+    /// Only a short excerpt belongs in the bot and session lists.
+    func preview(accountId: String, profile: String, chatId: String) -> String? {
+        guard let entry = first(accountId: accountId, profile: profile, chatId: chatId) else { return nil }
+        let words = entry.text.drop(while: \.isWhitespace)
+        let excerpt = words.prefix(Self.previewCharacters)
+        if excerpt.endIndex == words.endIndex { return String(excerpt).trimmingCharacters(in: .whitespacesAndNewlines) }
+        return String(excerpt.dropLast()) + "…"
     }
 
     func entries(accountId: String, profile: String, chatId: String) -> [Entry] {
@@ -138,12 +166,13 @@ import Foundation
     /// Everything kept for an account. A file this build cannot read (a newer shape, a torn write) reads as nothing.
     nonisolated static func load(accountId: String, base: URL? = nil) -> [String: [Entry]] {
         guard let data = try? Data(contentsOf: file(accountId: accountId, base: base)),
-              let shape = try? JSONDecoder().decode(FileShape.self, from: data), shape.v == 1 else { return [:] }
-        return shape.chats.compactMapValues { list in
+              let shape = try? JSONDecoder().decode(FileShape.self, from: data), shape.v == 1 || shape.v == 2 else { return [:] }
+        var chats = shape.chats.compactMapValues { list -> [Entry]? in
             let kept = list.filter { !$0.text.isEmpty }.suffix(maxEntries)
-                .map { Entry(id: $0.id, text: String($0.text.prefix(maxCharacters)), at: $0.at, after: $0.after) }
             return kept.isEmpty ? nil : Array(kept)
         }
+        limitText(&chats)
+        return chats
     }
 
     private func loadIfNeeded(_ accountId: String) {
@@ -161,13 +190,12 @@ import Foundation
     private func save(_ accountId: String, delay: Double = 0.3) {
         writeGeneration[accountId, default: 0] += 1
         let generation = writeGeneration[accountId] ?? 0
-        let chats = (accounts[accountId] ?? [:]).filter { !$0.value.isEmpty }
         let file = Self.file(accountId: accountId, base: base)
         let write = { [weak self] in
             guard let self, self.writeGeneration[accountId] == generation else { return }
-            let data = chats.isEmpty ? nil : try? JSONEncoder().encode(FileShape(v: 1, chats: chats))
+            let chats = self.accounts[accountId] ?? [:]
             self.writer.async {
-                if let data {
+                if !chats.isEmpty {
                     var folder = file.deletingLastPathComponent()
                     try? FileManager.default.createDirectory(
                         at: folder,
@@ -177,7 +205,10 @@ import Foundation
                     var values = URLResourceValues()
                     values.isExcludedFromBackup = true
                     try? folder.setResourceValues(values)
-                    do { try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } catch {   // [diagnostics]
+                    do {
+                        let data = try JSONEncoder().encode(FileShape(v: 2, chats: chats))
+                        try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                    } catch {   // [diagnostics]
                         AppLog.swallowed("send", "lost sends file write" , error)
                     }
                 } else {
@@ -202,7 +233,10 @@ extension LiveChatSession {
     /// no bubble and voice memos keep their own drafts; neither is kept.
     func noteLostSend(_ localId: String, memo: Bool) {
         guard let lostSends, !memo, let chatId = lostSendChatId, let index = indexById[localId], messages[index].role == .user else { return }
-        let text = ChatTranscript.messageText(messages[index])
+        let hasFiles = metaById[localId]?.attachments.isEmpty == false || metaById[localId]?.attachmentRefs.isEmpty == false
+            || inFlightAttachments[localId]?.isEmpty == false
+        let body = ChatTranscript.messageText(messages[index])
+        let text = hasFiles && ChatText.trimmed(body).isEmpty ? String(localized: "Attachment") : body
         let numbered = messages[..<index].compactMap(\.rowId).max()
         // Earlier messages with no stored row number yet: "after row 0" would let any older message with the same words
         // (a "yes") pass for this one, so the send's own time is the test instead (`lostSendArrived`). A new chat has
@@ -210,7 +244,18 @@ extension LiveChatSession {
         let known: Int? = numbered ?? (index == 0 ? 0 : nil)
         AppLog.trace("send", "lost send kept \(AppLog.tag(localId)) for \(AppLog.tag(chatId)): after row \(known.map(String.init) ?? "- (none numbered, by time)"), Sessions row says Not Delivered")
         lostSends.note(accountId: account.id, profile: profile, chatId: chatId,
-                       entry: LostSends.Entry(id: localId, text: text, at: messages[index].timestamp ?? Date(), after: known))
+                       entry: LostSends.Entry(id: localId, text: text, at: messages[index].timestamp ?? Date(), after: known,
+                                              completeText: !hasFiles))
+    }
+
+    /// Restored bubbles never carry file references. Older builds also clipped the text.
+    /// Fail closed if the recovery entry was evicted while its bubble remained on screen.
+    func isIncompleteLostSend(_ messageId: String) -> Bool {
+        if let lostSends, let chatId = lostSendChatId,
+           let saved = lostSends.entries(accountId: account.id, profile: profile, chatId: chatId).first(where: { $0.id == messageId }) {
+            return saved.completeText != true
+        }
+        return messageId.hasPrefix("local-user-lost-")
     }
 
     /// The mark cleared: Check found it, the gateway holds it, Send Again, Delete.
@@ -241,6 +286,7 @@ extension LiveChatSession {
     }
 
     private func lostSendArrived(_ entry: LostSends.Entry) -> Bool {
+        guard entry.completeText == true else { return false }
         let words = Hydration.userDisplayKey(entry.text)
         return messages.contains { message in
             guard message.role == .user, let row = message.rowId,

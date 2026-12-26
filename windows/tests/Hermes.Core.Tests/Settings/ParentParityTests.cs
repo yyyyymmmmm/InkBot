@@ -38,6 +38,21 @@ public sealed class ParentParityTests
     }
 
     [Fact]
+    public void WallpaperIgnoresOldColourOverridesButPreservesSavedValuesAndPhotos()
+    {
+        var prefs = new BackdropPrefs(new MemPrefs());
+        prefs.SetPreset(BackdropPlace.App, "solidCobalt");
+        prefs.SetCustomColor(BackdropPlace.Chats, 0xFF00AA);
+        foreach (var place in new[] { BackdropPlace.App, BackdropPlace.Chats })
+        {
+            Assert.Null(prefs.LoadWallpaper(place).Source);
+            Assert.True(prefs.Load(place).Source?.IsSolid);
+            prefs.SetPhoto(place, "picture.jpg");
+            Assert.Equal(new BackdropSource.Photo("picture.jpg"), prefs.LoadWallpaper(place).Source);
+        }
+    }
+
+    [Fact]
     public void StudioMatteSolidsAndCustomColorAdaptInOklabAndSkipBlur()
     {
         Assert.Equal(11, BackdropCatalog.Solids.Count); // 10 Mineral & Studio + Theme Tint

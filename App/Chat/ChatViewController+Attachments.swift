@@ -75,23 +75,26 @@ extension ChatViewController: ChatMediaCellDelegate {
             guard let self, let row else { return }
             self.chatCellOpenFile(messageId: messageId, row: row)
         }
-        let share = UIAction(title: String(localized: "Share…"), image: UIImage(systemName: "square.and.arrow.up")) { [weak self, weak row] _ in
-            guard let self, let context = item.context ?? self.mediaContext, let path = item.attachment.gatewayPath else { return }
-            // The same download as Open: the row shows its progress and a second tap cancels it.
-            FilePreviewPresenter.shared.shareFile(path: path, name: item.attachment.name, context: context, from: self, row: row)
-        }
-        // [mac-audit] Owner 2026-11-02 (Mac audit J1): Save As… on the Mac, the same download as Share… (your just-sent
-        // file's own copy while it has one).
-        let save: [UIMenuElement] = !FileSaver.offered ? [] : [FileSaver.action { [weak self, weak row] in
+        // Both actions can export a staged attachment before it has a gateway path.
+        let deliver: (Bool) -> Void = { [weak self, weak row] save in
             guard let self else { return }
             if case .local(let draftId) = item.attachment.source, let center = self.attachments?.center, let draft = center.items[draftId],
                let url = center.staging.url(for: draft), FileManager.default.fileExists(atPath: url.path) {
-                FileSaver.present(url, from: self)
+                if save { FileSaver.present(url, from: self) }
+                else { FilePreviewPresenter.shared.share(url, from: self, anchor: row) }
                 return
             }
             guard let context = item.context ?? self.mediaContext, let path = item.attachment.gatewayPath else { return }
-            FilePreviewPresenter.shared.saveFile(path: path, name: item.attachment.name, context: context, from: self, row: row)
-        }]
+            if save { FilePreviewPresenter.shared.saveFile(path: path, name: item.attachment.name, context: context, from: self, row: row) }
+            else { FilePreviewPresenter.shared.shareFile(path: path, name: item.attachment.name, context: context, from: self, row: row) }
+        }
+        let share = UIAction(title: String(localized: "Share…"), image: UIImage(systemName: "square.and.arrow.up")) { _ in deliver(false) }
+        if InkFilePage.enabled, item.attachment.kind == .file {
+            let save = UIAction(title: String(localized: "Save to Files"), image: UIImage(systemName: FileSaver.symbol)) { _ in deliver(true) }
+            let copyName = InkFilePage.copyNameAction(item.attachment.name, host: self)
+            return UIMenu(children: [open] + (pin.map { [$0] } ?? []) + [save, share, copyName, copyPath])
+        }
+        let save: [UIMenuElement] = FileSaver.offered ? [FileSaver.action { deliver(true) }] : []
         return UIMenu(children: [open] + (pin.map { [$0] } ?? []) + [share] + save + [copyPath])
     }
 

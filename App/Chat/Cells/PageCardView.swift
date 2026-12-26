@@ -82,7 +82,7 @@ final class PageCardView: UIControl {
         hintLabel.textColor = ChatPalette.label2
         hintLabel.lineBreakMode = .byTruncatingMiddle
         pinBadge.contentMode = .center
-        pinBadge.tintColor = .white
+        pinBadge.tintColor = ChatPalette.onTintFill
         pinBadge.backgroundColor = ChatPalette.orange
         pinBadge.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: MacIdiom.half(11), weight: .semibold)
         pinBadge.isHidden = true

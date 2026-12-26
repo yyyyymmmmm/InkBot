@@ -243,11 +243,8 @@ final class MacRailHead: UIControl {
         face = Self.configuration(item, size: avatarSize).makeContentView()
         super.init(frame: .zero)
         accessibilityIdentifier = "mac-rail.head.\(item.key)"
-        // [bot-colour] The row's chosen mark follows its bot's colour: a pick in Bot Info, or Chat Bubbles' Bot's Face.
         if inRow {
-            for name in [BotMessageColour.didChange, Theme.didChange] {
-                NotificationCenter.default.addObserver(self, selector: #selector(botColourChanged), name: name, object: nil)
-            }
+            NotificationCenter.default.addObserver(self, selector: #selector(botColourChanged), name: Theme.didChange, object: nil)
         }
         isAccessibilityElement = true
         // [Mac AAA 2026-11-16] Its own tile or row fill is its hover: on the rail (72 pt wide) the window's hover scout
@@ -565,11 +562,6 @@ final class MacRailHead: UIControl {
         accessibilityTraits = isMarked ? [.button, .selected] : .button
         name.textColor = inRow ? MacSidebar.nameInk(marked: isMarked) : InkBotPalette.label
         if inRow {
-            // [bot-colour] A bot's row is chosen in the colour its chat paints your messages with (owner 2026-11-11:
-            // the chosen row follows the colour): the trait `MacSelection.accent` resolves with.
-            var colour: MessageColour?
-            if let bot = item.bot { colour = BotChatColour.colour(profile: bot.id, head: bot.head) }
-            _ = ChatColourTrait.set(colour, on: &traitOverrides)
             // The places' own mark (`MacSelection`): one kind of selection down the whole sidebar.
             backgroundColor = MacSelection.fill(selected: isMarked, pressed: isHighlighted, in: .sidebar) ?? (hovered ? MacSidebar.rowHover : .clear)
             layer.cornerRadius = MacSelection.radius
@@ -1438,7 +1430,7 @@ final class MacSidebarEmptyHint: UIView {
             layer.shadowOpacity = dark ? 0.45 : 0.14
             layer.shadowOffset = CGSize(width: 0, height: dp(10))
             layer.shadowRadius = dp(24)
-            time.textColor = InkBotPalette.label3
+            time.textColor = InkBotPalette.label2
         }
 
         private var tone: BotList.Tone = .secondary

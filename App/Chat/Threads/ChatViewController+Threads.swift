@@ -6,9 +6,9 @@ import UIKit
 @MainActor protocol ChatThreadsHost: AnyObject {
     /// The chat's threads, oldest first.
     func threads() -> [ChatThread]
-    /// Starts one with `text` (and optional voice `memo`) as its first message, hung under `anchor`; its key, nil when it could not start.
+    /// A local thread key transfers the complete payload to ThreadStore, including recovery on a later refusal.
     @discardableResult func start(text: String, under anchor: ChatMessage?) -> String?
-    @discardableResult func start(text: String, memo: MemoFile?, under anchor: ChatMessage?) -> String?
+    @discardableResult func start(text: String, attachments: [DraftAttachment], memo: MemoFile?, under anchor: ChatMessage?) -> String?
     /// Rich queued sends keep their queue row until the first prompt has been accepted.
     func startQueued(_ item: QueuedMessage, under anchor: ChatMessage?) async -> Bool
     /// Opens the thread's own chat (pushed on the iPhone, beside the chat on the Mac).
@@ -28,8 +28,9 @@ import UIKit
 }
 
 extension ChatThreadsHost {
-    @discardableResult func start(text: String, memo: MemoFile?, under anchor: ChatMessage?) -> String? {
-        start(text: text, under: anchor)
+    @discardableResult func start(text: String, attachments: [DraftAttachment], memo: MemoFile?, under anchor: ChatMessage?) -> String? {
+        guard attachments.isEmpty, memo == nil else { return nil }
+        return start(text: text, under: anchor)
     }
     func startQueued(_ item: QueuedMessage, under anchor: ChatMessage?) async -> Bool { false }
     func busyRoutingBanner() -> ThreadBusyBanner? { nil }
@@ -207,27 +208,38 @@ extension ChatViewController {
         focusComposer()
     }
 
-    /// The send while Reply in Thread's banner is up: a thread under that message. False when none is up.
-    func sendAsThreadReply(_ text: String) -> Bool {
-        guard let anchorId = threadAnchorId, let host = threadsHost else { return false }
+    /// A thread reply consumes the *action* even if the destination has gone away. No main-chat
+    /// command, voice shortcut or regular send should handle the same tap. Keep the tray in the
+    /// parent until the host takes ownership of the whole payload.
+    func sendAsThreadReply(_ text: String, memo: MemoFile? = nil) -> Bool {
+        guard let anchorId = threadAnchorId else { return false }
+        func refuse(_ reason: String) {
+            if composer.text.isEmpty { composer.text = composer.submittedDraft ?? text }
+            if let memo { (session as? ChatVoiceMemos)?.setMemoDraft(memo) }
+            showNotice(reason)
+        }
+        guard !chatUnavailable, composer.viewOnlyReason == nil, let host = threadsHost,
+              let anchor = session.messages.last(where: { $0.id == anchorId }), canThread(under: anchor) else {
+            refuse(String(localized: "Can’t reply here. Choose another message."))
+            return true
+        }
+        let files = attachments.map { $0.center.draft($0.scope).attachments } ?? []
+        guard !composer.attachmentsPreparing, files.count == composer.attachmentCount,
+              !sendHasAttachments() || !files.isEmpty else {
+            refuse(String(localized: "Check the attachments before replying."))
+            return true
+        }
+        let words = ComposerKeyboard.sendText(text)
+        guard !words.isEmpty || memo != nil || !files.isEmpty else { return true }
+        guard let key = host.start(text: words, attachments: files, memo: memo, under: anchor) else {
+            refuse(String(localized: "Couldn’t start a thread. Your draft is still here."))
+            return true
+        }
+        if !files.isEmpty { _ = attachments?.takeForSend() }
         threadAnchorId = nil
         composer.editBanner = nil
-        guard !ChatText.trimmed(text).isEmpty else { return true }
-        let anchor = session.messages.last(where: { $0.id == anchorId })
-        AppLog.trace("composer", "thread reply sent \(logTag): under \(AppLog.tag(anchorId))")
-        // Replying in a thread is going into it: its own chat opens (the message it hangs under may be far up).
-        if let key = host.start(text: text, under: anchor) { openThread(key: key) }
-        return true
-    }
-
-    /// A voice memo sent while Reply in Thread's banner is up: starts the thread under that message. False when none is up.
-    func sendAsThreadReply(memo: MemoFile, text: String) -> Bool {
-        guard let anchorId = threadAnchorId, let host = threadsHost else { return false }
-        threadAnchorId = nil
-        composer.editBanner = nil
-        let anchor = session.messages.last(where: { $0.id == anchorId })
-        AppLog.trace("composer", "thread memo reply sent \(logTag): under \(AppLog.tag(anchorId))")
-        if let key = host.start(text: text, memo: memo, under: anchor) { openThread(key: key) }
+        AppLog.trace("composer", "thread reply started \(logTag): under \(AppLog.tag(anchorId))")
+        openThread(key: key)
         return true
     }
 

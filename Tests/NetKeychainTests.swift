@@ -10,6 +10,46 @@ import Testing
         NousTokens(accessToken: "at\(n)", refreshToken: "rt\(n)", expiresAt: 2_000_000_000, userId: "u1", obtainedAt: 1_999_000_000)
     }
 
+    @Test func routeCommitRejectsStaleSettingsAndKeepsRenewedCredentials() throws {
+        vault.removeAll()
+        defer { vault.removeAll() }
+        let first = StoredAccount(url: "https://edge.example.com", username: "nous:u1", nous: nous(1))
+        let other = StoredAccount(url: "https://other.example.com", username: "nous:u1", nous: nous(1))
+        let pair = try #require(GatewayRoutes(lan: "https://lan.example.com", remote: first.url, mode: .automatic))
+        try vault.save(first)
+        #expect(vault.renewNous(first.key, sent: nous(1), renewed: nous(2)))
+        let updated = try #require(try vault.replaceRoutes(pair, expected: first).active)
+        #expect(updated.nous == nous(2))
+        #expect(updated.routes == pair)
+        #expect(throws: GatewayFailure.connectionChanged) { _ = try vault.replaceRoutes(nil, expected: first) }
+        try vault.save(other)
+        #expect(throws: GatewayFailure.connectionChanged) { _ = try vault.replaceRoutes(nil, expected: updated) }
+        #expect(vault.peek(first.key)?.routes == pair)
+        #expect(try vault.select(first.key))
+        vault.forgetSession(first.key)
+        #expect(throws: GatewayFailure.connectionChanged) { _ = try vault.replaceRoutes(nil, expected: updated) }
+    }
+
+    @Test func savingAutoChecksNewRoutesIndividuallyAndToleratesKnownOfflineRoutes() throws {
+        var stored = StoredAccount(url: "https://edge.example.com", username: "nous:u1", nous: nous(1))
+        let pair = try #require(GatewayRoutes(lan: "https://lan.example.com", remote: stored.url, mode: .automatic))
+        let up = GatewayRouting.Probe(milliseconds: 4, issue: nil)
+        let down = GatewayRouting.Probe(milliseconds: nil, issue: .notOnLAN)
+        let both = GatewayRouting.Report(lan: up, remote: up, mode: .automatic)
+        let away = GatewayRouting.Report(lan: down, remote: up, mode: .automatic)
+        let fixed = try SignInService.validationRoutes(pair, report: both, stored: stored)
+        #expect(fixed.map(\.mode) == [.lanOnly, .remoteOnly])
+        #expect(throws: GatewayFailure.unreachable) { _ = try SignInService.validationRoutes(pair, report: away, stored: stored) }
+        stored.routes = fixed.last
+        #expect(throws: GatewayFailure.unreachable) { _ = try SignInService.validationRoutes(pair, report: away, stored: stored) }
+        stored.routes = pair
+        #expect(try SignInService.validationRoutes(pair, report: away, stored: stored) == [fixed[1]])
+        let neither = GatewayRouting.Report(lan: down, remote: down, mode: .automatic)
+        #expect(throws: GatewayFailure.unreachable) { _ = try SignInService.validationRoutes(pair, report: neither, stored: stored) }
+        let invalid = GatewayRouting.Report(lan: .init(milliseconds: nil, issue: .tls), remote: up, mode: .automatic)
+        #expect(throws: GatewayFailure.tls) { _ = try SignInService.validationRoutes(pair, report: invalid, stored: stored) }
+    }
+
     @Test func roundTripCompareAndSwapAndSignOut() throws {
         vault.removeAll()
         defer { vault.removeAll() }

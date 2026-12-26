@@ -233,8 +233,10 @@ public sealed class ThinkingWalkProofTests
         Assert.Contains("Invoke(row)", walk);
         Assert.DoesNotContain("Keys.", walk);
         Assert.DoesNotContain("Mouse.", walk);
-        // At the Bottom, the default the Mac's test19e names.
-        Assert.Contains("ChatDisplaySettings.Style = ToolCallStyle.Bottom;", walk);
+        // Legacy screenshot coverage cannot change the stored choice or leak into the next walk.
+        Assert.Contains("ChatViewModel.PresentationStyle = ToolCallStyle.Bottom;", walk);
+        Assert.Contains("finally { ViewModels.ChatViewModel.PresentationStyle = previous; }", walk);
+        Assert.DoesNotContain("ChatDisplaySettings.Style =", walk);
         // The timer is waited for (>= 10 s deadlines).
         Assert.Contains("ThinkingWalkProof.Timer(", walk);
         // The stand-in's held turn is let go whatever happens.

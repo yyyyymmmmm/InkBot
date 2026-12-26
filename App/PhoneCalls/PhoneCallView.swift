@@ -273,17 +273,17 @@ private struct PhoneNewCallView: View {
             .frame(maxWidth: .infinity).padding(dp(20)).phoneCard(radius: 22)
             .accessibilityElement(children: .combine).accessibilityIdentifier("phone.review.who")
             VStack(alignment: .leading, spacing: dp(6)) {
-                Text("GOAL").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
+                Text("GOAL").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                 Text(intent.goal).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(dp(14)).phoneCard(radius: 18)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(dp(InkBotSpacing.cardInset)).phoneCard(radius: 18)
             .accessibilityElement(children: .combine).accessibilityIdentifier("phone.review.goal")
             VStack(alignment: .leading, spacing: dp(6)) {
-                Text("OPENING LINE").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
+                Text("OPENING LINE").font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                 Text("“\(intent.openingLine)”").fixedSize(horizontal: false, vertical: true)
                 Text("Your assistant says this when someone answers.").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(dp(14)).phoneCard(radius: 18)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(dp(InkBotSpacing.cardInset)).phoneCard(radius: 18)
             .accessibilityElement(children: .combine).accessibilityIdentifier("phone.review.greeting")
             VStack(spacing: dp(8)) {
                 reviewRow(String(localized: "Calling As"), PhoneAskOwner.normalizedBotName(intent.botName))
@@ -297,7 +297,7 @@ private struct PhoneNewCallView: View {
                 reviewRow(String(localized: "Recording"), intent.settings.recordCalls ? String(localized: "On") : String(localized: "Off"))
                 reviewRow(String(localized: "Billed To"), String(localized: "Your samplehost account"))
             }
-            .padding(dp(14)).phoneCard(radius: 18)
+            .padding(dp(InkBotSpacing.cardInset)).phoneCard(radius: 18)
             if let context = intent.chatContext {
                 VStack(alignment: .leading, spacing: dp(6)) {
                     Label("Shared with samplehost", systemImage: "text.bubble").font(Font.inkBot(.headline))
@@ -309,7 +309,7 @@ private struct PhoneNewCallView: View {
                     .frame(minHeight: dp(44))
                     .disabled(busy)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(dp(14)).phoneCard(radius: 18)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(dp(InkBotSpacing.cardInset)).phoneCard(radius: 18)
                 .accessibilityIdentifier("phone.review.context")
             }
             VStack(alignment: .leading, spacing: dp(6)) {
@@ -323,7 +323,7 @@ private struct PhoneNewCallView: View {
                      : String(localized: "InkBot won’t send this call’s results to chat. You can find them in Call History."))
                     .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(dp(14)).phoneCard(radius: 18)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(dp(InkBotSpacing.cardInset)).phoneCard(radius: 18)
             Text("Only call people who expect an AI call. Calls end after 30 minutes.")
                 .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             if let error { Text(error).foregroundStyle(Color.inkBotRed).accessibilityIdentifier("phone.error") }
@@ -621,11 +621,11 @@ struct PhoneStoredResultView: View {
 
     private func sectionCard<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: dp(6)) {
-            Text(title).font(Font.inkBot(.caption, weight: .bold)).foregroundStyle(Color.inkBotLabel2)
+            Text(title).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                 .accessibilityAddTraits(.isHeader)
             content().font(Font.inkBot(.subheadline)).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(dp(14)).frame(maxWidth: .infinity, alignment: .leading).phoneCard(radius: 18)
+        .padding(dp(InkBotSpacing.cardInset)).frame(maxWidth: .infinity, alignment: .leading).phoneCard(radius: 18)
     }
 }
 

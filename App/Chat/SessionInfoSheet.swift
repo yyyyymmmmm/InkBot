@@ -129,7 +129,10 @@ import Foundation
         source.sessionId = storedId
         if let account {
             source.gateway = SessionInfoRows.host(account.baseURL)
-            source.gatewayNote = SessionInfoRows.gatewayNote(chat?.connection ?? .ready)
+            // Session info can be copied. Keep the account host, never append the private LAN URL.
+            let client = live?.client as? LiveGatewayClient
+            source.gatewayNote = SessionInfoRows.gatewayNote(chat?.connection ?? .ready,
+                                                             routes: client?.gatewayRoutes, active: client?.activeGatewayRoute)
         }
         var names = SessionInfoNames()
         names.model = { [weak chat] id in ModelNames.displayModelName(id, provider: chat?.modelState.provider ?? "") }   // [provider-manager]

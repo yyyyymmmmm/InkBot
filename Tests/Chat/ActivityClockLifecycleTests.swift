@@ -6,6 +6,131 @@ import UIKit
 @MainActor
 @Suite("ActivityClock and ChatActivityController lifecycle", .serialized)
 struct ActivityClockLifecycleTests {
+    @Test func turnHistoryRespectsRequestBoundariesAndGatewayVisibility() {
+        let session = ActivityLifecycleSession()
+        let chat = ChatViewController(session: session)
+        let tool = ToolCall(id: "read", name: "read_file", title: "Read", argsText: nil, summary: nil,
+                            state: .done, durationSeconds: 1)
+        let first = ChatMessage(id: "a", role: .assistant, parts: [.tool(tool)], timestamp: nil, rowId: nil)
+        let prompt = ChatMessage(id: "b", role: .user, parts: [.text("Next")], timestamp: nil, rowId: nil)
+        session.messages = [first, prompt]
+        #expect(chat.activity.turnHistoryAction() == nil)
+        #expect(chat.activity.turnHistory(endingAt: first.id).steps.count == 1)
+        let answer = ChatMessage(id: "c", role: .assistant, parts: [.reasoning("Plan")], timestamp: nil, rowId: nil)
+        session.messages.append(answer)
+        #expect(chat.activity.turnHistory(endingAt: nil).thought == "Plan")
+        #expect(chat.activity.turnHistory(endingAt: nil).steps.isEmpty)
+        #expect(chat.activity.turnHistoryAction()?.accessibilityIdentifier == "chat.more.turn-history")
+        session.displayFlags.showReasoning = false
+        #expect(chat.activity.turnHistoryAction() == nil)
+        session.messages[2].parts.append(.tool(tool))
+        session.displayFlags.toolProgressOff = true
+        #expect(chat.activity.turnHistoryAction() == nil)
+        var failure = tool
+        failure.state = .failed
+        session.messages[2].parts = [.tool(failure)]
+        #expect(chat.activity.turnHistory(endingAt: nil).steps.first?.call.state == .failed)
+        #expect(chat.activity.turnHistory(endingAt: "missing").isEmpty)
+    }
+
+    @Test func planPrecedesFirstReplyAndCoexistsWithSummary() {
+        let session = ActivityLifecycleSession()
+        let chat = ChatViewController(session: session)
+        session.messages = [ChatMessage(id: "prompt", role: .user, parts: [.text("Inspect")], timestamp: nil, rowId: nil)]
+        session.displayFlags.toolProgressOff = true
+        session.activity.liveTodos = [TodoItem(id: "task", content: "Inspect entries", status: .inProgress)]
+        let early = chat.activity.turnHistory(endingAt: nil)
+        #expect(early.plan == "Inspect entries")
+        #expect(early.request == "prompt")
+        #expect(early.running)
+        #expect(early.thought == nil)
+        #expect(chat.activity.turnHistoryAction() != nil)
+        session.messages.append(ChatMessage(id: "response", role: .assistant, parts: [.reasoning("Compare totals")],
+                                            timestamp: nil, rowId: nil))
+        let both = chat.activity.turnHistory(endingAt: "response")
+        #expect(both.plan == early.plan)
+        #expect(both.thought == "Compare totals")
+        session.displayFlags.showReasoning = false
+        let hidden = chat.activity.turnHistory(endingAt: nil)
+        #expect(hidden.plan == early.plan)
+        #expect(hidden.thought == nil)
+        session.isRunning = false
+        #expect(chat.activity.turnHistory(endingAt: nil).plan == nil)
+    }
+
+    @Test func workHistoryDoesNotRepeatVisibleProgressAsThought() {
+        let session = ActivityLifecycleSession()
+        let chat = ChatViewController(session: session)
+        let tool = ToolCall(id: "scan", name: "read_file", title: "Read", argsText: nil, summary: nil,
+                            state: .done, durationSeconds: 1)
+        session.isRunning = false
+        session.displayFlags.showReasoning = false
+        session.messages = [
+            ChatMessage(id: "prompt", role: .user, parts: [.text("Inspect")], timestamp: nil, rowId: nil),
+            ChatMessage(id: "response", role: .assistant, parts: [.reasoning("Hidden summary"),
+                .text("<think>Hidden block</think>Checking totals"), .tool(tool), .text("Totals match")],
+                        timestamp: nil, rowId: nil),
+        ]
+        let record = chat.activity.turnHistory(endingAt: "response")
+        #expect(record.thought == nil)
+        #expect(record.steps.count == 1)
+        #expect(!record.running)
+
+        var input = ChatRowBuilder.Input(messages: session.messages, isRunning: false, botName: "", expanded: [])
+        input.activity.style = .rows
+        let folded = ChatActivityController.history(in: session.messages[1...], flags: session.displayFlags, input: input)
+        #expect(folded.thought == "Checking totals")
+        #expect(folded.steps.count == 1)
+    }
+
+    @Test func workSheetKeepsStatusOnIndividualTools() {
+        let call = ToolCall(id: "read", name: "read_file", title: "Read", argsText: nil, summary: nil,
+                            state: .running, durationSeconds: nil)
+        let step = StepsListViewController.Step(messageId: "response", call: call)
+        let sheet = StepsListViewController(steps: [step], live: true)
+        sheet.loadViewIfNeeded()
+        #expect(sheet.navigationItem.subtitle == nil)
+        #expect(StepLineCell.status(call) == String(localized: "Running"))
+
+        var record = ChatActivityController.TurnHistory()
+        record.steps = [step]
+        record.steps[0].call.state = .failed
+        record.running = true
+        sheet.apply(record)
+        #expect(sheet.navigationItem.subtitle == nil)
+        #expect(StepLineCell.status(record.steps[0].call) == String(localized: "Failed"))
+        record.running = false
+        sheet.apply(record)
+        #expect(sheet.navigationItem.subtitle == nil)
+        #expect(sheet.tableView.numberOfRows(inSection: 0) == 1)
+    }
+
+    @Test func hiddenContinuationKeepsItsAnchorInTheEarlierTurn() {
+        let session = ActivityLifecycleSession()
+        let chat = ChatViewController(session: session)
+        session.messages = [
+            ChatMessage(id: "prompt", role: .user, parts: [.text("Inspect")], timestamp: nil, rowId: nil),
+            ChatMessage(id: "anchor", role: .assistant, parts: [.reasoning("Earlier")], timestamp: nil, rowId: nil),
+        ]
+        session.hiddenTurnAnchor = "anchor"
+        session.activity.liveTodos = [TodoItem(id: "check", content: "Verify", status: .inProgress)]
+        let pending = chat.activity.turnHistory(endingAt: nil)
+        #expect(pending.thought == nil)
+        #expect(pending.request == "anchor")
+        #expect(pending.plan == "Verify")
+        session.messages.append(ChatMessage(id: "continuation", role: .assistant, parts: [.reasoning("Current")],
+                                            timestamp: nil, rowId: nil))
+        let earlier = chat.activity.turnHistory(endingAt: "anchor")
+        #expect(earlier.thought == "Earlier")
+        #expect(earlier.request == "prompt")
+        #expect(earlier.plan == nil)
+        #expect(!earlier.running)
+        let current = chat.activity.turnHistory(endingAt: nil)
+        #expect(current.request == "anchor")
+        #expect(current.thought == "Current")
+        #expect(current.running)
+    }
+
     private final class Subscriber {}
 
     @Test(arguments: [Head.defaultShapeHead(profile: "ivy"), Head.defaultMatrixHead(profile: "ivy")])
@@ -209,10 +334,10 @@ private final class ActivityLifecycleSession: ChatSessionModel, ChatActivityProv
     var liveStep: ToolLine? { nil }
     var statusIsWorking: Bool { true }
     var providerWait: String? { nil }
-    var displayFlags: DisplayFlags { DisplayFlags() }
+    var displayFlags = DisplayFlags()
     var activityStore: ActivityStore?
     var activityRuntimeId: String? { "fixture-runtime" }
-    var hiddenTurnAnchor: String? { nil }
+    var hiddenTurnAnchor: String?
     var revealedSteps: Set<String> = []
     func start() {}
     func stopObserving() {}

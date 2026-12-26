@@ -201,6 +201,7 @@ struct GoalTeamView: View {
     @Bindable var model: GoalTeamModel
     var onHeight: (CGFloat) -> Void = { _ in }
     @ScaledMetric(relativeTo: .body) private var faceSize: CGFloat = dp(28)
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -211,7 +212,7 @@ struct GoalTeamView: View {
                         .foregroundStyle(Color.inkBotLabel2)
                         .accessibilityAddTraits(.isHeader)
                     if let title = model.goal?.title {
-                        Text(title).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel3).lineLimit(1)
+                        Text(title).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     }
                     Spacer(minLength: 8)
                     if DeviceWord.isMac {
@@ -236,15 +237,18 @@ struct GoalTeamView: View {
                     .padding(.top, dp(10))
                     .accessibilityIdentifier("goal.team.note")
 
-                HStack(spacing: dp(8)) {
+                let controls = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(8)))
+                    : AnyLayout(HStackLayout(spacing: dp(8)))
+                controls {
                     if model.pick.lead != nil { reviewMenu }
-                    Spacer(minLength: 8)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                     Button { model.done() } label: {
                         Text("Done")
                             .font(Font.inkBot(.subheadline, weight: .semibold))
                             .foregroundStyle(Color.inkBotOnTintFill)
                             .padding(.horizontal, dp(20))
-                            .frame(minHeight: dp(36))
+                            .frame(minHeight: DeviceWord.isMac ? dp(36) : 44)
                             .background(Capsule().fill(Color.inkBotTintFill))
                             .contentShape(Capsule())
                     }
@@ -266,20 +270,28 @@ struct GoalTeamView: View {
     private func row(_ bot: (id: String, name: String, head: JSONValue?)) -> some View {
         let on = model.pick.has(bot.id)
         let leads = model.pick.lead == bot.id
-        return HStack(spacing: dp(10)) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4)))
+            : AnyLayout(HStackLayout(spacing: dp(10)))
+        return layout {
             Button { model.toggle(bot.id) } label: {
                 HStack(spacing: dp(10)) {
                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
                         .font(Font.inkBot(.title3))
                         .foregroundStyle(on ? Color.inkBotTint : Color.inkBotLabel3)
                         .accessibilityHidden(true)
-                    HeadImage(raw: bot.head, profile: bot.id, size: faceSize).frame(width: faceSize, height: faceSize).accessibilityHidden(true)
-                    Text(bot.name).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
-                    Spacer(minLength: 8)
-                    if leads {
-                        Text("Leads").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
-                            .accessibilityIdentifier("goal.team.leads.\(bot.id)")
+                    if !typeSize.isAccessibilitySize {
+                        HeadImage(raw: bot.head, profile: bot.id, size: faceSize).frame(width: faceSize, height: faceSize).accessibilityHidden(true)
                     }
+                    VStack(alignment: .leading, spacing: dp(4)) {
+                        Text(bot.name).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        if leads {
+                            Text("Leads").font(Font.inkBot(.footnote, weight: .medium)).foregroundStyle(Color.inkBotLabel2)
+                                .accessibilityIdentifier("goal.team.leads.\(bot.id)")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(minHeight: dp(44))
                 .contentShape(Rectangle())
@@ -290,7 +302,9 @@ struct GoalTeamView: View {
             .accessibilityHint(on ? String(localized: "Takes it off this goal") : String(localized: "Puts it on this goal"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAddTraits(on ? .isSelected : [])
-            .accessibilityAction(named: String(localized: "Make Lead")) { if on && !leads { model.makeLead(bot.id) } }
+            .accessibilityActions {
+                if on && !leads { Button("Make Lead") { model.makeLead(bot.id) } }
+            }
             .accessibilityIdentifier("goal.team.row.\(bot.id)")
             if on && !leads {
                 Button { model.makeLead(bot.id) } label: {
@@ -300,7 +314,8 @@ struct GoalTeamView: View {
                         .padding(.horizontal, dp(10))
                         .frame(minHeight: dp(30))
                         .background(Capsule().fill(Color.inkBotFill3))
-                        .contentShape(Capsule())
+                        .frame(minHeight: DeviceWord.isMac ? dp(30) : 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Make \(bot.name) the Lead")
@@ -323,7 +338,7 @@ struct GoalTeamView: View {
                 }
             }
         } label: {
-            QuickAddChip(words: words == "Off" ? "Check-in Off" : "Check-in " + words, symbol: "calendar.badge.clock", set: words != "Off")
+            QuickAddChip(words: words == "Off" ? String(localized: "Check-in Off") : String(localized: "Check-in, \(words)"), symbol: "calendar.badge.clock", set: words != "Off")
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Check-in, \(words)")

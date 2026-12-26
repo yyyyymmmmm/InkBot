@@ -1,8 +1,5 @@
-// [offline] The header's words for the gateway link, in one place (docs/spec/3x-offline.md §5.1, §5.2), so the Bots
-// subtitle, the page tabs' subtitle, the gateway switcher and the reconnect notice can never disagree about "Offline".
-// The link reads "Offline" while the connection is offline, and once it has been reconnecting for 120 s (the web app's
-// retry cycle turning offline); "Signed Out" once the gateway ended this phone's session and the user put signing in
-// off.
+// Navigation surfaces only account issues that require intervention. Detailed transport
+// state and outage duration remain available to connection diagnostics.
 
 import Foundation
 
@@ -14,16 +11,23 @@ nonisolated enum HeaderLink {
     static let signedOut = String(localized: "Signed Out")
 
     static func isOffline(_ state: ConnectionState, reconnectingFor: TimeInterval?) -> Bool {
-        switch state {
+        switch state.forDisplay {
         case .offline: true
         case .reconnecting: (reconnectingFor ?? 0) >= offlineAfter
         default: false
         }
     }
 
-    /// The line under a title, nil when the link is fine (or still making its first connection).
+    /// Automatic recovery never changes a navigation title or displaces a cached list.
+    /// Account settings can still inspect the underlying connection state.
+    static func navigationWords(_ state: ConnectionState) -> String? {
+        if case .signedOut = state { return signedOut }
+        return nil
+    }
+
+    /// Detailed link status for connection diagnostics.
     static func words(_ state: ConnectionState, reconnectingFor: TimeInterval?) -> String? {
-        switch state {
+        switch state.forDisplay {
         case .signedOut: signedOut
         case .offline: offline
         case .reconnecting: isOffline(state, reconnectingFor: reconnectingFor) ? offline : reconnecting
@@ -60,9 +64,8 @@ nonisolated enum HeaderLink {
     func words(_ state: ConnectionState) -> String? { HeaderLink.words(state, reconnectingFor: reconnectingFor) }
 }
 
-/// [connect-fast] The chat's "Reconnecting…" (its composer and its status line) waits as the headers' subtitle does
-/// (spec 02 §6.5, 2 s): a reconnect that finishes inside the wait shows nothing at all. The desktop does the same
-/// (apps/desktop gateway-liveness-policy: a quiet reconnect is not announced).
+/// A brief recovery does not need a queued-delivery hint. A longer one can
+/// explain why an active local outbox has not sent yet.
 nonisolated struct ReconnectWordsGate: Sendable {
     static let delay: TimeInterval = 2
     private(set) var since: Date?

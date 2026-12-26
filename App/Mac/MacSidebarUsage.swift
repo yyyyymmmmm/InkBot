@@ -461,16 +461,15 @@ private final class UsageRing: UIControl {
         caption.textAlignment = .center
         caption.numberOfLines = 1
         caption.adjustsFontSizeToFitWidth = true
-        caption.minimumScaleFactor = 0.72
+        caption.minimumScaleFactor = MacSidebar.shrink(caption.font, least: 0.85)
         caption.lineBreakMode = .byTruncatingTail
         caption.isUserInteractionEnabled = false
         caption.translatesAutoresizingMaskIntoConstraints = false
         addSubview(caption)
 
         let railInner = (MacSidebar.compactRailWidth - 2 * MacSidebar.contentInset).rounded()
-        let boxWidth = min(railInner, max(side + dp(18), railInner))
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: boxWidth),
+            widthAnchor.constraint(equalToConstant: railInner),
             ringHost.topAnchor.constraint(equalTo: topAnchor, constant: dp(4)),
             ringHost.centerXAnchor.constraint(equalTo: centerXAnchor),
             ringHost.widthAnchor.constraint(equalToConstant: side),
@@ -665,12 +664,17 @@ private struct SidebarUsagePanelView: View {
                         ForEach(block.gauges) { gauge in
                             let label = SidebarUsage.shortTitle(gauge)
                             VStack(alignment: .leading, spacing: dp(2)) {
-                                HStack(alignment: .firstTextBaseline) {
-                                    Text(label).foregroundStyle(Color.inkBotLabel).lineLimit(1)
-                                    Spacer(minLength: 12)
-                                    // One line: "7% left · resets in 2h 12m" broke after "in" at the panel's width.
-                                    Text(gauge.detail).foregroundStyle(Color.inkBotLabel2).monospacedDigit()
-                                        .lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
+                                ViewThatFits(in: .horizontal) {
+                                    HStack(alignment: .firstTextBaseline, spacing: InkBotSpacing.itemGap) {
+                                        Text(label).foregroundStyle(Color.inkBotLabel).fixedSize()
+                                        Spacer(minLength: 0)
+                                        Text(gauge.detail).foregroundStyle(Color.inkBotLabel2).monospacedDigit().fixedSize()
+                                    }
+                                    VStack(alignment: .leading, spacing: InkBotSpacing.titleGap) {
+                                        Text(label).foregroundStyle(Color.inkBotLabel)
+                                        Text(gauge.detail).foregroundStyle(Color.inkBotLabel2).monospacedDigit()
+                                    }
+                                    .fixedSize(horizontal: false, vertical: true)
                                 }
                                 .font(Font.inkBot(.footnote))
                                 UsageBar(left: gauge.left, elapsed: gauge.elapsed, height: dp(6))

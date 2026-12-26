@@ -59,6 +59,26 @@ nonisolated struct SessionsPull {
     }
 }
 
+/// Shared by the session and agent lists. The chat push callback means the
+/// screen has been inserted, which can be earlier than the end of the slide.
+@MainActor enum ListChatTransition {
+    static func phone(_ tabs: UITabBarController?) -> Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && (tabs as? MainTabController)?.split?.isDouble != true
+    }
+
+    static func push(_ chat: UIViewController, on navigation: UINavigationController, animated: Bool,
+                     done: @escaping () -> Void) {
+        let single = phone(navigation.tabBarController)
+        let animate = animated && (!single || !InkBotMotion.reduced)
+        ChatViewController.push(chat, on: navigation, animated: animate) {
+            if single, animate, let transition = navigation.transitionCoordinator,
+               transition.viewController(forKey: .to) === chat,
+               transition.animate(alongsideTransition: nil, completion: { _ in done() }) { return }
+            done()
+        }
+    }
+}
+
 final class SessionsViewController: UIViewController, UICollectionViewDelegate, UISearchResultsUpdating {
     private let services: any AppServices
     private let makeChat: (any ChatSessionModel) -> UIViewController
@@ -67,6 +87,10 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
     private(set) var collectionView: UICollectionView!
     private(set) var dataSource: UICollectionViewDiffableDataSource<String, String>!
     private var sessionsByID: [String: SessionSummary] = [:]
+    /// Only iPhone's single-line list uses these groups. Build them once per
+    /// snapshot so sizing a title never walks the entire roster.
+    private var titlePeers: [String: [String]]?
+    private nonisolated static func titleLead(_ title: String) -> String { String(title.prefix(6)) }
     private var displayMode: SessionDisplayMode = DeviceWord.isMac ? .list : .load()
     private var agentRail: SessionAgentRail?
     private var treeRows: [String: SessionTree.Row] = [:]
@@ -224,6 +248,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         var badge: Int?
         var mark: SessionProjectState?
         var tally: Int?
+        var filtersPending: Bool
         var caption: String?
         var firstProject: Bool
         var firstOwnGroup: Bool
@@ -351,7 +376,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         return (bar, bar.inkBotTrailingButtonRect)
     }
     func openSearchFromKeyboard() { barCapsule?.openSearch() }   // [m9/ipad] Command-F, Command-Shift-F
-    private let swipePeek = SwipePeek(key: SwipePeek.sessionsKey, markerId: "sessions.peek", revealColor: .systemOrange, symbol: "pin.fill")
+    private let swipePeek = SwipePeek(key: SwipePeek.sessionsKey, markerId: "sessions.peek", revealColor: InkBotPalette.actionOrange, symbol: "pin.fill")
     static let peekKey = SwipePeek.sessionsKey
 
     var store: SessionStore? { (services as? SessionsServices)?.sessionStore }
@@ -473,9 +498,12 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                                       title: String(localized: "Sessions"),
                                       search: { [weak self] in self?.barCapsule?.openSearch() },
                                       add: barCapsule.composeItem, secondary: barCapsule.filterItem,
-                                      reservesInset: false)
+                                      reservesInset: false, phoneTitleID: "sessions.pageTitle")
             header.bindGateways(titleSwitcher)
             inkHeader = header
+            // Match the other phone tabs. The host follows the full safe area,
+            // including the status bar, title, search and any active filters.
+            ListBarAppearance.clipListBelowFixedHeader(collectionView)
         }
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.pulledToRefresh() }, for: .valueChanged)
@@ -523,7 +551,14 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        swipePeek.cancel()
         inkHeader?.willDisappear(animated)
+    }
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { swipePeek.cancel() }
+
+    func collectionView(_ collectionView: UICollectionView, didHighlightItemAt indexPath: IndexPath) {
+        swipePeek.cancel()
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -665,7 +700,11 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             rail.isHidden = !show
             view.setNeedsLayout()
         }
-        if show { rail.configure(bots: chipBots, picked: pickedBot, accountId: services.account?.id) }
+        if show {
+            let live = store
+            let focus = ListWork.byProfile(services.sessions) { live?.turnFailure(for: $0) != nil }
+            rail.configure(bots: chipBots, picked: pickedBot, accountId: services.account?.id, focus: focus)
+        }
     }
 
     private func layoutAgentRail() {
@@ -732,7 +771,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                    self.freshKeys.contains(id) || self.freshPinnedKeys.contains(id) {
                     let faces = !(self.freshLayout || self.projectLayout) || (self.listPrefs?.botFaces ?? true)
                     let showsFace = faces && self.agentRail?.isHidden != false && self.treeRows[id]?.hasChildren != true
-                    let start = gutter + (showsFace ? InkBotSpacing.iconSlot + InkBotSpacing.itemGap : 0)
+                    let start = gutter + (showsFace ? InkBotListStyle.slot + InkBotListStyle.gap : 0)
                     separator.bottomSeparatorVisibility = .visible
                     separator.bottomSeparatorInsets = .init(top: 0, leading: start, bottom: 0, trailing: gutter)
                 }
@@ -743,8 +782,9 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 return separator
             }
             let list = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
-            // The web's date dividers scroll with the rows; pinned, the clear header sat over the rows beneath it.
-            list.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true }
+            // On iPhone, transparent date headers travel with their rows under the fixed search bar.
+            let pinSections = UIDevice.current.userInterfaceIdiom != .phone
+            list.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = pinSections }
             // [project-cards] An open card's rows are as wide as the card, so a swipe moves a chat inside it and its
             // buttons sit inside it. The header (the card's top, "Projects" over the first) keeps the list's width.
             let open = self?.isOpenCard(section) == true
@@ -873,6 +913,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             }
             let phoneList = UIDevice.current.userInterfaceIdiom == .phone && !self.isProjectPage
                 && !self.searching && !isOpenClaw
+            let peers = self.titlePeers.map { $0[Self.titleLead(displayed.title)] ?? [] }
             let time: String
             if phoneList, let date = session.lastActive,
                Calendar.current.isDateInToday(date) || Calendar.current.isDateInYesterday(date) {
@@ -903,20 +944,19 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             let toggle: () -> Void = { [weak self] in
                 guard let self, let branch, self.treeRows[id]?.id == branch.id, !self.revealingBranches else { return }
                 if self.collapsedBranches.remove(branch.id) == nil { self.collapsedBranches.insert(branch.id) }
-                self.reload(animated: !UIAccessibility.isReduceMotionEnabled)
+                self.reload(animated: !InkBotMotion.reduced)
             }
-            let row = UIHostingConfiguration {
-                SessionRowView(session: displayed, ownerName: owner.name, ownerHead: owner.head,
-                               time: time, busy: busy, detail: detail, muted: muted,
-                               origin: origin, compact: compact, shortPreview: short, card: card, fresh: fresh, faces: showFace,
-                               recentLayout: self.freshLayout || self.projectLayout, codingProject: coding, onProjectPage: onProjectPage,
-                               branchLead: branchLead,
-                               nested: nested, nestedLast: nestedLast, pinnedPile: pinnedPile,
-                               showOwnerInline: showOwnerInline, projectLabel: projectLabel, onPR: onPR, onMore: onMore,
-                               phoneList: phoneList, turnFailure: failure,
-                               treeRow: branch, toggleBranch: canFold ? toggle : nil)
-            }.inkBotMargins()
-            .margins(.all, 0)
+            let content = SessionRowView(session: displayed, ownerName: owner.name, ownerHead: owner.head,
+                                         time: time, busy: busy, detail: detail, muted: muted,
+                                         origin: origin, compact: compact, shortPreview: short, card: card, fresh: fresh, faces: showFace,
+                                         recentLayout: self.freshLayout || self.projectLayout, codingProject: coding, onProjectPage: onProjectPage,
+                                         branchLead: branchLead,
+                                         nested: nested, nestedLast: nestedLast, pinnedPile: pinnedPile,
+                                         showOwnerInline: showOwnerInline, projectLabel: projectLabel, onPR: onPR, onMore: onMore,
+                                         phoneList: phoneList, titlePeers: peers, turnFailure: failure,
+                                         treeRow: branch, toggleBranch: canFold ? toggle : nil)
+            content.registerSwipe(on: cell)
+            let row = UIHostingConfiguration { content }.inkBotMargins().margins(.all, 0)
             // [sessions-layout] A one-line row is as tall as it draws itself (44 pt), not the list's taller least row.
             cell.contentConfiguration = compact || card != nil || fresh != nil ? row.minSize(height: 0) : row
             // [project-cards] A chat's second row (in its project, while New for You has it too) is told apart.
@@ -1368,6 +1408,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         let quiet: SessionQuietLine? = !searching && id == SessionListPipeline.openClawAutomationsId
             ? SessionQuietLine(symbol: "clock", time: ListTime.string(group.newest)) : nil
         let tally = (summary == nil && quiet == nil && badge == nil && !searching && group.total > 0) ? group.total : nil
+        let filtersPending = section == 0 && headerModel.pendingInFirstGroup
         let signature = HeaderSignature(
             section: section,
             id: id,
@@ -1376,6 +1417,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             badge: badge,
             mark: mark,
             tally: tally,
+            filtersPending: filtersPending,
             caption: caption,
             firstProject: firstProject,
             firstOwnGroup: firstOwnGroup,
@@ -1435,6 +1477,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         header.renderedHeaderSignature = AnyHashable(signature)
         let view = SessionDateHeaderView(title: title, onNewChat: onNewChat, onLook: onLook, onSettings: onSettings,
                                          onRename: onRename, onDelete: onDelete, fold: fold,
+                                         filterPending: filtersPending ? { [weak self] in self?.pickStatus(.needsYou) } : nil,
                                          order: order, dropTarget: dropTarget, summary: summary, badge: badge,
                                          // [three-piles] the piles have no state of their own (each row says its own);
                                          // [project-by-status] By Status's sections do.
@@ -2326,6 +2369,11 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             branches = SessionTree.project(&groups, accountID: services.account?.id ?? "", preserveSections: preserve,
                                            collapsed: collapsedBranches, revealingMatches: revealingBranches)
         }
+        let combinePending = SessionsHeaderModel.canCombinePending(groups.first, count: headerModel.pendingCount)
+        if headerModel.pendingInFirstGroup != combinePending {
+            headerModel.pendingInFirstGroup = combinePending
+            view.setNeedsLayout()
+        }
         let directory = !searching && !isOpenClaw && projectLayout && !isProjectPage
             && (DeviceWord.isMac || store?.projectRowsOpenPages == true)
         let page = projectPageKey
@@ -2347,6 +2395,14 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             collectionView.collectionViewLayout.invalidateLayout()
         }
         sessionsByID = Dictionary(sessions.map { (Self.key($0), $0) }, uniquingKeysWith: { first, _ in first })
+        if UIDevice.current.userInterfaceIdiom == .phone, !isProjectPage, !searching {
+            let names = sessions.lazy.map(\.title).filter { !$0.isEmpty }
+            titlePeers = Dictionary(grouping: names, by: Self.titleLead).filter { $0.value.count > 1 }
+        } else {
+            titlePeers = nil
+        }
+        // A sibling can be added or renamed while this row itself stays unchanged.
+        let peerSignatures = titlePeers?.mapValues(\.hashValue)
         let fresh = !searching && (freshLayout || isOpenClaw)
         // [card-gutters] Group By Recent's narrower face column: every row is drawn again as the grouping flips.
         // [slim-rail] And Bot Faces off's slimmer one.
@@ -2462,6 +2518,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             guard let session = sessionsByID[id] else { continue }
             var hasher = Hasher()
             hasher.combine(session)
+            if let peerSignatures { hasher.combine(peerSignatures[Self.titleLead(session.title)]) }
             hasher.combine(store?.turnFailure(for: session))
             if searching { hasher.combine(query); hasher.combine(rawSnippets[SessionStore.writeKey(id: session.id, profile: session.profile)]) }
             hasher.combine(ListTime.string(session.lastActive))
@@ -2790,33 +2847,48 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             (tabBarController as? MainTabController)?.split?.dismissInkBotPanels()
             return
         }
-        if UIDevice.current.userInterfaceIdiom == .phone, let failure = store?.turnFailure(for: session) {
-            openChat(model: services.chat(for: session), failure: failure)
-        } else { openChat(session) }
+        let began = CACurrentMediaTime()
+        let failure = UIDevice.current.userInterfaceIdiom == .phone ? store?.turnFailure(for: session) : nil
+        openChat(model: services.chat(for: session), failure: failure, selectedTitle: session.title, began: began)
     }
 
     /// Pushes a session's chat (a row, or the chat a branch made).
     /// `fresh`: a chat just started with Compose or Command-N. In the phone layout it always sits directly on the
     /// list, whatever was open when the key was pressed.
     func openChat(_ session: SessionSummary, fresh: Bool = false) {
-        openChat(model: services.chat(for: session), fresh: fresh)
+        openChat(model: services.chat(for: session), fresh: fresh, failure: nil, selectedTitle: session.title)
     }
 
     /// Pushes the chat screen for `model` (a listed chat's, or a new chat's that makes its session as it opens).
-    func openChat(model: any ChatSessionModel, fresh: Bool = false) {
-        openChat(model: model, fresh: fresh, failure: nil)
+    func openChat(model: any ChatSessionModel, fresh: Bool = false, animated: Bool = true) {
+        openChat(model: model, fresh: fresh, failure: nil, animated: animated)
     }
 
-    private func openChat(model: any ChatSessionModel, fresh: Bool = false, failure: String?) {
+    private func openChat(model: any ChatSessionModel, fresh: Bool = false, failure: String?, selectedTitle: String? = nil,
+                          animated: Bool = true, began: CFTimeInterval? = nil) {
         ChatViewController.dropHeldPush()   // [mac-feel] the Mac opens the newest pick; a chat still held gives way
         guard let navigation = navigationController, !opening else { return }
         Haptics.play(.soft)
-        bringListToFront(navigation, always: fresh)
         let chat = makeChat(model)
+        #if DEBUG
+        (chat as? ChatViewController)?.listOpenStart = began
+        #endif
         chat.hidesBottomBarWhenPushed = true
         chat.navigationItem.largeTitleDisplayMode = .never
-        (chat as? ChatViewController)?.focusesOnAppear = fresh
+        SessionStrip.configurePhoneEntry(chat, agent: fresh, services: services, selectedTitle: selectedTitle)
+        (chat as? ChatViewController)?.focusesOnAppear = fresh && animated
         (chat as? ChatViewController)?.listFailureOnAppear = failure
+        // Prepare the final stack before changing tabs, or replace the old
+        // conversation in one step. Don't briefly expose the list in between.
+        if let tabs = navigation.tabBarController, ListChatTransition.phone(tabs),
+           (navigation as? PaneNavigationController)?.standIn == nil,
+           let first = navigation.viewControllers.first,
+           tabs.selectedViewController !== navigation || (fresh && navigation.viewControllers.count > 1) {
+            navigation.setViewControllers([first, chat], animated: false)
+            if tabs.selectedViewController !== navigation { tabs.selectedViewController = navigation }
+            return
+        }
+        bringListToFront(navigation, always: fresh)
         opening = true
         // A push whose completion never fires must not leave every later open ignored.
         let token = UUID()
@@ -2824,7 +2896,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             if self?.openingToken == token { self?.opening = false }
         }
-        ChatViewController.push(chat, on: navigation) { [weak self] in
+        ListChatTransition.push(chat, on: navigation, animated: animated) { [weak self] in
             guard let self, self.openingToken == token else { return }
             self.opening = false
         }
@@ -3078,14 +3150,7 @@ extension SessionsViewController {
         searchFailed = false
         searchTask?.cancel()
         searchTask = nil
-        if !text.isEmpty, let store {
-            // Global search covers archived (Done) chats too — ensure archived sessions are loaded on first search.
-            if searchesAllChats, store.archivedLoadState == .idle {
-                Task { [weak self] in
-                    _ = await store.loadArchived()
-                    self?.reload(animated: false)
-                }
-            }
+        if !text.isEmpty, store != nil {
             // Return consumes the same pending request as the typing timer, never a second read.
             pendingSearch = { [weak self] in self?.startFullTextSearch() }
             searchTask = Task { [weak self] in
@@ -3111,6 +3176,10 @@ extension SessionsViewController {
         guard pendingSearch != nil, searching, let store else { return }
         pendingSearch = nil
         searchTask?.cancel()
+        // Cached archive matches are already visible. Revalidate only once the query settles.
+        if searchesAllChats, store.archivedLoadState == .idle, !store.client.isGatewayDown {
+            Task { await store.loadArchived() }
+        }
         let text = query
         let scope = searchScope()
         let profiles = scope.bot.map { [$0] } ?? Array(Set(services.bots.map(\.id) + store.sessions.map(\.profile)))
@@ -3163,8 +3232,7 @@ extension SessionsViewController {
         }
         let local = listed.filter { session in
             guard included(session) else { return false }
-            let row = store?.storedRow(session)
-            return SessionSearch.matches(session, query: query, cwd: row?.cwd, lineageRoot: row?.lineageRootId)
+            return store?.matchesLocalSearch(session, query: query) ?? SessionSearch.matches(session, query: query)
         }
         let server = searchHits.compactMap { hit -> SessionSummary? in
             if let loaded = known[SessionStore.writeKey(id: hit.sessionId, profile: hit.profile)] {

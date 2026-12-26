@@ -12,7 +12,154 @@ import Testing
         event("tool.start", ["name": .string(name), "tool_id": .string("t-\(name)"), "args": .object(args)], runtime: runtime)
     }
 
-    @Test func namesTheNewestStepUntilTheReplyWrites() {
+    @Test func onlyShowKnownModelNamesAndConfirmedProviderStates() {
+        #expect(ProviderWait.text("⏳ Connecting to model…") == ProviderWait.connecting)
+        #expect(ProviderWait.text("⏳ Connecting to model… example.invalid").isEmpty)
+        #expect(ProviderWait.caption(ProviderWait.connecting, model: "private/unknown") == "Connecting…")
+        #expect(ProviderWait.starting(model: "openai/gpt-6") == "Starting GPT…")
+        #expect(ProviderWait.waiting(model: "claude-example") == "Waiting for Claude…")
+        #expect(ProviderWait.waiting(model: "private/unknown") == "Waiting for model…")
+        let limited = ProviderWait.text("⚠️ Rate limited — retrying in 4s")
+        #expect(ProviderWait.caption(limited, model: "custom") == "Retrying…")
+        #expect(ProviderWait.caption("⚠ Provider overloaded", model: "custom") == "Model busy")
+        #expect(ProviderWait.caption("⏳ waiting on https://example.invalid", model: "custom") == "Waiting for model…")
+    }
+
+    @Test func livePreviewsOnlyUseTheCurrentToolsReportedProgress() {
+        var steps = LiveSteps()
+        _ = steps.handle(Self.event("status.update", ["kind": "compacting"]))
+        #expect(steps.byRuntime["r1"] == "Organizing context…")
+        _ = steps.handle(Self.event("status.update", ["kind": "ready"]))
+        #expect(steps.byRuntime.isEmpty)
+        _ = steps.handle(Self.event("tool.generating", ["name": "read_file"]))
+        #expect(steps.byRuntime["r1"] == "Preparing to read a file…")
+        _ = steps.handle(Self.start("read_file", ["path": "notes.md"]))
+        _ = steps.handle(Self.event("tool.progress", ["tool_id": "other", "percent": 75]))
+        _ = steps.handle(Self.event("tool.progress", ["tool_id": "t-read_file", "progress": 12]))
+        #expect(steps.byRuntime["r1"] == "reading notes.md")
+        _ = steps.handle(Self.event("tool.progress", ["tool_id": "t-read_file", "percent": 25]))
+        #expect(steps.byRuntime["r1"] == "reading notes.md · 25%")
+        _ = steps.handle(Self.start("terminal", ["command": "npm test"]))
+        _ = steps.handle(Self.event("tool.progress", ["tool_id": "t-read_file", "percent": 75]))
+        #expect(steps.byRuntime["r1"] == "running npm test")
+        _ = steps.handle(Self.event("tool.complete", ["tool_id": "t-terminal"]))
+        #expect(steps.byRuntime["r1"] == "reading notes.md · 75%")
+        _ = steps.handle(Self.event("message.complete"))
+        #expect(steps == LiveSteps())
+    }
+
+    @Test @MainActor func startupGraceEndsAtTwoSecondsAndYieldsToGatewayEvents() async throws {
+        let h = try ChatHarness()
+        try h.setPage("24", "perf-page-latest-24.json")
+        let s = h.make()
+        #expect(await h.open())
+        h.client.onCall { method, _ in method == "prompt.submit" ? ["status": "streaming"] : [:] }
+        s.modelState.model = "gpt-6"
+        s.send("Check notes")
+        let id = try #require(h.lastUser?.id)
+        #expect(await waitUntil { s.receipts[id] == .accepted })
+        let start = try #require(s.turn.armedAt)
+        s.activityLink.clock = { start.addingTimeInterval(1.99) }
+        s.refreshPreparationStatus()
+        #expect(s.activityLink.showsInitialDots && s.providerWait == nil)
+        s.activityLink.clock = { start.addingTimeInterval(2) }
+        s.refreshPreparationStatus()
+        #expect(s.providerWait == "Starting GPT…")
+        await h.emit([h.event("message.start")])
+        #expect(s.providerWait == "Waiting for GPT…")
+        await h.emit([h.event("thinking.delta", ["text": "⏳ Retrying…"])])
+        #expect(s.providerWait == "Retrying…")
+        await h.emit([h.event("tool.generating", ["name": "read_file"])])
+        #expect(s.providerWait == nil && !s.activityLink.showsInitialDots)
+        await h.emit([h.event("message.complete", ["text": "Done", "status": "complete"])])
+        #expect(s.providerWait == nil && !s.activityLink.showsInitialDots)
+    }
+
+    @Test @MainActor func connectionSharesGraceAndYieldsToTheFirstRealContent() async throws {
+        let h = try ChatHarness()
+        try h.setPage("24", "perf-page-latest-24.json")
+        let s = h.make()
+        #expect(await h.open())
+        h.client.onCall { method, _ in method == "prompt.submit" ? ["status": "streaming"] : [:] }
+        s.modelState.model = "gpt-6"
+        s.send("Hello")
+        let id = try #require(h.lastUser?.id)
+        #expect(await waitUntil { s.receipts[id] == .accepted })
+        let start = try #require(s.turn.armedAt)
+        s.activityLink.clock = { start.addingTimeInterval(0.44) }
+        await h.emit([h.event("message.start"), h.event("thinking.delta", ["text": "⏳ Connecting to model…"])])
+        #expect(s.activityLink.showsInitialDots && s.providerWait == nil)
+        s.activityLink.clock = { start.addingTimeInterval(2.13) }
+        s.refreshPreparationStatus()
+        #expect(s.activityLink.showsInitialDots && s.providerWait == nil)
+        s.activityLink.clock = { start.addingTimeInterval(2.5) }
+        s.refreshPreparationStatus()
+        #expect(s.providerWait == "Connecting to GPT…")
+        await h.emit([h.event("message.delta", ["text": ""]), h.event("reasoning.delta", ["text": ""])])
+        #expect(s.providerWait == "Connecting to GPT…")
+        s.activityLink.clock = { start.addingTimeInterval(2.6) }
+        await h.emit([h.event("thinking.delta", ["text": ""])])
+        #expect(s.providerWait == "Connecting to GPT…" && !s.activityLink.showsInitialDots)
+        s.activityLink.clock = { start.addingTimeInterval(3.25) }
+        s.refreshPreparationStatus()
+        #expect(s.providerWait == "Waiting for GPT…")
+        await h.emit([h.event("thinking.delta", ["text": "⏳ Connecting to model…"])])
+        await h.emit([h.event("thinking.delta", ["text": "↻ Retrying…"])])
+        #expect(s.providerWait == "Retrying…")
+        await h.emit([h.event("thinking.delta", ["text": ""])])
+        #expect(s.providerWait == "Waiting for GPT…")
+        await h.emit([h.event("message.delta", ["text": "Hi"])])
+        #expect(s.providerWait == nil && !s.activityLink.showsInitialDots)
+        await h.emit([h.event("thinking.delta", ["text": "⏳ Connecting to model…"])])
+        #expect(s.providerWait == nil)
+        await h.emit([h.event("message.complete", ["text": "Hi", "status": "complete"])])
+        #expect(s.providerWait == nil && !s.activityLink.showsInitialDots)
+    }
+
+    @Test @MainActor func fastHandshakeDoesNotFlashOrHoldTheAnswer() async throws {
+        let h = try ChatHarness()
+        try h.setPage("24", "perf-page-latest-24.json")
+        let s = h.make()
+        #expect(await h.open())
+        h.client.onCall { method, _ in method == "prompt.submit" ? ["status": "streaming"] : [:] }
+        s.modelState.model = "gpt-6"
+        s.send("Short reply")
+        let id = try #require(h.lastUser?.id)
+        #expect(await waitUntil { s.receipts[id] == .accepted })
+        let start = try #require(s.turn.armedAt)
+        s.activityLink.clock = { start.addingTimeInterval(0.45) }
+        await h.emit([h.event("message.start"), h.event("thinking.delta", ["text": "⏳ Connecting to model…"])])
+        s.activityLink.clock = { start.addingTimeInterval(2.1) }
+        s.refreshPreparationStatus()
+        #expect(s.activityLink.showsInitialDots && s.providerWait == nil)
+        await h.emit([h.event("thinking.delta", ["text": ""]), h.event("message.delta", ["text": "Ready"])])
+        #expect(s.providerWait == nil && !s.activityLink.showsInitialDots)
+        #expect(s.messages.last?.role == .assistant)
+        await h.emit([h.event("message.complete", ["text": "Ready", "status": "complete"])])
+    }
+
+    @Test @MainActor func queueDoesNotBecomeModelStartupWhenTheClockAdvances() async throws {
+        let h = try ChatHarness()
+        try h.setPage("24", "perf-page-latest-24.json")
+        let s = h.make()
+        #expect(await h.open())
+        h.client.onCall { method, _ in method == "prompt.submit" ? ["status": "queued", "admission_id": "ours"] : [:] }
+        s.send("queued")
+        let id = try #require(h.lastUser?.id)
+        #expect(await waitUntil { s.receipts[id] == .accepted })
+        let start = try #require(s.turn.armedAt)
+        s.activityLink.clock = { start.addingTimeInterval(5) }
+        s.refreshPreparationStatus()
+        #expect(s.providerWait == "Queued")
+        await h.emit([h.event("thinking.delta", ["text": "↻ Retrying…"])])
+        #expect(s.providerWait == "Queued")
+        await h.emit([h.event("message.start", ["admission_id": "ours"])])
+        #expect(s.providerWait == ProviderWait.waiting(model: s.modelState.model))
+        await h.emit([h.event("message.delta", ["text": "Ready"])])
+        #expect(s.providerWait == nil)
+    }
+
+    @Test func namesOnlyAnUnfinishedStep() {
         var steps = LiveSteps()
         let changed1 = steps.handle(Self.event("message.start"))
         #expect(!changed1)
@@ -20,12 +167,12 @@ import Testing
         let changed2 = steps.handle(Self.start("read_file", ["path": .string("/Users/x/app/package.json")]))
         #expect(changed2)
         #expect(steps.byRuntime["r1"] == "reading package.json")
-        // A finished step stays named through the thinking after it (the thinking row's rule).
+        // The tool has finished. A thinking gap does not extend its lifetime.
         let changed3 = steps.handle(Self.event("tool.complete", ["name": .string("read_file"), "tool_id": .string("t-read_file")]))
-        #expect(!changed3)
+        #expect(changed3)
         let changed4 = steps.handle(Self.event("reasoning.delta", ["text": .string("Let me check")]))
         #expect(!changed4)
-        #expect(steps.byRuntime["r1"] == "reading package.json")
+        #expect(steps.byRuntime["r1"] == nil)
         let changed5 = steps.handle(Self.start("terminal", ["command": .string("cd /Users/x/app && npm test")]))
         #expect(changed5)
         #expect(steps.byRuntime["r1"] == "running npm test")
@@ -41,6 +188,21 @@ import Testing
         #expect(steps.byRuntime["r1"] == nil)
         let changed9 = steps.handle(Self.event("message.delta", ["text": .string(" More.")]))
         #expect(!changed9)   // nothing to clear: no change
+    }
+
+    @Test func concurrentToolsReturnToTheLastStillRunningAction() {
+        var steps = LiveSteps()
+        _ = steps.handle(Self.start("read_file", ["path": .string("notes.md")]))
+        _ = steps.handle(Self.start("terminal", ["command": .string("npm test")]))
+        let stale = steps.handle(Self.event("tool.complete", ["tool_id": .string("old")]))
+        #expect(!stale)
+        #expect(steps.byRuntime["r1"] == "running npm test")
+        let changed = steps.handle(Self.event("tool.complete", ["tool_id": .string("t-terminal")]))
+        #expect(changed)
+        #expect(steps.byRuntime["r1"] == "reading notes.md")
+        _ = steps.handle(Self.event("message.complete"))
+        #expect(steps.byRuntime.isEmpty)
+        #expect(steps == LiveSteps())
     }
 
     @Test func theTurnsEndClearsIt() {

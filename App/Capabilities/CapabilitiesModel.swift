@@ -911,6 +911,9 @@ final class CapabilitiesModel {
         guard let service else { return }
         guard isConnected else { waitForLink(); return }
         let profile = self.profile
+        // A second reload on the same screen supersedes the pending response,
+        // even when the shared read started only a few milliseconds ago.
+        if serversLoading { store?.supersedeConnectorReads(profile) }
         serverRevision += 1
         let read = serverRevision
         func current() -> Bool { read == serverRevision && service === self.service && !Task.isCancelled }

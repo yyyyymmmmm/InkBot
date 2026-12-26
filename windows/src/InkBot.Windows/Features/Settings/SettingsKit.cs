@@ -23,7 +23,7 @@ internal static class Kit
     /// Room between cards. SettingsPage owns the horizontal insets once, outside nested and asynchronously built forms.
     public static FrameworkElement Page(params UIElement?[] sections)
     {
-        var stack = new StackPanel { Spacing = 22, Padding = new Thickness(0, 8, 0, 32) };
+        var stack = new StackPanel { Spacing = 20, Padding = new Thickness(0, 8, 0, 32) };
         foreach (var s in sections) if (s != null) stack.Children.Add(s);
         return stack;
     }
@@ -33,11 +33,15 @@ internal static class Kit
     {
         var section = new StackPanel { Spacing = 6 };
         if (header != null)
-            section.Children.Add(new TextBlock
+        {
+            var label = new TextBlock
             {
-                Text = header, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(14, 0, 0, 0),
-                Foreground = B("TextFillColorSecondaryBrush"),
-            });
+                Text = header, TextWrapping = TextWrapping.Wrap, FontSize = 13, FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(14, 0, 14, 0), Foreground = B("InkBotSettingsHintBrush"),
+            };
+            AutomationProperties.SetHeadingLevel(label, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+            section.Children.Add(label);
+        }
         section.Children.Add(Card(rows));
         if (footer != null) section.Children.Add(Footer(footer));
         return section;
@@ -46,10 +50,10 @@ internal static class Kit
     public static TextBlock Footer(string text) => new()
     {
         Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 14, 0),
-        Foreground = B("TextFillColorSecondaryBrush"), IsTextSelectionEnabled = false,
+        Foreground = B("InkBotSettingsHintBrush"), IsTextSelectionEnabled = false,
     };
 
-    /// Rows in one card, a hairline between each. Follows `ThemeState.ShapeRadius(ShapeRole.Card, 10)` so Hermes Look
+    /// Rows in one card, a hairline between each. Follows `ThemeState.ShapeRadius(ShapeRole.Card, 16)` so Hermes Look
     /// Corners morph every settings card live.
     public static Border Card(params UIElement?[] rows)
     {
@@ -59,15 +63,15 @@ internal static class Kit
         {
             if (row == null) continue;
             if (!first)
-                stack.Children.Add(new Border { Height = 1, Margin = new Thickness(48, 0, 0, 0), Background = B("DividerStrokeColorDefaultBrush") });
+                stack.Children.Add(new Border { Height = 1, Margin = new Thickness(48, 0, 0, 0), Background = B("InkBotSettingsHairBrush") });
             stack.Children.Add(row);
             first = false;
         }
         return new Border
         {
             Child = stack,
-            CornerRadius = new CornerRadius(ThemeService.State.ShapeRadius(ShapeRole.Card, 10)),
-            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(ThemeService.State.ShapeRadius(ShapeRole.Card, 16)),
+            BorderThickness = new Thickness(ThemeService.SystemHighContrast || ThemeService.State.ContrastApplies ? 1 : 0),
             Background = B("CardBackgroundFillColorDefaultBrush"),
             BorderBrush = B("CardStrokeColorDefaultBrush"),
         };
@@ -81,11 +85,11 @@ internal static class Kit
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         if (glyph != null)
-            grid.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Foreground = B("TextFillColorPrimaryBrush") });
-        var words = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            grid.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Foreground = B("InkBotSettingsIconBrush") });
+        var words = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, Foreground = B("TextFillColorPrimaryBrush") });
         if (note != null)
-            words.Children.Add(new TextBlock { Text = note, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = B("TextFillColorSecondaryBrush") });
+            words.Children.Add(new TextBlock { Text = note, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = B("InkBotSettingsHintBrush") });
         Grid.SetColumn(words, glyph == null ? 0 : 1);
         if (glyph == null) Grid.SetColumnSpan(words, 2);
         grid.Children.Add(words);
@@ -94,6 +98,8 @@ internal static class Kit
             t.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(t, 2);
             grid.Children.Add(t);
+            if (t is ComboBox or TextBlock)
+                InkBot.Shell.FieldLayout.Fit(grid, t, glyph == null ? 0 : 1, 2);
         }
         return grid;
     }
@@ -162,7 +168,7 @@ internal static class Kit
             Glyph = "\uE70D",
             FontSize = 10,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = B("TextFillColorSecondaryBrush"),
+            Foreground = B("InkBotSettingsHintBrush"),
         };
         face.Children.Add(label);
         Grid.SetColumn(chevrons, 1);
@@ -183,31 +189,38 @@ internal static class Kit
         if (id != null) AutomationProperties.SetAutomationId(button, id);
         ToolTipService.SetToolTip(button, value);
         button.Click += (_, _) => click();
-        return Row(glyph, title, note, button, id);
+        var row = Row(glyph, title, note, button, id);
+        InkBot.Shell.FieldLayout.Fit(row, button, glyph == null ? 0 : 1, 2);
+        return row;
     }
 
     /// A row that opens a page: its value, then a chevron.
     public static Button Nav(string? glyph, string title, string? value, Action open, string? id = null)
     {
-        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        if (value != null)
-            trailing.Children.Add(new TextBlock
+        var chevron = new FontIcon { Glyph = "", FontSize = 11, Foreground = B("InkBotSettingsChevronBrush"), VerticalAlignment = VerticalAlignment.Center };
+        var row = Row(glyph, title, null, chevron, id);
+        if (!string.IsNullOrEmpty(value))
+        {
+            // Keep the navigation affordance at the edge even if the value moves below its label.
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(chevron, 3);
+            var detail = new TextBlock
             {
-                Text = value,
-                MaxWidth = DefaultPickerMaxWidth,
-                MaxLines = 1,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = B("TextFillColorSecondaryBrush"),
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-        trailing.Children.Add(new FontIcon { Glyph = "", FontSize = 11, Foreground = B("TextFillColorTertiaryBrush"), VerticalAlignment = VerticalAlignment.Center });
-        var row = Row(glyph, title, null, trailing, id);
+                Text = value, MaxWidth = DefaultPickerMaxWidth, MaxLines = 2, TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.CharacterEllipsis, Foreground = B("InkBotSettingsHintBrush"),
+                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right,
+            };
+            Grid.SetColumn(detail, 2);
+            row.Children.Add(detail);
+            InkBot.Shell.FieldLayout.Fit(row, detail, glyph == null ? 0 : 1, 2);
+        }
         var button = new Button
         {
             Content = row, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(0), Tag = id,
         };
+        if (!string.IsNullOrEmpty(value)) ToolTipService.SetToolTip(button, value);
         AutomationProperties.SetName(button, value == null ? title : $"{title}, {value}");
         if (id != null) AutomationProperties.SetAutomationId(button, id);
         button.Click += (_, _) => open();
@@ -230,7 +243,7 @@ internal static class Kit
     /// A label and its value on one line (About's Version).
     public static Grid Value(string title, string value, string? id = null)
     {
-        var text = new TextBlock { Text = value, Foreground = B("TextFillColorSecondaryBrush"), IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap };
+        var text = new TextBlock { Text = value, Foreground = B("InkBotSettingsHintBrush"), IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap };
         if (id != null) AutomationProperties.SetAutomationId(text, id);
         return Row(null, title, null, text);
     }

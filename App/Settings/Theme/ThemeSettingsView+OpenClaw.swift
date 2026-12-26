@@ -1,5 +1,4 @@
-// Following the Control UI is opt-in and one-way. Only explicit saves, selections
-// and imports write to the gateway, even while following is on.
+// Gateway protocol adapter retained for compatibility tests. Local appearance never follows a gateway.
 
 import SwiftUI
 
@@ -10,7 +9,6 @@ final class OpenClawThemeSyncViewModel {
     private let apply: (String, AppearanceSetting?) -> Void
     @ObservationIgnored private var session = 0
     @ObservationIgnored private weak var catalogClient: (any GatewayClient)?
-    @ObservationIgnored private var stopWatchingAccounts: (() -> Void)?
     private var gatewayID: ObjectIdentifier?
 
     var syncEnabled: Bool {
@@ -33,29 +31,6 @@ final class OpenClawThemeSyncViewModel {
     var importError: String? {
         didSet { InkBotAnnounce.say(importError, priority: .high, coalesce: true) }
     }
-
-    convenience init(services: (any AppServices)?) {
-        let pages = services as? any PagesServices
-        self.init(gateway: { [weak pages] in
-            guard let account = pages?.account, account.isOpenClaw,
-                  let gateway = pages?.gateway, gateway.account.id == account.id else { return nil }
-            return gateway
-        }, readOnly: pages?.readOnlyGateway == true, follow: OpenClawThemeSync.isSyncEnabled) { id, mode in
-            if Theme.shared.state.skinID != id { Theme.shared.pick(skin: id) }
-            if let mode, mode != AppearanceSetting.current { AppearanceSetting.current = mode }
-        }
-        // A second window can switch OpenClaw accounts without changing the theme side.
-        // Restart the page's task for a new client, never for ordinary connection or badge updates.
-        if let accounts = (services as? any SettingsServices)?.gateways {
-            let token = accounts.observe { [weak self] in
-                guard let self else { return }
-                self.gatewayID = self.gateway().map { ObjectIdentifier($0) }
-            }
-            stopWatchingAccounts = { [weak accounts] in accounts?.stopObserving(token) }
-        }
-    }
-
-    isolated deinit { stopWatchingAccounts?() }
 
     init(gateway: @escaping () -> (any GatewayClient)?, readOnly: Bool = false, follow: Bool = false,
          apply: @escaping (String, AppearanceSetting?) -> Void) {
@@ -212,172 +187,6 @@ final class OpenClawThemeSyncViewModel {
         }
         guard skinID == ThemeTable.current.state.skinID, mode == AppearanceSetting.current else { return }
         apply(skin.id, fresh.currentMode.flatMap(AppearanceSetting.init(rawValue:)))
-        if manual { noticeMessage = String(localized: "Applied \(skin.label) in InkBot.") }
-    }
-}
-
-struct OpenClawThemeSyncSection: View {
-    @Bindable var model: OpenClawThemeSyncViewModel
-
-    private var footer: String? {
-        guard model.catalog != nil else { return nil }
-        return model.canSave ? nil : String(localized: "This connection has read-only access to themes.")
-    }
-
-    var body: some View {
-        if model.connectionID != nil {
-            Group {
-                if Theme.isDesktop {
-                    VStack(alignment: .leading, spacing: dp(8)) {
-                        DesktopLabel(String(localized: "Gateway Theme Sync"))
-                        DesktopGroup(footer: footer) {
-                            VStack(alignment: .leading, spacing: dp(12)) { rows }
-                        }
-                    }
-                } else {
-                    Section {
-                        rows
-                    } header: {
-                        InkBotSectionLabel { Text("Gateway Theme Sync") }
-                    } footer: {
-                        if let footer { InkBotSectionFooter { Text(footer) } }
-                    }
-                }
-            }
-            .sheet(isPresented: $model.showingImport) { importSheet }
-        }
-    }
-
-    @ViewBuilder private var rows: some View {
-        if model.unavailable {
-            Text("This gateway doesn’t support theme sync. You can still choose a theme above.")
-                .font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
-        } else if let catalog = model.catalog {
-            Toggle("Follow Gateway Theme", isOn: $model.syncEnabled)
-                .inkBotInkSwitches()
-                .disabled(model.busy && !model.syncEnabled)
-                .onChange(of: model.syncEnabled) { _, on in
-                    if on { Task { await model.perform(.follow) } }
-                }
-                .accessibilityIdentifier("theme.gateway.follow")
-            if let name = catalog.currentName {
-                let mode = catalog.currentMode.flatMap(AppearanceSetting.init(rawValue:))
-                InkBotFormRow(value: name + (mode.map { " · \($0.title)" } ?? "")) { Text("Gateway Theme") }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("theme.gateway.current")
-            }
-            InkBotResponsiveRow {
-                Button("Use Here") { Task { await model.perform(.pull) } }
-                    .inkBotRowActionButtonStyle()
-                    .accessibilityHint("Apply the gateway’s built-in theme and appearance in InkBot.")
-                    .accessibilityIdentifier("theme.gateway.pull")
-            } trailing: {
-                if model.canSave {
-                    Button("Save to Gateway") { Task { await model.perform(.push) } }
-                        .inkBotRowActionButtonStyle()
-                        .accessibilityHint("Use the current InkBot theme and appearance in the OpenClaw Control UI.")
-                        .accessibilityIdentifier("theme.gateway.push")
-                }
-            }
-            .disabled(model.busy)
-
-            let extras = catalog.themes.filter { $0.source != "builtin" }
-            if !extras.isEmpty && model.canSave {
-                Text("These themes change only the OpenClaw Control UI.")
-                    .font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
-                ForEach(extras) { item in
-                    let selected = catalog.currentId == item.id
-                    let sourceLabel = item.source == "plugin" ? String(localized: "Plugin") : item.source == "user" ? String(localized: "User") : item.source.capitalized
-                    Button {
-                        Task { await model.perform(.select(item)) }
-                    } label: {
-                        HStack(spacing: dp(8)) {
-                            InkBotFormRow(value: sourceLabel) {
-                                Text(item.name).foregroundStyle(Color.inkBotLabel)
-                            }
-                            if selected {
-                                Image(systemName: "checkmark").foregroundStyle(Color.inkBotTintText)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .frame(minHeight: DeviceWord.isMac ? MacForm.settingsRowHeight : dp(44))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(model.busy || selected)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                    .accessibilityIdentifier("theme.gateway.extra.\(item.id)")
-                }
-            }
-            if model.canImport {
-                Button("Import Theme JSON…") {
-                    model.importError = nil
-                    model.showingImport = true
-                }
-                .inkBotRowActionButtonStyle()
-                .disabled(model.busy)
-                .accessibilityIdentifier("theme.gateway.import")
-            }
-        }
-        if model.busy {
-            ProgressView("Updating gateway theme…").controlSize(.small)
-        } else if let error = model.errorMessage {
-            Text(error).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
-            if model.catalog == nil {
-                Button("Try Again") { Task { await model.perform(model.syncEnabled ? .follow : .refresh) } }
-                    .inkBotRowActionButtonStyle()
-            }
-        } else if let notice = model.noticeMessage {
-            Text(notice).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
-        }
-    }
-
-    private var importSheet: some View {
-        let id = OpenClawThemeSync.importID(model.importId)
-        let replacing = id.map { id in model.catalog?.themes.contains { $0.id == "user/\(id)" } == true } ?? false
-        return NavigationStack {
-            Form {
-                Section {
-                    InkBotField(label: String(localized: "Theme ID"), description: String(localized: "Use 1–64 letters or digits. Hyphens and underscores are allowed after the first character."),
-                            error: model.importId.isEmpty || id != nil ? nil : String(localized: "Enter a valid theme ID.")) {
-                        TextField("my-theme", text: $model.importId)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .accessibilityLabel("Theme ID")
-                    }
-                    Toggle("Use in Control UI after import", isOn: $model.importApply)
-                } footer: {
-                    InkBotSectionFooter { Text("Custom themes are available in the OpenClaw Control UI only.") }
-                }
-                Section {
-                    TextEditor(text: $model.importJson)
-                        .font(Font.inkBotSystem(.caption, design: .monospaced))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .frame(minHeight: dp(160))
-                        .accessibilityLabel("Theme definition JSON")
-                } header: { InkBotSectionLabel { Text("Theme Definition JSON") } }
-                Section {
-                    if let error = model.importError {
-                        Text(error).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotRed)
-                    }
-                    Button(model.busy ? String(localized: "Importing…") : replacing ? String(localized: "Replace Theme") : String(localized: "Import Theme")) {
-                        Task { await model.perform(.importTheme) }
-                    }
-                    .disabled(id == nil || RosterText.nonBlank(model.importJson) == nil)
-                }
-            }
-            .disabled(model.busy)
-            .inkBotSettingsSpacing()
-            .inkBotGroupedPage()
-            .navigationTitle("Import OpenClaw Theme")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { model.showingImport = false }.disabled(model.busy)
-                }
-            }
-        }
-        .interactiveDismissDisabled(model.busy)
+        if manual { InkBotAnnounce.say(String(localized: "Applied \(skin.label) in InkBot.")) }
     }
 }

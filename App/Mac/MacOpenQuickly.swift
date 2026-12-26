@@ -251,6 +251,9 @@ import UIKit
         field.attributedPlaceholder = NSAttributedString(string: MoreSearch.placeholder,
                                                          attributes: [.foregroundColor: InkBotPalette.label2, .font: body])
         table.reloadData()
+        if groups.isEmpty {
+            table.backgroundView = emptyNote((field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+        }
         sizeTable()
     }
 
@@ -306,7 +309,8 @@ import UIKit
         let fieldH = max(fieldBox.bounds.height, ceil(InkBotFont.preferred(.body).lineHeight) + MacIdiom.pt(20))
         let chrome = topOffset + 12 + fieldH + 6 + 6 + max(view.safeAreaInsets.bottom, 0) + 16
         let room = min(max(view.bounds.height - chrome, 100), 460)
-        tableHeight.constant = groups.isEmpty ? dp(80) : min(room, table.contentSize.height + dp(6))
+        let emptyHeight = max(dp(80), ceil(InkBotFont.preferred(.callout).lineHeight * 2) + dp(24))
+        tableHeight.constant = min(room, groups.isEmpty ? emptyHeight : table.contentSize.height + dp(6))
     }
 
     private var pending: Task<Void, Never>?
@@ -349,7 +353,10 @@ import UIKit
 
     private func emptyNote(_ query: String) -> UIView {
         let note = UILabel()
-        note.text = query.isEmpty ? "No recent chats" : "No results for \u{201C}\(query)\u{201D}"
+        note.text = query.isEmpty ? String(localized: "No recent chats") : String(localized: "No Results for “\(query)”")
+        note.numberOfLines = 2
+        note.lineBreakMode = .byTruncatingTail
+        note.accessibilityLabel = note.text
         note.font = InkBotFont.preferred(.callout)
         note.textColor = InkBotPalette.label2
         note.textAlignment = .center
@@ -366,7 +373,7 @@ import UIKit
     func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat { .leastNormalMagnitude }
 
     func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        (field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Recent" : groups[section].kind.title
+        (field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? String(localized: "Recent") : groups[section].kind.title
     }
 
     /// [mac] Mac polish #63: a heading is the look's section label: the Desktop Look's tracked capitals, as every other
@@ -394,7 +401,7 @@ import UIKit
             if picture.glyph { content.imageProperties.tintColor = InkBotPalette.label2 }
             cell.accessibilityIdentifier = "open-quickly.\(group.kind.rawValue).\(item.id)"
         } else {
-            content.text = "Show all \(group.total) sessions"
+            content.text = String(localized: "Show all \(group.total.formatted()) sessions")
             content.textProperties.font = InkBotFont.preferred(.body)
             content.textProperties.color = InkBotPalette.tintText
             content.image = UIImage(systemName: "ellipsis")
@@ -413,6 +420,8 @@ import UIKit
         content.imageProperties.maximumSize = CGSize(width: dp(24), height: dp(24))
         content.imageProperties.reservedLayoutSize = CGSize(width: dp(24), height: dp(24))
         content.imageToTextPadding = dp(12)
+        content.textProperties.numberOfLines = 2
+        content.textToSecondaryTextVerticalPadding = InkBotSpacing.titleGap
         cell.contentConfiguration = content
         mark(cell, selected: indexPath == marked)
         return cell
@@ -487,7 +496,7 @@ import UIKit
             let item = group.rows[next.row]
             words = [item.title, item.detail, "\(next.row + 1) of \(group.total)"]
         } else {
-            words = [String(localized: "Show all \(group.total) sessions")]
+            words = [String(localized: "Show all \(group.total.formatted()) sessions")]
         }
         InkBotAnnounce.say(words.filter { !$0.isEmpty }.joined(separator: ", "))
         table.scrollToRow(at: next, at: .none, animated: false)

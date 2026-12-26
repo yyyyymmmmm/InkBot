@@ -172,6 +172,39 @@ nonisolated struct HostedRoomContext: Codable, Hashable, Sendable {
     }
 }
 
+/// A successful transport alone does not confirm that Hermes answered the intended request.
+nonisolated enum HostedApprovalIssue: Error, LocalizedError, Equatable {
+    case unavailable, unconfirmed
+
+    var errorDescription: String? {
+        switch self {
+        case .unavailable: String(localized: "This group chat approval is no longer available.")
+        case .unconfirmed: String(localized: "Answer unconfirmed. Check the approval before trying again.")
+        }
+    }
+
+    static func check(_ response: JSONValue, requestId: String, choice: ApprovalChoice) throws {
+        guard response["approved"]?.bool == true, let receipt = response["result"] else { throw Self.unconfirmed }
+        for value in [response, receipt] {
+            for field in ["request_id", "prompt_id"] {
+                if let id = value[field], id.string != requestId { throw Self.unconfirmed }
+            }
+            if let decision = value["choice"], decision.string != choice.rawValue { throw Self.unconfirmed }
+        }
+        // Newer gateways identify the resolved prompt. Older gateways count the requests resolved.
+        if let status = receipt["status"] {
+            guard receipt["prompt_id"]?.string == requestId else { throw Self.unconfirmed }
+            switch status.string {
+            case "resolved": return
+            case "already_resolved", "expired", "not_found": throw Self.unavailable
+            default: throw Self.unconfirmed
+            }
+        }
+        if receipt["resolved"] == 0 { throw Self.unavailable }
+        guard receipt["resolved"] == 1 else { throw Self.unconfirmed }
+    }
+}
+
 /// [hosted] One pending decision from `driver_status.pending_actions` (`groups.approve` / retry / discard).
 nonisolated struct HostedPendingAction: Hashable, Sendable, Identifiable {
     var kind: String
@@ -183,7 +216,9 @@ nonisolated struct HostedPendingAction: Hashable, Sendable, Identifiable {
     var description: String?
     var choices: [String] = []
 
-    var id: String { "\(kind):\(taskId):\(executionGeneration):\(requestId ?? "")" }
+    var id: String {
+        "\(kind):\(memberId.utf8.count):\(memberId):\(taskId.utf8.count):\(taskId):\(executionGeneration):\(requestId ?? "")"
+    }
     var isApproval: Bool { kind == "approval" }
     /// Allow Once is only permitted when the gateway gave a reviewable preview and exact request id.
     var isReviewableApproval: Bool {
@@ -194,7 +229,7 @@ nonisolated struct HostedPendingAction: Hashable, Sendable, Identifiable {
     }
 
     init(kind: String, memberId: String, taskId: String, executionGeneration: Int,
-         requestId: String? = nil, command: String? = nil, description: String? = nil, choices: [String] = []) {
+         requestId: String? = nil, command: String? = nil, description: String? = nil, choices: [String] = ["once", "deny"]) {
         self.kind = kind
         self.memberId = memberId
         self.taskId = taskId
@@ -214,7 +249,10 @@ nonisolated struct HostedPendingAction: Hashable, Sendable, Identifiable {
         let reqId = json["request_id"]?.string
             ?? approval?["request_id"]?.string
             ?? approval?["prompt_id"]?.string
-        let choices = (approval?["choices"]?.array ?? []).compactMap(\.string)
+        // Only legacy gateways omitting the field get the two default choices.
+        // An explicit empty or malformed list cannot open up new permissions.
+        let offered = approval?["choices"] ?? json["choices"]
+        let choices = offered.map { $0.array?.compactMap(\.string) ?? [] } ?? ["once", "deny"]
         let trimmedReqId = reqId?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.init(
             kind: kind,

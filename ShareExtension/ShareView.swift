@@ -17,6 +17,10 @@ struct ShareView: View {
     @Bindable var model: ShareModel
     @FocusState private var typing: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.layoutDirection) private var direction
+
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     var body: some View {
         NavigationStack {
@@ -74,7 +78,7 @@ struct ShareView: View {
                 .listStyle(.insetGrouped)
                 .scrollDismissesKeyboard(.interactively)
                 .disabled(isBusy)
-                .accessibilityHidden(isSent)
+                .accessibilityHidden(isBusy)
                 .opacity(isBusy ? 0.45 : 1)
                 // A failed send's message is the list's last box: brought into view, so the sheet doesn't look as if
                 // nothing happened when it sits below a long list of bots (UX study 2026-10-19 #89).
@@ -177,8 +181,8 @@ struct ShareView: View {
                     .accessibilityIdentifier("share.oversized.remove")
                 }
                 .rowPadding()
-                .swipeActions(edge: .trailing) {
-                    Button(ShareSheetState.remove, role: .destructive) { model.remove(item) }
+                .swipeActions(edge: phone && direction == .rightToLeft ? .leading : .trailing, allowsFullSwipe: !phone) {
+                    Button(ShareSheetState.remove, systemImage: "minus.circle", role: .destructive) { model.remove(item) }
                 }
             }
         }
@@ -189,11 +193,15 @@ struct ShareView: View {
     @ViewBuilder private func itemRow(_ item: SharedItem) -> some View {
         switch item.kind {
         case .link(let url):
-            HStack(spacing: 12) {
+            HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
                 Image(systemName: "link").font(.title3).foregroundStyle(.tint).frame(minWidth: 28).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(url.host() ?? url.absoluteString).font(.body.weight(.medium)).lineLimit(2).truncationMode(.middle)
-                    Text(url.absoluteString).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    if let host = url.host(), !host.isEmpty {
+                        Text(host).font(.body.weight(.medium)).lineLimit(typeSize.isAccessibilitySize ? nil : 2).truncationMode(.middle)
+                        Text(url.absoluteString).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    } else {
+                        Text(url.absoluteString).font(.body.weight(.medium)).lineLimit(3).truncationMode(.middle)
+                    }
                 }
             }
             .rowPadding()
@@ -209,10 +217,10 @@ struct ShareView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("share.text")
         case .file, .image:
-            HStack(spacing: 12) {
+            HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
                 Image(systemName: "doc").font(.title3).foregroundStyle(.secondary).frame(minWidth: 28).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(item.name).font(.body.weight(.medium)).lineLimit(2).truncationMode(.middle)
+                    Text(item.name).font(.body.weight(.medium)).lineLimit(typeSize.isAccessibilitySize ? nil : 2).truncationMode(.middle)
                     Text(ByteCountFormatter.string(fromByteCount: Int64(item.bytes), countStyle: .file))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -248,16 +256,19 @@ struct ShareView: View {
     }
 
     private func botRow(_ bot: ShareBot) -> some View {
-        HStack(spacing: 12) {
-            BotFace(bot: bot, picture: model.face(bot))
+        let selected = model.selection == bot.key
+        return HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
+            if !typeSize.isAccessibilitySize { BotFace(bot: bot, picture: model.face(bot)) }
             VStack(alignment: .leading, spacing: 4) {
-                Text(bot.name).font(.body.weight(.medium)).foregroundStyle(bot.canReceive ? .primary : .secondary)
+                Text(bot.name).font(.body.weight(selected ? .semibold : .medium)).foregroundStyle(bot.canReceive ? .primary : .secondary)
                 Text(ShareSheetState.subtitle(bot)).font(.subheadline).foregroundStyle(.secondary)
             }
-            Spacer(minLength: 8)
-            if model.selection == bot.key {
-                Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.tint)
-            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Hold the check column even before selection so long names don't jump to a new line.
+            Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.tint)
+                .opacity(selected ? 1 : 0)
+                .accessibilityHidden(true)
         }
         .padding(.vertical, 13)
         .contentShape(Rectangle())
@@ -303,10 +314,11 @@ struct ShareView: View {
                 }
             }
             .animation(nil, value: model.phase)
-            .padding(.horizontal, 28).padding(.vertical, 24)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, typeSize.isAccessibilitySize ? 16 : 28).padding(.vertical, 24)
             .frame(minWidth: 160)
             .glassEffect(.regular, in: .rect(cornerRadius: 24))
-            .padding(.horizontal, 32)
+            .padding(.horizontal, typeSize.isAccessibilitySize ? 12 : 32)
             .transition(.opacity)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(isSent ? "share.sent" : "share.progress")

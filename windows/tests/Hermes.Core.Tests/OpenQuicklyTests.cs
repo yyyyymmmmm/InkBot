@@ -17,10 +17,10 @@ public class OpenQuicklyTests
 
     /// Pages, bots, sessions, settings and actions as `MoreSearch.Results` ranks them (the panel's typed groups).
     private static IReadOnlyList<MoreSearch.Group> Results(string q) => MoreSearch.Results(q,
-        pages: [I("kanban", "Kanban", "Sidebar"), I("usage", "Usage", "Sidebar"), I("themes", "Themes Gallery", "Sidebar")],
+        pages: [I("kanban", "Kanban", "Sidebar"), I("usage", "Usage", "Sidebar"), I("modes", "Appearance Mode Gallery", "Sidebar")],
         bots: [I("otto", "Otto", "Bot"), I("herald", "Herald", "Bot")],
         sessions: [I("otto|s1", "Trip notes", "Otto · Today"), I("ivy|s2", "Otto’s birthday", "Ivy · Today")],
-        settings: [SettingsSearch.Index.Single(e => e.Id == "app:theme")],
+        settings: [SettingsSearch.Index.Single(e => e.Id == "app:appearance")],
         actions: MoreSearch.Actions(new MoreSearch.ActionFacts(Kanban: true, CommandCenter: true)));
 
     private static OpenQuicklyState State(params OpenQuickly.Chat[] chats) =>
@@ -110,7 +110,7 @@ public class OpenQuicklyTests
         Assert.Equal((0, 0), state.Marked);
         state.Type("Herald");
         Assert.Equal("Herald", state.MarkedRow?.Item.Title);
-        state.Type("theme");   // Go To: Themes Gallery; Settings: Theme
+        state.Type("Appearance Mode");   // The exact setting comes after the gallery.
         Assert.Equal([MoreSearch.Kind.GoTo, MoreSearch.Kind.Settings], state.Groups.Select(g => g.Kind));
         Assert.Equal((1, 0), state.Marked);
     }
@@ -155,7 +155,7 @@ public class OpenQuicklyTests
         Assert.Equal(new OpenQuickly.OpenBot("otto"), OpenQuickly.Route(MoreSearch.Kind.Bots, I("otto", "Otto")));
         Assert.Equal(new OpenQuickly.OpenPlace("kanban"), OpenQuickly.Route(MoreSearch.Kind.GoTo, I("kanban", "Kanban")));
         Assert.Equal(new OpenQuickly.OpenSettings(), OpenQuickly.Route(MoreSearch.Kind.GoTo, I("settings", "Settings")));
-        Assert.Equal(new OpenQuickly.OpenSettings("theme"), OpenQuickly.Route(MoreSearch.Kind.Settings, I("app:theme", "Theme")));
+        Assert.Equal(new OpenQuickly.OpenSettings("row:appearance"), OpenQuickly.Route(MoreSearch.Kind.Settings, I("app:appearance", "Appearance Mode")));
         Assert.Equal(new OpenQuickly.NewChat(), OpenQuickly.Route(MoreSearch.Kind.Actions, I("new-chat", "New Chat")));
         Assert.Equal(new OpenQuickly.NewBot(), OpenQuickly.Route(MoreSearch.Kind.Actions, I("new-bot", "New Bot")));
         Assert.Equal(new OpenQuickly.OpenPlace("kanban", "new-task"), OpenQuickly.Route(MoreSearch.Kind.Actions, I("new-task", "New Kanban Task")));

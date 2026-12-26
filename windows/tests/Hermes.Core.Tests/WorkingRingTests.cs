@@ -24,7 +24,7 @@ public class WorkingRingTests
     {
         Assert.Equal("hqn.workingRing", WorkingRing.Key);
         Assert.Equal("Working Ring", WorkingRing.Label);
-        Assert.Equal("Working Ring is the moving line around a bot or chat while it works. Off, its working dots and “Working…” still show.", WorkingRing.Note);
+        Assert.Equal("Outline active bots and chats. The status remains visible when this is off.", WorkingRing.Note);
         Assert.Equal("Bots & Sessions", WorkingRing.SectionTitle);
         Assert.Equal("theme.workingRing", WorkingRing.AutomationId);
         Assert.Equal("row:working-ring", WorkingRing.RowTarget);

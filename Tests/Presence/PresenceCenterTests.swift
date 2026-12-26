@@ -395,7 +395,60 @@ private func replyDone(_ session: String) -> GatewayEvent {
         PresenceNotice.Alert(profile: profile, name: name, kind: .browser, face: nil)
     }
 
-    @Test func aHeldCapsuleStaysHeldWhenAnotherBotTakesIt() throws {
+    @Test func inputRequestsOutrankRepliesAndRepliesOutrankRoutineActivity() throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let notice = PresenceNotice.shared
+        let replies = ReplyPeek.shared
+        notice.dismiss(up: false)
+        replies.dismiss(up: false)
+        defer { notice.dismiss(up: false); replies.dismiss(up: false) }
+        let reply = PeekAlert(name: "Ivy", body: "Done.", session: "sample", profile: "ivy", face: nil)
+        let ask = PresenceNotice.Alert(profile: "wren", name: "Wren", kind: .browserAsk, face: nil)
+        let activity = alert("ivy", "Ivy")
+        notice.show(activity, in: window) { _ in }
+        #expect(notice.view?.window === window)
+        let shown = replies.show(reply, in: window) { _ in }
+        #expect(shown && !notice.isShowing)
+        let duplicate = replies.show(reply, in: window) { _ in }
+        #expect(!duplicate)
+        notice.show(activity, in: window) { _ in }
+        #expect(replies.isShowing && !notice.isShowing)
+        notice.show(ask, in: window) { _ in }
+        let blocked = replies.show(reply, in: window) { _ in }
+        #expect(!blocked && !replies.isShowing)
+        notice.show(activity, in: window) { _ in }
+        #expect(notice.showingProfile == "wren")
+    }
+
+    @Test func lateReplyTouchesCannotOpenTheNewTarget() throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let replies = ReplyPeek.shared
+        replies.dismiss(up: false)
+        defer { replies.dismiss(up: false) }
+        let reply = PeekAlert(name: "Ivy", body: "Done.", session: "sample", profile: "ivy", face: nil)
+        var other = reply
+        other.accountId = "second"
+        var opened = false
+        replies.show(reply, in: window) { _ in }
+        let old = try #require(replies.view)
+        old.onHold?(true)
+        let replaced = replies.show(other, in: window) { _ in }
+        #expect(!replaced)
+        old.onHold?(false)
+        let presented = replies.show(other, in: window) { _ in }
+        #expect(presented && old.accessibilityValue == "+1")
+        replies.dismiss(up: false)
+        replies.show(reply, in: window) { _ in opened = true }
+        old.onTap?()
+        old.onDismiss?()
+        #expect(!opened && replies.isShowing)
+        replies.view?.onTap?()
+        #expect(opened && !replies.isShowing)
+    }
+
+    @Test func aHeldCapsuleKeepsItsOriginalTapTarget() throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
@@ -408,11 +461,11 @@ private func replyDone(_ session: String) -> GatewayEvent {
         // A finger (or VoiceOver's cursor) on it: no timer.
         notice.hold(true)
         #expect(!notice.timerArmed)
-        // The same bot again, then another bot: the capsule is refreshed and handed over, still held.
+        // Neither the same bot nor a different bot can hijack the pending tap.
         notice.show(alert("ivy", "Ivy"), in: window) { watched.append($0.profile) }
         #expect(!notice.timerArmed, "a refresh under a finger does not start the 8 s")
         notice.show(alert("default", "Hermes"), in: window) { watched.append($0.profile) }
-        #expect(!notice.timerArmed && notice.showingProfile == "default")
+        #expect(!notice.timerArmed && notice.showingProfile == "ivy")
         // Let go: now it runs.
         notice.hold(false)
         #expect(notice.timerArmed)
@@ -423,13 +476,13 @@ private func replyDone(_ session: String) -> GatewayEvent {
         // Tapped: Watch runs for the bot it shows now, once, and the capsule and its timer go.
         let view = notice.view
         view?.onTap?()
-        #expect(watched == ["default"])
+        #expect(watched == ["ivy"])
         #expect(!notice.isShowing && !notice.timerArmed)
         // The capsule that left can still end a gesture: it speaks for nobody.
         view?.onTap?()
         view?.onHold?(.touch, true)
         view?.onDismiss?()
-        #expect(watched == ["default"] && !notice.timerArmed)
+        #expect(watched == ["ivy"] && !notice.timerArmed)
 
         // A new capsule starts with no holds, whatever the last one was left with.
         notice.show(alert("ivy", "Ivy"), in: window) { watched.append($0.profile) }

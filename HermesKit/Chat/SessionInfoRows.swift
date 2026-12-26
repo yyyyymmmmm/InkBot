@@ -235,13 +235,16 @@ enum SessionInfoRows {
     nonisolated static func copyText(_ rows: [SessionInfoRow]) -> String { rows.map(\.copyText).joined(separator: "\n") }
 
     /// The gateway link's words under its host (`S/phone-header-state.ts:83-92`).
-    nonisolated static func gatewayNote(_ state: ConnectionState) -> String {
+    nonisolated static func gatewayNote(_ state: ConnectionState, routes: GatewayRoutes? = nil, active: URL? = nil) -> String {
         switch state {
-        case .ready: String(localized: "Connected")
-        case .connecting: String(localized: "Connecting…")
-        case .reconnecting: String(localized: "Reconnecting…")
-        case .offline: String(localized: "Offline")
-        case .signedOut: String(localized: "Signed Out")   // as the field, the status line and Settings say it
+        case .ready:
+            if let routes, active == routes.lan { return String(localized: "Connected via LAN") }
+            if let routes, active == routes.remote { return String(localized: "Connected remotely") }
+            return String(localized: "Connected")
+        case .connecting: return String(localized: "Connecting…")
+        case .reconnecting: return String(localized: "Reconnecting…")
+        case .offline: return String(localized: "Offline")
+        case .signedOut: return String(localized: "Signed Out")
         }
     }
 

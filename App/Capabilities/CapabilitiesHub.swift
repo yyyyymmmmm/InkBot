@@ -29,7 +29,7 @@ final class CapabilitiesHubController: UIHostingController<InkBotScaledRoot<Capa
 @MainActor enum CapabilitiesPages {
     /// Reuse the established catalog, Git installer and installed-plugin controls. Their
     /// models must start on the profile selected in the center, even when opened from search.
-    static func deployment(router: SettingsRouter, settingsPage: Bool) -> UIViewController {
+    static func deployment(router: SettingsRouter, settingsPage: Bool, reveal: String? = nil) -> UIViewController {
         let services = router.services
         let account = services.account?.id
         func open(_ profile: String, market: Bool) {
@@ -49,7 +49,7 @@ final class CapabilitiesHubController: UIHostingController<InkBotScaledRoot<Capa
             }
         }
         return SettingsPageController(title: "扩展与更新", InkBotDeploymentView(
-            services: services,
+            services: services, updateRouter: router, reveal: reveal,
             openPlugins: { open($0, market: false) },
             openMarket: { open($0, market: true) }
         ))
@@ -100,7 +100,6 @@ struct CapabilitiesHubView: View {
     var reveal: String? = nil
     @State private var revealed: String?
     @State private var didReveal = false
-    @State private var checkAutomatically = true
 
     /// Also gates both search results so they never lead to a missing control.
     static func canUpdatePlugins(_ app: AppModel?) -> Bool {
@@ -108,32 +107,32 @@ struct CapabilitiesHubView: View {
         return app.settingsHub.capabilitiesStore?.readOnlyGateway != true
     }
 
-    static let footer = String(localized: "Each bot has its own. Choose the bot at the top of each page.")
     static let composioFooter = String(localized: "Apps through your own Composio API key, shared by the bots you choose.")
     static var showsComposio: Bool { ConnectAppsFeature.isOn }
 
     var body: some View {
         let status = CapabilitiesIssues.moreStatus()
         let unified = Self.canUpdatePlugins(services as? AppModel)
+        let updateCount = PluginUpdateReminder.shared.hubValue
+        let updatesInCenter = unified && !DeviceWord.isMac
         ScrollViewReader { proxy in
             List { Group {
                 if unified {
-                    deploymentSection
+                    deploymentSection(value: updatesInCenter ? updateCount : nil)
                 }
                 Section {
                     ForEach(CapabilitiesTab.allCases) { tab in
                         let issue = tab == .connectors ? status : nil
-                        // [plugin-updates] Plugins says how many have an update ("2 Updates").
-                        let updates = tab == .plugins ? PluginUpdateReminder.shared.hubValue : nil
-                        directoryLink(tab, value: issue?.text ?? updates, issue: issue != nil)
+                        let updates = tab == .plugins && !updatesInCenter ? updateCount : nil
+                        NavRow(title: tab.title, systemImage: tab.symbol, value: issue?.text ?? updates, valueIsIssue: issue != nil) {
+                            router.push(CapabilitiesPages.page(tab, services: services, settingsPage: settingsPage))
+                        }
                             .accessibilityLabel(tab.title)
                             .accessibilityValue(issue?.spoken ?? updates ?? "")
                             .accessibilityHint(DeviceWord.isMac ? "" : tab.purpose)
                             .accessibilityIdentifier("capabilities.row.\(tab.rawValue)")
                     }
-                } footer: { InkBotSectionFooter {
-                    Text(Self.footer)
-                } }
+                }
                 if settingsPage, router.gatewaySettings?.configStore != nil {
                     Section {
                         SettingsLink(item: .config("browser"), router: router)
@@ -142,16 +141,18 @@ struct CapabilitiesHubView: View {
                 }
                 if Self.showsComposio && services.account != nil {
                     Section {
-                        NavRow(title: ComposioRow.title, systemImage: ComposioRow.symbol) {
+                        NavRow(title: DeviceWord.isMac ? ComposioRow.title : String(localized: "Apps"),
+                               systemImage: ComposioRow.symbol, value: DeviceWord.isMac ? nil : ComposioRow.title) {
                             router.push(ConnectAppsScreens.makeRoot(services: services))
                         }
+                        .accessibilityHint(DeviceWord.isMac ? "" : Self.composioFooter)
                         .accessibilityIdentifier("capabilities.row.composio")
-                    } footer: { InkBotSectionFooter {
-                        Text(Self.composioFooter)
-                    } }
+                    } footer: {
+                        if DeviceWord.isMac { InkBotSectionFooter { Text(Self.composioFooter) } }
+                    }
                 }
-                if let app = services as? AppModel, Self.canUpdatePlugins(app) {
-                    pluginUpdatesSection(app: app)
+                if DeviceWord.isMac, let app = services as? AppModel, unified {
+                    PluginUpdateControls(app: app, router: router, revealed: revealed)
                 }
             }.inkBotMacSettingsRowInsets() }
             .inkBotGroupedPage()   // [desktoplook] the page follows the skin
@@ -171,53 +172,32 @@ struct CapabilitiesHubView: View {
         }
     }
 
-    @ViewBuilder private func directoryLink(_ tab: CapabilitiesTab, value: String?, issue: Bool) -> some View {
-        let open = { router.push(CapabilitiesPages.page(tab, services: services, settingsPage: settingsPage)) }
-        if DeviceWord.isMac {
-            NavRow(title: tab.title, systemImage: tab.symbol, value: value, valueIsIssue: issue, action: open)
-        } else {
-            Button(action: open) {
-                HStack(spacing: dp(12)) {
-                    SettingsIndexIcon(symbol: tab.symbol)
-                    VStack(alignment: .leading, spacing: dp(4)) {
-                        InkBotFormRow(value: value, valueColor: issue ? Color.inkBotRed : nil, controlSuppliesValue: true) {
-                            Text(tab.title).font(Font.inkBot(.body, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
-                        }
-                        Text(tab.purpose).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    SettingsChevron()
-                }
-                .multilineTextAlignment(.leading)
-                .padding(.vertical, dp(6))
-                .contentShape(Rectangle())
-            }
-        }
-    }
-
-    private var deploymentSection: some View {
+    private func deploymentSection(value: String?) -> some View {
         let updating = AddOnUpdate.shared.busy
         return Section {
-            NavRow(title: "扩展与更新", systemImage: "shippingbox") {
+            NavRow(title: "扩展与更新", systemImage: "shippingbox", value: updating ? nil : value) {
                 guard !AddOnUpdate.shared.busy, Self.canUpdatePlugins(services as? AppModel),
                       !(router.navigation?.topViewController is SettingsPageController<InkBotDeploymentView>) else { return }
                 router.push(CapabilitiesPages.deployment(router: router, settingsPage: settingsPage))
             }
             .disabled(updating)
+            .accessibilityValue(updating ? "" : value ?? "")
             .accessibilityIdentifier("settings.inkbot-deployment")
             .revealRow("row:inkbot-deployment", revealed)
-        } footer: { InkBotSectionFooter {
-            if updating {
-                Text("正在更新插件，请在更新完成后管理 InkBot 扩展。")
-            } else {
-                Text("浏览插件市场、管理已安装插件，或为智能体部署技能与提示词。")
-            }
-        } }
+        } footer: {
+            if updating { InkBotSectionFooter { Text("Manage extensions after the plugin update finishes.") } }
+        }
     }
+}
 
-    @ViewBuilder
-    private func pluginUpdatesSection(app: AppModel) -> some View {
+/// The account-wide plugin check is separate from a single agent’s deployment inventory.
+struct PluginUpdateControls: View {
+    let app: AppModel
+    let router: SettingsRouter
+    let revealed: String?
+    @State private var checkAutomatically = true
+
+    var body: some View {
         let update = AddOnUpdate.shared
         let busy = update.busy && update.pluginRun
         Section {
@@ -243,7 +223,7 @@ struct CapabilitiesHubView: View {
             } label: {
                 HStack(spacing: dp(12)) {
                     SettingsRowLabel(title: busy ? update.rowLabel : SettingsSearch.checkPluginUpdatesLabel,
-                                     systemImage: "arrow.down.circle")
+                                     systemImage: "arrow.down.circle", value: busy ? nil : PluginUpdateReminder.shared.hubValue)
                     Spacer(minLength: 16)
                     if busy { ProgressView().controlSize(.small) } else { SettingsChevron() }
                 }
@@ -256,8 +236,6 @@ struct CapabilitiesHubView: View {
             .revealRow("row:check-plugin-updates", revealed)
         } header: { InkBotSectionLabel {
             Text("Plugin Updates")
-        } } footer: { InkBotSectionFooter {
-            Text(PluginUpdateReminder.autoCheckFooter)
         } }
     }
 }

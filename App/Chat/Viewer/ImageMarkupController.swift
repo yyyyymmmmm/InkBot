@@ -556,7 +556,7 @@ final class ImageMarkupController: UIViewController, UITextFieldDelegate {
         noteRow.spacing = dp(8)
 
         noteField.placeholder = String(localized: "Add edit note (optional)…")
-        noteField.font = InkBotFont.preferred(.subheadline)
+        noteField.font = InkBotFont.preferred(.body)
         noteField.adjustsFontForContentSizeCategory = true
         noteField.textColor = .white
         noteField.attributedPlaceholder = NSAttributedString(
@@ -574,7 +574,7 @@ final class ImageMarkupController: UIViewController, UITextFieldDelegate {
         noteField.addAction(UIAction { [weak self] _ in self?.refreshControls() }, for: .editingChanged)
         noteField.accessibilityIdentifier = "markup.note"
         noteField.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        noteField.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(38)).isActive = true
+        noteField.heightAnchor.constraint(greaterThanOrEqualToConstant: DeviceWord.isMac ? dp(38) : dp(44)).isActive = true
         noteRow.addArrangedSubview(noteField)
 
         pinsBadge.font = InkBotFont.style(.caption1, weight: .semibold)
@@ -590,8 +590,8 @@ final class ImageMarkupController: UIViewController, UITextFieldDelegate {
         var subCfg = UIButton.Configuration.filled()
         subCfg.title = submitTitle
         subCfg.cornerStyle = .capsule
-        subCfg.baseBackgroundColor = InkBotPalette.tint
-        subCfg.baseForegroundColor = .white
+        subCfg.baseBackgroundColor = InkBotPalette.tintFill
+        subCfg.baseForegroundColor = InkBotPalette.onTintFill
         subCfg.contentInsets = NSDirectionalEdgeInsets(top: dp(8), leading: dp(14), bottom: dp(8), trailing: dp(14))
         subCfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
             var out = a
@@ -624,8 +624,8 @@ final class ImageMarkupController: UIViewController, UITextFieldDelegate {
         for (t, btn) in toolButtons {
             let active = (t == canvas.tool)
             var cfg = btn.configuration
-            cfg?.background.backgroundColor = active ? InkBotPalette.tint : UIColor.white.withAlphaComponent(0.08)
-            cfg?.baseForegroundColor = active ? .white : UIColor.white.withAlphaComponent(0.8)
+            cfg?.background.backgroundColor = active ? InkBotPalette.tintFill : UIColor.white.withAlphaComponent(0.08)
+            cfg?.baseForegroundColor = active ? InkBotPalette.onTintFill : UIColor.white.withAlphaComponent(0.8)
             btn.configuration = cfg
             btn.isSelected = active
         }

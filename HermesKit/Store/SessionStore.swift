@@ -239,6 +239,8 @@ nonisolated struct SessionsCacheFile: Codable, Sendable {
     var cron: [SidebarSessionRow]
     var messaging: [SidebarSessionRow]
     var openClawGroups: [OpenClawCustomGroup]? = nil
+    // The last archived page belongs to the same account and eviction policy as recents.
+    var archived: [SidebarSessionRow]? = nil
 }
 
 /// "Leading edge if its gap has passed, else one trailing run at lastRun + gap; never stack" (spec 03 §7.7).
@@ -384,13 +386,22 @@ final class SessionStore {
     /// Stored ids of chats where a prompt waits for the user.
     @ObservationIgnored var needsInput: Set<String> = []
     @ObservationIgnored var inputDetails: [String: String] = [:]
+    @ObservationIgnored var inputKinds: [String: NeedsInput] = [:]
 
     // Only the owning gateway's in-memory store holds diagnostic text. Never put
     // provider responses in the list cache, search index or notification preview.
     @ObservationIgnored private var turnFailures: [String: String] = [:]
 
+    // The runtime can report the root while the sidebar already lists a newer segment.
+    // A retry on that segment must also clear the failure from the original turn.
+    private func turnFailureKey(profile: String, id: String) -> String {
+        let row = rowsById[id]
+        let root = row?.profile == profile ? row?.lineageRootId : nil
+        return Self.writeKey(id: root ?? id, profile: profile)
+    }
+
     func recordTurnFailure(profile: String, id: String, details: String?) {
-        let key = Self.writeKey(id: id, profile: profile)
+        let key = turnFailureKey(profile: profile, id: id)
         let message = details.map { String($0.prefix(4096)) }
         guard turnFailures[key] != message else { return }
         turnFailures[key] = message
@@ -398,8 +409,8 @@ final class SessionStore {
     }
 
     func turnFailure(for row: SessionSummary) -> String? {
-        guard !row.isRunning, row.status != .working, row.status != .needsInput, !row.archived else { return nil }
-        return turnFailures[Self.writeKey(id: row.id, profile: row.profile)]
+        guard !turnFailures.isEmpty, !row.isRunning, row.status != .working, row.status != .needsInput, !row.archived else { return nil }
+        return turnFailures[turnFailureKey(profile: row.profile, id: row.id)]
     }
     /// When each bot's projects were last asked for, and the asks in the air.
     @ObservationIgnored var projectsReadAt: [String: ContinuousClock.Instant] = [:]
@@ -515,6 +526,7 @@ final class SessionStore {
     @ObservationIgnored var archivedRows: [SidebarSessionRow] = []
     /// [read-sync] The archived read a list page asked for (`refreshArchivedIfMoved`), one at a time.
     @ObservationIgnored private var archivedRefresh: Task<Void, Never>?
+    @ObservationIgnored var archiveLoad: Task<Bool, Never>?
     @ObservationIgnored var leaving: Set<String> = []
     /// [#440] Chats started here whose row no page has listed yet, by write key, and when each was listed here
     /// (`listStartedChat`).
@@ -687,6 +699,8 @@ final class SessionStore {
             recents = account.isOpenClaw ? cached.recents.map(Self.normalizeOpenClawRow) : cached.recents
             cron = cached.cron
             messaging = cached.messaging
+            // Leave the state idle so the first archive/search visit revalidates in place.
+            archivedRows = cached.archived ?? []
             if let groups = cached.openClawGroups { openClawGroups = groups }
             lastUpdated = Date(timeIntervalSince1970: cached.at / 1000)
         }
@@ -740,6 +754,8 @@ final class SessionStore {
         prFocusedRow = nil
         started = false
         throttle?.cancel()
+        archiveLoad?.cancel(); archiveLoad = nil
+        if archivedLoadState == .loading { archivedLoadState = .idle }
         for task in [eventsTask, readInFlight, pollTask, archivedRefresh, latestFlushTask] { task?.cancel() }
         eventsTask = nil; readInFlight = nil; pollTask = nil; archivedRefresh = nil; latestFlushTask = nil
         shortcutRead?.cancel(); shortcutRead = nil
@@ -1261,6 +1277,7 @@ final class SessionStore {
             }
         }
         update(&recents); update(&cron); update(&messaging)
+        update(&archivedRows)
         guard changed else { return }
         if forgetsRead { lastFingerprint = nil }
         writeCache()
@@ -1294,12 +1311,13 @@ final class SessionStore {
         let shortcutChanged = forgetBotShortcutRow(id: id, profile: profile, deleting: deleting)
         let threadChanged = deleting ? forgetBotThread(id: id, profile: profile) : false
         startedRows[Self.writeKey(id: id, profile: profile)] = nil   // [#440]
-        let before = recents.count + unreadRows.count + cron.count + messaging.count
+        let before = recents.count + unreadRows.count + cron.count + messaging.count + archivedRows.count
+        if deleting { archivedRows.removeAll { $0.id == id && $0.profile == profile } }
         unreadRows.removeAll { $0.id == id && $0.profile == profile }
         recents.removeAll { $0.id == id && $0.profile == profile }
         cron.removeAll { $0.id == id && $0.profile == profile }
         messaging.removeAll { $0.id == id && $0.profile == profile }
-        guard recents.count + unreadRows.count + cron.count + messaging.count != before || shortcutChanged || threadChanged else { return }
+        guard recents.count + unreadRows.count + cron.count + messaging.count + archivedRows.count != before || shortcutChanged || threadChanged else { return }
         if selectedSessionId == id { selectedSessionId = nil; selectedLineage = nil }
         if onScreenSessionId == id { onScreenSessionId = nil }
         lastFingerprint = nil
@@ -1814,6 +1832,13 @@ final class SessionStore {
         if groupsMoved { openClawGroups = payload.openClawGroups }
         keepStartedRows(payload, readStartedAt: readStartedAt)   // [#440]
         refreshArchivedIfMoved(from: prior.recents)
+        // A fresh live row supersedes the cached archive even before that screen is opened.
+        // Only trust rows actually on this page, not the older tail retained by a top-page merge.
+        let archivedCount = archivedRows.count
+        if archivedCount > 0, let page = payload.recents.rows {
+            let live = Set(page.lazy.filter { $0.archived == false }.map { Self.writeKey(id: $0.id, profile: $0.profile) })
+            archivedRows.removeAll { live.contains(Self.writeKey(id: $0.id, profile: $0.profile)) }
+        }
         // [sessions-m9] The page's fingerprint is kept even while our own read marks are in the air (§11.2).
         // [perf-returns] A top page's fingerprint compares with a probe's as a full read's does: the same newest rows,
         // every pinned row and the usage totals.
@@ -1844,7 +1869,7 @@ final class SessionStore {
         let recentsMoved = recents != prior.recents
         // Identical sidebar reads leave even a long, multi-page membership scan usable.
         if recentsMoved || retiredWrite { membershipRevision &+= 1 }
-        let rowsMoved = recentsMoved || cron != prior.cron || messaging != prior.messaging || groupsMoved
+        let rowsMoved = recentsMoved || cron != prior.cron || messaging != prior.messaging || groupsMoved || archivedCount != archivedRows.count
         // [diagnostics] Added/removed/changed per list, keyed by (id, profile): what the read actually moved.
         func diff(_ old: [SidebarSessionRow], _ new: [SidebarSessionRow]) -> String {
             if old == new { return String(new.count) + " unchanged" }
@@ -1883,10 +1908,10 @@ final class SessionStore {
     /// This device's own Archive and Delete move their rows themselves and never pass here.
     private func refreshArchivedIfMoved(from before: [SidebarSessionRow]) {
         guard archivedLoadState == .ready, archivedRefresh == nil, !before.isEmpty else { return }
-        let now = Set(recents.map { Self.writeKey(id: $0.id, profile: $0.profile) })
+        let now = Set(recents.lazy.filter { $0.archived != true }.map { Self.writeKey(id: $0.id, profile: $0.profile) })
         // The page's oldest row that is there by age (a pin comes with every page, however old).
         let floor = recents.filter { $0.pinned != true }.map(\.recency).min() ?? 0
-        let left = before.contains { !now.contains(Self.writeKey(id: $0.id, profile: $0.profile)) && $0.recency >= floor }
+        let left = before.contains { $0.archived != true && !now.contains(Self.writeKey(id: $0.id, profile: $0.profile)) && $0.recency >= floor }
         // (Only a row that says archived: the archived read also answers with the pinned chats that are not.)
         let back = !left && archivedRows.contains { $0.archived == true && now.contains(Self.writeKey(id: $0.id, profile: $0.profile)) }
         guard left || back else { return }
@@ -1916,7 +1941,8 @@ final class SessionStore {
     func writeCache() {
         lastCacheWriteAt = .now
         RosterDisk.write(SessionsCacheFile(at: Date().timeIntervalSince1970 * 1000, recents: recents, cron: cron, messaging: messaging,
-                                           openClawGroups: openClawGroups.isEmpty ? nil : openClawGroups),
+                                           openClawGroups: openClawGroups.isEmpty ? nil : openClawGroups,
+                                           archived: archivedRows.isEmpty ? nil : Array(archivedRows.prefix(200))),
                          to: cacheURL, keepNewest: (RosterDisk.sessionsKind, 3))
     }
 
@@ -2545,9 +2571,15 @@ final class SessionStore {
         summary.metadata = SessionRowWords.metadata(branch: row.gitBranch, model: row.model, messages: row.messageCount,
                                                     toolCalls: row.toolCallCount)
         summary.pending = pendingLine?(row.profile, row.id)
-        summary.inputDetail = inputDetails[key]
-        summary.status = row.liveId(where: needsInput.contains) != nil ? .needsInput : summary.isRunning ? .working : summary.unread ? .unread
-            : summary.pending.map { !$0.failed } == true ? .draft : .idle
+        if let waitingId = row.liveId(where: needsInput.contains) {
+            let waitingKey = waitingId == row.id ? key : Self.writeKey(id: waitingId, profile: row.profile)
+            summary.inputKind = inputKinds[waitingKey]
+            summary.inputDetail = inputDetails[waitingKey]
+            summary.status = .needsInput
+        } else {
+            summary.status = summary.isRunning ? .working : summary.unread ? .unread
+                : summary.pending.map { !$0.failed } == true ? .draft : .idle
+        }
         if busy, let stepId = row.liveId(where: { steps[$0] != nil }) { summary.step = steps[stepId] }
         // [/sessions-m9]
         summary.projectId = row.projectId
@@ -2649,6 +2681,7 @@ final class SessionStore {
     }
 
     isolated deinit {
+        archiveLoad?.cancel()
         for task in [eventsTask, readInFlight, membershipTask, pollTask, latestFlushTask] { task?.cancel() }
     }
 }

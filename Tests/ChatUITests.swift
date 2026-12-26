@@ -685,6 +685,15 @@ struct LongContentTests {
         #expect(ChatWaitingCell.elapsed(12) == "· 0:12")
         #expect(ChatWaitingCell.elapsed(65) == "· 1:05")
     }
+
+    @Test func longStepGivesTheClockRoomOnlyWhenBothFit() {
+        let short = ChatWaitingCell.reserveForClock(width: 36, room: 180, fontSize: 15)
+        let long = ChatWaitingCell.reserveForClock(width: 54, room: 180, fontSize: 15)
+        #expect(short > 36 && long > short)
+        #expect(ChatWaitingCell.reserveForClock(width: 0, room: 180, fontSize: 15) == 0)
+        #expect(ChatWaitingCell.reserveForClock(width: 54, room: 96, fontSize: 24) == 0)
+        #expect(ChatWaitingCell.words(label: "Working…", elapsed: 6_001) == "Working… · 100:01")
+    }
 }
 
 // MARK: - Row bookkeeping
@@ -994,6 +1003,32 @@ final class SpyChatSession: ChatSessionModel {
 
 @MainActor
 struct ChatScreenLifecycleTests {
+    @Test func activeTurnDoesNotOfferAnEmptyChatOrStarters() throws {
+        for working in [false, true] {
+            let spy = SpyChatSession()
+            spy.messages = []
+            spy.isRunning = working
+            spy.statusText = working ? "Thinking…" : nil
+            let chat = ChatViewController(session: spy)
+            chat.loadViewIfNeeded()
+            let intro = try #require(chat.view.subviews.compactMap { $0 as? ChatPlaceholderView }.first)
+            #expect(!intro.isHidden)
+            if working {
+                #expect(intro.mode == .working)
+                let line = try #require(intro.subviews.first { $0.accessibilityIdentifier == "chat.waitingForFirstRow" })
+                #expect(line.isAccessibilityElement && line.accessibilityLabel == String(localized: "Working…"))
+                #expect(line.subviews.filter { $0 is WorkProgressOrb }.count == 1)
+                #expect(!intro.subviews.contains { $0 is WorkingDotsLayerView })
+                intro.mode = nil
+                #expect(line.superview == nil)
+            } else if case .empty = intro.mode {
+                #expect(chat.composer.canInsertStarter)
+            } else {
+                Issue.record("Idle, empty chat should keep its introduction")
+            }
+        }
+    }
+
     @Test func removedWhileNotOnTopStopsObserving() {
         let spy = SpyChatSession()
         let chat = ChatViewController(session: spy)
@@ -1015,26 +1050,29 @@ struct ChatScreenLifecycleTests {
         let spy = SpyChatSession()
         let chat = ChatViewController(session: spy)
         chat.loadViewIfNeeded()
-        #expect(chat.composer.placeholder == "Message Spy")
+        let prompt = DeviceWord.isMac ? "Message Spy" : "Write a message…"
+        #expect(chat.composer.placeholder == prompt)
+        #expect(chat.composer.textView.accessibilityLabel == "Message Spy")
         #expect(chat.composer.isEnabled)
         // [connect-fast] A quick reconnect shows nothing: the words wait 2 s, as the headers' subtitle does.
         spy.connection = .reconnecting(attempt: 1)
         spy.onChange?(.state)
         #expect(chat.composer.isEnabled)
-        #expect(chat.composer.placeholder == "Message Spy")
+        #expect(chat.composer.placeholder == prompt)
         spy.connection = .ready
         spy.onChange?(.state)
         try await Task.sleep(for: .milliseconds(2300))
-        #expect(chat.composer.placeholder == "Message Spy")
-        // One that lasts says so after the wait.
+        #expect(chat.composer.placeholder == prompt)
+        // Automatic recovery does not replace the writing prompt, even after the quiet window.
         spy.connection = .reconnecting(attempt: 1)
         spy.onChange?(.state)
         try await Task.sleep(for: .milliseconds(2300))
         #expect(!chat.composer.isEnabled)
-        #expect(chat.composer.placeholder == "Reconnecting…")
+        #expect(chat.composer.placeholder == String(localized: "Write a message…"))
         spy.connection = .ready
         spy.onChange?(.state)
         #expect(chat.composer.isEnabled)
-        #expect(chat.composer.placeholder == "Message Spy")
+        #expect(chat.composer.placeholder == prompt)
+        #expect(chat.composer.textView.accessibilityLabel == "Message Spy")
     }
 }

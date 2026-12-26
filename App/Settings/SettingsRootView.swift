@@ -68,7 +68,6 @@ final class SettingsRootModel {
     var rosterCount = 0
     var version: String?
     var completionSound = CompletionCue.isOn
-    var toolCallsSummary: String?
     /// The search field's text (the list shows results while it isn't empty).
     var query = "" {
         didSet {
@@ -92,7 +91,9 @@ final class SettingsRootModel {
     static func recentDestinations(in entries: [SettingsSearchEntry], ids: [String]) -> [SettingsSearchEntry] {
         var seen = Set<SettingsSearchEntry.Target>()
         var recent: [SettingsSearchEntry] = []
-        for id in ids {
+        for savedID in ids {
+            // Both old work-display links now land on the same switch. Deduplicate after resolving the IDs.
+            let id = (savedID == "app:tool-calls" || savedID == "app:tool-call-style") ? "app:work-summary" : savedID
             guard let entry = entries.first(where: { $0.id == id }) else { continue }
             if case .action = entry.target { continue }
             if seen.insert(entry.target).inserted { recent.append(entry) }
@@ -324,12 +325,10 @@ final class SettingsRootModel {
                     entries[index].keywords += keywords
                 }
                 switch entries[index].target {
-                case .root(ChatSettingsRows.showTaskProgress), .root(ChatSettingsRows.showFileChanges):
-                    entries[index].context = SettingsHooks.toolCallsTitle
                 case .root(ChatSettingsRows.newChatAsksProject): entries[index].context = String(localized: "Projects")
                 case .root(ChatSettingsRows.shortcutDefaultBot): entries[index].context = String(localized: "Quick Actions")
                 case .root(ChatSettingsRows.dictationShortcut): entries[index].context = String(localized: "Voice & Calls")
-                case .action("clear-models"): entries[index].context = SettingsSearch.modelsTitle
+                case .action("clear-models") where !openClaw: entries[index].context = SettingsSearch.modelsTitle
                 case .root(ChatSettingsRows.sendWhileBusy): entries[index].label = String(localized: "Send During Reply")
                 case .root(ChatSettingsRows.openLinksIn): entries[index].label = String(localized: "Open Links Using")
                 case .root(ChatSettingsRows.resumeLastChat): entries[index].label = String(localized: "Resume Last Chat")
@@ -465,7 +464,7 @@ final class SettingsRootModel {
             if gatewayName != nextName { gatewayName = nextName }
             if host != nextHost { host = nextHost }
         }
-        let nextConnection = services.connection
+        let nextConnection = services.connection.forDisplay
         if connection != nextConnection { connection = nextConnection }
         let nextRosterCount = settings?.rosterCount ?? services.bots.count
         if rosterCount != nextRosterCount { rosterCount = nextRosterCount }
@@ -473,8 +472,6 @@ final class SettingsRootModel {
         if defaultBotName != nextDefaultBotName { defaultBotName = nextDefaultBotName }
         let nextVersion = settings?.gatewayVersion
         if version != nextVersion { version = nextVersion }
-        let nextToolCalls = SettingsHooks.toolCallsSummary?()
-        if toolCallsSummary != nextToolCalls { toolCallsSummary = nextToolCalls }
         let nextSound = CompletionSoundVariant.preset(CompletionCue.variant).name
         if soundName != nextSound { soundName = nextSound }
         let nextLimit = AttachmentLimit.megabytes   // [settings] the page that changes it pops back here
@@ -501,10 +498,10 @@ final class SettingsRootModel {
 
     var dotColor: Color {
         switch connection {
-        case .ready: .green
-        case .connecting, .reconnecting: .orange
-        case .offline: .red
-        case .signedOut: .gray
+        case .ready: .inkBotGreen
+        case .connecting, .reconnecting: .inkBotOrange
+        case .offline: .inkBotRed
+        case .signedOut: .inkBotMuted
         }
     }
 
@@ -617,6 +614,16 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         }
         guard let field = searchField else { return }
         field.autocapitalizationType = .none
+        field.textColor = InkBotPalette.label
+        field.tintColor = InkBotPalette.tintText
+        if phoneSearch != nil {
+            field.backgroundColor = InkBotPalette.settingsField
+            field.leftView?.tintColor = InkBotPalette.settingsHint
+            field.attributedPlaceholder = NSAttributedString(
+                string: String(localized: "Search Settings"),
+                attributes: [.foregroundColor: InkBotPalette.settingsHint]
+            )
+        }
         field.accessibilityIdentifier = "settings.search"
         field.addTarget(self, action: #selector(syncSearchKeys), for: [.editingDidBegin, .editingChanged, .editingDidEnd])
         objc_setAssociatedObject(field, &Self.keyboardOwnerKey, WeakSettingsRoot(self), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
@@ -638,7 +645,7 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         } else {
             searchCapsule?.updateSearchState()
         }
-        model.query = searchController.searchBar.text ?? ""
+        model.query = searchController.searchBar.searchTextField.text ?? ""
         syncSearchKeys()
     }
 
@@ -654,7 +661,17 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         if let phoneSettingsClose { navigationItem.leftBarButtonItem = phoneSettingsClose }
         switch phoneSearchNavigation {
         case .opening(let target):
-            routePhoneSearchResult(target)
+            // Leave the search controller's dismissal transaction before
+            // starting the detail push. Discard a late result after closing.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, case .opening = self.phoneSearchNavigation else { return }
+                guard let stack = self.navigationController, stack.topViewController === self,
+                      !stack.isBeingDismissed, self.viewIfLoaded?.window != nil else {
+                    self.resetPhoneSearch()
+                    return
+                }
+                self.routePhoneSearchResult(target)
+            }
         case .returnToResults:
             break
         case nil:
@@ -678,7 +695,7 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         if phoneSearch.isActive {
             // Let UIKit complete its dismissal before pushing; do not clear the query or unmount either list.
             phoneSearchNavigation = .opening(target)
-            phoneSearch.isActive = false
+            UIView.performWithoutAnimation { phoneSearch.isActive = false }
         } else {
             routePhoneSearchResult(target)
         }
@@ -778,6 +795,11 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
     /// Attach the commands where the active text field actually lives.
     @objc private func syncSearchKeys() {
         guard let field = searchField else { return }
+        // A native clear can send editingChanged before the search bar updates its text.
+        if phoneSearch?.isActive == true, phoneSearchNavigation == nil, field.isFirstResponder,
+           field.text?.isEmpty != false, !model.query.isEmpty {
+            model.query = ""
+        }
         var host: UIViewController?
         if field.isFirstResponder, field.markedTextRange == nil, !model.query.isEmpty {
             var ancestor: UIResponder? = field
@@ -972,8 +994,8 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         } else if case .returnToResults = phoneSearchNavigation, let phoneSearch {
             phoneSearchNavigation = nil
             phoneSearch.searchBar.text = model.query
-            // Restore results without stealing focus or popping the keyboard back over them.
-            phoneSearch.isActive = true
+            // Restore the same results without a second search-bar transition.
+            UIView.performWithoutAnimation { phoneSearch.isActive = true }
         }
     }
 
@@ -983,6 +1005,8 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         case .root("appearance"), .root("theme"):
             if model.twoColumn { router.jump?(.appearance) }
             else { router.push(AppearancePage.make(model: model, router: router)) }
+        case .root("tool-calls"):
+            reveal(ChatSettingsRows.workSummary)
         case .root("chat"):
             if model.twoColumn { router.jump?(.chat) }
             else { router.push(ChatSettingsPage.make(model: model, router: router, actions: actions)) }
@@ -990,6 +1014,11 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
             reveal(SoundsHapticsRows.completionSound)
         case .root("backup-reset"):
             router.push(BackupResetPage.make(model: model, actions: actions))
+        case .root(let id) where !DeviceWord.isMac &&
+            ["row:plugin-update-checks", "row:check-plugin-updates"].contains(id) &&
+            CapabilitiesHubView.canUpdatePlugins(model.services as? AppModel):
+            router.push([CapabilitiesHubController(services: model.services, settingsPage: true),
+                         CapabilitiesPages.deployment(router: router, settingsPage: true, reveal: id)])
         case .root("row:inkbot-deployment") where CapabilitiesHubView.canUpdatePlugins(model.services as? AppModel):
             SettingsNavigator.openRoot("row:inkbot-deployment", router: router)
         case .root("capabilities"), .root("row:inkbot-deployment"), .root("row:plugin-update-checks"), .root("row:check-plugin-updates"):
@@ -1019,14 +1048,11 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         // [appearance-groups] A row of Appearance's, Chat's, or Sounds' own page: open the page scrolled to the row.
         if !DeviceWord.isMac {
             switch id {
-            case ChatSettingsRows.showTaskProgress, ChatSettingsRows.showFileChanges:
-                router.push(ToolCallSettings.makeScreen(openClaw: model.isOpenClaw))
-                return
             case ChatSettingsRows.newChatAsksProject:
                 if let page = ConfigCatalog.page("workspace.projects") { ConfigScreens.open(page: page, router: router) }
                 return
             case ChatSettingsRows.dictationShortcut:
-                VoiceSettingsScreens.openSection(router: router)
+                VoiceSettingsScreens.openDictationShortcut(router: router)
                 return
             case ChatSettingsRows.shortcutDefaultBot:
                 router.push(ShortcutBotPage.make(services: model.services))
@@ -1103,13 +1129,13 @@ struct SettingsUsageCard: View {
         } label: {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Label(row.title, systemImage: "chart.bar.fill")
+                    SettingsRowLabel(title: row.title, systemImage: "chart.bar")
                         .font(Font.inkBot(.headline))
                     Spacer()
                     if !context.account.isOpenClaw {
                         Text("Last 30 Days").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     }
-                    Image(systemName: "chevron.right").font(Font.inkBot(.caption).bold()).foregroundStyle(Color.inkBotLabel2)
+                    SettingsChevron()
                 }
                 if let report {
                     ViewThatFits(in: .horizontal) {
@@ -1210,15 +1236,15 @@ private struct AppLanguageRow: View {
 struct SettingsIndexIcon: View {
     let symbol: String
     @Environment(\.colorScheme) private var scheme
-    @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 19
+    @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 21
 
     var body: some View {
         let width = DeviceWord.isMac ? MacIcon.rowColumn : dp(SettingsListMetrics.iconSlot)
-        Image(systemName: SettingsRowLabel.outline(symbol, dark: scheme == .dark))
+        InkActionIcon(SettingsRowLabel.outline(symbol, dark: scheme == .dark), size: min(width, glyphSize * InkBotFont.glyphScale))
             .symbolRenderingMode(.monochrome)
             .symbolVariant(.none)
             .font(Font.inkBotSystem(size: glyphSize, weight: .regular))
-            .foregroundStyle(Color.inkBotLabel)
+            .foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon))
             .minimumScaleFactor(0.75)
             .frame(width: width, height: width)
             .accessibilityHidden(true)
@@ -1226,6 +1252,7 @@ struct SettingsIndexIcon: View {
 }
 
 struct SettingsRootView: View {
+    @AppStorage(AppearanceSetting.key) private var appearance: AppearanceSetting = .system
     @Environment(\.displayScale) private var displayScale
     @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: SettingsRootModel
@@ -1280,6 +1307,7 @@ struct SettingsRootView: View {
                     }
                     .inkBotMacSettingsRowInsets()
                 }
+                .inkBotGroupedPage()   // [desktoplook] the page follows the skin
                 .inkBotSettingsList()
                 .refreshable { await model.refreshDirectory() }
                 .accessibilityIdentifier("settings.list")
@@ -1292,22 +1320,24 @@ struct SettingsRootView: View {
             .allowsHitTesting(!showingResults)
             .accessibilityHidden(showingResults)
 
-            // Both lists keep their identity: cancel and back do not rebuild either scroll view.
-            ScrollViewReader { proxy in
-                List {
-                    if model.hasSearchQuery {
+            // Keep the directory mounted and preserve results on a detail round-trip.
+            // Clearing the field removes the results list, including its cached VoiceOver rows.
+            if model.hasSearchQuery {
+                ScrollViewReader { proxy in
+                    List {
                         searchSection.inkBotMacSettingsRowInsets()
                     }
+                    .inkBotGroupedPage()
+                    .inkBotSettingsList()
+                    .accessibilityIdentifier("settings.search.results")
+                    .onChange(of: model.markedSearchID) { _, id in
+                        if let id { proxy.scrollTo(id) }
+                    }
                 }
-                .inkBotSettingsList()
-                .accessibilityIdentifier("settings.search.results")
-                .onChange(of: model.markedSearchID) { _, id in
-                    if let id { proxy.scrollTo(id) }
-                }
+                .opacity(showingResults ? 1 : 0)
+                .allowsHitTesting(showingResults)
+                .accessibilityHidden(!showingResults)
             }
-            .opacity(showingResults ? 1 : 0)
-            .allowsHitTesting(showingResults)
-            .accessibilityHidden(!showingResults)
         }
     }
 
@@ -1323,6 +1353,7 @@ struct SettingsRootView: View {
                 }
                 .inkBotMacSettingsRowInsets()
             }
+            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
             .inkBotSettingsList()
             #if !targetEnvironment(macCatalyst)
             .refreshable { await model.refreshDirectory() }
@@ -1366,7 +1397,7 @@ struct SettingsRootView: View {
                 }
             } header: {
                 HStack {
-                    Text("Recent Searches")
+                    Text("Recent Searches").foregroundStyle(Color.inkBotLabel2)
                     Spacer()
                     Button {
                         Haptics.play(.selection)
@@ -1374,7 +1405,7 @@ struct SettingsRootView: View {
                     } label: {
                         Text("Clear").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
-                        .buttonStyle(.plain).foregroundStyle(Color.inkBotTint)
+                        .buttonStyle(.plain).foregroundStyle(Color.inkBotTintText)
                         .accessibilityIdentifier("settings.recent.clear")
                 }
             }
@@ -1385,7 +1416,7 @@ struct SettingsRootView: View {
         var text = AttributedString(value)
         for term in model.query.split(whereSeparator: \.isWhitespace) {
             if let range = text.range(of: String(term), options: [.caseInsensitive, .diacriticInsensitive]) {
-                text[range].foregroundColor = Color.inkBotTint
+                text[range].foregroundColor = Color.inkBotTintText
             }
         }
         return Text(text)
@@ -1406,13 +1437,13 @@ struct SettingsRootView: View {
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             Spacer(minLength: 0)
             if case .action = entry.target {
-                Image(systemName: "ellipsis").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
+                InkActionIcon("ellipsis", size: InkBotFont.symbolSize(18, cap: 22))
+                    .foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon)).accessibilityHidden(true)
             } else {
                 SettingsChevron().fixedSize()
             }
         }
         .multilineTextAlignment(.leading)
-        .padding(.vertical, dp(2))
         .contentShape(Rectangle())
     }
 
@@ -1423,7 +1454,7 @@ struct SettingsRootView: View {
         #if targetEnvironment(macCatalyst)
         let selectionColor = Color(uiColor: MacSelection.accent)
         #else
-        let selectionColor = Color.inkBotTint.opacity(0.12)
+        let selectionColor = Color.inkBotControlActive
         #endif
         if results.isEmpty {
             if DeviceWord.isMac {
@@ -1631,8 +1662,9 @@ struct SettingsRootView: View {
                         SettingsDocumentLinks { model.openResult?($0) }
                     }
                 }
-                .environment(\.inkBotSourceListRows, true)
+                #if targetEnvironment(macCatalyst)
                 .inkBotFormGroup(items.map { ($0.title(services: model.services, moreRows: more), summary($0)) })
+                #endif
             }
         }
     }
@@ -1640,7 +1672,7 @@ struct SettingsRootView: View {
     private func summary(_ item: SettingsDestination) -> String? {
         switch item {
         case .appearance:
-            DeviceWord.isMac ? Theme.shared.state.skin.label : Theme.shared.state.skin.label + " · " + AppearanceSetting.shown.title
+            appearance.title
         case .notifications: model.notificationsSummary
         case .sounds: SoundsHapticsPage.summary(model: model)
         case .deviceAccess: DeviceAccessCenter.shared.requestsEnabled ? nil : String(localized: "Paused")
@@ -1676,15 +1708,23 @@ nonisolated enum SettingsListMetrics {
     static let iconSlot = InkBotSpace.s24
     static let iconGap = InkBotSpacing.itemGap
     static let minimumRowHeight: CGFloat = 56
+    // 44 pt controls and their insets fit in one standard row.
+    static let verticalInset = InkBotSpace.s6
     // The native header contributes its own line and bottom padding, and grows with Dynamic Type.
     static let sectionSpacing = InkBotSpacing.itemGap
 }
 
 #if !targetEnvironment(macCatalyst)
+extension EnvironmentValues {
+    @Entry var inkBotSettingsLayout = false
+}
+
 private struct SettingsListSpacing: ViewModifier {
     func body(content: Content) -> some View {
         content
+            .environment(\.inkBotSettingsLayout, true)
             .environment(\.defaultMinListRowHeight, dp(SettingsListMetrics.minimumRowHeight))
+            .font(Font.inkBot(.body))
             .listSectionSpacing(dp(SettingsListMetrics.sectionSpacing))
             .contentMargins(.top, dp(InkBotSpacing.itemGap), for: .scrollContent)
             .contentMargins(.horizontal, dp(SettingsListMetrics.pageInset), for: .scrollContent)
@@ -1703,11 +1743,24 @@ extension View {
         #endif
     }
 
+    /// The List itself owns its single inkBotGroupedPage() background, even inside a reader.
+    /// This modifier handles spacing and layout without installing another backdrop or toggle style.
     func inkBotSettingsList(settingsPage: Bool = true) -> some View {
         self.inkBotSettingsSpacing()
             .inkBotMacForm(settings: settingsPage)
-            .inkBotGroupedPage()
             .listStyle(.insetGrouped)
+    }
+}
+
+/// Standard settings pages apply the row surface to the sections (not the List)
+/// so child pages inherit the same card, separator, insets and typography.
+struct InkBotSettingsList<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        List { Group { content }.inkBotMacSettingsRowInsets() }
+            .inkBotGroupedPage()
+            .inkBotSettingsList()
     }
 }
 
@@ -1835,7 +1888,8 @@ struct SettingsCategoryColumn: View {
 
     private var searchField: some View {
         HStack(spacing: dp(6)) {
-            Image(systemName: "magnifyingglass").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+            InkActionIcon("magnifyingglass", size: InkBotFont.symbolSize(18, like: .subheadline, cap: 24))
+                .font(Font.inkBot(.subheadline)).foregroundStyle(Color(uiColor: InkBotPalette.settingsHint))
             // [macpass-settings] Only a real change: the field writes its words back when it loses focus (a sheet opening
             // over the window), and each write popped the pane to its root, so Add Gateway… closed the Gateway page.
             // [macpass-settings] One line of body text sets the field's height, the field laid over it: an
@@ -1875,7 +1929,7 @@ struct SettingsCategoryColumn: View {
                 }
             // Always laid out, shown only with words in the field (it is laid out the same either way).
             Button { model.query = ""; model.columnChanged?() } label: {
-                Image(systemName: "xmark.circle.fill").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel3)
+                Image(systemName: "xmark.circle.fill").font(Font.inkBot(.subheadline)).foregroundStyle(Color(uiColor: InkBotPalette.settingsHint))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "Clear Search"))
@@ -1885,7 +1939,7 @@ struct SettingsCategoryColumn: View {
         }
         .padding(.horizontal, dp(8))
         .padding(.vertical, dp(6))
-        .background(Color.inkBotFill3, in: RoundedRectangle(cornerRadius: dp(8), style: .continuous))
+        .background(Color(uiColor: InkBotPalette.settingsField), in: RoundedRectangle(cornerRadius: dp(8), style: .continuous))
         .padding(.bottom, dp(10))
     }
 
@@ -1905,7 +1959,7 @@ struct SettingsCategoryColumn: View {
                 Image(systemName: "desktopcomputer")
                     .font(.system(size: InkBotFont.scaled(20)))   // a11y-font-ok: the Mac Settings window's column picture; the Mac has no Dynamic Type
                     .symbolRenderingMode(.monochrome)
-                    .foregroundStyle(Color.inkBotLabel)
+                    .foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon))
                     .frame(width: dp(30))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(model.gatewayName.isEmpty ? String(localized: "Gateway") : model.gatewayName)
@@ -1938,7 +1992,7 @@ struct SettingsCategoryColumn: View {
                     Image(systemName: category.symbol)
                         .font(.system(size: DeviceWord.isMac ? MacIcon.rowSize : InkBotFont.scaled(16)))   // a11y-font-ok: as above
                         .symbolRenderingMode(.monochrome)
-                        .foregroundStyle(Color.inkBotLabel)
+                        .foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon))
                         .frame(width: dp(30))
                     Text(category.title(isOpenClaw: model.isOpenClaw))
                         .font(Font.inkBot(.body, weight: on && !DeviceWord.isMac ? .semibold : .regular))
@@ -2001,11 +2055,7 @@ struct GatewayCardView: View {
                     // room and ViewThatFits couldn't see the column's width until a second pass).
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if !DeviceWord.isMac {   // [mac] Stress test 2026-10-28 #51: More and Settings are source lists on the Mac
-                Image(systemName: "chevron.right")
-                    .font(Font.inkBot(.footnote, weight: .semibold))
-                    .foregroundStyle(Color.inkBotLabel3)
-            }
+            if !DeviceWord.isMac { SettingsChevron().fixedSize() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Theme.isDesktop ? dp(12) : padV)
@@ -2019,7 +2069,14 @@ struct GatewayCardView: View {
     }
 
     @ViewBuilder private var icon: some View {
-        if model.isOpenClaw {
+        if !DeviceWord.isMac {
+            InkActionIcon("server.rack", size: dp(25))
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon))
+                .frame(width: dp(43), height: dp(43))
+                .background(Color(uiColor: InkBotPalette.searchFill), in: RoundedRectangle(cornerRadius: dp(14), style: .continuous))
+                .accessibilityHidden(true)
+        } else if model.isOpenClaw {
             OpenClawMark().frame(width: dp(48), height: dp(48))
         } else {
             InkBotAppMark(side: dp(48))
@@ -2047,7 +2104,7 @@ struct GatewayCardView: View {
                     .truncationMode(.middle)
             } else {
                 Text(model.gatewayNameForWrapping)
-                    .font(Font.inkBot(.title3, weight: .semibold))
+                    .font(Font.inkBot(DeviceWord.isMac ? .title3 : .body, weight: .semibold))
                     .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -2168,7 +2225,7 @@ struct SettingsMenuRowFace<RowLabel: View>: View {
             }
             Image(systemName: "chevron.up.chevron.down")
                 .font(Font.inkBot(.footnote, weight: .semibold))
-                .foregroundStyle(Color.inkBotLabel2)
+                .foregroundStyle(Color(uiColor: InkBotPalette.settingsChevron))
                 .fixedSize()
         }
         .accessibilityHidden(true)
@@ -2197,9 +2254,8 @@ struct SettingsRowLabel: View {
     var subtitle: String? = nil
     var value: String?
     var valueColor: Color?
-    @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 19
+    @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 21
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.inkBotSourceListRows) private var sourceList
     @Environment(\.colorScheme) private var scheme
 
     @ViewBuilder private var titleText: some View {
@@ -2209,15 +2265,29 @@ struct SettingsRowLabel: View {
 
     @ViewBuilder private var titleWords: some View {
         if let subtitle {
-            VStack(alignment: .leading, spacing: dp(2)) {
+            VStack(alignment: .leading, spacing: DeviceWord.isMac ? dp(2) : dp(InkBotSpacing.titleGap)) {
                 Text(title).foregroundStyle(Color.inkBotLabel)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(subtitle).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
                     .fixedSize(horizontal: false, vertical: true)
             }
-        } else if let value, !value.isEmpty, sourceList, !DeviceWord.isMac, !typeSize.isAccessibilitySize {
-            InkBotFormRow(value: value, valueColor: valueColor, controlSuppliesValue: true) {
-                Text(title).foregroundStyle(Color.inkBotLabel)
+        } else if let value, !value.isEmpty, !DeviceWord.isMac, !typeSize.isAccessibilitySize,
+                  valueColor == nil, !value.contains(where: \.isNewline) {
+            // A directory summary previews the destination. Its length must not change
+            // the heights of neighbouring rows. Keep warnings, multiline input and AX sizes intact.
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(title)
+                    .foregroundStyle(Color.inkBotLabel)
+                    .layoutPriority(1)
+                Spacer(minLength: dp(InkBotSpacing.controlGap))
+                Text(value)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(valueColor ?? Color.inkBotLabel2)
+                    .truncationMode(.tail)
+                    .allowsHitTesting(false)
             }
+            .lineLimit(1)
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         } else if let value, !value.isEmpty {
             InkBotFormRow(value: value, valueColor: valueColor) {
                 Text(title).foregroundStyle(Color.inkBotLabel)
@@ -2248,12 +2318,12 @@ struct SettingsRowLabel: View {
                 } else if let systemImage {
                     Color.clear.frame(width: width, height: width)
                         .overlay {
-                            Image(systemName: systemImage)
+                            InkActionIcon(systemImage, size: min(width, glyphSize * InkBotFont.glyphScale))
                                 .symbolRenderingMode(.monochrome)
                                 .symbolVariant(.none)
                                 .font(DeviceWord.isMac ? Self.fittedFont(systemImage, column: width)
                                                       : Font.inkBotSystem(size: glyphSize, weight: .regular))
-                                .foregroundStyle(Color.inkBotLabel)
+                                .foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon))
                                 .minimumScaleFactor(0.75)
                         }
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + capHalf }

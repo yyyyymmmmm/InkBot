@@ -219,6 +219,7 @@ final class BotStore {
     /// rewrites the cache.
     @ObservationIgnored var lastRosterWriteAt: ContinuousClock.Instant?
     @ObservationIgnored private var mintTasks: [String: Task<String, Error>] = [:]
+    @ObservationIgnored private var registryReads: [String: Task<JSONValue, Error>] = [:]
     /// Bots the last full answer (this run) said have no Bot Chat. Only these may be minted for: a cached or slim
     /// row carries no sessions, so its missing `canonical_session` proves nothing.
     @ObservationIgnored private var confirmedNoChat: Set<String> = []
@@ -310,13 +311,13 @@ final class BotStore {
         self.client = client
         self.account = account
         self.timing = timing
-        photos = BotPhotoStore(client: client, account: account, cacheDirectory: cacheDirectory, timing: photoTiming)   // [photoheads]
+        photos = BotPhotoStore(client: client, account: account, cacheDirectory: cacheDirectory, timing: photoTiming, snapshot: seed)
         rosterURL = RosterDisk.url(cacheDirectory, RosterDisk.rosterKind, account)
         stateURL = RosterDisk.url(cacheDirectory, RosterDisk.botStateKind, account)
         if let state = (seed == nil ? RosterDisk.read(BotDeviceState.self, from: stateURL) : seed?.bots) { device = state } else { syncStartedEmpty = true }
         if let cached = (seed == nil ? RosterDisk.read(RosterCacheFile.self, from: rosterURL) : seed?.roster), !cached.profiles.isEmpty {
             rawRows = cached.profiles
-            profiles = Self.decodeRows(cached.profiles)
+            profiles = seed?.profiles ?? Self.decodeRows(cached.profiles)
             phase = .cache
             lastUpdated = Date(timeIntervalSince1970: cached.at / 1000)
         }
@@ -372,6 +373,8 @@ final class BotStore {
         readRoundOpen = false; readQuietRounds = 0
         for task in mintTasks.values { task.cancel() }
         mintTasks = [:]
+        for task in registryReads.values { task.cancel() }
+        registryReads = [:]
         for task in wakingTasks.values { task.cancel() }   // [botslist]
         wakingTasks = [:]; wakingBots = []
         socketOpenedAt = nil; socketOpenedDate = nil
@@ -800,14 +803,32 @@ final class BotStore {
     /// The registry's Bot Chat row for `name`, or nil when the registry answered without one. Throws only for an RPC
     /// error (never read as "no Bot Chat").
     func registryLookup(name: String, displayName: String) async throws -> RosterSessionRef? {
+        guard !stopped, !Task.isCancelled else { throw CancellationError() }
+        let generation = lifecycle
+        // A tap and a background check can ask for the same bot. Share only the in-flight
+        // RPC, never a stored negative answer that could permit a duplicate chat creation.
+        let read: Task<JSONValue, Error>
+        if let running = registryReads[name] {
+            read = running
+        } else {
+            let client = self.client, timeout = timing.lookupTimeout
+            read = Task { [weak self] in
+                defer { if !Task.isCancelled { self?.registryReads[name] = nil } }
+                try Task.checkCancellation()
+                return try await client.botsSessionList(profile: name, title: RosterRules.botChatTitle, limit: 200,
+                                                        includeHidden: true, timeout: timeout)
+            }
+            registryReads[name] = read
+        }
         let result: JSONValue
         do {
-            result = try await client.botsSessionList(profile: name, title: RosterRules.botChatTitle, limit: 200,
-                                                      includeHidden: true, timeout: timing.lookupTimeout)
+            result = try await read.value
         } catch {
+            guard generation == lifecycle, !stopped, !Task.isCancelled else { throw CancellationError() }
             let detail = RosterText.nonBlank((error as? RPCError)?.message ?? RosterRules.errorText(error))
             throw BotChatError.registryCheckFailed(bot: displayName, detail: detail)
         }
+        guard generation == lifecycle, !stopped, !Task.isCancelled else { throw CancellationError() }
         let rows = (result["sessions"]?.array ?? []).compactMap { RosterSessionRef(json: $0) }
         return rows.first(where: \.isBotChat)
     }
@@ -901,7 +922,7 @@ final class BotStore {
 
     private static let titleInUse = JSRegex("already in use", "i")
 
-    private static func decodeRows(_ rows: [JSONValue]) -> [RosterProfile] {
+    nonisolated static func decodeRows(_ rows: [JSONValue]) -> [RosterProfile] {
         var seen = Set<String>()
         return rows.compactMap { RosterProfile(json: $0) }.filter { seen.insert($0.name).inserted }
     }
@@ -1360,6 +1381,7 @@ final class BotStore {
     }
 
     isolated deinit {
+        for task in registryReads.values { task.cancel() }
         for task in [eventsTask, statesTask, loadTask, slimTask, fullTask, pollTask, readLearnTask, readSweepTask, botSaidFlushTask] { task?.cancel() }
         for waiter in readyWaiters.values { waiter.timeout.cancel(); waiter.continuation.resume() }
     }

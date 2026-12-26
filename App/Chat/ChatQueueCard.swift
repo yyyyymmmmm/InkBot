@@ -19,6 +19,7 @@ final class ChatQueueCard: UIView {
     /// Whether Edit is offered for a row (its typed words; photos and files beside them stay as they are).
     var canEdit: ((QueuedMessage) -> Bool)?
     private var running = false
+    private var connected = true
     private(set) var items: [QueuedMessage] = []
     /// Rows going out now ("Sending…"), and the row being edited ("Editing").
     private var sending: Set<String> = []
@@ -147,18 +148,20 @@ final class ChatQueueCard: UIView {
     /// Controls can change independently of the row text, for example as a reply starts or a question opens.
     @discardableResult
     func update(_ local: [QueuedMessage], parked: Bool, running: Bool, sending: Set<String> = [], editing: String? = nil,
-                server: [QueuedMessage] = [], serverHeld: Bool = false) -> Bool {
+                server: [QueuedMessage] = [], serverHeld: Bool = false, connected: Bool = true) -> Bool {
         let items = server + local
         var next: [String: Controls] = [:]
         for (index, item) in items.enumerated() {
             let remote = index < server.count
-            let sendNow = !serverHeld && (!remote || running) && (canSendNow?(item) ?? !remote)
-            next[item.id] = Controls(server: remote, sendNow: sendNow, delete: canDelete?(item) ?? !remote)
+            let sendNow = connected && !serverHeld && (!remote || running) && (canSendNow?(item) ?? !remote)
+            next[item.id] = Controls(server: remote, sendNow: sendNow, delete: (!remote || connected) && (canDelete?(item) ?? !remote))
         }
         let showResume = (serverHeld && !items.isEmpty) || QueueWords.showsResume(count: local.count, paused: parked)
         let headerText = QueueWords.header(count: items.count, paused: showResume, running: running)
         guard items != self.items || header.text != headerText || resume.isHidden == showResume || running != self.running
-                || sending != self.sending || editing != self.editing || next != controls else { return false }
+                || sending != self.sending || editing != self.editing || next != controls || connected != self.connected else { return false }
+        self.connected = connected
+        resume.isEnabled = connected
         controls = next
         self.running = running
         self.items = items
@@ -407,7 +410,7 @@ final class ChatQueueCard: UIView {
     func rowMenu(_ item: QueuedMessage, sending: Bool) -> UIMenu {
         var children: [UIMenuElement] = []
         guard let row = controls[item.id] else { return UIMenu(children: []) }
-        if !row.server, running, editing == nil, !sending, QueueThreadRule.allows(item), canSendInThread?(item) == true {
+        if connected, !row.server, running, editing == nil, !sending, QueueThreadRule.allows(item), canSendInThread?(item) == true {
             let thread = UIAction(title: String(localized: "Send in a Thread"), image: UIImage(systemName: "bubble.left.and.text.bubble.right")) { [weak self] _ in
                 Haptics.play(.selection)
                 self?.onSendInThread?(item.id)
@@ -421,7 +424,7 @@ final class ChatQueueCard: UIView {
             if running { send.accessibilityHint = String(localized: "Adds it to the current reply") }
             children.append(send)
         }
-        if !row.server, running, editing == nil, !sending {
+        if connected, !row.server, running, editing == nil, !sending {
             let stopAndSend = UIAction(title: String(localized: "Stop and Send"), image: UIImage(systemName: "stop.fill")) { [weak self] _ in
                 Haptics.play(.rigid)
                 self?.onStopAndSend?(item.id)
@@ -447,12 +450,13 @@ final class ChatQueueCard: UIView {
             })
         }
         // A photo or a slash command can't join a running reply: the menu says why Send Now isn't offered.
-        return UIMenu(title: running && !row.sendNow && editing == nil ? String(localized: "This can’t be added to the current reply") : "", children: children)
+        return UIMenu(title: connected && running && !row.sendNow && editing == nil ? String(localized: "This can’t be added to the current reply") : "", children: children)
     }
 
     private func moreButton(_ menu: UIMenu, words: String) -> UIButton {
         var config = UIButton.Configuration.plain()
-        config.image = UIImage(systemName: "ellipsis", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(18), weight: .regular))
+        config.image = InkGlyph.image("ellipsis", size: 22)
+            ?? UIImage(systemName: "ellipsis", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(18), weight: .regular))
         config.baseForegroundColor = ChatPalette.label2
         config.contentInsets = .zero
         let button = QueueRowButton(configuration: config).inkBotPad()

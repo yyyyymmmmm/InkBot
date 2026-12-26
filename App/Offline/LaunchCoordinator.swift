@@ -31,7 +31,6 @@ import UIKit
     /// The active account the launch or offline screen waits on (nil while the saved sign-in cannot be opened).
     private var account: GatewayAccount?
     private var generation = 0
-    private weak var firstListButton: UIButton?
     private var onShown: (() -> Void)?
 
     // The saved sign-in cannot be opened (§3.5 case A): this screen owns the retry ladder.
@@ -167,8 +166,8 @@ import UIKit
         onShown = shown
         Task { [weak self] in
             // §3.4: this phone's saved app data must open for the account before the stores are made.
-            let directory = AppModel.listsCacheDirectory
-            async let restore = LaunchStoreSnapshot.load(account: account, directory: directory)
+            let localStart = Date()
+            async let restore = Self.prepareSnapshot(account)
             async let drafts: Void = AttachmentCenter.prepareDrafts(accountId: account.id)
             let failure = await Self.storageFailure(account)
             let (snapshot, _) = await (restore, drafts)
@@ -179,8 +178,9 @@ import UIKit
                 self.host?.restore()
                 return
             }
+            if !typed && !adopting { StartupTimings.shared.record("native.local-restore", from: localStart) }
             if adopting, self.model.account != nil, self.model.account?.id != account.id {
-                self.model.adoptSignedInAccount(account)
+                self.model.adoptSignedInAccount(account, snapshot: snapshot)
             } else {
                 self.model.activate(account, snapshot: snapshot)
                 if typed {
@@ -205,6 +205,11 @@ import UIKit
             self.gate?.mount()
             self.stateChanged()
         }
+    }
+
+    @concurrent private static func prepareSnapshot(_ account: GatewayAccount) async -> LaunchStoreSnapshot {
+        let directory = AppModel.ensureListsCacheDirectory()
+        return await LaunchStoreSnapshot.load(account: account, directory: directory)
     }
 
     private static func storageFailure(_ account: GatewayAccount) async -> AccountStorageError? {
@@ -250,7 +255,7 @@ import UIKit
         // Drop any prepared chat that `MainTabController` did not claim (e.g. external launch or removed target).
         model.discardPreparedLaunchChat()
         model.offlineHub.setAppShown(true)
-        if model.launchBlocker == .loading { showFirstListStatus(account, run: generation) }
+        // Each list owns its loading and retry controls. A late read must not cover a restored chat.
         let shown = onShown
         onShown = nil
         shown?()
@@ -312,71 +317,6 @@ import UIKit
         verify()
     }
 
-    // The menu belongs to this root only. Do not replace tabs (or a draft) on a late failure.
-    private func showFirstListStatus(_ account: GatewayAccount, run: Int) {
-        guard let root = host?.window?.rootViewController?.view else { return }
-        let button = UIButton(configuration: .tinted())
-        button.configuration?.cornerStyle = .capsule
-        button.configuration?.image = UIImage(systemName: "chevron.down")
-        button.configuration?.imagePlacement = .trailing
-        button.configuration?.imagePadding = 6
-        button.backgroundColor = .systemBackground
-        button.layer.cornerRadius = 22
-        button.accessibilityIdentifier = "launch.firstList"
-        button.showsMenuAsPrimaryAction = true
-        let switches: [UIMenuElement] = model.settingsHub.accounts.compactMap { gateway in
-            guard !gateway.isCurrent, gateway.id != account.id, gateway.hasSession else { return nil }
-            return UIAction(title: String(localized: "Switch to \(gateway.title)")) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    guard let self, self.generation == run, self.stage == .app, self.model.canRevealLaunch(account) else { return }
-                    do { try await self.model.settingsHub.switchTo(gateway.id) }
-                    catch {
-                        guard self.generation == run, self.model.canRevealLaunch(account) else { return }
-                        FailureAlert.present(error, fallbackTitle: String(localized: "Couldn’t Switch Gateway"), from: self.host?.window?.rootViewController)
-                    }
-                }
-            }
-        }
-        button.menu = UIMenu(children: switches + [
-            UIAction(title: RosterStateCopy.tryAgain) { [weak self] _ in
-                guard let self, self.generation == run, self.stage == .app,
-                      self.model.canRevealLaunch(account), self.model.launchBlocker == .loading else { return }
-                self.model.retryFirstLaunchList()
-            },
-            UIAction(title: String(localized: "Use a Different Gateway")) { [weak self] _ in
-                guard let self, self.generation == run, self.stage == .app,
-                      self.model.canRevealLaunch(account) else { return }
-                self.differentGateway()
-            },
-            UIAction(title: String(localized: "Dismiss")) { [weak button] _ in button?.removeFromSuperview() }
-        ])
-        button.translatesAutoresizingMaskIntoConstraints = false
-        root.addSubview(button)
-        NSLayoutConstraint.activate([
-            button.centerXAnchor.constraint(equalTo: root.safeAreaLayoutGuide.centerXAnchor),
-            button.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor, constant: 56),
-            button.widthAnchor.constraint(lessThanOrEqualTo: root.safeAreaLayoutGuide.widthAnchor, constant: -16),
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
-        ])
-        firstListButton = button
-        refreshFirstListStatus()
-    }
-
-    private func refreshFirstListStatus() {
-        guard let button = firstListButton else { return }
-        guard stage == .app, let account, model.canRevealLaunch(account), model.launchBlocker == .loading else {
-            button.removeFromSuperview()
-            return
-        }
-        let title: String
-        switch model.connection {
-        case .ready: title = LaunchGate.Status.loading
-        case .offline: title = "Offline"
-        default: title = "Connecting…"
-        }
-        if button.configuration?.title != title { button.configuration?.title = title }
-    }
-
     // MARK: Cold-launch fresh readiness
 
     private func recallLaunchChat(for account: GatewayAccount) -> RememberedChat? {
@@ -434,7 +374,6 @@ import UIKit
 
     private func readinessChanged() {
         if model.launchNeedsSessions, stage == .waiting || stage == .offline { stateChanged(); return }
-        if stage == .app { return refreshFirstListStatus() }
         guard stage == .preparing else { return }
         if let chat = preparingChat {
             if isRememberedChatGone(chat) {
@@ -500,7 +439,6 @@ import UIKit
         readinessGate = nil
         preparingChat = nil
         preparingListTab = nil
-        firstListButton?.removeFromSuperview()
         if discardChat { model.discardPreparedLaunchChat() }
     }
 
@@ -542,8 +480,7 @@ import UIKit
             }
         case .preparing:
             readinessChanged()
-        case .app: refreshFirstListStatus()
-        case .booting, .signIn:
+        case .app, .booting, .signIn:
             break
         }
     }

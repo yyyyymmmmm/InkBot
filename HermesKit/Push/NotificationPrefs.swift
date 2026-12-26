@@ -7,17 +7,46 @@ import Foundation
 nonisolated struct NotificationPrefs: Equatable, Sendable {
     /// The kinds, in Settings order (vendor native-notifications.ts NATIVE_NOTIFICATION_KINDS), all on by default.
     static let kinds = ["approval", "input", "turnDone", "turnError", "backgroundDone", "credits", "plugin"]
-    /// The switches Settings shows: only kinds something raises. "plugin" (Kanban's terminal events) is stored but has no
-    /// watcher yet, so it is not drawn (never a switch that does nothing; docs/spec/3x-settings.md §15d).
-    static let shown = kinds.filter { $0 != "plugin" }
+    /// These groupings affect display only. Older clients and the gateway still read individual preference keys.
+    enum Group: CaseIterable, Sendable {
+        case attention, results, other
+
+        var title: String {
+            switch self {
+            case .attention: String(localized: "Needs Your Attention")
+            case .results: String(localized: "Progress and Results")
+            case .other: String(localized: "Other Alerts")
+            }
+        }
+
+        var kinds: [String] {
+            switch self {
+            case .attention: ["approval", "input"]
+            case .results: ["turnDone", "turnError", "backgroundDone"]
+            case .other: ["credits"]
+            }
+        }
+    }
+
+    /// No plugin watcher yet. The optional outside-chat switch depends on the session list.
+    static let shown = Group.allCases.flatMap(\.kinds)
     static let key = "hermes.notificationPrefs"
     static let bannersKey = "hermes.botActivityBanners"
+    static let bannerSoundKey = "hermes.replyBannerSound"
 
     var enabled = true
     var kinds: [String: Bool] = [:]
     var previews = true
 
     func allows(_ kind: String) -> Bool { enabled && kinds[kind] != false }
+
+    /// A local notification or push can already be in flight when a switch changes. Scheduled task reminders,
+    /// test notifications and other independently managed events keep their own delivery policy.
+    func allowsPresentation(of kind: String) -> Bool {
+        let key = Self.preference(kind)
+        guard Self.kinds.contains(key) || key == "outside" else { return true }
+        return allows(key)
+    }
 
     static func label(_ kind: String) -> String {
         switch kind {
@@ -71,6 +100,10 @@ nonisolated struct NotificationPrefs: Equatable, Sendable {
     static func banners(_ defaults: UserDefaults = .standard) -> Bool { defaults.object(forKey: bannersKey) as? Bool ?? true }
     static func setBanners(_ on: Bool, _ defaults: UserDefaults = .standard) { defaults.set(on, forKey: bannersKey) }
 
+    /// A local opt-out for the existing completion cue on other chats. Never sent to the push provider.
+    static func bannerSound(_ defaults: UserDefaults = .standard) -> Bool { defaults.object(forKey: bannerSoundKey) as? Bool ?? true }
+    static func setBannerSound(_ on: Bool, _ defaults: UserDefaults = .standard) { defaults.set(on, forKey: bannerSoundKey) }
+
     /// Why Send Test Notification can't send yet, or nil (notification-settings-state.ts testNotificationBlocker).
     static func testBlocker(denied: Bool, prefs: NotificationPrefs) -> String? {
         if denied { return String(localized: "Allow notifications for \(AppIdentity.current.displayName) in \(DeviceWord.settingsApp) first (Open Settings, above).") }
@@ -95,7 +128,7 @@ nonisolated enum NotificationRules {
     enum Banner: Equatable { case system, peek, none }
 
     static func banner(kind: String, looking: Bool, replyBanners: Bool) -> Banner {
-        guard looking, kind == "message.complete" else { return .system }
+        guard looking, NotificationPrefs.preference(kind) == "turnDone" else { return .system }
         return replyBanners ? .peek : .none
     }
 

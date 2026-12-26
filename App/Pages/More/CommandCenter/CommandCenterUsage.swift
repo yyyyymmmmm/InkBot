@@ -17,16 +17,42 @@ extension MorePages {
 
 @MainActor
 enum UsagePage {
+    private static let lastReport = RecentUsageReport()
+
     static func make(context: MorePages.Context) -> UIViewController {
         let model = UsagePageModel(
             api: CommandCenterAPI(client: context.client),
-            openClawExtra: context.account.isOpenClaw ? OpenClawUsageExtraModel(client: context.client, pinScope: context.account.id) : nil
+            openClawExtra: context.account.isOpenClaw ? OpenClawUsageExtraModel(client: context.client, pinScope: context.account.id) : nil,
+            recent: UIDevice.current.userInterfaceIdiom == .phone && !context.account.isOpenClaw ? lastReport : nil
         )
         let page = MorePageController(title: CommandCenterNames.usage, identifier: "more-usage.page", UsagePageView(model: model))
         page.retained = [model]
         page.keyRefresh = { [weak model] in Task { await model?.read() } }   // [Mac UI check 2026-11-13] ⌘R, as a pull (the Mac has no pull)
         page.onAppear = { [weak model] in model?.appear() }
         return page
+    }
+}
+
+/// Keep one successful aggregate for a quick return from the drawer. Never retain
+/// the client or persist report data. Reconnecting with a new client starts cold.
+@MainActor
+final class RecentUsageReport {
+    private weak var client: (any GatewayClient)?
+    private var account: String?
+    private var saved: (days: Int, report: UsageReport, started: ContinuousClock.Instant)?
+
+    func snapshot(for source: any GatewayClient) -> (days: Int, report: UsageReport)? {
+        guard client === source, account == source.account.id, let saved,
+              ContinuousClock.now - saved.started < .seconds(300) else { return nil }
+        return (saved.days, saved.report)
+    }
+
+    func record(_ report: UsageReport, days: Int, source: any GatewayClient, started: ContinuousClock.Instant) {
+        // An older page can finish loading after a newer page was opened and read.
+        if let saved, saved.started > started { return }
+        client = source
+        account = source.account.id
+        saved = (days, report, started)
     }
 }
 
@@ -39,6 +65,7 @@ final class UsagePageModel {
     }
 
     @ObservationIgnored let api: CommandCenterAPI
+    @ObservationIgnored private let recent: RecentUsageReport?
     let openClawExtra: OpenClawUsageExtraModel?
     var isOpenClaw: Bool { openClawExtra != nil }
 
@@ -50,23 +77,23 @@ final class UsagePageModel {
     func readAllowances() async {
         guard !isOpenClaw, UIDevice.current.userInterfaceIdiom == .phone else { return }
         let settings = GatewaySettingsAPI(client: api.client)
-        let catalog = try? await settings.modelCatalog()
-        guard !Task.isCancelled else { return }
-        balance = nil
-        guard let catalog else { allowances = []; return }
+        guard let catalog = try? await settings.modelCatalog(), !Task.isCancelled else { return }
         allowances = UsageLimitsModel.blocks(catalog, currentProvider: catalog.provider).compactMap { block in
             var shown = block
             // The chat estimates a refill after a reset. The report only shows measured values.
             shown.gauges.removeAll { $0.reset == UsageLimitsModel.refilledNote.lowercased() }
             return shown.gauges.isEmpty ? nil : shown
         }
-        guard catalog.providers.contains(where: { $0.slug == UsageLimitsModel.nous && $0.authenticated != false }),
-              let response = try? await api.client.billingState(.object([:]), timeout: .seconds(12)),
-              !Task.isCancelled, case .amount(let value) = UsageLimitsModel.nousBalance(response) else { return }
-        balance = value
+        guard catalog.providers.contains(where: { $0.slug == UsageLimitsModel.nous && $0.authenticated != false }) else {
+            balance = nil
+            return
+        }
+        guard let response = try? await api.client.billingState(.object([:]), timeout: .seconds(12)), !Task.isCancelled else { return }
+        if case .amount(let value) = UsageLimitsModel.nousBalance(response) { balance = value }
+        else { balance = nil }
     }
 
-    var days = 30 {
+    var days: Int {
         didSet { if days != oldValue { PagesHaptics.selection(); Task { await read() } } }   // a pick (spec 1x §2.6)
     }
     /// The period the numbers on screen are for (a failed read for another period leaves them).
@@ -78,9 +105,17 @@ final class UsagePageModel {
     @ObservationIgnored private var readSerial = 0
     @ObservationIgnored private var appeared = false
 
-    init(api: CommandCenterAPI, openClawExtra: OpenClawUsageExtraModel? = nil) {
+    init(api: CommandCenterAPI, openClawExtra: OpenClawUsageExtraModel? = nil, recent: RecentUsageReport? = nil) {
         self.api = api
         self.openClawExtra = openClawExtra
+        self.recent = recent
+        let last = recent?.snapshot(for: api.client)
+        days = last?.days ?? 30
+        if let last {
+            usage = last.report
+            shownDays = last.days
+            load = .ready
+        }
     }
 
     func appear() {
@@ -94,6 +129,7 @@ final class UsagePageModel {
 
     /// The newest period asked wins, whatever order the answers land in.
     func read() async {
+        let started = ContinuousClock.now
         readSerial += 1
         let serial = readSerial, asked = days
         busy = true
@@ -109,6 +145,7 @@ final class UsagePageModel {
         do {
             let report = try await api.usage(days: asked)
             guard serial == readSerial else { return }
+            recent?.record(report, days: asked, source: api.client, started: started)
             usage = report
             shownDays = asked
             load = .ready
@@ -135,13 +172,14 @@ final class UsagePageModel {
 
 struct UsagePageView: View {
     @Bindable var model: UsagePageModel
+    @State private var showProgress = false
     /// [mac-tools] The page's width: wide enough on the Mac, it is the dashboard (UsageDashboard.swift).
     @State private var width: CGFloat = 0
 
     var body: some View {
         Group {
             switch model.load {
-            case .loading:
+            case .loading where UIDevice.current.userInterfaceIdiom != .phone:
                 MoreSkeleton(label: "Loading \(CommandCenterNames.usage)…") { model.retry() }
             case .failed(let reason):
                 MoreErrorState(title: String(localized: "Couldn’t Load \(CommandCenterNames.usage)"), reason: reason) { model.retry() }
@@ -150,20 +188,29 @@ struct UsagePageView: View {
             // [openclaw-look] An OpenClaw gateway's page is the web's Usage, laid out once for both looks (usage.html):
             // the Reporting range card first, then the Daily Token Usage card. It takes the place of the Hermes list
             // (Period, three tiles, Daily tokens, By model) and of the Mac dashboard, whose numbers it holds too.
-            case .ready where model.openClawExtra != nil:
+            case .ready where model.isOpenClaw, .loading where model.isOpenClaw:
                 if let extra = model.openClawExtra {
                     OpenClawUsagePage(model: extra, refresh: { await model.read() })
                         .modifier(OCPaneLayout())
                 }
             case .ready where DeviceWord.isMac && width >= UsageDashboard.wideAt && model.usage != nil:
                 if let usage = model.usage { UsageDashboard(model: model, usage: usage) }
-            case .ready:
-                List { UsageSections(model: model) }
+            case .ready, .loading:
+                List { UsageSections(model: model, showProgress: showProgress) }
                     .inkBotMacForm()   // [mac] Stress test 2026-10-28 #8: the rows at a readable width
                     .inkBotGroupedPage()
                     .listStyle(.insetGrouped)
                     .contentMargins(.top, MacInset.top(otherwise: 0), for: .scrollContent)   // [mac] Stress test 2026-10-28 #53
-                    .task(id: model.allowanceRefresh) { await model.readAllowances() }
+                    .task(id: model.busy) {
+                        // The range belongs to the first frame. Only slow reads add transient UI.
+                        showProgress = false
+                        guard UIDevice.current.userInterfaceIdiom == .phone, model.busy else { return }
+                        do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+                        if model.busy { showProgress = true }
+                    }
+                    .task(id: model.usage == nil ? nil : model.allowanceRefresh) {
+                        if model.usage != nil { await model.readAllowances() }
+                    }
                     .refreshable { model.allowanceRefresh += 1; await model.read() }
                     .accessibilityIdentifier("more-usage.list")
             }
@@ -175,6 +222,7 @@ struct UsagePageView: View {
 
 struct UsageSections: View {
     @Bindable var model: UsagePageModel
+    let showProgress: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -189,7 +237,7 @@ struct UsageSections: View {
         } label: {
             HStack(spacing: dp(8)) {
                 Text("Period").foregroundStyle(Color.inkBotLabel)
-                if model.busy { ProgressView().controlSize(.small) }
+                if model.busy && (!phone || showProgress) { ProgressView().controlSize(.small) }
             }
         }
         .accessibilityIdentifier("more-usage.period")
@@ -206,6 +254,13 @@ struct UsageSections: View {
                 period.inkBotMenuPicker()
             }
         }
+        if model.usage == nil && model.busy && showProgress {
+            Section {
+                MoreSkeleton(rows: 3, label: "Loading \(CommandCenterNames.usage)…") { model.retry() }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+        }
         if model.refreshFailed {
             Section {
                 HStack(spacing: dp(12)) {
@@ -220,7 +275,7 @@ struct UsageSections: View {
         if let usage = model.usage {
             if usage.isEmpty {
                 Section {
-                    InkBotEmptyStateView(symbol: "chart.bar", title: "No Usage Yet", text: "Usage shows up after your bots have worked.", placement: .inline)
+                    InkBotEmptyStateView(symbol: "chart.bar", title: String(localized: "No usage data yet."), text: nil, placement: .inline)
                         .padding(.vertical, dp(24))
                         .listRowBackground(Color.clear)
                         .inkBotDesktopBareRow()   // Mac polish 2026-11-06 #104: on the page, not in an empty outlined box
@@ -267,7 +322,7 @@ struct UsageSections: View {
                 HStack {
                     Text("Total tokens")
                     Spacer()
-                    if model.busy { ProgressView().controlSize(.small) }
+                    if model.busy && showProgress { ProgressView().controlSize(.small) }
                     Text("\(usage.periodDays) Days")
                 }
                 .font(Font.inkBot(.subheadline))
@@ -303,15 +358,19 @@ struct UsageSections: View {
         if !usage.models.isEmpty {
             Section {
                 ForEach(usage.models.prefix(12)) { row in
-                    HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4)))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: dp(12)))
+                    layout {
                         VStack(alignment: .leading, spacing: dp(4)) {
-                            Text(row.id).foregroundStyle(Color.inkBotLabel).lineLimit(2)
+                            Text(row.id).foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                             Text([row.sessions.map { UsageFormat.sessions($0) }, row.cost.map { UsageFormat.cost($0) }]
                                 .compactMap { $0 }.joined(separator: " · "))
                                 .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                         }
-                        Spacer(minLength: 8)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                         Text(UsageFormat.compact(row.tokens)).foregroundStyle(Color.inkBotLabel2).monospacedDigit()
+                            .layoutPriority(1)
                     }
                     .padding(.vertical, dp(6))
                     .accessibilityElement(children: .combine)

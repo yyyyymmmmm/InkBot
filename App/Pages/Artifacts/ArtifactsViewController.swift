@@ -15,7 +15,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     let store: ArtifactsStore
     let scope: PagesScope
     weak var services: PagesServices?
-    private var isCurrentLibrary: Bool { services?.account?.id == store.account.id }
+    private var isCurrentLibrary: Bool { services?.account?.id == store.account.id && services?.gateway === store.client }
     let makeChat: (any ChatSessionModel) -> UIViewController
     private let previews: ArtifactPreviews
     /// [mac-tools] Owner 2026-11-09 (the Tools sketch): on the Mac, Artifacts is a grid over the whole window,
@@ -35,36 +35,20 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         }
     }
     private var isPhoneLibrary: Bool { isInkBotLibrary && UIDevice.current.userInterfaceIdiom == .phone }
-    private var layoutPan: UIPanGestureRecognizer?
+    private var selectionPan: UIPanGestureRecognizer?
     func reservesLayoutSwipe(_ pan: UIPanGestureRecognizer) -> Bool {
-        guard isPhoneLibrary, let collectionView,
+        guard isPhoneLibrary, selecting, let collectionView,
               !collectionView.hasActiveDrag, !collectionView.hasActiveDrop,
               collectionView.numberOfSections > 0 else { return false }
         let point = pan.location(in: collectionView)
         let delta = pan.translation(in: collectionView)
         let origin = CGPoint(x: point.x - delta.x, y: point.y - delta.y)
-        if selecting { return selectionID(at: origin) != nil }
-        // The filter strip owns horizontal drags, including drags that start in its margins.
-        if let path = collectionView.indexPathForItem(at: origin), case .filter? = dataSource?.itemIdentifier(for: path) {
-            return false
-        }
-        return collectionView.bounds.contains(origin) && origin.x - collectionView.bounds.minX > 32
-    }
-
-    @objc private func switchFileLayout(_ pan: UIPanGestureRecognizer) {
-        if selecting { sweepSelection(pan); return }
-        guard pan.state == .ended, reservesLayoutSwipe(pan) else { return }
-        let delta = pan.translation(in: collectionView)
-        guard abs(delta.x) > 36, abs(delta.x) > abs(delta.y) * 1.5 else { return }
-        toggleLibraryLayout()
-        Haptics.play(.selection)
+        return selectionID(at: origin) != nil
     }
 
     private var libraryHeader: InkBotHeader?
-    /// [soft-cards] The phone Library's fixed heading and category segments, pinned under the bar as Bots' are:
-    /// they stay put while the list scrolls under them.
+    /// Fixed categories below the shared phone search field, or the selection toolbar.
     private let libraryPageHeader = UIView()
-    private let libraryTitleLabel = UILabel()
     private let librarySegments = InkBotListSegments(frame: .zero)
     private let layoutButton = UIButton(type: .system)
     private let selectionTop = UIStackView()
@@ -192,7 +176,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     }
     private lazy var libraryFilterItem: UIBarButtonItem = {
         if isPhoneLibrary {
-            let action = UIAction(title: String(localized: "Select"), image: UIImage(systemName: "checkmark.circle")) { [weak self] _ in
+            let action = UIAction(title: String(localized: "Select"), image: InkGlyph.barImage("checkmark.circle")) { [weak self] _ in
                 self?.toggleSelection()
             }
             let item = UIBarButtonItem(primaryAction: action)
@@ -211,6 +195,10 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
 
     private func toggleLibraryLayout() {
         guard let collectionView, let dataSource else { return }
+        if isPhoneLibrary {
+            SpringRowPan.dismissAll(animated: false)
+            Haptics.play(.selection)
+        }
         libraryCards.toggle()
         UserDefaults.standard.set(libraryCards, forKey: Self.libraryGridKey)
         updateLibraryBar()
@@ -299,6 +287,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     let fixedProfile: String?
     /// [pins] Show in Chat goes here instead of pushing the chat (from a sheet, the chat opens behind it).
     var showInChatOverride: ((ArtifactRecord) -> Void)?
+    weak var botInfoHost: UIViewController?
+    private var previewHost: UIViewController { botInfoHost ?? self }
     let pins: ArtifactPins
     /// What the owner removed: left out of the list and the pins.
     var hidden: ArtifactHidden { store.hidden }
@@ -308,7 +298,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private var themeObserver: NSObjectProtocol?
     private(set) var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
-    private var notices: PageNoticeHost!
+    private let actionFailure = PageActionFailure()
+    private var refreshIssue: String?
     private let scopeItem = ScopeBarItem()
     /// [morepages] Search behind the bar's magnifier (3x-morepages §5).
     private var searchCapsule: PageBarCapsule?
@@ -400,12 +391,13 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         collectionView.accessibilityIdentifier = "artifacts.list"
         collectionView.dragDelegate = self
         if isPhoneLibrary {
-            let pan = UIPanGestureRecognizer(target: self, action: #selector(switchFileLayout(_:)))
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(sweepSelection(_:)))
+            pan.isEnabled = selecting
             pan.maximumNumberOfTouches = 1
             pan.delegate = self
             collectionView.addGestureRecognizer(pan)
             collectionView.panGestureRecognizer.require(toFail: pan)
-            layoutPan = pan
+            selectionPan = pan
         }
         collectionView.dragInteractionEnabled = true
         view.addSubview(collectionView)
@@ -421,7 +413,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             snapshot.reloadSections(snapshot.sectionIdentifiers)
             dataSource.apply(snapshot, animatingDifferences: false)
         }
-        notices = PageNoticeHost(in: view)
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.pulled() }, for: .valueChanged)
         collectionView.inkBotInstallRefresh(refresh)
@@ -430,7 +421,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         if isInkBotLibrary, let app = services as? any AppServices {
             libraryHeader = InkBotHeader(host: self, services: app, scrollView: collectionView, title: String(localized: "Work Library"),
                                          search: { [weak self] in self?.searchCapsule?.openSearch() }, add: nil, secondary: libraryFilterItem,
-                                         reservesInset: !isPhoneLibrary, showsSearchAlongsideMore: isPhoneLibrary)
+                                         reservesInset: !isPhoneLibrary, phoneTitleID: "inkbot.library.heading")
         }
         if isInkBotLibrary { updateLibraryBar() }
         installLibraryPageHeader()
@@ -486,7 +477,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     /// updating and lost its notices.
     private func claimStore() {
         store.onChange = { [weak self] in self?.setNeedsReload() }
-        store.onNotice = { [weak self] text, seconds in self?.notices.show(text, seconds: seconds) }
+        // Indexing can report more than one partial failure. Show one warning after the pass
+        // settles, without replacing an error from an explicit action on a file.
+        store.onNotice = { [weak self] text, _ in self?.refreshIssue = text }
         store.onSessionsRead = { [weak self] sessions, listedAt in
             guard let self else { return }
             self.previews.forget(sessions: sessions, in: self.store.artifacts, keptBefore: listedAt)
@@ -495,7 +488,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     }
 
     func gatewayReady() {
-        guard viewIfLoaded?.window != nil else { return }
+        guard viewIfLoaded?.window != nil, isCurrentLibrary else { return }
+        store.retryInterruptedPass()
         retryTransientPreviews()
     }
 
@@ -530,18 +524,17 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         setSelectionTabBar(hidden: false)
+        actionFailure.clear()
+        refreshIssue = nil
         cancelSharing()
         libraryHeader?.willDisappear(animated)
     }
 
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        !selecting && gesture === layoutPan && other === collectionView.panGestureRecognizer
-    }
-
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        if let pan = layoutPan, gesture === pan {
+        if let pan = selectionPan, gesture === pan {
+            guard selecting else { return false }
             let v = pan.velocity(in: collectionView)
-            if selecting && !libraryCards {
+            if !libraryCards {
                 let startX = pan.location(in: collectionView).x - pan.translation(in: collectionView).x
                 if startX <= InkBotListMetrics.inset(collectionView.bounds.width) + 44 { return reservesLayoutSwipe(pan) }
             }
@@ -552,6 +545,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
 
     private func scopeChanged() {
         guard fixedProfile == nil, viewIfLoaded?.window != nil else { return }
+        actionFailure.clear()
+        refreshIssue = nil
         store.setScope(currentScope)
         store.pageShown()
         fileLimit = 100
@@ -645,10 +640,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 }
                 if case .day = section {
                     config.headerMode = .supplementary
-                    // [pins] Swipe a file or link right to pin it (hold for the same in the menu).
-                    config.leadingSwipeActionsConfigurationProvider = { [weak self] path in self?.pinSwipe(at: path) }
-                    config.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.removeSwipe(at: path) }
-                    config.springRows(in: self.collectionView)
+                    self.configureRowSwipes(&config)
                 }
                 if case .filter = section { config.showsSeparators = false }
                 if case .state = section { config.showsSeparators = false }
@@ -694,11 +686,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             var config = UICollectionLayoutListConfiguration(appearance: .plain)
             config.backgroundColor = .clear
             config.showsSeparators = false
-            if !isPhoneLibrary {
-                config.leadingSwipeActionsConfigurationProvider = { [weak self] path in self?.pinSwipe(at: path) }
-                config.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.removeSwipe(at: path) }
-                config.springRows(in: self.collectionView)
-            }
+            configureRowSwipes(&config)
             return .list(using: config, layoutEnvironment: environment)
         }
         let gap = InkBotSpacing.itemGap
@@ -850,6 +838,19 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     static var separatorLeading: CGFloat { DeviceWord.isMac ? gridInset + Density.ios(36, 30) + 12 : 76 }
     nonisolated static let gridSpacing: CGFloat = MacIdiom.pt(12)
 
+    private func configureRowSwipes(_ config: inout UICollectionLayoutListConfiguration) {
+        if UIDevice.current.userInterfaceIdiom != .phone {
+            config.leadingSwipeActionsConfigurationProvider = { [weak self] path in
+                guard let self, let record = self.recordForSwipe(at: path) else { return nil }
+                let swipe = UISwipeActionsConfiguration(actions: [self.pinAction(record)])
+                swipe.performsFirstActionWithFullSwipe = true
+                return swipe
+            }
+        }
+        config.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.fileSwipe(at: path) }
+        config.springRows(in: collectionView)
+    }
+
     private func recordForSwipe(at path: IndexPath) -> ArtifactRecord? {
         switch dataSource.itemIdentifier(for: path) {
         case .row(let id)?, .image(let id)?: records[id]
@@ -857,27 +858,41 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         }
     }
 
-    private func pinSwipe(at path: IndexPath) -> UISwipeActionsConfiguration? {
-        guard let record = recordForSwipe(at: path) else { return nil }
+    func showPinLimit() {
+        guard isCurrentLibrary, viewIfLoaded?.window != nil else { return }
+        actionFailure.show(PinActions.fullWords, message: PinActions.fullDetail, in: self,
+                           identifier: "library.pin.limit", tone: .warning)
+    }
+
+    private func pinAction(_ record: ArtifactRecord) -> UIContextualAction {
         let pinned = pins.isPinned(record)
         let action = UIContextualAction(style: .normal, title: pinned ? String(localized: "Unpin") : String(localized: "Pin")) { [weak self] _, _, done in
-            guard let self else { done(false); return }
+            guard let self, UIDevice.current.userInterfaceIdiom != .phone ||
+                    (!self.selecting && self.records[record.id] != nil && self.pins.isPinned(record) == pinned)
+            else { done(false); return }
             PinActions.toggle(record, pins: self.pins, from: self)
             done(true)
         }
         action.image = UIImage(systemName: pinned ? "pin.slash.fill" : "pin.fill")
-        action.backgroundColor = pinned ? InkBotPalette.muted : InkBotPalette.orange
-        let config = UISwipeActionsConfiguration(actions: [action])
-        config.performsFirstActionWithFullSwipe = true
-        return config
+        action.backgroundColor = pinned ? InkBotPalette.actionNeutral : InkBotPalette.actionOrange
+        return action
     }
 
-    /// A file or link row (or a pinned row) swiped left: Remove, which asks first ([safer-deletes]).
-    private func removeSwipe(at path: IndexPath) -> UISwipeActionsConfiguration? {
-        guard let record = recordForSwipe(at: path) else { return nil }
-        return PinActions.removeSwipe { [weak self] in
-            self?.confirmRemove(record, source: self?.collectionView.cellForItem(at: path))
+    private func fileSwipe(at path: IndexPath) -> UISwipeActionsConfiguration? {
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        // The recognizer stays installed when the library switches from rows to tiles.
+        if phone && (selecting || (isPhoneLibrary && libraryCards) || collectionView.hasActiveDrag || collectionView.hasActiveDrop) {
+            return nil
         }
+        guard let record = recordForSwipe(at: path) else { return nil }
+        let remove = PinActions.removeSwipe { [weak self] in
+            guard let self, !phone || (!self.selecting && self.recordForSwipe(at: path)?.id == record.id) else { return }
+            self.confirmRemove(record, source: self.collectionView.cellForItem(at: path))
+        }
+        guard phone else { return remove }
+        let swipe = UISwipeActionsConfiguration(actions: remove.actions + [pinAction(record)])
+        swipe.performsFirstActionWithFullSwipe = false
+        return swipe
     }
 
     private func confirmRemove(_ record: ArtifactRecord, source: UIView?) {
@@ -943,8 +958,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                                         Button { self?.chooseCategory(choice) } label: {
                                             Text(choice.title).font(Font.inkBot(.subheadline).weight(.medium))
                                                 .padding(.horizontal, InkBotSpacing.itemGap).padding(.vertical, InkBotSpacing.controlGap)
-                                                .foregroundStyle(choice == selected ? Color.accentColor : Color.inkBotLabel2)
-                                                .background(choice == selected ? Color.accentColor.opacity(0.12) : Color.clear, in: Capsule())
+                                                .foregroundStyle(choice == selected ? Color.inkBotTintText : Color.inkBotLabel2)
+                                                .background(choice == selected ? Color.inkBotAccentSoft : Color.clear, in: Capsule())
                                         }.accessibilityIdentifier("library.category." + choice.rawValue)
                                     }
                                 }.padding(.horizontal, 12).frame(minHeight: 44)
@@ -1154,7 +1169,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     }
 
     // Recompute from the gesture's initial marks so reversing direction restores crossed rows.
-    private func sweepSelection(_ pan: UIPanGestureRecognizer) {
+    @objc private func sweepSelection(_ pan: UIPanGestureRecognizer) {
+        guard selecting else { sweep = nil; return }
         let point = pan.location(in: collectionView)
         if pan.state == .began {
             let delta = pan.translation(in: collectionView)
@@ -1182,8 +1198,10 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         selecting.toggle()
         selection.removeAll()
         if isPhoneLibrary {
+            SpringRowPan.dismissAll(animated: false)
             cancelSharing()
             sweep = nil
+            selectionPan?.isEnabled = selecting
             collectionView.dragInteractionEnabled = !selecting
             libraryHeader?.alpha = selecting ? 0 : 1
             libraryHeader?.accessibilityElementsHidden = selecting
@@ -1202,6 +1220,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     }
 
     private func listSelectionChanged(changed: Set<String>? = nil) {
+        actionFailure.clear()
         cancelSharing()
         var snapshot = dataSource.snapshot()
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter {
@@ -1257,7 +1276,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             let files = current.selected.compactMap { records[$0] }
             guard files.count == current.selected.count,
                   files.allSatisfy({ !$0.value.pgTrim.isEmpty && !hidden.isHidden($0) }) else {
-                InkBotToast.show(String(localized: "File unavailable"), in: self)
+                actionFailure.show(String(localized: "File unavailable"), in: self, identifier: "library.selection.failure")
                 return
             }
             process(files)
@@ -1281,6 +1300,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
 
     private func shareSelection() {
         guard sharing == nil, let files = batchFiles else { return }
+        actionFailure.clear()
         let expected = selection
         let account = store.account
         let client = store.client
@@ -1311,19 +1331,28 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                     }
                 }
             } catch {
-                guard !Task.isCancelled, let self, self.isCurrentLibrary else { return }
-                InkBotToast.show(ArtifactFiles.failureText(error, image: false), in: self)
+                guard !Task.isCancelled, let self, self.isCurrentLibrary, self.selection == expected else { return }
+                let reason = PageStates.scrubbed(ArtifactFiles.failureText(error, image: false))
+                self.actionFailure.show(String(localized: "Couldn’t prepare files for sharing"), message: reason,
+                                        in: self, identifier: "library.share.failure") { [weak self] in
+                    guard let self, self.selection == expected, self.batchFiles == files else { return }
+                    self.shareSelection()
+                }
                 return
             }
             guard !Task.isCancelled, let self, self.selection == expected, self.batchFiles != nil,
                   self.view.window != nil, self.presentedViewController == nil else { return }
             let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-            Self.point(sheet, item: nil, anchor: self.shareButton, in: self)
+            SheetStyle.anchorPopover(sheet, item: nil, sourceView: self.shareButton, in: self)
             sheet.completionWithItemsHandler = { [weak self] _, completed, _, error in
-                guard completed, error == nil else { return }
+                let failed = error != nil
                 Task { @MainActor in
                     guard let self, self.isCurrentLibrary, self.selecting, self.selection == expected else { return }
-                    self.toggleSelection()
+                    if failed {
+                        // The external destination may already have received the files.
+                        self.actionFailure.show(String(localized: "Check the destination before sharing again."),
+                                                in: self, identifier: "library.share.unconfirmed", tone: .warning)
+                    } else if completed { self.toggleSelection() }
                 }
             }
             self.present(sheet, animated: true)
@@ -1344,7 +1373,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             }
             for record in files { self.hidden.hide(record, pins: self.pins) }
             PagesHaptics.selection()
-            PagesHUD.show(String(localized: "Removed"), symbol: "trash", from: self)
+            InkBotAnnounce.say(String(localized: "Removed"))
             if self.selecting { self.toggleSelection() }
         }
     }
@@ -1361,9 +1390,19 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             let draftTitle = UIDevice.current.userInterfaceIdiom == .phone
                 ? String(localized: "inkbot.iphone.library.add-to-draft", defaultValue: "Add to Chat Draft") : String(localized: "Add to Chat")
             result.insert(UIAction(title: draftTitle, image: UIImage(systemName: "bubble.left.and.text.bubble.right")) { [weak self] _ in
-                guard let self else { return }
+                guard let self, self.isCurrentLibrary else { return }
+                self.actionFailure.clear()
                 if let issue = self.openLibraryDraft([record], request: "", agent: nil) {
-                    InkBotToast.show(issue, in: self)
+                    guard self.services?.readOnlyGateway == false, !self.hidden.isHidden(record), !record.value.pgTrim.isEmpty else {
+                        self.actionFailure.show(issue, in: self, identifier: "library.draft.failure")
+                        return
+                    }
+                    self.actionFailure.show(issue, in: self, identifier: "library.draft.failure",
+                                            actionTitle: String(localized: "Choose a Bot")) { [weak self] in
+                        guard let self, self.isCurrentLibrary, self.records[record.id] == record,
+                              !self.hidden.isHidden(record) else { return }
+                        self.process([record])
+                    }
                 }
             }, at: 1)
         }
@@ -1377,8 +1416,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         return String(localized: "Show in Chat")
     }
 
-    private func fileDetails(_ record: ArtifactRecord) {
-        guard isCurrentLibrary else { return }
+    private func fileDetails(_ record: ArtifactRecord, preview: InkFilePage? = nil) {
+        let host: UIViewController = preview ?? previewHost
+        guard isCurrentLibrary, host.presentedViewController == nil else { return }
         let profile = record.profile ?? "default"
         let when = Date(timeIntervalSince1970: record.timestamp / 1000).formatted(date: .abbreviated, time: .shortened)
         let url = ArtifactFiles.previewURL(account: store.account, record: record)
@@ -1391,23 +1431,35 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 guard let link = TaskChatLinks.link(task, account: context.account),
                       link.profile == profile, link.sessionId == record.sessionId,
                       task.made.contains(where: { $0.ref == record.value }) else { continue }
-                alert.addAction(UIAlertAction(title: task.title, style: .default) { [weak self] _ in
+                alert.addAction(UIAlertAction(title: task.title, style: .default) { [weak self, weak preview] _ in
                     guard let self, self.isCurrentLibrary, MorePages.context?.account.id == self.store.account.id else { return }
+                    preview?.navigationController?.dismiss(animated: false)
                     _ = TasksHub.open(taskID: task.id)
                 })
             }
         }
         if !record.sessionId.isEmpty {
-            alert.addAction(UIAlertAction(title: librarySourceChatTitle, style: .default) { [weak self] _ in self?.showInChat(record) })
+            alert.addAction(UIAlertAction(title: librarySourceChatTitle, style: .default) { [weak self, weak preview] _ in
+                guard let self else { return }
+                if let preview {
+                    guard self.stageSourceChat(record) else { return }
+                    preview.navigationController?.dismiss(animated: !InkBotMotion.reduced)
+                } else {
+                    self.showInChat(record)
+                }
+            })
         }
         alert.addAction(UIAlertAction(title: String(localized: "Done"), style: .cancel))
-        present(alert, animated: true)
+        host.present(alert, animated: !InkBotMotion.reduced)
     }
 
-    private func process(_ files: [ArtifactRecord]) {
-        guard let services, !files.isEmpty, services.account?.id == store.account.id else { return }
+    private func process(_ files: [ArtifactRecord], preview: InkFilePage? = nil) {
+        let host: UIViewController = preview ?? previewHost
+        guard let services, !files.isEmpty, services.account?.id == store.account.id, host.presentedViewController == nil else { return }
+        actionFailure.clear()
         guard !services.readOnlyGateway else {
-            InkBotToast.show(String(localized: "This gateway is read-only."), in: self)
+            actionFailure.show(String(localized: "This gateway is read-only."), in: host,
+                               identifier: "library.readOnly", tone: .warning)
             return
         }
         let agents = services is any AppServices ? services.bots.filter { !$0.hidden } : []
@@ -1417,14 +1469,19 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         }
         let page = UIHostingController(rootView: editor)
         page.sheetPresentationController?.detents = [.large()]
-        present(page, animated: true)
+        host.present(page, animated: !InkBotMotion.reduced)
     }
 
     // Reference the original paths. A reviewable draft must never send or copy file bytes by itself.
     func openLibraryDraft(_ files: [ArtifactRecord], request: String, agent: String?, fromEditor: Bool = false) -> String? {
         let failure = String(localized: "Couldn’t Load This Chat")
-        let editor = presentedViewController as? UIHostingController<InkBotFileRequest>
-        guard let services, services.account?.id == store.account.id, let navigationController,
+        // The editor may sit above a file. Cancel returns to that exact preview;
+        // committing a draft clears both modal layers in one dismissal.
+        let presented = previewHost.presentedViewController
+        let file = (presented as? UINavigationController)?.topViewController as? InkFilePage
+        let editor = (file?.presentedViewController ?? presented) as? UIHostingController<InkBotFileRequest>
+        let presenter = file?.navigationController?.presentingViewController ?? editor?.presentingViewController
+        guard let services, services.account?.id == store.account.id, let navigationController = previewHost.navigationController,
               !fromEditor || (editor != nil && editor?.isBeingDismissed == false) else { return failure }
         guard !services.readOnlyGateway else { return String(localized: "This gateway is read-only.") }
         guard !files.isEmpty, files.allSatisfy({ !$0.value.pgTrim.isEmpty && !hidden.isHidden($0) }) else {
@@ -1445,9 +1502,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         page.libraryDraftOnAppear = ([request] + files.map { $0.value }).filter { !$0.isEmpty }.joined(separator: "\n")
         page.hidesBottomBarWhenPushed = true
         // Install the draft behind the sheet in the same main-actor turn as the account checks.
-        ChatViewController.push(page, on: navigationController) { [weak self] in
+        ChatViewController.push(page, on: navigationController, animated: !fromEditor && !InkBotMotion.reduced) { [weak self] in
             if self?.selecting == true { self?.toggleSelection() }
-            if fromEditor { editor?.dismiss(animated: true) }
+            if fromEditor { presenter?.dismiss(animated: !InkBotMotion.reduced) }
         }
         return nil
     }
@@ -1518,12 +1575,16 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                                           movePin: isPhoneLibrary && selecting && card)
         cell.contentView.clipsToBounds = true
         let inset = card ? 0 : InkBotListMetrics.inset(collectionView.bounds.width)
+        if isPhoneLibrary && !card {
+            SpringRowPan.identity(on: cell, leadingWidth: inset + InkBotListStyle.slot + InkBotListStyle.gap,
+                                  time: nil, title: record.label.isEmpty ? record.value : record.label)
+        }
         let mark = selecting
         let checked = selection.contains(record.id)
         let leading = isPhoneLibrary && mark && !card
         cell.contentConfiguration = UIHostingConfiguration {
             let indicator = Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                .font(Font.inkBot(.title3)).foregroundStyle(checked ? Color.accentColor : Color.secondary)
+                .font(Font.inkBot(.title3)).foregroundStyle(checked ? Color.inkBotTint : Color.inkBotLabel2)
                 .background(.background, in: Circle()).accessibilityHidden(true)
             HStack(spacing: InkBotSpacing.controlGap) {
                 if leading { indicator }
@@ -1591,9 +1652,15 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         let busy = openingRow == record.id
         let pinned = !missing && pins.isPinned(record)
         let card = isGrid && !missing
+        let edge = ArtifactListWords.parts(sessionTitle: store.displayTitle(record), timestamp: record.timestamp)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let leading = Self.gridInset + Density.ios(36, 30) + InkBotListStyle.gap
+            SpringRowPan.identity(on: cell, leadingWidth: leading, time: edge.when,
+                                  title: record.label.isEmpty ? record.value : record.label)
+        }
         cell.contentConfiguration = UIHostingConfiguration {
             ArtifactRowView(record: record, subtitle: subtitle, busy: busy, missing: missing, pinned: pinned, card: card,
-                            edge: ArtifactListWords.parts(sessionTitle: store.displayTitle(record), timestamp: record.timestamp)) { [weak self, weak cell] in
+                            edge: edge) { [weak self, weak cell] in
                 self?.menu(for: record, missing: missing, anchor: cell) ?? UIMenu(children: [])
             }
         }.inkBotMargins().margins(.all, 0)
@@ -1797,11 +1864,26 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             }
         }
         let previousSelection = selection
+        if resetPhoneSelection || (!pins.isFull && actionFailure.identifier == "library.pin.limit") {
+            actionFailure.clear()
+        }
+        if !store.refreshing, let issue = refreshIssue {
+            refreshIssue = nil
+            if !actionFailure.isShowing, viewIfLoaded?.window != nil, isCurrentLibrary, shownCount > 0 {
+                actionFailure.show(issue, in: self, identifier: "library.refresh.failure", tone: .warning) { [weak self] in
+                    guard let self, self.isCurrentLibrary else { return }
+                    self.store.refresh(explicit: true)
+                }
+            }
+        }
         if phoneLibrary && selecting {
             let ids = selectableIDs(in: snapshot)
             if resetPhoneSelection || sweep?.baseline.order != ids { sweep = nil }
             selection = resetPhoneSelection ? [] : selection.intersection(ids)
-            if previousSelection != selection { cancelSharing() }
+            if previousSelection != selection {
+                actionFailure.clear()
+                cancelSharing()
+            }
         }
         let selectionChanged = previousSelection.symmetricDifference(selection)
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter {
@@ -1917,7 +1999,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         layoutButton.accessibilityIdentifier = "inkbot.library.layout"
         layoutButton.tintColor = InkBotPalette.label
         layoutButton.addAction(UIAction { [weak self] _ in self?.toggleLibraryLayout() }, for: .touchUpInside)
-        libraryPageHeader.addSubview(layoutButton)
+        libraryHeader?.installPageAction(layoutButton)
 
         let cancel = UIButton(type: .system)
         cancel.setTitle(String(localized: "Cancel"), for: .normal)
@@ -1927,7 +2009,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         selectAllButton.accessibilityIdentifier = "library.selectAll"
         selectAllButton.contentHorizontalAlignment = .leading
         selectAllButton.addAction(UIAction { [weak self] _ in self?.toggleSelectAll() }, for: .touchUpInside)
-        selectionCount.font = .preferredFont(forTextStyle: .headline)
+        selectionCount.font = InkBotFont.preferred(.headline)
         selectionCount.textAlignment = .center
         selectionCount.accessibilityIdentifier = "library.selectionCount"
         selectionCount.accessibilityTraits = .header
@@ -1944,20 +2026,23 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         batchButtons.distribution = .fillEqually
         func add(_ button: UIButton, _ id: String, _ title: String, _ symbol: String) {
             var config = UIButton.Configuration.plain()
-            config.image = UIImage(systemName: symbol)
+            config.image = InkGlyph.barImage(symbol, size: 22)
             config.imagePlacement = .top
+            config.titleLineBreakMode = .byWordWrapping
+            config.titleAlignment = .center
             config.imagePadding = 4
             config.contentInsets = .init(top: 4, leading: 2, bottom: 4, trailing: 2)
             config.title = title
             config.titleTextAttributesTransformer = .init { incoming in
                 var attributes = incoming
-                attributes.font = .preferredFont(forTextStyle: .caption1)
+                attributes.font = InkBotFont.preferred(.caption1)
                 return attributes
             }
             button.configuration = config
             button.accessibilityIdentifier = id
-            button.titleLabel?.adjustsFontSizeToFitWidth = true
-            button.titleLabel?.minimumScaleFactor = 0.7
+            button.titleLabel?.numberOfLines = 2
+            button.titleLabel?.adjustsFontForContentSizeCategory = true
+            button.accessibilityLabel = title
             batchButtons.addArrangedSubview(button)
         }
         add(shareButton, "library.share", String(localized: "Share"), "square.and.arrow.up")
@@ -1965,16 +2050,16 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         add(draftButton, "library.analyze", String(localized: "Send to Assistant"), "bubble.left.and.text.bubble.right")
         draftButton.addAction(UIAction { [weak self] _ in self?.processSelection() }, for: .touchUpInside)
         let more = UIButton(type: .system)
-        add(more, "library.more", String(localized: "More"), "ellipsis.circle")
+        add(more, "library.more", String(localized: "More"), isPhoneLibrary ? "ellipsis" : "ellipsis.circle")
         more.menu = UIMenu(children: [UIAction(title: String(localized: "Copy"), image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
             guard let self, let files = self.batchFiles else { return }
             UIPasteboard.general.string = files.map(\.value).joined(separator: "\n")
-            InkBotToast.show(String(localized: "Copied"), in: self)
+            InkBotToast.copied(in: self)
         }])
         more.showsMenuAsPrimaryAction = true
         let delete = UIButton(type: .system)
         add(delete, "library.delete", String(localized: "Delete"), "trash")
-        delete.tintColor = .systemRed
+        delete.tintColor = InkBotPalette.red
         delete.addAction(UIAction { [weak self] _ in self?.removeSelection() }, for: .touchUpInside)
         selectionBottom.contentView.addSubview(batchButtons)
         view.addSubview(selectionBottom)
@@ -1982,14 +2067,18 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
 
     private func layoutSelectionBottom() {
         let safe = view.safeAreaInsets
-        let height: CGFloat = selecting ? max(60, ceil(UIFont.preferredFont(forTextStyle: .caption1).lineHeight) + 40) : 0
+        // Reserve a second line only when an action cannot fit its column.
+        let font = InkBotFont.preferred(.caption1, compatibleWith: traitCollection)
+        let column = (view.bounds.width - safe.left - safe.right) / CGFloat(max(1, batchButtons.arrangedSubviews.count))
+        let wraps = selecting && batchButtons.arrangedSubviews.contains { control in
+            let text = (control.accessibilityLabel ?? "") as NSString
+            return ceil(text.size(withAttributes: [.font: font]).width) + InkBotSpace.s8 > column
+        }
+        let height: CGFloat = selecting ? max(60, ceil(font.lineHeight) * (wraps ? 2 : 1) + 40) : 0
         let bottom = safe.bottom + height
         selectionBottom.frame = CGRect(x: 0, y: view.bounds.maxY - bottom, width: view.bounds.width, height: bottom)
         batchButtons.frame = CGRect(x: safe.left, y: 0, width: max(0, view.bounds.width - safe.left - safe.right), height: height)
-        if collectionView.contentInset.bottom != height {
-            collectionView.contentInset.bottom = height
-            collectionView.verticalScrollIndicatorInsets.bottom = height
-        }
+        actionFailure.layout(list: collectionView, above: height)
     }
 
     private func updateSelectionControls() {
@@ -2013,11 +2102,6 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         libraryPageHeaderInstalled = true
         libraryPageHeader.backgroundColor = InkBotPalette.panePage
         libraryPageHeader.accessibilityIdentifier = "inkbot.library.pageHeader"
-        libraryTitleLabel.text = String(localized: "Work Library")
-        libraryTitleLabel.textColor = InkBotPalette.label
-        libraryTitleLabel.accessibilityTraits = .header
-        libraryTitleLabel.accessibilityIdentifier = "inkbot.library.heading"
-        libraryPageHeader.addSubview(libraryTitleLabel)
         installSelectionControls()
         librarySegments.control.accessibilityIdentifier = "inkbot.library.categories"
         librarySegments.control.addAction(UIAction { [weak self] _ in
@@ -2036,9 +2120,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
 
     private func syncLibraryPageHeader() {
         guard libraryPageHeaderInstalled else { return }
-        libraryTitleLabel.isHidden = selecting
         layoutButton.isHidden = selecting
-        layoutButton.setImage(UIImage(systemName: libraryCards ? "list.bullet" : "square.grid.2x2"), for: .normal)
+        let layoutImage = InkGlyph.barImage(libraryCards ? "list.bullet" : "rectangle.grid.2x2")
+        layoutButton.setImage(layoutImage, for: .normal)
         layoutButton.accessibilityLabel = libraryCards ? String(localized: "library.display.list", defaultValue: "List") : String(localized: "Grid")
         selectionTop.isHidden = !selecting
         selectionBottom.isHidden = !selecting
@@ -2050,8 +2134,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private func layoutLibraryPageHeader() {
         guard isPhoneLibrary, libraryPageHeaderInstalled else { return }
         guard let layout = InkBotCategoryLayout(host: self, header: selecting ? nil : libraryHeader) else { return }
-        layout.layout(title: libraryTitleLabel, accessory: layoutButton, segments: librarySegments,
-                      selection: selecting ? selectionTop : nil)
+        layout.layout(segments: librarySegments, selection: selecting ? selectionTop : nil)
         layout.place(libraryPageHeader, in: self, height: librarySegments.frame.maxY)
         layoutSelectionBottom()
     }
@@ -2082,6 +2165,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         libraryHeader?.layout()
         layoutLibraryPageHeader()
         layoutCollectionView()
+        if !isPhoneLibrary, let collectionView { actionFailure.layout(list: collectionView) }
         if barFilterHost, dataSource != nil { placeBarFilter() }
         // [mac] Stress test 2026-10-28 #9: the window grew or shrank under an empty state; centre it again.
         guard DeviceWord.isMac, let collectionView, let dataSource,
@@ -2138,6 +2222,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     }
 
     private func pulled() {
+        actionFailure.clear()
+        refreshIssue = nil
         _ = pull.begin(collectionView, timeout: 15)
         previews.clearFailures()
         store.refresh(explicit: true)
@@ -2285,27 +2371,28 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     func menu(for record: ArtifactRecord, missing: Bool, anchor: UIView? = nil) -> UIMenu {
         let open = UIAction(title: String(localized: "Open"), image: UIImage(systemName: Self.openSymbol(record))) { [weak self] _ in self?.open(record) }
         let chat = UIAction(title: librarySourceChatTitle, image: UIImage(systemName: "bubble.left")) { [weak self] _ in self?.showInChat(record) }
-        var first: [UIMenuElement] = [open]
-        if !record.sessionId.isEmpty { first.append(chat) }
-        if isInkBotLibrary { first = libraryActions(record, missing: missing) + first }
+        var conversation = isInkBotLibrary ? libraryActions(record, missing: missing) : []
+        if !record.sessionId.isEmpty { conversation.append(chat) }
+        var file: [UIMenuElement] = [open]
         if !missing {
             if !isInkBotLibrary {
-                first.append(UIAction(title: String(localized: "Share…"), image: UIImage(systemName: "square.and.arrow.up")) { [weak self, weak anchor] _ in
+                file.append(UIAction(title: String(localized: "Share…"), image: UIImage(systemName: "square.and.arrow.up")) { [weak self, weak anchor] _ in
                     self?.share(record, from: nil, anchor: anchor)
                 })
             }
-            if let save = saveAction(record, anchor: anchor) { first.append(save) }
+            if let save = saveAction(record, anchor: anchor) { file.append(save) }
         }
         if !isInkBotLibrary || record.kind == .link {
-            first.append(copyAction(record.kind == .link, value: record.value))
+            file.append(copyAction(record.kind == .link, value: record.value))
         }
-        var groups = [UIMenu(options: .displayInline, children: first)]
         if !missing {   // [pins]
-            groups.append(UIMenu(options: .displayInline, children: [PinActions.action(pinned: pins.isPinned(record)) { [weak self] in
+            file.append(PinActions.action(pinned: pins.isPinned(record)) { [weak self] in
                 guard let self else { return }
                 PinActions.toggle(record, pins: self.pins, from: self)
-            }]))
+            })
         }
+        let sections = isInkBotLibrary ? [conversation, file] : [file, conversation]
+        var groups = sections.filter { !$0.isEmpty }.map { UIMenu(options: .displayInline, children: $0) }
         // Owner 2026-11-02: junk goes for good (every chat that names it). [safer-deletes] After a question.
         groups.append(UIMenu(options: .displayInline, children: [PinActions.removeAction { [weak self, weak anchor] in
             self?.confirmRemove(record, source: anchor)
@@ -2337,12 +2424,26 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     func showInChat(_ record: ArtifactRecord) {
         guard isCurrentLibrary, let session = ArtifactDraftTarget.sourceChat([record]) else { return }
         if let showInChatOverride { showInChatOverride(record); return }
+        pushSourceChat(session, animated: !InkBotMotion.reduced)
+    }
+
+    /// Stage the chat under its preview before dismissal, without a second push animation.
+    func stageSourceChat(_ record: ArtifactRecord) -> Bool {
+        guard InkFilePage.enabled, isCurrentLibrary, showInChatOverride == nil,
+              let session = ArtifactDraftTarget.sourceChat([record]),
+              let navigation = navigationController, navigation.topViewController === self,
+              navigation.transitionCoordinator == nil, services != nil else { return false }
+        pushSourceChat(session, animated: false)
+        return navigation.topViewController !== self
+    }
+
+    private func pushSourceChat(_ session: SessionSummary, animated: Bool) {
         guard let services, let navigation = navigationController else { return }
         Haptics.play(.soft)
         let chat = makeChat(services.chat(for: session))
         chat.hidesBottomBarWhenPushed = true
         chat.navigationItem.largeTitleDisplayMode = .never
-        ChatViewController.push(chat, on: navigation) {}
+        ChatViewController.push(chat, on: navigation, animated: animated) {}
     }
 
     /// `anchor`: the row or thumbnail Share… was chosen on ([mac-audit] Mac audit J3: the popover pointed at the page's
@@ -2352,45 +2453,29 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         let host = presenter ?? self
         if !ArtifactFiles.isGatewayFile(record) {
             let sheet = UIActivityViewController(activityItems: [URL(string: record.value) ?? record.value], applicationActivities: nil)
-            Self.point(sheet, item: item, anchor: anchor, in: host)
+            SheetStyle.anchorPopover(sheet, item: item, sourceView: anchor, in: host)
             host.present(sheet, animated: true)
             return
         }
         fetchGatewayFile(record, presenter: presenter, verb: String(localized: "Share")) { [weak anchor] url, host in
             let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-            Self.point(sheet, item: item, anchor: anchor, in: host)
+            SheetStyle.anchorPopover(sheet, item: item, sourceView: anchor, in: host)
             host.present(sheet, animated: true)
         }
     }
 
-    /// The share popover's arrow: the bar button, else the row (its whole frame) when inside `host`'s hierarchy, else `host`'s view.
-    func point(_ sheet: UIViewController, item: UIBarButtonItem?, anchor: UIView?, in host: UIViewController? = nil) {
-        Self.point(sheet, item: item, anchor: anchor, in: host ?? self)
-    }
-
-    static func point(_ sheet: UIViewController, item: UIBarButtonItem?, anchor: UIView?, in host: UIViewController) {
-        guard let popover = sheet.popoverPresentationController else { return }
-        if let item { popover.sourceItem = item; return }
-        if let anchor, anchor.window != nil, anchor.isDescendant(of: host.view) {
-            popover.sourceView = anchor
-            popover.sourceRect = anchor.bounds
-        } else {
-            popover.sourceView = host.view
-            popover.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
-            popover.permittedArrowDirections = []
-        }
-    }
-
     private func openImage(_ record: ArtifactRecord) {
-        let list = visibleImages.isEmpty ? [record] : visibleImages
+        guard isCurrentLibrary, previewHost.presentedViewController == nil else { return }
+        let list = visibleImages.contains(where: { $0.id == record.id }) ? visibleImages : [record]
         let index = list.firstIndex { $0.id == record.id } ?? 0
         let viewer = ArtifactImageViewer(records: list, index: index, previews: previews, showInChat: { [weak self] record in
             self?.showInChat(record)
         }, share: { [weak self] record, item in
-            guard let self, let presented = self.presentedViewController else { return }
+            guard let self, let presented = self.previewHost.presentedViewController else { return }
             self.share(record, from: item, presenter: presented)
         })
-        present(ArtifactImageViewer.wrap(viewer), animated: true)
+        viewer.stageSource = { [weak self] in self?.stageSourceChat($0) == true }
+        previewHost.present(ArtifactImageViewer.wrap(viewer), animated: !InkBotMotion.reduced)
     }
 
     /// Opens a file or link (§5.6): a spinner on the row, "Downloading <name>…" with Cancel after 0.5 s; a newer tap
@@ -2419,8 +2504,14 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         }
         page.measure(ChatWorkspace(client: client, profile: profile), path: record.value, session: record.sessionId)
         page.valid = { [weak self] in self?.services?.account?.id == account.id }
-        if !record.sessionId.isEmpty { page.source = { [weak self] in self?.showInChat(record) } }
-        page.details = { [weak self] in self?.fileDetails(record) }
+        page.keepsPreviewForDialogs = showInChatOverride == nil
+        if !record.sessionId.isEmpty {
+            page.source = { [weak self] in self?.showInChat(record) }
+            page.stageSource = { [weak self] in self?.stageSourceChat(record) == true }
+        }
+        page.details = { [weak self, weak page] in
+            self?.fileDetails(record, preview: page?.keepsPreviewForDialogs == true ? page : nil)
+        }
         page.pin = { [weak self, weak page] in
             guard let self else { return nil }
             return PinActions.action(pinned: self.pins.isPinned(record)) { [weak self, weak page] in
@@ -2429,7 +2520,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             }
         }
         if services?.readOnlyGateway == false {
-            page.process = { [weak self] in self?.process([record]) }
+            page.process = { [weak self, weak page] in
+                self?.process([record], preview: page?.keepsPreviewForDialogs == true ? page : nil)
+            }
         }
         page.reader = { [weak self] url in
             guard let self, self.isCurrentLibrary else { return nil }
@@ -2455,11 +2548,12 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             if markdown { ArtifactLinkedNotes.wire(viewer, record: record, client: client, account: account) }
             return viewer
         }
-        page.show(from: self)
+        page.show(from: previewHost)
     }
 
     func open(_ record: ArtifactRecord) {
         guard isCurrentLibrary else { return }
+        actionFailure.clear()
         let opening = ArtifactFiles.opening(record)
         if opening == .link {
             if let url = URL(string: record.value) { LinkOpener.openOutside(url) }
@@ -2543,7 +2637,11 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                   let store, !store.hidden.isHidden(record) else { return false }
             let chat = services.chat(for: session)
             guard !(chat is UnavailableChat) else { return false }
-            if let live = chat as? LiveChatSession { live.send(text, display: display) } else { chat.send(text) }
+            if case .signedOut = chat.connection { return false }
+            if let live = chat as? LiveChatSession {
+                guard !live.chatGone else { return false }
+                live.send(text, display: display)
+            } else { chat.send(text) }
             return true
         }
     }
@@ -2573,6 +2671,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private func startOpening(_ record: ArtifactRecord, noticeFrom: UIViewController? = nil, verb: String = String(localized: "Open"),
                               _ work: @escaping () async throws -> Void) {
         opening?.task.cancel()
+        actionFailure.clear()
         dismissDownloadNotice()
         openingRow = record.id
         reload(animated: false)
@@ -2601,15 +2700,24 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
                 }
                 self.finishOpening(record.id)
                 guard self.isCurrentLibrary else { return }
-                PagesHaptics.error()
-                if ArtifactFiles.isMissing(error) {
-                    self.store.dropGone(record.id)
+                let title = String(localized: "Couldn’t \(verb) \(record.label)")
+                let reason = PageStates.scrubbed(ArtifactFiles.failureText(error, image: false))
+                let missing = ArtifactFiles.isMissing(error)
+                if missing { self.store.dropGone(record.id) }
+                if let noticeFrom {
+                    guard noticeFrom.viewIfLoaded?.window != nil else { return }
+                    // The image viewer covers the list. Keep feedback in that viewer's window.
+                    FailureAlert.present(title: title, reason: reason, from: noticeFrom)
                     return
                 }
-                let alert = UIAlertController(title: String(localized: "Couldn’t \(verb) \(record.label)"), message: ArtifactFiles.failureText(error, image: false),
-                                              preferredStyle: .alert)
-                alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel))
-                (self.presentedViewController ?? self).present(alert, animated: true)
+                guard self.viewIfLoaded?.window != nil else { return }
+                PagesHaptics.error()
+                let retry: (() -> Void)? = missing ? nil : { [weak self] in
+                    guard let self, self.isCurrentLibrary, self.records[record.id] == record,
+                          !self.hidden.isHidden(record), self.presentedViewController == nil else { return }
+                    self.startOpening(record, verb: verb, work)
+                }
+                self.actionFailure.show(title, message: reason, in: self, identifier: "library.file.failure", retry: retry)
             }
         }
         opening = (record.id, task)
@@ -2660,7 +2768,7 @@ struct ArtifactThumbnailView: View {
             .inkBotPointerFill(thumbnailShape)
             .overlay(alignment: .topTrailing) {
                 if pinned {
-                    Image(systemName: "pin.fill").inkBotSymbolFont(10, weight: .semibold, cap: 14).foregroundStyle(.white)
+                    Image(systemName: "pin.fill").inkBotSymbolFont(10, weight: .semibold, cap: 14).foregroundStyle(Color.inkBotOnTintFill)
                         .frame(width: dp(20), height: dp(20)).background(Circle().fill(Color.inkBotOrange)).padding(dp(6))
                         .accessibilityHidden(true)
                 }
@@ -2702,7 +2810,8 @@ struct ArtifactRowView: View {
 
     var body: some View {
         let large = typeSize.isAccessibilitySize
-        HStack(spacing: dp(12)) {
+        let compact = !DeviceWord.isMac && InkBotListStyle.compact && !large
+        HStack(alignment: large ? .top : .center, spacing: DeviceWord.isMac ? dp(12) : InkBotListStyle.gap) {
             ZStack {
                 RoundedRectangle(cornerRadius: InkBotShape.radius(10, .card), style: .continuous).fill(Color.inkBotFill3)   // Mac polish #118
                 if busy { ProgressView() }
@@ -2713,10 +2822,11 @@ struct ArtifactRowView: View {
             // [ui-sizing 2026-11-09] A 36 pt icon (30 in Compact) × UI Scale, as Tasks' and Jobs' rows: the 44 pt icon and
             // ⋯ made a one-line name's row 64 pt.
             .frame(width: Density.ios(36, 30), height: Density.ios(36, 30))
-            VStack(alignment: .leading, spacing: dp(2)) {
+            VStack(alignment: .leading, spacing: DeviceWord.isMac ? dp(2) : InkBotListStyle.textGap) {
                 HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
                     Text(record.label.isEmpty ? record.value : record.label)
-                        .font(Font.inkBot(DeviceWord.isMac ? .callout : .body))   // [type] Mac: every list's row title
+                        .font(Font.inkBot(DeviceWord.isMac ? .callout : compact ? .subheadline : .body,
+                                          weight: DeviceWord.isMac ? .regular : .medium))
                         .foregroundStyle(missing ? Color.inkBotLabel2 : Color.inkBotLabel)
                         .lineLimit(large ? 3 : (record.repeatBadge == nil || card || edged ? 1 : 2))   // [morepages] the name wraps before the badge squeezes it
                         .truncationMode(.middle)
@@ -2759,13 +2869,13 @@ struct ArtifactRowView: View {
         .padding(.leading, card ? dp(10) : ArtifactsViewController.gridInset)
         .padding(.trailing, card ? 0 : edged ? ArtifactsViewController.gridInset : dp(6))
         .padding(.vertical, large ? dp(12) : card ? dp(10) : Density.compact ? dp(6) : dp(10))
-        .frame(minHeight: large || card ? dp(64) : Density.ios(56, 46))
+        .frame(minHeight: DeviceWord.isMac ? (large || card ? dp(64) : Density.ios(56, 46)) : InkBotListStyle.minimumHeight)
         .contentShape(Rectangle())
     }
 
     private func secondLine(_ words: String, large: Bool) -> some View {
         Text(words)
-            .font(Font.inkBot(.footnote))
+            .font(Font.inkBot(DeviceWord.isMac || InkBotListStyle.compact ? .footnote : .subheadline))
             .foregroundStyle(Color.inkBotLabel2)
             .lineLimit(large ? 3 : 1)
     }
@@ -3028,27 +3138,32 @@ private struct InkBotLibraryItem: View {
             shape.fill(grid || image != nil ? Color.inkBotFill3 : Color.clear)
             if let image {
                 GeometryReader { proxy in
+                    // Keep a document's heading in the crop. A centered crop of the
+                    // first page can show only whitespace for a short document.
                     Image(uiImage: image).resizable().scaledToFill()
-                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .frame(width: proxy.size.width, height: proxy.size.height,
+                               alignment: record.kind == .image ? .center : .top)
                         .clipped()
                 }
             } else if grid, let snippet, !snippet.isEmpty {
                 Text(verbatim: snippet).font(Font.inkBot(.caption)).lineLimit(5).foregroundColor(.inkBotLabel2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(10)
             } else if !busy {
-                ArtifactRowView.icon(record, size: grid ? 64 : 37)
+                ArtifactRowView.icon(record, size: grid ? 64 : InkBotListStyle.avatar)
             }
             if busy { ProgressView() }
         }
         .clipShape(shape)
         .overlay {
-            if !grid { shape.strokeBorder(Color.inkBotStroke, lineWidth: 1) }
+            if !grid || (image != nil && record.kind != .image) {
+                shape.strokeBorder(Color.inkBotStroke, lineWidth: 1)
+            }
         }
         .overlay(alignment: .bottomTrailing) {
             if failed && !busy {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(Font.inkBotSystem(size: grid ? 13 : 10, weight: .semibold))
-                    .foregroundStyle(.orange).padding(InkBotSpace.s4).background(.regularMaterial, in: Circle())
+                    .foregroundStyle(Color.inkBotOrange).padding(InkBotSpace.s4).background(.regularMaterial, in: Circle())
                     .padding(grid ? 6 : 0)
             }
         }
@@ -3063,12 +3178,13 @@ private struct InkBotLibraryItem: View {
     }
 
     private var labels: some View {
-        VStack(alignment: .leading, spacing: InkBotSpacing.titleGap) {
-            Text(record.label)
-                .font(grid ? Font.inkBot(.subheadline, weight: .semibold) : Font.inkBot(.body, weight: .medium))
+        let compact = !grid && InkBotListStyle.compact && !typeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: grid ? InkBotSpacing.titleGap : InkBotListStyle.textGap) {
+            Text(verbatim: record.label.isEmpty ? record.value : record.label)
+                .font(grid ? Font.inkBot(.subheadline, weight: .semibold) : Font.inkBot(compact ? .subheadline : .body, weight: .medium))
                 .foregroundStyle(Color.inkBotLabel)
                 .lineLimit(grid || typeSize.isAccessibilitySize ? 2 : 1).truncationMode(.middle)
-            Text(caption).font(grid ? Font.inkBot(.caption) : Font.inkBot(.footnote))
+            Text(caption).font(grid ? Font.inkBot(.caption) : Font.inkBot(compact ? .footnote : .subheadline))
                 .lineLimit(typeSize.isAccessibilitySize ? 2 : 1).foregroundStyle(Color.inkBotLabel2)
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -3085,12 +3201,12 @@ private struct InkBotLibraryItem: View {
                 .padding(InkBotSpacing.itemGap)
                 .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
-                HStack(spacing: InkBotSpacing.itemGap) {
-                    preview.frame(width: InkBotSpacing.iconSlot, height: InkBotSpacing.iconSlot)
+                HStack(spacing: InkBotListStyle.gap) {
+                    preview.frame(width: InkBotListStyle.slot, height: InkBotListStyle.slot)
                     labels
                 }
-                .padding(.vertical, InkBotSpace.s8)
-                .frame(minWidth: 0, maxWidth: .infinity, minHeight: InkBotSpacing.rowHeight)
+                .padding(.vertical, InkBotListStyle.verticalInset)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: InkBotListStyle.minimumHeight)
             }
         }
         .clipped()
@@ -3192,8 +3308,15 @@ private struct InkBotFileRequest: View {
                         .disabled(request.pgTrim.isEmpty).accessibilityIdentifier("library.review")
                 }
             }
-            .alert(issue ?? "", isPresented: Binding(get: { issue != nil }, set: { if !$0 { issue = nil } })) {
-                Button("OK", role: .cancel) { issue = nil }
+            .onChange(of: agent) { issue = nil }
+            .safeAreaInset(edge: .bottom) {
+                if let issue {
+                    InkBotBanner(tone: .danger, title: issue, recordError: false, onDismiss: { self.issue = nil })
+                        .accessibilityIdentifier("library.request.failure")
+                        .padding(.horizontal, dp(16)).padding(.vertical, dp(8))
+                        .background(Color.inkBotPage)
+                        .onAppear { InkBotAnnounce.say(issue, priority: .high, coalesce: true) }
+                }
             }
         }
     }

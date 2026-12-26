@@ -35,7 +35,7 @@ final class SessionAgentRail: UIScrollView {
     }
 
     /// Pass `chipBots` in display order. A tap on the selected profile clears the filter, like the header chips.
-    func configure(bots: [Bot], picked: String?, accountId: String?) {
+    func configure(bots: [Bot], picked: String?, accountId: String?, focus: [String: ListWork.Focus] = [:]) {
         let visible = bots.filter { !$0.hidden }
         let selection = picked.flatMap { id in visible.contains { $0.id == id } ? id : nil }
         let profiles: [String?] = [nil] + visible.map { $0.id }
@@ -53,12 +53,19 @@ final class SessionAgentRail: UIScrollView {
             invalidateRows()
         }
         for (row, bot) in zip(rows.dropFirst(), visible) {
-            row.update(bot, accountId: accountId)
+            row.update(bot, accountId: accountId, work: ListWork.agent(bot, focus: focus[bot.id]))
         }
         for row in rows where row.isSelected != (row.profile == selection) {
             row.isSelected = row.profile == selection
             revealSelection = true
             setNeedsLayout()
+        }
+    }
+
+    override var isHidden: Bool {
+        didSet {
+            guard isHidden != oldValue else { return }
+            for row in rows { row.orb?.setActive(!isHidden) }
         }
     }
 
@@ -89,13 +96,14 @@ final class SessionAgentRail: UIScrollView {
         private let icon: UIView
         private let caption = UILabel()
         private let marker = UIView()
-        private let activity = UIImageView(image: UIImage(systemName: "waveform.circle.fill"))
+        private let activity = UIImageView()
+        private(set) var orb: WorkProgressOrb?
         private var stamp: FaceStamp?
 
         private struct FaceStamp: Equatable {
             let account: String?
             let head: JSONValue?
-            let working: Bool
+            let work: ListWork?
         }
 
         init(profile: String?) {
@@ -126,9 +134,8 @@ final class SessionAgentRail: UIScrollView {
             marker.backgroundColor = InkBotPalette.selectionRing
             marker.layer.cornerRadius = 2
             marker.isHidden = true
-            activity.tintColor = InkBotPalette.tintText
+            activity.contentMode = .center
             activity.backgroundColor = InkBotPalette.page
-            activity.layer.cornerRadius = 9
             activity.isHidden = true
             for view in [icon, caption, marker, activity] {
                 view.isUserInteractionEnabled = false
@@ -143,7 +150,7 @@ final class SessionAgentRail: UIScrollView {
 
         required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-        func update(_ bot: Bot, accountId: String?) {
+        func update(_ bot: Bot, accountId: String?, work: ListWork?) {
             let name = bot.name.isEmpty ? bot.id : bot.name
             if caption.text != name {
                 caption.text = name
@@ -151,12 +158,29 @@ final class SessionAgentRail: UIScrollView {
                 largeContentTitle = name
                 (superview as? SessionAgentRail)?.invalidateRows()
             }
-            let next = FaceStamp(account: accountId, head: bot.head, working: bot.isWorking)
+            let next = FaceStamp(account: accountId, head: bot.head, work: work)
             guard next != stamp else { return }
+            if stamp == nil || stamp?.head != bot.head || stamp?.account != accountId {
+                face?.configure(raw: bot.head, profile: bot.id, accountId: accountId)
+            }
             stamp = next
-            face?.configure(raw: bot.head, profile: bot.id, accountId: accountId, working: bot.isWorking, follows: true)
-            activity.isHidden = !bot.isWorking
-            accessibilityValue = bot.isWorking ? String(localized: "Working") : nil
+            activity.isHidden = work == nil
+            accessibilityValue = work?.label
+            if work?.moving == true {
+                activity.image = nil
+                if orb == nil {
+                    let indicator = WorkProgressOrb(frame: CGRect(x: 2, y: 2, width: 14, height: 14))
+                    activity.addSubview(indicator)
+                    orb = indicator
+                }
+            } else {
+                orb?.removeFromSuperview()
+                orb = nil
+                activity.tintColor = work == .failure ? InkBotPalette.red : InkBotPalette.orange
+                activity.image = work.flatMap {
+                    UIImage(systemName: $0.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .medium))
+                }
+            }
         }
 
         override var isSelected: Bool {
@@ -179,6 +203,7 @@ final class SessionAgentRail: UIScrollView {
             icon.frame = CGRect(x: (width - 44) / 2, y: 8, width: 44, height: 44)
             marker.frame = CGRect(x: rtl ? width - 4 : 0, y: 16, width: 4, height: 28)
             activity.frame = CGRect(x: rtl ? icon.frame.minX - 2 : icon.frame.maxX - 16, y: 36, width: 18, height: 18)
+            activity.layer.cornerRadius = activity.bounds.height / 2
             caption.frame = CGRect(x: 4, y: 56, width: room, height: height)
             return caption.frame.maxY + 8
         }

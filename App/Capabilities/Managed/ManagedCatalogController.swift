@@ -76,7 +76,7 @@ struct ManagedCatalogView: View {
     let router: SettingsRouter
 
     var body: some View {
-        List {
+        List { Group {
             if let managed = model.managed {
                 switch managed.phase {
                 case .ready: groups(managed)
@@ -84,7 +84,7 @@ struct ManagedCatalogView: View {
                 default: ManagedAppsSection(model: model, router: router)
                 }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .inkBotGroupedPage()
         .listStyle(.insetGrouped)

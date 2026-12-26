@@ -12,9 +12,8 @@ enum PinActions {
         let id = ArtifactPin.key(profile: record.profile, value: record.value)
         if !pins.isPinned(record), pins.isFull {
             // Audit 863 (08b-6): a pin past the limit is refused and said (it pushed the last pin out unsaid).
-            PagesHaptics.error()
             AppLog.trace("pages", "artifact pin refused: \(ArtifactPins.limit) pinned")
-            if let vc { PagesHUD.show(fullWords, detail: fullDetail, symbol: "pin.slash", from: vc) }
+            showLimit(in: vc)
             return
         }
         let was = pins.pins.firstIndex { $0.id == id }.map { (index: $0, pin: pins.pins[$0]) }
@@ -23,12 +22,31 @@ enum PinActions {
         AppLog.trace("pages", "artifact \(now ? "pinned" : "unpinned") (\(record.kind.rawValue))")
         guard let vc else { return }
         if !now, let was {
-            UndoPill.show(label: String(localized: "Unpinned “\(was.pin.name)”"), in: vc) { [weak pins] in
-                pins?.restore(was.pin, at: was.index)
+            UndoPill.show(label: String(localized: "Unpinned “\(was.pin.name)”"), in: vc) { [weak pins, weak vc] in
+                guard let pins else { return }
+                pins.restore(was.pin, at: was.index)
+                guard pins.isPinned(record) else { return showLimit(in: vc) }
                 AppLog.trace("pages", "artifact unpin undone")
             }
+        } else if now, vc is ArtifactsViewController {
+            InkBotAnnounce.say(String(localized: "Pinned"))
         } else {
             PagesHUD.show(now ? String(localized: "Pinned") : String(localized: "Unpinned"), symbol: now ? "pin.fill" : "pin.slash", from: vc)
+        }
+    }
+
+    private static func showLimit(in page: UIViewController?) {
+        guard let page else { return }
+        switch page {
+        case let library as ArtifactsViewController:
+            PagesHaptics.error()
+            library.showPinLimit()
+        case let chat as ChatViewController:
+            PagesHaptics.error()
+            chat.showLongNotice(fullDetail)
+        default:
+            guard page.viewIfLoaded?.window != nil else { return }
+            FailureAlert.present(title: fullWords, reason: fullDetail, from: page)
         }
     }
 
@@ -47,7 +65,11 @@ enum PinActions {
         hidden.hide(record, pins: pins)
         Haptics.play(.soft)
         AppLog.trace("pages", "artifact removed (\(record.kind.rawValue))")
-        if let vc { PagesHUD.show("Removed", symbol: "trash", from: vc) }
+        if vc is ArtifactsViewController {
+            InkBotAnnounce.say(String(localized: "Removed"))
+        } else if let vc {
+            PagesHUD.show(String(localized: "Removed"), symbol: "trash", from: vc)
+        }
     }
 
     static func confirmRemove(_ record: ArtifactRecord, hidden: ArtifactHidden, pins: ArtifactPins,
@@ -67,6 +89,7 @@ enum PinActions {
     static func removeSwipe(_ confirm: @escaping () -> Void) -> UISwipeActionsConfiguration {
         let action = UIContextualAction(style: .destructive, title: String(localized: "Remove")) { _, _, done in confirm(); done(false) }
         action.image = UIImage(systemName: "trash.fill")
+        action.backgroundColor = InkBotPalette.actionRed
         let config = UISwipeActionsConfiguration(actions: [action])
         config.performsFirstActionWithFullSwipe = false
         return config

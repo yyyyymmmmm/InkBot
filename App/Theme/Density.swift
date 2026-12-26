@@ -12,3 +12,21 @@ enum Density {
     /// bars and headers, which don't change.
     static func ios(_ standard: CGFloat, _ compact: CGFloat) -> CGFloat { InkBotFont.scaled(Self.compact ? compact : standard) }
 }
+
+/// Shared metrics for two-line phone rows. These are minimums, not clipping
+/// bounds. Accessibility categories always get the roomier layout.
+@MainActor enum InkBotListStyle {
+    static func usesCompactRows(requested: Bool, category: UIContentSizeCategory) -> Bool {
+        requested && !category.isAccessibilityCategory
+    }
+
+    static var compact: Bool {
+        usesCompactRows(requested: Density.compact, category: UIApplication.shared.preferredContentSizeCategory)
+    }
+    static var avatar: CGFloat { compact ? 30 : 36 }
+    static var slot: CGFloat { compact ? 36 : 40 }
+    static var gap: CGFloat { compact ? InkBotSpace.s8 : InkBotSpace.s10 }
+    static var minimumHeight: CGFloat { compact ? 56 : InkBotSpacing.rowHeight }
+    static var verticalInset: CGFloat { compact ? InkBotSpace.s6 : InkBotSpace.s8 }
+    static var textGap: CGFloat { compact ? InkBotSpace.s2 : InkBotSpacing.titleGap }
+}

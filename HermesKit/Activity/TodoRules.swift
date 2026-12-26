@@ -154,7 +154,8 @@ nonisolated enum TodoRules {
     /// "Tasks 1/3": every item counts, cancelled included (V:app/chat/composer/status-stack/index.tsx:86-88).
     static func chipWords(_ todos: [TodoItem], previous: Bool) -> String {
         let done = todos.filter { $0.status == .completed }.count
-        return "\(previous ? "Previous tasks" : "Tasks") \(done)/\(todos.count)"
+        let label = previous ? String(localized: "Previous tasks") : String(localized: "Tasks")
+        return "\(label) \(done)/\(todos.count)"
     }
 }
 
@@ -224,7 +225,11 @@ nonisolated struct TodoState: Hashable, Sendable {
     mutating func restore(_ snapshot: JSONValue, running: Bool, now: Double) -> Bool {
         guard let todos = TodoRules.parseTodos(snapshot) else { return false }
         let revision = TodoRules.parseRevision(snapshot)
-        if todos.isEmpty && (revision == nil || revision == 0) { return false }
+        // A placeholder contains no new tasks. Keep the previous list and its
+        // watermark, but don't carry an active indicator into the next turn.
+        if todos.isEmpty && (revision == nil || revision == 0) {
+            return !running && dropActive()
+        }
         if running || (!TodoRules.active(todos) && live != nil) {
             return set(todos, revision: revision, now: now)
         }

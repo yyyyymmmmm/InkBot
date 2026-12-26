@@ -23,7 +23,9 @@ final class TalkIntroSheet: UIViewController {
     static func rows(_ form: Form, name: String, app: String, sendOnRelease: Bool, micMode: MicButtonMode = .memo) -> [Row] {
         var rows = [
             Row(symbol: "waveform", title: String(localized: "Just Talk"), body: String(localized: "Pause when you’re done, and \(name) answers out loud.")),
-            Row(symbol: "hand.raised.fill", title: String(localized: "Interrupt Anytime"), body: String(localized: "Start talking or \(DeviceWord.tap) Interrupt to cut in.")),
+            Row(symbol: "hand.raised.fill", title: String(localized: "Interrupt Anytime"), body: UIDevice.current.userInterfaceIdiom == .phone
+                ? String(localized: "Tap the orb to interrupt a reply.")
+                : String(localized: "Start talking or \(DeviceWord.tap) Interrupt to cut in.")),
             Row(symbol: "text.bubble", title: String(localized: "It’s all in the chat"), body: String(localized: "What you say and what \(name) answers appear in the chat as messages.")),
             // [talk-background] The conversation goes on with the app away (3x-talk-background.md); this row said "Keep
             // <app> open: the conversation stops if you lock your iPhone or switch apps". Mac stress #42: the Mac's symbol.
@@ -148,7 +150,8 @@ final class TalkIntroSheet: UIViewController {
         if form == .intro {
             var start = UIButton.Configuration.borderedProminent()
             start.title = String(localized: "Start Talking")
-            if Theme.inkIcons != nil { start.baseForegroundColor = InkBotPalette.onTint }   // [paper-ink] ivory accent in dark
+            start.baseBackgroundColor = InkBotPalette.tintFill
+            start.baseForegroundColor = InkBotPalette.onTintFill
             start.cornerStyle = .capsule
             start.buttonSize = .large
             start.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
@@ -170,7 +173,8 @@ final class TalkIntroSheet: UIViewController {
         } else {
             var done = UIButton.Configuration.borderedProminent()
             done.title = String(localized: "Done")
-            if Theme.inkIcons != nil { done.baseForegroundColor = InkBotPalette.onTint }   // [paper-ink] ivory accent in dark
+            done.baseBackgroundColor = InkBotPalette.tintFill
+            done.baseForegroundColor = InkBotPalette.onTintFill
             done.cornerStyle = .capsule
             done.buttonSize = .large
             let doneButton = UIButton(configuration: done, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }).inkBotPad()
@@ -262,11 +266,14 @@ final class TalkIntroSheet: UIViewController {
         body.numberOfLines = 0
         let text = UIStackView(arrangedSubviews: [title, body])
         text.axis = .vertical
-        text.spacing = dp(2)
+        text.spacing = dp(InkBotSpacing.titleGap)
         let line = UIStackView(arrangedSubviews: [glyph, text])
         line.axis = .horizontal
-        line.alignment = .center
-        line.spacing = dp(14)
+        line.alignment = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .top : .center
+        line.registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (stack: UIStackView, _) in
+            stack.alignment = stack.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .top : .center
+        }
+        line.spacing = dp(InkBotSpacing.itemGap)
         line.isLayoutMarginsRelativeArrangement = true
         line.directionalLayoutMargins = NSDirectionalEdgeInsets(top: dp(12), leading: 0, bottom: dp(12), trailing: 0)
         // One VoiceOver element reading "title. body".

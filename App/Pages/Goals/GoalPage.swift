@@ -718,7 +718,7 @@ final class GoalPageHost: UIHostingController<InkBotScaledRoot<GoalPlainView>> {
         goalTitle.accessory = mark
         navigationItem.titleView = goalTitle
         watchGoal()
-        let more = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: [
+        let more = UIBarButtonItem(image: InkGlyph.barImage("ellipsis"), menu: UIMenu(children: [
             UIDeferredMenuElement.uncached { [weak self] completion in
                 MainActor.assumeIsolated {
                     guard let self, !self.model.gone, !self.model.readOnly else { completion([]); return }

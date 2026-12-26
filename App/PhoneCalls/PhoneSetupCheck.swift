@@ -237,15 +237,18 @@ struct PhoneSetupCheckView: View {
     private var busy: Bool { running || controller.changingSetup }
 
     var body: some View {
-        Form {
+        Form { Group {
             Section {
                 if rows.isEmpty && running { ProgressView() }
                 ForEach(rows) { row in
-                    HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
+                    HStack(alignment: .firstTextBaseline, spacing: dp(SettingsListMetrics.iconGap)) {
                         Image(systemName: symbol(row.state)).foregroundStyle(tint(row.state))
+                            .frame(width: dp(SettingsListMetrics.iconSlot))
                             .accessibilityLabel(label(row.state))
                         VStack(alignment: .leading, spacing: dp(4)) {
                             Text(row.sentence)
+                                .font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+                                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                             if let fix = row.fix { Text(fix).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2) }
                         }
                     }
@@ -253,7 +256,7 @@ struct PhoneSetupCheckView: View {
                     .accessibilityIdentifier("phone.check." + row.id)
                 }
             } footer: {
-                Text("InkBot reads these from samplehost with your key. Checking changes nothing.")
+                InkBotSectionFooter { Text("InkBot reads these from samplehost with your key. Checking changes nothing.") }
             }
             if let actionError {
                 Section { Text(actionError).foregroundStyle(Color.inkBotRed) }
@@ -271,12 +274,15 @@ struct PhoneSetupCheckView: View {
                 Button(running ? String(localized: "Checking…") : String(localized: "Check Again")) { Task { await run() } }
                     .disabled(busy)
                     .accessibilityIdentifier("phone.check.again")
-                NavigationLink("Setup & how to use guide") {
+                NavigationLink {
                     PhoneGuideView().navigationTitle("Setup & how to use")
+                } label: {
+                    SettingsRowLabel(title: String(localized: "Setup & how to use guide"), systemImage: "book")
                 }
                 .accessibilityIdentifier("phone.check.guide")
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotSettingsSpacing()
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .task { await run() }
         .alert(item: $confirmation) { action in
@@ -353,9 +359,9 @@ struct PhoneSetupCheckView: View {
     }
     private func tint(_ state: PhoneSetupCheck.State) -> Color {
         switch state {
-        case .pass: return .green
-        case .fail: return .red
-        case .warn: return .orange
+        case .pass: return Color.inkBotGreen
+        case .fail: return Color.inkBotRed
+        case .warn: return Color.inkBotOrange
         case .unknown: return Color.inkBotLabel2
         }
     }

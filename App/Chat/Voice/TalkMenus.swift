@@ -178,7 +178,7 @@ import UIKit
         #endif
         var top = presenter
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-        SettingsScreens.presentSettings(from: top, services: model) { navigation in
+        SettingsScreens.presentDestination(from: top, services: model) { navigation in
             guard let root = navigation.viewControllers.first as? SettingsRootController,
                   let page = TalkWiring.voiceSettingsPage?(model, root.router) else { return }
             root.router.push(page)

@@ -381,6 +381,13 @@ public sealed class BackdropPrefs(IPreferences prefs)
         return (int)pct;
     }
 
+    /// Ignore legacy colour overrides without deleting them from backups or synced preferences.
+    public BackdropState LoadWallpaper(BackdropPlace place)
+    {
+        var saved = Load(place);
+        return saved.Source?.IsSolid == true ? saved with { Source = null } : saved;
+    }
+
     public BackdropState Load(BackdropPlace place)
     {
         var p = Prefix(place);

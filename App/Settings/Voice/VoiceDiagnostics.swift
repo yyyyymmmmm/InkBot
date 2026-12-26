@@ -509,7 +509,7 @@ struct VoiceDiagnosticsView: View {
     static var intro: String { String(localized: "Record a short test and play it back. If voice misbehaves, copy the report at the end of this page.") }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             Section {
                 VStack(alignment: .leading, spacing: dp(14)) {
                     Text(Self.intro)
@@ -553,9 +553,7 @@ struct VoiceDiagnosticsView: View {
                 }
                 .accessibilityIdentifier("voice.diag.copy")
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .onAppear { model.pageShown() }
         .onDisappear { model.pageLeft() }
         .accessibilityIdentifier("voice.diag")
@@ -572,7 +570,10 @@ struct VoiceDiagnosticsView: View {
         if typeSize.isAccessibilitySize {
             VStack(spacing: dp(10)) { record; play; transcribe }
         } else {
-            HStack(spacing: dp(8)) { record; play; transcribe }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: dp(InkBotSpacing.controlGap)) { record; play; transcribe }
+                VStack(spacing: dp(InkBotSpacing.controlGap)) { record; play; transcribe }
+            }
         }
     }
 
@@ -607,10 +608,13 @@ struct VoiceDiagnosticsView: View {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: dp(8)) { text; open }
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
-                    text
-                    Spacer(minLength: 0)
-                    open
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: dp(InkBotSpacing.itemGap)) {
+                        text.fixedSize()
+                        Spacer(minLength: 0)
+                        open.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: dp(InkBotSpacing.controlGap)) { text; open }
                 }
             }
         } else {

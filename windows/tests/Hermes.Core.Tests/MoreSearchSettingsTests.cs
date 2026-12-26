@@ -69,7 +69,7 @@ public class MoreSearchSettingsTests
     public void PagesFirstThenIndexOrder()
     {
         var group = SettingsGroup("about")!;
-        Assert.Equal(["page:about", "app:diagnostics", "app:detailed-log", "app:licenses"], group.Rows.Select(r => r.Id));
+        Assert.Equal(["page:about", "app:diagnostics", "app:detailed-log", "app:feedback", "app:licenses"], group.Rows.Select(r => r.Id));
         Assert.Equal("Settings", group.Rows[0].Detail);
         Assert.Equal("Settings › About", group.Rows[1].Detail);
         Assert.Equal(group.Rows.Count, group.Total);
@@ -86,7 +86,7 @@ public class MoreSearchSettingsTests
     [Theory]
     [InlineData("export", new string[0])]
     [InlineData("import", new[] { "more:import-sessions" })]
-    [InlineData("factory", new[] { "app:theme" })]
+    [InlineData("factory", new string[0])]
     [InlineData("backup", new string[0])]
     [InlineData("reset", new[] { "app:sound" })]   // Sound's "preset", as the Mac's substring match finds it
     public void NoFileActionRows(string query, string[] ids)
@@ -127,19 +127,33 @@ public class MoreSearchSettingsTests
     [InlineData("about", "page:about", "about")]
     [InlineData("verbose", "app:detailed-log", "about:detailed-log")]
     [InlineData("tapback", "app:message-reactions", "row:message-reactions")]
-    [InlineData("rose pine", "app:theme", "theme")]
-    [InlineData("Haze", "app:theme", "theme")]
-    [InlineData("Haze Light", "app:theme", "theme")]
-    [InlineData("Haze Dark", "app:theme", "theme")]
-    [InlineData("Factory", "app:theme", "theme")]
-    [InlineData("Factory Light", "app:theme", "theme")]
-    [InlineData("Factory Dark", "app:theme", "theme")]
+    [InlineData("主题", "app:appearance", "row:appearance")]
+    [InlineData("白天", "app:appearance", "row:appearance")]
+    [InlineData("夜间", "app:appearance", "row:appearance")]
+    [InlineData("跟随系统", "app:appearance", "row:appearance")]
+    [InlineData("Follow System", "app:appearance", "row:appearance")]
+    [InlineData("Send Feedback", "app:feedback", "row:feedback")]
+    [InlineData("Work Activity", "app:work-summary", "row:work-summary")]
+    [InlineData("工具调用", "app:work-summary", "row:work-summary")]
     public void APickedRowOpensItsTargetInSettings(string query, string id, string target)
     {
         var row = SettingsGroup(query)!.Rows[0];
         Assert.Equal(id, row.Id);
         Assert.Equal(new OpenQuickly.OpenSettings(target), OpenQuickly.Route(MoreSearch.Kind.Settings, row));
     }
+
+    [Theory]
+    [InlineData("Feather Blue")]
+    [InlineData("Pine Mist")]
+    [InlineData("VS Code")]
+    [InlineData("Haze")]
+    [InlineData("Haze Dark")]
+    [InlineData("Haze Light")]
+    [InlineData("Factory Dark")]
+    [InlineData("Factory Light")]
+    [InlineData("Rose Pine")]
+    [InlineData("Tool Call Style")]
+    public void RetiredChoicesAreNotOffered(string query) => Assert.Null(SettingsGroup(query));
 
     [Fact]
     public void AnUnknownSettingOpensNothing() =>

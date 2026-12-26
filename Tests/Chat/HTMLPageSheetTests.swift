@@ -55,6 +55,36 @@ struct HTMLPageSheetTests {
         #expect(!HTMLPageSheet.opens(name: "notes.md"))
     }
 
+    @Test func downloadedHTMLKeepsOnePreviewAndItsCloseButton() async throws {
+        guard InkFilePage.enabled else { return }
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let origin = UIViewController()
+        window.rootViewController = origin
+        window.isHidden = false
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-\(UUID().uuidString).html")
+        defer {
+            origin.dismiss(animated: false)
+            window.isHidden = true
+            try? FileManager.default.removeItem(at: url)
+        }
+        try "<html><head><title>Overview</title></head><body>Demo</body></html>".write(to: url, atomically: true, encoding: .utf8)
+        let transfer = InkFilePage(name: url.lastPathComponent, origin: "Demo", local: true) { url }
+        transfer.show(from: origin)
+        let sheet = try #require(origin.presentedViewController as? UINavigationController)
+        for _ in 0..<100 where !transfer.children.contains(where: { $0 is HTMLPageSheet }) {
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        let reader = try #require(transfer.children.first { $0 is HTMLPageSheet })
+        #expect(origin.presentedViewController === sheet)
+        #expect(sheet.topViewController === transfer)
+        #expect(sheet.viewControllers.count == 1)
+        #expect(transfer.presentedViewController == nil)
+        #expect(transfer.navigationItem.title == "Overview")
+        #expect(transfer.navigationItem.leftBarButtonItem?.accessibilityIdentifier == "file.close")
+        #expect(transfer.navigationItem.rightBarButtonItem === reader.navigationItem.rightBarButtonItem)
+    }
+
     @Test func aLonePageInASettledReplyIsAPageCard() {
         let style = ChatStyleCache.shared.style(for: .large)
         let blocks = MarkdownRenderer.render("Here.\n\n::preview{file=\"/a/chart.html\"}\n\nDone.", style: style, linkChips: true).blocks

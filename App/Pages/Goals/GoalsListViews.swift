@@ -117,7 +117,8 @@ struct GoalCard: View {
                         Image(systemName: model.ticking ? "checkmark.circle.fill" : "circle")
                             .font(Font.inkBot(.callout, weight: .light))
                             .foregroundStyle(model.ticking ? Color.inkBotTint : Color.inkBotLabel3)
-                            .contentShape(Rectangle().inset(by: -10))
+                            .frame(minWidth: DeviceWord.isMac ? dp(24) : 44, minHeight: DeviceWord.isMac ? dp(24) : 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Mark \(next.title) Done")   // the card speaks as one; this names the tick for UI tests and the Mac
@@ -126,10 +127,10 @@ struct GoalCard: View {
                         .font(Font.inkBot(.subheadline))
                         .foregroundStyle(model.ticking ? Color.inkBotLabel2 : Color.inkBotLabel)
                         .strikethrough(model.ticking, color: Color.inkBotLabel3)
-                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.vertical, dp(12))
+                .padding(.vertical, DeviceWord.isMac ? dp(12) : dp(4))
             } else if model.planWaits {
                 // [goals set-up] A plan waits for your answer (its card is on the goal's page and on Today).
                 TaskPlainHairline()
@@ -141,7 +142,7 @@ struct GoalCard: View {
                     Text(GoalShelfNext.planWords)
                         .font(Font.inkBot(.subheadline))
                         .foregroundStyle(Color.inkBotLabel)
-                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("goal.card.plan-waits")
                 }

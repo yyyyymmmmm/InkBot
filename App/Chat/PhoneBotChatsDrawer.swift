@@ -345,7 +345,7 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
         guard overlay == nil, launcher != nil || available(.chats) else { return }
         explicitChats = true
         startingProfile = profile
-        open()
+        open(animated: true)
         if overlay == nil { explicitChats = false }
     }
 
@@ -929,10 +929,11 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
                 } else {
                     SessionStrip.open(model, from: screen, app: app, isBotChat: botProfile != nil)
                 }
-            } else if let list = origin as? BotsViewController {
+            } else if let list = origin as? BotsViewController, botProfile == nil {
                 list.push(model)
             } else {
                 let chat = app.makeChatScreen(model)
+                SessionStrip.configurePhoneEntry(chat, agent: botProfile != nil, services: app)
                 chat.hidesBottomBarWhenPushed = true
                 ChatViewController.push(chat, on: navigation) {}
             }
@@ -1100,7 +1101,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     private func build() {
-        scrim.backgroundColor = .black
+        scrim.backgroundColor = DrawerPhoneStyle.scrim
         scrim.alpha = 0
         scrim.accessibilityIdentifier = "bot-chats-drawer.scrim"
         scrim.isAccessibilityElement = true
@@ -1234,7 +1235,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             subtitleLabel.isAccessibilityElement = false
             let chevron = UIImageView(image: UIImage(systemName: "chevron.down", withConfiguration:
                 UIImage.SymbolConfiguration(textStyle: .caption2, scale: .small)))
-            chevron.tintColor = InkBotPalette.label2
+            chevron.tintColor = InkBotPalette.settingsChevron
             chevron.translatesAutoresizingMaskIntoConstraints = false
             titlePill.contentView.addSubview(chevron)
             scopeButton.translatesAutoresizingMaskIntoConstraints = false
@@ -1326,16 +1327,16 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             glass.effect = UIBlurEffect(style: .systemThinMaterial)
             glass.isHidden = false
             panelView.backgroundColor = .clear
-            veil.backgroundColor = InkBotPalette.plainPage.withAlphaComponent(dark ? 0.34 : 0.42)
+            veil.backgroundColor = InkBotPalette.drawer.withAlphaComponent(dark ? 0.34 : 0.42)
         } else {
             glass.effect = nil
             glass.isHidden = true
-            panelView.backgroundColor = InkBotPalette.plainPage
+            panelView.backgroundColor = InkBotPalette.drawer
             veil.backgroundColor = .clear
         }
-        leadingEdgeLine.backgroundColor = InkBotPalette.separator
+        leadingEdgeLine.backgroundColor = InkBotPalette.settingsHair
         titleLabel.textColor = InkBotPalette.label
-        subtitleLabel.textColor = InkBotPalette.label2
+        subtitleLabel.textColor = InkBotPalette.settingsHint
         closeButton.restyle()
 
         let glassHeader = !Theme.isDesktop && !Theme.solidChrome && seeThrough
@@ -1450,13 +1451,11 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
     func setProgress(_ progress: CGFloat) {
         lastProgress = progress
         let clamped = min(1, max(0, progress))
-        let dark = traitCollection.userInterfaceStyle == .dark
-        // Light dim while sliding across; fades seamlessly with progress.
-        let maxScrim: CGFloat = seeThrough ? (dark ? 0.28 : 0.12) : (dark ? 0.48 : 0.24)
-        scrim.alpha = clamped * maxScrim
+        // Match the main drawer. The colour owns its peak opacity in each mode.
+        scrim.alpha = clamped
         // Edge shadow and hairline show while gliding across the chat, then melt away cleanly once full-screen.
         let edgeFactor = min(1, max(0, sin(clamped * .pi)))
-        shadowHost.layer.shadowOpacity = Float(edgeFactor * (dark ? 0.38 : 0.16))
+        shadowHost.layer.shadowOpacity = Float(edgeFactor * 0.13)
         leadingEdgeLine.alpha = edgeFactor
         positionPanel(progress: progress)
     }
@@ -1922,7 +1921,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
         default: return nil
         }
         liftedCell = cell
-        cell.contentView.backgroundColor = InkBotPalette.page.withAlphaComponent(1)
+        cell.contentView.backgroundColor = InkBotPalette.drawer
         return UIContextMenuConfiguration(identifier: row.id as NSString, previewProvider: nil) { [weak self, weak actions, weak cell] _ in
             guard let self, let actions, let cell, self.app?.account?.id == self.accountID else { return nil }
             switch row {
@@ -2300,7 +2299,7 @@ private final class DrawerRowCell: UITableViewCell {
         backgroundColor = .clear
         build()
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (cell: DrawerRowCell, _) in
-            cell.tileBadge.layer.borderColor = InkBotPalette.plainPage.resolvedColor(with: cell.traitCollection).cgColor
+            cell.tileBadge.layer.borderColor = InkBotPalette.drawer.resolvedColor(with: cell.traitCollection).cgColor
             cell.paintPill(pressed: cell.isHighlighted)
         }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (cell: DrawerRowCell, _) in
@@ -2350,10 +2349,9 @@ private final class DrawerRowCell: UITableViewCell {
         trailingColumn.spacing = 3
         trailingColumn.setContentHuggingPriority(.required, for: .horizontal)
         trailingColumn.setContentCompressionResistancePriority(.required, for: .horizontal)
-        unreadDot.backgroundColor = InkBotPalette.red
         unreadDot.layer.cornerRadius = 4
         unreadDot.translatesAutoresizingMaskIntoConstraints = false
-        unreadDot.textColor = .white
+        unreadDot.textColor = InkBotPalette.settingsHint
         unreadDot.textAlignment = .center
         unreadDot.font = InkBotFont.preferred(.caption2).pagesWeight(.semibold)
         unreadDot.adjustsFontForContentSizeCategory = true
@@ -2470,6 +2468,7 @@ private final class DrawerRowCell: UITableViewCell {
         timeLabel.isHidden = timeLabel.attributedText == nil
         let unreadText = ConversationUnreadBadge.label(unread: look.unread, count: look.unreadMessageCount)
         unreadDot.text = unreadText
+        unreadDot.backgroundColor = unreadText == nil ? InkBotPalette.tint : InkBotPalette.searchFill
         let badgeHeight = unreadText == nil ? 7 : max(17, ceil(unreadDot.intrinsicContentSize.height) + 4)
         unreadWidth.constant = unreadText == nil ? 7 : max(badgeHeight, ceil(unreadDot.intrinsicContentSize.width) + 10)
         unreadHeight.constant = badgeHeight
@@ -2486,7 +2485,7 @@ private final class DrawerRowCell: UITableViewCell {
 
         tile.backgroundColor = InkBotPalette.tint.withAlphaComponent(look.current ? 0.18 : 0.12)
         tileGlyph.tintColor = InkBotPalette.tint
-        tileBadge.layer.borderColor = InkBotPalette.plainPage.resolvedColor(with: traitCollection).cgColor
+        tileBadge.layer.borderColor = InkBotPalette.drawer.resolvedColor(with: traitCollection).cgColor
 
         let unreadValue = unreadText.map { String(localized: "Unread messages: \($0)") }
             ?? (look.unread ? String(localized: "Unread") : nil)
@@ -2744,30 +2743,21 @@ private final class DrawerEdgeGrabber: UIView {
 
     private func applyChevronAndDotLook() {
         let dark = traitCollection.userInterfaceStyle == .dark
-        chevron.tintColor = armed
-            ? InkBotPalette.tint
-            : InkBotPalette.label2.withAlphaComponent(dark ? 0.85 : 0.78)
+        chevron.tintColor = armed ? InkBotPalette.tint : InkBotPalette.settingsChevron
         if let badgeText = BotChatsDrawerRules.grabberBadgeText(unreadCount: unreadCount) {
             unreadLabel.text = badgeText
-            unreadLabel.textColor = status == .needsInput
-                ? InkBotPalette.orange
-                : InkBotPalette.label.withAlphaComponent(dark ? 0.92 : 0.80)
+            unreadLabel.textColor = status == .needsInput ? InkBotPalette.orange : InkBotPalette.settingsHint
             if usesGlass {
                 if !(unreadBadgeGlass.effect is UIBlurEffect) {
                     unreadBadgeGlass.effect = UIBlurEffect(style: .systemChromeMaterial)
                 }
-                unreadBadgeGlass.contentView.backgroundColor = dark
-                    ? UIColor.white.withAlphaComponent(0.08)
-                    : UIColor.black.withAlphaComponent(0.04)
-                unreadBadgeGlass.layer.borderColor = (dark
-                    ? UIColor.white.withAlphaComponent(0.18)
-                    : UIColor.black.withAlphaComponent(0.10)).cgColor
+                unreadBadgeGlass.contentView.backgroundColor = InkBotPalette.searchFill.withAlphaComponent(0.92)
             } else {
                 if unreadBadgeGlass.effect != nil { unreadBadgeGlass.effect = nil }
-                unreadBadgeGlass.contentView.backgroundColor = InkBotPalette.barSurface.withAlphaComponent(dark ? 0.92 : 1)
-                unreadBadgeGlass.layer.borderColor = InkBotPalette.stroke.resolvedColor(with: traitCollection).cgColor
+                unreadBadgeGlass.contentView.backgroundColor = InkBotPalette.searchFill
             }
-            unreadBadge.layer.shadowOpacity = dark ? 0.24 : 0.10
+            unreadBadgeGlass.layer.borderColor = InkBotPalette.settingsHair.resolvedColor(with: traitCollection).cgColor
+            unreadBadge.layer.shadowOpacity = dark ? 0.12 : 0.06
             unreadBadge.isHidden = false
             // Don't double up a dot and a badge on the same slim ear.
             statusDot.isHidden = true

@@ -25,23 +25,6 @@ final class OfflineEndToEndTests: XCTestCase {
 
     static let storageSentence = "InkBot couldn’t switch this iPhone’s saved app data to this account. Your drafts are kept. "
         + "If iPhone storage is almost full, free up some space, then try again."
-    /// Every sentence the reconnect notice may say (`ReconnectNotice`); anything else on the banner is a bug.
-    static let bannerSentences: Set<String> = [
-        "Network unavailable. Check your network or VPN connection.",
-        "Reconnecting to the computer running Hermes…",
-        "Turn on Tailscale to reach the computer running Hermes. Reconnecting…",
-        "The computer running Hermes is slow to answer — still trying…",
-        "The computer running Hermes is busy — still trying…",
-        "Can’t reach the computer running Hermes. Check your network or VPN connection. Reconnecting…",
-        "Can’t connect to the computer running Hermes right now. Reconnecting…",
-        // The header says Offline (never connected in this run, or two minutes of trying).
-        "The computer running Hermes is out of reach. InkBot keeps trying.",
-        "Turn on Tailscale to reach the computer running Hermes. InkBot keeps trying.",
-        "The computer running Hermes is slow to answer. InkBot keeps trying.",
-        "The computer running Hermes is busy. InkBot keeps trying.",
-        "Can’t reach the computer running Hermes. Check your network or VPN connection. InkBot keeps trying.",
-        "Can’t connect to the computer running Hermes right now. InkBot keeps trying.",
-    ]
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -78,27 +61,19 @@ final class OfflineEndToEndTests: XCTestCase {
         shot("offline-app-light")
     }
 
-    // MARK: O2. Saved rows at once while the gateway is down; the notice after 4 s; quiet again once it is back
+    // MARK: O2. Cached launches remain usable and silently recover their socket.
 
     @MainActor func testO02_CachedLaunchShowsSavedRowsWhileTheGatewayIsDown() throws {
-        freshApp()
+        let roster = ["-InkBotDebugOpenTab", "bots"]
+        launch(reset: true, roster)
+        XCTAssertTrue(waitUntil(timeout: 35) { self.botShown("default") })
         leave()
         setMode("status", ["status": 503])
-        relaunch()
-        XCTAssertTrue(waitUntil(timeout: 8) { self.botShown("default") }, "the saved list is on show at once")
-        XCTAssertFalse(el("offline").exists, "saved content: never the offline screen")
-        // The notice waits out a blip (4 s), then says why in a sentence.
-        XCTAssertTrue(waitUntil(timeout: 20) { self.bannerShowing() }, "the reconnect notice shows")
-        let words = bannerText()
-        XCTAssertTrue(Self.bannerSentences.contains(words), "a known sentence: \(words)")
-        XCTAssertTrue(waitUntil(timeout: 10) { self.app.staticTexts["Offline"].exists || self.app.staticTexts["Reconnecting…"].exists },
-                      "the header says the link is down")
-        XCTAssertFalse(el("offline").exists, "still the app")
-        shot("offline-banner-light")
-        setMode("up")
-        XCTAssertTrue(waitUntil(timeout: 60) { !self.bannerShowing() }, "the notice clears once connected")
-        XCTAssertTrue(waitUntil(timeout: 10) { !self.app.staticTexts["Offline"].exists && !self.app.staticTexts["Reconnecting…"].exists },
-                      "the header is quiet again")
+        relaunch(roster)
+        XCTAssertTrue(waitUntil(timeout: 8) { self.botShown("default") })
+        XCTAssertFalse(el("offline").exists)
+        assertCachedBrowsingIsQuiet()
+        restoreAndAwaitGateway()
     }
 
     // MARK: O3. Nothing saved and the gateway down: the offline screen, the countdown from the real ladder, and back
@@ -442,110 +417,172 @@ final class OfflineEndToEndTests: XCTestCase {
         XCTAssertFalse(el("bots.notice.text").exists, "and the card leaves")
     }
 
-    // MARK: O11. The reconnect notice: nothing for a blip, a sentence for an outage, gone on ready
+    // MARK: O11. Neither a recovered blip nor a lasting outage interrupts cached browsing.
 
     @MainActor func testO11_ReconnectNotice() throws {
         freshApp()
-        Thread.sleep(forTimeInterval: 3)
-        // A dropped socket that is straight back: no notice at any point (the app's own record of what it put up).
-        let before = notices().count
+        let opens = socketOpens().count
         try ctl.control("/__fixture/drop", [:])
-        Thread.sleep(forTimeInterval: 8)
-        XCTAssertEqual(notices().count, before, "a blip shows no notice")
-        XCTAssertFalse(bannerShowing(), "nothing on screen")
-        // An outage: the notice after the 4 s hold, a known sentence, under the status bar. The test looks rarely
-        // here: every look makes the app describe its whole screen on the main thread, which on a loaded Mac takes
-        // seconds and would hold back the very timer being measured.
-        let down = Date().timeIntervalSince1970
+        XCTAssertTrue(waitUntil(timeout: 30) { self.socketOpens().count > opens })
+        XCTAssertFalse(bannerShowing())
         setMode("status", ["status": 503])
-        Thread.sleep(forTimeInterval: 8)
-        if bannerShowing() { shot("banner-reconnecting-light") }
-        XCTAssertTrue(app.staticTexts["Reconnecting…"].exists || app.staticTexts["Offline"].exists, "the header says the link is down")
-        XCTAssertTrue(app.collectionViews["bots.list"].isHittable, "the app stays usable under it")
-        Thread.sleep(forTimeInterval: 4)
-        XCTAssertTrue(waitUntil(timeout: 30, every: 4) { self.notices().count > before }, "the notice shows")
-        let first = try XCTUnwrap(notices().log.first { $0.start >= down - 0.5 }, "the outage's first sentence is on record")
-        XCTAssertGreaterThanOrEqual(first.start - down, 3.5, "not before the 4 s hold")
-        XCTAssertLessThanOrEqual(first.start - down, 20, "and not long after it: \(first.start - down) s")
-        XCTAssertTrue(Self.bannerSentences.contains(first.sentence), "a known sentence: \(first.sentence)")
-        XCTAssertGreaterThan(first.frame.minY, 40, "clear of the status bar and the island: \(first.frame)")
-        XCTAssertLessThan(first.frame.maxY, 220, "at the top: \(first.frame)")
-        XCTAssertGreaterThanOrEqual(first.frame.height, 44, "a comfortable capsule: \(first.frame)")
-        // (review) The notice is a moment, the header is the lasting sign: each sentence leaves by itself after 6 s
-        // (one with something new to say, the cause, may follow), while the gateway is still down and the header
-        // still says so.
-        XCTAssertTrue(waitUntil(timeout: 48, every: 6) {
-            let log = self.notices().log.filter { $0.start >= down - 0.5 }
-            return !log.isEmpty && log.allSatisfy { $0.stayed != nil }
-        }, "the notice leaves by itself during the outage")
-        XCTAssertFalse(bannerShowing(), "nothing on screen")
-        XCTAssertTrue(app.staticTexts["Reconnecting…"].exists || app.staticTexts["Offline"].exists, "the header still says the link is down")
-        shot("banner-gone-header-stays-light")
-        Thread.sleep(forTimeInterval: 10)
-        let outage = notices().log.filter { $0.start >= down - 0.5 }
-        note("the reconnect notice in one outage: " + outage.map { "\(String(format: "%.1f", $0.start - down)) s for \(String(format: "%.1f", $0.stayed ?? -1)) s “\($0.sentence)”" }.joined(separator: "; "))
-        XCTAssertFalse(bannerShowing(), "it does not come back with nothing new to say")
-        XCTAssertLessThanOrEqual(outage.count, 3, "a sentence, perhaps its cause, perhaps “keeps trying”; never a stream: \(outage.map(\.sentence))")
-        XCTAssertEqual(Set(outage.map(\.sentence)).count, outage.count, "no sentence twice in one outage")
-        for one in outage {
-            let stayed = try XCTUnwrap(one.stayed, "every sentence has left")
-            XCTAssertLessThanOrEqual(stayed, 7.5, "no sentence stays longer than about 6 s: \(stayed) s “\(one.sentence)”")
-        }
-        XCTAssertGreaterThanOrEqual(outage.last?.stayed ?? 0, 5, "the last sentence had its 6 s: \(outage.last?.stayed ?? 0)")
-        XCTAssertTrue(app.staticTexts["Reconnecting…"].exists || app.staticTexts["Offline"].exists, "the header still says so")
-        setMode("up")
-        XCTAssertTrue(waitUntil(timeout: 60) { !self.app.staticTexts["Reconnecting…"].exists && !self.app.staticTexts["Offline"].exists }, "the header is quiet once connected")
-        XCTAssertFalse(bannerShowing(), "no notice")
-        XCTAssertFalse(app.alerts.firstMatch.exists, "no alert for an outage")
+        assertCachedBrowsingIsQuiet()
+        restoreAndAwaitGateway()
     }
 
-    // MARK: O21. The notice takes no touches: the bar's buttons work through it, a swipe up puts it away
+    /// Cached browsing stays available throughout the outage. Only the user's
+    /// explicit gateway menu exposes the recovery command.
+    @MainActor func testO11b_ManualReconnectInIdentityMenu() throws {
+        launch(reset: true, ["-InkBotDebugOpenTab", "bots"])
+        XCTAssertTrue(waitUntil(timeout: 35) { self.botShown("default") })
+        dismissAlerts()
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let navigation = app.buttons[phone ? "inkbot.navigation" : "inkbot.identity"].firstMatch
+        let agent = app.buttons["inkbot.drawer.agent"].firstMatch
+        let retry = app.buttons["gateway-menu-reconnect"].firstMatch
+        func openMenu() {
+            XCTAssertTrue(navigation.isHittable)
+            navigation.tap()
+            if phone {
+                XCTAssertTrue(agent.waitForExistence(timeout: 5))
+                XCTAssertTrue(waitUntil(timeout: 5) { agent.isHittable })
+                agent.tap()
+            }
+        }
+        func assertMenuClosed() {
+            XCTAssertTrue(waitUntil(timeout: 5) {
+                !retry.exists && (!phone || !agent.exists) && navigation.isHittable
+            })
+        }
+        XCTAssertTrue(navigation.waitForExistence(timeout: 5))
+        setMode("status", ["status": 503])
+        defer { setMode("up") }
+        assertCachedBrowsingIsQuiet()
+        XCTAssertFalse(retry.exists)
+        openMenu()
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        retry.tap()
+        assertMenuClosed()
+        XCTAssertFalse(bannerShowing())
+        // A failed retry must not consume the action or replace the cached roster.
+        openMenu()
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        let opens = socketOpens().count
+        setMode("up")
+        retry.tap()
+        XCTAssertTrue(waitUntil(timeout: 30) { self.socketOpens().count > opens && self.botShown("default") })
+        assertMenuClosed()
+        openMenu()
+        XCTAssertTrue(app.buttons["inkbot.choose.default"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(retry.exists)
+        XCTAssertFalse(bannerShowing())
+    }
+
+    /// A cron read can fail while the cached list and navigation are still useful.
+    /// The user's own pull deserves a response, with a separate retry target.
+    @MainActor func testO11c_CachedSchedulesStayQuietUntilPulled() throws {
+        launch(reset: true, ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        let tasks = app.tabButton(id: "tab-jobs", label: "任务")
+        XCTAssertTrue(tasks.waitForExistence(timeout: 35))
+        tasks.tap()
+        let table = app.tables["inkbot.tasks"].firstMatch
+        let job = el("inkbot.schedule.default|job-1")
+        XCTAssertTrue(job.waitForExistence(timeout: 15))
+        let retry = app.buttons["inkbot.tasks.retry"].firstMatch
+        let failure = app.staticTexts["inkbot.tasks.loadFailure"].firstMatch
+        let before = restCount("/api/cron/jobs")
+        setMode("status", ["status": 503, "scope": "rest"])
+        defer { setMode("up") }
+        try ctl.control("/__fixture/broadcast", ["type": "cron.changed"])
+        XCTAssertTrue(waitUntil(timeout: 10) { self.restCount("/api/cron/jobs") > before })
+        XCTAssertFalse(waitUntil(timeout: 5, every: 0.5) {
+            self.bannerShowing() || retry.exists || failure.exists || !job.exists
+        })
+        XCTAssertFalse(el("inkbot.tasks.inbox").exists)
+        XCTAssertTrue(app.buttons["inkbot.navigation"].firstMatch.isHittable)
+        shot("tasks-cached")
+        let start = table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        start.press(forDuration: 0.1, thenDragTo: table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+        XCTAssertTrue(retry.waitForExistence(timeout: 12))
+        XCTAssertEqual(retry.label, "重试")
+        XCTAssertEqual(failure.label, "无法刷新")
+        XCTAssertGreaterThanOrEqual(retry.frame.height, 44)
+        XCTAssertTrue(retry.isHittable && job.exists)
+        XCTAssertFalse(bannerShowing() || anyLabel(containing: "Tailscale"))
+        shot("tasks-retry")
+        setMode("up")
+        let reads = restCount("/api/cron/jobs")
+        retry.tap()
+        XCTAssertTrue(waitUntil(timeout: 15) { self.restCount("/api/cron/jobs") > reads })
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(failure.exists || bannerShowing())
+        XCTAssertTrue(job.isHittable)
+    }
 
     @MainActor func testO21_TheNoticeTakesNoTouches() throws {
-        // The notice kept up for 60 s here (it leaves after 6 s otherwise), so every tap below lands under it.
-        freshApp(["-InkBotDebugNoticeStay", "240"])   // long enough for three taps on a loaded Mac (a run took over 60 s)
-        Thread.sleep(forTimeInterval: 3)
+        freshApp()
         setMode("status", ["status": 503])
-        XCTAssertTrue(waitUntil(timeout: 30) { self.bannerShowing() }, "the notice shows")
-        let notice = el("connection.banner").frame
+        assertCachedBrowsingIsQuiet()
         let centre = CGVector(dx: 0.5, dy: 0.5)
         // The Bots bar's + (a menu) under the notice.
         let compose = app.buttons["bots.compose"].firstMatch
         XCTAssertTrue(compose.waitForExistence(timeout: 5), "the Bots bar's +")
-        XCTAssertTrue(notice.intersects(compose.frame), "the notice lies over the +: \(notice) \(compose.frame)")
+        XCTAssertTrue(compose.isHittable)
         compose.coordinate(withNormalizedOffset: centre).tap()
-        XCTAssertTrue(app.buttons["New Bot"].waitForExistence(timeout: 5), "the + menu opens through the notice")
-        shot("banner-over-bar-compose-menu")
+        XCTAssertTrue(app.buttons["New Bot"].waitForExistence(timeout: 5), "the + menu opens during recovery")
+        shot("recovery-compose-menu")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap()
         XCTAssertTrue(waitUntil(timeout: 5) { !self.app.buttons["New Bot"].exists }, "the menu closes")
-        // Back in an open chat under the notice.
-        openBot("deploys")
-        let back = app.navigationBars.buttons["BackButton"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "Back")
-        XCTAssertTrue(bannerShowing(), "the notice is over the chat too")
-        XCTAssertTrue(el("connection.banner").frame.intersects(back.frame), "and over Back: \(el("connection.banner").frame) \(back.frame)")
-        shot("banner-over-chat-bar")
-        back.coordinate(withNormalizedOffset: centre).tap()
-        XCTAssertTrue(waitUntil(timeout: 8) { !self.app.tables["chat.table"].exists && self.botShown("default") }, "Back works through the notice")
-        // Search under the notice.
-        let inMenu = !app.buttons["bots.search"].exists && app.buttons["inkbot.navigation"].exists
-        let search = app.buttons[inMenu ? "bots.filter" : "bots.search"].firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5), "the search button")
-        XCTAssertTrue(bannerShowing(), "the notice is still up")
-        XCTAssertTrue(el("connection.banner").frame.intersects(search.frame), "over the search button")
+        // The search surface remains usable during automatic recovery.
+        let search = app.buttons["bots.search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(search.isHittable)
+        XCTAssertFalse(bannerShowing())
         search.coordinate(withNormalizedOffset: centre).tap()
-        if inMenu { app.buttons["inkbot.search.bots.filter"].firstMatch.tap() }
-        XCTAssertTrue(el("bots.search.field").waitForExistence(timeout: 5), "Search opens through the notice")
-        XCTAssertTrue(bannerShowing(), "the notice was up throughout")
-        // A swipe up on the capsule puts it away for this outage; the header keeps saying the link is down.
-        let capsule = el("connection.banner")
-        let from = capsule.coordinate(withNormalizedOffset: centre)
-        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -70)), withVelocity: .fast, thenHoldForDuration: 0)
-        XCTAssertTrue(waitUntil(timeout: 5) { !self.bannerShowing() }, "a swipe up puts the notice away")
-        Thread.sleep(forTimeInterval: 6)
-        XCTAssertFalse(bannerShowing(), "for the rest of this outage")
+        XCTAssertTrue(el("bots.search.field").waitForExistence(timeout: 5))
+        XCTAssertFalse(bannerShowing())
+        restoreAndAwaitGateway()
+    }
+
+    @MainActor func testO21b_ChatTakesOverConnectionFeedback() throws {
+        launch(reset: true, ["-InkBotDebugOpenTab", "bots",
+                             "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        XCTAssertTrue(waitUntil(timeout: 35) { self.botShown("deploys") })
+        setMode("status", ["status": 503])
+        assertCachedBrowsingIsQuiet()
+        openBot("deploys")
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Back")
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertFalse(bannerShowing())
+        XCTAssertFalse(el("chat.connection.status").exists)
+        XCTAssertFalse(app.buttons["chat.connection.retry"].exists)
+        shot("chat-cached-browsing")
+        back.tap()
+        XCTAssertTrue(waitUntil(timeout: 8) { !self.app.tables["chat.table"].exists && self.botShown("default") })
+        XCTAssertFalse(bannerShowing(), "leaving chat does not replay an old notice")
         setMode("up")
-        XCTAssertTrue(waitUntil(timeout: 60) { !self.app.staticTexts["Reconnecting…"].exists && !self.app.staticTexts["Offline"].exists }, "connected again")
+    }
+
+    /// Keep an already visible transcript in place throughout a failed dial and the successful reconnect.
+    @MainActor func testO21c_VisibleChatSurvivesAnOutageWithoutInterruption() throws {
+        launch(reset: true, ["-InkBotDebugOpenTab", "bots", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        XCTAssertTrue(waitUntil(timeout: 35) { self.botShown("deploys") })
+        openBot("deploys")
+        XCTAssertTrue(waitUntil(timeout: 12) { self.anyLabel(containing: "nothing urgent today") })
+        XCTAssertGreaterThan(count("sockets"), 0)
+        setMode("status", ["status": 503])
+        XCTAssertFalse(waitUntil(timeout: 7, every: 0.5) {
+            self.bannerShowing() || self.el("chat.connection.status").exists
+                || self.app.buttons["chat.connection.retry"].exists || self.app.alerts.firstMatch.exists
+                || !self.anyLabel(containing: "nothing urgent today")
+        })
+        XCTAssertEqual(count("sockets"), 0)
+        shot("chat-outage")
+        restoreAndAwaitGateway()
+        XCTAssertTrue(waitUntil(timeout: 5) { self.count("sockets") > 0 })
+        XCTAssertTrue(anyLabel(containing: "nothing urgent today"))
+        XCTAssertFalse(el("chat.connection.status").exists)
     }
 
     // MARK: O12. The gateway ends the session: told first, drafts kept, sign in again when ready
@@ -1029,23 +1066,14 @@ final class OfflineEndToEndTests: XCTestCase {
         XCTAssertTrue(app.buttons["offline.sign-in.cancel"].waitForExistence(timeout: 10), "the sheet opens during a dial")
     }
 
-    // MARK: O27. The reconnect notice at the largest text size: whole, and still a notice
+    // MARK: O27. No interruption of the cached list at the largest text size.
 
     @MainActor func testO27_ReconnectNoticeAtTheLargestTextSize() throws {
-        freshApp(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-InkBotDebugNoticeStay", "40"])
-        Thread.sleep(forTimeInterval: 3)
-        let before = notices().count
+        freshApp(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         setMode("status", ["status": 503])
-        XCTAssertTrue(waitUntil(timeout: 45, every: 3) { self.notices().count > before }, "the notice shows")
-        let shown = try XCTUnwrap(notices().log.last)
-        XCTAssertTrue(Self.bannerSentences.contains(shown.sentence), "a known sentence: \(shown.sentence)")
-        // At this size it was 259 pt tall and cut after four lines. Its type now stops at the first accessibility
-        // size: the longest sentence is a few lines.
-        XCTAssertLessThan(shown.frame.height, 180, "a notice, not a wall: \(shown.frame)")
-        XCTAssertGreaterThanOrEqual(shown.frame.height, 44, "\(shown.frame)")
-        XCTAssertEqual(bannerText(), shown.sentence, "the whole sentence is what is on show")
-        shot("banner-ax5")
-        note("the notice at the largest text size: \(Int(shown.frame.width)) x \(Int(shown.frame.height)) pt, \"\(shown.sentence)\"")
+        assertCachedBrowsingIsQuiet()
+        shot("recovery-ax5")
+        restoreAndAwaitGateway()
     }
 
     // MARK: O28. A reply that finishes while the app is away is on show on return, without leaving the chat
@@ -1148,25 +1176,16 @@ final class OfflineEndToEndTests: XCTestCase {
         XCTAssertLessThan(pageBrightness() ?? 255, 90, "the sign-in form is dark with the system: \(pageBrightness() ?? -1)")
         shot("offline-different-gateway-sheet-dark")
         app.buttons["offline.sign-in.cancel"].tap()
-        // Back up: the app, then an outage for the banner and the stale card.
+        // Back up: the app, then cached browsing during an outage.
         setMode("up")
         XCTAssertTrue(app.tabBars.buttons["Bots"].waitForExistence(timeout: 45), "the app")
         dismissAlerts()
         XCTAssertTrue(waitUntil(timeout: 15) { self.botShown("default") })
         Thread.sleep(forTimeInterval: 3)
-        // The notice stays 6 s: that it showed is read from the app's record; the picture is taken when a look
-        // catches it (a slow run may not, and says so).
-        let noticesBefore = notices().count
         setMode("status", ["status": 503])
-        Thread.sleep(forTimeInterval: 5)
-        var pictured = false
-        XCTAssertTrue(waitUntil(timeout: 40, every: 0.5) {
-            if !pictured, self.bannerShowing() { self.shot("banner-reconnecting-dark"); pictured = true }
-            return pictured || self.notices().count > noticesBefore
-        }, "the notice")
-        if !pictured { note("dark pass: the notice showed (on record) but no look caught it for the picture") }
-        setMode("up")
-        XCTAssertTrue(waitUntil(timeout: 60) { !self.bannerShowing() })
+        assertCachedBrowsingIsQuiet()
+        shot("recovery-cached-dark")
+        restoreAndAwaitGateway()
         // The Bots list's three states and the storage sentence.
         leave()
         try ctl.control("/__fixture/fail", ["rpc": "profiles.list", "code": -32000, "count": 500])
@@ -1251,24 +1270,14 @@ final class OfflineEndToEndTests: XCTestCase {
         Thread.sleep(forTimeInterval: 4)
         let probes = count("probes"), full = count("full"), reads = messageReads("s-001"), activates = rpcCount("session.activate")
         let started = Date()
-        // DECISION (report): a socket that keeps dying within 5 s of opening keeps its back-off (spec 01 §13.2), so in
-        // a storm the app can be without a socket for longer than the 4 s hold and the notice is then due. What must
-        // hold is the rule itself: the notice never shows unless no socket has opened for (about) 4 s.
-        var firstShown: Double?
+        let opens = socketOpens().count
         for _ in 0..<25 {
             try ctl.control("/__fixture/drop", [:])
-            if firstShown == nil, bannerShowing() { firstShown = Date().timeIntervalSince1970 }
+            XCTAssertFalse(bannerShowing())
             Thread.sleep(forTimeInterval: 0.4)
         }
-        if let firstShown {
-            let lastOpen = socketOpens().filter { $0 <= firstShown }.max() ?? started.timeIntervalSince1970
-            let without = firstShown - lastOpen
-            note("storm: the notice showed \(String(format: "%.1f", without)) s after the last socket opened")
-            XCTAssertGreaterThanOrEqual(without, 3.0, "the notice showed only \(without) s after a socket opened")
-        } else {
-            note("storm: no notice during 25 drops")
-        }
-        XCTAssertTrue(waitUntil(timeout: 40) { !self.bannerShowing() && !self.app.staticTexts["Reconnecting…"].exists }, "connected and quiet after the storm")
+        XCTAssertTrue(waitUntil(timeout: 40) { self.socketOpens().count > opens })
+        XCTAssertFalse(bannerShowing())
         let seconds = Date().timeIntervalSince(started)
         XCTAssertFalse(app.alerts.firstMatch.exists, "no alert")
         let allowed = Int(seconds / 3) + 2
@@ -1374,38 +1383,15 @@ final class OfflineEndToEndTests: XCTestCase {
     @MainActor func testS11_Flapping() throws {
         freshApp()
         Thread.sleep(forTimeInterval: 3)
-        let began = Date().timeIntervalSince1970
-        let before = notices().count
         for _ in 0..<10 {
             self.setMode("status", ["status": 503])
             Thread.sleep(forTimeInterval: 2)
+            XCTAssertFalse(bannerShowing())
             self.setMode("up")
             Thread.sleep(forTimeInterval: 2)
+            XCTAssertFalse(bannerShowing())
         }
         XCTAssertEqual(app.alerts.count, 0, "no alerts from flapping")
-        XCTAssertTrue(waitUntil(timeout: 60) { !self.bannerShowing() && !self.app.staticTexts["Reconnecting…"].exists }, "quiet at the end")
-        // Each outage is 2 s on the gateway; the app's own back-off can stretch one past the 4 s hold, so the notice
-        // may show. It must never flicker. Read from the app's own record of what it put up (a slow test run cannot
-        // miss a flicker there): the same sentence is never back within 3 s of leaving, and the notice never shows
-        // sooner than about 4 s after a socket last opened.
-        let record = notices()
-        let log = record.log.filter { $0.start >= began }
-        let shows = record.count - before
-        let opens = socketOpens()
-        var shortestGap = Double.infinity
-        for (earlier, later) in zip(log, log.dropFirst()) where earlier.sentence == later.sentence {
-            if let end = earlier.end { shortestGap = min(shortestGap, later.start - end) }
-        }
-        for one in log {
-            let lastOpen = opens.filter { $0 <= one.start }.max() ?? began
-            // A sentence that follows another at once (the cause after "Reconnecting…") is the same showing going on.
-            let follows = log.contains { ($0.end ?? -1) > 0 && abs(($0.end ?? 0) - one.start) < 0.5 }
-            if !follows { XCTAssertGreaterThanOrEqual(one.start - lastOpen, 3.0, "“\(one.sentence)” showed only \(one.start - lastOpen) s after a socket opened") }
-            XCTAssertTrue(Self.bannerSentences.contains(one.sentence), "a known sentence: \(one.sentence)")
-        }
-        XCTAssertLessThanOrEqual(shows, 20, "at most two sentences per outage: shown \(shows) times over 10 outages")
-        XCTAssertGreaterThanOrEqual(shortestGap, 3.0, "the same sentence was back \(shortestGap) s after leaving")
-        note("flapping: the notice put up \(shows) sentences over 10 two-second outages; shortest time before the same sentence came back \(shortestGap == .infinity ? "none" : String(format: "%.1f s", shortestGap))")
         XCTAssertTrue(app.collectionViews["bots.list"].isHittable)
     }
 
@@ -1449,6 +1435,102 @@ final class OfflineEndToEndTests: XCTestCase {
         XCTAssertTrue(waitUntil(timeout: 15) { self.botShown("default") }, "saved rows again")
         XCTAssertTrue(waitUntil(timeout: 60) { !self.app.staticTexts["Reconnecting…"].exists && !self.app.staticTexts["Offline"].exists }, "connected once the gateway answers")
         XCTAssertFalse(el("offline").exists, "never the offline screen")
+    }
+
+    @MainActor func testReplyBannerControlsWithoutPushPermission() throws {
+        launch(reset: true, ["-InkBotDebugOpenNotifications", "YES", "-InkBotDebugResetNotificationPrefs", "YES",
+                             "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        let list = app.collectionViews["notifications.list"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 35))
+        let banners = app.switches["notifications.banners"].firstMatch
+        let sound = app.switches["notifications.banner-sound"].firstMatch
+        let edge = CGVector(dx: 0.93, dy: 0.5)
+        for _ in 0..<3 where !(sound.exists && sound.isHittable) { list.swipeUp() }
+        XCTAssertTrue(sound.isHittable)
+        shot("reply-settings")
+        sound.coordinate(withNormalizedOffset: edge).tap()
+        XCTAssertTrue(waitUntil(timeout: 4) { sound.value as? String == "0" })
+        XCTAssertEqual(banners.value as? String, "1")
+        banners.coordinate(withNormalizedOffset: edge).tap()
+        XCTAssertTrue(waitUntil(timeout: 4) { !sound.exists })
+        banners.coordinate(withNormalizedOffset: edge).tap()
+        XCTAssertTrue(waitUntil(timeout: 4) { sound.exists && sound.value as? String == "0" })
+        sound.coordinate(withNormalizedOffset: edge).tap()
+    }
+
+    /// Two loopback names for the same listener, so the login, ready event and replay state agree.
+    @MainActor func testVerifiedGatewayRoutesSurviveRelaunch() throws {
+        guard let base = URL(string: account.url), base.host == "127.0.0.1", let port = base.port else {
+            throw XCTSkip("Loopback only")
+        }
+        let arguments = ["-InkBotDebugGatewaysPage", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        launch(reset: true, arguments)
+        let toggle = app.switches["gateway.routes.enabled"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 35))
+        if !toggle.isHittable { app.swipeUp() }
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let list = app.collectionViews["gateway.list"].firstMatch
+        let field = app.textFields["gateway.routes.remote"].firstMatch
+        if !field.exists || !field.isHittable || field.frame.maxY > app.frame.midY { list.swipeUp() }
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("http://localhost:\(port)")
+        let save = app.buttons["gateway.routes.save"].firstMatch
+        if !save.isHittable { list.swipeUp() }
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(waitUntil(timeout: 20) { !save.exists || self.el("gateway.routes.failure").exists })
+        XCTAssertFalse(el("gateway.routes.failure").exists)
+        launch(reset: false, arguments)
+        let status = el("gateway.routes.status")
+        XCTAssertTrue(status.waitForExistence(timeout: 35))
+        // The combined accessibility label includes the current routing mode as well as the live socket.
+        XCTAssertTrue(waitUntil(timeout: 12) {
+            status.label.contains("已连接内网") || status.label.contains("已连接外网")
+        }, status.label)
+        let page = app.collectionViews["gateway.list"].firstMatch
+        let start = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+        let end = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertTrue(app.buttons["gateway.routes.edit"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(el("gateway.routes.lan.result").waitForExistence(timeout: 5))
+        XCTAssertTrue(el("gateway.routes.remote.result").exists)
+        shot("gateway-routes-saved")
+    }
+
+    /// Only the local stand-in may receive this draft. An invalid second endpoint must
+    /// leave both the active connection and the editable draft intact.
+    @MainActor func testGatewayRouteDraftFailureKeepsCurrentConnection() throws {
+        guard let base = URL(string: account.url), base.host == "127.0.0.1" else { throw XCTSkip("Loopback only") }
+        launch(reset: true, ["-InkBotDebugGatewaysPage", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        let toggle = app.switches["gateway.routes.enabled"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 35))
+        if !toggle.isHittable { app.swipeUp() }
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let field = app.textFields["gateway.routes.remote"].firstMatch
+        let list = app.collectionViews["gateway.list"].firstMatch
+        if !field.exists || !field.isHittable || field.frame.maxY > app.frame.midY { list.swipeUp() }
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(account.url)
+        let save = app.buttons["gateway.routes.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        field.typeText("/missing")
+        XCTAssertTrue(save.isEnabled)
+        if !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(el("gateway.routes.failure").waitForExistence(timeout: 20))
+        XCTAssertTrue(field.exists)
+        XCTAssertEqual(field.value as? String, account.url + "/missing")
+        XCTAssertTrue(save.isEnabled)
+        shot("gateway-route-validation")
+        XCTAssertFalse(el("gateway.routes.edit").exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        let status = el("gateway.routes.status")
+        if !status.exists { list.swipeDown() }
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("已连接"), "the original socket is still connected")
     }
 
     // MARK: Helpers
@@ -1535,40 +1617,28 @@ final class OfflineEndToEndTests: XCTestCase {
 
     @MainActor private func bannerShowing() -> Bool { el("connection.banner").exists || el("connection.banner.text").exists }
 
-    /// The sentence on the notice, "" when it is not up. Read from one snapshot: the notice may leave between a look
-    /// and a read, and a plain `.label` on an element that has just gone fails the test for no fault of the app.
-    @MainActor private func bannerText() -> String {
-        (try? el("connection.banner").snapshot())?.label ?? ""
+    /// Longer than the previous four-second hold, so a delayed warning also fails.
+    @MainActor private func assertCachedBrowsingIsQuiet() {
+        XCTAssertFalse(waitUntil(timeout: 6, every: 0.5) { self.bannerShowing() })
+        XCTAssertFalse(el("offline").exists)
+        XCTAssertFalse(el("bots.notice.retry").exists)
+        XCTAssertFalse(el("launch.firstList").exists)
+        XCTAssertFalse(app.staticTexts["Reconnecting…"].exists || app.staticTexts["Offline"].exists)
+        XCTAssertFalse(app.staticTexts["正在重连…"].exists || app.staticTexts["离线"].exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertTrue(app.collectionViews["bots.list"].isHittable)
+    }
+
+    /// Prove actual recovery via the loopback server, independently of the absence of a banner.
+    @MainActor private func restoreAndAwaitGateway() {
+        let opens = socketOpens().count
+        setMode("up")
+        XCTAssertTrue(waitUntil(timeout: 60) { self.socketOpens().count > opens })
+        XCTAssertFalse(bannerShowing())
     }
 
     /// An element's label from one snapshot, nil when it is not there.
     @MainActor private func labelNow(_ id: String) -> String? { (try? el(id).snapshot())?.label }
-
-    /// One sentence the reconnect notice put up, from the app's own record (`OfflineDebug`, "debug.notice").
-    struct Notice {
-        var start: Double
-        /// Seconds it stayed, nil while it is still up.
-        var stayed: Double?
-        var frame: CGRect
-        var sentence: String
-        var end: Double? { stayed.map { start + $0 } }
-    }
-
-    /// Every sentence the notice has put up since the app started (the last 16), oldest first, and how many in all.
-    /// A record, not a look: what a slow test run fails to catch on screen is still in it.
-    @MainActor private func notices() -> (count: Int, log: [Notice]) {
-        guard let value = (try? el("debug.notice").snapshot())?.value as? String else { return (0, []) }
-        var lines = value.components(separatedBy: "\n")
-        let count = Int(lines.removeFirst().replacingOccurrences(of: "n=", with: "")) ?? 0
-        let log = lines.compactMap { line -> Notice? in
-            let parts = line.components(separatedBy: ";")
-            guard parts.count >= 4, let start = Double(parts[0]), let stayed = Double(parts[1]) else { return nil }
-            let box = parts[2].components(separatedBy: ",").compactMap { Double($0) }
-            let frame = box.count == 4 ? CGRect(x: box[0], y: box[1], width: box[2], height: box[3]) : .zero
-            return Notice(start: start, stayed: stayed < 0 ? nil : stayed, frame: frame, sentence: parts[3...].joined(separator: ";"))
-        }
-        return (count, log)
-    }
 
     /// The offline screen's visible status line (`-InkBotDebugExposeStatus YES` puts it in the element's value).
     @MainActor private func statusWords() -> String {

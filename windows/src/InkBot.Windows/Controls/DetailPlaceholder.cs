@@ -17,14 +17,15 @@ internal static class DetailPlaceholder
         block.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         block.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var icon = new FontIcon { Glyph = "\uEA49", FontSize = 34, VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 0, 0, 14), Foreground = ThemeBrushes.Get("TextFillColorTertiaryBrush") };
+            Margin = new Thickness(0, 0, 0, 12), Foreground = ThemeBrushes.Get("TextFillColorTertiaryBrush") };
         block.Children.Add(icon);
         var heading = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = 20,
-            TextWrapping = TextWrapping.WrapWholeWords, TextAlignment = TextAlignment.Center };
+            TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+        AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         Grid.SetRow(heading, 1);
         block.Children.Add(heading);
         var line = new TextBlock { Text = detail, VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.WrapWholeWords, TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
             Foreground = ThemeBrushes.Get("TextFillColorSecondaryBrush") };
         Grid.SetRow(line, 2);
         block.Children.Add(line);

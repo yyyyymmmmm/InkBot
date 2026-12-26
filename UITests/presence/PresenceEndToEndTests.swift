@@ -524,10 +524,10 @@ final class PresenceEndToEndTests: PresenceUITestCase {
         XCTAssertTrue(peek.waitForExistence(timeout: 15), "E9: the reply peek shows")
         XCTAssertTrue(waitUntil(timeout: 3) { !self.notice.exists }, "E9: and the notice left: never two banners")
         shots("peek-replaced-notice")
-        // Ivy starts browsing: the notice takes it back.
+        // Routine activity cannot replace a reply while the person is reading it.
         toolStart("ivy", "browser_navigate")
-        XCTAssertTrue(waitUntil(timeout: 6) { self.notice.exists && self.notice.label == "Ivy is using its browser" }, "E9: the notice shows")
-        XCTAssertTrue(waitUntil(timeout: 3) { !self.peek.exists }, "E9: and the peek left")
-        shots("notice-replaced-peek")
+        XCTAssertTrue(waitUntil(timeout: 6) { self.rowSays("ivy", "Using its computer") }, "E9: activity updates its row")
+        XCTAssertTrue(peek.exists && !notice.exists, "E9: only the reply is at the top")
+        shots("peek-keeps-priority")
     }
 }

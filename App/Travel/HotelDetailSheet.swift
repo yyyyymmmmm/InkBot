@@ -84,18 +84,14 @@ private struct HotelDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: dp(14)) {
-                if !shownImages.isEmpty { photosStrip }
-                summaryCard
-                if hotel.hasCoordinates { mapCard }
-                if !hotel.address.isEmpty { addressCard }
-                if !hotel.amenities.isEmpty { amenitiesCard }
-                if !hotel.why.isEmpty || !hotel.caution.isEmpty { notesCard }
-                actionsSection
-            }
-            .padding(.horizontal, dp(16))
-            .padding(.vertical, dp(12))
+        TravelDetailColumn {
+            if !shownImages.isEmpty { photosStrip }
+            summaryCard
+            if hotel.hasCoordinates { mapCard }
+            if !hotel.address.isEmpty { addressCard }
+            if !hotel.amenities.isEmpty { amenitiesCard }
+            if !hotel.why.isEmpty || !hotel.caution.isEmpty { notesCard }
+            actionsSection
         }
         .background(Color(uiColor: InkBotPalette.sheetPage))
         .accessibilityIdentifier("travel.hotel.sheet")
@@ -153,7 +149,7 @@ private struct HotelDetailView: View {
                             .overlay(alignment: .bottomTrailing) {
                                 if count > 1 {
                                     Text("\(idx + 1) / \(count)")
-                                        .font(Font.inkBot(.caption2, weight: .semibold))
+                                        .font(Font.inkBot(.caption, weight: .semibold))
                                         .foregroundStyle(.white)
                                         .padding(.horizontal, dp(8)).padding(.vertical, dp(4))
                                         .background(Color.black.opacity(0.56), in: .capsule)
@@ -219,7 +215,7 @@ private struct HotelDetailView: View {
 
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
-            HStack(alignment: .top) {
+            TravelDetailPair {
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(hotel.name)
                         .font(Font.inkBot(.title3, weight: .semibold))
@@ -237,8 +233,8 @@ private struct HotelDetailView: View {
                             .foregroundStyle(Color.inkBotLabel2)
                     }
                 }
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: dp(2)) {
+            } trailing: { alignment in
+                VStack(alignment: alignment, spacing: dp(InkBotSpacing.titleGap)) {
                     if let nightly = hotel.pricePerNight {
                         // [rich-cards] `was` is the old nightly rate: struck beside the nightly price, as on the tile,
                         // never under the total.
@@ -275,7 +271,7 @@ private struct HotelDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(dp(14))
+        .padding(dp(InkBotSpacing.cardInset))
         .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
@@ -285,7 +281,6 @@ private struct HotelDetailView: View {
             .foregroundStyle(tint ? Color.inkBotTint : Color.inkBotLabel2)
             .padding(.horizontal, dp(10)).padding(.vertical, dp(6))
             .background(tint ? Color.inkBotTint.opacity(0.12) : Color.inkBotFill3, in: RoundedRectangle(cornerRadius: dp(10), style: .continuous))
-            .lineLimit(3)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -294,8 +289,8 @@ private struct HotelDetailView: View {
         if let lat = hotel.latitude, let lng = hotel.longitude {
             VStack(alignment: .leading, spacing: dp(8)) {
                 HStack {
-                    Text("LOCATION")
-                        .font(Font.inkBot(.caption, weight: .semibold))
+                    Text("LOCATION").accessibilityAddTraits(.isHeader)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
                         .foregroundStyle(Color.inkBotLabel2)
                     Spacer()
                     Button {
@@ -308,8 +303,10 @@ private struct HotelDetailView: View {
                         if let mapURL = comps?.url { UIApplication.shared.open(mapURL) }
                     } label: {
                         Label("Open in Maps", systemImage: "map")
-                            .font(Font.inkBot(.caption, weight: .semibold))
-                            .foregroundStyle(Color.inkBotTint)
+                            .font(Font.inkBot(.footnote, weight: .semibold))
+                            .foregroundStyle(Color.inkBotTintText)
+                            .frame(minHeight: InkBotSpacing.iconSlot)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("travel.hotel.openMaps")
@@ -338,7 +335,7 @@ private struct HotelDetailView: View {
                     .padding(dp(8))
                 }
             }
-            .padding(dp(14))
+            .padding(dp(InkBotSpacing.cardInset))
             .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
         }
     }
@@ -354,6 +351,8 @@ private struct HotelDetailView: View {
                 .frame(width: dp(34), height: dp(34))
                 .inkBotGlassEffect(in: .circle)
                 .inkBotPointerFill(InkBotPill(desktop: Theme.isDesktop))
+                .frame(minWidth: InkBotSpacing.iconSlot, minHeight: InkBotSpacing.iconSlot)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .inkBotIconLabel(label)
@@ -381,14 +380,14 @@ private struct HotelDetailView: View {
             .inkBotBorderedButtonStyle()
             .accessibilityIdentifier("travel.hotel.copyAddress")
         }
-        .padding(dp(14))
+        .padding(dp(InkBotSpacing.cardInset))
         .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
     private var amenitiesCard: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
-            Text("AMENITIES")
-                .font(Font.inkBot(.caption, weight: .semibold))
+            Text("AMENITIES").accessibilityAddTraits(.isHeader)
+                .font(Font.inkBot(.subheadline, weight: .semibold))
                 .foregroundStyle(Color.inkBotLabel2)
             Text(hotel.amenities.joined(separator: " · "))
                 .font(Font.inkBot(.subheadline))
@@ -396,14 +395,14 @@ private struct HotelDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(dp(14))
+        .padding(dp(InkBotSpacing.cardInset))
         .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
     private var notesCard: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
             if !hotel.why.isEmpty {
-                Text("WHY IT FITS").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
+                Text("WHY IT FITS").accessibilityAddTraits(.isHeader).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                 ForEach(Array(hotel.why.enumerated()), id: \.offset) { _, line in
                     Label(line, systemImage: "checkmark.circle.fill")
                         .font(Font.inkBot(.subheadline))
@@ -411,7 +410,7 @@ private struct HotelDetailView: View {
                 }
             }
             if !hotel.caution.isEmpty {
-                Text("THINGS TO NOTE").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotOrange)
+                Text("THINGS TO NOTE").accessibilityAddTraits(.isHeader).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotOrange)
                 ForEach(Array(hotel.caution.enumerated()), id: \.offset) { _, line in
                     Label(line, systemImage: "exclamationmark.triangle.fill")
                         .font(Font.inkBot(.subheadline))
@@ -420,7 +419,7 @@ private struct HotelDetailView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(dp(14))
+        .padding(dp(InkBotSpacing.cardInset))
         .background(Color(uiColor: InkBotPalette.sheetCard), in: .rect(cornerRadius: InkBotShape.radius(16, .card)))
     }
 
@@ -467,7 +466,7 @@ private struct HotelDetailView: View {
                 .disabled(submitted)
                 .accessibilityIdentifier("travel.hotel.book")
             }
-            HStack(spacing: dp(10)) {
+            TravelDetailActions {
                 if canWatchRate {
                     if asks.contains(.watchPrice) {
                         Label("Watching Rate", systemImage: "bell.fill")

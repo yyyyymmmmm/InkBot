@@ -92,12 +92,7 @@ enum SettingsNavigator {
             if let client = (services as? AppModel)?.client {
                 let phone = SettingsPageController(title: String(localized: "Phone Calls (Beta)"), PhoneSettingsView(accountID: client.account.id))
                 let voice = VoiceSettingsScreens.makeSection(router: router)
-                if let navigation = router.navigation {
-                    for page in [voice, phone] { page.navigationItem.largeTitleDisplayMode = .never }
-                    navigation.setViewControllers(navigation.viewControllers + [voice, phone], animated: true)
-                } else {
-                    router.push(phone)
-                }
+                router.push([voice, phone])
             }
         case "services": router.push(ServicesSettingsPage.make(router: router))
         case "providers": router.push(String(localized: "Providers"), ProvidersPageView(router: router))
@@ -114,22 +109,20 @@ enum SettingsNavigator {
         case "browser-use-cloud":   // consolidated under Browser
             let cloud = SettingsPageController(title: String(localized: "Browser Use Cloud"), BrowserCloudSettingsView(model: BrowserCloudSettingsModel(
                 service: (services as? AppModel)?.browser, router: router)))
-            if let section = ConfigCatalog.section("browser"), let store = router.gatewaySettings?.configStore, let navigation = router.navigation {
+            if let section = ConfigCatalog.section("browser"), let store = router.gatewaySettings?.configStore {
                 let browser = SettingsPageController(title: ConfigScreens.displayTitle(for: section, services: services),
                                                      ConfigSectionView(section: section, store: store, router: router))
-                for page in [browser, cloud] { page.navigationItem.largeTitleDisplayMode = .never }
-                navigation.setViewControllers(navigation.viewControllers + [browser, cloud], animated: true)
+                router.push([browser, cloud])
             } else {
                 router.push(cloud)
             }
         case "sessions":
             guard let store = router.gatewaySettings?.configStore else { return }
             let sessions = SettingsPageController(title: SettingsSearch.sessionsPageTitle, SessionsSettingsView(store: store, router: router))
-            if let section = ConfigCatalog.section("workspace"), let navigation = router.navigation {
+            if let section = ConfigCatalog.section("workspace") {
                 let workspace = SettingsPageController(title: ConfigScreens.displayTitle(for: section, services: services),
                                                        ConfigSectionView(section: section, store: store, router: router))
-                for page in [workspace, sessions] { page.navigationItem.largeTitleDisplayMode = .never }
-                navigation.setViewControllers(navigation.viewControllers + [workspace, sessions], animated: true)
+                router.push([workspace, sessions])
             } else {
                 router.push(sessions)
             }
@@ -146,11 +139,10 @@ enum SettingsNavigator {
             // Stress test 2026-10-28 #81, round 2 (both): Auxiliary Models has one home, Settings › Model › Auxiliary
             // Models. A link to it (Tools › Vision) opens it there, Model under it, so Back goes to Model, not the root.
             if let section = ConfigCatalog.section("model"), let page = ConfigCatalog.page("model.auxiliary"),
-               let store = router.gatewaySettings?.configStore, let navigation = router.navigation,
+               let store = router.gatewaySettings?.configStore,
                let auxiliary = ConfigScreens.makePage(page, router: router) {
                 let model = SettingsPageController(title: ConfigScreens.displayTitle(for: section, services: services), ConfigSectionView(section: section, store: store, router: router))
-                for page in [model, auxiliary] { page.navigationItem.largeTitleDisplayMode = .never }
-                navigation.setViewControllers(navigation.viewControllers + [model, auxiliary], animated: true)
+                router.push([model, auxiliary])
             } else {
                 router.push(String(localized: "Auxiliary Models"), AuxiliaryModelsView(router: router))
             }
@@ -172,26 +164,18 @@ enum SettingsNavigator {
             guard let open = SettingsHooks.commandCenter?() else { return }
             let gateway = GatewayPageController(services: services, router: router)
             let status = open()
-            if let navigation = router.navigation {
-                for page in [gateway, status] { page.navigationItem.largeTitleDisplayMode = .never }
-                navigation.setViewControllers(navigation.viewControllers + [gateway, status], animated: true)
-            } else {
-                router.push(status)
-            }
+            router.push([gateway, status])
         case "licenses":
             // [macpass-settings2] The search result "Open-Source Licenses" opened About and left the row to be found:
             // the list itself now, About under it so Back goes there.
             let about = AboutController(services: services, router: router)
             let licenses = SettingsPageController(title: String(localized: "Open-Source Licenses"), LicensesView(router: router))
-            if let navigation = router.navigation {
-                for page in [about, licenses] { page.navigationItem.largeTitleDisplayMode = .never }
-                navigation.setViewControllers(navigation.viewControllers + [about, licenses], animated: true)
-            } else {
-                router.push(about)
-            }
+            router.push([about, licenses])
         case "diagnostics": router.push(String(localized: "Diagnostics"), DiagnosticsView(services: services, router: router))
-        case "tool-calls":
-            router.push(ToolCallSettings.makeScreen(openClaw: services.account?.isOpenClaw == true))
+        case "tool-calls", ChatSettingsRows.workSummary:
+            // Restored links should open the same inline switch as a search result.
+            router.push(ChatSettingsPage.make(model: SettingsRootModel(services: services), router: router,
+                                              actions: SettingsFileActions(router: router), reveal: ChatSettingsRows.workSummary))
         case "sounds", "sound-picker":
             let row = id == "sounds" ? SoundsHapticsRows.completionSound : SoundsHapticsRows.sound
             if services.account?.isOpenClaw == true {
@@ -461,7 +445,7 @@ struct CompletionSoundPicker: View {
     @State private var selected = CompletionCue.variant
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             Section {
                 ForEach(CompletionSoundVariant.presets) { preset in
                     Button {
@@ -472,6 +456,7 @@ struct CompletionSoundPicker: View {
                     } label: {
                         // [mac] Stress test 2026-10-28 #51: a radio group on the Mac.
                         InkBotOptionRowLabel(title: preset.name, selected: selected == preset.id)
+                            .padding(.trailing, DeviceWord.isMac ? MacIcon.rowColumn + dp(InkBotSpacing.controlGap) : 0)
                     }
                     .accessibilityAddTraits(selected == preset.id ? .isSelected : [])
                     .accessibilityIdentifier("sound.\(preset.id)")
@@ -497,9 +482,7 @@ struct CompletionSoundPicker: View {
                     }
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
     }
 }
 
@@ -510,7 +493,7 @@ struct AttachmentLimitPage: View {
     @State private var megabytes = AttachmentLimit.megabytes
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             Section {
                 Stepper(value: $megabytes, in: AttachmentLimit.range) {
                     HStack {
@@ -530,9 +513,7 @@ struct AttachmentLimitPage: View {
                     .accessibilityIdentifier("attachment-limit.default")
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .onChange(of: megabytes) { _, value in
             AttachmentLimit.megabytes = value
             changed(value)

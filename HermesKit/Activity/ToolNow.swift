@@ -29,7 +29,39 @@ nonisolated enum ToolNow {
         "incident_alert": String(localized: "showing an incident alert"),
     ] }
 
-    /// "running npm test", "reading package.json", "searching the web for swift actors" (no capital, no ellipsis).
+    /// A standalone status, without the actor or a second loading ellipsis. The same short, redacted
+    /// subject is used by list previews. Details (including raw arguments) belong to the step sheet.
+    static func preparing(_ raw: String) -> String {
+        let tool = raw.hasPrefix("functions.") ? String(raw.dropFirst("functions.".count)) : raw
+        switch tool {
+        case "read_file", "read": return String(localized: "Preparing to read a file…")
+        case "write_file", "write", "edit_file", "edit", "patch": return String(localized: "Preparing file changes…")
+        case "terminal", "exec", "execute_code": return String(localized: "Preparing a command…")
+        case "web_search", "search_files", "session_search", "x_search": return String(localized: "Preparing a search…")
+        default: return String(localized: "Preparing a tool…")
+        }
+    }
+
+    static func workTitle(_ call: ToolCall) -> String {
+        let action = actionTitle(call)
+        guard call.state == .running, let percent = call.progress?.percent else { return action }
+        return String(localized: "\(action) · \(percent)%")
+    }
+
+    private static func actionTitle(_ call: ToolCall) -> String {
+        let name = call.name.hasPrefix("functions.") ? String(call.name.dropFirst("functions.".count)) : call.name
+        if name == "read_file" || name == "write_file" {
+            let file = short(ToolLines.preview(name, ToolArgs.parse(call.argsText)))
+            if !file.isEmpty {
+                return name == "read_file" ? String(localized: "Reading \(file)") : String(localized: "Writing to \(file)")
+            }
+        }
+        let words = phrase(call)
+        guard !words.isEmpty else { return String(localized: "Working") }
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
+    /// A fragment suitable after the actor name.
     static func phrase(_ call: ToolCall) -> String {
         phrase(call.name, args: ToolArgs.parse(call.argsText))
     }

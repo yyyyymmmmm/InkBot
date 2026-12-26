@@ -33,7 +33,7 @@ import UIKit
         #expect(tabs.listStack(.bots) === bots)
     }
 
-    @Test func pageBackgroundIsLocalReadableAndResettable() throws {
+    @Test func retiredBackgroundRemainsStoredButCannotRecolorAPage() throws {
         let suite = "appearance-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -43,6 +43,8 @@ import UIKit
         var state = store.load()
         #expect(state.colors == colors)
         let set = ThemeResolver.resolve(state)
+        let standard = ThemeResolver.resolve(.default)
+        #expect(set.light == standard.light && set.dark == standard.dark)
         #expect(!set.groupedPageIsSystem)
         for palette in [set.light, set.dark] {
             #expect(palette.label.contrast(with: palette.botBubble.over(palette.page)) >= 4.5)
@@ -57,7 +59,7 @@ import UIKit
     }
 
     @Test func themeControlsFollowThePaletteOnBothSides() {
-        let ids = ["featherBlue", "pineMist", "ios", "notion", "github", "codex", "claude", "vscode", "deepseek", "paper"]
+        let ids = ["featherBlue"]
         for side in ThemeSide.allCases {
             let choices = SkinCatalog.offered(in: ThemeState(side: side))
             #expect(choices.map(\.id) == ids)

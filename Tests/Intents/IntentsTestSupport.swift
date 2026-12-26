@@ -199,7 +199,10 @@ enum IntentsFixture {
         return .opened
     }
 
-    func openSearch() { searches += 1 }
+    func openSearch(until deadline: Double) async throws {
+        if keepSheet { throw IntentsKept() }
+        searches += 1
+    }
 
     /// Every memo started, by bot key.
     var memos: [String] { log.filter { $0.hasPrefix("memo ") }.map { String($0.dropFirst(5)) } }

@@ -2,18 +2,17 @@ import XCTest
 import UIKit
 
 final class AppearanceInteractionTests: XCTestCase {
-    @MainActor private func openAppearance(from tab: Int) throws -> XCUIApplication {
+    @MainActor private func openAppearance(from tab: String, label: String) throws -> XCUIApplication {
         #if targetEnvironment(simulator)
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-InkBotDemoAllGateways", "YES", "-InkBotDemoSessions", "YES", "-InkBotDebugUIScale", "100",
-                               "-InkBotDebugSkin", "ios", "-InkBotDebugAppearance", "dark", "-hqn.appearance", "light"]
+                               "-InkBotDebugSkin", "ios", "-InkBotDebugAppearance", "dark"]
         app.launch()
         let menu = app.buttons["inkbot.navigation"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 15))
-        menu.tap()
-        let row = app.cells["inkbot.drawer.tab.\(tab)"].firstMatch
+        let row = app.tabButton(id: tab, label: label)
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
@@ -22,6 +21,9 @@ final class AppearanceInteractionTests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 6))
         settings.tap()
         XCTAssertTrue(app.inkBotOpenAppearance())
+        let automatic = app.switches["settings.appearance"].firstMatch
+        XCTAssertTrue(automatic.waitForExistence(timeout: 4))
+        if !app.buttons["settings.appearance.light"].firstMatch.exists { automatic.tapAppearanceSwitch() }
         return app
         #else
         throw XCTSkip("Requires the simulator demo fixture.")
@@ -29,15 +31,16 @@ final class AppearanceInteractionTests: XCTestCase {
     }
 
     @MainActor func testReturnToSessionsAfterPaletteOnly() throws {
-        let app = try openAppearance(from: 1)
-        app.inkBotAppearance(app.buttons["appearance.theme.claude"].firstMatch).tap()
+        let app = try openAppearance(from: "tab-sessions", label: "Sessions")
+        app.inkBotAppearance(app.buttons["settings.appearance.dark"].firstMatch).tap()
+        app.inkBotAppearance(app.buttons["settings.appearance.light"].firstMatch).tap()
         try checkReturn(app, page: "sessions")
     }
 
     @MainActor func testChangePaletteAndDragTextSizeInPlace() throws {
-        let app = try openAppearance(from: 0)
-        for id in ["claude", "deepseek", "claude"] {
-            let choice = app.inkBotAppearance(app.buttons["appearance.theme." + id].firstMatch)
+        let app = try openAppearance(from: "tab-bots", label: "Agents")
+        for id in ["light", "dark", "light"] {
+            let choice = app.inkBotAppearance(app.buttons["settings.appearance." + id].firstMatch)
             XCTAssertTrue(choice.isHittable)
             choice.tap()
             XCTAssertTrue(choice.wait(for: \.isSelected, toEqual: true, timeout: 2))
@@ -50,7 +53,7 @@ final class AppearanceInteractionTests: XCTestCase {
             slider.adjust(toNormalizedSliderPosition: CGFloat(position))
             XCTAssertTrue(percent.wait(for: \.label, toEqual: expected, timeout: 2))
         }
-        XCTAssertTrue(app.inkBotAppearance(app.buttons["appearance.theme.claude"].firstMatch).isSelected)
+        XCTAssertTrue(app.inkBotAppearance(app.buttons["settings.appearance.light"].firstMatch).isSelected)
         try checkReturn(app, page: "agents")
     }
 
@@ -60,6 +63,10 @@ final class AppearanceInteractionTests: XCTestCase {
         XCTAssertTrue(close.waitForExistence(timeout: 5))
         close.tap()
         let front = app.buttons["inkbot.drawer.front"].firstMatch
+        let menu = app.buttons["inkbot.navigation"].firstMatch
+        XCTAssertTrue(menu.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(front.exists)
+        menu.tap()
         XCTAssertTrue(front.waitForExistence(timeout: 5))
         try checkLightPage(app, "drawer-after-appearance")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
@@ -73,7 +80,7 @@ final class AppearanceInteractionTests: XCTestCase {
         image.name = name
         image.lifetime = .keepAlways
         add(image)
-        // The demo starts with a dark override. The first palette change adopts the saved
+        // The demo starts with a dark override. Switching back to daytime must restore the
         // light mode. The trailing strip reveals the stale screenshot even when controls agree.
         let source = try XCTUnwrap(shot.image.cgImage)
         let w = CGFloat(source.width), h = CGFloat(source.height)
@@ -84,6 +91,18 @@ final class AppearanceInteractionTests: XCTestCase {
         let pixels = try XCTUnwrap(sample.data).assumingMemoryBound(to: UInt8.self)
         let light = (0..<512).filter { pixels[$0] > 180 }
         XCTAssertGreaterThan(light.count, 256, "Old dark screen visible in " + name)
+    }
+}
+
+extension XCUIElement {
+    /// SwiftUI exposes both the full row and the thumb as switches. The label is not a tap target.
+    @MainActor func tapAppearanceSwitch() {
+        let thumb = switches.firstMatch
+        if thumb.exists {
+            thumb.tap()
+        } else {
+            coordinate(withNormalizedOffset: CGVector(dx: frame.width > 120 ? 0.9 : 0.5, dy: 0.5)).tap()
+        }
     }
 }
 

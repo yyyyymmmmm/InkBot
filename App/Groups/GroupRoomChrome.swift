@@ -28,7 +28,7 @@ import UIKit
     private var emptyView: RoomEmptyView?
     private var stopping = false
     private var continuing = false
-    private var approvingId: String?
+    private var approving = false
     var actions = GroupRoomActions() { didSet { refreshEmpty() } }
 
     init(chat: ChatViewController, room: any ChatRoomSurface) {
@@ -130,8 +130,24 @@ import UIKit
     func stateChanged() {
         guard let chat else { return }
         let hide = chat.hasPromptDock
-        if dock.isHidden != hide { dock.isHidden = hide }
+        if dock.isHidden != hide {
+            dock.isHidden = hide
+            _ = updateHostedApproval(hidden: hide)
+        }
         refreshEmpty()
+    }
+
+    private func updateHostedApproval(hidden: Bool) -> Bool {
+        guard !hidden, let approval = room.hostedApprovals.first else {
+            hostedApprovalCard.clear()
+            guard !hostedApprovalCard.isHidden else { return false }
+            hostedApprovalCard.isHidden = true
+            return true
+        }
+        let who = room.memberDisplayName(forMemberId: approval.memberId)
+        let changed = hostedApprovalCard.set(action: approval, botName: who, busy: approving)
+        if hostedApprovalCard.isHidden { hostedApprovalCard.isHidden = false; return true }
+        return changed
     }
 
     private func refresh(animated: Bool) {
@@ -163,13 +179,7 @@ import UIKit
         let showContinue = room.hostedPausedDiscussion != nil && !running
         if showContinue, continueCapsule.set(busy: continuing) { changed = true }
         show(continueCapsule, showContinue)
-        if let approval = room.hostedApprovals.first {
-            let who = room.memberDisplayName(forMemberId: approval.memberId)
-            if hostedApprovalCard.set(action: approval, botName: who, busy: approvingId == approval.id) { changed = true }
-            show(hostedApprovalCard, true)
-        } else {
-            show(hostedApprovalCard, false)
-        }
+        if updateHostedApproval(hidden: chat.hasPromptDock) { changed = true }
         if !running { stopping = false }
         if chat.composer.isRunning != running { chat.composer.isRunning = running }   // the composer's Stop square
         // A second failure of the same send says why (the "Couldn’t Deliver" alert).
@@ -300,21 +310,23 @@ import UIKit
     }
 
     private func answerHostedApproval(_ action: HostedPendingAction, choice: ApprovalChoice) {
-        guard approvingId == nil else { return }
-        approvingId = action.id
+        guard !approving, room.hostedApprovals.first == action, !dock.isHidden else { return }
+        approving = true
         Haptics.play(.selection)
         refresh(animated: false)
         Task { [weak self] in
             guard let self else { return }
             do {
                 try await self.room.approveHosted(action, choice: choice)
-                Haptics.play(.success)
+                if self.chat?.viewIfLoaded?.window != nil { Haptics.play(.success) }
+            } catch let issue as HostedApprovalIssue {
+                self.chat?.showNotice(issue.localizedDescription)
             } catch {
                 if let chat = self.chat {
                     FailureAlert.present(error, fallbackTitle: String(localized: "Couldn’t Answer Approval"), from: chat)
                 }
             }
-            self.approvingId = nil
+            self.approving = false
             self.refresh(animated: true)
         }
     }
@@ -715,36 +727,15 @@ final class RoomHostedApprovalCard: UIView {
     private let glass = roomGlass(radius: 18)
     private let titleLabel = roomLabel(.subheadline, weight: .semibold, color: ChatPalette.label, lines: 2)
     private let detailLabel = roomLabel(.footnote, color: ChatPalette.label2, lines: 4)
-    private let allowButton = UIButton(type: .system).inkBotPad()
-    private let denyButton = UIButton(type: .system).inkBotPad()
+    private let buttons = UIStackView()
+    private let trailingSpace = UIView()
     private var currentAction: HostedPendingAction?
-    private var lastKey = ""
+    private var currentName: String?
+    private var isBusy = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         addSubview(glass)
-        var allowCfg = UIButton.Configuration.filled()
-        allowCfg.title = String(localized: "Allow Once")
-        allowCfg.contentInsets = NSDirectionalEdgeInsets(top: dp(6), leading: dp(12), bottom: dp(6), trailing: dp(12))
-        allowButton.configuration = allowCfg
-        allowButton.accessibilityIdentifier = "room.approval.allow"
-        allowButton.addAction(UIAction { [weak self] _ in
-            guard let self, let action = self.currentAction else { return }
-            self.onDecision?(action, .once)
-        }, for: .touchUpInside)
-
-        var denyCfg = UIButton.Configuration.bordered()
-        denyCfg.title = String(localized: "Deny")
-        denyCfg.baseForegroundColor = ChatPalette.red
-        denyCfg.contentInsets = NSDirectionalEdgeInsets(top: dp(6), leading: dp(12), bottom: dp(6), trailing: dp(12))
-        denyButton.configuration = denyCfg
-        denyButton.accessibilityIdentifier = "room.approval.deny"
-        denyButton.addAction(UIAction { [weak self] _ in
-            guard let self, let action = self.currentAction else { return }
-            self.onDecision?(action, .deny)
-        }, for: .touchUpInside)
-
-        let buttons = UIStackView(arrangedSubviews: [allowButton, denyButton, UIView()])
         buttons.axis = .horizontal
         buttons.spacing = dp(8)
         let stack = UIStackView(arrangedSubviews: [titleLabel, detailLabel, buttons])
@@ -761,26 +752,86 @@ final class RoomHostedApprovalCard: UIView {
             stack.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor, constant: -dp(14)),
         ])
         accessibilityIdentifier = "room.approval.card"
+        titleLabel.accessibilityTraits.insert(.header)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: RoomHostedApprovalCard, _) in
+            view.setNeedsLayout()
+        }
+    }
+
+    // Reflow the existing controls without rebinding the approval to a new request.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard !buttons.isHidden, buttons.bounds.width > 0 else { return }
+        let choices = buttons.arrangedSubviews.compactMap { $0 as? UIButton }
+        let width = choices.reduce(CGFloat.zero) { $0 + ceil($1.intrinsicContentSize.width) }
+            + CGFloat(max(0, choices.count - 1)) * buttons.spacing
+        let stacked = width > buttons.bounds.width || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let axis: NSLayoutConstraint.Axis = stacked ? .vertical : .horizontal
+        if buttons.axis != axis { buttons.axis = axis }
+        if trailingSpace.isHidden != stacked { trailingSpace.isHidden = stacked }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    // Give each presentation its own controls. A touch or accessibility activation that
+    // began on a previous card can never resolve against the replacement's request.
+    private func addChoice(_ choice: ApprovalChoice, action: HostedPendingAction) {
+        let button = UIButton(type: .system).inkBotPad()
+        var config: UIButton.Configuration = choice == .once ? .filled() : .bordered()
+        config.title = choice == .once ? String(localized: "Allow Once") : String(localized: "Deny")
+        if choice == .deny { config.baseForegroundColor = ChatPalette.red }
+        config.contentInsets = NSDirectionalEdgeInsets(top: dp(6), leading: dp(12), bottom: dp(6), trailing: dp(12))
+        config.titleLineBreakMode = .byWordWrapping
+        config.titleAlignment = .center
+        button.configuration = config
+        let minimum = button.heightAnchor.constraint(greaterThanOrEqualToConstant: DeviceWord.isMac ? dp(30) : 44)
+        minimum.priority = .defaultHigh
+        minimum.isActive = true
+        button.accessibilityIdentifier = choice == .once ? "room.approval.allow" : "room.approval.deny"
+        button.isEnabled = !isBusy
+        button.addAction(UIAction { [weak self, weak button] _ in
+            guard let self, let button, button.superview === self.buttons, button.isEnabled,
+                  !self.isHidden, !self.isBusy, self.currentAction == action else { return }
+            self.onDecision?(action, choice)
+        }, for: .primaryActionTriggered)
+        buttons.addArrangedSubview(button)
+    }
+
+    func clear() {
+        guard currentAction != nil else { return }
+        currentAction = nil
+        currentName = nil
+        for button in buttons.arrangedSubviews {
+            button.isUserInteractionEnabled = false
+            button.removeFromSuperview()
+        }
+        titleLabel.text = nil
+        detailLabel.text = nil
+    }
+
     func set(action: HostedPendingAction, botName: String, busy: Bool) -> Bool {
-        let key = "\(action.id)|\(botName)|\(busy)|\(action.command ?? "")|\(action.description ?? "")"
-        guard key != lastKey else { return false }
-        lastKey = key
+        guard currentAction != action || currentName != botName || isBusy != busy else { return false }
+        clear()
         currentAction = action
+        currentName = botName
+        isBusy = busy
         titleLabel.text = String(localized: "\(botName) needs approval")
         let preview = [action.command, action.description]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .joined(separator: "\n")
-        detailLabel.text = preview.isEmpty ? String(localized: "Open \(botName)’s chat or deny to cancel.") : preview
-        let choices = action.choices.isEmpty ? ["once", "deny"] : action.choices
-        allowButton.isHidden = !(action.isReviewableApproval && choices.contains("once"))
-        denyButton.isHidden = !choices.contains("deny")
-        allowButton.isEnabled = !busy
-        denyButton.isEnabled = !busy
+        let canAllow = action.isReviewableApproval && action.choices.contains("once")
+        let canDeny = action.isApproval && action.requestId?.isEmpty == false && action.choices.contains("deny")
+        buttons.isHidden = !canAllow && !canDeny
+        if buttons.isHidden {
+            detailLabel.text = String(localized: "Open \(botName)’s chat to review this request.")
+        } else {
+            detailLabel.text = preview.isEmpty ? String(localized: "Open \(botName)’s chat or deny to cancel.") : preview
+            if canAllow { addChoice(.once, action: action) }
+            if canDeny { addChoice(.deny, action: action) }
+            buttons.addArrangedSubview(trailingSpace)
+        }
+        setNeedsLayout()
         return true
     }
 }
@@ -806,6 +857,9 @@ final class RoomMentionList: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         accessibilityIdentifier = "room.mentions"
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: RoomMentionList, _) in
+            view.setNeedsLayout()
+        }
         addSubview(glass)
         scroll.translatesAutoresizingMaskIntoConstraints = false
         glass.contentView.addSubview(scroll)
@@ -842,10 +896,21 @@ final class RoomMentionList: UIView {
             control.addAction(UIAction { [weak self] _ in self?.onPick?(row.tag) }, for: .touchUpInside)
             stack.addArrangedSubview(control)
         }
-        stack.layoutIfNeeded()
-        let rowHeight = max(48, stack.arrangedSubviews.first?.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height ?? 48)
-        height.constant = min(CGFloat(next.count), 4.5) * rowHeight
+        scroll.setContentOffset(.zero, animated: false)
+        updateRowHeight()
         return true
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        updateRowHeight()
+    }
+
+    private func updateRowHeight() {
+        let rowHeight = max(48, stack.arrangedSubviews.first?.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height ?? 48)
+        let visible: CGFloat = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 2.5 : 4.5
+        let wanted = min(CGFloat(rows.count), visible) * rowHeight
+        if height.constant != wanted { height.constant = wanted }
     }
 
     /// The message field's list keys (Mac polish #16), as the drawer's: ↓ marks the first row, then the next; ↑ the one
@@ -900,7 +965,7 @@ private final class RoomMentionRow: UIControl {
         detail.text = row.detail
         let texts = UIStackView(arrangedSubviews: [name, detail])
         texts.axis = .vertical
-        texts.spacing = 1
+        texts.spacing = dp(InkBotSpace.s4)
         texts.isUserInteractionEnabled = false
         texts.translatesAutoresizingMaskIntoConstraints = false
         addSubview(face)

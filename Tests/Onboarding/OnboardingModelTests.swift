@@ -1,6 +1,7 @@
 // [onboarding] The parts with rules but no screen: copy/share feedback, the version rule, the Name field, the check
 // before the app shows, the Update screen's model, and the unreadable saved sign-in. docs/spec/3x-onboarding.md §9.1.
 
+import CoreImage
 import Foundation
 import SafariServices
 import Testing
@@ -248,6 +249,32 @@ struct GatewayCompatibilityTests {
         model.fill(address: "https://other-host.example.com")
         #expect(model.password.isEmpty && model.address == "https://other-host.example.com", "another host never gets it")
         #expect(model.username == "fleet", "the username is not a secret and stays")
+    }
+
+    @Test func hermesSetupQRRequiresOneUnambiguousHTTPSDestination() throws {
+        let decoder = GatewayQRMode.hermes
+        let qr = "hermes://connect?url=https%3A%2F%2FStudio.example.com%3A9443%2F"
+        let expected = GatewayQRMode.Scan.address("https://studio.example.com:9443")
+        #expect(decoder.parse([qr]) == expected)
+        #expect(decoder.parse(["\(AppIdentity.current.urlScheme)://connect?url=https://studio.example.com:9443"]) == expected)
+        let filter = try #require(CIFilter(name: "CIQRCodeGenerator"))
+        filter.setValue(Data(qr.utf8), forKey: "inputMessage")
+        let image = try #require(filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)))
+        let cgImage = try #require(CIContext().createCGImage(image, from: image.extent))
+        let png = try #require(UIImage(cgImage: cgImage).pngData())
+        #expect(decoder.decodeImage(png) == expected)
+        for payloads in [[qr, qr], ["https://studio.example.com"], ["hermes://session/session"],
+                         ["hermes://connect?url=http://studio.example.com"], [qr + "&url=https://other.example.com"],
+                         [qr + "#fragment"], ["hermes://connect?url=https://studio.example.com:65536"],
+                         ["hermes://connect?url=https://studio.example.com/private"],
+                         ["hermes://connect?url=https://studio.example.com%3Fsession%3Dabc"],
+                         ["hermes://connect?url=https://studio.example.com%252Fother"],
+                         ["hermes://connect?url=https://.example.com"], ["hermes://connect?url=https://name@studio.example.com"]] {
+            guard case .invalid = decoder.parse(payloads) else {
+                Issue.record("An unsupported QR payload entered the Hermes address flow.")
+                continue
+            }
+        }
     }
 
     /// [mac] The setup link its QR code holds, pasted into the field, leaves the address in it; anything else stays as typed.

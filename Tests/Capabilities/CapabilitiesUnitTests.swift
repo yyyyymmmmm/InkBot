@@ -271,7 +271,14 @@ import Testing
     @Test func fourListsEachAPage() {
         #expect(CapabilitiesTab.allCases.map(\.title) == ["Skills", "Tools", "Connectors", "Plugins"])
         #expect(Set(CapabilitiesTab.allCases.map(\.symbol)).count == 4)
-        #expect(CapabilitiesHubView.footer.contains("Each bot has its own"))
+        #expect(CapabilitiesTab.allCases.allSatisfy { !$0.purpose.isEmpty && $0.purpose != $0.title })
+    }
+
+    @Test func phoneDirectoryUsesTheSharedSettingsMetrics() {
+        guard !DeviceWord.isMac, !Theme.isDesktop else { return }
+        #expect(SkillRowMetrics.icon == SettingsListMetrics.iconSlot)
+        #expect(SkillRowMetrics.gap == SettingsListMetrics.iconGap)
+        #expect(SkillRowMetrics.height + 2 * SettingsListMetrics.verticalInset == SettingsListMetrics.minimumRowHeight)
     }
 
     @Test func oauthProbeOnlyNeedsSignInWhenUnauthenticated() {

@@ -19,6 +19,21 @@ nonisolated enum InkBotErrorReference {
     }
 }
 
+/// A banner may sit directly over a picture. Flatten its wash against the selected paper
+/// and check the small supporting text against that finished surface.
+nonisolated struct InkBotBannerColors {
+    let fill: RGBA
+    let icon: RGBA
+    let detail: RGBA
+
+    init(tone: InkBotTone, tokens: ThemeTokens, dark: Bool, high: Bool) {
+        let wash = InkBotBadgeColors.resolve(tone, style: .soft, tokens: tokens, dark: dark, high: high, opaque: true)
+        fill = wash.fill
+        icon = wash.ink
+        detail = ThemeMath.readable(tokens.label2, text: tokens.label, on: [wash.fill])
+    }
+}
+
 struct InkBotBanner: View {
     var tone: InkBotTone
     var title: String
@@ -37,6 +52,18 @@ struct InkBotBanner: View {
 
     @State private var recorded = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var colors: InkBotBannerColors {
+        let set = ThemeTable.current
+        let dark = scheme == .dark
+        let high = contrast == .increased || InkBotAccessibility.overrides.contrast
+        let tokens = set.isStandardLook && high
+            ? (dark ? ThemedColor.increasedDark : ThemedColor.increasedLight)
+            : set.tokens(dark: dark, increaseContrast: high)
+        return InkBotBannerColors(tone: tone, tokens: tokens, dark: dark, high: high)
+    }
 
     private var supportingMessage: String? {
         guard let line = message?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -59,33 +86,36 @@ struct InkBotBanner: View {
 
     var body: some View {
         let _ = Theme.touch()
+        let palette = colors
+        let icon = Color(uiColor: palette.icon.uiColor)
         ViewThatFits(in: .horizontal) {
-            if !typeSize.isAccessibilitySize { horizontalLayout }
-            verticalLayout
+            if !typeSize.isAccessibilitySize { horizontalLayout(icon) }
+            verticalLayout(icon)
         }
+        .foregroundStyle(Color(uiColor: palette.detail.uiColor))
         .padding(dp(InkBotSpace.s12))
-        .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(tone.softFillColor))
+        .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color(uiColor: palette.fill.uiColor)))
         .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(tone.borderColor, lineWidth: InkBotShape.hairline))
         .onAppear(perform: recordIfNeeded)
         .accessibilityElement(children: .contain)
     }
 
-    private var horizontalLayout: some View {
+    private func horizontalLayout(_ icon: Color) -> some View {
         HStack(alignment: .top, spacing: dp(InkBotSpace.s12)) {
-            leadingIcon
-            copyBlock
-            Spacer(minLength: dp(InkBotSpace.s4))
-            trailingControls
+            leadingIcon(icon)
+            copyBlock.frame(maxWidth: .infinity, alignment: .leading)
+            if onDismiss != nil || (onAction != nil && actionTitle != nil) {
+                trailingControls.fixedSize()
+            }
         }
     }
 
-    private var verticalLayout: some View {
+    private func verticalLayout(_ icon: Color) -> some View {
         VStack(alignment: .leading, spacing: dp(InkBotSpace.s8)) {
             HStack(alignment: .top, spacing: dp(InkBotSpace.s12)) {
-                if !typeSize.isAccessibilitySize { leadingIcon }
-                copyBlock
+                if !typeSize.isAccessibilitySize { leadingIcon(icon) }
+                copyBlock.frame(maxWidth: .infinity, alignment: .leading)
                 if let onDismiss {
-                    Spacer(minLength: dp(InkBotSpace.s4))
                     dismissButton(onDismiss)
                 }
             }
@@ -95,10 +125,10 @@ struct InkBotBanner: View {
         }
     }
 
-    private var leadingIcon: some View {
+    private func leadingIcon(_ color: Color) -> some View {
         Image(systemName: symbol ?? tone.defaultSymbolName)
             .font(Font.inkBot(.body, weight: .semibold))
-            .foregroundStyle(tone.foregroundColor)
+            .foregroundStyle(color)
             .accessibilityHidden(true)
     }
 
@@ -111,7 +141,6 @@ struct InkBotBanner: View {
             if let message = supportingMessage {
                 Text(message)
                     .font(Font.inkBot(.footnote))
-                    .foregroundStyle(Color.inkBotLabel2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let code = referenceCode {
@@ -121,13 +150,12 @@ struct InkBotBanner: View {
                     InkBotToast.copied()
                 } label: {
                     HStack(spacing: dp(InkBotSpace.s4)) {
-                        Image(systemName: "doc.on.doc")
+                        InkActionIcon("doc.on.doc", size: InkBotFont.symbolSize(14, like: .caption2, cap: 20))
                             .font(Font.inkBot(.caption2))
                             .accessibilityHidden(true)
                         Text(code)
-                            .font(Font.inkBotMono(.caption2))
+                            .font(Font.inkBotMono(.footnote))
                     }
-                    .foregroundStyle(Color.inkBotLabel2)
                     .frame(minWidth: target, minHeight: target)
                     .contentShape(Rectangle())
                 }
@@ -168,7 +196,6 @@ struct InkBotBanner: View {
         } label: {
             Image(systemName: "xmark")
                 .font(Font.inkBot(.caption, weight: .semibold))
-                .foregroundStyle(Color.inkBotLabel2)
                 .frame(minWidth: target,
                        minHeight: target)
                 .contentShape(Rectangle())

@@ -21,6 +21,93 @@ struct ConversationGuidanceTests {
         return h
     }
 
+    @Test func planeEndsWhileReceiptIsPendingAndOnlyTheAckChecksTheMessage() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone, !InkBotMotion.reduced,
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let h = try await chat(UUID().uuidString)
+        let session = try #require(h.session)
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        h.client.onCall { method, _ in
+            guard method == "prompt.submit" else { return [:] }
+            for await _ in gate { break }
+            return ["status": "started", "admission_id": "held"]
+        }
+        let screen = ChatViewController(session: session)
+        let window = UIWindow(windowScene: scene)
+        defer {
+            release.finish()
+            window.isHidden = true
+            window.rootViewController = nil
+            session.stopObserving()
+        }
+        window.rootViewController = UINavigationController(rootViewController: screen)
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        screen.settleForInitialDisplay()
+        screen.composer.text = "Keep this until the connection catches up"
+        window.layoutIfNeeded()
+        screen.composer.submit()
+        let id = try #require(h.lastUser?.id)
+        #expect(session.receipts[id] == .pending)
+        func planes() -> [UIView] { screen.view.subviews.filter { $0.accessibilityIdentifier == "composer.flight" } }
+        try #require(await waitUntil { planes().count == 1 })
+        // A receipt refresh can reconfigure this row between two frames of the lift.
+        let flying = try #require(screen.tableView.visibleCells.compactMap { $0 as? ChatBubbleCell }.first { $0.receiptMessageID == id })
+        let path = try #require(screen.tableView.indexPath(for: flying))
+        screen.tableView.reconfigureRows(at: [path])
+        screen.tableView.layoutIfNeeded()
+        #expect(screen.tableView.cellForRow(at: path)?.contentView.isHidden == true)
+        #expect(await waitUntil { planes().isEmpty })
+        #expect(session.receipts[id] == .pending)
+        let bubble = try #require(screen.tableView.visibleCells.compactMap { $0 as? ChatBubbleCell }.first { $0.receiptMessageID == id })
+        #expect(!bubble.contentView.isHidden)
+        release.finish()
+        #expect(await waitUntil { session.receipts[id] == .accepted })
+        #expect(planes().isEmpty)
+        #expect(h.client.calls("prompt.submit").count == 1)
+    }
+
+    @Test func secondSendReplacesTheFlightAndDraggingRevealsBothBubbles() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone, !InkBotMotion.reduced,
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let h = try await chat(UUID().uuidString)
+        let session = try #require(h.session)
+        let screen = ChatViewController(session: session)
+        let window = UIWindow(windowScene: scene)
+        let previous = UserDefaults.standard.object(forKey: SendWhileBusy.key)
+        defer {
+            UserDefaults.standard.set(previous, forKey: SendWhileBusy.key)
+            window.isHidden = true
+            window.rootViewController = nil
+            session.stopObserving()
+        }
+        SendWhileBusy.chosen = .steer
+        window.rootViewController = UINavigationController(rootViewController: screen)
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        screen.settleForInitialDisplay()
+        func submit() {
+            screen.composer.text = "Please check again"
+            window.layoutIfNeeded()
+            screen.composer.submit()
+        }
+        func planes() -> [UIView] { screen.view.subviews.filter { $0.accessibilityIdentifier == "composer.flight" } }
+        submit()
+        try #require(await waitUntil { planes().count == 1 })
+        let old = try #require(planes().first)
+        submit()
+        #expect(old.superview == nil)
+        try #require(await waitUntil { planes().count == 1 && planes().first !== old })
+        let ids = session.messages.filter { $0.role == .user }.map(\.id)
+        #expect(Set(ids).count == 2)
+        screen.scrollViewWillBeginDragging(screen.tableView)
+        #expect(planes().isEmpty)
+        let visible = screen.tableView.visibleCells.compactMap { $0 as? ChatBubbleCell }.filter { !$0.contentView.isHidden }
+        #expect(Set(visible.compactMap(\.receiptMessageID)) == Set(ids))
+        await session.typedSteerChain?.value
+        #expect(planes().isEmpty)
+    }
+
     @Test func restoredSteerShowsOnlyTheTypedWordsAndLeavesQuotedExamplesAlone() {
         let words = "Please use room B.\nKeep the same time."
         let envelope = "[OUT-OF-BAND USER MESSAGE — fixture]\n" + words + "\n[/OUT-OF-BAND USER MESSAGE]"
@@ -40,7 +127,7 @@ struct ConversationGuidanceTests {
         try #require(await waitUntil { h.client.calls("prompt.submit").count == 1 })
         let first = try #require(h.client.calls("prompt.submit").first?.params)
         #expect(first["text"] == "Compare the options")
-        #expect(first["api_text"]?.string?.hasPrefix("[InkBot") == true)
+        #expect(first["api_text"]?.string?.hasPrefix("[Hermes HQ Auto]") == true)
         #expect(first["api_text"]?.string?.hasSuffix("\n\nCompare the options") == true)
         #expect(first["api_text"]?.string?.contains("delegate_task") == true)
         await h.emit([h.event("message.start", ["admission_id": "run"]), h.event("message.delta", ["text": "Working"])])
@@ -57,7 +144,7 @@ struct ConversationGuidanceTests {
         let reopened = try await chat(id)
         reopened.session.send("Any news?", mode: .auto)
         try #require(await waitUntil { reopened.client.calls("prompt.submit").count == 1 })
-        #expect(reopened.client.calls("prompt.submit").first?.params["api_text"] == "[InkBot Auto]\n\nAny news?")
+        #expect(reopened.client.calls("prompt.submit").first?.params["api_text"] == "[Hermes HQ Auto]\n\nAny news?")
         reopened.session.stopObserving()
     }
 
@@ -93,11 +180,11 @@ struct ConversationGuidanceTests {
         admissions.started("another")
         #expect(note.modelText("After cancellation")?.contains("delegate_task") == true)
         admissions.started("waiting")
-        #expect(scope("a", "p", "s").modelText("Again") == "[InkBot Auto]\n\nAgain")
+        #expect(scope("a", "p", "s").modelText("Again") == "[Hermes HQ Auto]\n\nAgain")
         let early = scope("a", "p", "early")
         admissions.started("early")
         admissions.submitted(early, ["status": "queued", "admission_id": "early"])
-        #expect(early.modelText("Again") == "[InkBot Auto]\n\nAgain")
+        #expect(early.modelText("Again") == "[Hermes HQ Auto]\n\nAgain")
         #expect(scope("a", "q", "s").modelText("Other bot") != nil)
         #expect(scope("b", "p", "s").modelText("Other account") != nil)
         #expect(scope("a", "p", "z").modelText("Other session") != nil)
@@ -141,7 +228,7 @@ struct ConversationGuidanceTests {
             #expect(prompt["text"]?.string == words)
             if mode == .auto {
                 let model = try #require(prompt["api_text"]?.string)
-                #expect(model.hasPrefix("[InkBot Auto]") && model.hasSuffix("\n\n" + words))
+                #expect(model.hasPrefix("[Hermes HQ Auto]") && model.hasSuffix("\n\n" + words))
                 #expect(model.contains("delegate_task") == (index == 2))
             } else {
                 #expect(prompt["api_text"] == nil)
@@ -200,7 +287,7 @@ struct ConversationGuidanceTests {
         try #require(await waitUntil { !s.isRunning })
         s.send(question, mode: .auto)
         try #require(await waitUntil { h.client.calls("prompt.submit").count == 2 })
-        #expect(h.client.calls("prompt.submit").last?.params["api_text"]?.string == "[InkBot Auto]\n\n" + question)
+        #expect(h.client.calls("prompt.submit").last?.params["api_text"]?.string == "[Hermes HQ Auto]\n\n" + question)
         await h.emit([h.event("message.start"), h.event("message.delta", ["text": "That’s 21."])])
         s.send(correction, mode: .auto)
         await s.typedSteerChain?.value

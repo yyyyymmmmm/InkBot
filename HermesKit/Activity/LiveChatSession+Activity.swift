@@ -20,6 +20,14 @@ final class ActivityLink {
     fileprivate var ends: [String: [Int: Date]] = [:]
     fileprivate var tracked: Set<String> = []
     fileprivate var displayFlags = DisplayFlags()
+    /// One cancellable wake-up per local send. The three screens observe the same transition.
+    fileprivate var preparationWake: Task<Void, Never>?
+    fileprivate var preparationAnchor: String?
+    fileprivate var connectionGrace: (anchor: String, until: Date)?
+    fileprivate var connectionCaption: (anchor: String, until: Date)?
+    fileprivate(set) var preparationText: String?
+    var showsInitialDots: Bool { preparationAnchor != nil && preparationText == nil }
+    var preparationChanged: (() -> Void)?
     /// Seconds-since-1970 of notices already added (one row per fallback).
     fileprivate var noticeKeys: Set<String> = []
     /// The newest message when a hidden goal continuation went out: nothing up to it belongs to that turn (it has no
@@ -48,7 +56,92 @@ extension LiveChatSession: ChatActivityProviding {
 
     var activityStore: ActivityStore? { activityLink.store }
     var activityRuntimeId: String? { activityLink.boundRid }
-    var providerWait: String? { turn.providerWait }
+    var providerWait: String? {
+        if account.isOpenClaw, let detail = turn.providerWait { return detail }
+        return activityLink.preparationText
+    }
+
+    /// Called after folding an event batch. Never turn a replayed or interrupted turn
+    /// into a new startup, and never let a generic wait outrank a real activity.
+    func refreshPreparationStatus() {
+        let link = activityLink
+        let wasDots = link.showsInitialDots
+        let previous = link.preparationText
+        let eligible = turn.busy && !turn.interrupted && connection == .ready
+            && !turn.compacting && turn.generatingTool == nil && promptStatusText == nil
+        let first = eligible && turn.awaitingResponse && !turn.sawAssistantPayload && turn.streamId == nil
+        let anchor = first ? turn.userAnchorId : nil
+        var text: String?
+        var deferUntil: Date?
+        let queued = first && (activeReceiptQueued || turn.waitingForOwner != nil || turn.submitHeld
+            || (turn.forwarded && !turn.turnLive))
+        let connecting = !account.isOpenClaw && turn.providerWait == ProviderWait.connecting
+        let now = link.clock()
+        if queued || link.connectionCaption?.anchor != anchor || (!connecting && turn.providerWait != nil) {
+            link.connectionCaption = nil
+        }
+        // A socket may start a little after send. Give it its own quiet period
+        // within the first 2.5s, without replacing a visible status with dots.
+        if !connecting || queued || link.connectionGrace?.anchor != anchor {
+            link.connectionGrace = nil
+        }
+        if connecting, !queued, let anchor, let since = turn.armedAt,
+           previous == nil, link.connectionGrace == nil, now < since.addingTimeInterval(2) {
+            link.connectionGrace = (anchor, min(now.addingTimeInterval(2), since.addingTimeInterval(2.5)))
+        }
+        if queued {
+            text = String(localized: "Queued")
+        } else if eligible, let wait = turn.providerWait, !account.isOpenClaw, !connecting {
+            text = ProviderWait.caption(wait, model: modelState.model)
+        } else if let anchor, let since = turn.armedAt {
+            let quietUntil = max(since.addingTimeInterval(2), link.connectionGrace?.until ?? since)
+            if quietUntil > now {
+                deferUntil = quietUntil
+            } else if connecting {
+                text = ProviderWait.caption(ProviderWait.connecting, model: modelState.model)
+                if previous != text {
+                    link.connectionCaption = (anchor, now.addingTimeInterval(0.7))
+                }
+            } else if runtimeSessionId == nil && resumeStartedAt != nil {
+                text = String(localized: "Restoring chat…")
+            } else if turn.preparingSendId != nil {
+                text = String(localized: "Preparing…")
+            } else if turn.turnLive || receipts[anchor] == .processing {
+                // Debounce only the handoff to a generic wait. A reply, retry,
+                // queue change, tool, alert or stop always wins immediately.
+                if let caption = link.connectionCaption, caption.until > now, let previous {
+                    text = previous
+                    deferUntil = caption.until
+                } else {
+                    text = ProviderWait.waiting(model: modelState.model)
+                }
+            } else if receipts[anchor] == .accepted {
+                text = ProviderWait.starting(model: modelState.model)
+            } else if receipts[anchor] == .pending {
+                text = String(localized: "Sending…")
+            }
+        }
+        if !connecting && (text != previous || deferUntil == nil) { link.connectionCaption = nil }
+        if deferUntil == nil || link.preparationAnchor != anchor {
+            link.preparationWake?.cancel()
+            link.preparationWake = nil
+        }
+        link.preparationAnchor = deferUntil == nil ? nil : anchor
+        if let deferUntil, link.preparationWake == nil {
+            let remaining = min(2.5, max(0, deferUntil.timeIntervalSince(now)))
+            link.preparationWake = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+                guard let self, !Task.isCancelled, self.turn.userAnchorId == anchor else { return }
+                self.activityLink.preparationWake = nil
+                self.scheduleFlush()
+            }
+        }
+        link.preparationText = text
+        if previous != text || wasDots != link.showsInitialDots {
+            changes.markState()
+            if previous != text { link.preparationChanged?() }
+        }
+    }
     var displayFlags: DisplayFlags { activityLink.displayFlags }
 
     func reasoningSeconds(messageId: String) -> [Int: Double] {
@@ -107,6 +200,9 @@ extension LiveChatSession: ChatActivityProviding {
     func activityBound(_ result: JSONValue, runtimeId rid: String) {
         guard let store = activityLink.store else { return }
         store.bind(runtimeId: rid, profile: profile, storedId: resolvedStoredId ?? storedSessionId)
+        // Apply Stop before reading the snapshot, including a reminted runtime.
+        store.setInterrupted(runtimeId: rid, turn.interrupted)
+        activityLink.mirroredInterrupted = turn.interrupted
         store.applyResume(result, runtimeId: rid)
         if activityLink.boundRid != rid {
             activityLink.boundRid = rid
@@ -114,7 +210,6 @@ extension LiveChatSession: ChatActivityProviding {
             if activityLink.visible { store.setVisible(runtimeId: rid, openSubagent: activityLink.openSubagent) }
             activityLink.onChange?()
         }
-        if turn.interrupted { store.setInterrupted(runtimeId: rid, true) }
     }
 
     /// Stop: the children and task lists go at once, and late frames of the stopped turn are dropped.
@@ -189,7 +284,7 @@ extension LiveChatSession: ChatActivityProviding {
 
     /// The status words in In Header while a step runs: "💻 npm test ›" (the words clipped so the › always shows).
     func activityHeaderStatus() -> String? {
-        guard ToolCallSettings.style == .header, let step = liveStep else { return nil }
+        guard ToolCallSettings.presentationStyle == .header, let step = liveStep else { return nil }
         var words = step.statusWords
         if words.count > 34 { words = String(words.prefix(33)) + "…" }
         return words + " ›"

@@ -263,7 +263,7 @@ struct OnePasswordAllowView: View {
     @FocusState private var typing: Bool
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             switch model.phase {
             case .signIn(let why): signIn(why)
             case .asking: LoadingSection(text: model.byPassword ? String(localized: "Signing in to 1Password…") : String(localized: "Asking 1Password…"))
@@ -274,9 +274,7 @@ struct OnePasswordAllowView: View {
             case .done(let bots, let vaults): finished(bots: bots, vaults: vaults)
             case .failed(let why, _): failed(why)
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .onAppear { model.resume() }
         .onDisappear { model.stop() }
         .onChange(of: model.phase) { _, phase in
@@ -327,9 +325,9 @@ struct OnePasswordAllowView: View {
 
     private var waiting: some View {
         Section {
-            HStack(spacing: dp(12)) {
-                ProgressView()
-                VStack(alignment: .leading, spacing: dp(4)) {
+            HStack(spacing: dp(SettingsListMetrics.iconGap)) {
+                ProgressView().frame(width: dp(SettingsListMetrics.iconSlot))
+                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
                     Text("Click Allow in 1Password").font(Font.inkBot(.body, weight: .semibold))
                     Text("1Password is asking on \(HostWord.localizedPhrase). Allow it there with a click or Touch ID.")
                         .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
@@ -407,10 +405,10 @@ struct OnePasswordAllowView: View {
     }
 
     private func row(_ title: String, detail: String?, on: Bool) -> some View {
-        HStack(spacing: dp(10)) {
-            Text(title).foregroundStyle(Color.inkBotLabel).lineLimit(1)
-            Spacer(minLength: 8)
-            if let detail { Text(detail).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(1) }
+        HStack(spacing: dp(InkBotSpacing.itemGap)) {
+            InkBotFormRow(value: detail) {
+                Text(title).foregroundStyle(Color.inkBotLabel)
+            }
             Image(systemName: "checkmark").font(Font.inkBot(.body, weight: .semibold)).opacity(on ? 1 : 0).accessibilityHidden(true)
         }
         .inkBotMacFormRowHeight()

@@ -150,7 +150,7 @@ struct BrowserCloudSettingsView: View {
     @Bindable var model: BrowserCloudSettingsModel
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             if model.loading && model.cloud == nil {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
             } else if model.cloud == nil, let reason = model.loadFailure {
@@ -173,9 +173,6 @@ struct BrowserCloudSettingsView: View {
                 }
             }
         }
-        .inkBotSettingsSpacing()
-        .inkBotGroupedPage()
-        .listStyle(.insetGrouped)
         .disabled(model.working != nil)
         .overlay(alignment: .bottom) {
             if let working = model.working {

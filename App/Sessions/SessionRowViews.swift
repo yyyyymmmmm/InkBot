@@ -1,6 +1,6 @@
 // The Sessions tab's cells (spec 06 §6.4, spec 02 §9.3): a 40 pt face with the unread corner badge, the title and
 // time, then "<Owner> · <preview>" on two lines (four at the accessibility sizes). [sessionsminimal] No ⋯: the long press
-// and the More swipe hold the row's menu, as on Bots.
+// holds the row’s menu, as on Bots.
 
 import SwiftUI
 import UIKit
@@ -75,6 +75,9 @@ struct SessionRowView: View {
     /// On Mac the action occupies the same space before and during hover, keeping the timestamp anchored.
     var onMore: (() -> Void)? = nil
     var phoneList = false
+    /// nil outside the phone list. Keep the session's actual title for
+    /// VoiceOver, search, comparison with previews, and all editing.
+    var titlePeers: [String]? = nil
     var turnFailure: String? = nil
     var treeRow: SessionTree.Row? = nil
     var toggleBranch: (() -> Void)? = nil
@@ -110,6 +113,37 @@ struct SessionRowView: View {
             return String(localized: "\(ownerName) · Main chat")
         }
         return base
+    }
+
+    /// Let the row reserve the timestamp, work indicators and platform mark
+    /// before measuring. Short titles and multi-line accessibility rows keep
+    /// their native SwiftUI layout. The fallback inherits the same text style.
+    @ViewBuilder private var rowTitle: some View {
+        let title = displayTitle
+        if let titlePeers, !large, !desk, titleLines == 1, !nested {
+            ViewThatFits(in: .horizontal) {
+                Text(title).lineLimit(1)
+                Text("…").frame(maxWidth: .infinity).hidden().overlay {
+                    GeometryReader { space in
+                        Text(InkTitleFit.display(title, width: space.size.width, font: rowMeasurementFont, peers: titlePeers))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .frame(width: space.size.width, height: space.size.height, alignment: .leading)
+                    }
+                }
+            }
+        } else {
+            Text(title)
+        }
+    }
+
+    private var rowMeasurementFont: UIFont {
+        if usesPhoneRow {
+            return InkBotFont.preferred(InkBotListStyle.compact ? .subheadline : .body)
+                .pagesWeight(rowNews ? .semibold : .medium)
+        }
+        return InkBotFont.preferred(Density.compact ? .callout : .body)
+            .pagesWeight(session.isMainChat || rowNews ? .medium : .regular)
     }
 
     /// Monospaced `repo ⎇ branch` subtitle for OpenClaw coding-zone side sessions.
@@ -207,12 +241,50 @@ struct SessionRowView: View {
         return lead + dp(12) + dp(2) + (ProjectCard.facesOff ? 0 : face + dp(10))
     }
 
+    private var usesPhoneRow: Bool { phoneRowLayout(large: large) }
+
+    private func phoneRowLayout(large: Bool) -> Bool {
+        phoneList && !large && !nested && !codingProject && card == nil && fresh != nil
+    }
+
+    /// Keep the avatar in place while the title reflows. Resolve size from the cell,
+    /// before UIHostingConfiguration installs this view in its SwiftUI environment.
+    func registerSwipe(on cell: UICollectionViewListCell) {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let large = cell.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let lead: CGFloat? = {
+            guard faces, treeRow?.hasChildren != true, (treeRow?.depth ?? 0) == 0 else { return nil }
+            if phoneRowLayout(large: large) {
+                return InkBotSpacing.inset(cell.bounds.width) + InkBotListStyle.slot + InkBotListStyle.gap
+            }
+            if onProjectPage && session.status == .needsInput && !codingProject { return nil }
+            if card != nil { return ProjectCard.cellLead + ProjectCard.face + ProjectCard.columnGap }
+            if fresh != nil {
+                if nested && !Theme.isDesktop && !large {
+                    return ProjectCard.grokNestedAvatarLead + dp(14) + Density.ios(26, 20) + dp(10)
+                }
+                return Self.freshTitleLead
+            }
+            let side = compact && !large ? ProjectCard.face : Density.ios(40, 32)
+            return ProjectCard.gutter + side + ProjectCard.columnGap
+        }()
+        let showTime = !busy && detail.contains(.time) && session.lastActive != nil
+        SpringRowPan.identity(on: cell, leadingWidth: lead, time: showTime ? time : nil,
+                              unread: session.unread, title: displayTitle)
+    }
+
     @ViewBuilder private var rowBody: some View {
-        if phoneList && !large && !nested && !codingProject && card == nil && fresh != nil {
+        if usesPhoneRow {
             phoneRow
         } else if onProjectPage && session.status == .needsInput && !codingProject {
             projectQuestion
         } else if let card { cardBody(card) } else if let fresh { freshBody(fresh) } else if compact && !large { compactBody } else { fullBody }
+    }
+
+    private var work: ListWork? { ListWork.chat(session, failed: turnFailure != nil) }
+
+    @ViewBuilder private var workMark: some View {
+        if !busy, !hasWorkingBubble, let work { ListWorkMark(state: work) }
     }
 
     private var failureTitle: String? {
@@ -237,67 +309,83 @@ struct SessionRowView: View {
         return words
     }
 
+    private var hasWorkingBubble: Bool {
+        phoneList && faces && !busy && work == .running
+    }
+
+    private func ownerAvatar(_ side: CGFloat) -> some View {
+        HeadImage(raw: ownerHead, profile: session.profile, size: side)
+            .overlay(alignment: .bottomTrailing) {
+                if hasWorkingBubble { AvatarWorkBubble(face: side) }
+            }
+    }
+
+    // Only a concrete step takes the last message's place. The avatar alone
+    // signals generic work, and hidden previews stay hidden.
+    private var runningSummary: (words: String, color: Color)? {
+        guard detail.contains(.preview) else { return nil }
+        if let step = session.step { return (LiveSteps.line(step), .inkBotLabel2) }
+        if let message = phoneMessage, message != displayTitle {
+            return (session.previewFromUser ? String(localized: "Me: \(message)") : message, .inkBotLabel2)
+        }
+        return nil
+    }
+
     private var phoneSummary: (words: String, color: Color)? {
         let preview = detail.contains(.preview)
-        if session.status == .needsInput {
-            return preview ? cardStatus : (String(localized: "Needs Your Input"), .inkBotOrange)
-        }
-        if let pending = session.pending, pending.failed {
-            return (preview ? "\(pending.prefix) \(pending.text)" : pending.prefix, .inkBotRed)
-        }
-        if let failureTitle { return (failureTitle, .inkBotRed) }
+        if hasWorkingBubble { return runningSummary }
+        // An explicit action takes precedence over a preview or unsent follow-up.
+        if let status = cardStatus { return status }
         if let pending = session.pending {
             let label = String(localized: "[Draft]")
             return (preview ? "\(label) \(pending.text)" : label, .inkBotLabel2)
         }
+        guard preview else { return nil }
         let message = phoneMessage
+        // Some gateways use the first message verbatim as a title. Keep live states and drafts above.
+        guard let result = message ?? outcomeLine, result != displayTitle else { return nil }
         if session.previewFromUser, let message {
             return (String(localized: "Me: \(message)"), .inkBotLabel2)
         }
-        if let status = cardStatus {
-            return preview ? status : (String(localized: "Working…"), workingInk)
-        }
-        guard preview, let result = message ?? outcomeLine else { return nil }
         return (result, .inkBotLabel2)
     }
 
     private var phoneRow: some View {
         let summary = phoneSummary
         let roomy = detail.contains(.preview) || summary != nil
-        let side: CGFloat = 36
-        return HStack(spacing: InkBotSpacing.itemGap) {
+        let side = InkBotListStyle.avatar
+        let tight = InkBotListStyle.compact
+        let showsBadge = !desk && !busy && session.unread
+        return HStack(spacing: InkBotListStyle.gap) {
             if faces {
-                HeadImage(raw: ownerHead, profile: session.profile, size: side, working: session.isRunning,
-                          moods: true)
-                    .conversation(session, failed: turnFailure != nil || session.pending?.failed == true)
-                    .frame(width: side, height: side)
-                    .frame(width: InkBotSpacing.iconSlot)
+                ownerAvatar(side)
+                    .frame(width: InkBotListStyle.slot)
             }
-            VStack(alignment: .leading, spacing: InkBotSpacing.titleGap) {
-                HStack(spacing: 6) {
-                    if let origin { PlatformMark(source: origin, size: 15) }
-                    Text(displayTitle)
-                        .font(Font.inkBot(.body, weight: rowNews ? .semibold : .medium))
-                        .foregroundStyle(titleInk)
-                        .lineLimit(1)
-                    if let color = session.color {
-                        Circle().fill(Color(uiColor: SessionsOrganizer.uiColor(color))).frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: InkBotListStyle.textGap) {
+                SessionTitleLine(spacing: InkBotSpacing.controlGap) {
+                    HStack(spacing: InkBotSpacing.fieldGap) {
+                        if let origin { PlatformMark(source: origin, size: 15) }
+                        rowTitle
+                            .font(Font.inkBot(tight ? .subheadline : .body, weight: rowNews ? .semibold : .medium))
+                            .foregroundStyle(titleInk)
+                            .lineLimit(1)
+                        if let color = session.color {
+                            Circle().fill(Color(uiColor: SessionsOrganizer.uiColor(color))).frame(width: 8, height: 8)
+                        }
                     }
-                    Spacer(minLength: 0)
-                    if desk && !busy && session.unread && session.status != .needsInput {
-                        Circle().fill(Color.inkBotTint).frame(width: 6, height: 6)
+                    HStack(spacing: InkBotSpacing.fieldGap) {
+                        if desk && !busy && session.unread && session.status != .needsInput {
+                            Circle().fill(Color.inkBotTint).frame(width: 6, height: 6)
+                        }
+                        rowTrailing(showUnread: showsBadge && summary == nil)
                     }
-                    trailingText.layoutPriority(1)
                 }
                 if let summary {
+                    // Keep the unread count beside the preview. Stacking it under the time in
+                    // the title line used to insert a blank line and move rows as they were read.
                     HStack(spacing: InkBotSpacing.fieldGap) {
-                        if turnFailure != nil || session.pending?.failed == true {
-                            Image(systemName: "exclamationmark.circle").foregroundStyle(Color.inkBotRed)
-                        } else if !busy && !showsWorkingDots && session.status != .needsInput &&
-                            (session.isRunning || session.status == .working) && session.pending?.failed != true {
-                            Image(systemName: "ellipsis").foregroundStyle(Color.inkBotTint)
-                        }
-                        if let draft = session.pending, !draft.failed, turnFailure == nil, session.status != .needsInput {
+                        workMark
+                        if let draft = session.pending, work == nil {
                             Text(String(localized: "[Draft]")).foregroundStyle(Color.inkBotRed).lineLimit(1).fixedSize()
                             if detail.contains(.preview) {
                                 Text(draft.text).lineLimit(1).foregroundStyle(Color.inkBotLabel2)
@@ -305,20 +393,23 @@ struct SessionRowView: View {
                         } else {
                             Text(summary.words).lineLimit(1).foregroundStyle(summary.color)
                         }
+                        if showsBadge {
+                            Spacer(minLength: 0)
+                            unreadBadge.fixedSize()
+                        }
                     }
-                    .font(Font.inkBot(.subheadline))
+                    .font(Font.inkBot(tight ? .footnote : .subheadline))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .inkBotColumn()
-        .padding(.vertical, roomy ? InkBotSpace.s10 : InkBotSpace.s4)
-        .frame(minHeight: roomy ? InkBotSpacing.rowHeight + InkBotSpace.s4 : 44)
+        .padding(.vertical, roomy ? InkBotListStyle.verticalInset : InkBotSpace.s4)
+        .frame(minHeight: roomy ? InkBotListStyle.minimumHeight : 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
-        .rowArc(showsArc)
         .opacity(busy ? 0.45 : 1)
     }
 
@@ -369,10 +460,10 @@ struct SessionRowView: View {
         return HStack(alignment: .top, spacing: ProjectCard.columnGap) {
             Group {
                 if faces {
-                    HeadImage(raw: ownerHead, profile: session.profile, size: face, working: session.isRunning, moods: session.isRunning)
+                    ownerAvatar(face)
                         .overlay(alignment: .topTrailing) {
-                            if (desk && session.unread) || session.status == .needsInput {
-                                Circle().fill(session.status == .needsInput ? Color.inkBotOrange : Color.inkBotTint)
+                            if desk && session.unread && work == nil {
+                                Circle().fill(Color.inkBotTint)
                                     .frame(width: dp(10), height: dp(10))
                                     .background(Circle().fill(Color(uiColor: ProjectCard.fill)).padding(-dp(2)))
                                     .offset(x: dp(3), y: -3)
@@ -392,7 +483,7 @@ struct SessionRowView: View {
                             PlatformMark(source: origin, size: desk ? 14 : 16)
                                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                         }
-                        Text(displayTitle)
+                        rowTitle
                             .font(desk ? Font.inkBot(DesktopRows.titleStyle, weight: session.unread ? .semibold : .regular) : titleFont)
                             .foregroundStyle(titleInk)
                             .lineLimit(large ? 3 : 1)
@@ -409,11 +500,14 @@ struct SessionRowView: View {
                 if codingProject {
                     codingSubtitle
                 } else if let status = cardStatus {
-                    Text(status.words)
-                        .font(Font.inkBot(desk ? DesktopRows.previewStyle : SessionRowView.secondStyle))
-                        .foregroundStyle(status.color)
-                        .lineLimit(large ? 3 : 1)
-                        .padding(.bottom, dp(2))
+                    HStack(spacing: dp(6)) {
+                        workMark
+                        Text(status.words)
+                            .font(Font.inkBot(desk ? DesktopRows.previewStyle : SessionRowView.secondStyle))
+                            .foregroundStyle(status.color)
+                            .lineLimit(large ? 3 : 1)
+                    }
+                    .padding(.bottom, dp(2))
                 } else if recentLayout, let previewLine {
                     previewText(previewLine)
                 }
@@ -430,16 +524,13 @@ struct SessionRowView: View {
         .opacity(busy ? 0.45 : 1)
     }
 
-    /// [sessions-fresh] Strict 12pt leading status rail left of the bot avatar (never pasting dots onto avatars):
-    /// amber diamond + leading accent bar for Needs You, neutral hollow spinning arc for Working, solid blue dot for New,
-    /// empty 12pt rail for Quiet so every avatar & title aligns along one vertical spine. Calm grey timestamps always.
+    /// Keep the status rail at a fixed width as a prompt replaces a running step.
     private func freshBody(_ fresh: Fresh) -> some View {
         let line: CGFloat = desk ? InkBotFont.scaled(DesktopRows.roomy ? 24 : 22) : Density.ios(24, 20)
         let isNeedsInput = session.status == .needsInput
-        let isWorkingNow = !isNeedsInput && !(desk && onProjectPage && session.unread) && (session.isRunning || session.status == .working)
-        let isUnread = !isNeedsInput && session.unread
+        let isUnread = work == nil && session.unread
         // Keep Pinned .working single-line for baseline stability; always show amber prompt on Needs You.
-        let status = (fresh == .recent || isNeedsInput) ? cardStatus : nil
+        let status = (fresh == .recent || work != .running) ? cardStatus : nil
         let grokNested = nested && !Theme.isDesktop && !large
         let showAvatar = faces
         let showBot = showOwnerInline && !nested && !ownerName.isEmpty
@@ -449,7 +540,7 @@ struct SessionRowView: View {
             }
             return showBot ? ownerName : nil
         }()
-        let resultOrPreview = outcomeLine
+        let resultOrPreview = hasWorkingBubble ? nil : outcomeLine
         let hasSubline = codingProject || status != nil || (fresh == .recent && resultOrPreview != nil)
         let metaOnLine2 = contextMeta != nil && hasSubline
         let nestedTopPad: CGFloat = dp(6)
@@ -461,10 +552,8 @@ struct SessionRowView: View {
             // Dedicated 12pt status rail tucked into the leading margin (x = 4..16) so avatars align cleanly with
             // section headers when quiet while active marks sit crisply left of the avatar without overlap.
             Group {
-                if isNeedsInput {
-                    StatusDiamond(size: dp(6.5), color: Color.inkBotOrange)
-                } else if isWorkingNow {
-                    StatusWorkingRing(size: dp(10.5), lineWidth: dp(1.5), neutral: true)
+                if !busy, !hasWorkingBubble, let work {
+                    ListWorkMark(state: work, size: dp(11))
                 } else if desk && isUnread {
                     Circle().fill(Color.inkBotTint).frame(width: dp(7), height: dp(7))
                 } else {
@@ -475,8 +564,7 @@ struct SessionRowView: View {
             .padding(.trailing, dp(2))
             .accessibilityHidden(true)
             if showAvatar {
-                HeadImage(raw: ownerHead, profile: session.profile, size: faceSize, working: session.isRunning,
-                          moods: session.isRunning)
+                ownerAvatar(faceSize)
                     .saturation(onProjectPage ? 0.35 : 1)
                     .frame(width: faceSize, height: line)
                     .padding(.trailing, dp(10))
@@ -488,7 +576,7 @@ struct SessionRowView: View {
                             PlatformMark(source: origin, size: desk ? 14 : 16)
                                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                         }
-                        Text(displayTitle)
+                        rowTitle
                             .font(grokNested ? Font.inkBot(.subheadline, weight: emphasized ? .semibold : .medium)
                                   : nested && !large ? Font.inkBot(.subheadline, weight: emphasized ? .semibold : .regular)
                                   : desk ? Font.inkBot(DesktopRows.titleStyle, weight: emphasized ? .semibold : .regular) : titleFont)
@@ -636,7 +724,6 @@ struct SessionRowView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
-        .rowArc(showsArc && !(DeviceWord.isMac && (codingProject ? codingWorking && codingLine != nil : status != nil)))
         .opacity(busy ? 0.45 : 1)
     }
 
@@ -671,11 +758,7 @@ struct SessionRowView: View {
 
     /// Coding project rows always use the same quiet, one-line status, independent of Preview.
     @Environment(\.colorSchemeContrast) private var subtitleContrast
-    private var codingLine: String? { CodingSessionSubtitle.line(session) }
-    /// The subtitle names a live step: running, not waiting on you, nothing unsent.
-    private var codingWorking: Bool {
-        (session.isRunning || session.status == .working) && session.status != .needsInput && session.pending == nil
-    }
+    private var codingLine: String? { cardStatus?.words ?? CodingSessionSubtitle.line(session) }
 
     /// The coding line's quiet ink (the finished summary's, and the verdict's).
     private var quietInk: Color { Color.inkBotLabel2.opacity(subtitleContrast == .increased ? 1 : 0.78) }
@@ -688,7 +771,7 @@ struct SessionRowView: View {
     }
 
     @ViewBuilder private func codingSubtitle(inlineRing: Bool) -> some View {
-        let ready = codingProject && CodingPipeline.isReadyToMerge(session)
+        let ready = work == nil && codingProject && CodingPipeline.isReadyToMerge(session)
         let failing = codingProject && CodingPipeline.hasFailingChecks(session)
         let displayLine: String? = {
             if ready, let pr = session.pullRequest {
@@ -707,9 +790,7 @@ struct SessionRowView: View {
         if let displayLine {
             let needsInput = session.status == .needsInput
             HStack(spacing: dp(6)) {
-                if codingWorking && inlineRing {
-                    StatusWorkingRing(size: dp(10.5), lineWidth: dp(1.5))
-                }
+                if inlineRing { workMark }
                 if let branchLead, !ready {
                     // [project-branch-rows] The branch first, cut in its middle when long, then the usual line.
                     let shown = Self.branchShown(branchLead)
@@ -727,7 +808,7 @@ struct SessionRowView: View {
                 }
                 Text(displayLine)
                     .font(Font.inkBot(.footnote, weight: needsInput ? .medium : .regular))
-                    .foregroundStyle(needsInput ? Color.inkBotOrange : codingWorking ? Color.inkBotTintText : quietInk)
+                    .foregroundStyle(cardStatus?.color ?? quietInk)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 if !large {
@@ -749,32 +830,34 @@ struct SessionRowView: View {
         }
     }
 
-    /// Strict visual encoding grammar: Working uses neutral secondary ink (`Color.inkBotLabel2`) so blue stays strictly
-    /// reserved for New/Unread and interactive actions, while Needs You shows the real prompt in amber (`Color.inkBotOrange`).
-    private var workingInk: Color { Color.inkBotLabel2 }
-
-    /// [project-cards] The second line a chat shows while waiting on you (real prompt in amber) or working (live step).
+    /// Privacy applies to the current step and prompt just as it does to a completed preview.
     private var cardStatus: (words: String, color: Color)? {
-        if let failureTitle, session.status != .needsInput { return (failureTitle, .inkBotRed) }
-        if session.status == .needsInput {
-            let detail = session.inputDetail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return (detail.isEmpty ? String(localized: "Needs Your Input") : detail, Color.inkBotOrange)
+        guard let work else { return nil }
+        let preview = detail.contains(.preview)
+        switch work {
+        case .waiting:
+            let prompt = preview ? (session.inputDetail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") : ""
+            let fallback = work == .waiting(.waiting) ? String(localized: "Needs Your Input") : work.label
+            return (prompt.isEmpty ? fallback : prompt, work.ink)
+        case .delivery:
+            return (String(localized: "Delivery unconfirmed"), work.ink)
+        case .failure:
+            return (failureTitle ?? work.label, work.ink)
+        case .running, .waking:
+            if hasWorkingBubble { return runningSummary }
+            let step = preview ? session.step.map(LiveSteps.line) : nil
+            return (step ?? String(localized: "Working…"), Color.inkBotLabel2)
         }
-        if session.isRunning || session.status == .working {
-            return (session.step.map(LiveSteps.line) ?? String(localized: "Working…"), workingInk)
-        }
-        return nil
     }
 
     /// [sessions-layout] One line: a small face centred in the face's column (so the title starts where every row's
     /// does), the title, then the figures and time.
     private var compactBody: some View {
         HStack(spacing: desk ? DesktopRows.gap : ProjectCard.columnGap) {
-            HeadImage(raw: ownerHead, profile: session.profile, size: desk ? InkBotFont.scaled(DesktopRows.roomy ? 26 : 22) : ProjectCard.face, working: session.isRunning,
-                      moods: session.isRunning)
+            ownerAvatar(desk ? InkBotFont.scaled(DesktopRows.roomy ? 26 : 22) : ProjectCard.face)
                 .overlay(alignment: .topTrailing) {
-                    if (desk && session.unread) || session.status == .needsInput {
-                        Circle().fill(session.status == .needsInput ? Color.inkBotOrange : Color.inkBotTint)
+                    if desk && session.unread && work == nil {
+                        Circle().fill(Color.inkBotTint)
                             .frame(width: dp(10), height: dp(10))
                             .background(Circle().fill(Color.inkBotPage).padding(-dp(2)))
                             .offset(x: dp(3), y: -3)
@@ -797,7 +880,6 @@ struct SessionRowView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
-        .rowArc(showsArc)
         .opacity(busy ? 0.45 : 1)
     }
 
@@ -808,7 +890,7 @@ struct SessionRowView: View {
                     PlatformMark(source: origin, size: desk ? 14 : 16)
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                 }
-                Text(displayTitle)
+                rowTitle
                     .font(desk ? deskTitleFont : titleFont)
                     .foregroundStyle(titleInk)
                     .lineLimit(1)
@@ -836,7 +918,7 @@ struct SessionRowView: View {
                                 PlatformMark(source: origin, size: desk ? 14 : 16)
                                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                             }
-                            Text(displayTitle)
+                            rowTitle
                                 .font(desk ? deskTitleFont : titleFont)
                                 .foregroundStyle(titleInk)
                                 .lineLimit(large ? 3 : titleLines)
@@ -850,7 +932,14 @@ struct SessionRowView: View {
                         }
                         if !large || codingProject { trailingText }
                     }
-                    if codingProject { codingSubtitle } else { secondLine }
+                    if codingProject {
+                        codingSubtitle
+                    } else {
+                        HStack(spacing: dp(6)) {
+                            if session.searchSnippet?.isEmpty != false { workMark }
+                            secondLine
+                        }
+                    }
                     if large && !codingProject { trailingText }
                 }
             }
@@ -865,24 +954,17 @@ struct SessionRowView: View {
         }
         .frame(minHeight: large ? 0 : desk ? DesktopRows.height : Density.ios(72, 50))
         .frame(height: desk && fixedDeskHeight ? DesktopRows.height : nil)
-        .rowArc(showsArc)
         .opacity(busy ? 0.45 : 1)
     }
 
     /// The look's rows are 60 pt; a title allowed a second line lets the row grow to fit it.
     private var fixedDeskHeight: Bool { titleLines <= 1 && !codingProject }
 
-    /// The working arc (V:store/session-dot-state.ts:75): running, not waiting on the person.
-    /// [working-ring] The working state only: `rowArc`'s gate reads Working Ring, so the ring follows the switch live.
-    private var showsArc: Bool { Self.showsArc(session, busy: busy, ring: true) }
-
-    /// [working-ring] Owner 2026-11-15: with the ring off, a row that had only the ring to say its chat works says it
-    /// with the working dots (the Bots row's badge) beside its time: Pinned's one-line rows (both groupings) have no
-    /// second line, and a search result's second line is the match, not "Working…". The face is no help there: it is
-    /// still in Low Power Mode and under Reduce Motion, a photo never moves, and Show › Bot Faces can hide it.
-    private var showsWorkingDots: Bool {
-        Self.showsWorkingDots(ringOn: ringOn, arc: showsArc, card: card != nil, fresh: fresh, compact: compact, large: large,
-                              snippet: session.searchSnippet)
+    /// Only legacy one-line and search rows need a trailing mark. Fresh rows have a rail or a subtitle.
+    private var needsTrailingMark: Bool {
+        guard work != nil, !codingProject, fresh == nil, card == nil else { return false }
+        return Self.showsWorkingDots(ringOn: ringOn, arc: !busy, card: false, fresh: nil, compact: compact,
+                                     large: large, snippet: session.searchSnippet)
     }
 
     /// `arc`: the chat works and the ring would show (`showsArc`). The row's own words say it works on a card's or
@@ -896,13 +978,6 @@ struct SessionRowView: View {
         else if compact && !large { linesSayWorking = false }
         else { linesSayWorking = snippet?.isEmpty ?? true }
         return !linesSayWorking
-    }
-
-    /// The Bots row's working dots, on the time's line: no page-coloured halo (it is not over a face).
-    private var workingDots: some View {
-        WorkingBadge(height: desk ? InkBotFont.scaled(14) : Density.ios(17, 15))
-            .environment(\.inkBotBadgeRing, Color.clear)
-            .accessibilityIdentifier("session-row.working-dots")
     }
 
     /// [working-ring] Never while Settings › Appearance › Working Ring is off ("Working…" still says it).
@@ -964,13 +1039,37 @@ struct SessionRowView: View {
     /// The pin, the archive box and the muted bell: the Mac's accessory size (`.caption2` drew under 9 pt on its screen).
     private static var markFont: Font { DeviceWord.isMac ? MacGlyph.accessoryFont(weight: .regular) : Font.inkBot(.caption2) }
 
-    @ViewBuilder private var trailingText: some View {
+    @ViewBuilder private var unreadBadge: some View {
+        if let count = ConversationUnreadBadge.label(unread: session.unread, count: session.unreadMessageCount) {
+            Text(count)
+                .font(Font.inkBot(.caption2, weight: .semibold))
+                .foregroundStyle(Color.inkBotPage)
+                .padding(.horizontal, dp(6))
+                .padding(.vertical, dp(2))
+                .frame(minWidth: dp(17), minHeight: dp(17))
+                .background(Color.inkBotRed, in: Capsule())
+                .accessibilityLabel(String(localized: "Unread messages: \(count)"))
+        } else {
+            Circle().fill(Color.inkBotRed)
+                .frame(width: dp(7), height: dp(7))
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var trailingText: some View {
+        rowTrailing(showUnread: !desk && session.unread)
+    }
+
+    @ViewBuilder private func rowTrailing(showUnread: Bool) -> some View {
         if busy {
             ProgressView().controlSize(.small).accessibilityLabel("Deleting")
         } else {
             HStack(alignment: large ? .firstTextBaseline : .center, spacing: dp(4)) {
                 prMark
-                if showsWorkingDots { workingDots }   // [working-ring]
+                if needsTrailingMark {
+                    // A hosted ring has no text baseline. Align its lower edge with the timestamp.
+                    workMark.alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+                }
                 // [sessions-layout] Pinned's own rows need no pin; [page-pinned-no-pin] nor a project page's Pinned pile.
                 if !session.isMainChat,
                    Self.drawsPin(pinned: session.pinned || session.projectPinned, compact: compact, fresh: fresh, pinnedPile: pinnedPile) {
@@ -999,27 +1098,19 @@ struct SessionRowView: View {
                         .accessibilityHidden(true)
                 }
                 // [sessions-m9] Row Detail's figures, then the time when Time is on; nothing when all are off.
-                if !desk && session.unread {
+                if showUnread && !large {
                     VStack(alignment: .trailing, spacing: dp(4)) {
                         if let words = SessionRowWords.trailing(session, detail: detail, time: time) { trailingWords(words) }
-                        if let count = ConversationUnreadBadge.label(unread: session.unread, count: session.unreadMessageCount) {
-                            Text(count)
-                                .font(Font.inkBot(.caption2, weight: .semibold))
-                                .foregroundStyle(Color.white)
-                                .padding(.horizontal, dp(6))
-                                .padding(.vertical, dp(2))
-                                .frame(minWidth: dp(17), minHeight: dp(17))
-                                .background(Color.inkBotRed, in: Capsule())
-                                .accessibilityLabel(String(localized: "Unread messages: \(count)"))
-                        } else {
-                            Circle().fill(Color.inkBotRed)
-                                .frame(width: dp(7), height: dp(7))
-                                .accessibilityHidden(true)
-                        }
+                        unreadBadge
                     }
                     .fixedSize(horizontal: true, vertical: false)
-                } else if let words = SessionRowWords.trailing(session, detail: detail, time: time) {
-                    trailingWords(words)
+                } else {
+                    // At accessibility sizes this group already sits on a separate line.
+                    // Keep the badge with its timestamp while allowing longer details to wrap.
+                    if let words = SessionRowWords.trailing(session, detail: detail, time: time) {
+                        trailingWords(words)
+                    }
+                    if showUnread { unreadBadge.fixedSize() }
                 }
                 if let onMore {
                     SessionRowMoreButton(action: onMore)
@@ -1030,14 +1121,11 @@ struct SessionRowView: View {
     }
 
     private var face: some View {
-        // [moods] The bot's face acts out its turn on the row of the chat it runs in (not on every chat it has).
-        HeadImage(raw: ownerHead, profile: session.profile, size: desk ? DesktopRows.face : Density.ios(40, 32), working: session.isRunning,
-                  moods: session.isRunning)
+        ownerAvatar(desk ? DesktopRows.face : Density.ios(40, 32))
             .overlay(alignment: .topTrailing) {
-                if (desk && session.unread) || session.status == .needsInput {
+                if desk && session.unread && work == nil {
                     // 10 + 0.17 × 40 ≈ 17 pt, 3 pt outside the corner, ringed 2 pt in the page colour.
-                    // [sessions-m9] Orange while the chat waits for the user (the web's needs-you badge).
-                    Circle().fill(session.status == .needsInput ? Color.inkBotOrange : Color.inkBotTint)
+                    Circle().fill(Color.inkBotTint)
                         .frame(width: desk ? dp(10) : dp(17), height: desk ? dp(10) : dp(17))
                         .background(Circle().fill(Color.inkBotPage).padding(-dp(2)))
                         .offset(x: dp(3), y: -3)
@@ -1095,12 +1183,8 @@ struct SessionRowView: View {
             rest = SessionSearch.parts(snippet).reduce(Text("")) { line, part in
                 Text("\(line)\(Text(part.text).foregroundStyle(part.match ? Color.inkBotLabel : detailColor).inkBotWeight(part.match ? .semibold : .regular, in: lineStyle))")
             }
-        } else if session.status == .needsInput {
-            // [sessions-m9] The web's order: a live status, the pending line, then the detail (3x-sessions §9.2, §9.4).
-            rest = Text("Needs Your Input").foregroundStyle(Color.inkBotOrange)
-        } else if session.isRunning || session.status == .working {
-            // [toolnow] The step it is on ("Reading package.json…"), else "Working…".
-            rest = Text(session.step.map(LiveSteps.line) ?? String(localized: "Working…")).foregroundStyle(workingInk)
+        } else if let status = cardStatus {
+            rest = Text(status.words).foregroundStyle(status.color)
         } else if let pending = session.pending {
             let prefix = Text(pending.prefix).inkBotWeight(.semibold, in: lineStyle).foregroundStyle(pending.failed ? Color.inkBotRed : Color.inkBotLabel)
             rest = detail.contains(.preview) ? Text("\(prefix) \(Text(pending.text).foregroundStyle(detailColor))") : prefix
@@ -1152,9 +1236,20 @@ struct SessionRowView: View {
             if let origin { parts.append(String(localized: "From \(ChatSource.label(origin))")) }
             return parts.joined(separator: ". ")
         }
-        let phoneDetail = phoneList && fresh != nil && !large && !nested && !codingProject && card == nil
-            ? phoneSummary?.words : failureTitle
-        let label = SessionRowWords.accessibilityLabel(title: Self.title(session), session: session, ownerName: ownerName, detail: detail, time: time,
+        let phoneDetail = usesPhoneRow ? phoneSummary?.words : cardStatus?.words
+        // The snippet already includes the visible state. Avoid reading the same step twice or naming
+        // a background task while the row is asking the user for a decision.
+        var spokenRow = session
+        // Keep the accessibility fallback from restoring a duplicate or hidden preview.
+        if (usesPhoneRow || hasWorkingBubble) && phoneDetail == nil { spokenRow.preview = nil }
+        if hasWorkingBubble {
+            // Speak the decorative bubble once, even when previews are off.
+            spokenRow.status = .working
+            spokenRow.step = nil
+        } else if work != nil, phoneDetail != nil {
+            spokenRow.status = .idle
+        }
+        let label = SessionRowWords.accessibilityLabel(title: Self.title(session), session: spokenRow, ownerName: ownerName, detail: detail, time: time,
                                            snippet: phoneDetail ?? session.searchSnippet.map(SessionSearch.plain), colorName: SessionColors.name(session.color),
                                            busy: busy, muted: muted, showPR: codingProject)
         return origin.map { String(localized: "\(label). From \(ChatSource.label($0))") } ?? label
@@ -1336,6 +1431,7 @@ struct SessionDateHeaderView: View {
     var source: String? = nil
     /// The list's titled groups: the header opens and closes its group (the desktop's divider toggle).
     var fold: SessionHeaderFold? = nil
+    var filterPending: (() -> Void)? = nil
     /// [manual-order] A project or bot group's place: Favorite, Move Up / Move Down and Reorder… in the hold menu.
     var order: SessionHeaderOrder? = nil
     /// [drag-to-project] A dragged chat is held over this project: the header lights up in the tint as where it goes.
@@ -1400,6 +1496,8 @@ struct SessionDateHeaderView: View {
     var body: some View {
         if part == .caption, let caption {
             sectionCaption(caption)
+        } else if let filterPending, let fold {
+            pendingHeading(fold, filter: filterPending)
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if let caption, summary != nil {
@@ -1409,6 +1507,45 @@ struct SessionDateHeaderView: View {
                 header
             }
         }
+    }
+
+    /// The leading disclosure keeps the section folded or expanded. The other button
+    /// narrows the entire list, independently of that disclosure, including for VoiceOver.
+    private func pendingHeading(_ fold: SessionHeaderFold, filter: @escaping () -> Void) -> some View {
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                           : AnyLayout(HStackLayout(spacing: InkBotSpacing.controlGap))
+        return layout {
+            Button(action: fold.toggle) {
+                HStack(spacing: InkBotSpacing.fieldGap) {
+                    Text(title)
+                    Text(verbatim: String(fold.total)).monospacedDigit().foregroundStyle(Color.inkBotOrange)
+                    Image(systemName: fold.collapsed ? "chevron.forward" : "chevron.down")
+                        .font(Font.inkBot(.caption2, weight: .semibold))
+                }
+                .font(Font.inkBot(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.inkBotLabel2)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(spokenLabel)
+            .accessibilityValue(spokenValue)
+            .accessibilityHint(fold.collapsed ? String(localized: "Shows the chats in this group.") : String(localized: "Hides the chats in this group."))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("sessions.header")
+            Button(action: filter) {
+                Label("Show only this group", systemImage: "line.3.horizontal.decrease")
+                    .font(Font.inkBot(.footnote, weight: .medium))
+                    .foregroundStyle(Color.inkBotTintText)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(fold.total == 1 ? String(localized: "1 chat needs attention")
+                                : String(localized: "\(fold.total) chats need attention"))
+            .accessibilityHint("Show only this group")
+            .accessibilityIdentifier("sessions.pending")
+        }
+        .buttonStyle(.plain)
+        .inkBotColumn()
     }
 
     /// [project-unfold] How far down its header a project's row starts: opening or closing changes it (into the card, or
@@ -1507,7 +1644,7 @@ struct SessionDateHeaderView: View {
             .overlay(alignment: .trailing) {
                 if let summary, fold?.opensPage == true || summary.onDetails != nil, let start = summary.onQuickNewChat {
                     Button(action: start) {
-                        Image(systemName: "plus")
+                        InkActionIcon("plus", size: InkBotFont.symbolSize(18, like: .callout, cap: 24))
                             .font(Font.inkBot(.callout, weight: .medium))
                             .foregroundStyle(overRow ? Color.inkBotTintText : Color.inkBotLabel2)
                             .frame(width: DeviceWord.isMac ? dp(28) : 44, height: DeviceWord.isMac ? dp(30) : 44)
@@ -1546,7 +1683,7 @@ struct SessionDateHeaderView: View {
                 HStack(spacing: 0) {
                     if let onNewChat, showsNewChat {
                         Button(action: onNewChat) {
-                            Image(systemName: "plus")
+                            InkActionIcon("plus", size: InkBotFont.symbolSize(17, like: .subheadline, cap: 22))
                                 .font(Font.inkBot(.subheadline, weight: .semibold))
                                 .foregroundStyle(Color.inkBotLabel2)
                                 .frame(width: dp(44), height: Self.captionHeight)
@@ -1868,7 +2005,7 @@ struct SessionDateHeaderView: View {
     private var spokenValue: String {
         var parts = fold.map { $0.opensPage ? [] : [$0.collapsed ? String(localized: "Collapsed") : String(localized: "Expanded")] } ?? []
         // [project-sections] An open section says its count here (a closed one's is in its name, as every group's).
-        if let tally, fold?.collapsed != true { parts.append(tally == 1 ? "1 chat" : "\(tally) chats") }
+        if let tally, fold?.collapsed != true { parts.append(SessionHeaderFold.countWords(total: tally, unread: 0, unit: fold?.unit ?? "chat")) }
         if let summary {
             if fold?.opensPage == true || summary.onDetails != nil {
                 if summary.onDetails != nil { parts.append(SessionHeaderFold.countWords(total: summary.total, unread: summary.unread)) }

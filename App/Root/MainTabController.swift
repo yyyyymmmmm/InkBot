@@ -395,7 +395,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     /// one on show goes back to its root.
     func pick(_ target: UIViewController, animated: Bool = true) {
         if selectedViewController === target {
-            Haptics.play(.selection)   // [tab-haptic] a second tap ticks too, as the system bar's
+            if !inkBotDrawer.routing { Haptics.play(.selection) } // A drawer selection already confirmed the close.
             // [tabretap] At the root already: back to the top of the page.
             if !TabRetap.scrollToTop(target, animated: animated) {
                 _ = (target as? UINavigationController)?.popToRootViewController(animated: animated)
@@ -403,7 +403,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
             return
         }
         guard delegate?.tabBarController?(self, shouldSelect: target) ?? true, let index = slotIndex(for: target) else { return }
-        Haptics.play(.selection)
+        if !inkBotDrawer.routing { Haptics.play(.selection) }
         selectedIndex = index
         delegate?.tabBarController?(self, didSelect: target)
     }
@@ -414,9 +414,11 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         #if !targetEnvironment(macCatalyst)
         let presenter: UIViewController = split ?? self
         guard presenter.presentedViewController == nil else { return }
-        // Dismiss to the live tab, never to a pre-settings drawer snapshot.
-        inkBotDrawer.close(animated: false)
-        SettingsScreens.presentSettings(from: presenter, services: services)
+        if let finish = inkBotDrawer.prepareForSheet() {
+            SettingsScreens.presentSettings(from: presenter, services: services) { _ in finish() }
+        } else {
+            SettingsScreens.presentSettings(from: presenter, services: services)
+        }
         #else
         if let tab = placedTab(tagged: TabChoice.page("settings").tag) {
             if let split { split.switchPlace(to: tab) { show(tab) } } else { show(tab) }
@@ -509,11 +511,12 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     /// [tabretap] The system bar's second tap of the tab on show: at its root page, the page scrolls to the top (a
     /// pushed page still goes back to the root first, which the system does).
     func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
+        cancelPendingChatRestore()
         SpringRowPan.dismissAll(animated: false)
         // [tab-haptic] Owner 2026-11-11: "I want taptic feedback when you tap on a menu button in the nav bar in the
         // bottom of the screen." A tick on every tap of the system bar, a second tap of the tab on show too. The app's
         // own bars (the Desktop Look's, the Mac's sidebar) ask here with the system bar hidden and play their own.
-        if Self.systemBarTicks(barHidden: isTabBarHidden, ownBar: DesktopTabBar.wanted != nil) { Haptics.play(.selection) }
+        if !inkBotDrawer.routing, Self.systemBarTicks(barHidden: isTabBarHidden, ownBar: DesktopTabBar.wanted != nil) { Haptics.play(.selection) }
         if viewController === selectedViewController { TabRetap.scrollToTop(viewController) }
         return true
     }
@@ -531,7 +534,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     /// The app's own bars play theirs; their picks come through here with the system bar hidden.
     private func playTabMotion(_ item: UITabBarItem?) {
         guard !isTabBarHidden, DesktopTabBar.wanted == nil, let item, let index = tabBar.items?.firstIndex(of: item) else { return }
-        for icon in TabMotion.barIcons(in: tabBar, at: index) { TabMotion.play(in: icon, source: item.image) }
+        TabMotion.playSelection(in: tabBar, at: index, item: item)
     }
 
     #if DEBUG
@@ -549,7 +552,10 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
 
     override var selectedIndex: Int {
         willSet {
-            if newValue != selectedIndex { SpringRowPan.dismissAll(animated: false) }
+            if newValue != selectedIndex {
+                cancelPendingChatRestore()
+                SpringRowPan.dismissAll(animated: false)
+            }
             #if targetEnvironment(macCatalyst)
             // [mac] A tester (2026-11-14): a chat left over the incoming tab's list comes off it before the switch
             // puts that list in the window (`RootSplitController.tabWillShow`).
@@ -755,6 +761,9 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
             if runBots {
                 self.drawerInbox.update()
                 InkBotHeader.refresh(in: self.services)
+            } else if runProjects && !DeviceWord.isMac {
+                // A session prompt or failure may change before the roster catches up.
+                InkBotHeader.refresh(in: self.services, listsOnly: true)
             }
             self.inkBotDrawer.refresh()
             #if targetEnvironment(macCatalyst)
@@ -909,6 +918,201 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     }
 }
 
+/// Phone tab artwork is drawn in a 24-point square. Every pose, including the two
+/// still states, uses the same geometry. Cut-outs reveal the actual bar material.
+nonisolated struct InkTabArt: Sendable, Equatable {
+    enum Face: Sendable { case sessions, bots, jobs, workspace }
+    let face: Face
+    var tab: InkBotTab {
+        switch face {
+        case .sessions: .sessions
+        case .bots: .bots
+        case .jobs: .jobs
+        case .workspace: .workspace
+        }
+    }
+    let size: CGFloat
+    let active: Bool
+    var running = false
+
+    func image(progress: CGFloat, scale: CGFloat) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format)
+        return renderer.image { renderer in
+            let c = renderer.cgContext
+            c.scaleBy(x: size / 24, y: size / 24)
+            c.setLineCap(.round)
+            c.setLineJoin(.round)
+            c.setStrokeColor(UIColor.black.cgColor)
+            c.setFillColor(UIColor.black.cgColor)
+            let t = min(1, max(0, progress))
+            switch face {
+            case .sessions: conversation(c, t)
+            case .bots: companion(c, t)
+            case .jobs: notebook(c, t)
+            case .workspace: library(c, t)
+            }
+        }
+    }
+
+    private func pulse(_ t: CGFloat, from start: CGFloat, to end: CGFloat) -> CGFloat {
+        guard t > start, t < end else { return 0 }
+        let phase = (t - start) / (end - start)
+        let s = sin(.pi * phase)
+        return s * s
+    }
+
+    private func body(_ c: CGContext) {
+        c.closePath()
+        c.setLineWidth(active ? 1.55 : 1.85)
+        c.drawPath(using: active ? .fillStroke : .stroke)
+    }
+
+    private func detail(_ c: CGContext, width: CGFloat = 1.8) {
+        c.setBlendMode(active ? .clear : .normal)
+        c.setLineWidth(width)
+        c.strokePath()
+        c.setBlendMode(.normal)
+    }
+
+    // The split vane and detached lower barb come from InkBot's app mark.
+    // Draw both in local coordinates so the counter stays open at tab size.
+    private func plume(_ c: CGContext, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, trail: CGFloat? = nil) {
+        c.saveGState()
+        c.translateBy(x: x, y: y)
+        c.scaleBy(x: width / 16, y: height / 14)
+        c.move(to: CGPoint(x: 0, y: 14))
+        c.addQuadCurve(to: CGPoint(x: 8.3, y: 5.5), control: CGPoint(x: 2.8, y: 6.4))
+        c.addLine(to: CGPoint(x: 16, y: 0))
+        c.addQuadCurve(to: CGPoint(x: 7.35, y: 10.6), control: CGPoint(x: 15.3, y: 8.35))
+        c.addLine(to: CGPoint(x: 10.6, y: 6.55))
+        c.closePath()
+        if let trail {
+            c.move(to: CGPoint(x: 2.8, y: 14.7))
+            c.addQuadCurve(to: CGPoint(x: 13.25, y: 10.7 - trail), control: CGPoint(x: 6.6, y: 12.1))
+            c.addQuadCurve(to: CGPoint(x: 2.8, y: 14.7), control: CGPoint(x: 9.15, y: 14.45 - trail))
+        }
+        c.fillPath()
+        c.restoreGState()
+    }
+
+    // The speech tail, diagonal nib and its little ink trail point along one axis.
+    private func conversation(_ c: CGContext, _ t: CGFloat) {
+        c.move(to: CGPoint(x: 2.1, y: 21.3))
+        c.addQuadCurve(to: CGPoint(x: 3.25, y: 15.3), control: CGPoint(x: 4.05, y: 17.5))
+        c.addCurve(to: CGPoint(x: 12.45, y: 2.5), control1: CGPoint(x: -0.25, y: 8.7), control2: CGPoint(x: 4.8, y: 2.5))
+        c.addCurve(to: CGPoint(x: 22.1, y: 10.6), control1: CGPoint(x: 18.4, y: 2.5), control2: CGPoint(x: 22.1, y: 5.8))
+        c.addCurve(to: CGPoint(x: 9.1, y: 19.45), control1: CGPoint(x: 22.1, y: 17.35), control2: CGPoint(x: 15.4, y: 20.45))
+        c.addQuadCurve(to: CGPoint(x: 2.1, y: 21.3), control: CGPoint(x: 6.1, y: 21.25))
+        body(c)
+        let wing = pulse(t, from: 0.03, to: 0.76)
+        let trail = pulse(t, from: 0.28, to: 0.97)
+        c.setBlendMode(active ? .clear : .normal)
+        plume(c, x: 6.1 + wing, y: 5.75 - 1.35 * wing, width: 11.8, height: 10.45, trail: 1.7 * trail)
+    }
+
+    // Feather antenna, inset ear pieces and a glance before the blink.
+    private func companion(_ c: CGContext, _ t: CGFloat) {
+        let glance = pulse(t, from: 0.12, to: 0.92)
+        let nod = pulse(t, from: 0.04, to: 0.48)
+        let lift = pulse(t, from: 0.29, to: 0.83)
+        let blink = pulse(t, from: 0.38, to: 0.65)
+        c.translateBy(x: 0, y: 0.85 * nod - 0.65 * lift)
+        plume(c, x: 9.45, y: 0.95 + nod, width: 8.2 + 2.35 * lift - 2.1 * nod, height: 7.5 - nod)
+        for x in [CGFloat(0.4), 21.35] {
+            c.addPath(CGPath(roundedRect: CGRect(x: x, y: 12, width: 2.25, height: 5.65),
+                             cornerWidth: 1.1, cornerHeight: 1.1, transform: nil))
+        }
+        c.fillPath()
+        c.move(to: CGPoint(x: 12, y: 7.05))
+        c.addCurve(to: CGPoint(x: 20.1, y: 15.8), control1: CGPoint(x: 18.65, y: 7.05), control2: CGPoint(x: 20.1, y: 9.5))
+        c.addCurve(to: CGPoint(x: 12, y: 21.1), control1: CGPoint(x: 20.1, y: 20.1), control2: CGPoint(x: 17.4, y: 21.1))
+        c.addCurve(to: CGPoint(x: 3.9, y: 15.8), control1: CGPoint(x: 6.6, y: 21.1), control2: CGPoint(x: 3.9, y: 20.1))
+        c.addCurve(to: CGPoint(x: 12, y: 7.05), control1: CGPoint(x: 3.9, y: 9.5), control2: CGPoint(x: 5.35, y: 7.05))
+        body(c)
+        for base in [CGFloat(8.85), 15.15] {
+            let x = base + 1.08 * glance, y: CGFloat = 14.25
+            let h = 1.48 * (1 - blink)
+            c.move(to: CGPoint(x: x - blink, y: y - h))
+            c.addLine(to: CGPoint(x: x + blink, y: y + h))
+            detail(c, width: 2.55 - 0.85 * blink)
+        }
+    }
+
+    // An open seal. The long arm of the check is the nib of a quill.
+    private func notebook(_ c: CGContext, _ t: CGFloat) {
+        let fraction = t < 0.22 ? 1 - t / 0.22 : min(1, (t - 0.22) / 0.52)
+        let spring = pulse(t, from: 0.55, to: 1)
+        let center = CGPoint(x: 11.35, y: 12.65)
+        c.addArc(center: center, radius: 9.12, startAngle: -0.04,
+                 endAngle: 1.58 * .pi, clockwise: false)
+        if active {
+            c.closePath()
+            c.setLineWidth(1.65)
+            c.drawPath(using: .fillStroke)
+        } else {
+            c.setLineWidth(1.95)
+            c.strokePath()
+        }
+        if running {
+            let a = 2 * CGFloat.pi * t
+            c.move(to: CGPoint(x: center.x + 5.2 * sin(a), y: center.y - 5.2 * cos(a)))
+            c.addLine(to: center)
+            c.addLine(to: CGPoint(x: 14.8, y: 14.6))
+            detail(c, width: 2.1)
+            c.setBlendMode(.normal)
+            plume(c, x: 15.8, y: 0.55, width: 7.5, height: 8.05)
+            return
+        }
+        // Keep the tip visible as the short stroke writes on.
+        let short = min(1, fraction / 0.29), long = max(0, (fraction - 0.29) / 0.71)
+        if short > 0 {
+            c.move(to: CGPoint(x: 6.9, y: 12.1))
+            c.addLine(to: CGPoint(x: 6.9 + 3.6 * short, y: 12.1 + 3.65 * short))
+            if long > 0 { c.addLine(to: CGPoint(x: 10.5 + (active ? 6.65 : 6.2) * long, y: 15.75 - (active ? 8.1 : 7.3) * long)) }
+            detail(c, width: 2.4 + 0.45 * spring)
+        }
+        let travel = 1 - long
+        if active {
+            c.setBlendMode(.normal)
+            plume(c, x: 15.8 + travel, y: 0.55 + 1.3 * travel, width: 7.5 - travel, height: 8.05 - 1.45 * travel)
+        } else {
+            plume(c, x: 11.75 + travel * 2, y: 1.05 + 1.6 * travel, width: 11.1 - travel * 2, height: 12.45 - 3 * travel)
+        }
+    }
+
+    // A fan of files slides out of the swept edge of an archive pocket.
+    private func library(_ c: CGContext, _ t: CGFloat) {
+        let lift = pulse(t, from: 0.02, to: 0.76)
+        let fan = pulse(t, from: 0.16, to: 0.91)
+        let settle = pulse(t, from: 0.39, to: 1)
+        c.setLineWidth(1.8)
+        c.move(to: CGPoint(x: 2, y: 15))
+        c.addLine(to: CGPoint(x: 2, y: 7.05))
+        c.addQuadCurve(to: CGPoint(x: 5.1, y: 4.05), control: CGPoint(x: 2, y: 4.05))
+        c.addLine(to: CGPoint(x: 8.3, y: 4.05))
+        c.addLine(to: CGPoint(x: 10.65, y: 6.3))
+        c.strokePath()
+        c.move(to: CGPoint(x: 5.35, y: 11.35))
+        c.addLine(to: CGPoint(x: 5.35, y: 9.05 - 0.85 * lift))
+        c.addLine(to: CGPoint(x: 16.85 - 1.55 * fan, y: 3.95 - 2.45 * lift))
+        c.addLine(to: CGPoint(x: 18.6 - 1.55 * fan, y: 9.3))
+        c.strokePath()
+        c.move(to: CGPoint(x: 2, y: 11.4))
+        c.addCurve(to: CGPoint(x: 22.3, y: 8.25 + 1.15 * settle), control1: CGPoint(x: 11, y: 11.55), control2: CGPoint(x: 14, y: 11.25 + settle))
+        c.addLine(to: CGPoint(x: 20.75, y: 17.25))
+        c.addQuadCurve(to: CGPoint(x: 16.65, y: 20.7), control: CGPoint(x: 20.05, y: 20.7))
+        c.addLine(to: CGPoint(x: 5.65, y: 20.7))
+        c.addQuadCurve(to: CGPoint(x: 2, y: 17.15), control: CGPoint(x: 2, y: 20.7))
+        body(c)
+        c.setBlendMode(active ? .clear : .normal)
+        c.move(to: CGPoint(x: 9.1, y: 17.6))
+        c.addQuadCurve(to: CGPoint(x: 18.9, y: 12.45 + settle), control: CGPoint(x: 13, y: 14.2))
+        c.addQuadCurve(to: CGPoint(x: 9.1, y: 17.6), control: CGPoint(x: 15.95, y: 17.15))
+        c.fillPath()
+    }
+}
 /// Tab glyphs that SF Symbols lacks (lucide `bot` and `square-kanban`), drawn as template images sized and weighted
 /// like the SF Symbols beside them (owner: the Bots and Kanban icons read bigger and bolder than Sessions, Jobs and
 /// More). The 24-unit lucide box is 1.35× a symbol's point size, which puts the outline at a symbol's height.
@@ -916,25 +1120,46 @@ enum TabIcons {
     /// The Desktop Look bar's symbol point size at 100 % (regular weight, ≈1.4 pt line).
     static let pointSize: CGFloat = 17
 
-    // The same four outline paths as the InkBot prototype. Keep UITabBar's native
-    // glass, touch targets, labels, selection animation and accessibility.
-    // Lucide ISC / Feather MIT notices in Resources/Lucide-LICENSE.txt.
-    private static var inkIcons: [InkBotTab: [Int: UIImage]] = [:]
-    static func primary(_ tab: InkBotTab, size: Int = 23, active: Bool = false) -> UIImage? {
-        let key = active ? -size : size
-        if let cached = inkIcons[tab]?[key] { return cached }
-        let points = CGFloat(size) / 1.35
-        let stroke: CGFloat = (active ? 2.1 : 1.75) * 1.35 / 24
-        let paths: [String]
+    private struct InkKey: Hashable {
+        let tab: InkBotTab
+        let side: Int
+        let active: Bool
+        let running: Bool
+    }
+    private static var inkIcons: [InkKey: UIImage] = [:]
+    private static var inkRecipes: [ObjectIdentifier: InkTabArt] = [:]
+
+    static func inkArt(of image: UIImage?) -> InkTabArt? {
+        guard let image else { return nil }
+        if let art = inkRecipes[ObjectIdentifier(image)] { return art }
+        // UITabBarItem can wrap its selected image in another UIImage.
+        guard !image.isSymbolImage, let raster = image.cgImage else { return nil }
+        return inkRecipes[ObjectIdentifier(raster)]
+    }
+
+    /// Resolve the filled drawing from the stable outline even if UIKit
+    /// produced a separate raster for the selected state.
+    static func selectionSource(_ item: UITabBarItem) -> UIImage? {
+        guard let art = inkArt(of: item.image) ?? inkArt(of: item.selectedImage) else { return item.image }
+        return primary(art.tab, size: Int(art.size), active: true, running: art.running)
+    }
+
+    static func primary(_ tab: InkBotTab, size: Int = 24, active: Bool = false, running: Bool = false) -> UIImage? {
+        let key = InkKey(tab: tab, side: size, active: active, running: running)
+        if let cached = inkIcons[key] { return cached }
+        let face: InkTabArt.Face
         switch tab {
-        case .bots: return bot(pointSize: points, line: stroke)
-        case .sessions: paths = ["M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z", "M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"]
-        case .jobs: paths = ["M13 5h8", "M13 12h8", "M13 19h8", "m3 17 2 2 4-4", "m3 7 2 2 4-4"]
-        case .workspace: paths = ["M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z", "M2 10h20"]
+        case .sessions: face = .sessions
+        case .bots: face = .bots
+        case .jobs: face = .jobs
+        case .workspace: face = .workspace
         case .more: return nil
         }
-        let image = glyph(pointSize: points, line: stroke, rect: nil, paths: paths.map { SVGPathData.path($0) })
-        inkIcons[tab, default: [:]][key] = image
+        let art = InkTabArt(face: face, size: CGFloat(size), active: active, running: running)
+        let image = art.image(progress: 0, scale: UIGraphicsImageRendererFormat().scale).withRenderingMode(.alwaysTemplate)
+        inkIcons[key] = image
+        inkRecipes[ObjectIdentifier(image)] = art
+        if let raster = image.cgImage { inkRecipes[ObjectIdentifier(raster)] = art }
         return image
     }
 
@@ -1225,6 +1450,9 @@ enum TabIcons {
     /// else (an SF Symbol, which takes the bar's symbol configuration instead). The running Jobs icon comes back still:
     /// `TabIconView` turns its ring.
     static func redrawn(_ image: UIImage?, pointSize: CGFloat) -> UIImage? {
+        if let art = inkArt(of: image) {
+            return primary(art.tab, size: max(1, Int((pointSize * 1.35).rounded())), running: art.running)
+        }
         if let image, let outline = outlines.object(forKey: image) { return outline }
         if image === bot { return bot(pointSize: pointSize) }
         if image === kanban { return kanban(pointSize: pointSize) }

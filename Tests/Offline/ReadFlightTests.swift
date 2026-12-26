@@ -56,6 +56,22 @@ import Testing
         ReadFlight(gap: { gap }, slowAfter: slowAfter, quietFor: quietFor, isActive: active, clock: clock) { await gateway.task() }
     }
 
+    @Test func delayedBackgroundReadsStayLowPriorityButForegroundOvertakes() async {
+        let clock = FakeClock()
+        var priorities: [Bool] = []
+        let flight = ReadFlight(gap: { .seconds(5) }, isActive: { true }, clock: clock) {
+            priorities.append(HTTPTransport.backgroundRead)
+        }
+        await flight.request()
+        flight.ask(background: true)
+        await clock.advance(5)
+        flight.ask(background: true)
+        await flight.request()
+        await clock.advance(10)
+        #expect(priorities == [false, true, false])
+        #expect(!HTTPTransport.backgroundRead)
+    }
+
     @Test func neverOverlapsCallersShareOneTrailingRun() async {
         let clock = FakeClock(), gateway = Gateway()
         let flight = make(gateway, clock: clock)

@@ -2,10 +2,9 @@
 // (`S/ui-bots/roster-bar.tsx`, `S/ui-nav/bar-items.tsx`): [Filter] [Search] [Compose]. iOS 26 groups adjacent
 // trailing bar items into one shared Liquid Glass capsule, so the capsule is just those items, in that order.
 //
-// Search folds away (`S/ui-nav/page-search.ts`): the page has no field until the magnifier is tapped; the field
-// then shows (a native `UISearchController` on the page's navigation item) with the keyboard up, and folds away
-// again when it is cancelled or left empty. A typed query stays across tab changes (`S/ui-nav/search-mode.ts`);
-// the magnifier shows "on" while one is typed.
+// On the primary iPhone pages a full-width search surface sits below the title.
+// It and the other platforms' magnifier open the same native UISearchController.
+// Cancel or an empty query folds the native field away. Typed queries stay across tabs.
 //
 // Used by the Bots and Sessions pages, whose Filter is the same control (`BarItemButton`), so it does not move between
 // the two.
@@ -84,7 +83,7 @@ import UIKit
         if let menu = configuration.filterMenu {
             // [sessions-m9] A UIButton in the bar: the same symbol, size and room as its neighbours, in the same glass group.
             let button = BarItemButton(type: .system).inkBotPad()
-            button.setImage(UIImage(systemName: "line.3.horizontal.decrease"), for: .normal)
+            button.setImage(InkGlyph.barImage("line.3.horizontal.decrease"), for: .normal)
             button.setPreferredSymbolConfiguration(Self.filterGlyph, forImageIn: .normal)   // [mac] Stress test 2026-10-28 #58
             button.showsMenuAsPrimaryAction = true
             button.menu = UIMenu(identifier: Self.filterMenuIdentifier, children: [
@@ -172,7 +171,7 @@ import UIKit
     /// [sessions-m9] `label`: the page's own words for the button ("Filter and Sort, 2 filters on"), the token its value.
     func setFilterActive(_ active: Bool, token: String?, label: String? = nil) {
         filterActive = active
-        let image = UIImage(systemName: active ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
+        let image = InkGlyph.barImage(active ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
         let words = label ?? (active ? String(localized: "Filter, \(token ?? "") on") : String(localized: "Filter"))
         filterButton?.setImage(image, for: .normal)
         filterButton?.accessibilityLabel = words
@@ -207,7 +206,7 @@ import UIKit
     var query: String { configuration.search?.searchBar.text ?? "" }
     var isSearchShown: Bool { host?.navigationItem.searchController != nil }
 
-    /// The magnifier: the field unfolds under the title with the keyboard up.
+    /// The native field takes over from the page's resting search control.
     func openSearch() {
         guard let host, let search = configuration.search else { return }
         SpringRowPan.dismissAll()
@@ -223,7 +222,8 @@ import UIKit
         #if targetEnvironment(macCatalyst)
         TypeToChatKeys.fieldWillFocus()   // [rest-hands 2026-11-17] letters typed at once wait for the field
         #endif
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak host] in
+            guard host?.navigationItem.searchController === search else { return }
             search.isActive = true
             Self.focus(search.searchBar, tries: 10)
         }
@@ -321,10 +321,20 @@ import UIKit
         return capsule.isSearchShown || (!item.isHidden && available) ? capsule : nil
     }
 
-    /// Left with nothing typed: the field folds away (`page-search.ts`: focus or typed text keeps it open).
+    /// Recheck on the next turn. A second tap or a restored query can land
+    /// between the end-editing callback and the scheduled dismissal.
+    private func foldIfIdle() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let search = self.configuration.search,
+                  !search.searchBar.searchTextField.isFirstResponder,
+                  self.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            self.foldSearch()
+        }
+    }
+
     func searchBarTextDidEndEditing(_ searchBar: UISearchBar) {
         guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        DispatchQueue.main.async { [weak self] in self?.foldSearch() }
+        foldIfIdle()
     }
 
     func searchBar(_ searchBar: UISearchBar, selectedScopeButtonIndexDidChange selectedScope: Int) {
@@ -339,7 +349,7 @@ import UIKit
                 searchController.searchBar.selectedScopeButtonIndex = defaultSearchScope
                 onSearchScopeChange?(defaultSearchScope)
             }
-            DispatchQueue.main.async { [weak self] in self?.foldSearch() }
+            foldIfIdle()
         }
     }
 }
@@ -358,7 +368,10 @@ private final class BarItemButton: UIButton {
         let glyph = imageRect(forContentRect: CGRect(x: 0, y: 0, width: dp(1000), height: dp(1000))).size
         if item?.hidesSharedBackground == true { return CGSize(width: max(44, glyph.width + 12), height: dp(44)) }
         let text = traitCollection.preferredContentSizeCategory
-        let side: CGFloat = text > .extraLarge ? 61 / 6 : text == .extraLarge ? 26 / 3 : 7
+        // UIKit increases the margins of scalable SF Symbols only. InkGlyph
+        // templates keep their fixed canvas and the standard margin at all sizes.
+        let scalable = currentImage?.isSymbolImage == true
+        let side: CGFloat = !scalable ? 7 : text > .extraLarge ? 61 / 6 : text == .extraLarge ? 26 / 3 : 7
         return CGSize(width: glyph.width + 2 * side, height: dp(36))
     }
 }

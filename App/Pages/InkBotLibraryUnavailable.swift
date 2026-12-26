@@ -30,7 +30,7 @@ final class InkBotLibraryUnavailable: UIViewController {
         header = InkBotHeader(host: self, services: services, scrollView: nil,
                                title: String(localized: "Work Library"), search: { [weak self] in
             (self?.tabBarController as? MainTabController)?.openGlobalSearch()
-        }, add: nil, secondary: nil)
+        }, add: nil, secondary: nil, phoneTitleID: "inkbot.library.heading")
     }
 
     override func viewWillAppear(_ animated: Bool) {

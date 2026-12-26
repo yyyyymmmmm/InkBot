@@ -244,7 +244,7 @@ struct BrowserChoiceView: View {
     @Bindable var model: BrowserChoiceModel
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             if model.loading && model.choice == nil {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
             } else if model.choice == nil, let reason = model.loadFailure {
@@ -270,8 +270,6 @@ struct BrowserChoiceView: View {
                 }
             }
         }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .listStyle(.insetGrouped)
         .disabled(model.working != nil)
         .overlay(alignment: .bottom) {
             if let working = model.working {
@@ -428,25 +426,21 @@ struct BrowserChoiceView: View {
     }
 
     /// `enabled` false greys the title (an explicit primary colour wouldn't dim with the section's `.disabled`).
-    /// Uniform 1-line choice rows matching sibling API Key / Refresh rows; optional account sits trailing before ✓.
+    /// Keep the checkmark independent of the text column. Long accounts move below the provider name.
     private func row(title: String, value: String?, hint: String?, selected: Bool, enabled: Bool, id: String,
                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: dp(8)) {
-                Text(title)
-                    .foregroundStyle(enabled ? Color.inkBotLabel : Color.inkBotLabel2)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                Spacer(minLength: 12)
-                if let value, !value.isEmpty {
-                    Text(value)
-                        .font(Font.inkBot(.subheadline))
-                        .foregroundStyle(Color.inkBotLabel2)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+            HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
+                InkBotFormRow(value: value, valueFont: Font.inkBot(.subheadline)) {
+                    Text(title)
+                        .foregroundStyle(enabled ? Color.inkBotLabel : Color.inkBotLabel2)
                 }
-                if selected { Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold) }
+                Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
+                    .fixedSize()
+                    .opacity(selected ? 1 : 0)
+                    .accessibilityHidden(true)
             }
+            .frame(minHeight: DeviceWord.isMac ? nil : 44)
             .contentShape(Rectangle())
         }
         .inkBotMacFormRowHeight()

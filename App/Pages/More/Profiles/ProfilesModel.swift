@@ -190,49 +190,56 @@ final class ProfilesModel {
     // MARK: Pages
 
     func open(_ row: ProfileRow) {
+        guard let navigation = MorePages.activeStack(from: host) else { return }
         PagesHaptics.selection()
         let state = ProfileDetailState(row: row)
         let page = MorePageController(title: title(row), identifier: "profiles.detail", ProfileDetailView(model: self, state: state))
         page.onAppear = { [weak self] in self?.pageAppeared() }
         page.onDisappear = { [weak self] in self?.pageDisappeared() }
         state.host = page
-        host?.navigationController?.pushViewController(page, animated: true)
+        navigation.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 
     func openSoul(_ row: ProfileRow, from page: UIViewController?) {
+        guard let navigation = MorePages.activeStack(from: page ?? host) else { return }
         PagesHaptics.selection()
         let editor = SoulEditorViewController(context: context, profile: row.name, botName: title(row))
-        (page ?? host)?.navigationController?.pushViewController(editor, animated: true)
+        navigation.pushViewController(editor, animated: !InkBotMotion.reduced)
     }
 
     func openOpenClawAgentFiles(_ row: ProfileRow, from page: UIViewController?) {
+        guard let navigation = MorePages.activeStack(from: page ?? host) else { return }
         PagesHaptics.selection()
         let vc = OpenClawAgentFilesScreen.make(client: context.client, account: context.account, bots: bots, initialAgentId: row.name)
-        (page ?? host)?.navigationController?.pushViewController(vc, animated: true)
+        navigation.pushViewController(vc, animated: !InkBotMotion.reduced)
     }
 
     func openOpenClawDreaming(_ row: ProfileRow, from page: UIViewController?) {
+        guard let navigation = MorePages.activeStack(from: page ?? host) else { return }
         PagesHaptics.selection()
         let vc = OpenClawDreamingScreen.make(client: context.client, account: context.account, bots: bots, initialAgentId: row.name)
-        (page ?? host)?.navigationController?.pushViewController(vc, animated: true)
+        navigation.pushViewController(vc, animated: !InkBotMotion.reduced)
     }
 
     func openOpenClawMemory(_ row: ProfileRow, from page: UIViewController?) {
+        guard let navigation = MorePages.activeStack(from: page ?? host) else { return }
         PagesHaptics.selection()
         let vc = OpenClawMemoryWikiScreen.make(client: context.client, account: context.account, bots: bots, initialAgentId: row.name)
-        (page ?? host)?.navigationController?.pushViewController(vc, animated: true)
+        navigation.pushViewController(vc, animated: !InkBotMotion.reduced)
     }
 
     func openOpenClawSkills(_ row: ProfileRow, from page: UIViewController?) {
+        guard let navigation = MorePages.activeStack(from: page ?? host) else { return }
         PagesHaptics.selection()
         let vc = OpenClawSkillsScreen.make(client: context.client, account: context.account, agentId: row.name)
-        (page ?? host)?.navigationController?.pushViewController(vc, animated: true)
+        navigation.pushViewController(vc, animated: !InkBotMotion.reduced)
     }
 
     func openOpenClawMemoryImport(_ row: ProfileRow, from page: UIViewController?) {
+        guard let navigation = MorePages.activeStack(from: page ?? host) else { return }
         PagesHaptics.selection()
         let vc = OpenClawMemoryImportScreen.make(client: context.client, account: context.account, bots: bots, initialAgentId: row.name)
-        (page ?? host)?.navigationController?.pushViewController(vc, animated: true)
+        navigation.pushViewController(vc, animated: !InkBotMotion.reduced)
     }
 
     // MARK: Rename

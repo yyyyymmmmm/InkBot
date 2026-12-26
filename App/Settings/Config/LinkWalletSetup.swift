@@ -206,7 +206,7 @@ struct LinkWalletSetupView: View {
     @State private var copied = false
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             switch model.phase {
             case .starting:
                 LoadingSection(text: String(localized: "Starting Stripe Link setup…"))
@@ -221,9 +221,7 @@ struct LinkWalletSetupView: View {
             case .failed(let why, _):
                 failedSection(why)
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .onAppear { model.resume() }
         .onDisappear { model.stop() }
         .onChange(of: model.phase) { _, phase in
@@ -266,11 +264,7 @@ struct LinkWalletSetupView: View {
             Button {
                 UIApplication.shared.open(url)
             } label: {
-                HStack {
-                    Image(systemName: "arrow.up.right.square")
-                    Text("Open Link to Approve")
-                        .font(Font.inkBot(.body, weight: .semibold))
-                }
+                SettingsRowLabel(title: String(localized: "Open Link to Approve"), systemImage: "arrow.up.right.square")
             }
             .accessibilityIdentifier("link-wallet.open-approve")
         } header: { InkBotSectionLabel {
@@ -280,9 +274,9 @@ struct LinkWalletSetupView: View {
         } }
 
         Section {
-            HStack(spacing: dp(12)) {
-                ProgressView()
-                VStack(alignment: .leading, spacing: dp(2)) {
+            HStack(spacing: dp(SettingsListMetrics.iconGap)) {
+                ProgressView().frame(width: dp(SettingsListMetrics.iconSlot))
+                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
                     Text("Waiting for approval in Link…").font(Font.inkBot(.body, weight: .medium))
                     Text("Your card numbers stay in Link and never enter chat.")
                         .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
@@ -295,11 +289,13 @@ struct LinkWalletSetupView: View {
 
     @ViewBuilder private func doneSection(cards: [LinkWalletWire.Card], manageURL: URL) -> some View {
         Section {
-            HStack(spacing: dp(12)) {
+            HStack(spacing: dp(SettingsListMetrics.iconGap)) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Color.inkBotGreen)
                     .font(Font.inkBot(.title2))
-                VStack(alignment: .leading, spacing: dp(2)) {
+                    .frame(width: dp(SettingsListMetrics.iconSlot))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
                     Text("Stripe Link Connected").font(Font.inkBot(.body, weight: .semibold))
                     if let first = cards.first(where: \.isDefault) ?? cards.first {
                         Text("Default: \(first.displayName)")

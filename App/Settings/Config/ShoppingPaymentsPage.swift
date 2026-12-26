@@ -241,13 +241,11 @@ struct ShoppingPaymentsPageView: View {
     let model: ShoppingPaymentsModel
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             stripeLinkSection
             shopPaySection
             browserVaultSection
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .task { await model.load() }
         .refreshable { await model.load() }
     }
@@ -257,23 +255,18 @@ struct ShoppingPaymentsPageView: View {
     private var stripeLinkSection: some View {
         let status = model.linkWallet
         return Section {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 12) {
-                    SettingsRowLabel(title: "Stripe Link", systemImage: "creditcard.and.123")
-                        .lineLimit(1)
-                        .layoutPriority(1)
-                    Spacer(minLength: 8)
-                    Text(linkBadgeTitle)
+            VStack(alignment: .leading, spacing: dp(InkBotSpacing.fieldGap)) {
+                SettingsRowLabel(title: "Stripe Link", systemImage: "creditcard.and.123",
+                                 value: linkBadgeTitle,
+                                 valueColor: status.supported && status.authenticated ? Color.inkBotGreen : Color.inkBotLabel2)
+                if model.linkLoaded && (!status.supported || status.authenticated || (!status.cliInstalled && !status.canInstall)) {
+                    Text(linkDescription)
                         .font(Font.inkBot(.subheadline))
-                        .foregroundStyle(status.supported && status.authenticated ? Color.inkBotGreen : Color.inkBotLabel2)
-                        .lineLimit(1)
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
-                Text(linkDescription)
-                    .font(Font.inkBot(.subheadline))
-                    .foregroundStyle(Color.inkBotLabel2)
                 if status.supported {
                     if status.authenticated {
-                        HStack(spacing: 16) {
+                        SettingsActionGroup {
                             Button("Manage Cards in Link…") {
                                 Task {
                                     let url = await LinkWalletModel.addCardURL()
@@ -284,7 +277,6 @@ struct ShoppingPaymentsPageView: View {
                             Button("Disconnect…", role: .destructive) { confirmDisconnectLink() }
                                 .accessibilityIdentifier("shopping.link.disconnect")
                         }
-                        .buttonStyle(.borderless)
                     } else if !model.readOnly {
                         Button("Connect Stripe Link…") { openLinkSetup() }
                             .buttonStyle(.borderless)
@@ -297,11 +289,8 @@ struct ShoppingPaymentsPageView: View {
                         .accessibilityIdentifier("shopping.link.retry")
                 }
             }
-            .padding(.vertical, 2)
             .accessibilityIdentifier("shopping.link")
-        } header: { InkBotSectionLabel {
-            Text("Stripe Link")
-        } }
+        }
     }
 
     private var linkBadgeTitle: String {
@@ -311,9 +300,6 @@ struct ShoppingPaymentsPageView: View {
     }
 
     private var linkDescription: String {
-        if !model.linkLoaded && !model.linkWallet.supported {
-            return String(localized: "Checking Stripe Link on your gateway…")
-        }
         if !model.linkWallet.supported {
             return String(localized: "Update the InkBot Push plugin on your Hermes computer to connect Stripe Link here.")
         }
@@ -324,36 +310,32 @@ struct ShoppingPaymentsPageView: View {
 
     private var shopPaySection: some View {
         Section {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 12) {
-                    SettingsRowLabel(title: "Shop Pay", systemImage: "bag")
-                        .lineLimit(1)
-                        .layoutPriority(1)
-                    Spacer(minLength: 8)
-                    if model.shopPayBusy {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Text(model.shopPay.badgeTitle)
-                            .font(Font.inkBot(.subheadline))
-                            .foregroundStyle(model.shopPay.isConnected ? Color.inkBotGreen : Color.inkBotLabel2)
-                            .lineLimit(1)
-                    }
+            VStack(alignment: .leading, spacing: dp(InkBotSpacing.fieldGap)) {
+                HStack(spacing: dp(InkBotSpacing.itemGap)) {
+                    SettingsRowLabel(title: "Shop Pay", systemImage: "bag",
+                                     value: model.shopPayBusy ? nil : model.shopPay.badgeTitle,
+                                     valueColor: model.shopPay.isConnected ? Color.inkBotGreen : Color.inkBotLabel2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if model.shopPayBusy { ProgressView().controlSize(.small) }
                 }
-                Text(model.shopPay.summaryLine)
-                    .font(Font.inkBot(.subheadline))
-                    .foregroundStyle(Color.inkBotLabel2)
                 if let error = model.shopPayError {
                     Text(error)
                         .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color.inkBotRed)
+                } else {
+                    switch model.shopPay {
+                    case .unavailable, .disabled, .error, .needsSignIn:
+                        Text(model.shopPay.summaryLine)
+                            .font(Font.inkBot(.subheadline))
+                            .foregroundStyle(Color.inkBotLabel2)
+                    case .loading, .connected, .notInstalled:
+                        EmptyView()
+                    }
                 }
                 shopPayActions
             }
-            .padding(.vertical, 2)
             .accessibilityIdentifier("shopping.shop-pay")
-        } header: { InkBotSectionLabel {
-            Text("Shop Pay")
-        } }
+        }
     }
 
     @ViewBuilder private var shopPayActions: some View {
@@ -379,7 +361,7 @@ struct ShoppingPaymentsPageView: View {
                 .accessibilityIdentifier("shopping.shop-pay.turn-on")
             }
         case .needsSignIn(let name, let url, _):
-            HStack(spacing: 16) {
+            SettingsActionGroup {
                 if !model.readOnly {
                     Button("Sign In to Shop…") {
                         Task { await model.signInShopPay(serverName: name, url: url, window: router.presenter?.view.window) }
@@ -393,9 +375,8 @@ struct ShoppingPaymentsPageView: View {
                     .accessibilityIdentifier("shopping.shop-pay.turn-off")
                 }
             }
-            .buttonStyle(.borderless)
         case .connected(let name, _):
-            HStack(spacing: 16) {
+            SettingsActionGroup {
                 Button("Open in Connectors…") {
                     SettingsNavigator.openRoot("connectors", router: router)
                 }
@@ -408,9 +389,8 @@ struct ShoppingPaymentsPageView: View {
                     .accessibilityIdentifier("shopping.shop-pay.turn-off")
                 }
             }
-            .buttonStyle(.borderless)
         case .error(let name, let url, _):
-            HStack(spacing: 16) {
+            SettingsActionGroup {
                 if !model.readOnly {
                     Button("Sign In Again…") {
                         Task { await model.signInShopPay(serverName: name, url: url, window: router.presenter?.view.window) }
@@ -423,7 +403,6 @@ struct ShoppingPaymentsPageView: View {
                 }
                 .accessibilityIdentifier("shopping.shop-pay.connectors")
             }
-            .buttonStyle(.borderless)
         }
     }
 

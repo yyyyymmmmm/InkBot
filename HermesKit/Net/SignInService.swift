@@ -91,6 +91,79 @@ import UIKit
         return true
     }
 
+    /// The public status check identifies a protocol, not a device. Only the user's explicit
+    /// save action may exercise the session on a new, trusted address. Never switch the live
+    /// transport, retry a business call or sign the user out while testing an edit.
+    func validateRoutes(_ routes: GatewayRoutes?, for account: GatewayAccount) async throws {
+        let vault = store.vault
+        await vault.flush()
+        try Task.checkCancellation()
+        guard let stored = try vault.load()?.active, stored.gatewayAccount?.id == account.id,
+              stored.hasSession, !stored.isOpenClaw, stored.ssh == nil,
+              stored.routes == store.stored(account)?.routes else { throw GatewayFailure.connectionChanged }
+        let candidates: [GatewayRoutes?]
+        if let routes, routes.mode == .automatic {
+            let report = await GatewayRouting.check(routes)
+            candidates = try Self.validationRoutes(routes, report: report, stored: stored)
+        } else {
+            let lan = routes?.mode == .lanOnly
+            let url = routes.map { lan ? $0.lan : $0.remote } ?? account.baseURL
+            let probe = await GatewayRouting.check(url, lan: lan)
+            if let failure = Self.routeProbeFailure(probe, url: url, stored: stored) { throw failure }
+            candidates = [routes]
+        }
+        let live = activeClient as? LiveGatewayClient
+        var epoch = live?.account.id == account.id && live?.connectionState == .ready
+            ? live?.latestReady?["replay_epoch"]?.nonEmptyString : nil
+        for candidate in candidates {
+            try Task.checkCancellation()
+            guard currentAccount?.id == account.id, store.stored(account)?.routes == stored.routes else {
+                throw GatewayFailure.connectionChanged
+            }
+            let verified = try await GatewayConnection.validateRoute(stored: stored, routes: candidate, expectedEpoch: epoch)
+            epoch = verified.epoch
+        }
+    }
+
+    nonisolated private static func routeProbeFailure(_ probe: GatewayRouting.Probe, url: URL,
+                                                       stored: StoredAccount) -> GatewayFailure? {
+        if probe.available { return nil }
+        switch probe.issue {
+        case .timeout: return .timeout
+        case .tls: return .tls
+        case .unexpectedResponse:
+            // An Access-protected original endpoint may hide public status. Only the already
+            // configured origin gets its Access headers, and must still pass the socket check.
+            return stored.access != nil && url == stored.gatewayAccount?.baseURL ? nil : .notHermes
+        default: return .unreachable
+        }
+    }
+
+    /// Force each check to its own endpoint. An automatic fallback could otherwise make a
+    /// broken edit appear to work. A previously active route may be away on this network.
+    nonisolated static func validationRoutes(_ routes: GatewayRoutes, report: GatewayRouting.Report,
+                                             stored: StoredAccount) throws(GatewayFailure) -> [GatewayRoutes] {
+        guard routes.mode == .automatic, report.mode == .automatic else { throw .invalidDestination }
+        var known = Set([stored.gatewayAccount?.baseURL].compactMap { $0 })
+        if let previous = stored.routes {
+            if previous.mode != .remoteOnly { known.insert(previous.lan) }
+            if previous.mode != .lanOnly { known.insert(previous.remote) }
+        }
+        var candidates: [GatewayRoutes] = []
+        for (url, result, mode) in [(routes.lan, report.lan, GatewayRoutes.Mode.lanOnly),
+                                    (routes.remote, report.remote, .remoteOnly)] {
+            if let failure = routeProbeFailure(result, url: url, stored: stored) {
+                if known.contains(url), failure == .unreachable || failure == .timeout { continue }
+                throw failure
+            }
+            guard let fixed = GatewayRoutes(lan: routes.lan.absoluteString, remote: routes.remote.absoluteString,
+                                            mode: mode) else { throw .invalidDestination }
+            candidates.append(fixed)
+        }
+        guard !candidates.isEmpty else { throw .unreachable }
+        return candidates
+    }
+
     func setRoutes(_ routes: GatewayRoutes?, for account: GatewayAccount) throws {
         try store.setRoutes(routes, for: account)
         discardClient(for: account)

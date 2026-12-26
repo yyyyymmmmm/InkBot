@@ -24,6 +24,157 @@ nonisolated struct GatewayRouteTests {
         #expect(!routing.fallback(after: current))
     }
 
+    @Test func immediateLANSkipsRemoteDiscoveryAndSelectedHopIsReused() async {
+        let remoteChecks = Mutex(0)
+        let local = await GatewayRouting.preferLAN(routes()) { _, lan in
+            if !lan { remoteChecks.withLock { $0 += 1 } }
+            return true
+        }
+        #expect(local)
+        #expect(remoteChecks.withLock { $0 } == 0)
+        let routing = GatewayRouting()
+        routing.configure(base: base, routes: routes())
+        await routing.resolve { _ in local }
+        let hop = routing.hop
+        await routing.resolve { _ in Issue.record("Existing route probed again"); return false }
+        #expect(routing.hop == hop)
+        #expect(routing.active == routes().lan)
+    }
+
+    @Test func fastRemoteBoundsWaitForUnrelatedWiFiAndRespectsLANGrace() async {
+        let cancelled = Mutex(false)
+        let local = await GatewayRouting.preferLAN(routes(), grace: .milliseconds(15)) { _, lan in
+            guard lan else { return true }
+            do { try await Task.sleep(for: .seconds(3)) }
+            catch { cancelled.withLock { $0 = true } }
+            return true
+        }
+        #expect(!local)
+        #expect(cancelled.withLock { $0 })
+
+        let near = await GatewayRouting.preferLAN(routes(), grace: .seconds(1)) { _, lan in
+            if lan { try? await Task.sleep(for: .milliseconds(20)) }
+            return true
+        }
+        #expect(near)
+        let protected = await GatewayRouting.preferLAN(routes(), grace: .zero) { _, lan in
+            if lan { try? await Task.sleep(for: .milliseconds(20)) }
+            return lan
+        }
+        #expect(protected)
+    }
+
+    @Test func pendingLANHandoffIsScopedToExactlyOneRouteGeneration() async throws {
+        let routing = GatewayRouting()
+        routing.configure(base: base, routes: routes())
+        await routing.resolve { _ in false }
+        let previous = try #require(routing.candidate)
+        routing.pathChanged()
+        await routing.resolve { _ in false }
+        #expect(!routing.adopt(previous))
+        let current = try #require(routing.candidate)
+        #expect(routing.active == routes().remote)
+        #expect(routing.adopt(current))
+        #expect(routing.active == routes().lan)
+        #expect(!routing.adopt(current))
+        let lan = try #require(routing.hop)
+        #expect(routing.retryAfterFailure())
+        #expect(!routing.fallback(after: lan))
+        #expect(routing.active == routes().remote)
+        #expect(!routing.retryAfterFailure())
+        #expect(routing.active == nil)
+        await routing.resolve { _ in true }
+        #expect(routing.active == routes().lan)
+    }
+
+    @Test func rejectedLANSessionDoesNotCycleBackOnPublicStatusAlone() async throws {
+        let routing = GatewayRouting()
+        routing.configure(base: base, routes: routes())
+        await routing.resolve { _ in true }
+        let hop = try #require(routing.hop)
+        #expect(routing.fallback(after: hop))
+        #expect(routing.candidate == nil)
+        routing.pathChanged()
+        await routing.resolve { _ in Issue.record("Credentials were just refused on LAN"); return true }
+        #expect(routing.active == routes().remote)
+        routing.configure(base: base, routes: nil)
+        routing.configure(base: base, routes: routes())
+        await routing.resolve { _ in true }
+        #expect(!routing.fallback(after: hop))
+    }
+
+    /// A REST 401 can arrive long after the LAN socket reached ready. Reconcile the socket
+    /// on a second, authenticated connection without clearing the REST fallback decision.
+    @Test func aLiveLANSocketFollowsRESTFallbackAtIdle() async throws {
+        let ready = #"{"jsonrpc":"2.0","method":"event","params":{"type":"gateway.ready","payload":{"replay_epoch":"test"}}}"#
+        let lan = try LoopbackWebSocketServer(onOpen: { $0.sendText(ready) }, onRPC: { _, _ in })
+        let remote = try LoopbackWebSocketServer(onOpen: { $0.sendText(ready) }, onRPC: { peer, frame in
+            guard let id = frame["id"]?.int else { return }
+            peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{"remote":true}}"#)
+        })
+        let localPort = try await lan.start()
+        defer { lan.stop() }
+        let remotePort = try await remote.start()
+        defer { remote.stop() }
+        let routes = try #require(GatewayRoutes(lan: "http://127.0.0.1:\(localPort)",
+                                                remote: "http://127.0.0.1:\(remotePort)", mode: .automatic))
+        var stored = StoredAccount(url: routes.remote.absoluteString, username: "tester")
+        stored.routes = routes
+        let transport = HTTPTransport()
+        transport.routing.configure(base: routes.remote, routes: routes)
+        await transport.routing.resolve { _ in true }
+        let vault = Fixtures.testVault("fallback-\(UUID().uuidString)")
+        defer { vault.removeAll() }
+        let client = LiveGatewayClient(stored: stored, transport: transport, vault: vault, verified: false, watchNetwork: false)
+        defer { client.shutdown() }
+        try await waitFor(client, .ready, within: 8)
+        #expect(client.activeGatewayRoute == routes.lan)
+        let hop = try #require(transport.routing.hop)
+        #expect(transport.routing.fallback(after: hop))
+        transport.routeFallback.value?()
+        try await eventually(within: 5, "socket follows remote REST route") { client.activeGatewayRoute == routes.remote }
+        #expect(transport.routing.candidate == nil)
+        #expect(client.state == .ready)
+        let reply = try await client.call("profiles.list", [:], timeout: .seconds(5))
+        #expect(reply["remote"]?.bool == true)
+    }
+
+    @Test func onlyExactTicketPathCanRetryAPost() throws {
+        let routing = GatewayRouting()
+        routing.configure(base: base, routes: routes())
+        var ticket = URLRequest(url: try GatewayAddress.endpoint(base: base, path: SettingsAuthPath.authWsTicket))
+        ticket.httpMethod = "POST"
+        #expect(routing.isHandshake(ticket))
+        for path in ["/files" + SettingsAuthPath.authWsTicket, SettingsAuthPath.authMe, SettingsAuthPath.authWsTicket + "?echo=1"] {
+            ticket.url = try GatewayAddress.endpoint(base: base, path: path)
+            #expect(!routing.isHandshake(ticket))
+        }
+    }
+
+    @Test func diagnosticStatusChecksAreAnonymousAndRequireHermes() async throws {
+        let server = try LoopbackHTTP { req in
+            (200, Data((req.path == SettingsAuthPath.status ? #"{"auth_providers":[]}"# : #"{"other":true}"#).utf8))
+        }
+        let port = try await server.start()
+        defer { server.stop() }
+        let url = try #require(URL(string: "http://127.0.0.1:\(port)"))
+        let up = await GatewayRouting.check(url, lan: false)
+        let unexpected = await GatewayRouting.check(url.appendingPathComponent("other"), lan: false)
+        #expect(up.available && (up.milliseconds ?? 0) > 0)
+        #expect(!unexpected.available && unexpected.issue == .unexpectedResponse)
+        #expect(server.requests.count == 2)
+        for request in server.requests {
+            #expect(request.method == "GET")
+            #expect(request.body.isEmpty)
+            #expect(request.authorization == nil)
+            #expect(request.headers["cookie"] == nil)
+            #expect(request.headers["cf-access-client-secret"] == nil)
+        }
+        #expect(GatewayRouting.Report(lan: up, remote: unexpected, mode: .automatic).usable)
+        #expect(!GatewayRouting.Report(lan: up, remote: unexpected, mode: .remoteOnly).usable)
+        #expect(GatewayRouting.Report(lan: up, remote: unexpected, mode: .lanOnly).usable)
+    }
+
     @Test func legacyAndRoundTrip() throws {
         let legacy = Data(#"{"url":"https://account.example.com/root","username":"test"}"#.utf8)
         var account = try JSONDecoder().decode(StoredAccount.self, from: legacy)

@@ -36,12 +36,12 @@ extension AppModel {
             }
 
             if acc.id == primaryId {
-                let tone: GatewayConnectionTone = switch connection {
+                let tone: GatewayConnectionTone = switch connection.forDisplay {
                 case .ready: .online
                 case .connecting, .reconnecting: .pending
                 case .offline, .signedOut: .offline
                 }
-                let statusLabel: String? = switch connection {
+                let statusLabel: String? = switch connection.forDisplay {
                 case .ready: nil
                 case .connecting, .reconnecting: "Connecting…"
                 case .offline: "Offline"

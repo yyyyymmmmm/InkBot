@@ -114,9 +114,8 @@ struct ProviderAccountsSection: View {
                 Button {
                     openPKCESignIn(account)
                 } label: {
-                    Label(ProviderServerWords.label(account.effectiveSignInLabel), systemImage: "safari")
+                    SettingsRowLabel(title: ProviderServerWords.label(account.effectiveSignInLabel), systemImage: "safari")
                 }
-                .inkBotRowPadding(4)
                 .accessibilityIdentifier("provider-accounts.pkce-signin")
             }
 
@@ -125,10 +124,9 @@ struct ProviderAccountsSection: View {
                     if DeviceWord.isMac {
                         MacAddRowLabel(title: addButtonTitle(count: views.count))
                     } else {
-                        Label(addButtonTitle(count: views.count), systemImage: "plus")
+                        SettingsRowLabel(title: addButtonTitle(count: views.count), systemImage: "plus")
                     }
                 }
-                .inkBotRowPadding(4)
                 .accessibilityIdentifier("provider-accounts.add")
             }
 
@@ -171,34 +169,27 @@ struct ProviderAccountsSection: View {
     }
 
     private func singleAccountFallbackRow(_ account: OAuthProviderRow) -> some View {
-        HStack(spacing: dp(12)) {
+        let detail = account.inherited
+            ? String(localized: "Inherited from the default profile on \(HostWord.localizedPhrase)")
+            : account.subtitle.map(ProviderServerWords.label) ?? String(localized: "Connected on \(HostWord.localizedPhrase)")
+        return HStack(spacing: dp(SettingsListMetrics.iconGap)) {
             Circle()
-                .fill(Color(uiColor: .systemGreen))
+                .fill(Color.inkBotGreen)
                 .frame(width: dp(8), height: dp(8))
+                .frame(width: dp(SettingsListMetrics.iconSlot))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: dp(2)) {
-                HStack(spacing: dp(6)) {
-                    Text(account.detail.map(ProviderServerWords.label) ?? String(localized: "Signed In"))
-                        .foregroundStyle(Color.inkBotLabel)
-                    if account.inherited {
-                        Text("Inherited")
-                            .font(Font.inkBot(.caption2, weight: .semibold))
-                            .foregroundStyle(Color.inkBotLabel2)
-                            .padding(.horizontal, dp(6))
-                            .padding(.vertical, dp(2))
-                            .background(Capsule().fill(Color.inkBotTint.opacity(0.12)))
-                            .accessibilityIdentifier("provider-page.account.inherited")
-                    }
-                }
-                Text(account.inherited
-                     ? String(localized: "Inherited from the default profile on \(HostWord.localizedPhrase)")
-                     : (account.subtitle.map(ProviderServerWords.label) ?? String(localized: "Connected on \(HostWord.localizedPhrase)")))
-                    .font(Font.inkBot(.footnote))
+            Text(account.detail.map(ProviderServerWords.label) ?? String(localized: "Signed In"))
+                .foregroundStyle(Color.inkBotLabel)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if account.inherited {
+                Text("Inherited")
+                    .font(Font.inkBot(.subheadline))
                     .foregroundStyle(Color.inkBotLabel2)
+                    .accessibilityIdentifier("provider-page.account.inherited")
             }
-            Spacer(minLength: 8)
         }
-        .inkBotRowPadding(4)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(detail)
         .accessibilityIdentifier("provider-page.account")
     }
 
@@ -230,9 +221,8 @@ struct ProviderAccountsSection: View {
                 guard let safe = OAuthURLPolicy.validatedURL(url.absoluteString) else { return }
                 UIApplication.shared.open(safe)
             } label: {
-                Label(ProviderServerWords.label(account.connectionsLabel ?? "Manage Connections"), systemImage: "arrow.up.right.square")
+                SettingsRowLabel(title: ProviderServerWords.label(account.connectionsLabel ?? "Manage Connections"), systemImage: "arrow.up.right.square")
             }
-            .inkBotRowPadding(4)
             .accessibilityIdentifier("provider-accounts.connections-url")
         }
         ForEach(account.links) { link in
@@ -241,9 +231,8 @@ struct ProviderAccountsSection: View {
                     guard let safe = OAuthURLPolicy.validatedURL(url.absoluteString) else { return }
                     UIApplication.shared.open(safe)
                 } label: {
-                    Label(ProviderServerWords.label(link.label), systemImage: "link")
+                    SettingsRowLabel(title: ProviderServerWords.label(link.label), systemImage: "link")
                 }
-                .inkBotRowPadding(4)
             }
         }
         if !model.readOnly, account.connected, account.canSignOut, account.splitSignOut {
@@ -373,45 +362,65 @@ private struct ProviderAccountRow: View {
 
     private var dotColor: Color {
         switch item.tone {
-        case .ready: Color(uiColor: .systemGreen)
+        case .ready: Color.inkBotGreen
         case .warning, .limited: Color.inkBotOrange
         case .expired: Color.inkBotRed
         }
     }
 
+    private var accountTitle: some View {
+        HStack(alignment: .firstTextBaseline, spacing: dp(InkBotSpacing.controlGap)) {
+            Circle().fill(dotColor).frame(width: dp(8), height: dp(8)).accessibilityHidden(true)
+            Text(item.displayName)
+                .foregroundStyle(Color.inkBotLabel)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var badges: some View {
+        HStack(spacing: dp(InkBotSpacing.controlGap)) {
+            Text(item.kindBadge)
+                .font(Font.inkBot(.caption, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel2)
+                .padding(.horizontal, dp(6))
+                .padding(.vertical, dp(2))
+                .background(Capsule().fill(Color.inkBotFill3))
+            if showActiveBadge && item.isPrimary {
+                Text("Active")
+                    .font(Font.inkBot(.caption, weight: .semibold))
+                    .foregroundStyle(Color.inkBotGreen)
+                    .padding(.horizontal, dp(6))
+                    .padding(.vertical, dp(2))
+                    .background(Capsule().fill(Color.inkBotGreen.opacity(0.12)))
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var spokenLabel: String {
+        var words = [item.displayName, item.kindBadge]
+        if showActiveBadge && item.isPrimary { words.append(String(localized: "Active")) }
+        words.append(removing ? String(localized: "Removing…") : item.detailLine)
+        return words.joined(separator: ", ")
+    }
+
     var body: some View {
-        HStack(alignment: .center, spacing: dp(12)) {
-            VStack(alignment: .leading, spacing: dp(4)) {
-                HStack(alignment: .center, spacing: dp(8)) {
-                    Circle()
-                        .fill(dotColor)
-                        .frame(width: dp(8), height: dp(8))
-                        .accessibilityHidden(true)
-                    Text(item.displayName)
-                        .foregroundStyle(Color.inkBotLabel)
-                        .lineLimit(1)
-                    Text(item.kindBadge)
-                        .font(Font.inkBot(.caption2, weight: .medium))
-                        .foregroundStyle(Color.inkBotLabel2)
-                        .padding(.horizontal, dp(6))
-                        .padding(.vertical, dp(2))
-                        .background(Capsule().fill(Color.inkBotFill3))
-                    if showActiveBadge && item.isPrimary {
-                        Text("Active")
-                            .font(Font.inkBot(.caption2, weight: .semibold))
-                            .foregroundStyle(Color(uiColor: .systemGreen))
-                            .padding(.horizontal, dp(6))
-                            .padding(.vertical, dp(2))
-                            .background(Capsule().fill(Color(uiColor: .systemGreen).opacity(0.12)))
+        HStack(alignment: .center, spacing: dp(InkBotSpacing.itemGap)) {
+            VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: dp(InkBotSpacing.controlGap)) { accountTitle; badges }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
+                        accountTitle
+                        badges.padding(.leading, dp(InkBotSpace.s16))
                     }
-                    Spacer(minLength: 0)
                 }
 
                 Text(removing ? String(localized: "Removing…") : item.detailLine)
                     .font(Font.inkBot(.footnote))
                     .monospacedDigit()
                     .foregroundStyle(item.tone == .limited || item.tone == .expired ? dotColor : Color.inkBotLabel2)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, dp(16))
 
                 if let left = item.leftFraction, !removing {
@@ -427,9 +436,9 @@ private struct ProviderAccountRow: View {
             }
         }
         .inkBotRowPadding(4)
-        .springSwipeActions() {
+        .springSwipeActions {
             if !readOnly, !removing {
-                Button("Remove", action: onRemove).tint(.red)
+                SwipeCommand(String(localized: "Remove"), "minus.circle", InkBotPalette.actionRed, action: onRemove)
             }
         }
         .contextMenu {
@@ -438,7 +447,7 @@ private struct ProviderAccountRow: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(item.displayName), \(item.kindBadge), \(item.detailLine)")
+        .accessibilityLabel(spokenLabel)
         .accessibilityIdentifier("provider-account.\(item.entry.id)")
     }
 }
@@ -466,16 +475,10 @@ struct ProviderPoolStrategyPicker: View {
                             Haptics.play(.selection)
                             store.set(CredentialPoolSupport.strategyConfigKey(for: providerId), .string(option.rawValue))
                         } label: {
-                            VStack(alignment: .leading, spacing: dp(4)) {
-                                InkBotOptionRowLabel(title: option.title, selected: option == selected)
-                                Text(option.detail)
-                                    .font(Font.inkBot(.footnote))
-                                    .foregroundStyle(Color.inkBotLabel2)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .padding(.vertical, dp(4))
-                            .contentShape(Rectangle())
+                            InkBotOptionRowLabel(title: option.title, selected: option == selected)
                         }
+                        .accessibilityHint(option.detail)
+                        .inkBotRadioRow()
                         .disabled(readOnly)
                         .accessibilityAddTraits(option == selected ? .isSelected : [])
                         .accessibilityIdentifier("provider-strategy.\(option.rawValue)")
@@ -756,12 +759,12 @@ private struct OAuthPKCESignInView: View {
     @State private var completed = false
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             if let failure {
                 Section {
                     Text(failure)
                         .font(Font.inkBot(.footnote))
-                        .foregroundStyle(Color(uiColor: .systemRed))
+                        .foregroundStyle(Color.inkBotRed)
                         .accessibilityIdentifier("pkce-signin.error")
                 }
             }
@@ -834,8 +837,6 @@ private struct OAuthPKCESignInView: View {
                 }
             }
         }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
         .task {
             await startAndPoll()
         }

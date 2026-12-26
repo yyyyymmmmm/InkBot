@@ -26,7 +26,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "活跃于 %@"
+            "value": "上次活跃于 %@"
           }
         }
       }
@@ -76,7 +76,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "目前无法连接运行 Hermes 的电脑，请重试。"
+            "value": "无法连接 Hermes 主机，请重试"
           }
         }
       }
@@ -86,7 +86,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法连接运行 Hermes 的电脑。请检查网络及 Tailscale 或 VPN，然后重试。"
+            "value": "无法连接 Hermes 主机，请检查网络、Tailscale 或 VPN"
           }
         }
       }
@@ -106,7 +106,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "InkBot 无法确认分享是否送达，请先查看聊天再重发。"
+            "value": "送达未确认，重发前请先查看会话"
           }
         },
         "en": {
@@ -122,7 +122,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "InkBot 无法读取登录信息。请打开 InkBot 后重新分享。"
+            "value": "无法读取登录信息，请打开 InkBot 后重新分享"
           }
         },
         "en": {
@@ -138,7 +138,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "InkBot 无法读取「%@」。"
+            "value": "无法读取「%@」"
           }
         },
         "en": {
@@ -154,7 +154,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "InkBot 已切换网关。请打开 InkBot 加载智能体后重新分享。"
+            "value": "网关已切换，请打开 InkBot 加载智能体后重新分享"
           }
         },
         "en": {
@@ -190,7 +190,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 InkBot 并登录网关，然后重新分享。"
+            "value": "请在 InkBot 登录网关后重新分享"
           }
         },
         "en": {
@@ -206,7 +206,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 InkBot 加载智能体列表，然后重新分享。"
+            "value": "请打开 InkBot 加载智能体后重新分享"
           }
         },
         "en": {
@@ -222,7 +222,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开一次 InkBot，即可在这里看到你的智能体。"
+            "value": "打开一次 InkBot 即可查看智能体"
           }
         },
         "en": {
@@ -238,7 +238,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开一次 InkBot 完成更新，然后重新分享。"
+            "value": "请打开 InkBot 完成更新后重新分享"
           }
         },
         "en": {
@@ -270,7 +270,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先在 InkBot 中打开此智能体，然后再向它分享。"
+            "value": "请在 InkBot 打开此智能体后重新分享"
           }
         },
         "en": {
@@ -306,7 +306,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请移除此项，或取消后重新分享。"
+            "value": "移除此项，或取消后重新分享"
           }
         }
       }
@@ -336,7 +336,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已取消发送。"
+            "value": "已取消发送"
           }
         }
       }
@@ -366,7 +366,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发送时已移除位置和相机信息"
+            "value": "已移除位置和相机信息"
           }
         }
       }
@@ -376,7 +376,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关响应前连接发生了变化，请重试。"
+            "value": "连接已变更，请重试"
           }
         }
       }
@@ -386,7 +386,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有可发送的内容。"
+            "value": "没有可发送的内容"
           }
         }
       }
@@ -396,7 +396,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此智能体正忙，请稍后重试。"
+            "value": "智能体正忙，请稍后重试"
           }
         }
       }
@@ -406,7 +406,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此设备不信任网关的 HTTPS 证书。"
+            "value": "此设备不信任网关的 HTTPS 证书"
           }
         }
       }
@@ -416,7 +416,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关地址必须以 https:// 开头。"
+            "value": "网关地址须以 https:// 开头"
           }
         }
       }
@@ -436,7 +436,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启 Tailscale 以连接运行 Hermes 的电脑。"
+            "value": "请开启 Tailscale 连接 Hermes 主机"
           }
         }
       }
@@ -446,7 +446,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "解锁你的 %@ 后即可分享。"
+            "value": "请先解锁 %@ 再分享"
           }
         }
       }
@@ -456,7 +456,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在上传第 %lld 项，共 %lld 项…"
+            "value": "正在上传 %lld/%lld…"
           }
         }
       }
@@ -486,7 +486,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关无法完成请求，请重试。"
+            "value": "网关请求失败，请重试"
           }
         }
       }
@@ -496,7 +496,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关找不到此智能体的聊天。请先在 InkBot 中打开它，然后重新分享。"
+            "value": "未找到会话，请在 InkBot 打开该智能体后重新分享"
           }
         },
         "en": {
@@ -512,7 +512,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关未接受这次分享。"
+            "value": "网关拒绝了分享"
           }
         }
       }
@@ -522,7 +522,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关结束了这台 %@ 的会话。请打开 InkBot 重新登录。"
+            "value": "%@ 上的会话已结束，请在 InkBot 重新登录"
           }
         },
         "en": {
@@ -538,7 +538,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关处理这次分享时遇到问题，请一分钟后重试。"
+            "value": "分享失败，请一分钟后重试"
           }
         }
       }
@@ -548,7 +548,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关正忙，请一分钟后重试。"
+            "value": "网关正忙，请一分钟后重试"
           }
         }
       }
@@ -558,7 +558,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关响应超时，可能正忙，请重试。"
+            "value": "网关响应超时，请重试"
           }
         }
       }
@@ -578,7 +578,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "「%@」超过附件大小上限 %@。"
+            "value": "「%@」超过附件大小上限 %@"
           }
         }
       }
@@ -588,135 +588,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "「%@」超过附件大小上限。"
-          }
-        }
-      }
-    },
-    "InkBot couldn’t confirm the share arrived. Check the chat before sending again.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "InkBot 无法确认分享是否送达，请先查看聊天再重发。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "InkBot couldn’t confirm the share arrived. Check the chat before sending again."
-          }
-        }
-      }
-    },
-    "InkBot couldn’t read your sign-in. Open InkBot, then share again.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "InkBot 无法读取登录信息。请打开 InkBot 后重新分享。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "InkBot couldn’t read your sign-in. Open InkBot, then share again."
-          }
-        }
-      }
-    },
-    "InkBot couldn’t read “%@”.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "InkBot 无法读取「%@」。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "InkBot couldn’t read “%@”."
-          }
-        }
-      }
-    },
-    "InkBot switched gateways. Open InkBot so your bots appear here, then share again.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "InkBot 已切换网关。请打开 InkBot 加载智能体后重新分享。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "InkBot switched gateways. Open InkBot so your bots appear here, then share again."
-          }
-        }
-      }
-    },
-    "Open InkBot and sign in to your gateway, then share again.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开 InkBot 并登录网关，然后重新分享。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open InkBot and sign in to your gateway, then share again."
-          }
-        }
-      }
-    },
-    "Open InkBot once so your bots appear here, then share again.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开 InkBot 加载智能体列表，然后重新分享。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open InkBot once so your bots appear here, then share again."
-          }
-        }
-      }
-    },
-    "Open InkBot once so your bots appear here.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开一次 InkBot，即可在这里看到你的智能体。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open InkBot once so your bots appear here."
-          }
-        }
-      }
-    },
-    "Open InkBot once to finish updating, then share again.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开一次 InkBot 完成更新，然后重新分享。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open InkBot once to finish updating, then share again."
+            "value": "「%@」超过附件大小上限"
           }
         }
       }
@@ -726,7 +598,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在 InkBot 中手动打开该聊天。"
+            "value": "请在 InkBot 中打开该会话"
           }
         },
         "en": {
@@ -737,82 +609,18 @@
         }
       }
     },
-    "Open this bot in InkBot first": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先在 InkBot 中打开此智能体"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open this bot in InkBot first"
-          }
-        }
-      }
-    },
-    "Open this bot in InkBot once, then share to it.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先在 InkBot 中打开此智能体，然后再向它分享。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open this bot in InkBot once, then share to it."
-          }
-        }
-      }
-    },
     "This Hermes is reached over SSH, which only InkBot itself can open. Open InkBot and send it from there.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个 Hermes 通过 SSH 连接，只有 InkBot 本身能打开。请打开 InkBot 并从那里发送。"
+            "value": "此网关使用 SSH，请在 InkBot 内发送。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "This Hermes is reached over SSH, which only InkBot itself can open. Open InkBot and send it from there."
-          }
-        }
-      }
-    },
-    "Your gateway couldn’t find this bot’s chat. Open it in InkBot, then share again.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "网关找不到此智能体的聊天。请先在 InkBot 中打开它，然后重新分享。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your gateway couldn’t find this bot’s chat. Open it in InkBot, then share again."
-          }
-        }
-      }
-    },
-    "Your gateway ended this %@’s session. Open InkBot to sign in again.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "网关结束了这台 %@ 的会话。请打开 InkBot 重新登录。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your gateway ended this %@’s session. Open InkBot to sign in again."
           }
         }
       }
@@ -832,7 +640,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一次最多分享 10 张照片和 10 个文件。"
+            "value": "一次最多分享 10 张照片和 10 个文件"
           }
         }
       }
@@ -842,7 +650,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关没有可用于上传的文件夹。"
+            "value": "网关没有可用的上传文件夹"
           }
         }
       }
@@ -852,7 +660,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关无法打开此智能体的聊天。"
+            "value": "网关无法打开该智能体的会话"
           }
         }
       }
@@ -862,7 +670,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关未接受「%@」。"
+            "value": "网关拒绝了「%@」"
           }
         }
       }
@@ -872,7 +680,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关拒绝了这么大的文件。"
+            "value": "文件过大，网关已拒收"
           }
         }
       }
@@ -882,7 +690,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关的回复 InkBot 无法理解。"
+            "value": "无法识别网关回复"
           }
         },
         "en": {
@@ -898,7 +706,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关未保存「%@」。"
+            "value": "网关未保存「%@」"
           }
         }
       }
@@ -908,7 +716,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关未建立连接。"
+            "value": "网关未连接"
           }
         }
       }

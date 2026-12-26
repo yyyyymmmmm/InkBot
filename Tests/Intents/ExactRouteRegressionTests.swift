@@ -1,8 +1,113 @@
 import Foundation
 import Testing
+import UIKit
 @testable import InkBot
 
 @MainActor struct ExactRouteRegressionTests {
+    @Test func routedChatReplacesOnlyTheTargetDetailAndBackReturnsToItsList() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let tabs = MainTabController(services: TabRecordingServices()) { ChatViewController(session: $0) }
+        tabs.loadViewIfNeeded()
+        tabs.select(.sessions)
+        let source = try #require(tabs.listStack(.sessions))
+        let target = try #require(tabs.listStack(.bots))
+        let list = try #require(target.viewControllers.first)
+        let original = UIViewController()
+        source.pushViewController(original, animated: false)
+        target.pushViewController(UIViewController(), animated: false)
+        let chat = ChatViewController(session: UnavailableChat(title: "Notes", profile: "ivy", head: nil))
+        #expect(tabs.placeRoutedChat(chat, bot: true))
+        #expect(tabs.selectedViewController === target)
+        #expect(source.topViewController === original)
+        #expect(target.topViewController === chat)
+        #expect(target.viewControllers.count == 2)
+        #expect(target.transitionCoordinator?.isAnimated != true)
+        target.popViewController(animated: false)
+        #expect(target.topViewController === list)
+    }
+
+    @Test func phoneDrawerIsKeptForRejectedRoutesAndClearedForAcceptedOnes() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let tabs = MainTabController(services: TabRecordingServices()) { ChatViewController(session: $0) }
+        window.rootViewController = tabs
+        window.isHidden = false
+        defer {
+            tabs.inkBotDrawer.close(animated: false)
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        window.layoutIfNeeded()
+        let stack = try #require(tabs.selectedViewController as? UINavigationController)
+        let list = try #require(stack.topViewController)
+        let drawer = tabs.inkBotDrawer
+        drawer.toggle()
+        let overlay = try #require(tabs.children.first { $0 is InkBotDrawerController })
+        let rejected = await tabs.clearForRoute(valid: { false })
+        #expect(!rejected)
+        #expect(overlay.parent === tabs)
+        let cleared = await tabs.clearForRoute()
+        #expect(cleared)
+        #expect(overlay.parent == nil)
+        #expect(stack.topViewController === list)
+
+        drawer.toggle()
+        for _ in 0..<200 where !drawer.isOpen { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(drawer.isOpen)
+        KeyCommands.openQuickSearch(in: tabs)
+        let search = try #require(stack.topViewController)
+        #expect(search !== list)
+        #expect(search.navigationItem.titleView is UISearchBar)
+        #expect(stack.transitionCoordinator?.isAnimated != true)
+        for _ in 0..<200 where tabs.children.contains(where: { $0 is InkBotDrawerController }) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(!tabs.children.contains { $0 is InkBotDrawerController })
+        stack.popViewController(animated: false)
+        #expect(stack.topViewController === list)
+    }
+
+    @Test func homeSearchHonorsKeptSheet() async {
+        let rig = IntentsRig()
+        ShortcutPolicy.activate(url: IntentsFixture.url, username: IntentsFixture.username, rig.defaults)
+        rig.host.keepSheet = true
+        await rig.runtime.route("search", id: "", epoch: ShortcutPolicy.epoch(rig.defaults))
+        #expect(rig.host.searches == 0)
+        #expect(rig.host.notices.isEmpty)
+        #expect(rig.events == ["search", "kept search"])
+    }
+
+    @Test func talkReturnRequiresOriginalLiveChatAndClient() {
+        let client = FakeGatewayClient()
+        func voiceChat() -> LiveChatSession {
+            let chat = LiveChatSession(client: client, account: client.account, profile: "ivy", storedSessionId: "s1",
+                                       title: "", head: nil, cache: makeTempCache(), resolveSessionId: nil)
+            chat.menus.isBotChat = true
+            return chat
+        }
+        let live = voiceChat()
+        let target = TalkController.PillTarget(chat: live, storedSessionId: "s1", profile: "ivy")
+        #expect(TalkWiring.canReturn(to: live, target: target, client: client))
+        #expect(!TalkWiring.canReturn(to: voiceChat(), target: target, client: client))
+        #expect(!TalkWiring.canReturn(to: live, target: nil, client: client))
+        #expect(!TalkWiring.canReturn(to: live, target: target, client: FakeGatewayClient()))
+        live.chatGone = true
+        #expect(!TalkWiring.canReturn(to: live, target: target, client: client))
+    }
+
+    @Test func quickTileResolvesExactProfileOrUnambiguousLegacyChat() {
+        let ivy = SessionSummary(id: "s1", profile: "ivy", title: "Trip", preview: nil, lastActive: nil,
+                                 source: nil, unread: false, isRunning: false)
+        var other = ivy
+        other.profile = "other"
+        #expect(QuickActionsRouter.chatSession(profile: "ivy", sessionId: "s1", in: [other, ivy]) == ivy)
+        #expect(QuickActionsRouter.chatSession(profile: "ivy", sessionId: "s1", in: [other]) == nil)
+        #expect(QuickActionsRouter.chatSession(profile: "ivy", sessionId: "s2", in: [ivy]) == nil)
+        #expect(QuickActionsRouter.chatSession(profile: "", sessionId: "s1", in: [other, ivy]) == nil)
+        #expect(QuickActionsRouter.chatSession(profile: "", sessionId: "s1", in: [ivy]) == ivy)
+    }
+
     @Test func missingTaskOrReassignedOwnerCannotAuthorizeDismissal() {
         let tasks = [TodoTask(id: "task1", title: "Trip", who: "bot", bot: "ivy")]
         #expect(!AlertRouteTicket.contains("task2", profile: "ivy", tasks: tasks, goals: []))

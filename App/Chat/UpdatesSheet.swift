@@ -34,7 +34,7 @@ final class HelperStatusSheetViewController: UIViewController {
         reportsButton.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             self.reports.title = String(localized: "Reports & Steps")
-            self.navigationController?.pushViewController(self.reports, animated: true)
+            self.navigationController?.pushViewController(self.reports, animated: !InkBotMotion.reduced)
         }, for: .touchUpInside)
         reportsButton.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scroll)
@@ -176,7 +176,7 @@ final class UpdatesSheetViewController: UITableViewController {
         tableView.reloadData()
         fitSheet()
         // A reader at the end follows what arrives; one reading further up keeps their place.
-        if grew, atEnd, !next.members.isEmpty {
+        if grew, atEnd, !next.members.isEmpty, !tableView.isDragging, !tableView.isDecelerating, !InkBotAccessibility.voiceOver {
             tableView.layoutIfNeeded()
             tableView.scrollToRow(at: IndexPath(row: next.members.count - 1, section: 0), at: .bottom, animated: !InkBotMotion.reduced)
         }
@@ -244,7 +244,7 @@ final class UpdatesSheetViewController: UITableViewController {
         let whole = UISheetPresentationController.Detent.custom(identifier: .large) { context in
             needed <= context.maximumDetentValue * share ? nil : context.maximumDetentValue
         }
-        if animated, view.window != nil {
+        if animated, !InkBotMotion.reduced, view.window != nil {
             sheet.animateChanges { sheet.detents = [fit, half, whole] }
         } else {
             sheet.detents = [fit, half, whole]
@@ -293,7 +293,7 @@ final class UpdatesSheetViewController: UITableViewController {
             : hooks.stepsPage(member.messageId, member.steps)
         guard let page else { return }
         Haptics.play(.selection)
-        navigationController?.pushViewController(page, animated: true)
+        navigationController?.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 
     #if DEBUG
@@ -379,8 +379,20 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
         timeLabel.setContentHuggingPriority(.required, for: .horizontal)
         timeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         let headRow = UIStackView(arrangedSubviews: [titleLabel, timeLabel])
-        headRow.spacing = dp(8)
-        headRow.alignment = .firstBaseline
+        let fit = { [headRow, timeLabel] (category: UIContentSizeCategory) in
+            let large = category.isAccessibilityCategory
+            headRow.axis = large ? .vertical : .horizontal
+            headRow.spacing = large ? dp(2) : dp(8)
+            headRow.alignment = large ? .fill : .firstBaseline
+            timeLabel.numberOfLines = large ? 0 : 1
+            timeLabel.setContentCompressionResistancePriority(large ? .defaultHigh : .required, for: .horizontal)
+        }
+        fit(traitCollection.preferredContentSizeCategory)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (cell: UpdateCardCell, _) in
+            fit(cell.traitCollection.preferredContentSizeCategory)
+        }
+        timeLabel.isAccessibilityElement = false
+        titleLabel.accessibilityTraits.insert(.header)
 
         wordsClip.clipsToBounds = true
         words.translatesAutoresizingMaskIntoConstraints = false
@@ -396,6 +408,9 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: 0, bottom: dp(2), trailing: 0)
         more.configuration = config
         more.contentHorizontalAlignment = .leading
+        let moreHeight = more.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44))
+        moreHeight.priority = .defaultHigh
+        moreHeight.isActive = true
         more.accessibilityIdentifier = "updates.more"
         more.addAction(UIAction { [weak self] _ in self?.onMore?() }, for: .touchUpInside)
         #if targetEnvironment(macCatalyst)
@@ -432,11 +447,11 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
             badge.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
             // The badge sits centred on the card's first line of words, as a step's does.
             badge.centerYAnchor.constraint(equalTo: titleLabel.firstBaselineAnchor, constant: -titleLabel.font.capHeight / 2),
-            railUp.widthAnchor.constraint(equalToConstant: dp(2)),
+            railUp.widthAnchor.constraint(equalToConstant: dp(1)),
             railUp.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
             railUp.topAnchor.constraint(equalTo: contentView.topAnchor),
             railUp.bottomAnchor.constraint(equalTo: badge.topAnchor, constant: -dp(4)),
-            railDown.widthAnchor.constraint(equalToConstant: dp(2)),
+            railDown.widthAnchor.constraint(equalToConstant: dp(1)),
             railDown.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
             railDown.topAnchor.constraint(equalTo: badge.bottomAnchor, constant: dp(4)),
             railDown.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
@@ -548,7 +563,7 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
         textSelector?.refresh()
         #endif
 
-        configureRows(member, style: style)
+        configureRows(member)
         // A card with only its title (a note, a one-line work line) keeps the title centred in it.
         // Rows bring their own 7 pt above and below their words: the card's edge and its title keep their distance.
         let onlyRows = wordsClip.isHidden && !rows.isHidden
@@ -565,17 +580,25 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
     private var faced = false
 
     /// A work line's steps, or a files member's files and Review Changes: a row each, opening its page.
-    private func configureRows(_ member: UpdateMemberRow, style: ChatStyle) {
-        struct Line { var glyph: ChatGlyph; var title: String; var detail: String?; var failed = false; var action = false }
+    private func configureRows(_ member: UpdateMemberRow) {
+        struct Line {
+            var glyph: ChatGlyph
+            var title: String
+            var detail: String?
+            var status: String? = nil
+            var state: ToolCall.State = .done
+            var action = false
+        }
         var lines: [Line] = []
         if !member.files.isEmpty {
             lines = member.files.map { Line(glyph: .file, title: $0.name, detail: UpdateCardCell.fileCounts($0)) }
             lines.append(Line(glyph: .explore, title: String(localized: "Review Changes"), detail: nil, action: true))
         } else if !member.steps.isEmpty {
             for call in Self.shownSteps(member) {
-                let title = ChatRunSummary.summarize([call], live: false)
-                lines.append(Line(glyph: Self.stepGlyph(title), title: title, detail: Self.detail(call, title: title),
-                                  failed: call.state == .failed))
+                let line = ToolLines.line(call)
+                let title = StepLineCell.words(call, line: line)
+                let detail = StepLineCell.codePreview(line) ?? Self.detail(call, title: title)
+                lines.append(Line(glyph: .step(call), title: title, detail: detail, status: StepLineCell.status(call), state: call.state))
             }
             if member.steps.count > Self.stepLimit {
                 lines.append(Line(glyph: .other, title: String(localized: "All \(member.steps.count) Steps"), detail: nil, action: true))
@@ -593,24 +616,18 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
             row.isHidden = i >= lines.count
             guard i < lines.count else { continue }
             let line = lines[i]
-            row.configure(glyph: line.glyph, title: line.title, detail: line.detail, failed: line.failed, action: line.action,
-                          rule: i > 0)
+            row.configure(glyph: line.glyph, title: line.title, detail: line.detail, status: line.status, state: line.state,
+                          action: line.action, rule: i > 0)
         }
     }
 
     /// [files] A file's edits and lines after its name ("2 edits · +3 −1"); nil when its diffs counted nothing.
     static func fileCounts(_ file: ChangedFile) -> String? {
         var parts: [String] = []
-        if file.edits > 1 { parts.append("\(file.edits) edits") }
+        if file.edits > 1 { parts.append(String(localized: "\(file.edits) edits")) }
         let lines = [file.added > 0 ? "+\(file.added)" : nil, file.removed > 0 ? "−\(file.removed)" : nil].compactMap { $0 }
         if !lines.isEmpty { parts.append(lines.joined(separator: " ")) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    /// A step's glyph: a delegated task is a helper's work, so it takes the helpers' small bot, as their rows and the
-    /// line's mark do (review 2026-10-28: a wrench beside "Delegated 1 task").
-    static func stepGlyph(_ summary: String) -> ChatGlyph {
-        summary.hasPrefix("Delegat") ? .subagent : ChatRunSummary.glyph(forSummary: summary)
     }
 
     /// What a step worked on, after what it did: its own words when they say more than its summary, else the command,
@@ -634,7 +651,7 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
         return nil
     }
 
-    /// The card's and the badge's fill, as a step's card in the Steps sheet (`StepLineCell`).
+    /// Preserve the contrast of the member's words on a glass sheet.
     private var fill: UIColor {
         if GlassSheetKit.designed { return InkBotPalette.sheetCard }
         return Theme.isDesktop ? .clear : InkBotPalette.card
@@ -778,53 +795,63 @@ final class UpdateCardCell: UITableViewCell, UIContextMenuInteractionDelegate {
 /// or the card's own action ("Review Changes", "All 12 Steps"). It opens its page.
 final class UpdateStepRow: UIControl {
     private let rule = UIView()
-    private let glyph = CAShapeLayer()
-    private let glyphHost = UIView()
+    private let glyphHost = TurnStepGlyph()
     private let words = UILabel()
-    private let failedLabel = UILabel()
+    private let statusLabel = UILabel()
     private let chevron = UIImageView()
     private var action = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        glyph.fillColor = nil
-        glyph.lineWidth = 1.5
-        glyph.lineCap = .round
-        glyph.lineJoin = .round
-        glyphHost.layer.addSublayer(glyph)
-        glyphHost.isUserInteractionEnabled = false
-        // One line: what it did, then on what, cut at the edge (the step's page has the whole of it).
-        words.numberOfLines = 1
+        // A short label and preview, then the full output one tap away.
         words.lineBreakMode = .byTruncatingTail
         words.adjustsFontForContentSizeCategory = true
         words.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        failedLabel.text = String(localized: "Failed")
-        failedLabel.font = InkBotFont.style(.footnote)
-        failedLabel.adjustsFontForContentSizeCategory = true
-        failedLabel.textColor = ChatPalette.red
-        failedLabel.setContentHuggingPriority(.required, for: .horizontal)
-        failedLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-        chevron.image = UIImage(systemName: "chevron.right",
+        statusLabel.font = InkBotFont.digits(13, like: .footnote)
+        statusLabel.adjustsFontForContentSizeCategory = true
+        statusLabel.setContentHuggingPriority(.required, for: .horizontal)
+        statusLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        chevron.image = UIImage(systemName: "chevron.forward",
                                 withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.style(.caption1, weight: .semibold)))
         chevron.contentMode = .center
         chevron.setContentHuggingPriority(.required, for: .horizontal)
         chevron.setContentCompressionResistancePriority(.required, for: .horizontal)
         let side = InkBotFont.symbolSize(16, like: .subheadline, cap: 24)
-        let stack = UIStackView(arrangedSubviews: [glyphHost, words, failedLabel, chevron])
+        let content = UIStackView(arrangedSubviews: [words, statusLabel])
+        let fit = { [content, words, statusLabel] (category: UIContentSizeCategory) in
+            let large = category.isAccessibilityCategory
+            content.axis = large ? .vertical : .horizontal
+            content.alignment = large ? .fill : .firstBaseline
+            content.spacing = large ? dp(4) : dp(6)
+            words.numberOfLines = large ? 0 : 2
+            statusLabel.numberOfLines = large ? 0 : 1
+            statusLabel.setContentCompressionResistancePriority(large ? .defaultHigh : .required, for: .horizontal)
+        }
+        fit(traitCollection.preferredContentSizeCategory)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: UpdateStepRow, _) in
+            fit(row.traitCollection.preferredContentSizeCategory)
+        }
+        let stack = UIStackView(arrangedSubviews: [glyphHost, content, chevron])
         stack.spacing = dp(8)
         stack.alignment = .center
         stack.isUserInteractionEnabled = false
         for v in [rule, stack, glyphHost] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false }
         addSubview(rule)
         addSubview(stack)
+        // UIStackView collapses unused rows to height zero on reuse.
+        let minimum = heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44))
+        let bottom = stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -dp(8))
+        let glyphWidth = glyphHost.widthAnchor.constraint(equalToConstant: side)
+        minimum.priority = .defaultHigh
+        bottom.priority = UILayoutPriority(999)
+        glyphWidth.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
-            glyphHost.widthAnchor.constraint(equalToConstant: side),
+            glyphWidth,
             glyphHost.heightAnchor.constraint(equalToConstant: side),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.topAnchor.constraint(equalTo: topAnchor, constant: dp(8)),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -dp(8)),
-            heightAnchor.constraint(greaterThanOrEqualToConstant: dp(36)),
+            bottom, minimum,
             rule.topAnchor.constraint(equalTo: topAnchor),
             rule.leadingAnchor.constraint(equalTo: words.leadingAnchor),
             rule.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -851,12 +878,12 @@ final class UpdateStepRow: UIControl {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func configure(glyph g: ChatGlyph, title: String, detail: String?, failed: Bool, action: Bool, rule shown: Bool) {
+    func configure(glyph g: ChatGlyph, title: String, detail: String?, status: String?, state: ToolCall.State,
+                   action: Bool, rule shown: Bool) {
         self.action = action
         rule.isHidden = !shown
-        let side = InkBotFont.symbolSize(16, like: .subheadline, cap: 24)
-        glyph.frame = CGRect(x: 0, y: 0, width: side, height: side)
-        glyph.path = g.path(size: side)
+        glyphHost.glyph = g
+        glyphHost.tintColor = StepLineCell.tint(state, normal: InkBotPalette.cardNote)
         glyphHost.isHidden = action
         let font = InkBotFont.style(.subheadline, weight: action ? .semibold : nil)
         let text = NSMutableAttributedString(string: title, attributes: [
@@ -866,16 +893,15 @@ final class UpdateStepRow: UIControl {
             text.append(NSAttributedString(string: "  " + detail, attributes: [.font: font, .foregroundColor: InkBotPalette.cardNote]))
         }
         words.attributedText = text
-        // [a11y] At the accessibility sizes one line holds two words: it wraps there.
-        words.numberOfLines = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 3 : 1
-        failedLabel.isHidden = !failed
-        accessibilityLabel = [title, detail, failed ? String(localized: "Failed") : nil].compactMap { $0 }.joined(separator: ", ")
+        statusLabel.text = status
+        statusLabel.textColor = glyphHost.tintColor
+        statusLabel.isHidden = status?.isEmpty != false
+        accessibilityLabel = [title, detail, status].compactMap { $0 }.joined(separator: ", ")
         paint()
     }
 
     func paint() {
         rule.backgroundColor = ChatPalette.separator
-        glyph.strokeColor = ChatPalette.label2.resolvedColor(with: traitCollection).cgColor
         chevron.tintColor = action ? ChatPalette.tintText : InkBotPalette.cardNote
     }
 

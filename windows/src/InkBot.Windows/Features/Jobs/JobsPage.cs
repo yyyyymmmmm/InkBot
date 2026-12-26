@@ -418,7 +418,7 @@ public sealed partial class JobsPage : Page
             face.Margin = new Thickness(0, fit.FaceTop, 10, 0);
             g.Children.Add(face);
         }
-        var words = new StackPanel { Spacing = 3 };
+        var words = new StackPanel { Spacing = InkBot.Shell.PageBar.DetailGap };
         words.Children.Add(JobsUi.Text(title, 15, maxLines: fit.TitleLines));
         var second = new TextBlock
         {

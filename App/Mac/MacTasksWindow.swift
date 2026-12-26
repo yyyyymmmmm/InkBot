@@ -212,7 +212,7 @@ final class MacTasksWindowController: UIViewController {
     var hasDetail: Bool { !detailNav.viewControllers.isEmpty }
     var detailRoot: UIViewController? { detailNav.viewControllers.first }
     var detailTop: UIViewController? { detailNav.topViewController }
-    var chatOnShow: ChatViewController? { detailNav.topViewController as? ChatViewController }
+    var chatOnShow: ChatViewController? { detailNav.paneChat }
 
     init(store: TasksStore, context: MorePages.Context) {
         let tasks = TasksViewController(store: store, context: context)

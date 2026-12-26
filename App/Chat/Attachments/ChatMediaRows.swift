@@ -22,6 +22,12 @@ nonisolated enum ChatMediaRows {
     static func detail(_ a: MessageAttachment) -> String {
         if a.kind == .folder { return String(localized: "Folder") }
         if a.kind == .link { return String(localized: "Link") }
+        if MediaLayout.compactFileCards, a.kind == .file {
+            // The document icon and filename already identify the format. Transfer and
+            // failure messages still take precedence over this optional size.
+            guard let size = a.byteSize, size >= 0 else { return "" }
+            return ByteCountFormatStyle(style: .file).format(size)
+        }
         return MediaKinds.detail(name: a.name, bytes: a.byteSize)
     }
 

@@ -20,15 +20,15 @@ struct QuickActionChoice: Identifiable {
 
     static let chats: [QuickActionChoice] = [
         choice(.newChat, String(localized: "New Chat"), String(localized: "bot · project · words")),
-        choice(.memo, String(localized: "Voice Memo"), "bot"),
-        choice(.talk, String(localized: "Talk"), "bot"),
-        choice(.send, String(localized: "Send a Message"), "bot · words"),
-        choice(.openChat, String(localized: "Open a Chat"), "bot"),
+        choice(.memo, String(localized: "Voice Memo"), String(localized: "bot")),
+        choice(.talk, String(localized: "Talk"), String(localized: "bot")),
+        choice(.send, String(localized: "Send a Message"), String(localized: "bot · words")),
+        choice(.openChat, String(localized: "Open a Chat"), String(localized: "bot")),
     ]
 
     static let work: [QuickActionChoice] = [
-        choice(.addTask, String(localized: "Add Task"), "bot"),
-        choice(.runJob, String(localized: "Run Job"), "job"),
+        choice(.addTask, String(localized: "Add Task"), String(localized: "bot")),
+        choice(.runJob, String(localized: "Run Job"), String(localized: "job")),
     ]
 
     static let liveWidgets: [QuickActionChoice] = [
@@ -41,24 +41,24 @@ struct QuickActionChoice: Identifiable {
         choice(.livePeek, String(localized: "Browser & Screen"), String(localized: "watch bots browse or use screen")),
         choice(.botCard, String(localized: "Live Bot Card"), String(localized: "avatar, status, Memo & Talk")),
         choice(.groupChat, String(localized: "Group Chat"), String(localized: "live room card")),
-        choice(.chatSession, String(localized: "Specific Chat"), "pin an ongoing thread"),
+        choice(.chatSession, String(localized: "Specific Chat"), String(localized: "pin an ongoing thread")),
         choice(.jobCard, String(localized: "Job Status / Upcoming"), String(localized: "live status and Run Now")),
-        choice(.kanban, String(localized: "Kanban Board"), "live column counts & cards"),
-        choice(.gatewayStatus, String(localized: "Gateway Status"), "health, sessions, platforms"),
-        choice(.usage, String(localized: "Usage Overview"), "tokens, cost & sparkline"),
+        choice(.kanban, String(localized: "Kanban Board"), String(localized: "live column counts & cards")),
+        choice(.gatewayStatus, String(localized: "Gateway Status"), String(localized: "health, sessions, platforms")),
+        choice(.usage, String(localized: "Usage Overview"), String(localized: "tokens, cost & sparkline")),
     ]
 
     static let shortcuts: [QuickActionChoice] = [
         choice(.quickAsk, String(localized: "Quick Ask…"), String(localized: "prompt right on Favorites")),
-        choice(.prompt, String(localized: "Saved Prompt"), "from your prompt library"),
-        choice(.slashCommand, String(localized: "Slash Command"), "run a favorite command"),
-        choice(.routine, String(localized: "Routine"), "run several steps at once"),
-        choice(.filesFolder, String(localized: "Files Folder"), "open a specific folder"),
-        choice(.link, String(localized: "Web Link"), "open any URL"),
+        choice(.prompt, String(localized: "Saved Prompt"), String(localized: "from your prompt library")),
+        choice(.slashCommand, String(localized: "Slash Command"), String(localized: "run a favorite command")),
+        choice(.routine, String(localized: "Routine"), String(localized: "run several steps at once")),
+        choice(.filesFolder, String(localized: "Files Folder"), String(localized: "open a specific folder")),
+        choice(.link, String(localized: "Web Link"), String(localized: "open any URL")),
     ]
 
     static let organize: [QuickActionChoice] = [
-        choice(.section, String(localized: "Section Header"), "collapsible group divider"),
+        choice(.section, String(localized: "Section Header"), String(localized: "collapsible group divider")),
     ]
 
     private static func choice(_ kind: QuickTileKind, _ title: String, _ detail: String) -> QuickActionChoice {
@@ -241,11 +241,13 @@ struct QuickActionAddView: View {
                 ForEach(shown) { choice in
                     Button { choose(choice) } label: {
                         HStack(spacing: dp(12)) {
-                            QuickTileIcon(symbol: choice.symbol, color: choice.color, side: InkBotFont.scaled(29))
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(choice.title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
-                                Text(choice.detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                            QuickTileIcon(symbol: choice.symbol, color: choice.color, side: InkBotFont.scaled(30))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: InkBotListStyle.textGap) {
+                                Text(choice.title).font(Font.inkBot(.body, weight: .medium)).foregroundStyle(Color.inkBotLabel)
+                                Text(choice.detail).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                             }
+                            .multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.forward").font(Font.inkBot(.footnote, weight: .semibold))
                                 .foregroundStyle(Color.inkBotLabel3)

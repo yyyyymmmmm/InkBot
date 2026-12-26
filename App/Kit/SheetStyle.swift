@@ -7,6 +7,20 @@ import SwiftUI
 import UIKit
 
 @MainActor enum SheetStyle {
+    /// A collection cell can have left its window while share items were being prepared.
+    static func anchorPopover(_ sheet: UIViewController, item: UIBarButtonItem?, sourceView anchor: UIView?, in host: UIViewController) {
+        guard let popover = sheet.popoverPresentationController else { return }
+        if let item { popover.sourceItem = item; return }
+        if let anchor, anchor.window != nil, anchor.isDescendant(of: host.view) {
+            popover.sourceView = anchor
+            popover.sourceRect = anchor.bounds
+        } else {
+            popover.sourceView = host.view
+            popover.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
+            popover.permittedArrowDirections = []
+        }
+    }
+
     /// `presenter`: whoever presents the sheet (its window says the layout); nil reads the app's tabs.
     /// `fixed` ([mac] only): the sheet keeps this height (at most the tall size) whatever its page holds, for a sheet
     /// whose tabs change its list (Bot Info), so switching tabs never changes its height; the page scrolls instead.

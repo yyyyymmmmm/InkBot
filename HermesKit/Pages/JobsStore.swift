@@ -58,6 +58,9 @@ final class JobsStore {
     private(set) var loading = false
     /// The last read failed (nil after a read that worked).
     private(set) var loadError: String?
+    /// A background read can keep the saved rows quiet during an outage. Never
+    /// infer this from localized text, which may also be supplied by the server.
+    private(set) var loadInterrupted = false
     /// Job key → the write that marked it busy (only that write clears it, §3.2).
     private(set) var busy: [String: Int] = [:]
     /// Jobs with a Run Now in flight (their row says "Running…").
@@ -197,6 +200,7 @@ final class JobsStore {
         scope = next
         readGeneration += 1   // an answer for the scope left is dropped
         detailRequests.removeAll()
+        loadInterrupted = false
         loadError = nil
         paintFromCache()
         onChange?()
@@ -264,7 +268,7 @@ final class JobsStore {
         startBackstop()
         // [phone-logs] The list is a REST read, not the socket's: one that started a moment ago (the return's) is
         // already the fresh answer. The add-on's 404 is asked again on the next read.
-        if let lastStart, Date().timeIntervalSince(lastStart) < timing.freshRead {
+        if !loadInterrupted || loading, let lastStart, Date().timeIntervalSince(lastStart) < timing.freshRead {
             AppLog.trace("pages", "jobs scope \(scope): gateway ready, the read started \(Int(Date().timeIntervalSince(lastStart) * 1000)) ms ago covers it")
             return
         }
@@ -350,6 +354,7 @@ final class JobsStore {
                 startBackstop()
             }
             hasList = true
+            loadInterrupted = false
             loadError = nil
             lastRead = Date()
             throttle.noteRan()
@@ -373,6 +378,7 @@ final class JobsStore {
         } catch {
             guard ownsAccount, generation == readGeneration, scope == self.scope, !(error is CancellationError) else { return }
             let reason = PagesREST.reason(error)
+            loadInterrupted = GatewayFailure.from(error).interruptsRead
             loadError = reason
             AppLog.note("pages", "jobs refresh #\(generation) scope \(scope) failed after \(AppLog.ms(since: start)) ms: \(reason)")
             if hasList { onRefreshFailed?(reason) }

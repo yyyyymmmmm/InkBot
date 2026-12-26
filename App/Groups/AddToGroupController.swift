@@ -306,13 +306,15 @@ struct AddToGroupView: View {
         let busy = model.busy.contains(row.id)
         HStack(spacing: dp(12)) {
             GroupAvatar(image: row.image, faces: row.faces, size: dp(40))
-            VStack(alignment: .leading, spacing: dp(2)) {
-                Text(row.name).foregroundStyle(Color.inkBotLabel)
+            VStack(alignment: .leading, spacing: dp(4)) {
+                Text(row.name).font(Font.inkBot(.body, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel)
                 Text(GroupJoinRules.subtitle(member: row.member, count: row.count))
                     .font(Font.inkBot(.subheadline))
                     .foregroundStyle(Color.inkBotLabel2)
             }
-            Spacer(minLength: 8)
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
             if busy {
                 ProgressView().accessibilityIdentifier("add-to-group.busy.\(row.name)")
             } else {

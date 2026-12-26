@@ -3,6 +3,7 @@
 // The fixture's `/__settings/state` is the wire evidence. Run with
 //   HQN_SETTINGS_PORTS="9860 9861 9862" HQN_E2E_ONLY="testB1_…,testB2_…" scripts/e2e-settings.sh <SIM>
 
+import UIKit
 import XCTest
 
 extension SettingsEndToEndTests {
@@ -115,31 +116,57 @@ extension SettingsEndToEndTests {
         shot(app, "bots-deleted")
     }
 
-    // MARK: - B3 Swipes: Unread + Pin leading, Mute + Info trailing
+    // MARK: - B3 Swipe shortcuts and the actions retained in the hold menu
 
     @MainActor func testB3_Swipes() throws {
         let app = launchExtras()
         let row = app.cells["bot-row-ivy"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        reveal(row, dx: 150)
-        XCTAssertTrue(app.buttons["Unread"].waitForExistence(timeout: 3) || app.buttons["Mark as Unread"].exists, "leading Unread")
-        XCTAssertTrue(app.buttons["Pin"].exists, "leading Pin")
-        shot(app, "bots-swipe-leading")
-        (app.buttons["Unread"].exists ? app.buttons["Unread"] : app.buttons["Mark as Unread"]).tap()
-        XCTAssertTrue(waitUntil(timeout: 5) { self.rowLabel(app, "Ivy").contains("Unread") }, "marked unread")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let list = app.collectionViews["bots.list"]
+            reveal(row, dx: 150)
+            XCTAssertFalse(list.buttons["Unread"].exists || list.buttons["Mark as Unread"].exists || list.buttons["Pin"].exists)
+            row.press(forDuration: 1.0)
+            XCTAssertTrue(app.buttons["Mark as Unread"].firstMatch.waitForExistence(timeout: 4))
+            XCTAssertTrue(app.buttons["Pin"].firstMatch.exists)
+            tapMenu(app, "Mark as Unread")
+            XCTAssertTrue(waitUntil(timeout: 5) { self.rowLabel(app, "Ivy").contains("Unread") }, "marked unread")
+            reveal(row, dx: -150)
+            let history = list.buttons["Chat History"].firstMatch
+            let newChat = list.buttons["New Chat"].firstMatch
+            XCTAssertTrue(history.waitForExistence(timeout: 4))
+            XCTAssertTrue(newChat.waitForExistence(timeout: 4))
+            XCTAssertLessThan(history.frame.midX, newChat.frame.midX)
+            XCTAssertFalse(list.buttons["Mute"].exists || list.buttons["Bot Info"].exists)
+            shot(app, "bots-swipe-trailing")
+            reveal(row, dx: 150)
+            XCTAssertTrue(newChat.waitForNonExistence(timeout: 4))
+            pressMenu(app, row, "Mute")
+            tapMenu(app, "Always")
+            XCTAssertTrue(waitUntil(timeout: 5) { self.rowLabel(app, "Ivy").contains("Muted") }, "muted from the menu")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+            pressMenu(app, row, "Bot Info")
+        } else {
+            reveal(row, dx: 150)
+            XCTAssertTrue(app.buttons["Unread"].waitForExistence(timeout: 3) || app.buttons["Mark as Unread"].exists, "leading Unread")
+            XCTAssertTrue(app.buttons["Pin"].exists, "leading Pin")
+            shot(app, "bots-swipe-leading")
+            (app.buttons["Unread"].exists ? app.buttons["Unread"] : app.buttons["Mark as Unread"]).tap()
+            XCTAssertTrue(waitUntil(timeout: 5) { self.rowLabel(app, "Ivy").contains("Unread") }, "marked unread")
 
-        reveal(row, dx: -150)
-        XCTAssertTrue(app.buttons["Mute"].waitForExistence(timeout: 3), "trailing Mute")
-        let list = app.collectionViews["bots.list"]
-        XCTAssertTrue(list.buttons["Bot Info"].exists, "trailing Info")
-        shot(app, "bots-swipe-trailing")
-        app.buttons["Mute"].tap()
-        XCTAssertTrue(waitUntil(timeout: 5) { self.rowLabel(app, "Ivy").contains("Muted") }, "muted from the swipe")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()   // the tip
+            reveal(row, dx: -150)
+            XCTAssertTrue(app.buttons["Mute"].waitForExistence(timeout: 3), "trailing Mute")
+            let list = app.collectionViews["bots.list"]
+            XCTAssertTrue(list.buttons["Bot Info"].exists, "trailing Info")
+            shot(app, "bots-swipe-trailing")
+            app.buttons["Mute"].tap()
+            XCTAssertTrue(waitUntil(timeout: 5) { self.rowLabel(app, "Ivy").contains("Muted") }, "muted from the swipe")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()   // the tip
 
-        reveal(row, dx: -150)
-        XCTAssertTrue(list.buttons["Bot Info"].waitForExistence(timeout: 3))
-        list.buttons["Bot Info"].tap()
+            reveal(row, dx: -150)
+            XCTAssertTrue(list.buttons["Bot Info"].waitForExistence(timeout: 3))
+            list.buttons["Bot Info"].tap()
+        }
         XCTAssertTrue(app.staticTexts["bot-info.name"].waitForExistence(timeout: 5), "Info stays reachable")
     }
 

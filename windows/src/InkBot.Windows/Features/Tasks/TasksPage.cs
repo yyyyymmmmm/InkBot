@@ -981,8 +981,8 @@ public sealed partial class TasksPage : Page, IKeyRefreshing
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         }
         grid.Children.Add(_selection.Active ? PickCircle(task) : Circle(task, () => ToggleDone(task)));
-        var middle = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBlock { FontSize = wide ? 14 : 15, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
+        var middle = new StackPanel { Spacing = InkBot.Shell.PageBar.DetailGap, VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { FontSize = wide ? 14 : 15, TextWrapping = wide ? TextWrapping.NoWrap : TextWrapping.Wrap, MaxLines = wide ? 1 : 2, TextTrimming = TextTrimming.CharacterEllipsis };
         if (!task.IsDone && TodoViews.PriorityMark(task.Priority) is { } mark)
         {
             name.Inlines.Add(new Run

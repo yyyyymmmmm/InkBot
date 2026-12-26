@@ -208,6 +208,33 @@ struct BotMenuNode: Identifiable {
 import SwiftUI
 import UIKit
 
+/// The phone lists use full-width, single-line actions. Keep the last group separate
+/// so the destructive action (or the agent's management entry) has its own divider.
+@MainActor enum PhoneRowMenu {
+    static func pin(_ pinned: Bool, run: @escaping () -> Void) -> BotMenuNode {
+        let title = pinned ? String(localized: "inkbot.iphone.row.unpin", defaultValue: "Unpin")
+                           : String(localized: "inkbot.iphone.row.pin", defaultValue: "Pin")
+        return .action(title, pinned ? "pin.slash" : "pin", run)
+    }
+
+    static func groups(_ rows: [BotMenuNode], last: BotMenuNode?, valid: @escaping () -> Bool) -> [BotMenuNode] {
+        func item(_ node: BotMenuNode) -> BotMenuNode {
+            var result = node
+            if let image = node.image, node.customImage == nil {
+                result.customImage = InkGlyph.image(image, size: 20)
+            }
+            if case .action(let run) = node.kind {
+                result.kind = .action { if valid() { run() } }
+            }
+            return result
+        }
+        var groups: [BotMenuNode] = []
+        if !rows.isEmpty { groups.append(BotMenuNode(title: "", kind: .inline(rows.map(item)))) }
+        if let last { groups.append(BotMenuNode(title: "", destructive: last.destructive, kind: .inline([item(last)]))) }
+        return groups
+    }
+}
+
 extension BotMenuNode {
     /// The node's picture: its pre-rendered image, its colour tinting `image` (or a filled circle when `image` is nil), else its symbol.
     var uiImage: UIImage? {

@@ -1,16 +1,19 @@
 // One account's URLSessions (spec 01 §8.2, §19.1): ephemeral, no cache, its own cookie jar (never the shared
-// storage), redirects never followed, a byte ceiling on every body, and two pools over one jar: control (sign-in,
-// session checks, renewals, tickets; waits for a network path up to 30 s) and bulk (everything else; fails fast).
+// storage), redirects never followed, a byte ceiling on every body. Control waits for connectivity. Interactive
+// (a chat's opening page and socket tickets) and bulk (other reads, transfers, sockets) both fail fast.
 
 import Foundation
 import Synchronization
 
 nonisolated final class HTTPTransport: Sendable {
     let routing = GatewayRouting()
+    let routeFallback = Locked<(@Sendable () -> Void)?>(nil)
     private let headers: [String: String]
     let bulk: URLSession
     let control: URLSession
-    /// The account's own cookie jar (the ephemeral configuration's private store), shared by both pools.
+    /// Allocated only on the first interactive request. Discovery probes never need this pool.
+    private let interactive = Mutex<URLSession?>(nil)
+    /// The account's own cookie jar (the ephemeral configuration's private store), shared by all pools.
     let jar: HTTPCookieStorage?
     /// [ssh] Active SSH tunnel ownership & live ephemeral-port route, when this transport targets an SSH gateway.
     let sshRoute: SSHTunnelRoute?
@@ -18,7 +21,7 @@ nonisolated final class HTTPTransport: Sendable {
     private let invalidated = Mutex(false)
 
     /// `cookies: false` makes a cookieless client (probe, Nous token exchange, Nous accounts).
-    /// [cf-access] `headers`: sent on every request of both pools, sockets and transfers included (the gateway's
+    /// [cf-access] `headers`: sent on every request of all pools, sockets and transfers included (the gateway's
     /// Cloudflare Access token, `StoredAccount.accessHeaders`). These sessions only ever talk to the gateway's own
     /// address and never follow a redirect, so the headers go nowhere else.
     init(cookies: Bool = true, headers: [String: String] = [:], sshRoute: SSHTunnelRoute? = nil) {
@@ -51,7 +54,40 @@ nonisolated final class HTTPTransport: Sendable {
         self.control = URLSession(configuration: controlConfig, delegate: delegate, delegateQueue: queue)
     }
 
-    enum Pool: Sendable { case bulk, control }
+    enum Pool: String, Sendable { case bulk, control, interactive }
+
+    /// Called under the invalidation lock. Reuse the same security, delegate and cookie policy as bulk.
+    /// A pair of short-lived reads can start even when background sync is using every bulk connection.
+    private func session(for pool: Pool) -> URLSession {
+        switch pool {
+        case .bulk: return bulk
+        case .control: return control
+        case .interactive:
+            return interactive.withLock { current in
+                if let current { return current }
+                let config = bulk.configuration
+                config.httpCookieStorage = jar
+                config.httpMaximumConnectionsPerHost = 2
+                let session = URLSession(configuration: config, delegate: delegate, delegateQueue: bulk.delegateQueue)
+                current = session
+                return session
+            }
+        }
+    }
+
+    /// Assigned by the read scheduler, including timer-delayed catch-up work. Never affects mutations.
+    @TaskLocal static var backgroundRead = false
+
+    static func isOpeningHistory(_ path: String, query: [URLQueryItem], priority: TaskPriority) -> Bool {
+        guard !backgroundRead, priority >= .medium, path.hasSuffix("/messages") else { return false }
+        let segments = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard (segments.count == 5 && segments[1] == "api" && segments[2] == "sessions")
+            || (segments.count == 7 && segments[1] == "api" && segments[2] == "plugins" && segments[4] == "sessions")
+        else { return false }
+        return query.contains { $0.name == "order" && $0.value == "latest" }
+            && query.contains { $0.name == "include_compacted" && $0.value == "true" }
+            && !query.contains { $0.name == "before_cursor" || $0.name == "offset" }
+    }
 
     /// Sends one request; the whole body is returned once complete. Never follows a redirect (a 3xx is the answer).
     /// Throws `GatewayFailure.responseTooLarge` past `ceiling` (error statuses: past 1 MiB), URLError otherwise.
@@ -59,7 +95,7 @@ nonisolated final class HTTPTransport: Sendable {
         guard AppLog.detailed else { return try await send(request, pool: pool, ceiling: ceiling) }
         // [diagnostics] Detailed Logging: every request's route, answer, size and time; a failure's own words.
         let began = ContinuousClock.now
-        let route = "\(request.httpMethod ?? "GET") \(AppLog.path(request.url))\(pool == .control ? " (control)" : "")"
+        let route = "\(request.httpMethod ?? "GET") \(AppLog.path(request.url))\(pool == .bulk ? "" : " (\(pool.rawValue))")"
         do {
             let (data, response) = try await send(request, pool: pool, ceiling: ceiling)
             let status = response.statusCode
@@ -89,12 +125,21 @@ nonisolated final class HTTPTransport: Sendable {
     private func send(_ request: URLRequest, pool: Pool, ceiling: Int, allowFallback: Bool = true) async throws -> (Data, HTTPURLResponse) {
         await routing.resolve()
         let hop = routing.hop
+        let handshake = routing.isHandshake(request)
         let prepared = try prepareRequest(request)
         guard hop == routing.hop else { throw GatewayFailure.connectionChanged }
-        let session = pool == .control ? control : bulk
-        let made: URLSessionDataTask? = invalidated.withLock { dead in dead ? nil : session.dataTask(with: prepared) }
-        guard let task = made else { throw GatewayFailure.connectionChanged }
-        let collector = TransportDelegate.Collector(ceiling: ceiling, session: session)
+        let made: (URLSession, URLSessionDataTask)? = invalidated.withLock { dead in
+            guard !dead else { return nil }
+            let session = self.session(for: pool)
+            return (session, session.dataTask(with: prepared))
+        }
+        guard let (session, task) = made else { throw GatewayFailure.connectionChanged }
+        if pool == .interactive {
+            task.priority = URLSessionTask.highPriority
+        } else if pool == .bulk, request.httpMethod == "GET", Self.backgroundRead || Task.currentPriority < .medium {
+            task.priority = URLSessionTask.lowPriority
+        }
+        let collector = TransportDelegate.Collector(ceiling: ceiling, session: session, pool: pool)
         let delegate = self.delegate
         let result = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<(Data, HTTPURLResponse), Error>) in
@@ -129,12 +174,11 @@ nonisolated final class HTTPTransport: Sendable {
             }
         }
         // Reachability alone doesn't prove the session works on LAN.
-        let path = request.url?.path ?? ""
-        let handshake = path.hasSuffix(SettingsAuthPath.authWsTicket) || path.hasSuffix(SettingsAuthPath.authMe)
         let status = result.1.statusCode
         if status == 401 || (status == 403 && handshake) {
             guard hop == routing.hop else { throw GatewayFailure.connectionChanged }
             if let hop, routing.fallback(after: hop) {
+                routeFallback.value?()
                 guard allowFallback, handshake || request.httpMethod == "GET" else {
                     throw GatewayFailure.connectionChanged
                 }
@@ -228,7 +272,7 @@ nonisolated final class HTTPTransport: Sendable {
 
     var isInvalidated: Bool { invalidated.withLock { $0 } }
 
-    /// [stale-pool] Drops both pools' idle keep-alive connections, so the next request opens a fresh one. The app closes
+    /// [stale-pool] Drops all pools' idle keep-alive connections, so the next request opens a fresh one. The app closes
     /// its socket for the background: a pooled connection the tunnel or NAT dropped silently while the app was away
     /// would otherwise take the first ticket after the return and sit out its 8 s timeout. `flush`, not `reset`: the
     /// cookie jar (the password session) stays, and requests in flight are left alone.
@@ -236,10 +280,12 @@ nonisolated final class HTTPTransport: Sendable {
         guard !isInvalidated else { return }
         bulk.flush {}
         control.flush {}
+        interactive.withLock { $0 }?.flush {}
     }
 
     /// Requests whose answer is still awaited (tests).
     var requestsInFlight: Int { delegate.inFlight }
+    var hasTransfers: Bool { delegate.hasTransfers }
 
     /// Cancels everything and releases the sessions (a URLSession keeps its delegate until invalidated).
     func invalidate() {
@@ -250,6 +296,7 @@ nonisolated final class HTTPTransport: Sendable {
         guard first else { return }
         bulk.invalidateAndCancel()
         control.invalidateAndCancel()
+        interactive.withLock { $0 }?.invalidateAndCancel()
     }
 
     /// Lets requests in flight finish (a sign-out's logout), then releases the sessions.
@@ -261,6 +308,7 @@ nonisolated final class HTTPTransport: Sendable {
         guard first else { return }
         bulk.finishTasksAndInvalidate()
         control.finishTasksAndInvalidate()
+        interactive.withLock { $0 }?.finishTasksAndInvalidate()
     }
 }
 
@@ -270,6 +318,7 @@ nonisolated final class TransportDelegate: NSObject, URLSessionDataDelegate, Sen
     final class Collector: @unchecked Sendable {
         let ceiling: Int
         let sessionID: ObjectIdentifier
+        let pool: HTTPTransport.Pool
         var data = Data()
         var response: HTTPURLResponse?
         var tooLarge = false
@@ -277,9 +326,10 @@ nonisolated final class TransportDelegate: NSObject, URLSessionDataDelegate, Sen
         /// send it again on a fresh one first): its metrics, nil until they come.
         var reused: Bool?
         var continuation: CheckedContinuation<(Data, HTTPURLResponse), Error>?
-        init(ceiling: Int, session: URLSession) {
+        init(ceiling: Int, session: URLSession, pool: HTTPTransport.Pool) {
             self.ceiling = ceiling
             self.sessionID = ObjectIdentifier(session)
+            self.pool = pool
         }
 
         /// Error bodies are capped at 1 MiB whatever the route allows.
@@ -289,7 +339,7 @@ nonisolated final class TransportDelegate: NSObject, URLSessionDataDelegate, Sen
         }
     }
 
-    /// Keyed by the task object, never by task number: this delegate serves both pools, and each URLSession numbers
+    /// Keyed by the task object, never by task number: this delegate serves all pools, and each URLSession numbers
     /// its tasks 1, 2, 3… on its own, so a control and a bulk request routinely share a number. An entry leaves the map
     /// when its task completes (or is cancelled before it started), so an address reused by a later task is safe.
     private let collectors = Mutex<[ObjectIdentifier: Collector]>([:])
@@ -316,6 +366,7 @@ nonisolated final class TransportDelegate: NSObject, URLSessionDataDelegate, Sen
 
     /// Requests still waiting for their task to finish (tests: nothing leaks).
     var inFlight: Int { collectors.withLock { $0.count } }
+    var hasTransfers: Bool { transfers.withLock { !$0.isEmpty } }
 
     func urlSession(_ session: URLSession, didBecomeInvalidWithError error: (any Error)?) {
         let sid = ObjectIdentifier(session)
@@ -372,7 +423,20 @@ nonisolated final class TransportDelegate: NSObject, URLSessionDataDelegate, Sen
 
     /// Comes before the task's completion.
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
-        collector(task)?.reused = metrics.transactionMetrics.contains(where: \.isReusedConnection)
+        guard let collector = collector(task) else { return }
+        collector.reused = metrics.transactionMetrics.contains(where: \.isReusedConnection)
+        // The last transaction is what answered. Separate waiting for a connection from waiting for the
+        // first response byte. No query, headers, addresses, identifiers or response content in this line.
+        guard AppLog.detailed, metrics.taskInterval.duration >= 1,
+              let last = metrics.transactionMetrics.last else { return }
+        func elapsed(_ start: Date?, _ end: Date?) -> String {
+            guard let start, let end, end >= start else { return "-" }
+            return String(Int(end.timeIntervalSince(start) * 1000))
+        }
+        let setup = elapsed(metrics.taskInterval.start, last.requestStartDate)
+        let wait = elapsed(last.requestEndDate, last.responseStartDate)
+        let receive = elapsed(last.responseStartDate, last.responseEndDate)
+        AppLog.trace("http", "slow \(collector.pool.rawValue) setup=\(setup)ms wait=\(wait)ms receive=\(receive)ms reused=\(last.isReusedConnection) attempts=\(metrics.transactionMetrics.count)")
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {

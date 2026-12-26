@@ -25,6 +25,8 @@ struct TurnState {
     var turnStartedAt: Date?
     var armedAt: Date?
     var generatingTool: String?
+    /// Coalesce a burst of MCP progress reports per call before touching the transcript.
+    var pendingToolProgress: [String: JSONValue] = [:]
     var providerWait: String?
     var compacting = false
     // Dispatch writes this after its stale-frame guards. Two frames can share a clock tick.
@@ -151,7 +153,7 @@ nonisolated struct QueuedMessage: Identifiable, Hashable, Sendable, Codable {
 }
 
 enum ChatReceipt: Equatable {
-    case pending, accepted, processing, failed, answered(Date)
+    case pending, accepted, processing, unconfirmed, answered(Date)
 }
 
 final class LiveChatSession: ChatSessionModel {
@@ -260,13 +262,18 @@ final class LiveChatSession: ChatSessionModel {
     }
     private var receiptTurns: [String: ReceiptTurn] = [:]
 
+    var activeReceiptQueued: Bool {
+        guard let id = turn.userAnchorId else { return false }
+        return receipts[id] == .accepted && receiptTurns[id]?.queued == true
+    }
+
     private func setReceipt(_ id: String, _ state: ChatReceipt?) {
         guard receipts[id] != state else { return }
         receipts[id] = state
         switch state {
         case .pending: receiptTurns[id] = ReceiptTurn()
         case .accepted, .processing: break
-        case .answered, .failed, nil: receiptTurns[id] = nil
+        case .answered, .unconfirmed, nil: receiptTurns[id] = nil
         }
         changes.markState()
     }
@@ -302,7 +309,10 @@ final class LiveChatSession: ChatSessionModel {
         let blocked = turn.submitHeld || turn.interrupted || turn.reportingHelper
             || turn.waitingForOwner != nil || turn.preparingSendId != nil
         receive(event)
-        guard turn.eventRevision != previous else { return }
+        guard turn.eventRevision != previous else {
+            if parking, event.type == "message.start" { releaseOpeningTurnIfReady() }
+            return
+        }
         let terminal = event.type == "message.complete"
         guard let id = terminal ? anchor : turn.userAnchorId, var evidence = receiptTurns[id] else { return }
         let p = event.payload
@@ -415,6 +425,9 @@ final class LiveChatSession: ChatSessionModel {
     /// [sessions-m9] Where a send that may never have arrived is kept for its Sessions row (LostSends.swift); the app
     /// gives every chat the account's one store. Nil: nothing is kept.
     var lostSends: LostSends?
+    /// A menu retry and a tap on the receipt share the same read-only check.
+    private var deliveryChecks: [String: Task<Bool?, Never>] = [:]
+    var reviewingSends: Set<String> = []
 
     /// Messages waiting for a reply to finish or for the gateway to reconnect, oldest first.
     /// VOICE: settable from LiveChatSession+Memo.swift (memos queue too). Verify round 3: kept beyond the screen in the
@@ -501,6 +514,12 @@ final class LiveChatSession: ChatSessionModel {
     }
     var cachePaintTask: Task<Void, Never>?
     private let resolveSessionId: (() async throws -> String)?
+    typealias CreateSession = () async throws -> (stored: String, snapshot: JSONValue)
+    private let createSession: CreateSession?
+    /// A canonical create already attached the current socket. This handoff
+    /// belongs to this open only, never to a later reconnect or another chat.
+    private var createdSnapshot: JSONValue?
+    private var bindingRevision = 0
     /// A chat this screen starts (`session.create` as it opens). The gateway writes its row only with the first prompt,
     /// so there is no history to read: an empty open is the bot's intro at once, never a skeleton that ends in
     /// "Couldn't load this chat."
@@ -612,6 +631,16 @@ final class LiveChatSession: ChatSessionModel {
     private(set) var keepsQueue = false
     var canQueueWhileDisconnected: Bool { keepsQueue && !chatGone }
 
+    /// Only the local FIFO can promise automatic delivery after a reconnect. Drafts, server
+    /// admissions, paused rows and a write with a missing acknowledgement are never counted.
+    var hasOutboxWaitingForConnection: Bool {
+        guard defersSendUntilReady, !isQueueParked, !serverQueueHeld, !resumingServerQueue,
+              queueThreadTransferId == nil, let first = queuedMessages.first, first.id != queueEditingId,
+              !first.hidden, !VoiceChatRecord.isRecord(first.text), first.id != submittingQueueId,
+              !steeringIds.contains(first.id) else { return false }
+        return true
+    }
+
     private var defersSendUntilReady: Bool {
         guard canQueueWhileDisconnected else { return false }
         switch connection {
@@ -638,6 +667,11 @@ final class LiveChatSession: ChatSessionModel {
     var openFinished = false              // open() returned (settled or failed)
     var parking = false
     var parked: [GatewayEvent] = []
+    // During the first REST read only, an idle resume can hand the stream to a new
+    // local send. Reconnect replay and an already-running snapshot keep their fence.
+    private var idleOpeningRuntime: String?
+    private(set) var liveOpeningPrompt: String?
+    var openingRefresh: Bool?
     var resumeHeld: [GatewayEvent] = []   // frames for a runtime id a pending resume may bind (bounded)
     var activating = false                // a reconnect's `session.activate` is out: it may rebind too (held like a resume)
     var foreignReadTask: Task<Void, Never>?
@@ -716,6 +750,7 @@ final class LiveChatSession: ChatSessionModel {
     var firstPageOwed = false
     var firstPageTries = 0
     var firstPageTask: Task<Void, Never>?
+    var firstPageInFlight: (stored: String, epoch: String?, terminal: Int)?
     static let firstPageRetryDelays: [Duration] = [.seconds(2), .seconds(5), .seconds(10)]
     var firstPageRetryDelays = LiveChatSession.firstPageRetryDelays
 
@@ -827,7 +862,7 @@ final class LiveChatSession: ChatSessionModel {
 
     init(client: any GatewayClient, account: GatewayAccount, profile: String, storedSessionId: String?, title: String,
          head: JSONValue?, cache: TranscriptCache, resolveSessionId: (() async throws -> String)?,
-         lastActive: Date? = nil, startsNew: Bool = false, frameMode: FrameTicker.Mode = .displayLink) {
+         createSession: CreateSession? = nil, lastActive: Date? = nil, startsNew: Bool = false, frameMode: FrameTicker.Mode = .displayLink) {
         self.client = client
         self.account = account
         self.profile = profile
@@ -837,6 +872,7 @@ final class LiveChatSession: ChatSessionModel {
         self.head = head
         self.cache = cache
         self.resolveSessionId = resolveSessionId
+        self.createSession = createSession
         self.startsNew = startsNew && storedSessionId == nil
         self.lastActive = lastActive
         self.ticker = nil
@@ -998,12 +1034,15 @@ final class LiveChatSession: ChatSessionModel {
         openError = nil
         chatGone = false
         cancelOlderHistory()
-        firstPageTask?.cancel(); firstPageTask = nil
+        firstPageTask?.cancel(); firstPageTask = nil; firstPageInFlight = nil
         firstPageOwed = false
         firstPageTries = 0
         openSettled = false
         openFinished = false
         parking = true
+        idleOpeningRuntime = nil
+        liveOpeningPrompt = nil
+        openingRefresh = nil
         changes.markState(); scheduleFlush()
         AppLog.trace("chat", "open \(logIds): \(failedOpen ? "retry after a failed open" : "first open"), startsNew=\(startsNew)")
         openTask = Task { [weak self] in await self?.open() }
@@ -1046,7 +1085,7 @@ final class LiveChatSession: ChatSessionModel {
         AppLog.trace("chat", "screen off \(logIds): rows=\(messages.count) busy=\(turn.busy) queued=\(queuedMessages.count) parked=\(isQueueParked) ownerWait=\(turn.waitingForOwner != nil) sideOut=\(sideOut) voice=\(voiceHold) → \(drainingAway ? "keeps listening off screen" : "stops listening")")
         if sideOut { armSideTaskLimit() }
         if !drainingAway { stopListening() }
-        firstPageTask?.cancel(); firstPageTask = nil
+        firstPageTask?.cancel(); firstPageTask = nil; firstPageInFlight = nil
         // A turn that ended on screen still has its end read owed (or in flight): what it reads was seen here.
         let endReadRunning = refreshTask != nil && (lastTurnEndReadAt.map { Date().timeIntervalSince($0) < 5 } ?? false)
         seenOwedAfterLeave = !turn.busy && (turnEndTask != nil || endReadRunning)
@@ -1066,6 +1105,8 @@ final class LiveChatSession: ChatSessionModel {
 
     /// The chat stops hearing the gateway (its screen left, or its off-screen drain ended).
     func stopListening() {
+        bindingRevision &+= 1
+        createdSnapshot = nil
         if eventTask != nil { AppLog.trace("chat", "stop listening \(logIds)") }
         eventTask?.cancel(); eventTask = nil
         connectionTask?.cancel(); connectionTask = nil
@@ -1078,7 +1119,7 @@ final class LiveChatSession: ChatSessionModel {
     private static let watchedEvents: Set<String> = [
         "gateway.ready", "sessions.changed", "session.reclaimed", "btw.complete", "background.complete",
         "message.start", "message.delta", "reasoning.delta", "thinking.delta", "reasoning.available",
-        "message.interim", "tool.generating", "tool.start", "tool.complete", "tool.output_risk", "plugin.card",
+        "message.interim", "tool.generating", "tool.start", "tool.progress", "tool.complete", "tool.output_risk", "plugin.card",
         "status.update", "message.complete", "session.usage", "session.info", "error", "session.resume_progress", "session.title",
     ]
 
@@ -1101,6 +1142,10 @@ final class LiveChatSession: ChatSessionModel {
 
     private func connectionChanged(_ state: ConnectionState) {
         guard state != connection else { return }
+        if state != .ready {
+            bindingRevision &+= 1
+            createdSnapshot = nil
+        }
         AppLog.trace("chat", "connection \(logIds): \(connection) → \(state)")
         connection = state
         if case .ready = state {
@@ -1124,6 +1169,7 @@ final class LiveChatSession: ChatSessionModel {
 
     private func open() async {
         defer {
+            createdSnapshot = nil
             openFinished = true
             openTask = nil
             onOpenStateChange?()
@@ -1146,18 +1192,17 @@ final class LiveChatSession: ChatSessionModel {
         let request = HistoryRequest(storedSessionId: stored, profile: profileParam, limit: 24)
         let features = perfFeatures
         let client = self.client
-        // A chat just made has no stored rows yet: only the resume (to bind its runtime) runs.
-        let fresh = startsNew && messages.isEmpty
+        // The first optimistic bubble can appear while session.create is in flight.
+        // It is not history. A page request for this brand-new chat can even return
+        // 404 before the first prompt lands, scheduling needless retries.
+        let fresh = startsNew && messages.allSatisfy { $0.isLocal && $0.isPending && $0.role == .user }
         // A read a finger resting on the bot's row already began (03 §4.4) is taken over instead of asking again.
         var restTask = HistoryFlights.shared.take(HistoryFlights.Key(account: account.id, profile: profile, storedId: stored))
         AppLog.trace("history", "open \(AppLog.tag(stored)): first page \(fresh ? "skipped (new chat)" : restTask != nil ? "taken over from a press read" : "requested, limit 24"); resume started")
         if restTask == nil && !fresh {
             restTask = Task { try await HistoryAPI.fetchAndFold(client: client, request: request, features: features, cut: true) }
         }
-        let resumeTask = Task { [weak self] () -> Result<JSONValue, any Error> in
-            guard let self else { return .failure(CancellationError()) }
-            do { return .success(try await self.resumeNow()) } catch { return .failure(error) }
-        }
+        let resumeTask = resumeOrJoin(stored)
         if heldPaint != nil {
             let hold = staleHold
             Task { [weak self] in
@@ -1178,7 +1223,7 @@ final class LiveChatSession: ChatSessionModel {
             }
         }
         paintHeldIfNeeded()
-        let resumed = await resumeTask.value
+        let resumed = await resumeTask.result
         var snapshot: JSONValue?
         switch resumed {
         case .success(let value):
@@ -1210,6 +1255,9 @@ final class LiveChatSession: ChatSessionModel {
         if let gateway = client as? OpenClawGatewayClient, let page = firstPage,
            !parked.contains(where: { $0.sessionId == runtimeSessionId && Self.isTurnFrame($0.type) }) {
             snapshot = gateway.restoreChat(page.openClawRun, session: stored)
+            if let snapshot, snapshot["todo_state"] != nil, let rid = activityRuntimeId {
+                activityStore?.applyResume(snapshot, runtimeId: rid)
+            }
         }
         if snapshot?["running"]?.bool == true, let page = firstPage, page.possiblyTruncated,
            !page.rows.contains(where: LiveChatSession.isTurnStart), let stored = readSessionId {
@@ -1221,11 +1269,19 @@ final class LiveChatSession: ChatSessionModel {
                 applyFirstPage(extended, await LiveChatSession.foldOffMain(extended.rows, accountId: account.id), keepCached: true)
             }
         }
-        graftInflight(snapshot)
-        tailSettled(snapshot)            // [offline] §6.3: an open that settles on an unsaved reply rechecks it
+        // A resume taken before a new prompt cannot settle its stream or rewind a
+        // subsequent turn. The first page has already merged with the live rows.
+        if liveOpeningPrompt == nil { graftInflight(snapshot) }
+        tailSettled(liveOpeningPrompt == nil ? snapshot : nil)
+        idleOpeningRuntime = nil
+        liveOpeningPrompt = nil
         openSettled = true
         parking = false
         releaseParked()
+        if let force = openingRefresh {
+            openingRefresh = nil
+            if isLive, !turn.busy || force { startRefresh(force: force) }
+        }
         LeftChatProbe.chatOpened(self)   // [diagnostics] a reply the screen that left a moment ago never showed
         if messages.isEmpty && restFailed && (snapshot == nil || chatGone) {
             openError = chatGone ? String(localized: "This chat is no longer on your gateway.") : String(localized: "Couldn't load this chat.")
@@ -1260,15 +1316,27 @@ final class LiveChatSession: ChatSessionModel {
 
     func ensureStoredId() async -> String? {
         if let storedSessionId { return storedSessionId }
-        guard createRefusal == nil, let resolveSessionId else { return nil }
+        guard createRefusal == nil else { return nil }
         // Share the same gateway session when opening and sending concurrently.
         let flight: Task<String, any Error>
         if let running = storedIdFlight {
             flight = running
-        } else {
+        } else if let createSession {
+            let revision = bindingRevision
+            let epoch = client.latestReady?["replay_epoch"]?.string
+            flight = Task { [weak self] in
+                let (id, snapshot) = try await createSession()
+                if let self, self.bindingRevision == revision, self.client.latestReady?["replay_epoch"]?.string == epoch,
+                   self.canBindCreation(snapshot, stored: id) {
+                    self.createdSnapshot = snapshot
+                }
+                return id
+            }
+            storedIdFlight = flight
+        } else if let resolveSessionId {
             flight = Task { try await resolveSessionId() }
             storedIdFlight = flight
-        }
+        } else { return nil }
         do {
             let id = try await flight.value
             if storedIdFlight == flight { storedIdFlight = nil }
@@ -1302,6 +1370,20 @@ final class LiveChatSession: ChatSessionModel {
 
     // MARK: Resume (03 §3.1.1: one canonical param set everywhere)
 
+    private func canBindCreation(_ result: JSONValue, stored: String) -> Bool {
+        guard startsNew, isLive, parking, !openFinished, runtimeSessionId == nil,
+              !account.isOpenClaw, client.account.id == account.id, connection == .ready,
+              ModelMutation.isAuthority(client), !stored.isEmpty,
+              result["session_id"]?.nonEmptyString == stored, result["stored_session_id"]?.nonEmptyString == stored,
+              result["subscription_id"]?.nonEmptyString != nil, result["execution_generation"]?.int != nil,
+              result["replay_epoch"]?.nonEmptyString != nil, result["authority_epoch"]?.int != nil,
+              result["running"]?.bool == false, result["message_count"]?.int == 0,
+              result["pending"]?.array?.isEmpty == true, result["prompts"]?.array?.isEmpty == true,
+              result["queue_held"]?.bool != true, result["info"]?.object != nil else { return false }
+        // The root and a nameless custom launch home both report "default".
+        return result["info"]?["profile_name"]?.nonEmptyString == (profile.isEmpty ? "default" : profile)
+    }
+
     func resumeParams(_ stored: String) -> JSONValue {
         var p: [String: JSONValue] = ["session_id": .string(stored), "cols": 96, "source": "desktop",
                                       "defer_history": true, "omit_messages": true]
@@ -1312,53 +1394,53 @@ final class LiveChatSession: ChatSessionModel {
     /// Single-flight `session.resume` of the stored id; binds the returned runtime id.
     @discardableResult
     func resumeNow() async throws -> JSONValue {
-        if let flight = resumeFlight {
-            let result = try await flight.value
-            // [presence] The caller that began the resume binds the runtime it named (below), and the two waiters wake
-            // in no promised order: a send that joined an open's resume woke first, found no runtime id and was
-            // refused with "Couldn’t reach this chat." (a request put in the main bot's chat while the gateway was
-            // away never went out). Wait for the bind: it is done when the flight is cleared.
-            var turns = 0
-            while resumeFlight == flight, turns < 400 {
-                turns += 1
-                if turns <= 50 { await Task.yield() } else { try? await Task.sleep(for: .milliseconds(5)) }
-            }
-            return result
-        }
+        if let flight = resumeFlight { return try await flight.value }
         guard let stored = await ensureStoredId() else { throw createRefusal ?? RPCError(code: 4007, message: "session not found", data: nil) }
-        // Another caller began the resume while this one waited for the id: join it, not a second runtime.
-        if resumeFlight != nil { return try await resumeNow() }
+        return try await resumeOrJoin(stored).value
+    }
+
+    /// Registration is synchronous, including when the open and a send both
+    /// awaited creation. All waiters see the same result *after* the runtime is
+    /// bound and its held frames have been routed. No polling for the binder.
+    private func resumeOrJoin(_ stored: String) -> Task<JSONValue, any Error> {
+        if let flight = resumeFlight { return flight }
+        let flight = Task { try await self.resumeAndBind(stored) }
+        resumeFlight = flight
+        return flight
+    }
+
+    private func requestResume(_ stored: String) async throws -> JSONValue {
         let params = resumeParams(stored)
         let client = self.client
         let timeout = resumeTimeout
-        let flight = Task { () async throws -> JSONValue in
-            var attempt = 0
-            while true {
-                attempt += 1
-                do {
-                    return try await client.resumeSession(params, timeout: timeout)
-                } catch let error as RPCError {
-                    // 4007 "session no longer live": the stale record is gone, repeat once at once (04 §2.4.1).
-                    if error.code == 4007, error.message.localizedCaseInsensitiveContains("no longer live"), attempt == 1 {
-                        AppLog.trace("chat", "resume \(AppLog.tag(stored)): 4007 no longer live, repeating once")
-                        continue
-                    }
-                    // No answer in time, the socket closed first, or it never went out: one quiet retry (03 §3.1).
-                    if attempt == 1 && (error.isTimeout || error.isConnectionLost || error.isNotConnected) {
-                        AppLog.trace("chat", "resume \(AppLog.tag(stored)): \(error.code) (timeout/link), one quiet retry")
-                        continue
-                    }
-                    throw error
-                } catch {
-                    if attempt == 1 && !(error is CancellationError) {   // one quiet retry (03 §3.1)
-                        AppLog.trace("chat", "resume \(AppLog.tag(stored)): failed, one quiet retry")
-                        continue
-                    }
-                    throw error
+        var attempt = 0
+        while true {
+            attempt += 1
+            do {
+                return try await client.resumeSession(params, timeout: timeout)
+            } catch let error as RPCError {
+                // 4007 "session no longer live": the stale record is gone, repeat once at once (04 §2.4.1).
+                if error.code == 4007, error.message.localizedCaseInsensitiveContains("no longer live"), attempt == 1 {
+                    AppLog.trace("chat", "resume \(AppLog.tag(stored)): 4007 no longer live, repeating once")
+                    continue
                 }
+                // No answer in time, the socket closed first, or it never went out: one quiet retry (03 §3.1).
+                if attempt == 1 && (error.isTimeout || error.isConnectionLost || error.isNotConnected) {
+                    AppLog.trace("chat", "resume \(AppLog.tag(stored)): \(error.code) (timeout/link), one quiet retry")
+                    continue
+                }
+                throw error
+            } catch {
+                if attempt == 1 && !(error is CancellationError) {   // one quiet retry (03 §3.1)
+                    AppLog.trace("chat", "resume \(AppLog.tag(stored)): failed, one quiet retry")
+                    continue
+                }
+                throw error
             }
         }
-        resumeFlight = flight
+    }
+
+    private func resumeAndBind(_ stored: String) async throws -> JSONValue {
         // [transcript] "Waking up…" while a cold bot starts (docs/spec/3x-transcript.md §6.5); "Still…" after 20 s.
         resumeStartedAt = .now
         scheduleFlush()
@@ -1375,7 +1457,13 @@ final class LiveChatSession: ChatSessionModel {
         }
         let result: JSONValue
         do {
-            result = try await flight.value
+            if let created = createdSnapshot, canBindCreation(created, stored: stored) {
+                createdSnapshot = nil
+                result = created
+            } else {
+                createdSnapshot = nil
+                result = try await requestResume(stored)
+            }
         } catch let error as RPCError where error.code == 4064 {
             AppLog.note("chat", "resume \(AppLog.tag(stored)): 4064 profile gone, roster refetch")
             onRosterStale?()           // the profile is gone: refetch the roster, never retry (04 §1.4)
@@ -1390,6 +1478,12 @@ final class LiveChatSession: ChatSessionModel {
         }
         if sessionProblem?.reopen == true || sessionProblem?.primary == .newChat { sessionProblem = nil }   // [transcript] the chat came back
         bindRuntime(result)
+        if parking, !openSettled, !openFinished, !account.isOpenClaw,
+           result["running"]?.bool == false, result["inflight"]?.object == nil,
+           result["pending"]?.array?.isEmpty != false,
+           result["queued"]?["user"]?.nonEmptyString == nil {
+            idleOpeningRuntime = result["session_id"]?.nonEmptyString
+        }
         // Frames the new runtime emitted between the gateway's rebind and this answer (bounded hold, seq-deduped).
         let held = resumeHeld
         resumeHeld = []
@@ -1417,6 +1511,12 @@ final class LiveChatSession: ChatSessionModel {
         let wasReopen = sessionProblem?.reopen == true
         AppLog.trace("chat", "try again \(logIds): reopen problem=\(wasReopen)")
         sessionProblem = nil
+        // A failed empty screen starts a full open, which already owns resume.
+        // Running a separate resume first would attach the same chat twice.
+        if started, openFinished, messages.isEmpty, openError != nil || chatGone {
+            start()
+            return
+        }
         Task { [weak self] in
             guard let self else { return }
             if wasReopen || self.runtimeSessionId == nil { _ = try? await self.resumeNow() }
@@ -1469,6 +1569,7 @@ final class LiveChatSession: ChatSessionModel {
 
     func bindRuntime(_ result: JSONValue) {
         guard let rid = result["session_id"]?.nonEmptyString else { return }
+        idleOpeningRuntime = nil
         let old = runtimeSessionId
         AppLog.trace("chat", "bind \(AppLog.tag(storedSessionId)): runtime \(AppLog.tag(old)) → \(AppLog.tag(rid))\(rid == old ? " (same)" : ", seq reset"), resolved \(AppLog.tag(result["session_key"]?.nonEmptyString ?? result["resumed"]?.nonEmptyString))")
         if rid != old {
@@ -1568,6 +1669,13 @@ final class LiveChatSession: ChatSessionModel {
             sendAfterOpen(text, display: display, attachments: attachments, mode: choice)
             return
         }
+        // A fresh task/start chat has no earlier turn to establish. Give it the
+        // same immediate local echo as New Chat. submit() joins the open's
+        // creation and resume before touching the gateway.
+        if startsNew, isLive, preOpenWaiting == 0, opensOnFirstSend || madeOnWriting {
+            sendAfterOpen(text, display: display, attachments: attachments, mode: choice)
+            return
+        }
         if opensOnFirstSend || (madeOnWriting && !openSettled && !openFinished) || preOpenWaiting > 0 {
             openIfWaiting()
             let deadline = ContinuousClock.now + .seconds(4)
@@ -1616,7 +1724,10 @@ final class LiveChatSession: ChatSessionModel {
         let defersForLink = defersSendUntilReady
         let conversationText = !toQueue && isConversationText(text, display: display, attachments: attachments)
         let auto = mode == .auto && conversationText
-        if !toQueue, !defersForLink, !(auto && turn.reportingHelper),
+        // A correction racing the first prompt could otherwise wake on the
+        // shared resume first and redirect a turn that hasn't been submitted.
+        let creatingFirstTurn = startsNew && !openSettled && !openFinished
+        if !toQueue, !defersForLink, !creatingFirstTurn, !(auto && turn.reportingHelper),
            steersTyped(text, display: display, attachments: attachments) {
             steerTyped(text, auto: auto)
             return
@@ -1649,7 +1760,9 @@ final class LiveChatSession: ChatSessionModel {
             if serverQueueHeld && !defersForLink { resumeServerQueue() }
             drainQueueHead()
             // Explain when sending a message automatically falls back to the queue.
-            if !toQueue, queuedMessages.contains(where: { $0.id == qid }) { onNotice?(String(localized: "Queued")) }
+            if !defersForLink, !toQueue, queuedMessages.contains(where: { $0.id == qid }) {
+                onNotice?(String(localized: "Queued"))
+            }
             return
         }
         // [threads] §9 context reconciliation: carry a compact hidden summary of settled auto-threads onto the next
@@ -1930,6 +2043,9 @@ final class LiveChatSession: ChatSessionModel {
                 pendingThreadSeed = []
                 acknowledge(localId: localId, result: result, epoch: epoch)
                 if !attachments.isEmpty { finishAttachmentSend(attached, attachments: attachments, localId: localId) }  // [attachments]
+                if epoch == stopEpoch, rid == runtimeSessionId, turn.userAnchorId == localId {
+                    releaseOpeningTurnIfReady()
+                }
                 return
             } catch let error as RPCError {
                 AppLog.trace("send", "send \(lid) try \(attempt) refused on rt \(AppLog.tag(rid)): \(Self.logError(error)), waiting for owner=\(ownerDeadline != nil), \(AppLog.ms(since: sendStart)) ms")
@@ -2102,6 +2218,31 @@ final class LiveChatSession: ChatSessionModel {
                 markUnconfirmed(localId: localId, queued: queued, epoch: epoch)
                 return
             }
+        }
+    }
+
+    /// Either the submit receipt or the first live frame can arrive first. Both
+    /// must name this exact admission. A queued receipt alone proves no activity.
+    private func releaseOpeningTurnIfReady() {
+        guard parking, isLive, !openSettled, !openFinished, !activating,
+              let runtime = idleOpeningRuntime, runtime == runtimeSessionId,
+              turn.busy, !turn.interrupted, !turn.submitHeld, !turn.forwarded,
+              let anchor = turn.userAnchorId, receipts[anchor] == .accepted,
+              let admission = receiptTurns[anchor]?.admission,
+              let start = parked.first(where: { Self.isTurnFrame($0.type) }),
+              start.type == "message.start", !start.replayed, start.sessionId == runtime,
+              (start.admissionId ?? start.payload["admission_id"]?.nonEmptyString) == admission else { return }
+        if let seq = start.seq, let lastSeq, seq <= lastSeq { return }
+        liveOpeningPrompt = anchor
+        idleOpeningRuntime = nil
+        parking = false
+        let frames = parked
+        parked = []
+        AppLog.trace("turn", "live admission before first history page on \(logIds), releasing \(frames.count) frames")
+        // Re-enter the normal live path so sequence checks, receipts, and Stop
+        // handling are identical even if the full answer beat the submit ACK.
+        for frame in frames where frame.sessionId == runtime || frame.sessionId.isEmpty {
+            receiveLive(frame)
         }
     }
 
@@ -2469,9 +2610,24 @@ final class LiveChatSession: ChatSessionModel {
     /// by its `user_row_id` when one came back, else a user row after the last known row with the same text.
     /// `true` = delivered (the mark is cleared), `false` = not there, `nil` = couldn't tell. Never resends.
     func checkDelivery(_ messageId: String) async -> Bool? {
+        if let existing = deliveryChecks[messageId] { return await existing.value }
+        let check = Task { [weak self] () -> Bool? in
+            guard let self else { return nil }
+            defer { self.deliveryChecks[messageId] = nil }
+            return await self.readDelivery(messageId)
+        }
+        deliveryChecks[messageId] = check
+        return await check.value
+    }
+
+    func isCheckingDelivery(_ messageId: String) -> Bool { deliveryChecks[messageId] != nil }
+
+    private func readDelivery(_ messageId: String) async -> Bool? {
         guard let stored = readSessionId, let index = indexById[messageId] else { return nil }
         let message = messages[index]
-        let knownRow = messages[..<index].compactMap(\.rowId).max() ?? 0
+        guard message.role == .user, message.error == Self.unconfirmedMark, !chatGone else { return nil }
+        // Neither an attachment caption nor a partial recovery is enough to identify the original send.
+        guard message.rowId != nil || canRetryAsText(message) else { return nil }
         // [presence] A titled request is stored as the request it stands for, not as its bubble's words.
         let sentText = LiveChatSession.sentTitles.prompt(forTitle: message.plainText) ?? message.plainText
         let request = HistoryRequest(storedSessionId: stored, profile: profileParam, limit: 24)
@@ -2479,16 +2635,35 @@ final class LiveChatSession: ChatSessionModel {
             AppLog.note("send", "check delivery \(AppLog.tag(messageId)): read failed, couldn't tell")
             return nil
         }
+        guard !chatGone, readSessionId == stored, let current = indexById[messageId],
+              messages[current] == message else { return nil }
+        // A second send may have arrived during the read. Text can only identify a unique
+        // bubble between its neighbouring stored rows. A numbered receipt always wins.
+        let knownRow = messages[..<current].compactMap(\.rowId).max() ?? 0
+        let nextRow = messages[(current + 1)...].firstIndex { $0.rowId != nil }
+        let key = Hydration.userDisplayKey(sentText)
+        if message.rowId == nil {
+            let start = messages[..<current].lastIndex { $0.rowId != nil }.map { $0 + 1 } ?? 0
+            for other in messages[start..<(nextRow ?? messages.count)] where other.role == .user && other.id != messageId {
+                let text = Self.sentTitles.prompt(forTitle: other.plainText) ?? other.plainText
+                if Hydration.userDisplayKey(text) == key { return nil }
+            }
+        }
         let found = page.rows.contains { row in
             guard row["role"]?.string == "user", let id = HistoryPage.rowId(row) else { return false }
             if let mine = message.rowId { return id == mine }
-            return id > knownRow && Hydration.userDisplayKey(Hydration.displayContent(role: "user", content: row["content"]))
-                == Hydration.userDisplayKey(sentText)                                                             // [attachments]
+            guard id > knownRow else { return false }
+            if let nextRow, let upper = messages[nextRow].rowId, id >= upper { return false }
+            // An unnumbered history prefix can contain an older copy of the same words.
+            if knownRow == 0, current > 0 {
+                guard let sent = message.timestamp, let at = row["timestamp"]?.double,
+                      at >= sent.timeIntervalSince1970 - LostSends.clockSkewTolerance else { return false }
+            }
+            return Hydration.userDisplayKey(Hydration.displayContent(role: "user", content: row["content"])) == key
         }
         AppLog.trace("send", "check delivery \(AppLog.tag(messageId)) in \(logIds): \(found ? "delivered (mark cleared)" : "not in the newest \(page.rows.count) rows") (by \(message.rowId != nil ? "row id" : "text after row \(knownRow)"))")
         if found {
             updateMessage(messageId) { m in m.error = nil }
-            if receipts[messageId] == .failed { setReceipt(messageId, nil) }
             clearLostSend(messageId)                    // [sessions-m9]
             scheduleFlush()
             startRefresh(force: true)
@@ -2707,15 +2882,20 @@ final class LiveChatSession: ChatSessionModel {
         for (i, m) in messages.enumerated() {
             indexById[m.id] = i
             if m.role == .user, m.error != nil, m.isLocal, m.error == Self.unconfirmedMark {
-                setReceipt(m.id, .failed)
+                setReceipt(m.id, .unconfirmed)
             }
+        }
+        // A history merge can replace the optimistic ID or clear its error in place.
+        for (id, receipt) in receipts where receipt == .unconfirmed {
+            if let i = indexById[id], messages[i].error == Self.unconfirmedMark { continue }
+            setReceipt(id, nil)
         }
     }
 
     func appendMessage(_ message: ChatMessage) {
         messages.append(message)
         indexById[message.id] = messages.count - 1
-        if message.role == .user, message.error == Self.unconfirmedMark { setReceipt(message.id, .failed) }
+        if message.role == .user, message.error == Self.unconfirmedMark { setReceipt(message.id, .unconfirmed) }
         changes.append(message.id)
     }
 
@@ -2737,7 +2917,12 @@ final class LiveChatSession: ChatSessionModel {
         guard !m.sameContent(as: before) else { return }
         m.revision = before.revision + 1
         messages[index] = m
-        if m.role == .user, m.error == Self.unconfirmedMark { setReceipt(id, .failed) }
+        if m.role == .user, m.error == Self.unconfirmedMark {
+            setReceipt(id, .unconfirmed)
+        } else if receipts[id] == .unconfirmed {
+            // A successful Check and an inflight replay are equally authoritative.
+            setReceipt(id, nil)
+        }
         changes.update(id)
     }
 
@@ -2745,6 +2930,7 @@ final class LiveChatSession: ChatSessionModel {
         for i in m.parts.indices {
             guard case .tool(var call) = m.parts[i], call.state == .running else { continue }
             call.state = .done
+            call.progress = nil
             call.summary = summary
             let args = call.argsText.flatMap { ChatJSON.parse(string: $0)?.object } ?? [:]
             call.title = ToolPresentation.title(for: .init(name: call.name, args: args, pending: false, failed: false, hasResult: false),
@@ -2768,6 +2954,7 @@ final class LiveChatSession: ChatSessionModel {
         turn.turnLive = false
         turn.turnStartedAt = nil
         turn.generatingTool = nil
+        turn.pendingToolProgress.removeAll()
         turn.providerWait = nil
         turn.compacting = false
         turn.armedAt = nil
@@ -2837,12 +3024,14 @@ final class LiveChatSession: ChatSessionModel {
         let span = MainTrail.begin("chat.deliver")        // [diagnostics] build 292
         defer { MainTrail.end(span) }
         flushDeltas()
+        flushToolProgress()
         activityFrame()              // [activity] reasoning timing, Stop mirror
         // [external-turn] A turn of ours started: its own state says what runs from here.
         if externalWork != nil, turn.busy, turn.waitingForOwner == nil { endExternalWork("a turn of ours started") }
         refreshWaitingCard()         // [waiting-cards] a turn settled or history came in: does a card wait on you?
         // [transcript] A word that only says "wait" shows after a grace period (§6.4), so a short blip shows nothing.
         let now = ContinuousClock.Instant.now
+        refreshPreparationStatus()
         let graced = statusGrace.next(raw: computeStatus(), now: now)
         let status = graced.shown
         if let wait = graced.recheckAfter {
@@ -2930,7 +3119,8 @@ final class LiveChatSession: ChatSessionModel {
         if !turn.busy, externalWork != nil { return String(localized: "Working…") }
         guard turn.busy else { return nil }
         if let wait = turn.waitingForOwner { return wait.status }
-        if turn.compacting { return String(localized: "Summarizing…") }
+        if turn.compacting { return String(localized: "Organizing context…") }
+        if let phase = activityLink.preparationText { return phase }
         if let step = activityHeaderStatus() { return step }      // [activity] In Header: the step running now
         if !turn.turnLive && turn.awaitingResponse { return String(localized: "Thinking…") }
         if let sid = turn.streamId, let index = indexById[sid] {

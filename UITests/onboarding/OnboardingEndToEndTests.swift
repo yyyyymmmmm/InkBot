@@ -73,18 +73,23 @@ final class OnboardingEndToEndTests: XCTestCase {
         XCTAssertFalse((password.value as? String ?? "").isEmpty)
         tapSignIn()
         let enter = app.buttons["onboarding.enter"]
-        XCTAssertTrue(enter.waitForExistence(timeout: 30))
-        shot("ready")
-        enter.tap()
-        let identity = app.buttons["inkbot.identity"].firstMatch
-        XCTAssertTrue(identity.waitForExistence(timeout: 10))
-        XCTAssertTrue(enter.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(identity.frame.midX, app.frame.midX, accuracy: 2)
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let title = phone ? app.staticTexts["sessions.pageTitle"].firstMatch : app.buttons["inkbot.identity"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 30))
+        XCTAssertFalse(enter.exists)
+        XCTAssertFalse(app.buttons["onboarding.ready"].exists)
+        XCTAssertEqual(title.frame.midX, app.frame.midX, accuracy: 2)
+        if phone {
+            let search = app.buttons["sessions.search"].firstMatch
+            XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 6))
+            XCTAssertGreaterThanOrEqual(search.frame.minY, title.frame.maxY)
+            XCTAssertFalse(app.buttons["inkbot.identity"].exists)
+        }
         shot("sessions")
         app.terminate()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
-        XCTAssertTrue(identity.waitForExistence(timeout: 20))
+        XCTAssertTrue(title.waitForExistence(timeout: 20))
         XCTAssertFalse(enter.exists)
     }
 
@@ -94,41 +99,25 @@ final class OnboardingEndToEndTests: XCTestCase {
         launch()
         XCTAssertTrue(app.staticTexts["onboarding.welcome"].waitForExistence(timeout: 15), "a clean first run starts on the welcome")
         XCTAssertEqual(app.staticTexts["onboarding.welcome"].label, "InkBot")
-        XCTAssertTrue(app.staticTexts["Chat with your agents, see what they’re working on, and get a ping when they’re done, right from your iPhone."].exists)
-        XCTAssertTrue(text(containing: "It stays on your computer. Only you get in.").exists)
-        XCTAssertFalse(text(containing: "Your Hermes, wherever you are.").exists)
-        XCTAssertTrue(app.buttons["onboarding.welcome.start"].isHittable)
-        XCTAssertTrue(app.buttons["onboarding.welcome.address"].isHittable)
-        XCTAssertFalse(app.textFields["sign-in-address"].exists, "no form yet")
-        XCTAssertFalse(app.navigationBars.buttons.firstMatch.exists, "nothing to go back to")
-        XCTAssertEqual(app.buttons["onboarding.welcome.start"].label, "Get Started")
-        XCTAssertEqual(app.buttons["onboarding.welcome.address"].label, "I Already Have an Address")
+        let start = app.buttons["onboarding.welcome.start"]
+        XCTAssertEqual(start.label, "Connect Hermes")
+        XCTAssertTrue(app.buttons["onboarding.partner.hermes"].isSelected)
+        XCTAssertTrue(app.buttons["onboarding.partner.openclaw"].isHittable)
+        XCTAssertFalse(app.textFields["sign-in-address"].exists)
         shot("01-welcome")
-
-        // Get Started asks one plain question: a row per answer, nothing else.
-        app.buttons["onboarding.welcome.start"].tap()
+        tap("onboarding.welcome.guide")
         XCTAssertTrue(heading("onboarding.start").waitForExistence(timeout: 5))
-        XCTAssertEqual(heading("onboarding.start").label, "Where is your Hermes?")
-        for (id, title) in [("computer", "On my computer"), ("cloud", "On Hermes Cloud"), ("none", "I don’t have Hermes yet")] {
-            XCTAssertTrue(app.buttons["onboarding.start.\(id)"].label.hasPrefix(title), "\(id): \(app.buttons["onboarding.start.\(id)"].label)")
+        for topic in ["hermes", "openclaw", "repair", "setup"] {
+            XCTAssertTrue(app.descendants(matching: .any)["guide." + topic].firstMatch.exists)
         }
-        XCTAssertFalse(text(containing: "Tailscale").exists, "no jargon before a path is picked")
         shot("01-start")
-        tap("onboarding.start.computer")
-        XCTAssertTrue(heading("onboarding.hermes").waitForExistence(timeout: 5))
-        XCTAssertEqual(heading("onboarding.hermes").label, "Let Hermes set it up.")
-        XCTAssertTrue(app.buttons["onboarding.hermes.copy"].isHittable && app.buttons["onboarding.hermes.have-address"].isHittable
-                      && app.buttons["onboarding.hermes.myself"].isHittable, "the message and both ways on show without scrolling")
         back()
-        XCTAssertTrue(heading("onboarding.start").waitForExistence(timeout: 5), "Back returns to the question")
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(app.textFields["sign-in-address"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["sign-in.guide"].isHittable)
         back()
-        XCTAssertTrue(app.buttons["onboarding.welcome.start"].waitForExistence(timeout: 5), "Back returns to the welcome")
-
-        app.buttons["onboarding.welcome.address"].tap()
-        XCTAssertTrue(app.textFields["sign-in-address"].waitForExistence(timeout: 5), "the form")
-        XCTAssertEqual(app.buttons["sign-in-help"].label, "Need help connecting?")
-        back()
-        XCTAssertTrue(app.buttons["onboarding.welcome.start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
         assertNothingForbidden()
     }
 
@@ -136,42 +125,15 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO02_BackStackLoops() throws {
         launch()
-        start()
-        tap("onboarding.hermes.have-address")
-        XCTAssertTrue(app.textFields["sign-in-address"].waitForExistence(timeout: 5))
-        tap("sign-in-help")                                           // pops back to "Let Hermes set it up"
-        XCTAssertTrue(heading("onboarding.hermes").waitForExistence(timeout: 5))
-        back(); back()
-        XCTAssertTrue(app.buttons["onboarding.welcome.start"].waitForExistence(timeout: 5), "two Backs from the message: the question, the welcome")
-
-        // The long way: hermes → where → mac 1, 2, 3 → form → help → hermes; two Backs are the welcome (no duplicates under it).
-        start(); tap("onboarding.hermes.myself"); tap("onboarding.where.mac")
-        tap("onboarding.mac-1.next"); tap("onboarding.mac-2.next"); tap("onboarding.mac-3.type-address")
-        XCTAssertTrue(app.textFields["sign-in-address"].waitForExistence(timeout: 5))
-        tap("sign-in-help")
-        XCTAssertTrue(heading("onboarding.hermes").waitForExistence(timeout: 5))
-        back(); back()
-        XCTAssertTrue(app.buttons["onboarding.welcome.start"].waitForExistence(timeout: 5))
-
-        // The edge swipe goes back one screen, like Back.
-        start(); tap("onboarding.hermes.myself")
-        XCTAssertTrue(heading("onboarding.where").waitForExistence(timeout: 5))
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
-        XCTAssertTrue(heading("onboarding.hermes").waitForExistence(timeout: 5), "swipe back")
-        XCTAssertFalse(heading("onboarding.where").exists)
-
-        // STRESS 4: a double tap is one push. Two fast taps on "Set It Up Myself", then one Back is "Let Hermes".
-        app.buttons["onboarding.hermes.myself"].doubleTap()
-        XCTAssertTrue(heading("onboarding.where").waitForExistence(timeout: 5))
-        back()
-        XCTAssertTrue(heading("onboarding.hermes").waitForExistence(timeout: 5), "one push, not two")
-
-        // STRESS 2 (short): the loop ten times, fast; the welcome is always two Backs from "Let Hermes".
-        for _ in 0..<10 {
-            tap("onboarding.hermes.have-address")
-            tap("sign-in-help")
+        tap("onboarding.welcome.guide")
+        for _ in 0..<3 {
+            XCTAssertTrue(heading("onboarding.start").waitForExistence(timeout: 5))
+            tap("onboarding.start.connect")
+            XCTAssertTrue(app.textFields["sign-in-address"].waitForExistence(timeout: 5))
+            tap("sign-in.guide")
         }
-        back(); back()
+        XCTAssertTrue(heading("onboarding.start").waitForExistence(timeout: 5))
+        back()
         XCTAssertTrue(app.buttons["onboarding.welcome.start"].waitForExistence(timeout: 5), "no leaked screens under the guide")
     }
 
@@ -438,30 +400,21 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO09_HelpLinkFromForm() throws {
         launch()
-        tap("onboarding.welcome.address")
-        let help = app.buttons["sign-in-help"]
+        tap("onboarding.welcome.start")
+        let help = app.buttons["sign-in.guide"]
         XCTAssertTrue(help.waitForExistence(timeout: 5))
-        XCTAssertEqual(help.label, "Need help connecting?")
-        // The navigation title names the task, while the guidance stays by the address field.
-        XCTAssertTrue(app.navigationBars.staticTexts["Connect Gateway"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["sign-in-heading"].label, "Connect to your assistant")
-        XCTAssertEqual(app.textFields["sign-in-address"].label, "Gateway Address")
-        XCTAssertEqual(app.textFields["sign-in-address"].placeholderValue, "studio.example.com")
-        XCTAssertTrue(app.staticTexts["Enter the address of the computer running Hermes. Once verified, choose a sign-in method supported by the server."].exists)
+        XCTAssertEqual(help.label, "Connection guide")
+        let address = app.textFields["sign-in-address"]
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["sign-in-continue"].isEnabled, "an empty address cannot be submitted")
         shot("09-form-first-run")
-        XCTAssertTrue(app.buttons["sign-in-paste"].exists, "Paste, while the address is empty")
+        address.tap()
+        address.typeText("kept.example.com")
         help.tap()
-        XCTAssertTrue(heading("onboarding.start").waitForExistence(timeout: 5), "help from a form that came first opens the question")
-        tap("onboarding.start.computer")
-        // DECISION D7: what was typed survives a trip to the guide.
-        tap("onboarding.hermes.have-address")
-        let address = app.textFields["sign-in-address"]
-        address.tap(); address.typeText("kept.example.com")
-        XCTAssertFalse(app.buttons["sign-in-paste"].exists, "Paste makes way for what was typed")
-        tap("sign-in-help")                                           // back to the message it came from
-        tap("onboarding.hermes.have-address")
-        XCTAssertEqual(app.textFields["sign-in-address"].value as? String, "kept.example.com", "the address is kept")
+        XCTAssertTrue(heading("onboarding.start").waitForExistence(timeout: 5))
+        tap("onboarding.start.connect")
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        XCTAssertEqual(address.value as? String, "kept.example.com", "the address is kept")
         // Sign in, then the same link in the Add Gateway sheet, where every guide page also has Cancel.
         signIn(a)
         XCTAssertTrue(botsShow(), "signed in")
@@ -491,7 +444,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO10_NameAtSignIn() throws {
         launch()
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         fillSignIn(a)
         let name = app.textFields["sign-in-name"]
         reveal(name)
@@ -521,7 +474,7 @@ final class OnboardingEndToEndTests: XCTestCase {
     @MainActor func testO11_OutdatedScreen() throws {
         try a.control("/__onboarding/status", ["release_date": "2026.9.20", "version": "0.13.0"])
         launch()
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         let title = app.staticTexts["update-hermes.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 20), "an older gateway shows the Update screen before the app")
@@ -594,7 +547,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         try b.control("/__onboarding/status", ["release_date": "2026.9.10", "version": "0.12.0"])
         try a.control("/__onboarding/status", ["release_date": "2026.9.20", "version": NSNull()])
         launch()
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         XCTAssertTrue(app.staticTexts["update-hermes.title"].waitForExistence(timeout: 20))
         XCTAssertEqual(app.staticTexts["update-hermes.release"].label, "Hermes · released 2026.9.20", "no version reported: just Hermes")
@@ -660,7 +613,7 @@ final class OnboardingEndToEndTests: XCTestCase {
             try a.control("/__onboarding/reset", [:])
             try a.control("/__onboarding/status", control)
             launch()
-            tap("onboarding.welcome.address")
+            tap("onboarding.welcome.start")
             fillSignIn(a)
             let started = Date()
             tapSignIn()
@@ -690,7 +643,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func testO14_UnreadableSignIn() throws {
         launch()
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         XCTAssertTrue(botsShow())
         // A draft typed under this sign-in (spec §5.16 acceptance 4).
@@ -951,7 +904,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["sign-in-heading"].label, "Connect to your assistant")
         back()
         XCTAssertTrue(app.buttons["onboarding.welcome.start"].waitForExistence(timeout: 5), "the welcome is one Back away")
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         XCTAssertTrue(botsShow())
         // Signed out later, this phone has signed in before: the form shows, not the welcome, even when asked for it.
@@ -970,16 +923,13 @@ final class OnboardingEndToEndTests: XCTestCase {
         launch()
         XCTAssertTrue(app.buttons["onboarding.welcome.start"].waitForExistence(timeout: 15))
         // No loading state between a tap and the next screen: the heading is there on the first look after the push.
-        let steps: [(String, String)] = [("onboarding.welcome.start", "onboarding.start"), ("onboarding.start.computer", "onboarding.hermes"),
-                                         ("onboarding.hermes.myself", "onboarding.where"),
-                                         ("onboarding.where.linux", "onboarding.linux-1"), ("onboarding.linux-1.next", "onboarding.linux-2"),
-                                         ("onboarding.linux-2.next", "onboarding.linux-3")]
+        let steps = [("onboarding.welcome.guide", "onboarding.start"), ("onboarding.start.connect", "sign-in-address")]
         var slowest = 0.0
         for (button, next) in steps {
             reveal(app.buttons[button])
             let started = Date()
             app.buttons[button].tap()
-            XCTAssertTrue(heading(next).waitForExistence(timeout: 3), next)
+            XCTAssertTrue(app.descendants(matching: .any)[next].firstMatch.waitForExistence(timeout: 3), next)
             slowest = max(slowest, Date().timeIntervalSince(started))
             XCTAssertFalse(app.activityIndicators.firstMatch.exists, "no spinner on \(next)")
             XCTAssertFalse(text(containing: "Loading").exists, "no loading text on \(next)")
@@ -995,7 +945,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         try b.control("/__onboarding/reset", [:])
         try b.control("/__onboarding/status", ["release_date": "2026.9.10", "version": "0.12.0"])
         launch()
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         XCTAssertTrue(botsShow())
         app.terminate()
@@ -1086,7 +1036,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         // The first lists are held back 6 s: the launch screen covers the wait, never a second form or the welcome.
         try a.control("/__onboarding/lists", ["delay_ms": 6000])
         launch()
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         XCTAssertTrue(el("launch.icon").waitForExistence(timeout: 15), "the launch screen after Sign In")
         shot("20-launch-after-sign-in")
@@ -1105,7 +1055,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         try a.control("/__onboarding/status", ["release_date": "2026.9.20", "version": "0.13.0"])
         try a.control("/__onboarding/lists", ["delay_ms": 6000])
         launch()
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         XCTAssertTrue(app.staticTexts["update-hermes.title"].waitForExistence(timeout: 20))
         dismissSavePassword(wait: 2)
@@ -1120,7 +1070,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         try a.control("/__onboarding/reset", [:])
         try a.control("/__onboarding/lists", ["delay_ms": -1])
         launch()
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         XCTAssertTrue(el("launch.icon").waitForExistence(timeout: 15))
         dismissSavePassword(wait: 2)
@@ -1197,7 +1147,7 @@ final class OnboardingEndToEndTests: XCTestCase {
     @MainActor func testO22_StorageFailureAfterSignIn() throws {
         let sentence = "couldn’t switch this iPhone’s saved app data"
         launch(["-InkBotDebugStorageFailure", "YES"])
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         XCTAssertTrue(waitUntil(timeout: 20) { self.el("launch.caption").exists && self.el("launch.caption").label.contains(sentence) },
                       "the launch screen says why it stopped: \(el("launch.caption").label)")
@@ -1212,7 +1162,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         // From the Update screen's Continue Anyway the same.
         try a.control("/__onboarding/status", ["release_date": "2026.9.20", "version": "0.13.0"])
         launch(["-InkBotDebugStorageFailure", "YES"])
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         XCTAssertTrue(app.staticTexts["update-hermes.title"].waitForExistence(timeout: 20))
         dismissSavePassword(wait: 2)
@@ -1243,7 +1193,7 @@ final class OnboardingEndToEndTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["onboarding.mac-2.trouble.0"].waitForExistence(timeout: 2), "an even count of taps leaves it open")
         try a.control("/__onboarding/status", ["release_date": "2026.9.20", "version": "0.13.0"])
         back(); back(); back(); back(); back()
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         XCTAssertTrue(app.staticTexts["update-hermes.title"].waitForExistence(timeout: 20))
         dismissSavePassword(wait: 3)
@@ -1270,7 +1220,7 @@ final class OnboardingEndToEndTests: XCTestCase {
     /// screen's sheet. From here the screen underneath reads the Keychain for real on its timer and on every return.
     @MainActor func unreadableThenSheet() {
         launch()
-        tap("onboarding.welcome.address")
+        tap("onboarding.welcome.start")
         signIn(a)
         XCTAssertTrue(botsShow(), "signed in to the first gateway")
         app.terminate()
@@ -1358,7 +1308,7 @@ final class OnboardingEndToEndTests: XCTestCase {
     /// Hermes run?" both open Hermes Cloud, and closing it leaves the guide where it was.
     @MainActor func testO27_HermesCloudFromTheGuide() throws {
         launch()
-        tap("onboarding.welcome.start")
+        tap("onboarding.welcome.guide")
         XCTAssertTrue(heading("onboarding.start").waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["onboarding.start.cloud"].label.hasPrefix("On Hermes Cloud"), app.buttons["onboarding.start.cloud"].label)
         shot("27-start-cloud-row")
@@ -1411,7 +1361,8 @@ final class OnboardingEndToEndTests: XCTestCase {
 
     @MainActor func launch(_ arguments: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugWelcome", "YES", "-InkBotDebugNoDrag", "YES"] + appearance + arguments
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugWelcome", "YES", "-InkBotDebugNoDrag", "YES",
+                               "-hq.onboarding.warmIntroSeen", "YES"] + appearance + arguments
         app.launch()
     }
 
@@ -1432,7 +1383,7 @@ final class OnboardingEndToEndTests: XCTestCase {
     /// Get Started, then "On my computer": the first question (docs/spec/3x-onboarding.md §19) on the way to
     /// "Let Hermes set it up."
     @MainActor func start(file: StaticString = #filePath, line: UInt = #line) {
-        tap("onboarding.welcome.start", file: file, line: line)
+        tap("onboarding.welcome.guide", file: file, line: line)
         tap("onboarding.start.computer", file: file, line: line)
     }
 
@@ -1480,6 +1431,7 @@ final class OnboardingEndToEndTests: XCTestCase {
             address.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
         }
         address.typeText(fixture.url)
+        if app.buttons["sign-in-continue"].exists { tap("sign-in-continue") }
         let username = app.textFields["sign-in-username"]
         XCTAssertTrue(username.waitForExistence(timeout: 10), "the fixture offers a username and password")
         username.tap()
@@ -1636,3 +1588,120 @@ final class OnboardingEndToEndTests: XCTestCase {
         add(attachment)
     }
 }
+
+#if targetEnvironment(simulator)
+/// Isolated first-run tour. Never enter an address, fetch a pairing code, or request camera access.
+final class PartnerIntroTests: XCTestCase {
+    @MainActor private func launch(appearance: String, firstRun: Bool = true) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-InkBotDebugWelcome", "YES", "-hqn.appearance", appearance,
+                               "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        if firstRun {
+            app.launchArguments += ["-InkBotDebugResetAccounts", "YES", "-hq.onboarding.warmIntroSeen", "NO"]
+        }
+        app.launch()
+        return app
+    }
+
+    @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
+        // The animated heading has its accessible name from the first frame.
+        Thread.sleep(forTimeInterval: 0.7)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "partner-" + name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor func testFirstRunAndPartnerForms() {
+        let app = launch(appearance: "light")
+        let start = app.buttons["onboarding.welcome.start"].firstMatch
+        let skip = app.buttons["onboarding.intro.skip"].firstMatch
+        if !skip.exists { XCTAssertTrue(skip.waitForExistence(timeout: 6)) }
+        capture(app, "intro")
+        XCTAssertTrue(start.waitForExistence(timeout: 8))
+        XCTAssertFalse(skip.exists)
+        XCTAssertEqual(start.label, "连接 Hermes")
+        XCTAssertTrue(app.buttons["onboarding.partner.hermes"].exists)
+        capture(app, "hermes")
+        start.tap()
+
+        let address = app.textFields["sign-in-address"].firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["sign-in.guide"].exists)
+        XCTAssertFalse(app.buttons["sign-in-help"].exists)
+        XCTAssertFalse(app.buttons["sign-in-nous"].exists)
+        XCTAssertFalse(app.buttons["sign-in-continue"].isEnabled)
+        capture(app, "address")
+        let more = app.buttons["sign-in-advanced"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 4))
+        more.tap()
+        XCTAssertTrue(app.buttons["sign-in-access-open"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["sign-in-ssh"].exists)
+        XCTAssertTrue(app.buttons["sign-in-cloud"].exists)
+        capture(app, "more")
+        app.buttons["sign-in-advanced-close"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["sign-in-access-open"].waitForNonExistence(timeout: 5))
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 6))
+        XCTAssertFalse(skip.exists)
+        app.buttons["onboarding.partner.openclaw"].firstMatch.tap()
+        XCTAssertTrue(start.wait(for: \.label, toEqual: "连接 OpenClaw", timeout: 4))
+        capture(app, "openclaw")
+        start.tap()
+        XCTAssertTrue(app.buttons["sign-in-openclaw-scan-qr"].waitForExistence(timeout: 6))
+        XCTAssertFalse(address.exists)
+        capture(app, "pair")
+        app.buttons["sign-in-openclaw-paste-toggle"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sign-in-openclaw-setup-code"].firstMatch.waitForExistence(timeout: 6))
+        capture(app, "code")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 6))
+        XCTAssertFalse(skip.exists)
+    }
+
+    @MainActor func testReducedMotionStartsAtPicker() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugWelcome", "YES",
+                               "-InkBotA11yReduceMotion", "YES", "-hq.onboarding.warmIntroSeen", "NO",
+                               "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        XCTAssertFalse(app.buttons["onboarding.intro.skip"].exists)
+        let start = app.buttons["onboarding.welcome.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(app.textFields["sign-in-address"].waitForExistence(timeout: 6))
+    }
+
+    @MainActor func testSkipAndRelaunchInDark() {
+        let app = launch(appearance: "dark")
+        let skip = app.buttons["onboarding.intro.skip"].firstMatch
+        if !skip.exists { XCTAssertTrue(skip.waitForExistence(timeout: 6)) }
+        skip.tap()
+        let start = app.buttons["onboarding.welcome.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertFalse(skip.exists)
+        capture(app, "dark")
+        start.tap()
+        XCTAssertTrue(app.textFields["sign-in-address"].waitForExistence(timeout: 8))
+        capture(app, "address-dark")
+        app.terminate()
+
+        // Relaunch without the argument-domain override. The persisted first-run flag must win.
+        let reopened = launch(appearance: "dark", firstRun: false)
+        let skipAgain = reopened.buttons["onboarding.intro.skip"].firstMatch
+        let ready = reopened.buttons["onboarding.welcome.start"].firstMatch
+        XCTAssertFalse(skipAgain.exists)
+        XCTAssertTrue(ready.waitForExistence(timeout: 6))
+        XCTAssertFalse(skipAgain.exists)
+        reopened.buttons["onboarding.partner.openclaw"].firstMatch.tap()
+        XCTAssertTrue(ready.wait(for: \.label, toEqual: "连接 OpenClaw", timeout: 4))
+        capture(reopened, "openclaw-dark")
+        ready.tap()
+        XCTAssertTrue(reopened.buttons["sign-in-openclaw-scan-qr"].waitForExistence(timeout: 6))
+        capture(reopened, "pair-dark")
+    }
+}
+#endif

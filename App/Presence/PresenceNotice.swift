@@ -3,8 +3,8 @@
 // as HIG keeps Liquid Glass to controls: no glass in the content layer) at Apple's banner spot, built like the reply
 // peek (App/Notifications/ReplyPeek.swift): the bot's face, the words, and "Watch" in the tint colour. The whole
 // capsule is one button; a swipe up sends it away; it leaves by itself after 8 s (16 s with VoiceOver, and never
-// while touched or VoiceOver-focused). One notice at a time: the same bot's next notice refreshes it, another bot's
-// replaces it, and it never shares the banner spot with a reply peek.
+// while touched or VoiceOver-focused). An explicit browser request outranks a reply; a routine
+// activity does not. Duplicate events never extend the clock or replay a spoken announcement.
 //
 // Touches (spec §8.3, DECISION D36): ONE recognizer follows ONE finger from down to up, and what the touch was is
 // decided once, when it ends, from where it went: a finger that moved more than 10 pt is never a tap; up by more
@@ -66,12 +66,20 @@ import UIKit.UIGestureRecognizerSubclass
     /// The bot the notice on screen is about.
     var showingProfile: String? { view == nil ? nil : current?.profile }
 
+    func yieldToReply(in window: UIWindow) -> Bool {
+        guard view?.window === window else { return true }
+        guard holders.isEmpty, current?.kind != .browserAsk else { return false }
+        dismiss(up: true, animated: false)
+        return true
+    }
+
     func show(_ alert: Alert, in window: UIWindow, onWatch: @escaping (Alert) -> Void) {
-        // One banner at the banner spot: the newer one wins.
-        ReplyPeek.shared.dismiss(up: true)
-        self.onWatch = onWatch
         let replacing = view != nil && view?.window === window && view?.leaving == false
         let sameBot = replacing && current?.profile == alert.profile
+        guard holders.isEmpty, !(sameBot && current?.kind == alert.kind && current?.name == alert.name) else { return }
+        guard current?.kind != .browserAsk || alert.kind == .browserAsk else { return }
+        guard ReplyPeek.shared.yieldToPresence(in: window, needsInput: alert.kind == .browserAsk) else { return }
+        self.onWatch = onWatch
         if !replacing { view?.removeFromSuperview(); view = nil }
         current = alert
         let notice = replacing ? view! : makeView(in: window)
@@ -83,10 +91,8 @@ import UIKit.UIGestureRecognizerSubclass
         layout(notice, in: window)
         if !replacing { appear(notice) }
         InkBotAnnounce.say(alert.message)
-        // A capsule that is refreshed or handed to another bot under a finger or VoiceOver's cursor is still held: it
-        // stays until that hold is let go, and only then starts its 8 s. A new capsule starts with no holds.
-        if !replacing { holders = []; restingTimer?.invalidate(); restingTimer = nil }
-        if holders.isEmpty { restartTimer() }
+        if !replacing { restingTimer?.invalidate(); restingTimer = nil }
+        restartTimer()
         if background == nil {
             // Left for another app: the notice is old news by the return.
             background = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil,

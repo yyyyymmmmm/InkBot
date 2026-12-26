@@ -56,38 +56,50 @@ import UIKit
             done(true)
         }
         unread.image = UIImage(systemName: BotExtrasRules.readSymbol(unread: room.unread, filled: true))
-        unread.backgroundColor = InkBotPalette.tint
+        unread.backgroundColor = InkBotPalette.actionBlue
         unread.accessibilityLabel = room.unread ? String(localized: "Mark as Read") : String(localized: "Mark as Unread")
         let pin = UIContextualAction(style: .normal, title: room.pinned ? String(localized: "Unpin") : String(localized: "Pin")) { _, _, done in
             togglePin(key, services: services)
             done(true)
         }
         pin.image = UIImage(systemName: room.pinned ? "pin.slash.fill" : "pin.fill")
-        pin.backgroundColor = .systemOrange
+        pin.backgroundColor = InkBotPalette.actionOrange
         let actions = UISwipeActionsConfiguration(actions: !room.hidden || room.pinned ? [unread, pin] : [unread])
         actions.performsFirstActionWithFullSwipe = true
         return actions
     }
 
-    static func trailingSwipes(for room: GroupRowModel, services: any GroupServices, list: BotsViewController) -> UISwipeActionsConfiguration {
+    static func trailingSwipes(for room: GroupRowModel, services: any GroupServices, list: BotsViewController,
+                               account: String? = nil) -> UISwipeActionsConfiguration {
         let key = room.id
+        let model = services as? AppModel
         let mute = UIContextualAction(style: .normal, title: room.muted ? String(localized: "Unmute") : String(localized: "Mute")) { [weak list] _, _, done in
+            guard account == nil || account == model?.account?.id else { done(false); return }
             toggleMute(key, list: list)
             done(true)
         }
         mute.image = UIImage(systemName: room.muted ? "bell.fill" : "bell.slash.fill")
-        mute.backgroundColor = Theme.inkSwipe(.systemIndigo)   // [paper-ink]
+        mute.backgroundColor = InkBotPalette.actionNeutral
         let info = UIContextualAction(style: .normal, title: String(localized: "Group Info")) { [weak list] _, _, done in
             done(true)
             RowMoreMenu.afterSwipe { [weak list] in
                 guard let list else { return }
-                GroupInfoSheet.present(roomKey: key, from: list, services: services)
+                if let account, let model {
+                    model.focusGatewayForUnifiedOpen(accountId: account, from: list) { [weak list] in
+                        guard let list, model.account?.id == account else { return }
+                        GroupInfoSheet.present(roomKey: key, from: list, services: services)
+                    }
+                } else {
+                    GroupInfoSheet.present(roomKey: key, from: list, services: services)
+                }
             }
         }
         info.image = UIImage(systemName: "info.circle.fill")
-        info.backgroundColor = InkBotPalette.tint
-        let actions = UISwipeActionsConfiguration(actions: [mute, info])
-        actions.performsFirstActionWithFullSwipe = true
+        info.backgroundColor = InkBotPalette.actionBlue
+        // Mute uses the active gateway's local room key. A secondary room must be focused first.
+        let canMute = account == nil || account == model?.account?.id
+        let actions = UISwipeActionsConfiguration(actions: canMute ? [mute, info] : [info])
+        actions.performsFirstActionWithFullSwipe = UIDevice.current.userInterfaceIdiom != .phone
         return actions
     }
 

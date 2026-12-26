@@ -340,7 +340,8 @@ final class CommandRowCell: UITableViewCell {
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        title.font = .menusFont(.body, weight: .semibold)
+        title.font = .menusFont(.body, weight: .medium)
+        title.textColor = ChatPalette.label
         title.adjustsFontForContentSizeCategory = true
         title.numberOfLines = 0
         detail.font = InkBotFont.preferred(.subheadline)
@@ -350,7 +351,7 @@ final class CommandRowCell: UITableViewCell {
         detail.isAccessibilityElement = false
         let labels = UIStackView(arrangedSubviews: [title, detail])
         labels.axis = .vertical
-        labels.spacing = dp(2)
+        labels.spacing = dp(4)
         star.addAction(UIAction { [weak self] _ in self?.onStar?() }, for: .primaryActionTriggered)
         for v in [labels, star] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
@@ -394,7 +395,7 @@ final class CommandRowCell: UITableViewCell {
         // Body-sized, so it grows with Dynamic Type (the 44 pt button stays the touch target).
         star.setImage(UIImage(systemName: starred ? "star.fill" : "star",
                               withConfiguration: UIImage.SymbolConfiguration(textStyle: .body, scale: .medium)), for: .normal)
-        star.tintColor = starred ? ChatPalette.tint : ChatPalette.label3   // the theme's colour, as ModelRowCell
+        star.tintColor = starred ? ChatPalette.tint : ChatPalette.label2   // the theme's colour, as ModelRowCell
         star.accessibilityLabel = String(localized: "Favorite \(command)")
         star.accessibilityTraits = starred ? [.button, .selected] : .button
         star.accessibilityIdentifier = "commands.star.\(inFavorites ? "fav." : "")\(command)"

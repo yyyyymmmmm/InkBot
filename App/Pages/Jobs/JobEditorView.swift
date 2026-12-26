@@ -180,7 +180,7 @@ struct JobEditorView: View {
                 if let failure = results.failure {
                     Label(failure, systemImage: "exclamationmark.triangle")
                         .font(Font.inkBot(.footnote))
-                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(Color.inkBotRed)
                         .accessibilityIdentifier("job.editor.runFailure")
                 }
@@ -617,9 +617,9 @@ struct JobEditorView: View {
         Section {
             Button(action: pickModel) {
                 HStack(spacing: dp(8)) {
-                    Text("Model").foregroundStyle(Color.inkBotLabel)
-                    Spacer(minLength: 8)
-                    Text(model.modelWords).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.trailing)
+                    InkBotFormRow(value: model.modelWords) {
+                        Text("Model").foregroundStyle(Color.inkBotLabel)
+                    }
                     SettingsChevron()
                 }
                 .contentShape(Rectangle())

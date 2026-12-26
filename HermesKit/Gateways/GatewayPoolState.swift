@@ -61,7 +61,7 @@ nonisolated enum GatewayPoolPolicy {
         if !hasSession || isParkedAuth { return .signedOut }
         if isSleepingCloud, connection != .ready { return .sleepingCloud }
         guard let connection else { return .offline }
-        switch connection {
+        switch connection.forDisplay {
         case .ready: return .online
         case .connecting, .reconnecting: return .connecting
         case .offline: return .offline

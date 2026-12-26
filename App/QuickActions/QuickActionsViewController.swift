@@ -12,7 +12,7 @@ struct ShortcutBotPage: View {
         SettingsPageController(title: String(localized: "Side Button Bot"), ShortcutBotPage(model: SettingsRootModel(services: services)))
     }
     var body: some View {
-        List {
+        InkBotSettingsList {
             Section {
                 Picker("Side Button Bot", selection: Binding(get: { model.shortcutDefaultBot }, set: { id in
                     ShortcutDefaultBot.setProfile(id.isEmpty ? nil : id)
@@ -29,7 +29,6 @@ struct ShortcutBotPage: View {
                 Text("Default bot for Action Button and Shortcuts. Ask Every Time keeps the picker.")
             }
         }
-        .settingsList()
     }
 }
 

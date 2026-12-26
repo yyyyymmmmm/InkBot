@@ -49,10 +49,12 @@ final class OnboardingStepController: UIHostingController<InkBotScaledRoot<AnyVi
 final class OnboardingNavigationController: UINavigationController {
     fileprivate var owner: OnboardingFlow?
     fileprivate weak var flow: OnboardingFlow?
+    private weak var systemPopDelegate: (any UIGestureRecognizerDelegate)?
 
     override func viewDidLoad() {
         super.viewDidLoad()
         #if !targetEnvironment(macCatalyst)
+        systemPopDelegate = interactivePopGestureRecognizer?.delegate
         interactivePopGestureRecognizer?.delegate = self
         #endif
     }
@@ -62,6 +64,18 @@ final class OnboardingNavigationController: UINavigationController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         releaseFlowIfGone()
+    }
+
+    /// The cloud setup replaces the form inside the existing sheet. A busy or
+    /// locked connection, and the signed-out root, must never be replaced.
+    func replaceFormWithCloud(_ root: UIViewController) {
+        guard let owner, !owner.isBusy, !owner.isLocked, topViewController is OnboardingStepController,
+              transitionCoordinator == nil, presentedViewController == nil, !isBeingDismissed else { return }
+        delegate = nil
+        interactivePopGestureRecognizer?.delegate = systemPopDelegate
+        self.owner = nil
+        flow = nil
+        setViewControllers([root], animated: owner.animated && !InkBotMotion.reduced)
     }
 
     /// The sheet was closed, or went with its presenter (the window's root was replaced under it): let the flow go.
@@ -86,6 +100,7 @@ final class OnboardingNavigationController: UINavigationController {
     private final class Lifetime {}
     private let lifetime = Lifetime()
     private let mode: Mode
+    private let startsAtWelcome: Bool
     private let actions: GuideActions
     /// "This iPhone already uses Tailscale", chosen on the first setup screen and kept for the ones after it.
     private let reach = SetupReach()
@@ -106,6 +121,7 @@ final class OnboardingNavigationController: UINavigationController {
     init(mode: Mode, driver: any SignInDriving, entry: OnboardingEntry = .form, address: String = "", username: String = "",
          notice: String? = nil, actions: GuideActions? = nil, onOutcome: @escaping (SignInOutcome) -> Void) {
         self.mode = mode
+        startsAtWelcome = entry == .welcome
         let navigation = OnboardingNavigationController()
         navigation.view.backgroundColor = InkBotPalette.page
         navigationController = navigation
@@ -166,6 +182,8 @@ final class OnboardingNavigationController: UINavigationController {
         // Not under a locked screen either: the form is hidden there, and a link must not rewrite it unseen.
         guard !isBusy, navigationController.topViewController is OnboardingStepController else { return false }
         navigationController.presentedViewController?.dismiss(animated: false)   // a share sheet or browser over the guide
+        // A link or a guide can change the destination even while the picker is on screen.
+        formModel.fromPartnerPicker = false
         go(.connect)
         formModel.fill(address: address)
         return true
@@ -230,13 +248,31 @@ final class OnboardingNavigationController: UINavigationController {
         }
         switch step {
         case .welcome:
+            #if targetEnvironment(macCatalyst)
             return OnboardingStepController(step: step) { WelcomeView(go: go) }
+            #else
+            let model = formModel
+            let choice = InkBotPartnerPicker(
+                engine: Binding(get: { model.engine }, set: { model.choosePartner($0) }),
+                connect: {
+                    model.fromPartnerPicker = true
+                    go(.connect)
+                },
+                guide: { go(.start) }
+            )
+            if startsAtWelcome {
+                return OnboardingStepController(step: step) { WarmTypewriterWelcome { choice } }
+            }
+            // Returning to the picker from a prefilled form must never start the intro.
+            return OnboardingStepController(step: step) { choice }
+            #endif
         case .start:
             let fill: (String) -> Void = { [weak self] address in self?.showForm(address: address) }
             let access: () -> Void = { go(.access) }
             let openClaw: () -> Void = { [weak self] in
                 guard let self, !self.isBusy else { return }
-                self.formModel.engine = .openclaw
+                if case .root = self.mode, !DeviceWord.isMac { self.formModel.fromPartnerPicker = true }
+                self.formModel.choosePartner(.openclaw)
                 self.formModel.selectOpenClawEntry(.setupCode)
                 self.go(.connect)
             }
@@ -293,7 +329,12 @@ final class OnboardingNavigationController: UINavigationController {
             SignInView(model: model)
         }
         if case .root = mode {
-            let help = UIBarButtonItem(image: UIImage(systemName: "book"), primaryAction: UIAction { [weak self] _ in
+            controller.onRemoval = { [weak model] in
+                // A cancelled interactive pop does not detach the controller.
+                model?.leftForGuide()
+                model?.fromPartnerPicker = false
+            }
+            let help = UIBarButtonItem(title: String(localized: "Connection guide"), primaryAction: UIAction { [weak self] _ in
                 self?.go(.start)
             })
             help.accessibilityLabel = String(localized: "Connection guide")
@@ -306,6 +347,9 @@ final class OnboardingNavigationController: UINavigationController {
 
     private func applyBusy() {
         navigationController.topViewController?.navigationItem.hidesBackButton = isBusy
+        if let guide = form?.navigationItem.rightBarButtonItem, guide.accessibilityIdentifier == "sign-in.guide" {
+            guide.isEnabled = !isBusy
+        }
         applyPopGestures()
         for item in cancels.allObjects { item.isEnabled = !isBusy }
         if case .sheet = mode { navigationController.isModalInPresentation = isBusy || isLocked }
@@ -351,14 +395,6 @@ extension OnboardingNavigationController: UINavigationControllerDelegate, UIGest
 
 /// Move one high-resolution copy between live anchors. Leave native back gestures and guide pushes to UIKit.
 final class FeatherTransition: NSObject, UIViewControllerAnimatedTransitioning {
-    static func mark(in view: UIView) -> FeatherImage? {
-        if let image = view as? FeatherImage { return image }
-        for child in view.subviews {
-            if let image = mark(in: child) { return image }
-        }
-        return nil
-    }
-
     func transitionDuration(using transitionContext: UIViewControllerContextTransitioning?) -> TimeInterval {
         InkBotMotion.reduced ? InkBotMotion.fade : 0.51
     }
@@ -373,59 +409,100 @@ final class FeatherTransition: NSObject, UIViewControllerAnimatedTransitioning {
         to.frame = context.finalFrame(for: next)
         container.addSubview(to)
         to.layoutIfNeeded()
-        to.alpha = 0
-        Self.glide(in: container, source: Self.mark(in: from), target: Self.mark(in: to),
-                   duration: transitionDuration(using: context), changes: {
-            to.alpha = 1
-        }, completion: {
-            if context.transitionWasCancelled { to.removeFromSuperview() }
-            context.completeTransition(!context.transitionWasCancelled)
-        })
-    }
-
-    @discardableResult static func glide(in container: UIView, source: UIView?, target: UIView?, duration: TimeInterval,
-                                         changes: @escaping () -> Void, completion: @escaping () -> Void) -> FeatherImage? {
-        var movingMark: FeatherImage?
-        let reduced = InkBotMotion.reduced
-        let animator = UIViewPropertyAnimator(duration: reduced ? InkBotMotion.fade : duration,
-                                              controlPoint1: CGPoint(x: 0.32, y: 0.04),
-                                              controlPoint2: CGPoint(x: 0.18, y: 1))
-        if !reduced, let source, let target, source.window != nil, target.window != nil,
-           !source.isHidden, !target.isHidden, !source.bounds.isEmpty, !target.bounds.isEmpty {
+        // motion-ok: transitionDuration uses only a short fade with Reduce Motion. Only the mark moves.
+        let duration = transitionDuration(using: context)
+        let animator = UIViewPropertyAnimator(duration: duration, controlPoint1: CGPoint(x: 0.18, y: 0.72),
+                                              controlPoint2: CGPoint(x: 0.22, y: 1))
+        animator.addAnimations { to.alpha = 1 }
+        // Only the mark travels. Both the fields and the native back gesture stay live.
+        if !InkBotMotion.reduced,
+           let source = from.onboardingAnchor(PartnerArtwork.self),
+           let target = to.onboardingAnchor(PartnerArtwork.self),
+           let engine = source.engine, engine == target.engine {
             let start = source.convert(source.bounds, to: container)
             let end = target.convert(target.bounds, to: container)
             if container.bounds.contains(start.centerPoint), container.bounds.contains(end.centerPoint) {
-                let copy = FeatherImage()
-                movingMark = copy
-                copy.frame = start
+                let copy = PartnerArtwork(frame: start)
+                copy.render(engine)
                 container.addSubview(copy)
                 copy.layoutIfNeeded()
                 source.isHidden = true
-                let opacity = target.alpha
-                target.alpha = 0
-                let scale = end.width / start.width
+                target.isHidden = true
                 animator.addAnimations {
                     copy.center = end.centerPoint
-                    copy.transform = CGAffineTransform(scaleX: scale, y: scale)
+                    copy.transform = CGAffineTransform(scaleX: end.width / start.width, y: end.height / start.height)
                 }
                 animator.addCompletion { _ in
                     source.isHidden = false
-                    target.alpha = opacity
-                    if !(target is FeatherImage) {
-                        UIView.animate(withDuration: InkBotMotion.move, animations: { copy.alpha = 0 }) { _ in copy.removeFromSuperview() }  // motion-ok: opacity only, inside the non-reduced branch
-                    } else {
-                        copy.removeFromSuperview()
-                    }
+                    target.isHidden = false
+                    copy.removeFromSuperview()
                 }
             }
         }
-        animator.addAnimations(changes)
-        animator.addCompletion { _ in completion() }
+        animator.addCompletion { _ in
+            if context.transitionWasCancelled { to.removeFromSuperview() }
+            context.completeTransition(!context.transitionWasCancelled)
+        }
+        to.alpha = 0
         animator.startAnimation()
-        return movingMark
     }
 }
 
 private extension CGRect {
     var centerPoint: CGPoint { CGPoint(x: midX, y: midY) }
+}
+
+extension UIView {
+    func onboardingAnchor<Anchor: UIView>(_ kind: Anchor.Type) -> Anchor? {
+        guard !isHidden, alpha > 0, !bounds.isEmpty else { return nil }
+        if let anchor = self as? Anchor { return anchor }
+        for child in subviews.reversed() {
+            if let match = child.onboardingAnchor(kind) { return match }
+        }
+        return nil
+    }
+}
+
+/// The same vector drawing is hosted at both ends of the navigation transition.
+final class PartnerArtwork: UIView {
+    private(set) var engine: GatewayEngine?
+
+    func render(_ value: GatewayEngine) {
+        guard value != engine else { return }
+        let changing = engine != nil && window != nil && !InkBotMotion.reduced
+        engine = value
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+        subviews.forEach { $0.removeFromSuperview() }
+        let artwork = UIHostingConfiguration { InkBotPartnerMark(engine: value) }
+            .margins(.all, 0).makeContentView()
+        artwork.frame = bounds
+        artwork.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(artwork)
+        guard changing else { return }
+        artwork.alpha = 0
+        artwork.transform = CGAffineTransform(scaleX: 0.86, y: 0.86)
+        UIView.animate(withDuration: InkBotMotion.move, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) { // motion-ok: changing excludes reduced motion
+            artwork.alpha = 1
+            artwork.transform = .identity
+        }
+    }
+}
+
+struct InkBotPartnerAnchor: UIViewRepresentable {
+    let engine: GatewayEngine
+    func makeUIView(context: Context) -> PartnerArtwork { PartnerArtwork() }
+    func updateUIView(_ view: PartnerArtwork, context: Context) { view.render(engine) }
+}
+
+final class WaitingCursorPosition: UIView {}
+
+struct InkBotCursorAnchor: UIViewRepresentable {
+    func makeUIView(context: Context) -> WaitingCursorPosition {
+        let point = WaitingCursorPosition()
+        point.isUserInteractionEnabled = false
+        point.accessibilityElementsHidden = true
+        return point
+    }
+    func updateUIView(_ view: WaitingCursorPosition, context: Context) {}
 }

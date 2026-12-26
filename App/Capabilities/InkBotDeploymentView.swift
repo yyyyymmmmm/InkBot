@@ -17,11 +17,28 @@ import UserNotifications
 }
 
 @MainActor enum InkBotExtensionNotice {
-    static func installed(_ result: PluginResult, found: Bool) {
+    /// Keep the result on the originating page while it is visible. If the user has left,
+    /// the usual foreground toast or background notification still carries the outcome.
+    static func showsResult(on page: UIViewController?) -> Bool {
+        guard let page, let window = page.viewIfLoaded?.window,
+              window.windowScene?.activationState == .foregroundActive,
+              !page.isBeingDismissed, !page.isMovingFromParent, page.presentedViewController == nil else { return false }
+        return page.navigationController.map { $0.visibleViewController === page && !$0.isBeingDismissed } ?? true
+    }
+
+    static func reportElsewhere(_ text: String, success: Bool, page: UIViewController?) {
+        if showsResult(on: page) {
+            InkBotAnnounce.say(text, coalesce: true)
+        } else {
+            send(text, success: success)
+        }
+    }
+
+    static func installed(_ result: PluginResult, found: Bool, page: UIViewController? = nil) {
         if !found { send(String(localized: "Install receipt received; please re-check the plugin list"), success: false) }
         else if result.needsRestart { send(String(localized: "Plugin installed; it takes effect after the service restarts"), success: true) }
         else if !result.missingEnv.isEmpty { send(String(localized: "Plugin installed; more configuration is needed"), success: true) }
-        else { send(String(localized: "Plugin installed"), success: true) }
+        else { reportElsewhere(String(localized: "Plugin installed"), success: true, page: page) }
     }
 
     static func send(_ text: String, success: Bool) {
@@ -147,6 +164,10 @@ private struct PluginPlan: Identifiable {
 
 @MainActor struct InkBotDeploymentView: View {
     let services: any AppServices
+    private let updateRouter: SettingsRouter?
+    private let reveal: String?
+    @State private var revealed: String?
+    @State private var didReveal = false
     let openPlugins: (String) -> Void
     let openMarket: (String) -> Void
     private let transfer = ExtensionTransfer.shared
@@ -188,7 +209,10 @@ private struct PluginPlan: Identifiable {
     @State private var filter = ""
     @State private var expanded: Set<String> = ["skill"]
 
-    init(services: any AppServices, openPlugins: @escaping (String) -> Void, openMarket: @escaping (String) -> Void) {
+    init(services: any AppServices, updateRouter: SettingsRouter? = nil, reveal: String? = nil,
+         openPlugins: @escaping (String) -> Void, openMarket: @escaping (String) -> Void) {
+        self.updateRouter = updateRouter
+        self.reveal = reveal
         self.openPlugins = openPlugins
         self.openMarket = openMarket
         self.services = services
@@ -273,7 +297,19 @@ private struct PluginPlan: Identifiable {
     }
 
     var body: some View {
-        mainList
+        ScrollViewReader { proxy in
+            mainList.task {
+                guard let reveal, !didReveal else { return }
+                didReveal = true
+                do {
+                    try await Task.sleep(for: .milliseconds(350))
+                    InkBotMotion.withAnimation { proxy.scrollTo(reveal, anchor: .center) }
+                    revealed = reveal
+                    try await Task.sleep(for: .seconds(1.4))
+                } catch {}
+                revealed = nil
+            }
+        }
     }
 
     /// The raw line behind Show Details and the banner's ERR code: the error's own sentence when it has one,
@@ -299,8 +335,13 @@ private struct PluginPlan: Identifiable {
     }
 
     private var mainList: some View {
-        List {
+        List { Group {
             overview
+            if !DeviceWord.isMac, let app = services as? AppModel, let updateRouter,
+               CapabilitiesHubView.canUpdatePlugins(app) {
+                PluginUpdateControls(app: app, router: updateRouter, revealed: revealed)
+                    .disabled(transfer.scope != nil || ownsTransfer)
+            }
             targetSection
             if let pluginFailure { pluginFailureSection(pluginFailure) }
             firstParty
@@ -310,7 +351,8 @@ private struct PluginPlan: Identifiable {
                     Text(kitNotice).font(Font.inkBot(.subheadline)).textSelection(.enabled)
                 }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList(settingsPage: true)
         .safeAreaInset(edge: .bottom, spacing: 0) { overviewActionBar }
         .task {
@@ -423,27 +465,16 @@ private struct PluginPlan: Identifiable {
 
     private var entrySection: some View {
         Section {
-            Button { showingSkills = true } label: {
-                Label("Skills & Templates", systemImage: "wand.and.stars")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .trailing) {
-                        Image(systemName: "chevron.right").font(Font.inkBot(.caption, weight: .semibold))
-                            .foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
-                    }
-            }.buttonStyle(.plain).accessibilityIdentifier("inkbot.deployment.skills")
-            Button { showingMore = true } label: {
-                Label("More", systemImage: "ellipsis")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .trailing) {
-                        Image(systemName: "chevron.right").font(Font.inkBot(.caption, weight: .semibold))
-                            .foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
-                    }
-            }.buttonStyle(.plain)
+            NavRow(title: String(localized: "Skills & Templates"), systemImage: "wand.and.stars") {
+                showingSkills = true
+            }
+            .accessibilityIdentifier("inkbot.deployment.skills")
+            NavRow(title: String(localized: "More"), systemImage: "ellipsis") { showingMore = true }
         }
     }
 
     private var skillsList: some View {
-        List {
+        List { Group {
             if !entries.isEmpty {
                 Section {
                     HStack {
@@ -482,8 +513,6 @@ private struct PluginPlan: Identifiable {
                         Spacer()
                         if let packVersion { Text(verbatim: packVersion).textCase(nil) }
                     }
-                } footer: {
-                    Text("Tap a name to see the full text and differences. Skills with personal changes need overwrite confirmation one by one. Templates can be merged, overwritten or restored individually.")
                 }
                 group("skill", String(localized: "Skills"), "square.grid.2x2")
                 group("prompt", String(localized: "Prompts & Identity"), "text.alignleft")
@@ -491,9 +520,8 @@ private struct PluginPlan: Identifiable {
                    String(localized: "Hermes Native Memory").localizedCaseInsensitiveContains(filter) || filter.isEmpty ||
                     entries.contains(where: { $0.category == "memory" && matches($0) }) {
                     Section {
-                        Button { prompt = item } label: {
-                            Label("Hermes Native Memory", systemImage: "book.closed")
-                        }.disabled(busy)
+                        NavRow(title: String(localized: "Hermes Native Memory"), systemImage: "book.closed") { prompt = item }
+                            .disabled(busy)
                     } footer: {
                         Text("Add or change a memory; it takes effect in new sessions.")
                     }
@@ -507,14 +535,14 @@ private struct PluginPlan: Identifiable {
                         .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList(settingsPage: true)
         .safeAreaInset(edge: .bottom) { actionBar() }
     }
 
     private var moreList: some View {
-        List {
+        List { Group {
             pluginSection
             Section {
                 Button { Task { await recheck() } } label: {
@@ -524,7 +552,7 @@ private struct PluginPlan: Identifiable {
                 if let checked { Text("Last check finished \(checked.formatted(date: .abbreviated, time: .shortened))") }
             }
             if !history.isEmpty { historySection }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList(settingsPage: true)
         .safeAreaInset(edge: .bottom) { actionBar() }
@@ -554,12 +582,12 @@ private struct PluginPlan: Identifiable {
                         skillsScope = currentScope
                         reviewingSkills = true
                     }
-                        .buttonStyle(.borderedProminent).disabled(!writable)
+                        .inkBotProminentButtonStyle().disabled(!writable)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if compact {
-                controls.padding(.horizontal, dp(20)).padding(.vertical, dp(6))
+                controls.padding(.horizontal, dp(SettingsListMetrics.pageInset)).padding(.vertical, dp(6))
             } else {
                 controls.padding().background(.regularMaterial)
             }
@@ -568,7 +596,7 @@ private struct PluginPlan: Identifiable {
 
     private var overview: some View {
         Section {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: dp(8)) {
                 Label {
                     Text(overviewTitle).font(Font.inkBot(.title3, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
                 } icon: {
@@ -576,7 +604,7 @@ private struct PluginPlan: Identifiable {
                 }
                 if !result.isEmpty {
                     Text(result).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
-                } else {
+                } else if let overviewDescription {
                     Text(overviewDescription).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                 }
             }
@@ -619,17 +647,16 @@ private struct PluginPlan: Identifiable {
         }
     }
 
-    private var overviewDescription: String {
+    private var overviewDescription: String? {
         switch overviewState {
-        case .checking: String(localized: "The current step is shown below.")
+        case .checking, .noChanges: nil
         case .disconnected: String(localized: "Make sure the gateway is connected; after switching accounts, reopen this page.")
         case .readOnly: String(localized: "The current connection or profile is not writable; check the gateway and admin permissions.")
         case .needsCheck(let hasKnownFeatures):
             hasKnownFeatures ? String(localized: "Some results are not yet verified. Check again before retrying a change.")
                 : String(localized: "No feature status has been verified yet. Check again before making changes.")
         case .changes: String(localized: "Review the changes and target before continuing.")
-        case .ready: String(localized: "The running services and the skills and templates catalog were checked.")
-        case .noChanges: String(localized: "No changes are available for the selected agent.")
+        case .ready: nil
         }
     }
 
@@ -680,7 +707,7 @@ private struct PluginPlan: Identifiable {
                     EmptyView()
                 }
             }
-            .padding(.horizontal, dp(20))
+            .padding(.horizontal, dp(SettingsListMetrics.pageInset))
             .padding(.vertical, dp(6))
         }
     }
@@ -692,7 +719,7 @@ private struct PluginPlan: Identifiable {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.borderedProminent)
+        .inkBotProminentButtonStyle()
         .accessibilityIdentifier(identifier)
     }
 
@@ -775,11 +802,13 @@ private struct PluginPlan: Identifiable {
     private var pluginSection: some View {
         Group {
             Section {
-                Button { directoryRequest = true; showingMore = false } label: {
-                    Label("Browse the plugin marketplace", systemImage: "square.grid.2x2")
+                NavRow(title: String(localized: "Browse the plugin marketplace"), systemImage: "square.grid.2x2") {
+                    directoryRequest = true
+                    showingMore = false
                 }.disabled(busy).accessibilityIdentifier("inkbot.deployment.market")
-                Button { directoryRequest = false; showingMore = false } label: {
-                    Label("Manage all plugins", systemImage: "puzzlepiece.extension")
+                NavRow(title: String(localized: "Manage all plugins"), systemImage: "puzzlepiece.extension") {
+                    directoryRequest = false
+                    showingMore = false
                 }.disabled(busy).accessibilityIdentifier("inkbot.deployment.installed")
             }
         }
@@ -810,7 +839,7 @@ private struct PluginPlan: Identifiable {
                             featureLabel(item)
                             featureStatus(item)
                         }
-                    }.frame(minHeight: 40)
+                    }
                 }
             }
         } header: {
@@ -819,8 +848,7 @@ private struct PluginPlan: Identifiable {
     }
 
     private func featureLabel(_ item: InkBotPluginDeployment.Item) -> some View {
-        Label(item.title, systemImage: Self.symbol(item.id))
-            .font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+        SettingsRowLabel(title: item.title, systemImage: Self.symbol(item.id))
     }
 
     private func featureStatus(_ item: InkBotPluginDeployment.Item) -> some View {
@@ -854,19 +882,36 @@ private struct PluginPlan: Identifiable {
         let labels = ["missing": String(localized: "Not installed"), "update": String(localized: "Update available"), "current": category == "plugin" ? String(localized: "Verified") : String(localized: "Installed"),
                       "disabled": String(localized: "Not enabled"), "restart": String(localized: "Needs re-check"), "modified": String(localized: "Customized"), "blocked": String(localized: "Restricted"),
                       "readonly": String(localized: "Read-only"), "preview": String(localized: "View & manage")]
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(title).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel).multilineTextAlignment(.leading)
-            if recommended {
-                Text("Recommended")
-                    .font(Font.inkBot(.caption, weight: .semibold))
-                    .foregroundStyle(Color.inkBotTint)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Color.inkBotTint.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        return InkBotResponsiveRow(spacing: dp(8), verticalSpacing: dp(4)) {
+            Text(title)
+                .font(Font.inkBot(.body, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel)
+                .multilineTextAlignment(.leading)
+        } trailing: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: dp(6)) {
+                    deploymentStatus(labels[state], state: state, recommended: recommended)
+                }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: dp(4)) {
+                    deploymentStatus(labels[state], state: state, recommended: recommended)
+                }
             }
-            Spacer()
-            Text(labels[state] ?? String(localized: "To verify")).font(Font.inkBot(.caption, weight: .medium))
-                .foregroundStyle(state == "current" ? Color.inkBotGreen : state == "update" ? Color.inkBotTintText : Color.inkBotLabel2)
-        }.contentShape(Rectangle())
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private func deploymentStatus(_ label: String?, state: String, recommended: Bool) -> some View {
+        if recommended {
+            Text("Recommended")
+                .font(Font.inkBot(.caption, weight: .semibold))
+                .foregroundStyle(Color.inkBotTintText)
+                .padding(.horizontal, dp(6)).padding(.vertical, dp(2))
+                .background(Color.inkBotTint.opacity(0.12), in: RoundedRectangle(cornerRadius: dp(6), style: .continuous))
+        }
+        Text(label ?? String(localized: "To verify"))
+            .font(Font.inkBot(.footnote, weight: .medium))
+            .foregroundStyle(state == "current" ? Color.inkBotGreen : state == "update" ? Color.inkBotTintText : Color.inkBotLabel2)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func matches(_ item: KitEntry) -> Bool {
@@ -1164,7 +1209,7 @@ private struct PluginPlan: Identifiable {
 
     var body: some View {
         NavigationStack {
-            List {
+            List { Group {
                 Section("Install to") {
                     Label(destination, systemImage: "person.crop.circle").privacySensitive()
                 }
@@ -1187,14 +1232,14 @@ private struct PluginPlan: Identifiable {
                 } footer: {
                     Text("Only these plugins are changed. The run pauses if Hermes needs a decision or a result cannot be verified. Skills and templates are reviewed separately.")
                 }
-            }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotGroupedPage()
             .inkBotSettingsList(settingsPage: true)
             .navigationTitle("Review changes").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
                 Button("Confirm \(plan.items.count) plugin changes", action: confirm)
-                    .frame(maxWidth: .infinity).buttonStyle(.borderedProminent)
+                    .frame(maxWidth: .infinity).inkBotProminentButtonStyle()
                     .padding().background(.regularMaterial)
                     .accessibilityIdentifier("inkbot.deployment.confirmPlan")
             }
@@ -1212,7 +1257,7 @@ private struct PluginPlan: Identifiable {
 
     var body: some View {
         NavigationStack {
-            List {
+            List { Group {
                 Section {
                     Label("Hermes asks for extra confirmation", systemImage: "exclamationmark.shield")
                         .font(Font.inkBot(.headline))
@@ -1232,7 +1277,8 @@ private struct PluginPlan: Identifiable {
                 } footer: {
                     Text("Only the version checked this time is accepted. It stops if the source, profile or install state changes.")
                 }
-            }
+            }.inkBotMacSettingsRowInsets() }
+            .inkBotSettingsSpacing()
             .inkBotGroupedPage()
             .navigationTitle("Review install risk").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1253,7 +1299,7 @@ private struct PluginPlan: Identifiable {
 
     var body: some View {
         NavigationStack {
-            List {
+            List { Group {
                 Section {
                     LabeledContent("Install to", value: destination).privacySensitive()
                     LabeledContent("Will deploy", value: String(localized: "\(approved.count) items"))
@@ -1290,14 +1336,15 @@ private struct PluginPlan: Identifiable {
                         }
                     }
                 }
-            }
+            }.inkBotMacSettingsRowInsets() }
+            .inkBotSettingsSpacing()
             .inkBotGroupedPage()
             .navigationTitle("Review deployment").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
                 Button(replacements.isEmpty ? String(localized: "Deploy \(approved.count) items") : String(localized: "Deploy \(approved.count) items, including \(replacements.count) overwrites")) {
                     confirm(approved)
-                }.buttonStyle(.borderedProminent).disabled(approved.isEmpty).padding()
+                }.inkBotProminentButtonStyle().disabled(approved.isEmpty).padding()
                     .frame(maxWidth: .infinity).background(.regularMaterial)
             }
         }

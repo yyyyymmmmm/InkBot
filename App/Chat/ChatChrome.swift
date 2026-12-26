@@ -139,8 +139,6 @@ final class JumpButton: UIView {
             circle.layer.borderWidth = accent ? 1.5 : InkBotShape.hairline
             let idleStroke = ChatPalette.strokeSecondary
             circle.layer.borderColor = (accent ? ChatPalette.tint : idleStroke).resolvedColor(with: traitCollection).cgColor
-            flatArrow.image = UIImage(systemName: "arrow.down",
-                                      withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(15), weight: .semibold))
             flatArrow.tintColor = accent ? ChatPalette.tint : ChatPalette.label2
             flatArrow.isHidden = accent
             flatLabel.isHidden = !accent
@@ -151,14 +149,19 @@ final class JumpButton: UIView {
         setNeedsLayout()
     }
 
+    private static func arrowImage(_ pointSize: CGFloat) -> UIImage? {
+        InkGlyph.image("arrow.down", size: (pointSize * 1.2).rounded())
+            ?? UIImage(systemName: "arrow.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold))
+    }
+
     private func updateArrowSymbol() {
         let glassD = matchedVisualHeight ?? ChatMetrics.jumpSize
         let glassSize: CGFloat = glassD <= MacIdiom.pt(36) ? MacIdiom.half(15) : MacIdiom.half(18)
-        chevron.image = UIImage(systemName: "arrow.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: glassSize, weight: .semibold))
+        chevron.image = Self.arrowImage(glassSize)
         if desktop {
             let flatD = matchedVisualHeight ?? Self.desktopDiameter
             let flatSize: CGFloat = flatD <= MacIdiom.pt(36) ? MacIdiom.half(15) : MacIdiom.half(17)
-            flatArrow.image = UIImage(systemName: "arrow.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: flatSize, weight: .semibold))
+            flatArrow.image = Self.arrowImage(flatSize)
         }
     }
 
@@ -202,7 +205,7 @@ final class JumpButton: UIView {
         }
         addSubview(glass)
         // An 18 pt down arrow (spec 06 §4.4).
-        chevron.image = UIImage(systemName: "arrow.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(18), weight: .semibold))
+        chevron.image = Self.arrowImage(MacIdiom.half(18))
         chevron.tintColor = ChatPalette.label2
         chevron.contentMode = .center
         glass.contentView.addSubview(chevron)
@@ -502,13 +505,15 @@ final class ChatTitleView: UIView {
         }
     }
     private var tipInteraction: UIToolTipInteraction?
-    private let glass: UIVisualEffectView = {
-        let effect = UIGlassEffect(style: .regular)
-        effect.isInteractive = true
-        let view = UIVisualEffectView(effect: effect)
-        view.cornerConfiguration = .capsule()
-        return view
-    }()
+    private let glass = InkBotIdentityButton.makePlate()
+    let identityMark = InkBotIdentityMark(frame: .zero)
+    var identityActivity: InkBotIdentityActivity? {
+        didSet {
+            guard identityActivity != oldValue else { return }
+            updateLabel()
+            setNeedsLayout()
+        }
+    }
     private let nameLabel = UILabel()
     var pullRequest: SessionPRStatus? {
         didSet {
@@ -649,10 +654,12 @@ final class ChatTitleView: UIView {
         didSet {
             oldValue?.removeFromSuperview()
             if let accessory { glass.contentView.addSubview(accessory) }
+            updateLabel()
             invalidateIntrinsicContentSize()
             setNeedsLayout()
         }
     }
+    private var hasAgentFace: Bool { !DeviceWord.isMac && accessory is HeadView }
     /// At AX2 and larger the title drops the face (spec 06 §10).
     private var showsAccessory: Bool {
         guard accessory != nil else { return false }
@@ -815,7 +822,8 @@ final class ChatTitleView: UIView {
             return
         }
         accessibilityLabel = [title, pullRequest.map { String(localized: "Pull request: \($0.summary)") }, muted ? String(localized: "Muted") : nil,
-                              subtitleProject.map { "Project: \($0.name)" }, subtitle, subtitleModel?.name].compactMap { $0 }.joined(separator: ", ")
+                              subtitleProject.map { "Project: \($0.name)" }, subtitle, subtitleModel?.name,
+                              hasAgentFace ? identityActivity?.label : nil].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// The name with the muted bell after it (Desktop Look draws its capitals in `applyLook`, on every layout).
@@ -908,14 +916,14 @@ final class ChatTitleView: UIView {
     /// The title's size changed (Dynamic Type): the bar re-reads it.
     var onSizeChange: (() -> Void)?
 
-    /// [Mac AAA 2026-11-16] The title's height and the face's side. The iPhone's glass is 44 pt with a 34 pt face; on
+    /// [Mac AAA 2026-11-16] The title's height and the face's side. The iPhone's glass is 44 pt; on
     /// the Mac both follow UI Scale (View › Make Text Bigger) as the window's other bars do, up to the bar's own 54 pt
     /// (at 150 % the name and the model line stayed at 100 % beside 22 pt sidebar rows).
     static var rowHeight: CGFloat {
         #if targetEnvironment(macCatalyst)
         min(54, (44 * macChrome).rounded())
         #else
-        44
+        InkBotHeaderMetrics.action
         #endif
     }
     /// The UI Scale percent alone on the Mac (`MacSidebar.chrome`); 1 elsewhere.
@@ -926,11 +934,13 @@ final class ChatTitleView: UIView {
         1
         #endif
     }
-    /// [compact-composer] 28 pt inside the 44 pt full capsule leaves an even ~7–8 pt halo around the rounded-square
-    /// bot face (matching Mac's 28 pt face and keeping corners clear of the 22 pt capsule curve).
+    /// A group or task icon keeps its own sizing. Agent faces match the folded list header.
     private var faceSide: CGFloat {
-        min((28 * Self.macChrome).rounded(), Self.rowHeight - dp(6))
+        hasAgentFace ? InkBotHeaderMetrics.compactAvatar : min((28 * Self.macChrome).rounded(), Self.rowHeight - dp(6))
     }
+    private var faceInset: CGFloat { hasAgentFace ? InkBotHeaderMetrics.compactInset : (MacIdiom.on ? 6 : 11) }
+    private var faceGap: CGFloat { hasAgentFace ? InkBotHeaderMetrics.compactInset : (MacIdiom.on ? 8 : dp(8)) }
+    private var endInset: CGFloat { hasAgentFace && showsAccessory ? InkBotHeaderMetrics.platePadding : (MacIdiom.on ? 18 : 16) }
     private var desktopFaceSide: CGFloat {
         #if targetEnvironment(macCatalyst)
         // [mac-polish-1209] An even 20 pt on the Mac (26 design points at 77 %): 22 × 0.77 drew a 17 pt face whose
@@ -1016,9 +1026,9 @@ final class ChatTitleView: UIView {
             if hasSubtitle { nameW = max(nameW, ceil(subtitleLabel.intrinsicContentSize.width)) }
             return CGSize(width: min(maxWidth, 10 + accessoryW + nameW + whoWidth + 10), height: Self.rowHeight)
         }
-        let accessoryW: CGFloat = showsAccessory ? faceSide + (MacIdiom.on ? 8 : dp(9)) : 0
-        let pad: CGFloat = showsAccessory ? (MacIdiom.on ? 6 : 11) : 16
-        let trailingPad: CGFloat = MacIdiom.on ? 18 : 16
+        let accessoryW: CGFloat = showsAccessory ? faceSide + faceGap : 0
+        let pad: CGFloat = showsAccessory ? faceInset : 16
+        let trailingPad = endInset
         var nameW = ceil(nameLabel.intrinsicContentSize.width)
         if hasSubtitle {
             var subW = ceil(subtitleLabel.intrinsicContentSize.width)
@@ -1047,14 +1057,20 @@ final class ChatTitleView: UIView {
         nameLabel.textAlignment = alignment
         subtitleLabel.textAlignment = alignment
         if Theme.isDesktop { layoutDesktop(); return }
-        var x: CGFloat = showsAccessory ? (MacIdiom.on ? 6 : 11) : 16
+        var x: CGFloat = showsAccessory ? faceInset : 16
         accessory?.isHidden = !showsAccessory
+        identityMark.show(hasAgentFace && showsAccessory ? identityActivity : nil)
         if let accessory, showsAccessory {
             let side = faceSide
             accessory.frame = CGRect(x: x, y: (bounds.height - side) / 2, width: side, height: side)
-            x += side + (MacIdiom.on ? 8 : dp(9))
+            if !identityMark.isHidden {
+                if identityMark.superview == nil { glass.contentView.addSubview(identityMark) }
+                glass.contentView.bringSubviewToFront(identityMark)
+                identityMark.place(on: accessory.frame)
+            }
+            x += side + faceGap
         }
-        let trailingPad: CGFloat = MacIdiom.on ? 18 : 16
+        let trailingPad = endInset
         let width = max(0, bounds.width - x - trailingPad)
         if hasSubtitle, let nameFont = nameLabel.font, let subFont = subtitleLabel.font {
             // Name over the bot's name, centred as a pair in the 44 pt glass.
@@ -1161,8 +1177,6 @@ final class ChatTitleView: UIView {
 /// The status line under the title (spec 06 §4.1): a small glass capsule with three working dots and the words.
 /// The transcript reserves its height whether or not it shows, so it never moves anything.
 final class ChatStatusPill: UIView {
-    /// Weak registry of status pills currently attached to a window (lets `ConnectionBanner` check in O(1) instead of walking the full UIWindow tree).
-    static let activePills = NSHashTable<ChatStatusPill>.weakObjects()
     private let glass: UIVisualEffectView = {
         let view = UIVisualEffectView(effect: MacFloatSurface.glass())
         view.cornerConfiguration = .capsule()
@@ -1225,11 +1239,6 @@ final class ChatStatusPill: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window != nil {
-            Self.activePills.add(self)
-        } else {
-            Self.activePills.remove(self)
-        }
         syncDots()
     }
 

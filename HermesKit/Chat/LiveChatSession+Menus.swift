@@ -374,14 +374,20 @@ extension LiveChatSession: ChatSessionActions {
         }
     }
 
-    /// `renameSessionPreferringRpc` (V:app/chat/sidebar/session-actions-menu.tsx:114-140): `session.title` when the title
-    /// isn't empty and the chat is live; otherwise, or on any error from it, `PATCH /api/sessions/<id>`.
+    /// Prefer session.title for a live chat. Fall back to PATCH for unavailable
+    /// RPCs, but never replay an explicit length rejection as a second write.
     private func storeTitle(_ typed: String) async throws -> String {
         if !typed.isEmpty, runtimeSessionId != nil {
-            if let result = try? await sessionCall("session.title", timeout: .seconds(30), runtime: .required, params: { _ in
-                ["title": .string(typed)]
-            }) {
+            do {
+                let result = try await sessionCall("session.title", timeout: .seconds(30), runtime: .required) { _ in
+                    ["title": .string(typed)]
+                }
                 return result["title"]?.nonEmptyString ?? typed
+            } catch let error as RPCError where error.message.localizedCaseInsensitiveContains("title too long")
+                || error.message.localizedCaseInsensitiveContains("invalid label: too long") {
+                throw error
+            } catch {
+                try Task.checkCancellation()
             }
         }
         guard let stored = readSessionId else { throw MenusError(String(localized: "This chat is still loading. Try again when it is ready.")) }

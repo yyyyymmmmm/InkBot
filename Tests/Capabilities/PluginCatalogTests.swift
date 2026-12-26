@@ -74,13 +74,20 @@ import Testing
         #expect(DisplayName.title("example-tools") == "Example Tools")
     }
 
-    @Test func inkBotOffersNoBundledAddOns() throws {
+    @Test func catalogDropsRetiredAddOnsAndKeepsCurrentGatewayPlugins() throws {
         for name in ["push", "browser", "theme", "screen", "proactive", "gbrain"] {
             #expect(PluginCatalogEntry.isRetired("hermes-hq-" + name))
         }
         #expect(!PluginCatalogEntry.isRetired("web-clipper"))
-        let payload = Data(#"[{"name":"inkbot-browser","repo":"https://example.com/demo"},{"name":"web-clipper","repo":"https://example.com/tools"}]"#.utf8)
-        #expect(try PluginCatalogEntry.decode(payload).map(\.name) == ["web-clipper"])
+        let payload = Data(#"""
+        [
+          {"name":"hermes-hq-browser","repo":"https://example.com/legacy"},
+          {"name":"inkbot-browser","repo":"https://example.com/demo"},
+          {"name":"dispatch-browser","repo":"https://example.com/old"},
+          {"name":"web-clipper","repo":"https://example.com/tools"}
+        ]
+        """#.utf8)
+        #expect(try PluginCatalogEntry.decode(payload).map(\.name) == ["inkbot-browser", "web-clipper"])
     }
 
     @Test func searchRanksNamesFirstAndNeedsEveryWord() throws {
@@ -136,12 +143,13 @@ import Testing
         store.pluginLists = PluginListCache(root: root)
         let services = CapabilitiesFakeServices(store)
         let clipper = try #require(PluginInfo.read(["name": "web-clipper", "version": "1", "key": "catalog:web-clipper"]))
-        let retired = try #require(PluginInfo.read(["name": "inkbot-bridge"]))
-        store.pluginLists.store([clipper, retired], account: store.client.account, profile: "ivy")
+        let retired = try #require(PluginInfo.read(["name": "hermes-hq-push"]))
+        let bridge = try #require(PluginInfo.read(["name": "inkbot-bridge"]))
+        store.pluginLists.store([clipper, retired, bridge], account: store.client.account, profile: "ivy")
         let ivy = CapabilitiesModel(services: services, profile: "ivy", tab: .plugins)
         ivy.seedPluginList()
         #expect(ivy.plugins == nil)
-        #expect(ivy.shownPluginPreview.map(\.name) == ["web-clipper"])
+        #expect(ivy.shownPluginPreview.map(\.name) == ["web-clipper", "inkbot-bridge"])
         ivy.query = "web clipper"
         #expect(ivy.shownPluginPreview.count == 1)
         ivy.query = "notes"
@@ -149,10 +157,10 @@ import Testing
         let otto = CapabilitiesModel(services: services, profile: "otto", tab: .plugins)
         otto.seedPluginList()
         #expect(otto.pluginPreview == nil)
-        store.recentPluginLists["ivy"] = (Date(), [clipper, retired])
+        store.recentPluginLists["ivy"] = (Date(), [clipper, retired, bridge])
         ivy.seedPluginList()
         #expect(ivy.pluginPreview == nil)
-        #expect(ivy.plugins == [clipper])
+        #expect(ivy.plugins == [clipper, bridge])
         #expect(!ivy.fresh("plugins"), "a warm first frame cannot suppress revalidation")
     }
 

@@ -101,7 +101,7 @@ struct SkillCatalogEntryView: View {
     private var entry: MarketSkill { page.entry }
 
     var body: some View {
-        List {
+        List { Group {
             Section {
                 VStack(alignment: .leading, spacing: dp(10)) {
                     HStack(alignment: .center, spacing: dp(14)) {
@@ -111,7 +111,8 @@ struct SkillCatalogEntryView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             HStack(spacing: dp(6)) {
                                 PluginTierBadge(words: entry.badge)
-                                Text(SkillPresentation.category(entry.category)).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
+                                Text(SkillPresentation.category(entry.category)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -179,7 +180,7 @@ struct SkillCatalogEntryView: View {
                     }
                 } header: { InkBotSectionLabel { Text("More \(entry.categoryLabel) Skills") } }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .inkBotGroupedPage()
         .listStyle(.insetGrouped)

@@ -373,7 +373,7 @@ struct BotFacesTests {
                       canonicalSessionId: nil, head: .object(["theme": .string("shape"), "inkCompanion": .string("Pixel"),
                                                              "color": .string("teal")]))
         var taps = 0
-        let detail = InkBotChatIdentity { taps += 1 }
+        let detail = InkBotChatIdentity(phone: false) { taps += 1 }
         let button = detail.identity
         let avatar = button.avatar
         let plate = try #require(button.subviews.compactMap { $0 as? UIVisualEffectView }.first)
@@ -385,7 +385,9 @@ struct BotFacesTests {
         let list = InkBotHeader(host: host, services: services, scrollView: nil, title: "Demo",
                                 search: {}, add: nil, secondary: nil)
         list.willAppear(false)
-        let source = try #require(list.subviews.compactMap { $0 as? InkBotIdentityButton }.first)
+        let source = list.subviews.compactMap { $0 as? InkBotIdentityButton }.first
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        #expect((source == nil) == phone)
         let changes: [String?] = [PhotoTest.photoA, PhotoTest.photoB, nil, PhotoTest.photoA]
         for (index, dataURL) in changes.enumerated() {
             let photo = dataURL != nil
@@ -403,10 +405,11 @@ struct BotFacesTests {
                 detail.layoutIfNeeded()
                 list.layoutIfNeeded()
                 #expect(avatar.clipsToBounds == photo)
-                #expect(source.avatar.clipsToBounds == photo)
+                if let source { #expect(source.avatar.clipsToBounds == photo) }
             }
             for width: CGFloat in [430, 402, 390, 370, 369, 320] {
-                list.frame = CGRect(x: 0, y: 0, width: width, height: InkBotHeaderMetrics.height(compact: false))
+                let listHeight = phone ? InkBotHeaderMetrics.phoneListHeight : InkBotHeaderMetrics.height(compact: false)
+                list.frame = CGRect(x: 0, y: 0, width: width, height: listHeight)
                 list.layoutIfNeeded()
                 button.traitOverrides.preferredContentSizeCategory = width == 320 ? .accessibilityExtraExtraExtraLarge : .large
                 button.updateTraitsIfNeeded()
@@ -418,14 +421,19 @@ struct BotFacesTests {
                     #expect(button.frame.maxY <= height)
                     #expect(button.frame.midX == width / 2)
                     #expect(avatar.frame.midX == plate.frame.midX)
-                    #expect(source.frame.midX == width / 2)
-                    #expect(source.avatar.frame.midX == source.bounds.midX)
-                    #expect(source.avatar.bounds.size == avatar.bounds.size)
-                    #expect(source.avatar.layer.cornerRadius == avatar.layer.cornerRadius)
-                    #expect(source.avatar.frame.minY == avatar.frame.minY)
+                    if let source {
+                        #expect(source.frame.midX == width / 2)
+                        #expect(source.avatar.frame.midX == source.bounds.midX)
+                        #expect(source.avatar.bounds.size == avatar.bounds.size)
+                        #expect(source.avatar.layer.cornerRadius == avatar.layer.cornerRadius)
+                        #expect(source.avatar.frame.minY == avatar.frame.minY)
+                    } else {
+                        #expect(list.arrivalAvatar == nil)
+                        #expect(list.subviews.compactMap { $0 as? InkBotIdentityButton }.isEmpty)
+                    }
                     #expect(avatar.frame.minY >= 0)
-                    #expect(avatar.bounds.size == (photo ? CGSize(width: 68, height: 68) : CGSize(width: 72, height: 54)))
-                    #expect(avatar.layer.cornerRadius == (photo ? 34 : 0))
+                    #expect(avatar.bounds.size == (photo ? CGSize(width: 52, height: 52) : CGSize(width: 64, height: 48)))
+                    #expect(avatar.layer.cornerRadius == (photo ? 26 : 0))
                     #expect(plate.frame.minY - avatar.frame.maxY == (photo ? -2 : 2))
                     #expect(face.showsPhoto == photo)
                     if photo {
@@ -434,8 +442,8 @@ struct BotFacesTests {
                         #expect(image.frame == face.bounds)
                         #expect(image.image === BotFaces.shared.photo(for: "ivy", accountId: services.account?.id))
                     } else {
-                        #expect(abs(face.bounds.width * 369 / 384 - 72) < 1)
-                        #expect(abs(face.bounds.height * 276 / 384 - 54) < 1)
+                        #expect(abs(face.bounds.width * 369 / 384 - 64) < 1)
+                        #expect(abs(face.bounds.height * 276 / 384 - 48) < 1)
                     }
                     #expect(button.point(inside: avatar.center, with: nil))
                     for label in plate.contentView.subviews.compactMap({ $0 as? UILabel }) {

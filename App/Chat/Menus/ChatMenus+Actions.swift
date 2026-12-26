@@ -335,11 +335,52 @@ extension ChatMenus {
         case .rewind: confirmRewind(messageId)
         case .retry:
             Haptics.play(.selection)
-            actions.sendAgain(messageId)
+            reviewRetry(messageId)
         case .delete:
             Haptics.play(.warning)
             actions.deleteUndelivered(messageId)
         default: break
+        }
+    }
+
+    private func reviewRetry(_ messageId: String) {
+        guard let live, let screen, !actionInFlight else { return }
+        actionInFlight = true
+        Task { [weak self, weak screen] in
+            defer { self?.actionInFlight = false }
+            let progress = Task { [weak screen] in
+                do { try await Task.sleep(for: .milliseconds(400)) } catch { return false }
+                guard let screen, screen.viewIfLoaded?.window != nil else { return false }
+                screen.showNotice(String(localized: "Checking Delivery…"), duration: 2, spinner: true)
+                return true
+            }
+            let verdict = await live.reviewSendAgain(messageId)
+            progress.cancel()
+            if await progress.value { screen?.hideNotice() }
+            guard let self, let screen, screen.viewIfLoaded?.window != nil, self.screen === screen,
+                  !screen.isBeingDismissed, screen.presentedViewController == nil else { return }
+            switch verdict {
+            case .obsolete: return
+            case .delivered:
+                Haptics.play(.success)
+                screen.showNotice(String(localized: "Already delivered"))
+            case .incomplete:
+                screen.showLongNotice(String(localized: "The original message may be incomplete. Review it and compose it again."))
+            case .busy:
+                screen.showNotice(String(localized: "Wait for this chat to be ready before sending again."))
+            case .confirm(let review):
+                let alert = UIAlertController(title: String(localized: "Send this message again?"),
+                                              message: String(localized: "Delivery is unconfirmed. Sending again could run the same request twice."),
+                                              preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+                alert.addAction(UIAlertAction(title: String(localized: "Send Again"), style: .default) { [weak screen, weak live] _ in
+                    guard let screen, screen.viewIfLoaded?.window != nil, let live else { return }
+                    if !live.sendAgain(after: review) {
+                        screen.showNotice(String(localized: "Not resent. Check the message status."))
+                    }
+                })
+                screen.present(alert, animated: true)
+            }
         }
     }
 

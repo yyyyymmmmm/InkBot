@@ -5,6 +5,7 @@
 //
 // Every test resets the fixture and starts from a clean phone (one sign-in each), so each stands alone.
 
+import UIKit
 import XCTest
 
 final class MenusTests: XCTestCase {
@@ -527,20 +528,14 @@ final class MenusTests: XCTestCase {
         keepAppAlerts()
         let (account, app) = try start()
         openTrip(app)
-        openMore(app)
-        app.buttons["chat.more.rename"].tap()
-        let alert = app.alerts["Rename Chat"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        let field = alert.textFields["rename.field"]
+        let (field, save) = openRename(app)
         XCTAssertEqual(field.value as? String, "Trip planning")
-        XCTAssertFalse(alert.buttons["Save"].isEnabled, "Save waits for a change")
+        XCTAssertFalse(save.isEnabled, "Save waits for a change")
         shot(app, "rename-alert")
-        field.tap()
-        field.menusReplaceText("Trip to Lisbon")
-        XCTAssertTrue(alert.buttons["Save"].isEnabled)
-        submit(alert, field)
-        XCTAssertTrue(barTitle(app, "Trip to Lisbon").waitForExistence(timeout: 5), "the bar shows it at once")
-        XCTAssertTrue(waitUntil(timeout: 5) { self.calls(account, "session.title").contains { ($0["title"] as? String) == "Trip to Lisbon" } })
+        let itinerary = "Weekend itinerary"
+        replaceAndSave(app, field: field, save: save, title: itinerary)
+        XCTAssertTrue(barTitle(app, itinerary).waitForExistence(timeout: 5), "the bar shows it at once")
+        XCTAssertTrue(waitUntil(timeout: 5) { self.calls(account, "session.title").contains { ($0["title"] as? String) == itinerary } })
         // The RPC refused twice (stale runtime): the REST PATCH stores it.
         // (A few more than the two the rename uses: a background read may take one.)
         try account.control("/__menus/mode", ["staleRuntime": 6])
@@ -556,13 +551,23 @@ final class MenusTests: XCTestCase {
         XCTAssertEqual((patch?["body"] as? [String: Any])?["profile"] as? String, "default")
         XCTAssertTrue((patch?["query"] as? String ?? "").contains("profile=default"))
         XCTAssertTrue(waitUntil(timeout: 5) { ((try? self.state(account)["titles"] as? [String: String]) ?? [:])?[Self.trip] == "Lisbon long weekend" })
-        // A taken title fails, rolls back, and offers Try Again.
+        // On phone a refused name stays editable for correction. The alert on
+        // larger screens still offers Try Again after rolling back.
         rename(app, to: "Taken")
-        let failure = app.alerts["Couldn’t Rename Chat"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 8))
-        XCTAssertTrue(failure.buttons["Try Again"].exists)
-        shot(app, "rename-failed")
-        failure.buttons["OK"].tap()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let failure = app.descendants(matching: .any)["inkbot.title.error"].firstMatch
+            XCTAssertTrue(failure.waitForExistence(timeout: 8))
+            XCTAssertEqual(app.textViews["rename.field"].value as? String, "Taken")
+            XCTAssertTrue(app.buttons["inkbot.title.save"].isEnabled)
+            shot(app, "rename-failed")
+            app.buttons["inkbot.title.close"].tap()
+        } else {
+            let failure = app.alerts["Couldn’t Rename Chat"]
+            XCTAssertTrue(failure.waitForExistence(timeout: 8))
+            XCTAssertTrue(failure.buttons["Try Again"].exists)
+            shot(app, "rename-failed")
+            failure.buttons["OK"].tap()
+        }
         XCTAssertTrue(barTitle(app, "Lisbon long weekend").waitForExistence(timeout: 5), "rolled back")
         goBack(app)
         XCTAssertTrue(app.cells["session-row-\(Self.trip)"].staticTexts.matching(NSPredicate(format: "label CONTAINS 'Lisbon long weekend'")).firstMatch
@@ -751,11 +756,13 @@ final class MenusTests: XCTestCase {
         app.alerts["Change Model?"].buttons["Cancel"].tap()
         goBack(app)
         openTrip(app)
-        openMore(app)
-        app.buttons["chat.more.rename"].tap()
-        XCTAssertTrue(app.alerts["Rename Chat"].waitForExistence(timeout: 5))
+        _ = openRename(app)
         shot(app, "rename-alert")
-        app.alerts["Rename Chat"].buttons["Cancel"].tap()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.buttons["inkbot.title.close"].tap()
+        } else {
+            app.alerts["Rename Chat"].buttons["Cancel"].tap()
+        }
         try assertWireClean(account)
     }
 
@@ -1030,14 +1037,36 @@ final class MenusTests: XCTestCase {
     }
 
     @MainActor func rename(_ app: XCUIApplication, to title: String) {
+        let (field, save) = openRename(app)
+        replaceAndSave(app, field: field, save: save, title: title)
+    }
+
+    @MainActor private func openRename(_ app: XCUIApplication) -> (XCUIElement, XCUIElement) {
         openMore(app)
         app.buttons["chat.more.rename"].tap()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let field = app.textViews["rename.field"].firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            return (field, app.buttons["inkbot.title.save"].firstMatch)
+        }
         let alert = app.alerts["Rename Chat"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        let field = alert.textFields["rename.field"]
+        return (alert.textFields["rename.field"], alert.buttons["Save"])
+    }
+
+    @MainActor private func replaceAndSave(_ app: XCUIApplication, field: XCUIElement, save: XCUIElement, title: String) {
         field.tap()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            field.typeKey("a", modifierFlags: .command)
+            field.typeText(title)
+            XCTAssertEqual(field.value as? String, title)
+            XCTAssertTrue(save.isEnabled)
+            save.tap()
+            return
+        }
         field.menusReplaceText(title)
-        submit(alert, field)
+        XCTAssertTrue(save.isEnabled)
+        submit(app.alerts["Rename Chat"], field)
     }
 
     /// Saves the Rename alert with Return (Save is its preferred action): a tap on Save can miss while the keyboard and

@@ -134,11 +134,18 @@ nonisolated enum TranscriptMerge {
         return first <= row && row <= last
     }
 
+    /// Allow for clock skew. A stored row without a time is not judged.
+    static func predates(_ message: ChatMessage, _ start: Date?) -> Bool {
+        guard let start, let at = message.timestamp, at.timeIntervalSince1970 > 0 else { return false }
+        return at < start.addingTimeInterval(-10)
+    }
+
     /// Puts a freshly read newest page (canonical ids) onto what is shown (displayed ids), keeping the ids of rows
     /// already on screen — including live rows (`local-…`) that the page now holds as stored rows — so nothing the
     /// reader sees changes identity. Unstored local rows travel with the next row they were shown before.
     static func graft(fresh: [ChatMessage], freshMeta: [String: MessageMeta], onto previous: [ChatMessage],
-                      previousMeta: [String: MessageMeta], aliases: [String: String], replaceAll: Bool) -> Graft {
+                      previousMeta: [String: MessageMeta], aliases: [String: String], replaceAll: Bool,
+                      openingPrompt: String? = nil) -> Graft {
         var aliases = aliases
         var canonicalOfDisplayed: [String: String] = [:]
         for (c, d) in aliases { canonicalOfDisplayed[d] = c }
@@ -199,6 +206,8 @@ nonisolated enum TranscriptMerge {
                         // Same backend row: claim it even when a stored copy is already on screen (that copy goes).
                         return f.rowId == row && unowned(f.id)
                     }
+                    // A cold opening page can contain an unseen, older "continue".
+                    if local.id == openingPrompt, predates(f, local.timestamp) { return false }
                     return !shownCanonical.contains(f.id) && ChatText.flat(f.plainText) == ChatText.flat(local.plainText)
                 }
             case .assistant:

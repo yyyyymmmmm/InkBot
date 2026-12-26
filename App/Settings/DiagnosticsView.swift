@@ -95,7 +95,7 @@ struct DiagnosticsView: View {
     }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             if DeviceWord.isMac {
                 // [mac] Stress test 2026-10-28 round 10: the intro and its two buttons are one row, so the buttons read as
                 // part of the paragraph above them. As two rows each took the page's one row height (round 9's 59 pt),
@@ -127,13 +127,13 @@ struct DiagnosticsView: View {
                 // UX study 2026-10-21 #114: the buttons the intro asks for sit right under it, not after every section.
                 Section {
                     Button(action: copyDiagnostics) {
-                        Label("Copy Diagnostics", systemImage: "doc.on.doc")
+                        SettingsRowLabel(title: String(localized: "Copy Diagnostics"), systemImage: "doc.on.doc")
                     }
                     .accessibilityIdentifier("diagnostics.copy")
                     Button {
                         LogSharing.share(from: router.navigation, anchor: shareFrame)
                     } label: {
-                        Label("Share Logs", systemImage: "square.and.arrow.up")
+                        SettingsRowLabel(title: String(localized: "Share Logs"), systemImage: "square.and.arrow.up")
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { shareFrame = $0 }
                 } footer: { InkBotSectionFooter {
@@ -146,7 +146,7 @@ struct DiagnosticsView: View {
                     if let list = section.list {
                         subheader(list.title)
                         if list.rows.isEmpty { emptyRow(list.empty) }
-                        ForEach(Array(list.rows.enumerated()), id: \.offset) { _, row in stackedRow(top: row.value, bottom: row.label) }
+                        ForEach(Array(list.rows.enumerated()), id: \.offset) { _, row in listRow(title: row.value, detail: row.label) }
                     }
                 } header: { InkBotSectionLabel {
                     Text(section.title)
@@ -179,9 +179,7 @@ struct DiagnosticsView: View {
                     Text("Reports from \(DeviceWord.system)")
                 } }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .refreshable { await collect() }
         .task { await collect() }
         .onChange(of: scenePhase) { _, phase in
@@ -216,27 +214,13 @@ struct DiagnosticsView: View {
     private func valueRow(_ row: DiagnosticsReport.Row) -> some View {
         // [mac] Stress test 2026-10-28 round 6: Title Case on the Mac, as every other Settings row there.
         let label = DeviceWord.isMac ? DiagnosticsReport.titleCase(row.label) : row.label
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(label).foregroundStyle(Color.inkBotLabel)
-                Spacer(minLength: 12)
-                Text(row.value).foregroundStyle(Color.inkBotLabel2).multilineTextAlignment(.trailing)
-            }
-            VStack(alignment: .leading, spacing: dp(4)) {
-                Text(label).foregroundStyle(Color.inkBotLabel)
-                Text(row.value).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
-            }
-            .inkBotRowPadding(4)   // [ui-sizing] as the one-line rows beside it (was 8)
-        }
-        .accessibilityElement(children: .combine)
+        return listRow(title: label, detail: row.value)
     }
 
-    private func stackedRow(top: String, bottom: String) -> some View {
-        VStack(alignment: .leading, spacing: dp(4)) {
-            Text(top).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
-            Text(bottom).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
+    private func listRow(title: String, detail: String) -> some View {
+        InkBotFormRow(value: detail) {
+            Text(title).foregroundStyle(Color.inkBotLabel)
         }
-        .inkBotRowPadding(4)   // [ui-sizing] the Settings rows' 4, not 12 on top of the list's own (rows were ~2× as tall)
         .accessibilityElement(children: .combine)
     }
 

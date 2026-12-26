@@ -22,6 +22,9 @@ final class BotArtifactsModel {
     @ObservationIgnored private var requestedPages: Set<String> = []
     @ObservationIgnored private let lastCopies = NSMapTable<NSString, UIImage>.strongToWeakObjects()
     @ObservationIgnored private let store: ArtifactsStore
+    // A relative path needs the artifact loader's original session. Keep its
+    // handlers alive without putting an unrequested list on the Back stack.
+    @ObservationIgnored fileprivate var previewOwner: ArtifactsViewController?
     @ObservationIgnored private let pins: ArtifactPins
     @ObservationIgnored private var asked = false
     @ObservationIgnored private var pinsObserver: NSObjectProtocol?
@@ -139,9 +142,10 @@ struct BotArtifactsSection: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// Three across a phone's sheet (two at the accessibility sizes), more where the sheet is wider.
+    /// Let the available column width set the count, including in a narrow split pane.
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? dp(140) : dp(92), maximum: 160), spacing: dp(10), alignment: .top)]
+        let minimum = typeSize.isAccessibilitySize ? dp(240) : dp(92)
+        return [GridItem(.adaptive(minimum: minimum), spacing: InkBotSpacing.itemGap, alignment: .top)]
     }
 
     var body: some View {
@@ -249,28 +253,36 @@ struct BotArtifactsSection: View {
                             .padding(dp(4)).background(Circle().fill(Color.black.opacity(0.4))).padding(dp(6))
                     }
                 }
-            // The name stops growing at the largest standard size (VoiceOver reads it whole).
-            Text(name)
-                .font(typeSize.isAccessibilitySize ? Font(InkBotFont.style(.caption2, cap: 15) as CTFont) : Font.inkBot(.caption2))
-                .foregroundStyle(Color.inkBotLabel2)
-                .lineLimit(1).truncationMode(.middle)
+            Text(verbatim: name)
+                .font(Font.inkBot(.footnote, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel)
+                .lineLimit(2).truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentShape(Rectangle())
     }
 
     private func row(_ record: ArtifactRecord) -> some View {
-        HStack(spacing: dp(12)) {
-            ArtifactRowView.icon(record, size: dp(26))
-                .frame(width: dp(32), height: dp(32))
-                .background(RoundedRectangle(cornerRadius: InkBotShape.radius(8, .card), style: .continuous).fill(Color.inkBotFill3))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(record.label).foregroundStyle(Color.inkBotLabel).lineLimit(1).truncationMode(.middle)
+        let large = typeSize.isAccessibilitySize
+        let compact = InkBotListStyle.compact && !large
+        return HStack(alignment: large ? .top : .center, spacing: InkBotListStyle.gap) {
+            ArtifactRowView.icon(record, size: InkBotListStyle.avatar)
+                .frame(width: InkBotListStyle.slot, height: InkBotListStyle.slot)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: InkBotListStyle.textGap) {
+                Text(verbatim: record.label.isEmpty ? record.value : record.label)
+                    .font(Font.inkBot(compact ? .subheadline : .body, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel).lineLimit(large ? 3 : 1).truncationMode(.middle)
                 Text(ArtifactListWords.subtitle(sessionTitle: model.displayTitle(record), timestamp: record.timestamp))
-                    .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
+                    .font(Font.inkBot(compact ? .footnote : .subheadline))
+                    .foregroundStyle(Color.inkBotLabel2).lineLimit(large ? 2 : 1)
             }
+            .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, minHeight: dp(44), alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -285,13 +297,15 @@ extension PagesTabs {
         }, seeAll: { [weak self, weak host] in
             guard let self, let navigation = host?.navigationController, let page = self.makeBotArtifacts(profile: bot.id) else { return }
             PagesHaptics.selection()
-            navigation.pushViewController(page, animated: true)
+            guard host?.presentedViewController == nil, navigation.transitionCoordinator == nil else { return }
+            navigation.pushViewController(page, animated: !InkBotMotion.reduced)
         }))
     }
 
     /// A page live, a picture or file as the chat opens it, a link in the browser; a relative path (resolved against
     /// its chat's folder) goes through the bot's Artifacts page.
     private func openBotArtifact(_ record: ArtifactRecord, model: BotArtifactsModel, from host: UIViewController) {
+        guard host.presentedViewController == nil, host.navigationController?.transitionCoordinator == nil else { return }
         if record.kind == .link || ArtifactFiles.opening(record) == .link {
             if let url = URL(string: record.value) { LinkOpener.openOutside(url) }
             return
@@ -303,7 +317,13 @@ extension PagesTabs {
             return
         }
         guard let navigation = host.navigationController, let page = makeBotArtifacts(profile: model.profile) else { return }
-        navigation.pushViewController(page, animated: true)
+        if InkFilePage.enabled {
+            model.previewOwner = page
+            page.botInfoHost = host
+            page.open(record)
+            return
+        }
+        navigation.pushViewController(page, animated: !InkBotMotion.reduced)
         page.loadViewIfNeeded()
         page.open(record)
     }
@@ -320,11 +340,19 @@ extension PagesTabs {
         let page = ArtifactsViewController(store: store, scope: scope, services: services, fixedProfile: profile, makeChat: makeChat)
         page.navigationItem.largeTitleDisplayMode = .never
         page.showInChatOverride = { [weak page] record in
-            guard let sheet = page?.navigationController else { return }
+            guard let sheet = page?.navigationController ?? page?.botInfoHost?.navigationController,
+                  services.account?.id == main.account.id, !sheet.isBeingDismissed else { return }
             let session = SessionSummary(id: record.sessionId, profile: record.profile ?? "default", title: record.sessionTitle,
                                          preview: nil, lastActive: nil, source: nil, unread: false, isRunning: false)
-            sheet.dismiss(animated: true) {
-                BotExtras.botsList()?.push(services.chat(for: session))
+            if InkFilePage.enabled, let root = AppRoot.tabs(sheet.viewIfLoaded?.window),
+               root.services.account?.id == main.account.id, let list = BotExtras.botsList(in: root) {
+                list.push(services.chat(for: session), animated: false)
+                sheet.dismiss(animated: !InkBotMotion.reduced)
+            } else {
+                sheet.dismiss(animated: !InkBotMotion.reduced) {
+                    guard services.account?.id == main.account.id else { return }
+                    BotExtras.botsList()?.push(services.chat(for: session))
+                }
             }
         }
         return page

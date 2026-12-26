@@ -6,6 +6,7 @@ using Hermes.Core.Model;
 using Hermes.Core.Sessions;
 using Hermes.Core.Transcripts;
 using InkBot.Controls;
+using InkBot.ViewModels;
 using InkBot.Features.Coding;
 using InkBot.Features.Workspace;
 using Microsoft.UI.Dispatching;
@@ -338,7 +339,7 @@ public sealed class ChatInspector : IDisposable
         Tab.Files => $"files|{_session.Cwd}",
         Tab.Steps => _step is { } s && Find(s) is { } c
             ? $"step|{c.Id}|{(int)c.State}|{StepWords.Subtitle(c)}|{StepWords.Sections(c).Sum(sec => sec.Text.Length)}"
-            : $"steps|{string.Join(",", LatestSteps.Of(_session.Messages).Select(x => $"{x.Call.Id}:{(int)x.Call.State}"))}",
+            : StepsFingerprint(),
         Tab.Chats => $"chats|{_session.Profile}|{_session.StoredId}|{ResolveIsBotChat()}|{Features.Bots.ListsHub.Current?.Sessions.Reads ?? 0}",
         Tab.Helpers => $"helpers|{string.Join(",", _activity().Subagents.Select(h => $"{h.Id}:{(int)h.Status}:{h.Goal}:{SubagentWords.RowLine(h)}"))}",
         _ => $"helpers|{string.Join(",", _activity().Subagents.Select(h => $"{h.Id}:{(int)h.Status}:{h.Goal}:{SubagentWords.RowLine(h)}"))}",
@@ -763,14 +764,34 @@ public sealed class ChatInspector : IDisposable
 
     // MARK: Steps
 
+    private bool ShowsReasoning => ChatViewModel.ShowReasoning?.Invoke(_session) ?? true;
+
+    private string StepsFingerprint()
+    {
+        var messages = _session.Messages;
+        var tools = LatestSteps.Of(messages).Select(x => $"{x.Message.Id}:{x.Call.Id}:{(int)x.Call.State}");
+        var thoughts = LatestSteps.WithThought(messages, ShowsReasoning).Select(m => $"{m.Id}:{m.Revision}");
+        return "steps|" + string.Join(",", tools) + "|" + string.Join(",", thoughts);
+    }
+
     private FrameworkElement Steps()
     {
         // [WIN-STEPS-AFTER-REPLY] The latest turn's (LatestSteps, the Mac's `turnSteps(endingAt: nil)`): kept after the
         // reply writes, from the stored turn the turn-end read brings; the Mac's live panel's words when it ran none.
-        var steps = LatestSteps.Of(_session.Messages);
-        if (steps.Count == 0) return Note("", LatestSteps.EmptyTitle, LatestSteps.EmptyHint);
+        var messages = _session.Messages;
+        var steps = LatestSteps.Of(messages);
+        var thought = string.Join("\n\n", LatestSteps.WithThought(messages, ShowsReasoning)
+            .SelectMany(m => m.Parts.OfType<ReasoningPart>()).Select(r => r.Text.Trim()).Where(t => t.Length > 0));
+        if (steps.Count == 0 && thought.Length == 0) return Note("", LatestSteps.EmptyTitle, LatestSteps.EmptyHint);
         var stack = new StackPanel { Spacing = 0, Padding = new Thickness(10, 10, 10, 10) };
-        stack.Children.Add(new TextBlock
+        if (thought.Length > 0)
+            stack.Children.Add(new Expander
+            {
+                Header = "Thought", HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 8),
+                Content = new TextBlock { Text = thought, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap },
+            });
+        if (steps.Count > 0) stack.Children.Add(new TextBlock
         {
             Text = steps.Count == 1 ? "1 step" : $"{steps.Count} steps", FontSize = 12, Margin = new Thickness(6, 0, 0, 6),
             Foreground = Res<Brush>("TextFillColorSecondaryBrush"),

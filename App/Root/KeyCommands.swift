@@ -795,6 +795,16 @@ extension MoreViewController: KeySearchable {}
         screen is KeySearchable || screen?.navigationItem.searchController != nil || PageBarCapsule.on(screen) != nil
     }
 
+    /// The phone drawer owns its own transition. Sending a keyboard shortcut
+    /// straight to the stack underneath it leaves the new page covered.
+    static func openQuickSearch(in root: MainTabController) {
+        if UIDevice.current.userInterfaceIdiom == .phone, root.split?.isDouble != true {
+            root.inkBotDrawer.focusSearch()
+        } else {
+            root.openGlobalSearch()
+        }
+    }
+
     /// [mac] What ⌘F searches over a sheet: its top page's own search (the Table page's rows), nil when it has none
     /// (stress test 2026-10-31: ⌘F went nowhere over a sheet).
     static func sheetSearchPage(_ root: UIViewController) -> UIViewController? {
@@ -1740,6 +1750,10 @@ extension AppDelegate {
         }
         guard let root = uncovered else { AppLog.note("keys", "find: covered"); return }
         AppLog.note("keys", "find")
+        if UIDevice.current.userInterfaceIdiom == .phone, root.inkBotDrawer.isOpen {
+            KeyCommands.openQuickSearch(in: root)
+            return
+        }
         if let chat = root.chatOnShow {
             #if targetEnvironment(macCatalyst)
             MacSelection.focus(on: .detail)
@@ -1790,6 +1804,9 @@ extension AppDelegate {
         let pick = { if root.shownTab != .sessions { root.select(.sessions) } }
         if let split = root.split { split.switchPlace(to: root.controller(for: .sessions), pick) } else { pick() }
         #else
+        if UIDevice.current.userInterfaceIdiom == .phone, root.split?.isDouble != true {
+            root.inkBotDrawer.close(animated: false)
+        }
         if root.shownTab != .sessions { root.select(.sessions) }
         root.split?.setListHidden(false)   // [ipad-polish] the search is in the list
         #endif
@@ -1834,7 +1851,7 @@ extension AppDelegate {
         stack.popToRootViewController(animated: false)
         more.openSearchFromKeyboard()
         #else
-        uncovered?.openGlobalSearch()
+        if let root = uncovered { KeyCommands.openQuickSearch(in: root) }
         #endif
     }
 
@@ -1974,6 +1991,11 @@ extension AppDelegate {
             if let split = root.split { split.switchPlace(to: places[place]) { root.show(places[place]) } } else { root.show(places[place]) }
             MacSelection.focus(on: .sidebar)   // [mac] Stress test 2026-10-28 #54: its mark is the accent, as after a click
             #else
+            if UIDevice.current.userInterfaceIdiom == .phone, root.split?.isDouble != true,
+               root.inkBotDrawer.isOpen {
+                root.inkBotDrawer.perform(returnToTools: false) { root.show(places[place]) }
+                return
+            }
             if let split = root.split { split.switchPlace(to: places[place]) { root.show(places[place]) } }
             else { root.show(places[place]) }
             #endif

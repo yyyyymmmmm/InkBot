@@ -962,15 +962,17 @@ final class ScreenStatePanel: UIView {
         code.textContainerInset = UIEdgeInsets(top: dp(12), left: dp(10), bottom: dp(12), right: dp(10))
         code.accessibilityIdentifier = "screen.command"
         for button in [primary, secondary] {
+            button.configuration?.titleLineBreakMode = .byWordWrapping
+            button.configuration?.titleAlignment = .center
             button.titleLabel?.adjustsFontForContentSizeCategory = true
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(48)).isActive = true
         }
         primary.addAction(UIAction { [weak self] _ in self?.onPrimary?() }, for: .primaryActionTriggered)
         secondary.addAction(UIAction { [weak self] _ in self?.onSecondary?() }, for: .primaryActionTriggered)
         for view in [spinner, title, body, footnote, code, secondary, primary] as [UIView] { stack.addArrangedSubview(view) }
-        stack.setCustomSpacing(dp(20), after: code)
-        stack.setCustomSpacing(dp(24), after: body)
-        stack.setCustomSpacing(dp(24), after: footnote)
+        stack.setCustomSpacing(dp(InkBotSpacing.fieldGap), after: title)
+        stack.setCustomSpacing(dp(InkBotSpacing.sectionGap), after: code)
+        stack.setCustomSpacing(dp(InkBotSpacing.controlGap), after: secondary)
         apply()
     }
 
@@ -991,12 +993,15 @@ final class ScreenStatePanel: UIView {
         title.isHidden = model.title == nil
         title.accessibilityIdentifier = model.id + ".title"
         body.text = model.body
-        body.textColor = model.title == nil ? quiet : InkBotPalette.label2
+        body.textColor = quiet
         body.isHidden = model.body.isEmpty
         body.accessibilityIdentifier = model.id
         footnote.text = model.footnote
-        footnote.textColor = InkBotPalette.label2      // label-3 is for glyphs, never words
+        footnote.textColor = quiet
         footnote.isHidden = model.footnote == nil
+        // Group explanatory text with the command, then separate the actual controls.
+        stack.setCustomSpacing(dp(footnote.isHidden && model.code == nil ? InkBotSpacing.sectionGap : InkBotSpacing.controlGap), after: body)
+        stack.setCustomSpacing(dp(model.code == nil ? InkBotSpacing.sectionGap : InkBotSpacing.controlGap), after: footnote)
         footnote.accessibilityIdentifier = model.id + ".footnote"
         code.text = model.code
         code.isHidden = model.code == nil

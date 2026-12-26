@@ -31,7 +31,7 @@ extension SessionsTests {
         let openingMessage = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", message)).firstMatch
         XCTAssertTrue(openingMessage.waitForExistence(timeout: 8), "the opening message has loaded before its title event")
-        let title = app.descendants(matching: .any)["chat.title"].firstMatch
+        let title = sessionTitle(app)
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         setRow("s-trip", ["title": raw])
         fixture("/__fixture/emit", ["type": "session.title", "session_id": "s-trip", "payload": ["title": raw]])
@@ -52,7 +52,7 @@ extension SessionsTests {
         app.terminate()
         let reopened = launch(keepView: true, extra: extra)
         openChat(reopened, "s-trip")
-        let restored = reopened.descendants(matching: .any)["chat.title"].firstMatch
+        let restored = sessionTitle(reopened)
         XCTAssertTrue(restored.waitForExistence(timeout: 5))
         XCTAssertTrue(restored.label.hasPrefix(expected + ",") || restored.label == expected, restored.label)
     }

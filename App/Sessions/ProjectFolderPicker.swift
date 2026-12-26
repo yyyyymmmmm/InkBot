@@ -77,6 +77,7 @@ import UIKit
 struct ProjectFolderPickerView: View {
     @State var browser: ProjectFolderBrowser
     var choose: (String) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private static let rowInsets = EdgeInsets(top: 0, leading: dp(16), bottom: 0, trailing: dp(16))
 
@@ -91,18 +92,24 @@ struct ProjectFolderPickerView: View {
                 switch browser.phase {
                 case .loading:
                     HStack { Spacer(); ProgressView(); Spacer() }
-                        .frame(height: InkBotFont.scaled(44))
+                        .frame(minHeight: max(44, InkBotFont.scaled(44)))
                         .accessibilityIdentifier("project-folder-loading")
                 case .failed(let reason):
                     let message = Text(reason).foregroundStyle(Color.inkBotLabel2)
                         .frame(minHeight: InkBotFont.scaled(44))
                         .accessibilityIdentifier("project-folder-error")
                     if let path = browser.path {
-                        HStack {
-                            message
-                            Spacer(minLength: 8)
-                            Button("Retry") { browser.open(path) }
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: InkBotSpace.s4))
+                            : AnyLayout(HStackLayout(spacing: InkBotSpace.s8))
+                        layout {
+                            message.fixedSize(horizontal: false, vertical: true)
+                            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                            Button { browser.open(path) } label: {
+                                Text("Retry").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                            }
                                 .buttonStyle(.borderless)
+                                .layoutPriority(1)
                                 .accessibilityIdentifier("project-folder-retry")
                         }
                     } else {
@@ -121,7 +128,7 @@ struct ProjectFolderPickerView: View {
                 }
             } header: {
                 // The whole path, cut in the middle when long: the end (the folder being shown) always reads.
-                InkBotSectionLabel { Text(browser.shownPath).lineLimit(1).truncationMode(.middle) }
+                InkBotSectionLabel { Text(browser.shownPath).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).truncationMode(.middle) }
                     .accessibilityIdentifier("project-folder-path")
             }
             .inkBotSheetRows()
@@ -134,7 +141,7 @@ struct ProjectFolderPickerView: View {
             } label: {
                 Text(browser.path.map { String(localized: "Use “\(name($0))”") } ?? String(localized: "Use This Folder"))
                     .font(Font.inkBot(.body, weight: .semibold))
-                    .lineLimit(1).truncationMode(.middle)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2).truncationMode(.middle)
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: InkBotFont.scaled(30))
             }
@@ -156,13 +163,16 @@ struct ProjectFolderPickerView: View {
         Button(action: action) {
             HStack(spacing: dp(12)) {
                 Image(systemName: icon).foregroundStyle(Color.inkBotLabel2).frame(width: InkBotFont.scaled(24))
-                Text(title).foregroundStyle(tint).lineLimit(1).truncationMode(.middle)
+                Text(title).foregroundStyle(tint).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .truncationMode(.middle)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 if chevron {
                     Image(systemName: "chevron.right").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel3)
                 }
             }
-            .frame(height: InkBotFont.scaled(44))
+            .frame(minHeight: max(44, InkBotFont.scaled(44)))
             .contentShape(Rectangle())
         }
         .listRowInsets(Self.rowInsets)

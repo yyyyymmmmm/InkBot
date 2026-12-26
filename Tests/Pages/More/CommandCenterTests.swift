@@ -147,6 +147,50 @@ struct CommandCenterUsageTests {
      "tools": [{"tool": "terminal", "count": 120, "percentage": 60.0}]}
     """
 
+    @MainActor @Test func returningToUsageRetainsNumbersAcrossARefreshFailure() async {
+        let client = MoreFakeClient { _ in json(Self.golden) }
+        let memory = RecentUsageReport()
+        let api = CommandCenterAPI(client: client)
+        let first = UsagePageModel(api: api, recent: memory)
+        #expect(first.load == .loading)
+        await first.read()
+        #expect(first.usage?.sessions == 20)
+
+        let reopened = UsagePageModel(api: api, recent: memory)
+        #expect(reopened.load == .ready)
+        #expect(reopened.usage == first.usage)
+        #expect(client.log.count == 1)
+        client.respond { _ in throw URLError(.networkConnectionLost) }
+        await reopened.read()
+        #expect(reopened.load == .ready)
+        #expect(reopened.usage == first.usage)
+        #expect(reopened.refreshFailed)
+
+        client.respond { _ in .object([:]) }
+        await reopened.read()
+        #expect(!reopened.refreshFailed)
+        #expect(reopened.usage?.isEmpty == true)
+        #expect(client.log.count == 3)
+    }
+
+    @MainActor @Test func usageSnapshotIsRecentAndBoundToItsLiveConnection() {
+        let client = MoreFakeClient()
+        let memory = RecentUsageReport()
+        let now = ContinuousClock.now
+        let usage = UsageReport(json: json(Self.golden), asked: 7)
+        memory.record(usage, days: 7, source: client, started: now - .seconds(301))
+        #expect(memory.snapshot(for: client) == nil)
+        memory.record(usage, days: 7, source: client, started: now)
+        memory.record(UsageReport(json: .object([:]), asked: 30), days: 30, source: client, started: now - .seconds(1))
+        let reopened = UsagePageModel(api: CommandCenterAPI(client: client), recent: memory)
+        #expect(reopened.days == 7 && reopened.shownDays == 7)
+        #expect(reopened.usage == usage)
+        // A new login can use the exact same account identifier.
+        let reconnected = UsagePageModel(api: CommandCenterAPI(client: MoreFakeClient()), recent: memory)
+        #expect(reconnected.load == .loading)
+        #expect(reconnected.usage == nil)
+    }
+
     @Test func decodesTheGatewaysUsage() {
         let usage = UsageReport(json: json(Self.golden), asked: 30)
         #expect(usage.periodDays == 7)

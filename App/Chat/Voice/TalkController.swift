@@ -70,6 +70,15 @@ import UIKit
         var heard: [URL: any LiveWordsListening] = [:]
         /// The words above the dock: the take or barge-in being heard now, or GPT-Live's words for this turn.
         var words = LiveWordsText()
+        let captions = TalkOrbCaptions()
+        var usesOrb = false
+        var orbPhase: TalkDockView.Phase {
+            if !state.connectionOpen { return .reconnecting }
+            // Muting the microphone does not silence a reply already playing.
+            if state.status == .speaking { return .speaking }
+            if state.status == .thinking { return .thinking }
+            return state.view(name: name).phase
+        }
         /// Only the newest listener's words show.
         var wordsToken = 0
 
@@ -157,6 +166,7 @@ import UIKit
         var problem: String?
         var elapsed: Int
         var problemAway: Bool
+        var orbPhase: TalkDockView.Phase?
     }
 
     /// The person's own choice; absent until they first switch it (T6).
@@ -494,6 +504,12 @@ import UIKit
         }
     }
 
+    /// A delayed tap must never fall through to the bar’s send-now action.
+    func interruptFromOrb() {
+        guard let live, TalkOrbCaptions.canInterrupt(live.orbPhase) else { return }
+        send(.stopOrInterrupt)
+    }
+
     /// Another conversation, a memo or a dictation takes the microphone (§6.8). Returns once the microphone is free.
     func endForAnotherMicrophone() async {
         if let current = live { finish(current, .replaced) }
@@ -631,6 +647,7 @@ import UIKit
     private func showWords(_ text: LiveWordsText, in conversation: Conversation) {
         guard conversation.words != text else { return }
         conversation.words = text
+        conversation.captions.heard = text.whole
         NotificationCenter.default.post(name: Self.wordsChanged, object: self)
     }
 
@@ -718,6 +735,11 @@ import UIKit
             let session = speaker.open(messageId: messageId, profile: chat.profile.isEmpty ? nil : chat.profile, client: chat.voiceClient,
                                        owner: .conversation, host: capture.playbackHost)
             conversation.session = session
+            conversation.captions.reply = ""
+            session.onCaption = { [weak self, weak conversation, weak session] text in
+                guard let self, let conversation, self.live === conversation, conversation.session === session else { return }
+                conversation.captions.reply = text
+            }
             session.onStarted = { [weak self, weak conversation, weak session] in
                 guard let self, let conversation, self.live === conversation, conversation.session === session else { return }
                 self.send(.speechStarted)
@@ -989,7 +1011,7 @@ import UIKit
             }
         }
         let next = Published(view: view, muted: live?.state.muted ?? false, problem: live?.state.problem, elapsed: Int(elapsed),
-                             problemAway: live?.problemAway ?? false)
+                             problemAway: live?.problemAway ?? false, orbPhase: live?.orbPhase)
         let previousMute = lastPublished?.muted
         guard force || next != lastPublished else { return }
         lastPublished = next
@@ -1347,12 +1369,15 @@ extension TalkController {
                 AppLog.trace("talk", "\(conversation.engine.rawValue) start to ready: \(ms) ms")
                 self.sendLive(.sessionReady)
             case .transcript(let fragment):
+                conversation.captions.receive(fragment)
                 self.liveWords(fragment, in: conversation)   // [live words]
                 VoiceChatRecord.add(fragment, to: &conversation.record)   // [voice record]
                 self.sendLive(.transcript(fragment))
             case .delegation(let id): self.sendLive(.delegation(id: id))
             case .askAgent(let id, let request): self.sendLive(.askAgent(id: id, request: request))   // [grok-live]
-            case .bargeIn: self.sendLive(.bargeIn)
+            case .bargeIn:
+                conversation.captions.reply = ""
+                self.sendLive(.bargeIn)
             case .error(let message): self.sendLive(.vendorError(message))
             case .closed(let reason, let seconds): self.sendLive(.closed(reason: reason, usageSeconds: seconds))
             case .other: break

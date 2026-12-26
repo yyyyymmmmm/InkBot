@@ -605,6 +605,24 @@ final class SubagentsRoutingModel {
 
 // MARK: - Subagents page
 
+/// Both route deletions present confirmation first. Using the destructive role
+/// here would make a native swipe remove the row even when the user cancels.
+private struct RouteDeleteRequest: ViewModifier {
+    @Environment(\.editMode) private var editMode
+    let enabled: Bool
+    let confirm: () -> Void
+
+    func body(content: Content) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .phone && enabled && editMode?.wrappedValue.isEditing != true {
+            content.deleteDisabled(true).springSwipeActions {
+                SwipeCommand(String(localized: "Delete"), "trash", InkBotPalette.actionRed, action: confirm)
+            }
+        } else {
+            content.springDelete(enabled: enabled, action: confirm)
+        }
+    }
+}
+
 struct SubagentsView: View {
     let store: GatewayConfigStore
     let router: SettingsRouter
@@ -652,7 +670,7 @@ struct SubagentsView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            List { Group {
+            InkBotSettingsList {
                 SettingsBotSection(router: router)
                 ConfigFailureSection(store: store)
                 if let failure = routing.saveFailure {
@@ -686,9 +704,7 @@ struct SubagentsView: View {
                                         showsFailure: false,
                                         sectionHeader: String(localized: "Subagent Defaults"))
                 }
-            }.inkBotMacSettingsRowInsets() }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-            .inkBotSettingsList()
+            }
             .saveFailureFeedback(routing.saveFailure, anchor: Self.saveFailureAnchor)
             .saveFailureFeedback(store.failure?.text)
             .task {
@@ -964,6 +980,7 @@ struct SubagentsView: View {
             }
             return Self.localizedBackendBlurb(mode, in: state)
         }()
+        let showDetail = DeviceWord.isMac || !available
         return Button {
             guard !selected, available, !routing.readOnly else { return }
             Haptics.play(.selection)
@@ -978,22 +995,22 @@ struct SubagentsView: View {
                             .foregroundStyle(available ? Color.inkBotLabel : Color.inkBotLabel2)
                         if selected && state.isBlocked {
                             statusPill(String(localized: "Not running"), foreground: Color.inkBotOrange, fill: Color.inkBotOrange.opacity(0.12))
-                        } else if selected {
+                        } else if selected && DeviceWord.isMac {
                             statusPill(String(localized: "In use"), foreground: Color.inkBotGreen, fill: Color.inkBotGreen.opacity(0.12))
                         } else if (!available && DelegationMode.isPluginMode(mode)) || isThirdParty {
                             statusPill(String(localized: "Plugin"), foreground: Color.inkBotLabel2, fill: Color.inkBotFill3)
                         }
                     }
-                    Text(detail)
-                        .font(Font.inkBot(.footnote))
-                        .foregroundStyle(Color.inkBotLabel2)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if showDetail {
+                        Text(detail)
+                            .font(Font.inkBot(.footnote))
+                            .foregroundStyle(Color.inkBotLabel2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
                 InkBotCheckMark(selected: selected)
             }
-            .inkBotRowPadding(4)
-            .frame(minHeight: DeviceWord.isMac ? nil : 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1002,6 +1019,7 @@ struct SubagentsView: View {
         .inkBotRadioRow()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint(showDetail ? "" : detail)
         .accessibilityIdentifier("subagents.backend.\(mode)")
     }
 
@@ -1254,7 +1272,7 @@ struct SubagentsView: View {
                 ForEach(map.options, id: \.name) { route in
                     let index = map.options.firstIndex(where: { $0.name == route.name }) ?? 0
                     modelRouteRow(route, index: index, map: map, supportsDaybreak: state.supportsDaybreak)
-                    .springDelete(enabled: !routing.readOnly) { routePendingDelete = route }
+                        .modifier(RouteDeleteRequest(enabled: !routing.readOnly) { routePendingDelete = route })
                 }
                 .onDelete { offsets in
                     guard !routing.readOnly else { return }
@@ -1301,34 +1319,41 @@ struct SubagentsView: View {
         return Button {
             openRouteEditor(route: route, state: routing.state ?? DelegationRoutingState())
         } label: {
-            HStack(alignment: .center, spacing: dp(12)) {
-                VStack(alignment: .leading, spacing: dp(4)) {
-                    HStack(spacing: dp(6)) {
-                        Text(route.name)
-                            .font(Font.inkBotMono(.body, weight: .medium))
-                            .foregroundStyle(Color.inkBotLabel)
-                        if isDefault {
-                            statusPill(String(localized: "Default"), foreground: Color.inkBotTintText, fill: Color.inkBotTint.opacity(0.12))
+            if DeviceWord.isMac {
+                HStack(alignment: .center, spacing: dp(12)) {
+                    VStack(alignment: .leading, spacing: dp(4)) {
+                        HStack(spacing: dp(6)) {
+                            Text(route.name)
+                                .font(Font.inkBotMono(.body, weight: .medium))
+                                .foregroundStyle(Color.inkBotLabel)
+                            if isDefault {
+                                statusPill(String(localized: "Default"), foreground: Color.inkBotTintText, fill: Color.inkBotTint.opacity(0.12))
+                            }
+                        }
+                        if !route.description.isEmpty {
+                            Text(route.description)
+                                .font(Font.inkBotDetail)
+                                .foregroundStyle(Color.inkBotDetail)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if !summary.isEmpty {
+                            Text(summary)
+                                .font(Font.inkBot(.footnote))
+                                .foregroundStyle(Color.inkBotLabel2)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    if !route.description.isEmpty {
-                        Text(route.description)
-                            .font(Font.inkBot(.footnote))
-                            .foregroundStyle(Color.inkBotLabel)
-                            .lineLimit(2)
-                    }
-                    if !summary.isEmpty {
-                        Text(summary)
-                            .font(Font.inkBot(.caption))
-                            .foregroundStyle(Color.inkBotLabel2)
-                            .lineLimit(2)
-                    }
+                    Spacer(minLength: 8)
+                    SettingsChevron()
                 }
-                Spacer(minLength: 8)
-                SettingsChevron()
+                .contentShape(Rectangle())
+            } else {
+                // All parameters and the editable description live on the route page.
+                let model: String? = route.model.isEmpty ? nil : catalog.modelName(route.provider, route.model)
+                SettingsDisclosureFace(title: route.name, systemImage: nil,
+                                       value: isDefault ? String(localized: "Default") : model)
+                    .accessibilityHint([route.description, summary].filter { !$0.isEmpty }.joined(separator: " · "))
             }
-            .inkBotRowPadding(4)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .inkBotMacRowHover()
@@ -1501,7 +1526,7 @@ struct SubagentsView: View {
                             }
                         }
                     }
-                    .springDelete(enabled: !routing.readOnly && !routing.presetBusy) { presetPendingDelete = name }
+                    .modifier(RouteDeleteRequest(enabled: !routing.readOnly && !routing.presetBusy) { presetPendingDelete = name })
                 }
                 .onDelete { offsets in
                     guard !routing.readOnly, let first = offsets.first, names.indices.contains(first) else { return }
@@ -1814,7 +1839,7 @@ struct ModelRouteEditorView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            List { Group {
+            InkBotSettingsList {
                 if let failure {
                     SaveFailureSection(text: failure, detail: nil, retry: nil, dismiss: { self.failure = nil })
                 }
@@ -1833,9 +1858,7 @@ struct ModelRouteEditorView: View {
                         .accessibilityIdentifier("subagents.route-editor.delete")
                     }
                 }
-            }.inkBotMacSettingsRowInsets() }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-            .inkBotSettingsList()
+            }
             .scrollDismissesKeyboard(.interactively)
             .saveFailureFeedback(failure)
             .toolbar {
@@ -1985,7 +2008,7 @@ struct ModelRouteEditorView: View {
             if showsDaybreak {
                 SwitchRow(
                     title: String(localized: "Daybreak"),
-                    subtitle: daybreakSubtitle,
+                    subtitle: DeviceWord.isMac || !daybreakEligible ? daybreakSubtitle : nil,
                     isOn: $draft.daybreak,
                     disabled: readOnly || (!daybreakEligible && !draft.daybreak)
                 )
@@ -2011,20 +2034,16 @@ struct ModelRouteEditorView: View {
             ForEach(Array(draft.fallbackProviders.enumerated()), id: \.offset) { index, entry in
                 HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center) {
                     Text("\(index + 1).").foregroundStyle(Color.inkBotLabel2).monospacedDigit()
-                    VStack(alignment: .leading, spacing: dp(2)) {
+                    let source = entry.provider.isEmpty ? entry.baseURL : catalog.providerName(entry.provider)
+                    InkBotFormRow(value: source) {
                         Text(catalog.modelName(entry.provider, entry.model)).foregroundStyle(Color.inkBotLabel)
-                        let sub = entry.provider.isEmpty ? entry.baseURL : catalog.providerName(entry.provider)
-                        if !sub.isEmpty {
-                            Text(sub)
-                                .font(Font.inkBot(.footnote))
-                                .foregroundStyle(Color.inkBotLabel2)
-                        }
                     }
                 }
-                .inkBotRowPadding(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
-                .listRowBackground(DeviceWord.isMac && selectedFallback == index ? Color.inkBotTint.opacity(0.18) : nil)
+                #if targetEnvironment(macCatalyst)
+                .listRowBackground(selectedFallback == index ? Color.inkBotTint.opacity(0.18) : nil)
+                #endif
                 .onTapGesture { if DeviceWord.isMac { selectedFallback = index } }
                 .contextMenu {
                     if !readOnly {
@@ -2054,7 +2073,7 @@ struct ModelRouteEditorView: View {
             if draft.fallbackProviders.isEmpty {
                 SwitchRow(
                     title: String(localized: "Disable Inherited Fallbacks"),
-                    subtitle: String(localized: "Don’t fall back to your default subagent fallback chain if this route fails."),
+                    subtitle: DeviceWord.isMac ? String(localized: "Don’t fall back to your default subagent fallback chain if this route fails.") : nil,
                     isOn: $draft.disableFallbacks,
                     disabled: readOnly
                 )

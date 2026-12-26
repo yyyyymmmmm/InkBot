@@ -12,14 +12,17 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
 }
 
 @Suite struct ThemeReviewTests {
-    @Test func nativeChatCachesFollowThemeChangesOnBothSides() throws {
+    @Test func nativeChatCachesPreserveLayoutWithLegacySkinsOnBothSides() {
         let cache = ChatStyleCache()
-        for id in ["featherBlue", "vscode", "claude", "deepseek", "github", "paper", "featherBlue"] {
-            let side = try #require(SkinCatalog.side(of: id))
-            let state = ThemeState(skinID: id, side: side)
-            ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
-                let body = cache.style(for: .large).body
-                #expect(body.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) == state.skin.usesMonospacedUI, "\(id)")
+        for side in ThemeSide.allCases {
+            for id in ["featherBlue", "vscode", "claude", "deepseek", "github", "paper", "featherBlue"] {
+                let state = ThemeState(skinID: id, side: side)
+                ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
+                    #expect(ThemeTable.current.state.skinID == SkinCatalog.defaultID)
+                    #expect(ThemeTable.current.state.side == side)
+                    let body = cache.style(for: .large).body
+                    #expect(body.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) == state.skin.usesMonospacedUI, "\(id)")
+                }
             }
         }
 
@@ -28,7 +31,12 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
         }
         #expect(tag(.default).isEmpty)
         #expect(tag(ThemeState(skinID: "github")) == tag(.default), "palette-only changes share layouts")
-        #expect(tag(ThemeState(skinID: "notion")) != tag(.default), "links gain an underline where the accent reads as text")
+        for skin in SkinCatalog.all {
+            let state = ThemeState(skinID: skin.id)
+            if state.skin.usesMonospacedUI != ThemeState.default.skin.usesMonospacedUI { continue }
+            let sameLinks = state.skin.accentReadsAsText == ThemeState.default.skin.accentReadsAsText
+            #expect((tag(state) == tag(.default)) == sameLinks, "Cache follows link decoration in \(skin.id)")
+        }
         #expect(tag(ThemeState(skinID: "paper")) == tag(.default), "paper links keep the palette-only layout")
         #expect(tag(ThemeState(plainReplies: true)) != tag(.default), "plain replies use the full width")
     }
@@ -102,27 +110,25 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
         }
     }
 
-    /// The standard app never set a window tint: a fresh theme leaves it inherited.
-    @MainActor @Test func aFreshThemeLeavesTheWindowTintAlone() {
+    /// Fresh installations and old native skin settings use the same adaptive palette.
+    @MainActor @Test func freshThemeAndRetiredIOSUsePaletteTint() {
         let suite = UserDefaults(suiteName: "hqn.theme.tests.tint")!
         suite.removePersistentDomain(forName: "hqn.theme.tests.tint")
-        #expect(Theme.isStandard(ThemeStore(defaults: suite).load()))
+        let fresh = ThemeStore(defaults: suite).load()
+        #expect(fresh.skinID == SkinCatalog.defaultID)
+        #expect(!Theme.isStandard(fresh))
+        #expect(!Theme.isStandard(ThemeState(skinID: SkinCatalog.iosID)))
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
-        let system = window.tintColor
-        // What adopt() assigns for each state.
-        window.tintColor = Theme.isStandard(.default) ? nil : InkBotPalette.tintText
-        #expect(window.tintColor == system, "system blue, inherited")
+        Theme.shared.adopt(window)
+        let traits = window.traitCollection
+        let tint = window.tintColor.resolvedColor(with: traits)
+        #expect(tint == InkBotPalette.tintText.resolvedColor(with: traits))
         var picked = ThemeState.default
         picked.skinID = "github"
         #expect(!Theme.isStandard(picked))
         var lookOn = ThemeState.default
         lookOn.desktopLook = true
         #expect(!Theme.isStandard(lookOn))
-        if Theme.isStandard(Theme.shared.state) {
-            let live = UIWindow(frame: window.frame)
-            Theme.shared.adopt(live)
-            #expect(live.tintColor == system, "adopt() sets no tint in the standard state")
-        }
     }
 
     /// One Color per token while the theme stays the same, so a body run hands SwiftUI equal colours.
@@ -184,7 +190,7 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
         let withheld = ThemeStore(defaults: suite, lookAllowed: false)
         #expect(!withheld.load().desktopLook)
         // [density] UI Scale is not the look's alone any more: it stays, in the iOS look.
-        #expect(withheld.load().scale == 1.5 && withheld.load().skinID == "github", "the skin and the scale stay")
+        #expect(withheld.load().scale == 1.5 && withheld.load().skinID == SkinCatalog.defaultID, "scale survives migration")
         withheld.setDesktopLook(false)
         withheld.setDesktopLook(true)
         #expect(!ThemeStore(defaults: suite).load().desktopLook, "it cannot be turned on")
@@ -195,6 +201,9 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
     @MainActor @Test func dynamicThemeColorsResolveOffMainThread() async throws {
         var colors: [UIColor] = [
             InkBotPalette.page, InkBotPalette.panePage, InkBotPalette.paneGroupedPage,
+            InkBotPalette.drawer, InkBotPalette.navIcon, InkBotPalette.settingsField,
+            InkBotPalette.settingsIcon, InkBotPalette.settingsChevron, InkBotPalette.settingsHint,
+            InkBotPalette.settingsHair, InkBotPalette.toggleOn, InkBotPalette.toggleOff,
             InkBotPalette.groupedPage, InkBotPalette.card, InkBotPalette.plainPage,
             InkBotPalette.sheetPage, InkBotPalette.sheetCard, InkBotPalette.glassPane,
             InkBotPalette.solidSheetCard, InkBotPalette.glassInk2, InkBotPalette.glassCard,
@@ -280,7 +289,6 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
             window1.isHidden = true; window1.rootViewController = nil
             window2.isHidden = true; window2.rootViewController = nil
             window3.isHidden = true; window3.rootViewController = nil
-            Theme.shared.pick(skin: saved.skinID)
             Theme.shared.setDesktopLook(saved.desktopLook)
         }
         let windows = [window1, window2, window3]
@@ -288,18 +296,22 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
             try await Task.sleep(for: .milliseconds(40))
             windows.forEach { $0.layoutIfNeeded() }
         }
-        for skin in SkinCatalog.all {
-            Theme.shared.pick(skin: skin.id)
-            try await Task.sleep(for: .milliseconds(25))
-            windows.forEach { $0.layoutIfNeeded() }
-        }
-        Theme.shared.setDesktopLook(true)
-        try await Task.sleep(for: .milliseconds(40))
-        windows.forEach { $0.layoutIfNeeded() }
-        for skin in ["featherBlue", "paper", "claude", "vscode", "notion"] {
-            Theme.shared.pick(skin: skin)
-            try await Task.sleep(for: .milliseconds(25))
-            windows.forEach { $0.layoutIfNeeded() }
+        for desktop in [false, true] {
+            Theme.shared.setDesktopLook(desktop)
+            for style in [UIUserInterfaceStyle.light, .dark, .unspecified] {
+                for window in windows {
+                    window.overrideUserInterfaceStyle = style
+                    window.updateTraitsIfNeeded()
+                    window.layoutIfNeeded()
+                }
+                try await Task.sleep(for: .milliseconds(25))
+                for window in windows where style != .unspecified {
+                    let traits = window.traitCollection
+                    let expected = ThemeTable.current.tokens(dark: style == .dark)
+                    #expect(InkBotPalette.toggleOn.resolvedColor(with: traits) == expected.toggleOn.uiColor)
+                    #expect(InkBotPalette.groupedPage.resolvedColor(with: traits) == expected.grouped.uiColor)
+                }
+            }
         }
         Theme.shared.setDesktopLook(false)
         try await Task.sleep(for: .milliseconds(40))

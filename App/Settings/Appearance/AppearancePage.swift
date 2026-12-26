@@ -29,7 +29,6 @@ enum AppearancePage {
     static func make(model: SettingsRootModel, router: SettingsRouter, reveal: String? = nil) -> UIViewController {
         let page = SettingsPageController(title: title, AppearancePageView(model: model, router: router, reveal: reveal))
         page.view.accessibilityIdentifier = "settings.appearance-page"
-        page.view.backgroundColor = InkBotPalette.paneGroupedPage
         return page
     }
 }
@@ -42,11 +41,9 @@ struct AppearancePageView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            List { Group {
+            InkBotSettingsList {
                 AppearanceSections(model: model, router: router, revealed: revealed)
-            }.inkBotMacSettingsRowInsets() }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-            .inkBotSettingsList()
+            }
             .accessibilityIdentifier("settings.appearance-list")
             .onAppear { model.refresh() }   // App Icon's value, back from its page
             .task {
@@ -66,12 +63,12 @@ struct AppearancePageView: View {
 /// Appearance's groups, as list sections.
 struct AppearanceSections: View {
     enum Part: String {
-        case look, size, chats
+        case look, display, chats
 
         var title: String {
             switch self {
             case .look: String(localized: "Interface Style")
-            case .size: String(localized: "Text Size")
+            case .display: String(localized: "Display")
             case .chats: String(localized: "Chats")
             }
         }
@@ -81,8 +78,6 @@ struct AppearanceSections: View {
     let router: SettingsRouter
     /// The row a search result marks.
     var revealed: String?
-    // A gateway pull or a change in another window can update the mode while Settings is open.
-    @AppStorage(AppearanceSetting.key) private var appearance: AppearanceSetting = .system
     @State private var previewScale: Int?
     #if targetEnvironment(macCatalyst)
     @AppStorage(MacGlassShell.transparencyKey) private var windowTransparency = true
@@ -96,40 +91,31 @@ struct AppearanceSections: View {
         let _ = Theme.touch()
         let _ = (Backdrop.app.revision, Backdrop.chats.revision)
         let state = Theme.shared.state
-        #if targetEnvironment(macCatalyst)
-        look(state)
-        #endif
-        InkBotThemeSection(state: state)
+        AppearanceModeSection(revealed: revealed)
         Section {
-            lightOrDark
-        } header: { InkBotSectionLabel { Text("Appearance Mode") } } footer: {
-            if let forced = AppearanceSetting.forcedBySkin {
-                InkBotSectionFooter {
-                    Text(forced == .dark ? String(localized: "\(state.skin.label) has only a dark look.") : String(localized: "\(state.skin.label) has only a light look."))
-                }
-            }
-        }
-        size(state)
-        if !state.desktopLook {
-            Section {
-                NavRow(title: BackdropWords.title(.app), systemImage: "photo.on.rectangle", value: BackdropWords.value(.app)) {
-                    router.push(BackgroundPageController.make(.app))
-                }
-                .accessibilityIdentifier("settings.backgrounds-row")
-            }
-        } else if BackdropLines.offered {
-            Section {
-                OpenClawChatBackgroundRow().revealRow(AppearanceRows.chatBackground, revealed)
-            } header: { header(.chats) }
-        }
-        if AppIcons.canChange {
-            Section {
+            textSize(state)
+                .revealRow(AppearanceRows.uiScale, revealed)
+            if AppIcons.canChange {
                 NavRow(title: String(localized: "App Icon"), systemImage: "app.badge", value: model.appIconTitle) {
                     SettingsNavigator.openRoot("app-icon", router: router)
                 }
                 .accessibilityIdentifier("settings.app-icon")
             }
+            if !state.desktopLook {
+                NavRow(title: BackdropWords.title(.app), systemImage: "photo.on.rectangle", value: BackdropWords.value(.app)) {
+                    router.push(BackgroundPageController.make(.app))
+                }
+                .accessibilityIdentifier("settings.backgrounds-row")
+            }
+        } header: { header(.display) }
+        #if targetEnvironment(macCatalyst)
+        look(state)
+        if state.desktopLook && BackdropLines.offered {
+            Section {
+                OpenClawChatBackgroundRow().revealRow(AppearanceRows.chatBackground, revealed)
+            } header: { header(.chats) }
         }
+        #endif
     }
 
     private func header(_ part: Part) -> some View { InkBotSectionLabel { Text(part.title) } }
@@ -189,7 +175,7 @@ struct AppearanceSections: View {
         })) {
             SettingsRowLabel(title: String(localized: "Window Transparency"), systemImage: "square.on.square")
         }
-        .tint(state.desktopLook ? Color.inkBotTintText : nil)
+        .tint(Color(uiColor: InkBotPalette.toggleOn))
         .disabled(forcedOff)
         .accessibilityIdentifier("settings.window-transparency")
         .revealRow(AppearanceRows.windowTransparency, revealed)
@@ -203,70 +189,30 @@ struct AppearanceSections: View {
         })) {
             SettingsRowLabel(title: String(localized: "High Contrast"), systemImage: "circle.righthalf.filled")
         }
-        .tint(Color.inkBotTintText)
+        .tint(Color(uiColor: InkBotPalette.toggleOn))
         .disabled(increaseContrast)
         .accessibilityIdentifier("theme.highContrast")
         .revealRow(AppearanceRows.highContrast, revealed)
     }
 
-    private var appearanceSelection: Binding<AppearanceSetting> {
-        Binding(get: { appearance }, set: { mode in
-            guard mode != appearance else { return }
-            if !DeviceWord.isMac { Haptics.play(.selection) }
-            AppearanceSetting.current = mode
-        })
-    }
-
-    /// Preserve the saved choice while a theme forces a single appearance.
-    @ViewBuilder private var lightOrDark: some View {
-        if let forced = AppearanceSetting.forcedBySkin {
-            // [desktoplook2] A skin with one look: the row says so instead of offering a choice that does nothing.
-            LabeledContent {
-                Text(forced.title).foregroundStyle(Color.inkBotLabel2)
-            } label: {
-                SettingsRowLabel(title: String(localized: "Light or Dark"), systemImage: "circle.lefthalf.filled")
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("settings.appearance")
-            .revealRow(AppearanceRows.lightOrDark, revealed)
-        } else if DeviceWord.isMac {
-            // [mac] Stress test 2026-10-28 round 6: the form's bordered pop-up (`MacPopUp`), as on every Settings page.
-            HStack(spacing: dp(12)) {
-                SettingsRowLabel(title: String(localized: "Light or Dark"), macSymbol: "circle.lefthalf.filled")
-                Spacer(minLength: 16)
-                MacPopUp(label: String(localized: "Light or Dark"), selection: appearanceSelection, options: AppearanceSetting.allCases) { $0.title }
-                    .accessibilityIdentifier("settings.appearance")
-                    .inkBotMacSettingsControl()
-            }
-            .revealRow(AppearanceRows.lightOrDark, revealed)
+    @ViewBuilder private func textSize(_ state: ThemeState) -> some View {
+        if DeviceWord.isMac {
+            UIScaleRow(state: state, symbol: "textformat.size")
         } else {
-            InkBotSegmentedPicker(String(localized: "Appearance Mode"), options: AppearanceSetting.allCases.map {
-                ($0 == .system ? String(localized: "Follow System") : $0.title, $0)
-            }, selection: appearanceSelection, ticks: false)
-            .labelsHidden()
-            .accessibilityIdentifier("settings.appearance")
-            .revealRow(AppearanceRows.lightOrDark, revealed)
-        }
-    }
-
-    // MARK: Text Size
-
-    @ViewBuilder private func size(_ state: ThemeState) -> some View {
-        Section {
-            UIScaleRow(state: state, symbol: "textformat.size", previewScale: $previewScale)
-                .revealRow(AppearanceRows.uiScale, revealed)
-        } header: {
-            HStack {
-                header(.size)
-                Spacer()
-                Text(verbatim: "\(previewScale ?? state.uiScalePercent)%")
-                    .font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel2)
-                    .accessibilityIdentifier("appearance.scalePercent")
+            VStack(spacing: dp(8)) {
+                HStack {
+                    SettingsRowLabel(title: String(localized: "Text Size"), systemImage: "textformat.size")
+                    Spacer()
+                    Text(verbatim: "\(previewScale ?? state.uiScalePercent)%")
+                        .font(Font.inkBot(.subheadline)).monospacedDigit()
+                        .foregroundStyle(Color(uiColor: InkBotPalette.settingsHint))
+                        .accessibilityIdentifier("appearance.scalePercent")
+                }
+                UIScaleRow(state: state, symbol: nil, previewScale: $previewScale)
             }
+            .inkBotRowPadding(4)
         }
     }
-
-
 }
 
 /// Visual two-card Look switcher (`Native` | `Hermes`) in Settings › Appearance. [openclaw-themes]
@@ -274,8 +220,6 @@ struct AppearanceSections: View {
 private struct LookModePicker: View {
     var state: ThemeState
     var pick: (Bool) -> Void
-    // Explicitly choosing Nous can clear the return to iOS System without changing the active palette.
-    @AppStorage(ThemeStore.Key.skinBeforeLook) private var skinBeforeLook: String?
     @Environment(\.fontResolutionContext) private var context
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -306,13 +250,13 @@ private struct LookModePicker: View {
 
     private func card(title: String, isDesktop: Bool) -> some View {
         let selected = state.desktopLook == isDesktop
-        let preview = ThemeStore.previewLook(isDesktop, from: state, skinBeforeLook: skinBeforeLook)
+        let preview = ThemeStore.previewLook(isDesktop, from: state, skinBeforeLook: nil)
         let cardPad = dp(7)
         let corner = InkBotShape.radius(dp(12), .card)
         let miniCorner = max(dp(3), InkBotShape.concentric(outer: corner, inset: cardPad))
         return Button { pick(isDesktop) } label: {
             VStack(alignment: .leading, spacing: dp(8)) {
-                ThemeCardPreview(state: preview, split: false, radius: miniCorner)
+                ThemeCardPreview(state: preview, radius: miniCorner)
                     .frame(height: dp(54))
                 HStack(spacing: dp(4)) {
                     Text(title)
@@ -338,7 +282,6 @@ private struct LookModePicker: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) Look")
-        .accessibilityValue(preview.skin.label)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(isDesktop ? "theme.desktopLook.desktop" : "theme.desktopLook.ios")
     }
@@ -577,48 +520,5 @@ private struct AppearanceControlTitle: View {
         } else {
             Text(title).foregroundStyle(Color.inkBotLabel).fixedSize()
         }
-    }
-}
-
-// MARK: - Theme
-
-private struct InkBotThemeSection: View {
-    let state: ThemeState
-
-    var body: some View {
-        Section {
-            LiveChatSample(state: state)
-                .listRowInsets(EdgeInsets())
-            InkBotThemeGrid(state: state, identifierPrefix: "appearance.theme.") { id in
-                Theme.shared.choosePalette(id)
-            }
-        } header: {
-            HStack {
-                InkBotSectionLabel { Text("Theme") }
-                Spacer()
-                Text(NSLocalizedString(state.skin.label, comment: "Theme name"))
-                    .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
-                    .textCase(nil)
-            }
-        }
-    }
-}
-
-private struct LiveChatSample: View {
-    let state: ThemeState
-
-    var body: some View {
-        ChatGroundPanel { ground in
-            BubbleCornersPreview(radius: CGFloat(state.appliedBubbleCorners),
-                                 style: BubbleStyles.shown(state.appliedBubbleStyle),
-                                 ground: ground, plainReply: state.appliedPlainReplies,
-                                 previewBotFace: state.appliedMessageColour == .botFace, compactSample: true)
-                .padding(.horizontal, dp(14))
-                .padding(.vertical, dp(10))
-        }
-        .background(Color.inkBotPage)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Chat Preview")
-        .accessibilityIdentifier("appearance.themePreview")
     }
 }

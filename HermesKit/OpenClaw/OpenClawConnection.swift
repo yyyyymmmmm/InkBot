@@ -8,6 +8,7 @@ actor OpenClawConnection {
     struct Timing: Sendable {
         var handshakeTimeout: Duration = .seconds(12)
         var pingInterval: Duration = .seconds(25)
+        var wakeTimeout: Duration = .seconds(5)
         var maxReconnectSeconds: Double = 30
         var baseReconnectSeconds: Double = 1.0
         var backgroundGrace: TimeInterval = 25
@@ -47,6 +48,11 @@ actor OpenClawConnection {
     private var socketEpoch = 0
     private var ready = false
     private var stopped = false
+    private var signedOut = false
+    private var everReady = false
+    private var backgrounded = false
+    private var wakeDeadline: Task<Void, Never>?
+    private var wakeID = 0
     private var paused = false
     private var holdBackground = false
     private var attempt = 0
@@ -87,7 +93,7 @@ actor OpenClawConnection {
     }
 
     func reconnectNow() {
-        guard !stopped else { return }
+        guard !stopped, !signedOut else { return }
         paused = false
         retryTask?.cancel(); retryTask = nil
         callbacks.onRetryDue(nil)
@@ -99,10 +105,16 @@ actor OpenClawConnection {
     }
 
     func becameActive() {
-        guard !stopped else { return }
+        guard !stopped, !signedOut else { return }
+        let returning = backgrounded
+        backgrounded = false
         backgroundTask?.cancel(); backgroundTask = nil
         paused = false
-        if !ready, socket == nil {
+        // Both willEnterForeground and didBecomeActive announce the same return.
+        // Leave a dial already in progress alone and probe a retained socket once.
+        if ready {
+            if returning { verifyOnReturn() }
+        } else if socket == nil, returning {
             retryTask?.cancel(); retryTask = nil
             callbacks.onRetryDue(nil)
             attempt = 0
@@ -111,30 +123,71 @@ actor OpenClawConnection {
     }
 
     func enteredBackground() {
-        guard !stopped, !holdBackground else { return }
+        guard !stopped, !signedOut, !backgrounded else { return }
+        backgrounded = true
+        cancelWake()
+        schedulePause()
+    }
+
+    private func schedulePause() {
+        guard backgrounded, !holdBackground, !paused else { return }
         backgroundTask?.cancel()
         let grace = timing.backgroundGrace
         backgroundTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(grace))
-            guard !Task.isCancelled else { return }
+            do { try await Task.sleep(for: .seconds(grace)) } catch { return }
             await self?.pauseForBackground()
         }
     }
 
     func setHoldBackground(_ hold: Bool) {
+        guard holdBackground != hold else { return }
         holdBackground = hold
         if hold {
             backgroundTask?.cancel(); backgroundTask = nil
+        } else {
+            schedulePause()
         }
     }
 
     private func pauseForBackground() {
-        guard !stopped, !holdBackground else { return }
+        guard !Task.isCancelled, backgrounded, !stopped, !signedOut, !holdBackground else { return }
         paused = true
         retryTask?.cancel(); retryTask = nil
         callbacks.onRetryDue(nil)
         closeSocket(reason: "background pause", notifyFailure: .paused)
+        failAllWaiters()
         callbacks.onState(.offline(reason: GatewayFailure.paused.code))
+    }
+
+    /// A socket held through suspension can look ready after its route has died.
+    /// The first inbound frame also proves liveness even if the pong was delayed.
+    private func verifyOnReturn() {
+        guard let socket else { return }
+        cancelWake()
+        let id = wakeID, timeout = timing.wakeTimeout
+        wakeDeadline = Task { [weak self] in
+            do { try await Task.sleep(for: timeout) } catch { return }
+            await self?.finishWake(id: id, alive: false)
+        }
+        socket.sendPing { [weak self] error in
+            let alive = error == nil
+            Task { await self?.finishWake(id: id, alive: alive) }
+        }
+    }
+
+    private func cancelWake() {
+        wakeID &+= 1
+        wakeDeadline?.cancel()
+        wakeDeadline = nil
+    }
+
+    private func finishWake(id: Int, alive: Bool) {
+        guard wakeID == id, ready, !backgrounded else { return }
+        cancelWake()
+        guard !alive else { return }
+        closeSocket(reason: "wake probe failed", notifyFailure: .socketDead)
+        attempt = 0
+        dial()
     }
 
     func shutdown() {
@@ -215,13 +268,12 @@ actor OpenClawConnection {
     // MARK: Dial & Handshake
 
     private func dial() {
-        guard !stopped, !paused else { return }
+        guard !stopped, !paused, !signedOut, socket == nil else { return }
         guard GatewayAddress.reachable(base) else {
             let failure = GatewayFailure.tailscaleOff
             lastFailureValue = failure
             callbacks.onFailure(failure)
-            callbacks.onState(.offline(reason: failure.code))
-            scheduleReconnect()
+            scheduleReconnect(after: failure)
             return
         }
         let wsURL: URL
@@ -249,8 +301,7 @@ actor OpenClawConnection {
             let failure = GatewayFailure.from(error)
             lastFailureValue = failure
             callbacks.onFailure(failure)
-            callbacks.onState(.offline(reason: failure.code))
-            scheduleReconnect()
+            scheduleReconnect(after: failure)
             return
         }
         task.maximumMessageSize = 64 << 20
@@ -276,6 +327,7 @@ actor OpenClawConnection {
             do {
                 let message = try await task.receive()
                 guard epoch == socketEpoch, !stopped else { return }
+                if wakeDeadline != nil { cancelWake() }
                 let frame: OpenClawInboundFrame
                 switch message {
                 case .string(let text): frame = OpenClawFrame.decode(text)
@@ -423,6 +475,7 @@ actor OpenClawConnection {
         )
 
         ready = true
+        everReady = true
         attempt = 0
         lastFailureValue = nil
         callbacks.onFailure(nil)
@@ -444,11 +497,11 @@ actor OpenClawConnection {
         callbacks.onFailure(failure)
         closeSocket(reason: failure.code, notifyFailure: failure)
         if fatal {
+            signedOut = true
             callbacks.onState(.signedOut(reason: failure.code))
             failAllWaiters()
         } else {
-            callbacks.onState(.offline(reason: failure.code))
-            scheduleReconnect()
+            scheduleReconnect(after: failure)
         }
     }
 
@@ -458,8 +511,7 @@ actor OpenClawConnection {
         lastFailureValue = failure
         callbacks.onFailure(failure)
         closeSocket(reason: "closed", notifyFailure: failure)
-        callbacks.onState(.offline(reason: failure.code))
-        scheduleReconnect()
+        scheduleReconnect(after: failure)
     }
 
     private func startPings(epoch: Int) {
@@ -483,10 +535,14 @@ actor OpenClawConnection {
         }
     }
 
-    private func scheduleReconnect() {
-        guard !stopped, !paused else { return }
+    private func scheduleReconnect(after failure: GatewayFailure) {
+        guard !stopped, !paused, !signedOut else { return }
         retryTask?.cancel()
         attempt += 1
+        // After a successful handshake a dropped socket is recoverable. Preserve the
+        // original cause for diagnostics and the uncached first-connection screen.
+        callbacks.onState(everReady && failure != .tailscaleOff && failure != .offline
+                          ? .reconnecting(attempt: attempt) : .offline(reason: failure.code))
         let exp = min(timing.maxReconnectSeconds, timing.baseReconnectSeconds * pow(2.0, Double(min(attempt - 1, 6))))
         let jitter = Double.random(in: 0.75...1.25)
         let delay = max(0.5, exp * jitter)
@@ -495,11 +551,19 @@ actor OpenClawConnection {
         retryTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
-            await self?.dial()
+            await self?.retryIfNeeded()
         }
     }
 
+    private func retryIfNeeded() {
+        guard !Task.isCancelled else { return }
+        retryTask = nil
+        callbacks.onRetryDue(nil)
+        dial()
+    }
+
     private func closeSocket(reason: String, notifyFailure: GatewayFailure?) {
+        cancelWake()
         socketEpoch += 1
         ready = false
         handshakeTask?.cancel(); handshakeTask = nil
@@ -538,7 +602,7 @@ actor OpenClawConnection {
 
     private func waitForReady(timeout: Duration) async -> Bool {
         if ready { return true }
-        if stopped || paused { return false }
+        if stopped || paused || signedOut { return false }
         nextWaiterId += 1
         let wid = nextWaiterId
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in

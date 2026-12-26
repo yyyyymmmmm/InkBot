@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import InkBot
 
-/// [narration] A long turn's progress notes show as it writes them, then join its line once it has settled; only its
-/// last words stay a bubble (owner, 2026-11-18: "Live while working, then fold into the Worked line when done").
+/// Legacy bottom mode folds old progress notes. The compact timeline keeps the
+/// public updates visible and reserves its thought field for reasoning.
 @MainActor
 struct ProgressNotesTests {
     private let now = Date(timeIntervalSince1970: 1_790_000_000)
@@ -42,14 +42,23 @@ struct ProgressNotesTests {
          .text("Build 1106 is uploaded and in the internal group.")]
     }
 
-    @Test func settledNotesJoinTheLine() throws {
-        for style in [ToolCallStyle.bottom, .line] {
-            let built = rows(turn(ship), style: style)
-            #expect(bubbleTexts(built) == ["Build 1106 is uploaded and in the internal group."], "\(style)")
-            let l = try #require(line(built), "\(style)")
-            #expect(l.title.hasPrefix("Worked"), "\(l.title)")
-            #expect(l.thought == "Checking their trees.\n\nGates are running; waiting on both.\n\nUnit suite still going. Checking back shortly.")
-        }
+    @Test func settledNotesJoinTheLegacyLine() throws {
+        let built = rows(turn(ship))
+        #expect(bubbleTexts(built) == ["Build 1106 is uploaded and in the internal group."])
+        let l = try #require(line(built))
+        #expect(l.title.hasPrefix("Worked"))
+        #expect(l.thought == "Checking their trees.\n\nGates are running; waiting on both.\n\nUnit suite still going. Checking back shortly.")
+    }
+
+    @Test func compactUpdatesDoNotMoveIntoTheThoughtSheetOnCompletion() throws {
+        let active = rows(turn(ship, streaming: true), style: .line, running: true)
+        let settled = rows(turn(ship), style: .line)
+        #expect(bubbleTexts(settled) == bubbleTexts(active))
+        #expect(bubbleTexts(settled).count == 4)
+        #expect(settled.map(\.id) == active.map(\.id))
+        let summary = try #require(line(settled))
+        #expect(summary.thought == nil)
+        #expect(settled.filter { $0.messageId == "a1" }.map(\.id) == ["a1|b0", "a1|b3", "a1|b5", "a1|line", "a1|b7"])
     }
 
     /// While it works, every note shows as it was written.

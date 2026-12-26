@@ -200,151 +200,34 @@ import Testing
     }
 }
 
-/// [offline] The reconnect notice (§5.1): `connection-startup.test.ts` 407–436 and `reconnectBanner`'s rules.
-@MainActor @Suite struct ReconnectBannerTests {
-    typealias Clock = ReadFlightTests.FakeClock
-
-    final class Probe {
-        var shown: [String] = []
-        var clears = 0
-        var offline = false
-    }
-
-    private func make(_ probe: Probe, clock: Clock) -> ReconnectBanner {
-        ReconnectBanner(clock: clock, offline: { probe.offline }, show: { probe.shown.append($0) }, clear: { probe.clears += 1 })
-    }
-
-    @Test func aBlipShowsNothing() async {
-        let clock = Clock(), probe = Probe()
-        let banner = make(probe, clock: clock)
-        banner.socketError(attempt: 0)
-        await clock.advance(3.9)
-        banner.open()
-        await clock.advance(10)
-        #expect(probe.shown.isEmpty)
-        #expect(probe.clears == 0, "nothing was on show to clear")
-    }
-
-    @Test func anOutageShowsAfterTheHoldAndNamesNoCauseUntilAnAttemptFails() async {
-        let clock = Clock(), probe = Probe()
-        let banner = make(probe, clock: clock)
-        banner.socketError(attempt: 0)
-        await clock.advance(4)
-        #expect(probe.shown == ["Reconnecting to the computer running Hermes…"])
-        banner.socketError(attempt: 1)
-        banner.failure(reason: "timeout")
-        #expect(probe.shown.last == "The computer running Hermes is slow to answer — still trying…")
-        banner.failure(reason: "rate-limited")
-        #expect(probe.shown.last == "The computer running Hermes is busy — still trying…")
-        banner.failure(reason: "unreachable")
-        #expect(probe.shown.last == "Can’t reach the computer running Hermes. Check your network or VPN connection. Reconnecting…")
-        banner.failure(reason: "tailscale-off")
-        #expect(probe.shown.last == "Turn on Tailscale to reach the computer running Hermes. Reconnecting…")
-        banner.failure(reason: "host-rejected")
-        #expect(probe.shown.last == "Can’t connect to the computer running Hermes right now. Reconnecting…")
-        banner.open()
-        #expect(probe.clears == 1)
-        #expect(banner.shown.isEmpty)
-    }
-
-    @Test func aFailureBeforeTheHoldIsHeldToo() async {
-        let clock = Clock(), probe = Probe()
-        let banner = make(probe, clock: clock)
-        banner.socketError(attempt: 1)
-        banner.failure(reason: "timeout")
-        #expect(probe.shown.isEmpty)
-        await clock.advance(4)
-        #expect(probe.shown == ["The computer running Hermes is slow to answer — still trying…"])
-    }
-
-    @Test func aLostNetworkShowsAtOnceAndClearsAtOnce() async {
-        let clock = Clock(), probe = Probe()
-        let banner = make(probe, clock: clock)
-        banner.network(reachable: false)
-        #expect(probe.shown == ["Network unavailable. Check your network or VPN connection."])
-        banner.network(reachable: true)
-        #expect(probe.clears == 1)
-        await clock.advance(10)
-        #expect(probe.shown.count == 1, "the cancelled hold shows nothing later")
-    }
-
-    @Test func aBackgroundPauseSaysNothing() async {
-        let clock = Clock(), probe = Probe()
-        let banner = make(probe, clock: clock)
-        banner.socketError(attempt: 0)
-        banner.failure(reason: "paused")
-        await clock.advance(10)
-        #expect(probe.shown.isEmpty)
-        banner.foreground()
-        banner.socketError(attempt: 1)
-        await clock.advance(4)
-        #expect(probe.shown == ["Can’t reach the computer running Hermes. Check your network or VPN connection. Reconnecting…"])
-    }
-
-    @Test func onceTheHeaderReadsOfflineItSaysInkBotKeepsTrying() async {
-        let clock = Clock(), probe = Probe()
-        let banner = make(probe, clock: clock)
-        banner.socketError(attempt: 0)
-        await clock.advance(10)
-        #expect(probe.shown == ["Reconnecting to the computer running Hermes…"])
-        probe.offline = true
-        banner.refresh()
-        #expect(probe.shown.last == "The computer running Hermes is out of reach. InkBot keeps trying.")
-        banner.socketError(attempt: 1)
-        banner.failure(reason: "timeout")
-        #expect(probe.shown.last == "The computer running Hermes is slow to answer. InkBot keeps trying.")
-        #expect(!probe.shown.contains { $0.contains("Reconnecting…") && $0.contains("keeps trying") })
-    }
-
-    @Test func refreshShowsNothingByItself() {
-        let clock = Clock(), probe = Probe()
-        let banner = make(probe, clock: clock)
-        probe.offline = true
-        banner.refresh()
-        #expect(probe.shown.isEmpty)
-    }
-
-    @Test func theSameSentenceIsShownOnce() async {
-        let clock = Clock(), probe = Probe()
-        let banner = make(probe, clock: clock)
-        banner.socketError(attempt: 0)
-        await clock.advance(4)
-        banner.socketError(attempt: 0)
-        banner.refresh()
-        banner.socketError(attempt: 0)
-        #expect(probe.shown.count == 1)
-    }
-
-    @Test func signedOutStopsItForGood() async {
-        let clock = Clock(), probe = Probe()
-        let banner = make(probe, clock: clock)
-        banner.socketError(attempt: 0)
-        await clock.advance(4)
-        banner.stop()
-        #expect(probe.clears == 1 && banner.isStopped)
-        banner.socketError(attempt: 1)
-        banner.failure(reason: "timeout")
-        banner.network(reachable: false)
-        await clock.advance(10)
-        #expect(probe.shown.count == 1, "nothing after sign-out: Sign in again replaces it")
-    }
-
-    @Test func everySentenceIsPlainAndNamesNoHost() {
-        for reason in [nil, "", "unreachable", "timeout", "rate-limited", "tailscale-off", "tls", "host-rejected", "weird-code"] as [String?] {
-            for failed in [false, true] {
-                for offline in [false, true] {
-                    let text = ReconnectNotice.text(networkDown: false, reason: reason, failed: failed, offline: offline)
-                    #expect(!text.isEmpty)
-                    #expect(!text.contains("Dispatch") && !text.contains("http") && !text.contains("weird-code"))
-                }
-            }
+/// No automatic connection status interrupts browsing. A user-initiated recovery
+/// always targets a failed connection or an expired session.
+@Suite struct GatewayRecoveryTests {
+    @Test func recoveryIsSilentDuringLaunchAndResume() {
+        for state in [ConnectionState.connecting, .ready, .offline(reason: GatewayFailure.paused.code),
+                      .reconnecting(attempt: 0)] {
+            #expect(GatewayRecovery.offered(for: state) == nil)
         }
-        #expect(ReconnectNotice.symbol(for: ReconnectNotice.networkDown) == "wifi.exclamationmark")
-        #expect(ReconnectNotice.symbol(for: ReconnectNotice.reconnecting) == "arrow.triangle.2.circlepath")
+    }
+
+    @Test func aFailedManualDialKeepsTheActionAvailable() {
+        // The transport's retry counter returns to one if a manual dial fails.
+        for state in [ConnectionState.offline(reason: "network"), .offline(reason: "timeout"),
+                      .reconnecting(attempt: 9), .reconnecting(attempt: 1)] {
+            #expect(HeaderLink.navigationWords(state) == nil)
+            #expect(GatewayRecovery.offered(for: state) == .reconnect)
+        }
+        #expect(GatewayRecovery.offered(for: .ready) == nil)
+    }
+
+    @Test func anExpiredSessionNeedsAuthenticationInsteadOfADial() {
+        let state = ConnectionState.signedOut(reason: "session-ended")
+        #expect(GatewayRecovery.offered(for: state) == .signInAgain)
+        #expect(GatewayRecovery.signInAgain.title == OfflineNotices.signInAgainAction)
     }
 }
 
-/// [offline] One reading of the link for every header and the notice (§5.1, §5.2).
+/// [offline] Navigation and detailed connection diagnostics.
 @MainActor @Suite struct HeaderLinkTests {
     @Test func wordsByState() {
         #expect(HeaderLink.words(.ready, reconnectingFor: nil) == nil)
@@ -355,6 +238,28 @@ import Testing
         #expect(HeaderLink.words(.offline(reason: "timeout"), reconnectingFor: nil) == "Offline")
         #expect(HeaderLink.words(.signedOut(reason: "session-ended"), reconnectingFor: 500) == "Signed Out")
         #expect(!HeaderLink.isOffline(.signedOut(reason: "session-ended"), reconnectingFor: 500))
+    }
+
+    @Test func onlyAuthenticationNeedsAttentionWhileBrowsing() {
+        for state in [ConnectionState.connecting, .ready, .reconnecting(attempt: 10),
+                      .offline(reason: GatewayFailure.offline.code), .offline(reason: GatewayFailure.paused.code)] {
+            #expect(HeaderLink.navigationWords(state) == nil)
+        }
+        #expect(HeaderLink.navigationWords(.signedOut(reason: "session-ended")) == HeaderLink.signedOut)
+    }
+
+    @Test func aPausedSocketIsQuietAcrossGatewayViews() {
+        let paused = ConnectionState.offline(reason: GatewayFailure.paused.code)
+        #expect(paused.forDisplay == .connecting)
+        #expect(!HeaderLink.isOffline(paused, reconnectingFor: 180))
+        #expect(HeaderLink.words(paused, reconnectingFor: 180) == nil)
+        #expect(GatewayPoolPolicy.resolveStatus(hasSession: true, isSleepingCloud: false,
+                                                isParkedAuth: false, connection: paused) == .connecting)
+        let lost = ConnectionState.offline(reason: GatewayFailure.offline.code)
+        #expect(lost.forDisplay == lost)
+        #expect(HeaderLink.isOffline(lost, reconnectingFor: 0))
+        #expect(GatewayPoolPolicy.resolveStatus(hasSession: true, isSleepingCloud: false,
+                                                isParkedAuth: false, connection: lost) == .offline)
     }
 
     @Test func theClockCountsOneOutageFromItsFirstReconnecting() {

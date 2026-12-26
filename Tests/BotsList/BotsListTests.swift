@@ -7,6 +7,16 @@ import Testing
 @testable import InkBot
 
 @MainActor @Suite(.serialized) struct BotsListTests {
+    @Test func activityBubbleStaysBelowTheEyesAndClearOfThePreview() {
+        for side in [CGFloat(26), 30, 36, 44, 56] {
+            let badge = AvatarWorkBubble.size(for: side)
+            #expect(badge.width <= side)
+            #expect(badge.height <= side * 0.5)
+            #expect(badge.width > badge.height * 1.6)
+            #expect(badge.height >= 12)
+        }
+    }
+
     // MARK: [keys] Mac full pass round 3
 
     @Test func botPreviewDropsTableDividerRows() {
@@ -185,6 +195,50 @@ import Testing
         #expect(BotList.drawerBadge(bots: [ivy], chats: []).bots == 1)
     }
 
+    @Test func activeBadgeAndDestinationFollowTheSameConversation() {
+        var ivy = bot()
+        let running = SessionSummary(id: "draft", profile: "ivy", title: "Draft", preview: nil, lastActive: Date(),
+                                     source: nil, unread: false, isRunning: true)
+        var waiting = running
+        waiting.id = "approval"
+        waiting.status = .needsInput
+        waiting.lastActive = nil
+        var failed = running
+        failed.id = "failed"
+        failed.isRunning = false
+        var archived = waiting
+        archived.id = "archive"
+        archived.archived = true
+        let decisions = ListWork.byProfile([running, waiting, failed, archived]) { $0.id == "failed" }
+        #expect(ListWork.agent(ivy, focus: decisions["ivy"]) == .waiting(.waiting))
+        #expect(ListWork.destination(ivy, focus: decisions["ivy"])?.id == waiting.id)
+        let work = ListWork.byProfile([archived, running, failed]) { $0.id == "failed" }
+        #expect(ListWork.agent(ivy, focus: work["ivy"]) == .failure)
+        #expect(ListWork.destination(ivy, focus: work["ivy"])?.id == failed.id)
+        ivy.needsInput = .approval
+        ivy.attention = "Check the account"
+        #expect(ListWork.agent(ivy, focus: work["ivy"]) == .waiting(.approval))
+        #expect(ListWork.destination(ivy, focus: work["ivy"]) == nil)
+        #expect(BotList.rowStatus(ivy) == .needsInput)
+    }
+
+    @Test func waitingAndUnverifiedDeliveryNeverShowAProgressAnimation() {
+        var row = SessionSummary(id: "draft", profile: "ivy", title: "Draft", preview: nil, lastActive: nil,
+                                 source: nil, unread: false, isRunning: true)
+        row.pending = SessionPending(failed: false, text: "Follow-up")
+        #expect(ListWork.chat(row) == .running)
+        row.pending?.failed = true
+        #expect(ListWork.chat(row) == .delivery)
+        #expect(ListWork.chat(row)?.moving == false)
+        row.status = .needsInput
+        #expect(ListWork.chat(row, failed: true) == .waiting(.waiting))
+        #expect(ListWork.chat(row)?.moving == false)
+        row.pending = nil
+        row.isRunning = false
+        row.status = .idle
+        #expect(ListWork.chat(row) == nil)
+    }
+
     @Test func rowStatusOrder() {
         #expect(BotList.rowStatus(bot()) == .idle)
         #expect(BotList.secondLine(bot()).text == "see you at noon")
@@ -201,6 +255,37 @@ import Testing
         // While the chat is opening the row says so, and the problem comes back after.
         let both = bot { $0.waking = ["ivy"]; $0.attention = ["ivy": Attention.missingConfig.words] }
         #expect(BotList.rowStatus(both) == .waking)
+    }
+
+    @Test func phoneStatusKeepsUsefulDetailsWithoutRepeatingItsBadge() {
+        var ivy = bot()
+        ivy.role = "  Research  "
+        ivy.needsInput = .approval
+        #expect(BotList.phoneDetail(ivy)?.text == "Research")
+        ivy.role = "  "
+        #expect(BotList.phoneDetail(ivy) == nil)
+        #expect(BotList.accessibilityLabel(ivy, time: "").contains(NeedsInput.approval.statusText))
+        ivy.needsInput = nil
+        ivy.isWorking = true
+        #expect(BotList.phoneDetail(ivy) == nil)
+        ivy.step = "reading package.json"
+        #expect(BotList.phoneDetail(ivy)?.text == LiveSteps.line("reading package.json"))
+        ivy.role = "Research"
+        ivy.attention = Attention.providerQuotaLimit.words
+        #expect(BotList.phoneDetail(ivy)?.tone == .attention)
+        #expect(BotList.phoneDetail(ivy)?.text == ivy.attention)
+    }
+
+    @Test func phoneDraftAndDeliveryWarningsTakePriorityOverTheRole() {
+        var ivy = bot { $0.drafts = ["ivy": "First draft"] }
+        ivy.role = "Research"
+        #expect(BotList.phoneDetail(ivy)?.text == ivy.preview)
+        let spoken = BotList.accessibilityLabel(ivy, time: "", gatewayTag: "Studio")
+        #expect(spoken.contains("Studio"))
+        #expect(spoken.components(separatedBy: "Draft:").count == 2)
+        ivy = bot { $0.lost = ["ivy": "Check this"] }
+        ivy.role = "Research"
+        #expect(BotList.phoneDetail(ivy)?.text == ivy.preview)
     }
 
     @Test func notDeliveredComesBeforeDraft() {
@@ -370,5 +455,57 @@ import Testing
         #expect(BotList.infoStatus(working, now: now, calendar: calendar)?.text == "Working…")
         let failed = bot { $0.attention = ["ivy": "Provider not set up"] }
         #expect(BotList.infoStatus(failed, now: now, calendar: calendar)?.tone == .attention)
+    }
+}
+
+@MainActor struct PhoneRowMenuTests {
+    @Test func sessionMenuPrioritizesTheCurrentTask() {
+        let ordinary: [SessionsOrganizer.PhoneAction] = [.pin, .rename, .read, .archive, .delete]
+        for count in [0, 1] {
+            let actions = SessionsOrganizer.phoneActions(writable: true, main: false, projectCount: count, snoozed: false)
+            #expect(actions == ordinary)
+        }
+        let projects = SessionsOrganizer.phoneActions(writable: true, main: false, projectCount: 2, snoozed: false)
+        #expect(projects == [.pin, .rename, .read, .move, .archive, .delete])
+        let snoozed = SessionsOrganizer.phoneActions(writable: true, main: false, projectCount: 0, snoozed: true)
+        #expect(snoozed.contains(.unsnooze))
+        let protected = SessionsOrganizer.phoneActions(writable: true, main: true, projectCount: 2, snoozed: true)
+        #expect(protected == [.read, .tools])
+        let readOnly = SessionsOrganizer.phoneActions(writable: false, main: false, projectCount: 2, snoozed: true)
+        #expect(readOnly == [.read])
+    }
+
+    @Test func agentMenuFollowsPermissionsAndVoiceAvailability() {
+        func actions(writable: Bool = true, openClaw: Bool = false, hidden: Bool = false,
+                     voice: Bool = true) -> [BotsOrganizer.PhoneAction] {
+            BotsOrganizer.phoneActions(writable: writable, openClaw: openClaw, hidden: hidden,
+                                       canCreate: true, canTalk: voice)
+        }
+        #expect(actions() == [.newChat, .voice, .pin, .mute, .space])
+        #expect(actions(voice: false) == [.newChat, .pin, .mute, .space])
+        #expect(actions(openClaw: true) == [.newChat, .mute, .space])
+        #expect(actions(hidden: true) == [.show, .mute, .space])
+        #expect(actions(writable: false) == [.mute, .space])
+    }
+
+    @Test func destructiveActionIsSeparateAndCannotFollowAnAccountChange() throws {
+        var active = true
+        var calls = 0
+        let pin = PhoneRowMenu.pin(false) { calls += 1 }
+        let delete = BotMenuNode.action("Delete", "trash", destructive: true) { calls += 1 }
+        let groups = PhoneRowMenu.groups([pin], last: delete) { active }
+        try #require(groups.count == 2)
+        #expect(!groups[0].destructive)
+        #expect(groups[1].destructive)
+        guard case .inline(let top) = groups[0].kind, case .inline(let bottom) = groups[1].kind,
+              case .action(let toggle)? = top.first?.kind, case .action(let remove)? = bottom.first?.kind else {
+            Issue.record("Expected two groups of single-line menu actions")
+            return
+        }
+        toggle()
+        active = false
+        toggle()
+        remove()
+        #expect(calls == 1)
     }
 }

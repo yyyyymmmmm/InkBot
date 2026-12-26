@@ -1203,6 +1203,7 @@ private final class DynamicInspectorTabButton: UIControl {
         MacHover.drawsOwnHover(self)
         toolTip = descriptor.title
         accessibilityLabel = descriptor.title
+        isAccessibilityElement = true
         accessibilityTraits = descriptor.isActive ? [.button, .selected] : .button
 
         pillBg.isUserInteractionEnabled = false
@@ -1228,7 +1229,17 @@ private final class DynamicInspectorTabButton: UIControl {
         closeButton.alpha = 0
         closeButton.isHidden = !descriptor.closable
         closeButton.translatesAutoresizingMaskIntoConstraints = false
-        closeButton.accessibilityLabel = String(localized: "Close \(descriptor.title)")
+        let closeTitle = String(localized: "Close \(descriptor.title)")
+        closeButton.accessibilityLabel = closeTitle
+        closeButton.toolTip = closeTitle
+        // A hover-only control is otherwise unreachable from VoiceOver.
+        if descriptor.closable {
+            accessibilityCustomActions = [UIAccessibilityCustomAction(name: closeTitle) { [weak self] _ in
+                guard let self, let close = self.onClose, self.window != nil else { return false }
+                close()
+                return true
+            }]
+        }
         closeButton.addAction(UIAction { [weak self] _ in self?.onClose?() }, for: .touchUpInside)
         MacTitleBarClick.markInteractive(closeButton)
         leadBox.addSubview(closeButton)
@@ -1285,6 +1296,12 @@ private final class DynamicInspectorTabButton: UIControl {
         hovered = next
         recolor()
         onHoverChanged?()
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard let select = onSelect, isEnabled else { return false }
+        select()
+        return true
     }
 
     func recolor() {

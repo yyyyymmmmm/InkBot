@@ -3,8 +3,7 @@ using Hermes.Core.Model;
 
 namespace Hermes.Core.Transcripts;
 
-/// Tool Call Style (Settings › Chat › Tool Calls; HermesKit/Activity/ToolCallSettings.swift). At the Bottom is the
-/// default (owner, 2026-10-28).
+/// Keep wire and preference values readable. The chat presents work on a single line.
 public enum ToolCallStyle { Rows, Line, Bottom, Bubbles, Header }
 public enum ToolCallsAfterReply { Keep, Hide }
 
@@ -130,8 +129,13 @@ public static class ChatDisplaySettings
         Store.Set(ReactionsWrittenKey, map.ToJsonString());
     }
 
-    /// After Reply applies only outside In Header.
-    public static bool HidesSteps => Style != ToolCallStyle.Header && AfterReply == ToolCallsAfterReply.Hide;
+    public static bool ShowSummary
+    {
+        get => AfterReply == ToolCallsAfterReply.Keep;
+        set => AfterReply = value ? ToolCallsAfterReply.Keep : ToolCallsAfterReply.Hide;
+    }
+
+    public static bool HidesSteps => !ShowSummary;
 }
 
 // MARK: - Rows
@@ -162,7 +166,8 @@ public sealed record PartRow(ChatPart Part, int PartIndex) : ReplyRow;
 /// What a reply's layout needs from around it.
 public sealed record ReplyContext
 {
-    public ToolCallStyle Style { get; init; } = ToolCallStyle.Bottom;
+    public ToolCallStyle Style { get; init; } = ToolCallStyle.Line;
+    public bool WaitsOnUser { get; init; }
     public bool HideSteps { get; init; }
     public bool ShowReasoning { get; init; } = true;
     /// Show Steps brought this reply's hidden steps back.
@@ -292,6 +297,7 @@ public static class ReplyLayout
         if (m.Error is { } error) rows.Add(new ErrorRow(error, c.CanRetry));
         else if (m.Interrupted)
         {
+            if (c.Style == ToolCallStyle.Line && rows.FirstOrDefault() is StepsRow { IsLine: true }) return rows;
             if (produced) rows.Add(new CaptionRow("Stopped"));
             else rows.Add(new StoppedEarlyRow($"Stopped before {c.BotName} replied", c.CanRetry));
         }
@@ -314,9 +320,13 @@ public static class ReplyLayout
     public static bool StepsHidden(ChatMessage m, ReplyContext c)
     {
         if (c.Style == ToolCallStyle.Header) return true;
-        if (!c.HideSteps || c.Revealed) return false;
+        if (!c.HideSteps || c.Revealed || c.WaitsOnUser || m.IsStreaming || RetainsWorkLine(m)) return false;
         return State(m.Parts, c.Working) == StepsState.Done;
     }
+
+    // A later text part is not evidence that a failed or interrupted operation succeeded.
+    public static bool RetainsWorkLine(ChatMessage m) => m.Error != null || m.Interrupted
+        || m.Parts.Any(p => p is ToolPart { Call.State: ToolState.Failed or ToolState.Running });
 
     public enum StepsState { Working, Done, Failed }
 
@@ -372,22 +382,38 @@ public static class ReplyLayout
         return !t.Contains("MEDIA:") && !t.Contains("![");
     }
 
-    /// One Line: the reply's line. While it works, its latest step ("Running a command", "Thinking"); once it has
-    /// moved on to writing or is done, "Worked for 42s · 5 steps" when the time is known, else what it did.
+    /// The same row changes phase in place. A completed call must never read as still running.
     private static StepsRow OneLineRow(ChatMessage m, List<ToolCall> steps, List<string> thoughts, int? firstThought,
         int lastVisible, ReplyContext c)
     {
         var latest = lastVisible >= 0 && lastVisible < m.Parts.Count ? m.Parts[lastVisible] : null;
-        var working = (m.IsStreaming || c.ExternalTail) && latest != null && latest is not TextPart;
+        var working = (m.IsStreaming || c.ExternalTail || c.Working) && !c.WaitsOnUser && m.Error == null && !m.Interrupted;
+        var failed = steps.Count(s => s.State == ToolState.Failed);
         string title;
         StepGlyph glyph;
         string? meta = null, shortTitle = null;
-        if (working && latest is ReasoningPart) { title = "Thinking"; glyph = StepGlyph.Thinking; }
-        else if (working && steps.Count > 0)
+        if (c.WaitsOnUser) { title = "Waiting for your reply"; glyph = StepGlyph.Thinking; }
+        else if (m.Interrupted) { title = "Stopped"; glyph = StepGlyph.Other; }
+        else if (working && steps.LastOrDefault(s => s.State == ToolState.Running) is { } current)
         {
-            title = RunSummary.Summarize([steps[^1]], true);
+            var phrase = Hermes.Core.Activity.ToolNow.Phrase(current);
+            title = phrase.Length > 0 ? char.ToUpperInvariant(phrase[0]) + phrase[1..] : "Working";
             glyph = RunSummary.GlyphFor(title);
-            if (steps.Count > 1) meta = $"{steps.Count} steps";
+        }
+        else if (working)
+        {
+            title = latest is TextPart ? "Replying" : "Thinking";
+            glyph = StepGlyph.Thinking;
+        }
+        else if (failed > 0 || m.Error != null)
+        {
+            title = failed == 0 ? "Couldn’t finish" : steps.Count == 1 ? "Step failed" : $"{failed} of {steps.Count} steps failed";
+            glyph = StepGlyph.Other;
+        }
+        else if (steps.Any(s => s.State == ToolState.Running))
+        {
+            title = "Result unconfirmed";
+            glyph = StepGlyph.Other;
         }
         else if (steps.Count == 0)
         {
@@ -398,7 +424,12 @@ public static class ReplyLayout
         {
             var timed = steps.All(s => s.DurationSeconds != null);
             var seconds = c.TurnSeconds ?? (timed ? steps.Sum(s => s.DurationSeconds ?? 0) : null);
-            if (seconds is { } secs)
+            if (c.Style == ToolCallStyle.Line)
+            {
+                title = steps.Count == 1 ? "Completed · 1 step" : $"Completed · {steps.Count} steps";
+                if (seconds is >= 10) meta = StepWords.FormatDuration(seconds.Value);
+            }
+            else if (seconds is { } secs)
             {
                 var whole = (int)Math.Round(secs, MidpointRounding.AwayFromZero);
                 title = whole < 1 ? "Worked briefly" : $"Worked for {StepWords.FormatElapsed(whole)}";
@@ -412,6 +443,7 @@ public static class ReplyLayout
             }
             glyph = StepGlyph.Worked;
         }
+        if (failed > 0 && (working || m.Interrupted || c.WaitsOnUser)) meta = $"{failed} failed";
         var thought = thoughts.Count == 0 ? null : string.Join("\n\n", thoughts);
         return new StepsRow("line", steps, title, glyph, working, meta, shortTitle, thought, IsLine: true);
     }

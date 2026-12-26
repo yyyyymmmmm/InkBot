@@ -63,12 +63,22 @@ extension SettingsRouter {
     }
 
     var gatewaySettings: (any GatewaySettingsServices)? { botSettingsOverride ?? (services as? GatewaySettingsServices) }
+}
 
-    /// Several pages at once (a search result: its page, then the field's editor on top).
-    func push(_ controllers: [UIViewController]) {
-        guard let navigation else { return }
-        for controller in controllers { controller.navigationItem.largeTitleDisplayMode = .never }
-        navigation.setViewControllers(navigation.viewControllers + controllers, animated: true)
+/// Measure localized actions at their full width. The same actions stay available
+/// when a narrow settings pane or large text needs a vertical arrangement.
+struct SettingsActionGroup<Actions: View>: View {
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: dp(InkBotSpace.s16)) { actions }
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: dp(InkBotSpacing.controlGap)) { actions }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(.borderless)
     }
 }
 
@@ -102,7 +112,7 @@ struct SaveFailureSection: View {
                         .foregroundStyle(Color.inkBotLabel2)
                         .textSelection(.enabled)
                 }
-                HStack(spacing: dp(20)) {
+                SettingsActionGroup {
                     if detail != nil, !showDetail {
                         Button("Details") { showDetail = true }
                     }
@@ -112,7 +122,6 @@ struct SaveFailureSection: View {
                         Haptics.play(.success)
                         InkBotToast.copied()   // [toast] the one "Copied"
                     }
-                    Spacer()
                     Button("Dismiss", action: dismiss).foregroundStyle(Color.inkBotLabel2)
                     if let retry {
                         Button("Try Again", action: retry)
@@ -120,8 +129,7 @@ struct SaveFailureSection: View {
                             .accessibilityIdentifier("\(anchor).retry")
                     }
                 }
-                .buttonStyle(.borderless)
-                .padding(.top, dp(4))
+                .padding(.top, dp(InkBotSpacing.titleGap))
             }
             .padding(.vertical, dp(6))
             .accessibilityElement(children: .contain)
@@ -213,6 +221,7 @@ struct LoadingSection: View {
         Section {
             InkBotDelayedProgressView(label: text, labelFont: Font.inkBot(.body))
                 .padding(.vertical, dp(InkBotSpace.s6))
+                .frame(minHeight: DeviceWord.isMac ? nil : 44, alignment: .leading)
                 .accessibilityIdentifier("settings.loading")
         }
     }
@@ -289,7 +298,7 @@ struct SwitchRow: View {
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: dp(2)) {
+            VStack(alignment: .leading, spacing: DeviceWord.isMac ? dp(2) : dp(InkBotSpacing.titleGap)) {
                 Text(title).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
                     Text(subtitle).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail).fixedSize(horizontal: false, vertical: true)

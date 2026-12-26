@@ -1050,7 +1050,7 @@ struct AddOnUpdateView: View {
             Text(AddOnUpdate.byHandToggle)
                 .font(Font.inkBot(.subheadline))
                 .foregroundStyle(Color.inkBotLabel)
-                .lineLimit(1).minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityIdentifier("addon-update.restart-choice")
         // [Mac AAA 2026-11-16] On the Mac its words and switch take the cards' inner edges (the words stood 3 pt left

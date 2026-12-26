@@ -62,7 +62,7 @@
                 </StackPanel>
             </Grid>
 
-            <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="Search" Visibility="Collapsed"
+            <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="Search" AutomationProperties.Name="Search sessions" Visibility="Collapsed"
                      TextChanged="SearchBox_TextChanged" />
 
             <!-- Chats | Projects, scope, then Needs You, Working and New. The probe measures candidate layouts. -->
@@ -72,8 +72,13 @@
             <!-- The strip under the bar while a filter is on: what narrows the list, and Clear. -->
             <Grid x:Name="Strip" Grid.Row="3" Visibility="Collapsed" Padding="10,4" CornerRadius="6"
                   Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                <TextBlock x:Name="StripText" VerticalAlignment="Center" FontSize="12" />
-                <HyperlinkButton Content="Clear" HorizontalAlignment="Right" Padding="4,0" Click="StripClear_Click" />
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StripText" VerticalAlignment="Center" FontSize="13" Margin="0,0,8,0"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <HyperlinkButton Grid.Column="1" Content="Clear" AutomationProperties.Name="Clear filters" HorizontalAlignment="Right" Padding="4,0" Click="StripClear_Click" />
             </Grid>
 
             <!-- A project's page: back to every project, its name and what its chats need. -->
@@ -137,14 +142,14 @@
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
             </ScrollViewer>
-            <StackPanel x:Name="ListEmpty" Grid.Row="5" VerticalAlignment="Center" Spacing="8" Visibility="Collapsed" Padding="16">
-                <TextBlock x:Name="ListEmptyTitle" HorizontalAlignment="Center" FontWeight="Medium" TextAlignment="Center" TextWrapping="Wrap" />
+            <StackPanel x:Name="ListEmpty" Grid.Row="5" VerticalAlignment="Center" Spacing="6" Visibility="Collapsed" Padding="16">
+                <TextBlock x:Name="ListEmptyTitle" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="16" AutomationProperties.HeadingLevel="Level2" TextAlignment="Center" TextWrapping="Wrap" />
                 <TextBlock x:Name="ListEmptyText" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                    <Button x:Name="EmptyCompose" Content="New Chat" Click="Compose_Click" />
-                    <Button x:Name="EmptyClear" Content="Clear Filters" Click="StripClear_Click" />
-                    <Button x:Name="RetryButton" Content="Retry" Click="Refresh_Click" />
+                <StackPanel Spacing="8" Margin="0,14,0,0" HorizontalAlignment="Center">
+                    <Button x:Name="EmptyCompose" HorizontalAlignment="Stretch" Content="New Chat" Click="Compose_Click" />
+                    <Button x:Name="EmptyClear" HorizontalAlignment="Stretch" Content="Clear Filters" Click="StripClear_Click" />
+                    <Button x:Name="RetryButton" HorizontalAlignment="Stretch" Content="Retry" Click="Refresh_Click" />
                 </StackPanel>
             </StackPanel>
             <ProgressRing x:Name="ListLoading" Grid.Row="5" IsActive="True" Width="28" Height="28" />

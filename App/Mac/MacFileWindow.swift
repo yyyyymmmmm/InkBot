@@ -383,7 +383,13 @@ import UIKit
 
 /// Only visible coordinates create cells. The first section stays pinned while scrolling.
 private final class SpreadsheetLayout: UICollectionViewLayout {
-    let size = CGSize(width: 200, height: 48)
+    private var size = CGSize(width: 200, height: 48)
+    override func prepare() {
+        super.prepare()
+        let line = max(InkBotFont.preferred(.body).lineHeight, InkBotFont.preferred(.headline).lineHeight)
+        size = CGSize(width: max(200, ceil(line * 9)), height: max(48, ceil(line * 2) + InkBotSpace.s16))
+    }
+
     override var collectionViewContentSize: CGSize {
         guard let view = collectionView, view.numberOfSections > 0 else { return .zero }
         return CGSize(width: CGFloat(view.numberOfItems(inSection: 0)) * size.width,
@@ -440,6 +446,10 @@ private final class SpreadsheetGrid: UICollectionViewController, UISearchResults
         collectionView.register(UICollectionViewCell.self, forCellWithReuseIdentifier: "cell")
         collectionView.backgroundColor = ChatPalette.page
         collectionView.accessibilityIdentifier = "table.sheet"
+        registerForTraitChanges([ThemeGenerationTrait.self, UITraitPreferredContentSizeCategory.self]) { (grid: SpreadsheetGrid, _) in
+            grid.collectionView.collectionViewLayout.invalidateLayout()
+            grid.collectionView.reloadData()
+        }
         let search = UISearchController(searchResultsController: nil)
         search.obscuresBackgroundDuringPresentation = false
         search.searchResultsUpdater = self
@@ -473,12 +483,17 @@ private final class SpreadsheetGrid: UICollectionViewController, UISearchResults
         config.text = String(value.prefix(512)) + (header && path.item == sortedColumn ? (ascending ? " ↑" : " ↓") : "")
         config.textProperties.numberOfLines = 2
         config.textProperties.font = InkBotFont.preferred(header ? .headline : .body)
+        config.textProperties.color = InkBotPalette.label
+        config.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
         cell.contentConfiguration = config
-        cell.backgroundColor = header ? .secondarySystemBackground : (path.section.isMultiple(of: 2) ? .tertiarySystemBackground : .systemBackground)
+        // The pinned header must remain opaque when cells scroll beneath it.
+        cell.backgroundColor = header ? InkBotPalette.groupedPage : (path.section.isMultiple(of: 2) ? InkBotPalette.fill3 : InkBotPalette.page)
         cell.isAccessibilityElement = true
         cell.accessibilityLabel = header ? name : "\(name): \(value)"
         cell.accessibilityTraits = header ? [.button, .header] : .staticText
-        cell.accessibilityHint = header ? "Sorts the rows by this column." : nil
+        cell.accessibilityValue = header && path.item == sortedColumn
+            ? (ascending ? String(localized: "Ascending") : String(localized: "Descending")) : nil
+        cell.accessibilityHint = header ? String(localized: "Sorts the rows by this column.") : nil
         return cell
     }
 

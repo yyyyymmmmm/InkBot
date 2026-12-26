@@ -216,15 +216,19 @@ struct GroupedLockScreenView: View {
     let attributes: InkBotGroupedLiveAttributes
     let state: LiveGroupedContent
     let stale: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let shown = state.visible(limit: LiveGroupedContent.lockScreenLimit, reserveOverflowRow: true)
+        // Spend the fixed lock-screen height on fewer, larger rows without losing the overflow count.
+        let limit = typeSize > .xLarge ? 3 : (typeSize > .large ? 4 : LiveGroupedContent.lockScreenLimit)
+        let shown = state.visible(limit: min(limit, LiveGroupedContent.lockScreenLimit), reserveOverflowRow: true)
         let showPreviews = WidgetVault.showPreviews()
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: GroupedLook.symbol(state))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GroupedLook.tint(state, accent: attributes.accent))
+                    .accessibilityHidden(true)
                 Text(attributes.appName)
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(.white)
@@ -238,6 +242,7 @@ struct GroupedLockScreenView: View {
                     .fixedSize(horizontal: true, vertical: false)
                     .layoutPriority(2)
             }
+            .accessibilityElement(children: .combine)
             .padding(.bottom, 6)
             .overlay(alignment: .bottom) {
                 Rectangle()
@@ -252,12 +257,12 @@ struct GroupedLockScreenView: View {
                 if shown.overflow > 0 {
                     Text("+\(shown.overflow) more")
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(.white.opacity(0.75))
                         .lineLimit(1)
                 }
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.large)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
@@ -276,7 +281,7 @@ private struct GroupedExpandedBottomView: View {
             if shown.overflow > 0 {
                 Text("+\(shown.overflow) more")
                     .font(.footnote.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(.white.opacity(0.75))
                     .lineLimit(1)
             }
         }
@@ -316,7 +321,7 @@ private struct GroupedRowView: View {
                 if let subtitle = row.subtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.52))
+                        .foregroundStyle(.white.opacity(0.75))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .layoutPriority(item.subtitleIsStep ? 0 : 1)
@@ -331,6 +336,7 @@ private struct GroupedRowView: View {
                 .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(2)
         }
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

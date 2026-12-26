@@ -211,7 +211,7 @@ public static class Kit
     public static FrameworkElement Row(string title, string? value = null, string? detail = null, Brush? detailColor = null,
         Action? open = null, UIElement? trailing = null, Brush? titleColor = null)
     {
-        var left = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        var left = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         var t = Text(title, 14);
         if (titleColor != null) t.Foreground = titleColor;
         left.Children.Add(t);
@@ -229,8 +229,10 @@ public static class Kit
         UIElement? right = trailing;
         if (right == null && value != null)
         {
-            var v = Text(value, 14, secondary: true, wrap: false);
+            var v = Text(value, 14, secondary: true, wrap: true);
             v.VerticalAlignment = VerticalAlignment.Center;
+            v.HorizontalAlignment = HorizontalAlignment.Right;
+            InkBot.Shell.FieldLayout.Fit(g, v, 0, 1);
             right = v;
         }
         if (right != null) { Grid.SetColumn((FrameworkElement)right, 1); g.Children.Add(right); }
@@ -323,9 +325,10 @@ public static class Kit
     /// The glyph, a title, a line under it and any buttons, centred.
     public static FrameworkElement Empty(string glyph, string title, string text, params UIElement[] actions)
     {
-        var panel = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 440, Padding = new Thickness(24) };
-        panel.Children.Add(new FontIcon { Glyph = glyph, FontSize = 40, Foreground = Brush("TextFillColorSecondaryBrush") });
-        var t = Text(title, 20, bold: true);
+        var panel = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 440, Padding = new Thickness(24) };
+        panel.Children.Add(new FontIcon { Glyph = glyph, FontSize = 36, Margin = new Thickness(0, 0, 0, 6), Foreground = Brush("TextFillColorSecondaryBrush") });
+        var t = Text(title, 18, bold: true);
+        AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         t.TextAlignment = TextAlignment.Center;
         panel.Children.Add(t);
         if (text.Length > 0)
@@ -336,7 +339,7 @@ public static class Kit
         }
         if (actions.Length > 0)
         {
-            var stack = new StackPanel { Orientation = Orientation.Vertical, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
+            var stack = new StackPanel { Orientation = Orientation.Vertical, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
             foreach (var a in actions)
             {
                 if (a is FrameworkElement fe) fe.HorizontalAlignment = HorizontalAlignment.Center;

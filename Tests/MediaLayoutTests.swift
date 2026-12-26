@@ -11,14 +11,30 @@ struct MediaLayoutAffordanceTests {
                  index: 0, context: nil, detail: detail)
     }
 
-    @Test func narrowFileReservesTimeAndOpenAffordance() {
+    @Test func narrowFileReservesTimeAndUsesTheWholePhoneCard() {
         let file = item(.file, "report.pdf")
         let row = MediaLayout.row(file, at: .zero, width: 204, mine: true, style: style, reserve: 28)
-        #expect(MediaLayout.rowHasAffordance(file))
-        #expect(!row.affordance.isEmpty)
-        #expect(row.affordance.maxX <= 204 - MediaLayout.rowTrail)
-        #expect(row.detail.maxX <= row.affordance.minX - MediaLayout.affordanceGap)
-        #expect(row.name.width < 204 - MediaLayout.rowLead - MediaLayout.circle - MediaLayout.circleGap - MediaLayout.rowTrail)
+        #expect(row.detail.maxX <= 204 - MediaLayout.rowTrail - 28)
+        if !DeviceWord.isMac && DeviceWord.name == "iPad" {
+            #expect(!row.affordance.isEmpty)
+            #expect(row.affordance.maxX <= 204 - MediaLayout.rowTrail)
+            #expect(row.detail.maxX <= row.affordance.minX - MediaLayout.affordanceGap)
+        } else {
+            #expect(!MediaLayout.rowHasAffordance(file))
+            #expect(row.affordance.isEmpty)
+            #expect(row.name.maxX == 204 - MediaLayout.rowTrail)
+        }
+    }
+
+    @Test func fileCardShowsSizeOnlyWhenKnown() {
+        var file = item(.file, "notes.md").attachment
+        if !DeviceWord.isMac && DeviceWord.name == "iPhone" {
+            #expect(ChatMediaRows.detail(file).isEmpty)
+            file.byteSize = 12_000
+            #expect(ChatMediaRows.detail(file) == ByteCountFormatStyle(style: .file).format(12_000))
+        } else {
+            #expect(ChatMediaRows.detail(file) == MediaKinds.detail(name: file.name, bytes: nil))
+        }
     }
 
     @Test func longNameStillUsesTwoLineMiddleTruncationSpace() {

@@ -45,7 +45,8 @@ struct OpenClawSearchTests {
             #expect(SettingsNavigator.openClawCategory(of: page.id) != nil)
             #expect(!disconnected.contains { $0.id == page.id })
         }
-        #expect(disconnected.contains { $0.id == "app:theme" })
+        #expect(disconnected.contains { $0.id == "app:appearance" })
+        #expect(!disconnected.contains { $0.id == "app:theme" })
         #expect(!SettingsSearch.index(side: .hermes).contains { $0.id.hasPrefix("openclaw:") })
         for query in ["update hermes", "hermes desktop", "dictate with hermes", "nous portal", "haze", "factory light", "factory dark",
                       "composio", "gbrain", "g brain", "samplehost", "samplehst"] {

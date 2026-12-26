@@ -12,11 +12,11 @@ nonisolated enum MoreSearch {
         var title: String {
             switch self {
             case .goTo: String(localized: "Go To")
-            case .bots: "Bots"
-            case .sessions: "Sessions"
-            case .settings: "Settings"
-            case .actions: "Actions"
-            case .commands: "Commands"
+            case .bots: String(localized: "Bots")
+            case .sessions: String(localized: "Sessions")
+            case .settings: String(localized: "Settings")
+            case .actions: String(localized: "Actions")
+            case .commands: String(localized: "Commands")
             }
         }
     }
@@ -37,6 +37,12 @@ nonisolated enum MoreSearch {
         var profile: String? = nil
         /// A pinned page keeps its original route for deduplication, even though its tab has a separate ID.
         var tabPageID: String? = nil
+        /// Keep a cached result's real key out of accessibility identifiers and page routing.
+        enum Destination: Sendable, Hashable {
+            case job(String)
+            case file(String)
+        }
+        var destination: Destination? = nil
     }
 
     struct Group: Sendable, Equatable {

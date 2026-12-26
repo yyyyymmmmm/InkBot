@@ -428,3 +428,150 @@ final class SandShimmerLabel: UILabel {
         Shimmer.set(on, on: self, font: font, contentToken: (text ?? "").hashValue)
     }
 }
+
+/// One render-server animation shared by chat, sessions and bot rows. No display link or timer.
+final class WorkProgressOrb: UIView {
+    static let spinKey = "hq.project-pill-spin"
+    static let pulseKey = "inkbot.identity-pulse"
+    /// Before an action starts, the identity quietly breathes. The same mark spins for a tool.
+    var pulses = false { didSet { if pulses != oldValue { syncAnimation() } } }
+    static let lap: CFTimeInterval = 1.05
+    /// ~108° rounded arc (30% of the circle) so the spin reads crisply at 20–22 pt.
+    static let arcSweep: CGFloat = 0.30
+
+    var picked = false { didSet { if picked != oldValue { paint() } } }
+    var neutral = false { didSet { if neutral != oldValue { paint() } } }
+    var softPaperPicked = false { didSet { if softPaperPicked != oldValue { paint() } } }
+    var lineWidth: CGFloat = 1.75 { didSet { if lineWidth != oldValue { setNeedsLayout() } } }
+
+    /// A project icon occupies the centre of its ring. Standalone activity marks use the dot.
+    var showsCenter = true { didSet { centerDot.isHidden = !showsCenter } }
+    private let centerDot = CALayer()
+    private var active = true
+    func setActive(_ active: Bool) {
+        guard self.active != active else { return }
+        self.active = active
+        syncAnimation()
+    }
+
+    override var isHidden: Bool {
+        didSet { if oldValue != isHidden { syncAnimation() } }
+    }
+
+    let trackLayer = CAShapeLayer()
+    let arcLayer = CAShapeLayer()
+    private var observers: [NSObjectProtocol] = []
+    private var lastLayoutKey: (size: CGSize, lineWidth: CGFloat)?
+
+    var isSpinning: Bool { arcLayer.animation(forKey: Self.spinKey) != nil }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
+
+        trackLayer.fillColor = nil
+        arcLayer.fillColor = nil
+        arcLayer.lineCap = .round
+        layer.addSublayer(centerDot)
+        layer.addSublayer(trackLayer)
+        layer.addSublayer(arcLayer)
+
+        let center = NotificationCenter.default
+        for name in [InkBotAccessibility.didChange, UIApplication.willEnterForegroundNotification, AppVisibility.didChange] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.syncAnimation() }
+            })
+        }
+        registerForTraitChanges(UITraitCollection.systemTraitsAffectingColorAppearance + [ThemeGenerationTrait.self]) { (self: WorkProgressOrb, _) in
+            self.paint()
+        }
+        paint()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    isolated deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        paint()
+        syncAnimation()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let side = min(bounds.width, bounds.height)
+        guard side > 0 else { return }
+        if let key = lastLayoutKey, key.size == bounds.size, key.lineWidth == lineWidth { return }
+        lastLayoutKey = (bounds.size, lineWidth)
+
+        let layerBounds = CGRect(origin: .zero, size: bounds.size)
+        let localCenter = CGPoint(x: layerBounds.midX, y: layerBounds.midY)
+        let position = CGPoint(x: bounds.midX, y: bounds.midY)
+        let radius = max(0, (side - lineWidth) / 2)
+        let start: CGFloat = -.pi / 2
+        let end = start + 2 * .pi * Self.arcSweep
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        // Set bounds + position (never .frame) so an active rotation transform is never distorted during relayout.
+        let dot = side * 0.28
+        centerDot.bounds = CGRect(x: 0, y: 0, width: dot, height: dot)
+        centerDot.position = position
+        centerDot.cornerRadius = dot / 2
+        trackLayer.bounds = layerBounds
+        trackLayer.position = position
+        trackLayer.lineWidth = lineWidth
+        trackLayer.path = UIBezierPath(arcCenter: localCenter, radius: radius, startAngle: 0, endAngle: 2 * .pi, clockwise: true).cgPath
+
+        arcLayer.bounds = layerBounds
+        arcLayer.position = position
+        arcLayer.lineWidth = lineWidth
+        arcLayer.path = UIBezierPath(arcCenter: localCenter, radius: radius, startAngle: start, endAngle: end, clockwise: true).cgPath
+        CATransaction.commit()
+    }
+
+    func paint() {
+        let high = traitCollection.accessibilityContrast == .high
+        let base: UIColor = picked ? (softPaperPicked ? InkBotPalette.label : InkBotPalette.onTint) : (neutral ? InkBotPalette.label2 : InkBotPalette.tint)
+        let resolved = base.resolvedColor(with: traitCollection)
+        let trackAlpha: CGFloat = picked ? (high ? 0.40 : 0.32) : (high ? 0.32 : 0.24)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        trackLayer.strokeColor = resolved.withAlphaComponent(trackAlpha).cgColor
+        arcLayer.strokeColor = resolved.cgColor
+        centerDot.backgroundColor = resolved.cgColor
+        CATransaction.commit()
+    }
+
+    func syncAnimation(reduced: Bool = InkBotMotion.reduced) {
+        let moving = active && !isHidden && window != nil && !reduced && AppVisibility.shared.isVisible
+        if !moving || !pulses { layer.removeAnimation(forKey: Self.pulseKey) }
+        guard moving, !pulses else {
+            arcLayer.removeAnimation(forKey: Self.spinKey)
+            if moving, layer.animation(forKey: Self.pulseKey) == nil {
+                let pulse = CAKeyframeAnimation(keyPath: "opacity")
+                pulse.values = [1, 0.52, 1, 1]
+                pulse.keyTimes = [0, 0.38, 0.76, 1]
+                pulse.duration = 2.4
+                pulse.repeatCount = .infinity
+                pulse.preferredFrameRateRange = InkBotMotion.pulseFrameRate
+                layer.add(pulse, forKey: Self.pulseKey)
+            }
+            return
+        }
+        guard arcLayer.animation(forKey: Self.spinKey) == nil else { return }
+        let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+        spin.fromValue = 0
+        spin.toValue = 2 * CGFloat.pi
+        spin.duration = Self.lap
+        spin.repeatCount = .infinity
+        spin.isRemovedOnCompletion = false
+        spin.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 30)
+        arcLayer.add(spin, forKey: Self.spinKey)
+    }
+}

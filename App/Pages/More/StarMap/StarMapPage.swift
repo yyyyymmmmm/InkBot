@@ -185,7 +185,7 @@ private struct StarMapRow: View {
     var body: some View {
         HStack(spacing: dp(12)) {
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(node.label).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
+                Text(node.label).font(Font.inkBot(.body, weight: .medium)).foregroundStyle(Color.inkBotLabel)
                 Text(StarMapRules.usedLine(node.useCount)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -203,20 +203,29 @@ private struct StarMapRow: View {
 private struct StarMapMemoryRow: View {
     var card: StarMapMemoryCard
     @State private var open = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let canExpand = StarMapRules.folds(card.body) && card.body != card.title
         VStack(alignment: .leading, spacing: dp(6)) {
             if !card.title.isEmpty {
-                Text(card.title).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel).lineLimit(open ? nil : 2)
+                Text(card.title).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel).lineLimit(open || !canExpand || typeSize.isAccessibilitySize ? nil : 2)
             }
             if !card.body.isEmpty, card.body != card.title {
-                Text(card.body).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(open ? nil : 4)
+                Text(card.body).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(open || !canExpand ? nil : 4)
             }
-            if StarMapRules.folds(card.body) {
-                Button(open ? String(localized: "Show Less") : String(localized: "Show More")) { Haptics.play(.selection); open.toggle() }
-                    .font(Font.inkBot(.subheadline))
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("starmap.memory.more.\(card.id)")
+            if canExpand {
+                Button {
+                    Haptics.play(.selection)
+                    open.toggle()
+                } label: {
+                    Text(open ? String(localized: "Show Less") : String(localized: "Show More"))
+                        .font(Font.inkBot(.subheadline))
+                        .frame(minHeight: DeviceWord.isMac ? nil : 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("starmap.memory.more.\(card.id)")
             }
         }
         .padding(.vertical, dp(6))
@@ -260,7 +269,7 @@ struct StarMapNodeSheet: View {
                         Button { dismiss() } label: {
                             Text("Done")
                                 .font(Font.inkBot(.body, weight: .semibold))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(Color.inkBotTintText)
                                 .padding(.horizontal, dp(8)).padding(.vertical, dp(4))
                                 .contentShape(Rectangle())
                                 .inkBotPointerFill(InkBotShape.radius(8, .control))
@@ -334,10 +343,8 @@ struct StarMapNodeSheet: View {
     }
 
     private func fact(_ name: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
+        InkBotFormRow(value: value, valueColor: Color.inkBotLabel, valueFont: Font.inkBot(.subheadline)) {
             Text(name).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
-            Spacer(minLength: 8)
-            Text(value).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel).multilineTextAlignment(.trailing)
         }
         .padding(.vertical, dp(8))
         .accessibilityElement(children: .combine)

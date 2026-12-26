@@ -89,14 +89,9 @@ nonisolated enum SettingsSearch {
         return Index(entries).results(terms: terms, limit: limit)
     }
 
-    /// Search the same palette names that appear in the theme picker.
-    static let themeKeywords = ["theme", "skin", "colors", "colours", "accent", "主题", "纸张", "深度求索", "vscode", "皮肤", "颜色", "配色", "色彩", "换肤", "外观主题"]
-        + SkinCatalog.inkBotThemes.map { $0.label.lowercased() }
-    static let openClawThemeKeywords = themeKeywords
-    static func themeKeywords(for side: ThemeSide) -> [String] { themeKeywords }
-
     /// Row names the pages and this index share (UX study #68, #69, #71: they say what the row does, and the old names
     /// stay searchable as keywords).
+    static let workSummaryLabel = String(localized: "Show summary after reply")
     static let showTaskProgressLabel = String(localized: "Show Task Progress")
     static let sendWhileBusyLabel = String(localized: "Send While Replying")   // [send-while-busy]
     static let swipeLeftLabel = String(localized: "Swipe Left in a Bot's Chat")   // [swipe-left]
@@ -137,7 +132,7 @@ nonisolated enum SettingsSearch {
             + (allowAuto ? ["auto", "automatic", "background work", "delegate", ChatRowNotes.sendAuto] : [])
     }
 
-    /// [openclaw-themes] The rows for a side: on OpenClaw's, the look is the OpenClaw Look and Theme finds its themes.
+    /// Desktop layout controls use the active gateway’s name. Appearance is device-wide.
     static func appRows(for side: ThemeSide) -> [SettingsSearchEntry] {
         guard side == .openClaw else { return appRows }
         return appRows.map { row in
@@ -145,7 +140,6 @@ nonisolated enum SettingsSearch {
             if row.id == "app:desktop-look" { row.label = side.lookName }
             if row.id == "app:dictation-shortcut" { row.label = String(localized: "Dictation Shortcut") }
             if row.id == "app:app-icon" { row.keywords.removeAll { $0 == "hermes" } }
-            if row.id == "app:theme" { row.keywords = themeKeywords(for: side) }
             if row.id == "app:send-while-busy" { row.keywords = busySendKeywords(allowAuto: false) }
             row.keywords = row.keywords.map { $0 == "hermes look" ? "openclaw look" : $0 == "desktop app" ? "control ui" : $0 }
             return row
@@ -161,8 +155,10 @@ nonisolated enum SettingsSearch {
         .init(id: "app:share-logs", label: String(localized: "Share Logs"), context: String(localized: "Diagnostics"), keywords: ["crash", "logs", "zip"], target: .root("diagnostics")),
         // [desktoplook]
         .init(id: "app:language", label: String(localized: "Language / 语言"), context: String(localized: "Preferences"), keywords: ["中文", "简体中文", "英文", "English", "切换语言", "更改语言", "简中", "语言", "language", "follow system"], target: .root("row:language")),
-        .init(id: "app:theme", label: String(localized: "Theme"), context: String(localized: "Appearance"), keywords: themeKeywords, target: .root("appearance")),
-
+        .init(id: "app:appearance", label: String(localized: "Appearance Mode"), context: String(localized: "Appearance"),
+              keywords: ["appearance", "follow system", "daytime", "nighttime", "dark", "light", "theme", "mode", "colors", "colours",
+                         "明暗模式", "跟随系统", "白天", "夜间", "深色", "暗黑", "夜间模式", "浅色", "主题", "配色", "颜色"],
+              target: .root("row:appearance")),
         .init(id: "app:ui-scale", label: String(localized: "Text Size"), context: String(localized: "Appearance"), keywords: ["ui scale", "text size", "bigger text", "smaller text", "larger", "zoom", "make text bigger", "font", "font size", "type size"], target: .root("row:ui-scale")),
 
         .init(id: "app:chat-background", label: String(localized: "App Background"), context: String(localized: "Appearance"), keywords: ["主题背景", "科技风", "chat background", "壁纸", "墙纸", "聊天背景", "wallpaper", "background picture", "chat picture"], target: .root("background:app")),
@@ -179,14 +175,16 @@ nonisolated enum SettingsSearch {
         .init(id: "app:show-file-changes", label: String(localized: "File Changes"), context: String(localized: "Chat"), keywords: ["show file changes", "folded", "collapse", "files changed", "file changed", "changes", "edits", "review", "card", "diff", ChatRowNotes.showFileChanges], target: .root("row:show-file-changes")),
         .init(id: "app:new-chat-asks-project", label: String(localized: "New Chat Asks for a Project"), context: String(localized: "Chat"), keywords: ["new chat", "project", "no project", "ask", "choose project", "folder", ChatRowNotes.newChatAsksProject], target: .root("row:new-chat-asks-project")),
         .init(id: "app:desktop-model-sync", label: String(localized: "Sync with Hermes Desktop"), context: String(localized: "Chat"), keywords: ["hermes desktop", "sync", "favorites", "favourites", "model lists", "ui-preferences", "folder"], target: .root("row:desktop-model-sync")),
-        .init(id: "app:enable-notifications", label: String(localized: "Allow Notifications"), context: String(localized: "Notifications & Sounds"), keywords: ["notifications", "alerts", "push", "turn off", "notify"], target: .root("notifications")),
+        .init(id: "app:enable-notifications", label: String(localized: "Allow Notifications"), context: String(localized: "Notifications & Sounds"), keywords: ["notifications", "alerts", "push", "turn off", "notify", "enable notifications"], target: .root("notifications")),
         .init(id: "app:previews", label: String(localized: "Show Previews"), context: String(localized: "Notifications & Sounds"), keywords: ["previews", "alerts", "message text", "lock screen"], target: .root("notifications")),
-        .init(id: "app:banners", label: String(localized: "Reply Banners"), context: String(localized: "Notifications & Sounds"), keywords: ["banners", "alerts", "peek", "in-app"], target: .root("notifications")),
+        .init(id: "app:banners", label: String(localized: "Reply Banners"), context: String(localized: "Notifications & Sounds"), keywords: ["banners", "alerts", "peek", "in-app", "bot activity banners"], target: .root("notifications")),
         // [live] Only in a build with the widget extension (`liveActivities`, filtered in `index`).
         .init(id: "app:live-activities", label: liveActivitiesLabel, context: String(localized: "Notifications & Sounds"), keywords: ["live activity", "live activities", "lock screen", "dynamic island", "progress", "running"], target: .root("notifications")),
         .init(id: "app:live-activities-group", label: groupLiveActivitiesLabel, context: String(localized: "Notifications & Sounds"), keywords: ["group", "grouped", "combine", "live activity", "live activities", "lock screen", "dynamic island", "one card", "stack"], target: .root("notifications")),
-        .init(id: "app:tool-call-style", label: String(localized: "Tool Call Style"), context: String(localized: "Chat"), keywords: ["tool calls", "steps", "bubbles", "rows", "telegram", "commands", "工具调用样式"], target: .root("tool-calls")),
-        .init(id: "app:tool-calls", label: String(localized: "Tool Calls After Reply"), context: String(localized: "Chat"), keywords: ["tool calls", "steps", "hide steps", "keep", "回复后的工具调用"], target: .root("tool-calls")),
+        .init(id: "app:work-summary", label: workSummaryLabel, context: String(localized: "Chat"),
+              keywords: ["work activity", "thinking", "reasoning", "tool call style", "tool calls after reply", "steps", "hide steps", "keep",
+                         "工作过程", "过程摘要", "思考", "推理", "步骤", "工具调用样式", "回复后的工具调用"],
+              target: .root("row:work-summary")),
         .init(id: "app:send-while-busy", label: sendWhileBusyLabel, context: String(localized: "Chat"), keywords: busySendKeywords(allowAuto: true), target: .root("row:send-while-busy")),   // [send-while-busy]
         .init(id: "app:swipe-left", label: swipeLeftLabel, context: String(localized: "Chat"), keywords: ["swipe", "swipe left", "edge", "right edge", "gesture", "drawer", "chats", "side question", "btw", "threads", "browser", "off", "tab"], target: .root("row:swipe-left")),   // [swipe-left]
         .init(id: "app:open-links-in", label: openLinksInLabel, context: String(localized: "Chat"), keywords: ["browser", "links", "urls", "web", "safari", "chrome", "firefox", "edge", "brave", "external browser", "default browser", "in-app browser", ChatRowNotes.openLinksIn], target: .root("row:open-links-in")),   // [links-browser]
@@ -196,7 +194,6 @@ nonisolated enum SettingsSearch {
         .init(id: "app:shortcut-default-bot", label: String(localized: "Side Button Bot"), context: String(localized: "Chat"), keywords: ["side button", "action button", "power button", "shortcut", "shortcuts", "default bot", "live talk", "siri"], target: .root("row:shortcut-default-bot")),   // [#559] iOS only (filtered in `index`)
         .init(id: "app:resume", label: String(localized: "Reopen Last Chat on Launch"), context: String(localized: "Chat"), keywords: ["resume", "restore", "last session", "startup", "launch", "启动时恢复上次聊天", ChatRowNotes.resumeLastChat], target: .root("row:resume-last-chat")),
         .init(id: "app:tips", label: String(localized: "In-App Tips"), context: String(localized: "Chat"), keywords: ["tips", "hints", "help"], target: .root("row:tips")),
-        .init(id: "app:appearance", label: String(localized: "Light or Dark"), context: String(localized: "Appearance"), keywords: ["appearance", "dark", "light", "theme", "mode", "夜间", "黑夜", "深色", "暗黑", "护眼", "黑暗模式", "夜间模式", "浅色"], target: .root("row:appearance")),
         // [app-icons] App Icon: the Home Screen's on the iPhone and iPad, the Dock's on the Mac (`MacDockIcon`).
         .init(id: "app:app-icon", label: String(localized: "App Icon"), context: String(localized: "Appearance"), keywords: ["icon", "home screen", "dock", "alternate icon", "feather", "original", "pearl", "black and white", "hermes", "winged", "god", "shapes", "matrix", "robot", "change icon"], target: .root("app-icon")),
         .init(id: "app:haptics", label: String(localized: "Haptics"), context: soundsSection, keywords: ["震动", "振动", "触感反馈", "vibration", "taptic", "taps", "buzz", "feedback"], target: .root("row:haptics")),
@@ -339,9 +336,7 @@ nonisolated enum SettingsSearch {
         return out
     }
 
-    /// `side`: whose words the side's own rows carry (`appRows(for:)`). The saved side unless the caller knows the
-    /// gateway: a search on an OpenClaw gateway asks for OpenClaw's, so the Theme row never brings the Hermes
-    /// side's theme names to it while the saved side lags behind the account.
+    /// Prefer the selected gateway when its saved side is still catching up.
     static func index(schema: [String: ConfigFieldSchema] = [:], side: ThemeSide = .current,
                       tasks: Bool = true, calls: Bool = false) -> [SettingsSearchEntry] {
         configEntries(schema: schema, tasks: tasks, calls: calls) + rootPages + appRows(for: side).filter { (hasHaptics || $0.id != "app:haptics") && (liveActivities || ($0.id != "app:live-activities" && $0.id != "app:live-activities-group")) && (!hasHaptics || !$0.id.hasPrefix("app:new-chat-")) && (hasHaptics || $0.id != "app:shortcut-default-bot") && (hasHaptics || $0.id != "app:swipe-left") } + actions
@@ -354,8 +349,8 @@ nonisolated enum SettingsSearch {
     private static let openClawAllowedRootTargets: Set<String> = [
         "gateway", "help", "feedback", "about", "diagnostics", "licenses", "row:language",
         "about:privacy", "about:terms", "about:detailed-log",
-        "appearance", "chat", "sounds", "theme", "background:app",
-        "app-icon", "tool-calls", "sound-picker", "attachment-limit",
+        "appearance", "chat", "sounds", "background:app",
+        "app-icon", "row:work-summary", "sound-picker", "attachment-limit",
         "row:desktop-look", "row:high-contrast", "row:desktop-radius", "row:chat-background",
         "row:ui-scale", "row:appearance",
         "row:haptics", "row:completion-sound",

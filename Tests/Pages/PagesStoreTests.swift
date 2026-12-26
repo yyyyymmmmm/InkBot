@@ -301,6 +301,31 @@ struct JobsStoreTests {
         store.stop()
     }
 
+    @Test func scheduledReadsKeepTransportFailuresSeparateFromRefusals() async {
+        let fail = Mutex<GatewayFailure?>(nil)
+        let client = PagesFakeClient { _ in
+            if let failure = fail.withLock({ $0 }) { throw failure }
+            return Self.jobs(["a"])
+        }
+        let store = JobsStore(client: client, account: client.account, directory: nil)
+        await store.refresh()
+        for failure in [GatewayFailure.heldUnreachable, .offline, .unavailable, .timeout, .authRejected] {
+            fail.withLock { $0 = failure }
+            await store.refresh()
+            #expect(store.hasList && store.jobs.map(\.id) == ["a"])
+            #expect(store.loadError != nil)
+            #expect(store.loadInterrupted == (failure != .authRejected))
+        }
+        fail.withLock { $0 = .heldUnreachable }
+        await store.refresh()
+        #expect(store.loadInterrupted)
+        fail.withLock { $0 = nil }
+        store.gatewayReady(changeEvents: true)
+        #expect(await waitUntil(timeout: .seconds(2)) { !store.loadInterrupted })
+        #expect(!store.loadInterrupted && store.loadError == nil)
+        store.stop()
+    }
+
     @Test func aFailedAddOnReadKeepsWhatWasKnown() async throws {
         let fail = Mutex(false)
         let client = PagesFakeClient { request in

@@ -398,6 +398,26 @@ struct BotKindSegmentSwitchTests {
         return nil
     }
 
+    @Test func cachedAgentsStayVisibleWithoutARetryCardDuringRecovery() throws {
+        let services = Services()
+        services.bots = [bot("otto")]
+        services.rosterFailure = RosterFailure(message: BotStore.waitingMessage, busy: false, at: Date())
+        let list = BotsViewController(services: services) { _ in UIViewController() }
+        let window = try show(list)
+        defer { window.isHidden = true }
+        list.setKind(.bots)
+        for state in [ConnectionState.offline(reason: GatewayFailure.paused.code), .connecting,
+                      .offline(reason: GatewayFailure.offline.code), .reconnecting(attempt: 3), .ready] {
+            services.connection = state
+            list.reload(animated: false)
+            window.layoutIfNeeded()
+            list.collectionView.layoutIfNeeded()
+            #expect(rows(list.collectionView) == 1)
+            #expect(descendant(list.view, id: "bots.notice.retry") == nil)
+            #expect(emptyTitle(list) == nil)
+        }
+    }
+
     @Test func switchingSegmentsKeepsTheListConsistent() async throws {
         let services = Services()
         services.bots = [bot("default"), bot("ada", minutes: 5)]

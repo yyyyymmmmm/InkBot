@@ -185,9 +185,11 @@ struct TodoRowView: View {
         let pointerWords: String = faceAtEnd == nil ? "" : (words ?? "")
         let stepsAtEnd = row.words.when == nil && row.words.steps != nil
         let stepsOnLine = !stepsAtEnd && said != nil && row.words.steps != nil
+        let native = !DeviceWord.isMac && !Theme.isDesktop
+        let compact = native && InkBotListStyle.compact
         return HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
             lead
-            VStack(alignment: .leading, spacing: dp(2)) {
+            VStack(alignment: .leading, spacing: native ? InkBotListStyle.textGap : dp(2)) {
                 // At the largest sizes the date goes under the name, so the name keeps the row's width.
                 let top = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(2))) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: dp(6)))
                 top {
@@ -218,7 +220,7 @@ struct TodoRowView: View {
                     HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
                         if let profile = row.face { lineFace(profile) }
                         Text(said)
-                            .font(Font.inkBot(.footnote))
+                            .font(Font.inkBot(native && !compact ? .subheadline : .footnote))
                             .foregroundStyle(row.words.tone == .needsYou ? Color.inkBotOrange : Color.inkBotLabel2)
                             .lineLimit(large ? nil : 1)
                             .layoutPriority(stepsOnLine ? 0 : 1)
@@ -237,7 +239,7 @@ struct TodoRowView: View {
         .padding(.vertical, Theme.isDesktop ? dp(10) : dp(8))
         .padding(.leading, ListGutter.side)
         .padding(.trailing, ListGutter.side)
-        .frame(minHeight: Self.listRowHeight, alignment: .leading)
+        .frame(minHeight: native && said != nil ? InkBotListStyle.minimumHeight : Self.listRowHeight, alignment: .leading)
         .contentShape(Rectangle())
         .help(pointerWords)
         .accessibilityElement(children: .ignore)
@@ -283,8 +285,9 @@ struct TodoRowView: View {
     /// made heavy, "!" (medium) in grey. The circle is plain: its colour said the same and read as a third red.
     private var named: Text {
         let struck = row.done || row.ticking
+        let native = !DeviceWord.isMac && !Theme.isDesktop && !row.wide
         let name = Text(row.title)
-            .font(Font.inkBot(.callout))
+            .font(native ? Font.inkBot(InkBotListStyle.compact ? .subheadline : .body, weight: .medium) : Font.inkBot(.callout))
             .foregroundStyle(struck ? Color.inkBotLabel2 : Color.inkBotLabel)
             .strikethrough(struck, color: Color.inkBotLabel3)
         guard !struck, let mark = TodoViews.priorityMark(row.words.priority) else { return name }

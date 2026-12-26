@@ -4,6 +4,33 @@
 
 import Foundation
 
+/// Ephemeral MCP progress. A count without a total is not a percentage.
+/// Only the details panel may display the provider's bounded, redacted message.
+nonisolated struct ToolProgress: Hashable, Sendable {
+    let percent: Int?
+    let message: String?
+
+    init?(_ payload: JSONValue) {
+        var value = payload["percent"]?.double
+        if value == nil, let total = payload["total"]?.double, total.isFinite, total > 0,
+           let completed = payload["progress"]?.double {
+            value = (completed / total) * 100
+        }
+        if let value, value.isFinite, (0...100).contains(value) {
+            percent = Int(value.rounded(.down))
+        } else {
+            percent = nil
+        }
+        if let raw = payload["message"]?.string, raw.utf8.count <= 2048 {
+            let words = NotificationText.redact(raw).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            message = words.isEmpty ? nil : ChatText.clip(words, max: 160)
+        } else {
+            message = nil
+        }
+        if percent == nil && message == nil { return nil }
+    }
+}
+
 nonisolated struct ToolLine: Hashable, Sendable {
     var emoji: String
     var text: String

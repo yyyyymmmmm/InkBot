@@ -75,6 +75,7 @@ final class ImportSessionsCoordinator: NSObject, UISearchResultsUpdating {
     }
 
     func open(_ session: ForeignSession) {
+        guard let navigation = MorePages.activeStack(from: host) else { return }
         PagesHaptics.selection()
         let model = ImportPreviewModel(session: session, store: store, coordinator: self)
         let page = MorePageController(title: ForeignSessions.title(session), identifier: "import-sessions.preview",
@@ -82,7 +83,7 @@ final class ImportSessionsCoordinator: NSObject, UISearchResultsUpdating {
         page.retained = [model]
         model.host = page
         if DeviceWord.isMac { model.refreshBarButton() }   // [macpass-settings2] Import on the bar before the page goes up
-        host?.navigationController?.pushViewController(page, animated: true)
+        navigation.pushViewController(page, animated: !InkBotMotion.reduced)
         model.load()
     }
 
@@ -102,8 +103,18 @@ final class ImportSessionsCoordinator: NSObject, UISearchResultsUpdating {
             return
         }
         #endif
-        let navigation = page?.navigationController ?? host?.navigationController
-        if let listed = context.services.sessions.first(where: { $0.id == sessionId }) {
+        let navigation: UINavigationController?
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            // A late import must not open a chat on the list after leaving its preview.
+            guard let active = MorePages.activeStack(from: page),
+                  MorePages.context?.client === context.client else { return }
+            navigation = active
+        } else {
+            navigation = page?.navigationController ?? host?.navigationController
+        }
+        if let listed = context.services.sessions.first(where: {
+            $0.id == sessionId && SessionStripRules.sameBot($0.profile, store.profile)
+        }) {
             MorePages.openChat(listed, on: navigation)
         } else {
             MorePages.openChat(sessionId: sessionId, profile: store.profile, title: title, on: navigation)
@@ -255,19 +266,20 @@ struct ImportSessionsView: View {
 struct ImportSessionRow: View {
     var session: ForeignSession
     var showSource: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(alignment: .top, spacing: dp(10)) {
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(ForeignSessions.title(session))
-                    .font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
-                    .lineLimit(3)
+                    .font(Font.inkBot(.body, weight: .medium)).foregroundStyle(Color.inkBotLabel)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 3)
                 DotSeparatedText(pieces: detail)
                     .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                 if let excerpt = ForeignSessions.excerpt(session) {
                     Text(excerpt)
                         .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .padding(.top, 1)
                 }
             }
@@ -279,7 +291,7 @@ struct ImportSessionRow: View {
         // above and under the words, on top of the list's own row insets, left about 35 pt of card between one
         // conversation's last line and the next one's title, so four and a half fitted a window. The list's insets
         // are the Mac's room.
-        .padding(.vertical, DeviceWord.isMac ? dp(2) : dp(12))
+        .padding(.vertical, DeviceWord.isMac ? dp(2) : dp(InkBotListStyle.verticalInset))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(ForeignSessions.spoken(session))

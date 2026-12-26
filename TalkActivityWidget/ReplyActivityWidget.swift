@@ -224,18 +224,20 @@ struct LiveLockScreenView: View {
     let attributes: InkBotLiveAttributes
     let state: LiveActivityContent
     let stale: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let card = LiveCard(attributes, state, stale: stale)
         let sideChatTitle: String? = (card.showPreviews && attributes.subject.kind == .turn) ? attributes.detail.flatMap { $0.isEmpty ? nil : $0 } : nil
-        // Side chats show their chat title on its own full-width row, so show 1 earlier step there to stay well inside
-        // the 160 pt Lock Screen Live Activity ceiling across all Dynamic Type sizes.
-        let shownEarlier = sideChatTitle == nil ? card.earlier : Array(card.earlier.prefix(1))
+        // Keep the active step and timer readable. At larger sizes give back one line of history.
+        let historyLimit = (sideChatTitle == nil ? 2 : 1) - (typeSize > .large ? 1 : 0)
+        let shownEarlier = card.earlier.prefix(historyLimit)
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: LiveLook.symbol(attributes.subject.kind, state.phase))
                 .font(.title2)
                 .foregroundStyle(LiveLook.tint(state.phase, accent: attributes.accent))
                 .frame(width: 30, alignment: .center)
+                .accessibilityHidden(true)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -318,7 +320,9 @@ struct LiveCard {
         let trail = attributes.subject.kind == .turn ? LiveStepsSeal.trail(state, keys: PushSealKeys.all) : LiveStepTrail()
         self.trail = trail
         var line = LiveLook.line(attributes, state, trail, showPreviews: showPreviews)
-        if stale && !state.isOver { line += " · Open to check" }
+        if stale && !state.isOver {
+            line = String(localized: "Check app") + " · " + line
+        }
         self.line = line
         earlier = showPreviews ? (state.isOver ? trail.settled().recent : trail.recent) : []
     }

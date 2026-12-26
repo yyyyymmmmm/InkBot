@@ -9,6 +9,7 @@ import UserNotifications
 final class NotificationsSettingsModel {
     var prefs = NotificationPrefs.load()
     var banners = NotificationPrefs.banners()
+    var bannerSound = NotificationPrefs.bannerSound()
     /// [live] Show Progress on Lock Screen; offered only in a build with the widget extension.
     var liveActivities = LiveActivityCenter.isOn
     var groupLiveActivities = LiveActivityCenter.isGrouped
@@ -34,6 +35,7 @@ final class NotificationsSettingsModel {
         status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         prefs = NotificationPrefs.load()
         banners = NotificationPrefs.banners()
+        bannerSound = NotificationPrefs.bannerSound()
         liveActivities = LiveActivityCenter.isOn
         groupLiveActivities = LiveActivityCenter.isGrouped
         registered = PushRegistrar.shared.active
@@ -50,6 +52,7 @@ final class NotificationsSettingsModel {
         testNote = nil
         prefs.enabled = on
         prefs.save()
+        if !on { ReplyPeek.shared.dismiss(up: true) }
         Task { @MainActor in
             if on, status == .notDetermined { _ = await AppModel.requestPermission() }
             else { PushRegistrar.shared.sync() }
@@ -63,6 +66,7 @@ final class NotificationsSettingsModel {
         testNote = nil
         prefs.kinds[kind] = on
         prefs.save()
+        if kind == "turnDone", !on { ReplyPeek.shared.dismiss(up: true) }
         PushRegistrar.shared.sync()
     }
 
@@ -70,6 +74,7 @@ final class NotificationsSettingsModel {
         Haptics.play(.selection)
         prefs.previews = on
         prefs.save()
+        if !on { ReplyPeek.shared.dismiss(up: true) }
         PushRegistrar.shared.sync()
     }
 
@@ -77,6 +82,13 @@ final class NotificationsSettingsModel {
         Haptics.play(.selection)
         banners = on
         NotificationPrefs.setBanners(on)
+        if !on { ReplyPeek.shared.dismiss(up: true) }
+    }
+
+    func setBannerSound(_ on: Bool) {
+        Haptics.play(.selection)
+        bannerSound = on
+        NotificationPrefs.setBannerSound(on)
     }
 
     func setLiveActivities(_ on: Bool) {
@@ -177,6 +189,7 @@ final class NotificationsSettingsController: UIHostingController<InkBotScaledRoo
 
 struct NotificationsSettingsView: View {
     @Bindable var model: NotificationsSettingsModel
+    @AppStorage(CompletionCue.key) private var completionSound = true
 
     var reveal: String?
     @State private var revealed: String?
@@ -189,6 +202,7 @@ struct NotificationsSettingsView: View {
                     kinds
                 }
                 feedback
+                otherChats
                 liveProgress
                 if model.systemAlertsEnabled {
                     delivery
@@ -239,41 +253,63 @@ struct NotificationsSettingsView: View {
     }
 
     private var kinds: some View {
-        Section {
-            ForEach(NotificationPrefs.shown, id: \.self) { kind in
-                Toggle(NotificationPrefs.label(kind), isOn: Binding(
-                    get: { model.prefs.allows(kind) }, set: { model.setKind(kind, $0) }))
-                    .accessibilityHint(NotificationPrefs.detail(kind))
-                    .help(NotificationPrefs.detail(kind))
-                    .accessibilityIdentifier("notifications.kind.\(kind)")
-            }
-            if model.outsideShown {
-                Toggle("Outside Chats", isOn: Binding(
-                    get: { model.prefs.allows("outside") }, set: { model.setKind("outside", $0) }))
-                    .accessibilityIdentifier("notifications.outside")
-            }
-        } header: {
-            InkBotSectionTitle(String(localized: "Notification Types"))
-        } footer: {
-            if model.outsideShown {
-                InkBotSectionFooter { Text("Replies and approvals in Telegram, Discord and other apps.") }
+        ForEach(NotificationPrefs.Group.allCases, id: \.self) { group in
+            Section {
+                ForEach(group.kinds, id: \.self) { kind in
+                    Toggle(NotificationPrefs.label(kind), isOn: Binding(
+                        get: { model.prefs.allows(kind) }, set: { model.setKind(kind, $0) }))
+                        .accessibilityHint(NotificationPrefs.detail(kind))
+                        .help(NotificationPrefs.detail(kind))
+                        .accessibilityIdentifier("notifications.kind.\(kind)")
+                }
+                if group == .other && model.outsideShown {
+                    Toggle("Outside Chats", isOn: Binding(
+                        get: { model.prefs.allows("outside") }, set: { model.setKind("outside", $0) }))
+                        .accessibilityIdentifier("notifications.outside")
+                }
+            } header: {
+                InkBotSectionTitle(group.title)
+            } footer: {
+                if group == .other && model.outsideShown {
+                    InkBotSectionFooter { Text("Replies and approvals in Telegram, Discord and other apps.") }
+                }
             }
         }
     }
 
     @ViewBuilder private var feedback: some View {
-        let showBanners = model.prefs.allows("turnDone")
-        if showBanners || SettingsHooks.completionCueWired || SettingsSearch.hasHaptics {
+        if SettingsHooks.completionCueWired || SettingsSearch.hasHaptics {
             Section {
-                if showBanners {
-                    Toggle("Reply Banners", isOn: Binding(get: { model.banners }, set: { model.setBanners($0) }))
-                        .accessibilityHint("Show a banner when a reply arrives in another chat.")
-                        .help("Show a banner when a reply arrives in another chat.")
-                        .accessibilityIdentifier("notifications.banners")
-                }
                 SoundsHapticsRowsContent(revealed: revealed, showsIcons: false)
             } header: {
                 InkBotSectionTitle(String(localized: "In the App"))
+            }
+        }
+    }
+
+    @ViewBuilder private var otherChats: some View {
+        if model.prefs.allows("turnDone") {
+            Section {
+                Toggle("Reply Banners", isOn: Binding(get: { model.banners }, set: { model.setBanners($0) }))
+                    .accessibilityHint("Show a banner when a reply arrives in another chat.")
+                    .help("Show a banner when a reply arrives in another chat.")
+                    .accessibilityIdentifier("notifications.banners")
+                if model.banners && SettingsHooks.completionCueWired && completionSound {
+                    Toggle("Sound for Reply Banners", isOn: Binding(get: { model.bannerSound }, set: { model.setBannerSound($0) }))
+                        .accessibilityIdentifier("notifications.banner-sound")
+                }
+            } header: {
+                InkBotSectionTitle(String(localized: "Other Chats While Using InkBot"))
+            } footer: {
+                if !model.banners {
+                    InkBotSectionFooter {
+                        Text("Replies in other chats stay silent while you’re in the app. Approvals and questions use their own settings.")
+                    }
+                } else if SettingsHooks.completionCueWired && !completionSound {
+                    InkBotSectionFooter {
+                        Text("Reply banners are silent. Turn on Completion Sound to enable sound for banners.")
+                    }
+                }
             }
         }
     }
@@ -337,11 +373,11 @@ private struct StackingValueRow: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: dp(12)) {
-                Text(label).lineLimit(1)
-                Spacer(minLength: 12)
-                valueText.lineLimit(1)
+                Text(label).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+                valueText.lineLimit(1).fixedSize(horizontal: true, vertical: false)
             }
-            VStack(alignment: .leading, spacing: dp(2)) {
+            VStack(alignment: .leading, spacing: dp(4)) {
                 Text(label).fixedSize(horizontal: false, vertical: true)
                 valueText.fixedSize(horizontal: false, vertical: true)
             }

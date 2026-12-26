@@ -110,15 +110,22 @@ import UIKit
 
     private static func apply(_ next: [TabChoice], request: Plan, in host: MoreViewController) {
         guard let main = current(request, in: host) else { return }
+        host.pinFailure.clear()
         TabOrder.setTabs(next, for: request.accountID)
         guard main.placedTab(tagged: request.target.tag) != nil, main.placedTab(tagged: InkBotTab.more.rawValue) != nil else {
             // Keep More and the previous tab if the gateway cannot build the requested layout.
             TabOrder.setTabs(request.original, for: request.accountID)
-            InkBotToast.show(String(localized: "Couldn’t pin \(request.title)"), in: host)
+            host.pinFailure.show(String(localized: "Couldn’t pin \(request.title)"),
+                                 message: String(localized: "Your previous tabs were restored."),
+                                 in: host, identifier: "more.pin.failure") { [weak host] in
+                // Recheck both the gateway and the exact layout before applying the replacement.
+                guard let host, current(request, in: host) != nil else { return }
+                apply(next, request: request, in: host)
+            }
             return
         }
         Haptics.play(.selection)
-        InkBotToast.show("\(request.title) pinned to tabs", symbol: "checkmark.circle", action: (title: "Undo", run: { [weak main] in
+        InkBotToast.show(String(localized: "\(request.title) pinned to tabs"), symbol: "checkmark.circle", action: (title: String(localized: "Undo"), run: { [weak main] in
             guard request.canUndo(next, on: main?.services.account?.id, current: TabOrder.tabs(for: request.accountID)) else { return }
             TabOrder.setTabs(request.original, for: request.accountID)
         }), in: host)

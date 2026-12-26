@@ -176,11 +176,14 @@ import UniformTypeIdentifiers
     static func pickers(count: Int, camera: @escaping () -> Void, photos: @escaping () -> Void, files: @escaping () -> Void,
                         hasCamera: Bool = AttachmentPickerCoordinator.cameraAvailable) -> UIMenu {
         let full = count >= AttachmentStaging.maxPerMessage
-        let cameraAction = UIAction(title: String(localized: "Camera"), image: UIImage(systemName: "camera")) { _ in camera() }
+        let cameraAction = UIAction(title: String(localized: "Camera"),
+                                    image: InkGlyph.image("camera", size: dp(23)) ?? UIImage(systemName: "camera")) { _ in camera() }
         cameraAction.accessibilityIdentifier = "composer.plus.camera"
-        let photosAction = UIAction(title: String(localized: "Photos"), image: UIImage(systemName: "photo.on.rectangle")) { _ in photos() }
+        let photosAction = UIAction(title: String(localized: "Photos"),
+                                    image: InkGlyph.image("photo.on.rectangle", size: dp(23)) ?? UIImage(systemName: "photo.on.rectangle")) { _ in photos() }
         photosAction.accessibilityIdentifier = "composer.plus.photos"
-        let filesAction = UIAction(title: String(localized: "Files"), image: UIImage(systemName: "doc")) { _ in files() }
+        let filesAction = UIAction(title: String(localized: "Files"),
+                                   image: InkGlyph.image("doc", size: dp(23)) ?? UIImage(systemName: "doc")) { _ in files() }
         filesAction.accessibilityIdentifier = "composer.plus.files"
         if full {
             for a in [cameraAction, photosAction, filesAction] {
@@ -492,7 +495,7 @@ struct ComposerModelCard: Equatable {
                                 .font(Font(InkBotFont.style(.headline)))
                                 .frame(maxWidth: .infinity, minHeight: dp(44))
                         }
-                        .buttonStyle(.borderedProminent)
+                        .inkBotProminentButtonStyle()
                         .buttonBorderShape(.capsule)
                         .disabled(attaching)
                         .accessibilityLabel(selectionTitle)
@@ -867,7 +870,7 @@ final class ComposerPlusButton: UIView {
     private var usesMacBoxDisc: Bool { ComposerView.macPlainBox }
 
     private var glyphImage: UIImage? {
-        UIImage(systemName: "plus", withConfiguration: ComposerGlassButton.glyphConfiguration)
+        ComposerGlassButton.image("plus")
     }
     private var glyphColor: UIColor {
         usesMacBoxDisc ? ChatPalette.label : ChatPalette.composerGlyph
@@ -905,7 +908,7 @@ final class ComposerPlusButton: UIView {
         // [a11y] A hold at the accessibility text sizes shows the + large, named (the menu opens on a tap).
         button.showsLargeContentViewer = true
         button.largeContentTitle = String(localized: "Attach")
-        button.largeContentImage = UIImage(systemName: "plus")
+        button.largeContentImage = InkGlyph.image("plus", size: 44) ?? UIImage(systemName: "plus")
         button.scalesLargeContentImage = true
         button.addInteraction(UILargeContentViewerInteraction())
         glass.contentView.addSubview(button)

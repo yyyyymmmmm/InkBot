@@ -11,7 +11,6 @@ public partial class App : Application
     {
         AppLog.Note("app", $"starting {typeof(App).Assembly.GetName().Version}");
         InitializeComponent();
-        Features.Settings.ThemeService.ApplyStartupTheme(this);
         UnhandledException += (_, e) =>
         {
             if (AppShutdown.Started || Window?.Lifetime.IsClosing == true)
@@ -48,6 +47,7 @@ public partial class App : Application
         }
         Features.Composer.MemoApp.Start();   // [WIN-MEMO-APP-STORES] on the UI thread, before any chat opens
         Window = new MainWindow();
+        Features.Settings.ThemeService.ApplyStartupTheme(Window);
         Window.Activate();
         _ = Task.Run(() => Hermes.Core.Shell.AppTempFiles.Purge(beforeUtc: launched));
         await Window.StartAsync(); // otherwise a managed Exit failure stays on a discarded Task

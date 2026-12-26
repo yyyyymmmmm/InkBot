@@ -10,6 +10,8 @@ import UIKit
         #expect(SettingsListMetrics.iconSlot == 24)
         #expect(iconLeading + SettingsListMetrics.iconSlot + SettingsListMetrics.iconGap == 68)
         #expect(SettingsListMetrics.minimumRowHeight == 56)
+        #expect(SettingsListMetrics.sectionSpacing == 12)
+        #expect(SettingsListMetrics.minimumRowHeight - 2 * SettingsListMetrics.verticalInset == 44)
     }
 
     @Test func everySettingsSymbolHasAValidOutlineInBothModes() {

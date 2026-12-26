@@ -51,7 +51,7 @@ struct AccountView: View {
     }
 
     static func status(_ connection: ConnectionState) -> String {
-        switch connection {
+        switch connection.forDisplay {
         case .connecting: return "Connecting…"
         case .ready: return "Connected"
         case .reconnecting: return "Reconnecting…"
@@ -66,8 +66,18 @@ struct AccountView: View {
                 Section {
                     LabeledContent("Gateway", value: account?.label ?? "—")
                     if let url = account?.baseURL {
-                        LabeledContent("Address") {
-                            Text(url.absoluteString).lineLimit(2).multilineTextAlignment(.trailing).textSelection(.enabled)
+                        ViewThatFits(in: .horizontal) {
+                            LabeledContent("Address") {
+                                Text(url.absoluteString).fixedSize().textSelection(.enabled)
+                            }
+                            VStack(alignment: .leading, spacing: InkBotSpace.s4) {
+                                Text("Address").foregroundStyle(Color.inkBotLabel)
+                                Text(url.absoluteString)
+                                    .font(Font.inkBot(.subheadline))
+                                    .foregroundStyle(Color.inkBotLabel2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .textSelection(.enabled)
+                            }
                         }
                     }
                     LabeledContent("Signed in as", value: Self.signedInAs(account))
@@ -82,7 +92,8 @@ struct AccountView: View {
                 }
                 .inkBotSheetRows()
             }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
+            .inkBotGroupedPage()
+            .inkBotSettingsSpacing()
             .navigationTitle("Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { SheetCloseToolbar(word: "Done", id: "account.done", speaksWord: false) { actions.done() } }   // [mac] Mac polish #123

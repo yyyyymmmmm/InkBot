@@ -224,10 +224,9 @@ extension View {
         if DeviceWord.isMac { inkBotButton(.primary) } else { inkBotButton(.primary, glass: true) }
     }
 
-    /// [paper-ink] A prominent button's words in an ink skin (Paper): the accent's own ink, since iOS writes them white
-    /// and Paper's accent is ivory in dark (2026-11-16 audit: New Chat's Start Chat vanished). Elsewhere unchanged.
-    @ViewBuilder func inkBotInkLabel() -> some View {
-        if Theme.inkIcons != nil { self.foregroundStyle(Color.inkBotOnTint) } else { self }
+    /// The night accent needs dark ink. Apply the fill and its matching ink together.
+    func inkBotInkLabel() -> some View {
+        tint(Color.inkBotTintFill).foregroundStyle(Color.inkBotOnTintFill)
     }
 
     /// [mac] Stress test 2026-10-28 #55 (round 6): an empty state's or a failure's action (New Task…, Try Again, Show

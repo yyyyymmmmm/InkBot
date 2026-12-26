@@ -54,7 +54,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
     // [jobs] New Job (docs/spec/3x-jobs.md §4.5) and the blueprints the list offers.
     private lazy var addItem: UIBarButtonItem = {
         // A symbol image, not `systemItem: .add`: the Desktop Look's quiet grey glyph needs an image to work on (#124).
-        let item = UIBarButtonItem(image: UIImage(systemName: "plus"), primaryAction: UIAction { [weak self] _ in
+        let item = UIBarButtonItem(image: InkGlyph.barImage("plus"), primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
             self.actions.newJob(from: self)
         })
@@ -69,9 +69,9 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         return AIInbox.shared(for: services)
     }
     private lazy var inboxItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(image: UIImage(systemName: "tray"), primaryAction: UIAction { [weak self] _ in
+        let item = UIBarButtonItem(image: InkGlyph.barImage("tray"), primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
-            self.openInbox(from: self)
+            self.notificationInbox?.open(from: self, profile: self.currentInboxProfile(), jobs: self, makeChat: self.makeChat)
         })
         item.accessibilityLabel = String(localized: "Inbox")
         item.accessibilityIdentifier = "jobs.inbox"
@@ -149,7 +149,15 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
     /// page of its own on the same store; as Kanban's `claimStore`).
     private func claimStore() {
         store.onChange = { [weak self] in self?.setNeedsReload() }
-        store.onRefreshFailed = { [weak self] _ in self?.notices.show(String(localized: "Couldn’t refresh. Showing what was saved.")) }
+        store.onRefreshFailed = { [weak self] _ in
+            guard let self, !self.store.loadInterrupted else { return }
+            self.showRefreshFailure()
+        }
+    }
+
+    private func showRefreshFailure() {
+        guard observing, viewIfLoaded?.window != nil, presentedViewController == nil else { return }
+        notices.show(String(localized: "Couldn’t Refresh"))
     }
 
     isolated deinit {
@@ -224,8 +232,12 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
             if case .group = section { config.headerMode = .supplementary }
             if section == .blueprints { config.headerMode = .supplementary }
             config.headerTopPadding = 0
-            config.leadingSwipeActionsConfigurationProvider = { [weak self] path in self?.leadingSwipe(path) }
-            config.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.trailingSwipe(path) }
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                config.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.executionSwipe(path) }
+            } else {
+                config.leadingSwipeActionsConfigurationProvider = { [weak self] path in self?.executionSwipe(path) }
+                config.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.trailingSwipe(path) }
+            }
             config.springRows(in: self?.collectionView)
             let layout = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
             layout.boundarySupplementaryItems.forEach { $0.pinToVisibleBounds = true }
@@ -279,6 +291,11 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         let jobCell = UICollectionView.CellRegistration<SoftCardListCell, String> { [weak self] cell, _, key in
             guard let self, let row = self.rows[key] else { return }
             let icon = self.store.job(key: key).map(ScheduleIcon.resolve) ?? .schedule
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                let mark = min(InkBotFont.scaled(44), 55)
+                let leading = InkBotSpacing.cardInset + mark + InkBotSpacing.itemGap
+                SpringRowPan.identity(on: cell, leadingWidth: leading, time: nil, title: icon.title(row.title))
+            }
             cell.contentConfiguration = UIHostingConfiguration {
                 JobRowView(row: row, icon: icon, open: { [weak self] in
                     guard let self else { return }
@@ -587,8 +604,9 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     private func pulledToRefresh() {
         let inbox = notificationInbox, profile = currentInboxProfile()
-        pull.refresh(collectionView) { [store] in
+        pull.refresh(collectionView) { [weak self, store] in
             await store.refresh()
+            if store.hasList, store.loadInterrupted { self?.showRefreshFailure() }
         } companion: { [weak self] in
             await inbox?.refresh(profile: profile)
             self?.updateInboxItem()
@@ -606,23 +624,19 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         return effective == PagesScope.all ? nil : effective
     }
 
-    func refreshInbox() {
+    private func refreshInbox() {
         guard let inbox = notificationInbox else { return }
         let profile = currentInboxProfile()
         Task { [weak self] in
-            await inbox.refresh(profile: profile)
+            await inbox.refresh(profile: profile, passive: true)
             self?.updateInboxItem()
         }
     }
 
     private func updateInboxItem() {
         let unread = inboxUnreadCount
-        inboxItem.image = UIImage(systemName: unread > 0 ? "tray.full.fill" : "tray")
+        inboxItem.image = unread > 0 ? UIImage(systemName: "tray.full.fill") : InkGlyph.barImage("tray")
         inboxItem.accessibilityLabel = unread > 0 ? String(localized: "Inbox, \(unread) unread") : String(localized: "Inbox")
-    }
-
-    func openInbox(from host: UIViewController) {
-        notificationInbox?.open(from: host, profile: currentInboxProfile(), jobs: self, makeChat: makeChat)
     }
 
     /// A global notification may belong to a bot outside the schedule list's current scope.
@@ -642,7 +656,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         if target.store.job(key: key) == nil { await target.store.refresh() }
         guard services.gateway === store.client, nav.topViewController === source, !Task.isCancelled,
               let job = target.store.job(key: key), job.owner == run.profile, job.id == run.jobId else { return false }
-        target.openDetail(key, from: host)
+        target.openDetail(key, from: source)
         return true
     }
 
@@ -675,7 +689,9 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
             openDetail(key, from: self)
         case .blueprint(let key)?:
             collectionView.deselectItem(at: indexPath, animated: true)
-            if let blueprint = blueprintRows[key] { actions.startRecommendation(blueprint, from: self) }
+            if let blueprint = blueprintRows[key] {
+                actions.startRecommendation(blueprint, from: self, sourceView: collectionView.cellForItem(at: indexPath))
+            }
         default:
             collectionView.deselectItem(at: indexPath, animated: true)
         }
@@ -747,6 +763,9 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
     func openDetail(_ key: String, from source: UIViewController) {
         guard let navigation = source.navigationController, let services,
               store.job(key: key) != nil else { return }
+        // An inbox read can outlive its originating detail, and two row taps
+        // can land in one run loop. Only the current page can push a job.
+        if UIDevice.current.userInterfaceIdiom == .phone, navigation.topViewController !== source { return }
         let detail = JobDetailViewController(jobKey: key, store: store, actions: actions, services: services, makeChat: makeChat)
         actions.onDeleted = { [weak detail] job in
             guard let detail, detail.jobKey == job.key, let nav = detail.navigationController,
@@ -771,25 +790,30 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
         return listMenu(job, from: self) { [weak self] in self?.cell(for: key) }
     }
 
-    private func leadingSwipe(_ path: IndexPath) -> UISwipeActionsConfiguration? {
+    private func executionSwipe(_ path: IndexPath) -> UISwipeActionsConfiguration? {
         guard actions.canEdit, let job = job(at: path) else { return nil }
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        if phone && (store.isBusy(job) || store.showsRunning(job) || JobWords.isRunning(job)) { return nil }
         let paused = JobActions.isPaused(job)
         let toggle = UIContextualAction(style: .normal, title: paused ? String(localized: "Resume") : String(localized: "Pause")) { [weak self] _, _, done in
-            guard let self else { done(false); return }
-            self.actions.togglePause(job, from: self)
+            guard let self, self.actions.canEdit, let current = self.store.job(key: job.key),
+                  !self.store.isBusy(current), !phone || (!self.store.showsRunning(current) && !JobWords.isRunning(current)),
+                  JobActions.isPaused(current) == paused else { done(false); return }
+            self.actions.togglePause(current, from: self)
             done(true)
         }
         toggle.image = UIImage(systemName: paused ? "play.fill" : "pause.fill")
-        toggle.backgroundColor = .systemOrange
+        toggle.backgroundColor = InkBotPalette.actionOrange
         let run = UIContextualAction(style: .normal, title: String(localized: "Run")) { [weak self] _, _, done in
-            guard let self else { done(false); return }
-            self.actions.runNow(job, from: self)
+            guard let self, self.actions.canEdit, let current = self.store.job(key: job.key),
+                  !self.store.isBusy(current), !phone || (!self.store.showsRunning(current) && !JobWords.isRunning(current)) else { done(false); return }
+            self.actions.runNow(current, from: self)
             done(true)
         }
         run.image = UIImage(systemName: "bolt.fill")
-        run.backgroundColor = InkBotPalette.tint
+        run.backgroundColor = InkBotPalette.actionBlue
         let config = UISwipeActionsConfiguration(actions: store.isBusy(job) ? [] : [toggle, run])
-        config.performsFirstActionWithFullSwipe = true
+        config.performsFirstActionWithFullSwipe = !phone
         return config
     }
 
@@ -801,6 +825,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
             done(false)
         }
         delete.image = UIImage(systemName: "trash.fill")
+        delete.backgroundColor = InkBotPalette.actionRed
         var trailing = [delete]
         if let failure = rows[job.key]?.failure {
             let dismiss = UIContextualAction(style: .normal, title: String(localized: "Dismiss")) { [weak self] _, _, done in
@@ -808,7 +833,7 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
                 done(true)
             }
             dismiss.image = UIImage(systemName: "checkmark")
-            dismiss.backgroundColor = InkBotPalette.tint
+            dismiss.backgroundColor = InkBotPalette.actionBlue
             trailing.append(dismiss)
         }
         let config = UISwipeActionsConfiguration(actions: trailing)

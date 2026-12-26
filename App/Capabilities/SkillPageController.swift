@@ -112,7 +112,7 @@ struct SkillPageView: View {
     var settingsPage = false
 
     var body: some View {
-        List {
+        List { Group {
             if let skill = page.skill {
                 let usage = skill.usage.map { $0 == 1 ? String(localized: "Used 1 time") : String(localized: "Used \($0) times") }
                 ConnectorHeader(title: SkillPresentation.title(skill.name), state: (page.model.botName, .quiet),
@@ -182,7 +182,7 @@ struct SkillPageView: View {
                     }
                 }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         // [macpass-settings2] The readable column and small switch of the list it opens from: the skill's page ran the
         // pane's whole width, its cards 60 pt further left than Skills' own.
@@ -247,13 +247,13 @@ struct SkillPreviewView: View {
     }
 
     var body: some View {
-        List {
+        List { Group {
             if !current {
                 Text("The agent changed. Reopen this skill from the list.").foregroundStyle(Color.inkBotLabel2)
             } else {
                 details
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .inkBotGroupedPage()
         .inkBotMacForm(settings: model.settingsPage)

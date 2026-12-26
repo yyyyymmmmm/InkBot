@@ -146,6 +146,15 @@ private func set(look: Bool) -> ThemeSet {
         }
     }
 
+    /// On iPhone the filter is a 24 pt template. Searching only for SF Symbols measures the adjacent Search item.
+    /// Other devices use SF Symbols, whose rendered size and configuration vary with the bar's traits.
+    private func isFilterGlyph(_ image: UIImage?, matching reference: UIImage?) -> Bool {
+        guard let image, let reference else { return false }
+        if reference.isSymbolImage { return image.isSymbolImage }
+        guard !image.isSymbolImage, let data = reference.pngData() else { return false }
+        return image.pngData() == data
+    }
+
     /// The Filter is a UIButton in the bar (its menu stays live; Bots and Sessions draw the same one), Search and Compose
     /// beside it plain bar items: the Filter's glyph is a plain item's size off the look, in it, and off it again (owner
     /// 2026-10-24: "They're different sizes").
@@ -154,7 +163,8 @@ private func set(look: Bool) -> ThemeSet {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
         let page = UIViewController()
         let navigation = UINavigationController(rootViewController: page)
-        let plain = UIBarButtonItem(image: UIImage(systemName: "line.3.horizontal.decrease"), menu: UIMenu(children: []))
+        let filter = InkGlyph.barImage("line.3.horizontal.decrease")
+        let plain = UIBarButtonItem(image: filter, menu: UIMenu(children: []))
         page.navigationItem.rightBarButtonItems = [plain]
         let capsule = PageBarCapsule(host: page, configuration: .init(page: "sessions", filterMenu: { [] }))
         capsule.install()
@@ -162,7 +172,7 @@ private func set(look: Bool) -> ThemeSet {
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         func redraw() {
-            plain.image = UIImage(systemName: "line.3.horizontal.decrease")
+            plain.image = filter
             capsule.setFilterActive(false, token: nil)
         }
         func glyphs() -> (button: CGSize?, item: CGSize?) {
@@ -172,7 +182,7 @@ private func set(look: Bool) -> ThemeSet {
             capsule.filterButton?.layoutIfNeeded()
             var item: CGSize?
             func walk(_ view: UIView) {
-                if let glyph = view as? UIImageView, glyph.image?.isSymbolImage == true,
+                if let glyph = view as? UIImageView, isFilterGlyph(glyph.image, matching: filter),
                    capsule.filterButton.map({ !glyph.isDescendant(of: $0) }) ?? true { item = glyph.bounds.size }
                 view.subviews.forEach(walk)
             }
@@ -193,12 +203,24 @@ private func set(look: Bool) -> ThemeSet {
         ThemeTable.$testSet.withValue(set(look: true)) {
             DesktopBars.flattenButtons(of: page.navigationItem, desktop: true)
             redraw()
-            let small = UIImage(systemName: "line.3.horizontal.decrease")?
-                .applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: DesktopBars.glyphSize, weight: .regular))
-            #expect(plain.image?.size == small?.size, "a plain item's new image is made smaller at once, not at the bar's next layout")
+            let phone = UIDevice.current.userInterfaceIdiom == .phone
+            let expected = CGSize(width: 24, height: 24)
+            if phone {
+                #expect(filter?.isSymbolImage == false)
+                #expect(plain.image?.size == expected)
+            } else {
+                let small = UIImage(systemName: "line.3.horizontal.decrease")?
+                    .applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: DesktopBars.glyphSize, weight: .regular))
+                #expect(plain.image?.size == small?.size, "a plain item's new image is made smaller at once, not at the bar's next layout")
+            }
             let sizes = glyphs()
             expectSame(sizes, "in the look")
-            if let button = sizes.button, let off { #expect(button.width < off.width, "the look's glyph is the smaller one") }
+            if phone {
+                #expect(sizes.button == expected)
+                #expect(off == expected)
+            } else if let button = sizes.button, let off {
+                #expect(button.width < off.width, "the look's glyph is the smaller one")
+            }
         }
         ThemeTable.$testSet.withValue(set(look: false)) {
             DesktopBars.flattenButtons(of: page.navigationItem, desktop: false)
@@ -224,7 +246,7 @@ private func set(look: Bool) -> ThemeSet {
             navigation.navigationBar.prefersLargeTitles = true
             var capsule: PageBarCapsule?, item: UIBarButtonItem?
             if plain {                       // Filter · Search · Compose, all plain items (Bots before)
-                let filter = UIBarButtonItem(image: UIImage(systemName: lines), menu: UIMenu(children: []))
+                let filter = UIBarButtonItem(image: InkGlyph.barImage(lines), menu: UIMenu(children: []))
                 page.navigationItem.rightBarButtonItems = [
                     UIBarButtonItem(image: UIImage(systemName: "square.and.pencil"), primaryAction: UIAction { _ in }),
                     UIBarButtonItem(image: UIImage(systemName: "magnifyingglass"), primaryAction: UIAction { _ in }), filter,
@@ -240,12 +262,12 @@ private func set(look: Bool) -> ThemeSet {
             return (window, navigation, capsule, item)
         }
         /// The leading glyph in the bar, in the window.
-        func filterGlyph(_ navigation: UINavigationController) -> CGRect? {
+        func filterGlyph(_ navigation: UINavigationController, matching reference: UIImage?) -> CGRect? {
             navigation.view.layoutIfNeeded()
             navigation.navigationBar.layoutIfNeeded()
             var found: CGRect?
             func walk(_ view: UIView) {
-                if let glyph = view as? UIImageView, glyph.image?.isSymbolImage == true {
+                if let glyph = view as? UIImageView, isFilterGlyph(glyph.image, matching: reference) {
                     let frame = glyph.convert(glyph.bounds, to: nil)
                     if frame.minX < found?.minX ?? .infinity { found = frame }
                 }
@@ -262,10 +284,12 @@ private func set(look: Bool) -> ThemeSet {
                     for active in [false, true] {
                         DesktopBars.apply(plain.1.navigationBar, desktop: look)
                         DesktopBars.apply(ours.1.navigationBar, desktop: look)
-                        plain.3?.image = UIImage(systemName: active ? filled : lines)
+                        let reference = InkGlyph.barImage(active ? filled : lines)
+                        plain.3?.image = reference
                         ours.2?.setFilterActive(active, token: active ? "Archived" : nil)
                         let when = "\(text.rawValue), look \(look), filled \(active)"
-                        guard let want = filterGlyph(plain.1), let got = filterGlyph(ours.1) else { Issue.record("no glyph: \(when)"); continue }
+                        guard let want = filterGlyph(plain.1, matching: reference),
+                              let got = filterGlyph(ours.1, matching: reference) else { Issue.record("no glyph: \(when)"); continue }
                         // UIButton and the bar's own item round a half pixel differently: one pixel (⅓ pt) at most.
                         #expect(abs(got.width - want.width) < 0.34 && abs(got.height - want.height) < 0.34, "size, \(when): \(got) vs \(want)")
                         #expect(abs(got.minX - want.minX) < 0.34, "across, \(when): \(got) vs \(want)")

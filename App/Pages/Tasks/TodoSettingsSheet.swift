@@ -230,6 +230,7 @@ struct TodoSettingsView: View {
             .inkBotSheetRows()
         }
         .inkBotGroupedPage()
+        .inkBotSettingsSpacing()
     }
 
     /// [task-ideas] Shown when the add-on keeps Ideas (0.1.0+); Where to Look & multi-bot controls appear on 0.1.0+.
@@ -440,6 +441,7 @@ struct TodoIdeasSourcesView: View {
             .inkBotSheetRows()
         }
         .inkBotGroupedPage()
+        .inkBotSettingsSpacing()
         .navigationTitle("Where to Look")
         .onAppear { noteText = model.draft.ideasNote ?? "" }
         .onDisappear { model.setNote(noteText) }
@@ -495,6 +497,7 @@ struct TodoIdeasBotsView: View {
             .inkBotSheetRows()
         }
         .inkBotGroupedPage()
+        .inkBotSettingsSpacing()
         .navigationTitle("Who Looks")
     }
 }
@@ -533,6 +536,7 @@ struct TodoIdeasChatBotsView: View {
             .inkBotSheetRows()
         }
         .inkBotGroupedPage()
+        .inkBotSettingsSpacing()
         .navigationTitle("Chats From")
     }
 }

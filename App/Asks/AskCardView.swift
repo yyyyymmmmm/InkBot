@@ -756,8 +756,13 @@ nonisolated enum AskCardLayout {
         var placed: [(DraftButton, CGRect)] = []
         if stacked {
             for b in order.reversed() {
-                placed.append((b, CGRect(x: x, y: y, width: innerW, height: bh)))
-                y += bh + 8
+                let title = PromptLayout.draftButtonTitle(b) as NSString
+                let room = CGSize(width: max(1, innerW - dp(32)), height: .greatestFiniteMagnitude)
+                let words = title.boundingRect(with: room, options: [.usesLineFragmentOrigin, .usesFontLeading],
+                                               attributes: [.font: btnFont], context: nil)
+                let height = max(bh, ceil(words.height) + MacIdiom.pt(16))
+                placed.append((b, CGRect(x: x, y: y, width: innerW, height: height)))
+                y += height + 8
             }
             y -= 8
         } else {
@@ -1195,7 +1200,8 @@ final class AskCardView: UIView {
         c.cornerStyle = .capsule
         c.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: dp(16), bottom: 0, trailing: dp(16))
         c.title = PromptLayout.draftButtonTitle(kind)
-        c.titleLineBreakMode = .byTruncatingTail
+        c.titleLineBreakMode = .byWordWrapping
+        c.titleAlignment = .center
         c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in var a = a; a.font = font; return a }
         return c
     }

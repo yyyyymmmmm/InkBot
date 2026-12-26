@@ -1,6 +1,7 @@
 // Rooms in the Bots list (docs/spec/3x-groups.md §7.1, §7.3, §7.4, §7.9–§7.11): the row and its menu, Pin, Mute, the
 // device-local unread mark, Delete Group Chat and its tombstone, renames, Show ›, the empty states and drag.
 
+import UIKit
 import XCTest
 
 extension GroupsEndToEndTests {
@@ -197,7 +198,7 @@ extension GroupsEndToEndTests {
         control("mode", ["offline": false])
     }
 
-    // MARK: - A5 The row's swipes: Unread then Pin from the leading edge, Info then Mute from the trailing edge (L232)
+    // MARK: - A5 The row's swipe actions and hold menu (L232)
 
     @MainActor func testA5_RoomRowSwipes() throws {
         let app = launchSignedIn()
@@ -205,17 +206,31 @@ extension GroupsEndToEndTests {
         reveal(app, roomRow(app))
         let before = writes().count
 
-        // Leading: Mark as Unread, then Pin.
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
         swipeRow(roomRow(app), left: false)
-        check(list.buttons["Mark as Unread"].waitForExistence(timeout: 4) && list.buttons["Pin"].exists, app, "a5-leading",
-              "the leading swipe offers Mark as Unread and Pin")
-        XCTAssertLessThan(list.buttons["Mark as Unread"].frame.minX, list.buttons["Pin"].frame.minX, "Unread first")
-        shot(app, "room-row-swipe-leading")
-        list.buttons["Mark as Unread"].tap()
+        if phone {
+            XCTAssertFalse(list.buttons["Mark as Unread"].exists || list.buttons["Pin"].exists)
+            holdMenu(app, roomRow(app), showing: "Mark as Unread")
+            XCTAssertTrue(app.buttons["Pin"].firstMatch.exists)
+            shot(app, "room-row-hold-unread")
+            tapMenu(app, "Mark as Unread")
+        } else {
+            check(list.buttons["Mark as Unread"].waitForExistence(timeout: 4) && list.buttons["Pin"].exists, app, "a5-leading",
+                  "the leading swipe offers Mark as Unread and Pin")
+            XCTAssertLessThan(list.buttons["Mark as Unread"].frame.minX, list.buttons["Pin"].frame.minX, "Unread first")
+            shot(app, "room-row-swipe-leading")
+            list.buttons["Mark as Unread"].tap()
+        }
         XCTAssertTrue(waitUntil(timeout: 5) { self.roomLabel(app).contains("Unread") }, "the row is unread: \(roomLabel(app))")
-        swipeRow(roomRow(app), left: false)
-        check(list.buttons["Mark as Read"].waitForExistence(timeout: 4), app, "a5-read", "an unread room's swipe says Mark as Read")
-        list.buttons["Pin"].tap()
+        if phone {
+            holdMenu(app, roomRow(app), showing: "Mark as Read")
+            XCTAssertTrue(app.buttons["Mark as Read"].firstMatch.exists)
+            tapMenu(app, "Pin")
+        } else {
+            swipeRow(roomRow(app), left: false)
+            check(list.buttons["Mark as Read"].waitForExistence(timeout: 4), app, "a5-read", "an unread room's swipe says Mark as Read")
+            list.buttons["Pin"].tap()
+        }
         if largeText { toTop(app) }
         XCTAssertTrue(appears(pinnedRoom(app), app, "a5-pin", timeout: 5), "Pin makes the room a tile")
         pressMenu(app, pinnedRoom(app), "Unpin")

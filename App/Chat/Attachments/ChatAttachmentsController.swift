@@ -461,7 +461,9 @@ private extension AttachmentPrepareError {
         Haptics.play(.error)   // alert or notice, as `FailureAlert`
         guard !(top is UIAlertController), top.presentedViewController == nil, !top.isBeingPresented else {
             // A reason that already says what failed ("Couldn’t upload …") stands alone.
-            screen.showNotice(reason.hasPrefix("Couldn") || reason.hasPrefix(String(localized: "Couldn’t attach")) ? reason : String(localized: "Couldn’t attach: \(reason)"))
+            let describesFailure = reason.hasPrefix("Couldn") || reason.hasPrefix("无法") || reason.hasPrefix("未能")
+                || reason.hasPrefix(String(localized: "Couldn’t attach"))
+            screen.showNotice(describesFailure ? reason : String(localized: "Couldn’t attach: \(reason)"))
             return
         }
         let alert = UIAlertController(title: String(localized: "Couldn’t Attach"), message: reason, preferredStyle: .alert)

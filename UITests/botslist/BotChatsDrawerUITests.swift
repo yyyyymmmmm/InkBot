@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 final class BotChatsDrawerUITests: XCTestCase {
@@ -28,6 +29,24 @@ final class BotChatsDrawerUITests: XCTestCase {
     }
 
     @MainActor func testRightEdgeSwipeDrawer() throws {
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let app = launch(swipeLeft: "chats")
+            let capsule = app.buttons["inkbot.chat.title"].firstMatch
+            XCTAssertTrue(capsule.waitForExistence(timeout: 6))
+            XCTAssertFalse(app.buttons["bot-chats-drawer.grabber"].exists)
+            swipeFromRightEdge(app)
+            XCTAssertFalse(app.otherElements["bot-chats-drawer.panel"].exists)
+            XCTAssertTrue(capsule.isHittable)
+            capsule.tap()
+            let tabs = app.segmentedControls["inkbot.space.tabs"].firstMatch
+            XCTAssertTrue(tabs.waitForExistence(timeout: 5))
+            tabs.buttons.element(boundBy: 1).tap()
+            XCTAssertTrue(app.descendants(matching: .any)["inkbot.space.chat.0"].firstMatch.waitForExistence(timeout: 6))
+            shot(app, "phone-agent-history")
+            app.buttons["inkbot.space.close"].tap()
+            XCTAssertTrue(capsule.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            return
+        }
         let app = XCUIApplication()
         app.launchArguments = ["-InkBotDebugResetAccounts", "YES", "-InkBotDebugNoPushOffer", "YES",
                                "-InkBotDebugAppearance", env["HQN_SHOTS_DARK"] == "1" ? "dark" : "light",
@@ -325,8 +344,23 @@ final class BotChatsDrawerUITests: XCTestCase {
         shot(app, "14-no-projects")
     }
 
-    /// [swipe-left] Each setting does its own thing from the same edge, and Off leaves the edge alone.
+    /// Old preferences must not resurrect the retired phone drawer or alter a draft.
     @MainActor func testSwipeLeftModes() throws {
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            for mode in ["sideQuestion", "threads", "browser", "off"] {
+                let app = launch(swipeLeft: mode)
+                let input = app.textViews["composer.text"].firstMatch
+                XCTAssertTrue(input.waitForExistence(timeout: 5))
+                let draft = input.value as? String
+                XCTAssertFalse(app.buttons["bot-chats-drawer.grabber"].exists)
+                swipeFromRightEdge(app)
+                XCTAssertFalse(app.otherElements["bot-chats-drawer.panel"].exists)
+                XCTAssertEqual(input.value as? String, draft)
+                XCTAssertTrue(app.buttons["inkbot.chat.title"].firstMatch.isHittable)
+                app.terminate()
+            }
+            return
+        }
         // Side Question: /btw in the message bar with the keys up.
         var app = launch(swipeLeft: "sideQuestion")
         XCTAssertEqual(app.buttons["bot-chats-drawer.grabber"].label, "Side Question")

@@ -360,7 +360,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
                     contentUnavailableConfiguration = PageStates.sheetState(
                         symbol: GlassSheetKit.designed ? "cpu" : nil, title: String(localized: "No Models Available"),
                         // Check Again, as the Commands sheet's empty list: nothing failed here to try again.
-                        text: GlassSheetKit.designed ? String(localized: "Hermes sent no models for this chat. Check Again asks it once more.") : nil,
+                        text: nil,
                         actions: GlassSheetKit.designed ? [UIAction(title: String(localized: "Check Again")) { [weak self] _ in self?.load(refresh: true) },
                                                            addProviderAction] : [])
                 } else {
@@ -688,13 +688,14 @@ final class ModelProviderHeader: UITableViewHeaderFooterView, UIContextMenuInter
             words.append(NSAttributedString(string: "  "))
             words.append(NSAttributedString(attachment: NSTextAttachment(image: caret.withTintColor(ChatPalette.label3, renderingMode: .alwaysOriginal))))
         }
+        content.textProperties.numberOfLines = 0
         content.attributedText = words
         // Folded, the heading sits close to the next one (no card under it to clear).
         if folded { content.directionalLayoutMargins.bottom = min(content.directionalLayoutMargins.bottom, 4) }
         if afterFold { content.directionalLayoutMargins.top = min(content.directionalLayoutMargins.top, 4) }
         contentConfiguration = content
         accessibilityIdentifier = "models.provider.\(provider)"
-        accessibilityLabel = title
+        accessibilityLabel = folded ? title : [title, basisLine].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
         accessibilityValue = folded ? (count == 1 ? String(localized: "Collapsed, 1 model") : String(localized: "Collapsed, \(count) models")) : String(localized: "Expanded")
         accessibilityTraits = [.header, .button]
         accessibilityHint = folded ? String(localized: "Shows this provider’s models.") : String(localized: "Hides this provider’s models.")   // [macpass-chat] no touch gesture (the Mac)
@@ -730,7 +731,7 @@ final class ModelProviderHeader: UITableViewHeaderFooterView, UIContextMenuInter
 /// trailing edge.
 /// [model-facts] Owner 2026-11-10 (design pick 3): the current model's checkmark has a column of its own at the leading
 /// edge and its name is semibold (beside the star the two marks read as a pair); the row's context and price stand
-/// before the star in Footnote label-2 ("1M · $5 / $25"); and a one-line row is 40 pt, not 46. At the accessibility
+/// before the star in Footnote label-2 ("1M · $5 / $25"); and the star stays entirely inside its row. At the accessibility
 /// text sizes the fact joins the line under the name, so the name keeps the row's width.
 final class ModelRowCell: UITableViewCell {
     static let reuse = "models.row"
@@ -747,13 +748,14 @@ final class ModelRowCell: UITableViewCell {
         title.font = InkBotFont.preferred(.body)
         title.adjustsFontForContentSizeCategory = true
         title.numberOfLines = 0
-        subtitle.font = InkBotFont.preferred(.footnote)
+        subtitle.font = InkBotFont.preferred(.subheadline)
+        subtitle.isAccessibilityElement = false   // the name already speaks provider and cost
         subtitle.adjustsFontForContentSizeCategory = true
         subtitle.textColor = ChatPalette.label2
         subtitle.numberOfLines = 0
         let labels = UIStackView(arrangedSubviews: [title, subtitle])
         labels.axis = .vertical
-        labels.spacing = dp(2)
+        labels.spacing = dp(4)
         check.tintColor = ChatPalette.tint
         check.setContentHuggingPriority(.required, for: .horizontal)
         check.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -769,7 +771,7 @@ final class ModelRowCell: UITableViewCell {
             v.translatesAutoresizingMaskIntoConstraints = false
             contentView.addSubview(v)
         }
-        // 9 pt top and bottom: a one-line row is 40 pt, and titles still wrap at the larger text sizes.
+        // Keep the star and row targets separate even at the smallest text size.
         NSLayoutConstraint.activate([
             labels.topAnchor.constraint(equalTo: contentView.topAnchor, constant: dp(10)),
             labels.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -dp(10)),
@@ -783,9 +785,9 @@ final class ModelRowCell: UITableViewCell {
             star.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -dp(6)),
             star.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
             star.widthAnchor.constraint(greaterThanOrEqualToConstant: dp(44)),
-            // The star keeps its 44 pt reach in a 40 pt row: it may stand 2 pt past the row above and below.
             star.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)),
-            contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(40)),
+            star.heightAnchor.constraint(lessThanOrEqualTo: contentView.heightAnchor),
+            contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)),
         ])
         check.contentMode = .center
         inkBotSolidOnGlass()
@@ -811,7 +813,7 @@ final class ModelRowCell: UITableViewCell {
 
     func configure(_ model: ModelChoice, subtitle provider: String?, fact found: (text: String, spoken: String)? = nil,
                    usageChip: UsageMultiplierChip? = nil, rowWidth: CGFloat = 0, selected: Bool, favorite: Bool, offline: Bool) {
-        let titleFont = selected ? InkBotFont.preferred(.headline) : InkBotFont.preferred(.body)
+        let titleFont = selected ? InkBotFont.preferred(.headline) : UIFont.menusFont(.body, weight: .medium)
         let factFont = InkBotFont.preferred(.footnote)
         title.font = titleFont
         fact.font = factFont
@@ -819,11 +821,11 @@ final class ModelRowCell: UITableViewCell {
         title.text = model.name
         fact.textColor = {
             switch usageChip {
-            case .free: return .systemGreen
+            case .free: return ChatPalette.green
             case .multiplier(let value):
                 switch PlanUsageMultiplier.tone(value) {
-                case .high: return .systemRed
-                case .mid: return .systemOrange
+                case .high: return ChatPalette.red
+                case .mid: return ChatPalette.orange
                 case .low: return ChatPalette.label2
                 }
             case nil: return ChatPalette.label2
@@ -863,7 +865,7 @@ final class ModelRowCell: UITableViewCell {
         // Body-sized, so it grows with Dynamic Type (the 44 pt button stays the touch target).
         star.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(textStyle: .body, scale: .medium)), for: .normal)
         // The theme's own colour, not a copy of the row's tint: a row built before it is on screen copied iOS's blue.
-        star.tintColor = favorite ? ChatPalette.tint : ChatPalette.label3
+        star.tintColor = favorite ? ChatPalette.tint : ChatPalette.label2
         star.accessibilityLabel = String(localized: "Favorite \(model.name)")
         star.accessibilityTraits = favorite ? [.button, .selected] : .button
         star.accessibilityIdentifier = "models.star.\(model.provider)::\(model.id)"

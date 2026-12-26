@@ -180,7 +180,14 @@ import UIKit
             }
             return (t.title, t.meta, line.title)
         }
-        for style in [ToolCallStyle.bottom, .line] {
+        // The disclosure is independent of the number of calls, available width and font size.
+        let complete = try title(long, style: .line, width: 402)
+        #expect(complete.0 == String(localized: "Work process") && complete.1 == nil)
+        #expect(complete.2 == complete.0)
+        #expect(try title(long, style: .line, width: 1000).0 == complete.0)
+        #expect(try title(long, style: .line, width: 320, category: .accessibilityExtraExtraExtraLarge).0 == complete.0)
+        do {
+            let style = ToolCallStyle.bottom
             let cut = try title(long, style: style, width: 402)
             #expect(cut.2.count > 40, "the summary is the long one: \(cut.2)")
             #expect(cut.0 == "3 steps" && cut.1 == nil, "\(style): \(cut.0) / \(cut.1 ?? "-")")
@@ -195,6 +202,131 @@ import UIKit
         // A timed line is short by construction and is never swapped.
         let timed: [ChatPart] = [.tool(call("t1", "terminal", #"{"command":"ls"}"#, seconds: 30)), .tool(call("t2", "terminal", #"{"command":"pwd"}"#, seconds: 12)), .text("Done.")]
         #expect(try title(timed, style: .bottom, width: 320).0 == "Worked for 42s · 2 steps")
+    }
+
+    @Test func workLineKeepsDisclosureByTheWordsAndIgnoresLegacyTime() throws {
+        let cell = ChatToolCell(style: .default, reuseIdentifier: nil)
+        let style = ChatStyle.make(category: cell.traitCollection.preferredContentSizeCategory)
+        let button = cell.groupAnchor
+        let arrow = try #require(button.layer.sublayers?.first { $0.name == "chat.work-disclosure" })
+        for rtl in [false, true] {
+            button.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+            for (text, time) in [("Working", "9s"), ("Stopped", "1:02"), (String(localized: "Work process"), "14s")] {
+                var line = OneLineRow(title: text, glyph: .thinking, thought: "Plan", processTitle: text,
+                                      processTime: time)
+                line.stopped = text == "Stopped"
+                let run = ToolRunRow(tools: [], live: text == "Working", expanded: false, line: line)
+                let row = ChatRow(id: "a|line", messageId: "a", scope: "example", fingerprint: 1,
+                                  kind: .toolRun(run), gapAbove: 0, variant: 0)
+                cell.configure(row, layout: TextLayout.make(row, width: 402, style: style))
+                let labels = button.subviews.compactMap { $0 as? UILabel }.filter { !$0.isHidden && !($0 is GlyphSpinner) }
+                let title = try #require(labels.first { $0.text == text })
+                #expect(labels.count == 1)
+                #expect(button.accessibilityLabel == text)
+                #expect(button.bounds.height >= dp(44))
+                #expect(!arrow.isHidden)
+                #expect(abs(title.frame.width - ceil(title.intrinsicContentSize.width)) < 1)
+                let gap = rtl ? title.frame.minX - arrow.frame.maxX : arrow.frame.minX - title.frame.maxX
+                #expect(abs(gap - dp(2)) < 1)
+            }
+        }
+    }
+
+    @Test func waitingLineRetainsItsDisclosureWithoutATimerAtAnyWidth() throws {
+        let cell = ChatWaitingCell(style: .default, reuseIdentifier: nil)
+        let style = ChatStyle.make(category: cell.traitCollection.preferredContentSizeCategory)
+        let label = "Thinking"
+        let spec = WaitingRow(label: label, since: Date().addingTimeInterval(-25), opensSteps: true, workLine: true)
+        let row = ChatRow(id: "wait", messageId: "a", scope: "example", fingerprint: 1,
+                          kind: .waiting(spec), gapAbove: 0, variant: 0)
+        for width: CGFloat in [402, 108, 402] {
+            let layout = TextLayout.make(row, width: width, style: style)
+            cell.configure(row, layout: layout)
+            let arrow = try #require(cell.contentView.subviews.compactMap { $0 as? UIImageView }.first { !$0.isHidden })
+            let labels = cell.contentView.subviews.compactMap { $0 as? UILabel }.filter { !$0.isHidden }
+            let last = try #require(labels.last)
+            #expect(labels.count == 1 && last.text == label)
+            #expect(cell.accessibilityLabel == label)
+            #expect(abs(arrow.frame.minX - last.frame.maxX - dp(2)) < 1)
+            #expect(arrow.frame.maxX <= width)
+        }
+    }
+
+    @Test func processHeaderKeepsItsPositionAndOnlyOneActiveMark() throws {
+        let style = ChatStyle.make(category: .large)
+        let width: CGFloat = 320
+        let ask = me("u1", 0)
+        var waitingInput = input([ask], style: .line)
+        waitingInput.isRunning = true
+        let wait = try #require(ChatRowBuilder.build(waitingInput).first { if case .waiting = $0.kind { return true }; return false })
+        guard case .waiting(let initial) = TextLayout.make(wait, width: width, style: style).content else {
+            Issue.record("missing first wait"); return
+        }
+        let frame = try #require(initial.workFrame)
+        let steps = [call("step-a", "terminal", seconds: 12), call("step-b", "read_file", seconds: 2)]
+        let message = bot("a1", 5, steps.map { .tool($0) })
+        var plan = input([ask, message], style: .line)
+        let cell = ChatToolCell(style: .default, reuseIdentifier: nil)
+        let id = "a1|line"
+        plan.expanded.insert(id)
+        plan.isRunning = true
+
+        func display(_ value: ChatRowBuilder.Input) throws -> ToolRowLayout {
+            let row = try #require(ChatRowBuilder.build(value).first { $0.id == id })
+            let layout = TextLayout.make(row, width: width, style: style)
+            guard case .tool(let tool) = layout.content else { throw CancellationError() }
+            cell.configure(row, layout: layout)
+            return tool
+        }
+        let live = try display(plan)
+        #expect(live.rowFrame == frame)
+        #expect(live.rowFrame.height >= dp(44))
+        #expect(live.steps.count == 2)
+        #expect(live.steps.first?.glyph == .terminal)
+        #expect(live.steps.last?.glyph == .file)
+        #expect(live.steps.allSatisfy { $0.frame.height >= dp(44) })
+        let button = try #require(cell.contentView.subviews.first { $0.accessibilityIdentifier == "chat.work-line" })
+        let orb = try #require(button.subviews.compactMap { $0 as? WorkProgressOrb }.first)
+        #expect(!orb.isHidden)
+        #expect(button.accessibilityValue == String(localized: "Expanded"))
+        #expect(button.subviews.compactMap { $0 as? GlyphSpinner }.allSatisfy { $0.isHidden })
+        plan.activity.turnPlan = "Check the results"
+        plan.expanded = ["u1|plan"]
+        let planned = try display(plan)
+        #expect(planned.thoughtText?.text.string.contains("Check the results") == true)
+        let identifiers = (cell.accessibilityElements as? [UIView])?.compactMap(\.accessibilityIdentifier)
+        #expect(identifiers == ["chat.work-line", "chat.tool.opened", "chat.work-step", "chat.work-step"])
+        plan.activity.turnPlan = nil
+        _ = try display(plan)
+        let visible = (cell.accessibilityElements as? [UIView])?.compactMap(\.accessibilityIdentifier)
+        #expect(visible == ["chat.work-line", "chat.work-step", "chat.work-step"])
+        plan.expanded.removeAll()
+        _ = try display(plan)
+        #expect((cell.accessibilityElements as? [UIView]) == [button])
+        plan.messages[1].parts.append(.text("Done."))
+        let writing = try display(plan)
+        #expect(writing.rowFrame == frame && !writing.live)
+        #expect(writing.title == String(localized: "Work process"))
+        #expect(writing.glyph == .note)
+        #expect(orb.isHidden && writing.meta == nil)
+        plan.isRunning = false
+        let done = try display(plan)
+        #expect((cell.accessibilityElements as? [UIView]) == [button])
+        #expect(done.rowFrame == frame)
+        #expect(done.meta == nil)
+        #expect(done.glyph == .note && done.title == writing.title)
+        #expect(orb.isHidden)
+        #expect(button.accessibilityLabel == String(localized: "Work process"))
+        #if targetEnvironment(macCatalyst)
+        #expect(button.accessibilityValue == String(localized: "Collapsed"))
+        #else
+        #expect(button.accessibilityValue == nil)
+        #expect(button.accessibilityHint == String(localized: "Shows every step"))
+        #expect(button.accessibilityTraits.contains(.button))
+        #endif
+        _ = try display(input([ask, message]))
+        #expect(cell.accessibilityElements == nil)
+        #expect(button.accessibilityIdentifier == nil)
     }
 
     // MARK: Calm chat folding & spacing ([calm-chat])
@@ -298,6 +430,102 @@ import UIKit
         #expect(incremental.map(\.id) == full.map(\.id))
         #expect(incremental.map(\.gapAbove) == full.map(\.gapAbove))
         #expect(incremental.map(\.variant) == full.map(\.variant))
+    }
+
+    @Test func flightFollowsTheActualMarkAndShrinksWithoutReturning() {
+        let from = CGPoint(x: 367, y: 785)
+        let to = CGPoint(x: 361, y: 693)
+        let end = ComposerPlaneFlight.duration
+        let initial = ComposerPlaneFlight.pose(from: from, to: to, elapsed: 0, width: 402)
+        #expect(initial.center == from && initial.scale == 1 && initial.alpha == 1)
+        var previous = initial
+        for i in 1...40 {
+            let sample = ComposerPlaneFlight.pose(from: from, to: to, elapsed: end * Double(i) / 40, width: 402)
+            #expect(sample.center.y <= previous.center.y)
+            #expect(sample.scale <= previous.scale && sample.alpha <= previous.alpha)
+            #expect(sample.center.x < 392)
+            if i == 12 { #expect(sample.center.x > from.x) }
+            previous = sample
+        }
+        let landed = ComposerPlaneFlight.pose(from: from, to: to, elapsed: end + 2, width: 402)
+        #expect(abs(landed.center.x - to.x) < 0.01 && abs(landed.center.y - to.y) < 0.01)
+        #expect(landed.scale < 0.4 && landed.alpha == 0)
+    }
+
+    @Test func flightCannotCatchAnotherBubbleOrCoverStopAgain() throws {
+        guard !InkBotMotion.reduced else { return }
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let bubble = UIView()
+        host.addSubview(bubble)
+        let from = CGPoint(x: 351, y: 753)
+        var target = CGPoint(x: 342, y: 680)
+        #expect(ComposerPlaneFlight(origin: nil, target: target, above: bubble) == nil)
+        #expect(ComposerPlaneFlight(origin: from, target: from, above: bubble) == nil)
+        #expect(ComposerPlaneFlight(origin: from, target: CGPoint(x: -2, y: 600), above: bubble) == nil)
+        let flight = try #require(ComposerPlaneFlight(origin: from, target: target, above: bubble))
+        target.y -= 26
+        flight.render(target: target, elapsed: ComposerPlaneFlight.duration - 0.005)
+        let glyph = try #require(host.subviews.last)
+        #expect(hypot(glyph.center.x - target.x, glyph.center.y - target.y) < 1)
+        #expect(!glyph.isUserInteractionEnabled && glyph.accessibilityElementsHidden)
+        flight.render(target: target, elapsed: ComposerPlaneFlight.duration)
+        #expect(glyph.superview == nil)
+        flight.render(target: target, elapsed: 0)
+        #expect(host.subviews.count == 1)
+        let next = try #require(ComposerPlaneFlight(origin: from, target: target, above: bubble))
+        next.render(target: CGPoint(x: 342, y: 320), elapsed: 0.1)
+        #expect(host.subviews.count == 1)
+        next.cancel()
+        #expect(host.subviews.count == 1)
+    }
+
+    @Test func landingUsesReceiptGeometryBeforeAnyAckAndAfterReuse() throws {
+        let style = ChatStyle.make(category: .large)
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        let cell = ChatBubbleCell(style: .default, reuseIdentifier: nil)
+        host.addSubview(cell)
+        for (i, text) in ["A", "One line\nThen a second line", "你好"].enumerated() {
+            let id = "send-\(i)"
+            let row = try #require(ChatRowBuilder.build(input([me(id, 0, text)])).first { $0.outgoingID == id })
+            let layout = TextLayout.make(row, width: 402, style: style)
+            cell.frame = CGRect(x: 0, y: 300, width: 402, height: layout.height)
+            cell.layoutIfNeeded()
+            cell.configure(row, layout: layout)
+            let center = cell.receiptCenter(in: host)
+            #expect(cell.receiptMessageID == id)
+            func marks(_ v: UIView) -> [UIView] {
+                if String(describing: type(of: v)) == "ReceiptMark" { return [v] }
+                return v.subviews.flatMap { marks($0) }
+            }
+            #expect(marks(cell).isEmpty)
+            for state in [ChatReceipt.pending, .accepted, .processing] {
+                cell.updateReceipt(state)
+                let mark = try #require(marks(cell).first)
+                let actual = mark.convert(mark.bounds, to: host)
+                #expect(abs(actual.midX - center.x) < 0.01 && abs(actual.midY - center.y) < 0.01)
+            }
+            cell.updateReceipt(.unconfirmed)
+            #expect(marks(cell).isEmpty)
+            cell.prepareForReuse()
+            #expect(cell.receiptMessageID == nil)
+        }
+    }
+
+    @Test func identicalFollowUpsKeepDistinctTargetsAcrossQueueDrain() throws {
+        let first = QueuedMessage(id: "queued-inline-a", text: "Again")
+        let second = QueuedMessage(id: "queued-inline-b", text: "Again")
+        var pending = input([me("one", 0), bot("reply", 20)])
+        pending.inlineFollowUps = [first, second]
+        let queued = ChatRowBuilder.build(pending)
+        let waiting = queued.filter { $0.messageId == ChatRowBuilder.inlineTailMessageId }
+        #expect(waiting.compactMap(\.outgoingID) == [first.bubbleID, second.bubbleID])
+        let before = try #require(waiting.first { $0.outgoingID == first.bubbleID })
+        pending.messages.append(me(first.bubbleID, 40, first.text))
+        pending.inlineFollowUps = [second]
+        let drained = ChatRowBuilder.build(pending)
+        let after = try #require(drained.first { $0.outgoingID == first.bubbleID })
+        #expect(before.id == after.id)
+        #expect(drained.compactMap(\.outgoingID) == ["one", first.bubbleID, second.bubbleID])
     }
 
     @Test func sendLiftNeverStartsAboveThePrecedingBubble() {

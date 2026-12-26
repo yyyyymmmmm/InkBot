@@ -209,7 +209,7 @@ struct TaskPlainView: View {
             if due.hasTime ? due.date < now : Calendar.current.startOfDay(for: due.date) < Calendar.current.startOfDay(for: now) { return Color.inkBotRed }
             return Calendar.current.isDate(due.date, inSameDayAs: now) ? Color.inkBotOrange : Color.inkBotLabel
         }()
-        let words = due == nil ? "No date" : TodoWords.dueTile(task, now: now)
+        let words = due == nil ? String(localized: "No Date") : TodoWords.dueTile(task, now: now)
         // Its alert, when it has one of its own and this phone rings for it (not a bot's own task).
         let rings = model.hasFields && due != nil && task.whoKind != .bot
         let alert = rings && !task.isDone ? task.alert.flatMap { $0 > 0 ? TodoReminder.alertWords($0) : nil } : nil
@@ -235,13 +235,16 @@ struct TaskPlainView: View {
             TaskGridRow {
                 Image(systemName: "calendar").foregroundStyle(due == nil || color == Color.inkBotLabel ? Color.inkBotLabel2 : color)
             } text: {
-                HStack(spacing: dp(8)) {
-                    Text(words).foregroundStyle(due == nil ? Color.inkBotLabel3 : color).lineLimit(1)
-                    Spacer(minLength: 4)
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4)))
+                    : AnyLayout(HStackLayout(spacing: dp(8)))
+                layout {
+                    Text(words).foregroundStyle(due == nil ? Color.inkBotLabel2 : color).fixedSize(horizontal: false, vertical: true)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
                     if let alert {
                         HStack(spacing: dp(4)) {
                             Image(systemName: "bell").imageScale(.small).accessibilityHidden(true)
-                            Text(alert).lineLimit(1)
+                            Text(alert).fixedSize(horizontal: false, vertical: true)
                         }
                         .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color.inkBotLabel2)
@@ -263,7 +266,7 @@ struct TaskPlainView: View {
                 TaskGridRow {
                     Image(systemName: "calendar.badge.clock").foregroundStyle(Color.inkBotLabel2)
                 } text: {
-                    Text(words).foregroundStyle(Color.inkBotLabel).lineLimit(1)
+                    Text(words).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .buttonStyle(.plain)
@@ -290,7 +293,7 @@ struct TaskPlainView: View {
                 TaskGridRow {
                     Image(systemName: "flag.fill").foregroundStyle(TodoPriorityLook.color(task.priority) ?? Color.inkBotLabel2)
                 } text: {
-                    Text(words).foregroundStyle(Color.inkBotLabel).lineLimit(1)
+                    Text(words).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .buttonStyle(.plain)
@@ -345,7 +348,7 @@ struct TaskPlainView: View {
                 TaskGridRow {
                     Image(systemName: "repeat").foregroundStyle(Color.inkBotLabel2)
                 } text: {
-                    Text(TodoWords.repeatLabel(rule)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
+                    Text(TodoWords.repeatLabel(rule)).foregroundStyle(Color.inkBotLabel).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .buttonStyle(.plain)
@@ -408,13 +411,13 @@ struct TaskPlainView: View {
                     if task.whoKind == .together { Text("You &").foregroundStyle(Color.inkBotLabel) }
                     if let helper = task.helper {
                         HeadImage(raw: model.head(helper), profile: helper, size: dp(18)).frame(width: dp(18), height: dp(18)).accessibilityHidden(true)
-                        Text(model.botName(helper)).foregroundStyle(Color.inkBotLabel).lineLimit(1)
+                        Text(model.botName(helper)).foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     } else {
                         Text("You").foregroundStyle(Color.inkBotLabel)
                         // [task-lists] The list's bot looks after this task without being on it: said in words, not
                         // with a face (a face means the bot has the task; owner 2026-11-14).
                         if let watched {
-                            Text("· \(watched)").foregroundStyle(Color.inkBotLabel2).lineLimit(1)
+                            Text("· \(watched)").foregroundStyle(Color.inkBotLabel2).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                                 .accessibilityIdentifier("task.watched-by")
                         }
                     }
@@ -864,7 +867,7 @@ struct TaskPlainView: View {
                         }
                     } text: {
                         HStack(spacing: dp(8)) {
-                            Text(TaskPlainView.fileName(item)).foregroundStyle(Color.inkBotLabel).lineLimit(1).truncationMode(.middle)
+                            Text(TaskPlainView.fileName(item)).foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 2).truncationMode(.middle)
                             Spacer(minLength: 4)
                             if !item.isYours, let helper = task.helper {
                                 HeadImage(raw: model.head(helper), profile: helper, size: dp(16)).frame(width: dp(16), height: dp(16))
@@ -934,7 +937,11 @@ struct TaskMessageLine: View {
     /// What you had started to write in the chat's box: it shows here, so it isn't forgotten.
     var draft: String? = nil
     var action: () -> Void
-    static let height: CGFloat = MacIdiom.pt(62)
+    static var height: CGFloat {
+        if DeviceWord.isMac { return MacIdiom.pt(62) }
+        let line = max(InkBotFont.preferred(.callout).lineHeight, InkBotFont.preferred(.title2).lineHeight)
+        return max(dp(46), ceil(line) + dp(8)) + dp(16)
+    }
 
     var body: some View {
         Button(action: action) {
@@ -1036,7 +1043,7 @@ struct TaskTeammate: View {
                     .font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(ink)
                 Spacer(minLength: 0)
             }
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
             Text(words)
                 .font(Font.inkBot(.callout, weight: .semibold))
                 .foregroundStyle(Color.inkBotLabel)
@@ -1046,7 +1053,8 @@ struct TaskTeammate: View {
                     .font(Font.inkBot(.subheadline, weight: .semibold))
                     .foregroundStyle(Color.inkBotOnTintFill)
                     .padding(.horizontal, dp(12))
-                    .frame(maxWidth: .infinity, minHeight: dp(40))
+                    .padding(.vertical, dp(8))
+                    .frame(maxWidth: .infinity, minHeight: DeviceWord.isMac ? dp(40) : 44)
                     .background(Capsule().fill(Color.inkBotTintFill))
                     .contentShape(Capsule())
             }
@@ -1078,7 +1086,7 @@ struct TaskTeammate: View {
                 if let since { Text("· \(since)").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2) }
                 Spacer(minLength: 0)
             }
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
             if let words { TodoRichTextView(text: words, style: .callout, identifier: "task.words", open: model.openPath) }
             if let question {
                 Text(question)
@@ -1094,8 +1102,9 @@ struct TaskTeammate: View {
                         Button { model.open(link) } label: {
                             HStack(spacing: dp(6)) {
                                 Text(TaskPlainView.fileName(link))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
+                                    .lineLimit(2)
+                                    .truncationMode(.middle)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Image(systemName: "arrow.up.right")
                                     .font(Font.inkBot(.caption, weight: .semibold))
                                     .accessibilityHidden(true)
@@ -1103,7 +1112,8 @@ struct TaskTeammate: View {
                             .font(Font.inkBot(.subheadline, weight: primary ? .semibold : .medium))
                             .foregroundStyle(primary ? Color.inkBotOnTintFill : Color.inkBotTintText)
                             .padding(.horizontal, dp(12))
-                            .frame(maxWidth: .infinity, minHeight: dp(40))
+                            .padding(.vertical, dp(8))
+                            .frame(maxWidth: .infinity, minHeight: DeviceWord.isMac ? dp(40) : 44)
                             .background(Capsule().fill(primary ? Color.inkBotTintFill : Color(uiColor: TaskPanel.fill)))
                             .contentShape(Capsule())
                         }
@@ -1207,20 +1217,23 @@ struct TaskTeammate: View {
     /// The bot's answers, edge to edge (owner 2026-11-09, on the small left-aligned button with words under it: "have
     /// this section fill the entire width of the screen and always be able to fill the width … a primary button and
     /// only two secondary buttons … designed a little bit differently"): the best answer filled, the others tinted, all
-    /// one height, sharing the card's width (`TaskAnswerRow`).
+    /// equal height within a row, sharing the card's width (`TaskAnswerRow`).
     private func answers(_ choices: [String], name: String) -> some View {
         TaskAnswerRow(spacing: dp(8)) {
             ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
                 Button { model.answer(choice) } label: {
                     Text(choice)
                         .font(Font.inkBot(.subheadline, weight: index == 0 ? .semibold : .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .lineLimit(nil)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(index == 0 ? Color.inkBotOnTintFill : Color.inkBotTintText)
                         .padding(.horizontal, dp(10))
-                        .frame(maxWidth: .infinity, minHeight: dp(40))
-                        .background(Capsule().fill(index == 0 ? Color.inkBotTintFill : Color(uiColor: TaskPanel.fill)))
-                        .contentShape(Capsule())
+                        .padding(.vertical, dp(8))
+                        .frame(maxWidth: .infinity, minHeight: DeviceWord.isMac ? dp(40) : 44)
+                        .background(RoundedRectangle(cornerRadius: InkBotShape.radius(16, .control), style: .continuous)
+                            .fill(index == 0 ? Color.inkBotTintFill : Color(uiColor: TaskPanel.fill)))
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Sends “\(choice)” to \(name)")
@@ -1246,31 +1259,39 @@ struct TaskAnswerRow: Layout {
         return all.map { [$0] }
     }
 
+    /// A long reply can be wider than a row on its own. Re-measure at the assigned
+    /// width so wrapped words reserve the same height during layout and placement.
+    private func measure(_ subviews: Subviews, width proposed: CGFloat?) -> (width: CGFloat, frames: [CGRect]) {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let width = max(0, proposed ?? (ideal.reduce(0, +) + spacing * CGFloat(max(ideal.count - 1, 0))))
+        var frames: [CGRect] = []
+        var y: CGFloat = 0
+        for line in rows(ideal, width: width) where !line.isEmpty {
+            let free = max(0, width - spacing * CGFloat(line.count - 1))
+            let wanted = line.reduce(CGFloat.zero) { $0 + ideal[$1] }
+            let extra = line.count == subviews.count && wanted <= free ? (free - wanted) / CGFloat(line.count) : nil
+            let widths = line.map { index in extra.map { ideal[index] + $0 } ?? free / CGFloat(line.count) }
+            let height = zip(line, widths).map { index, assigned in
+                subviews[index].sizeThatFits(ProposedViewSize(width: assigned, height: nil)).height
+            }.max() ?? 0
+            var x: CGFloat = 0
+            for assigned in widths {
+                frames.append(CGRect(x: x, y: y, width: assigned, height: height))
+                x += assigned + spacing
+            }
+            y += height + spacing
+        }
+        return (width, frames)
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
-        let width = proposal.width ?? (ideal.map(\.width).reduce(0, +) + spacing * CGFloat(max(ideal.count - 1, 0)))
-        let lines = rows(ideal.map(\.width), width: width)
-        let height = lines.map { line in line.map { ideal[$0].height }.max() ?? 0 }.reduce(0, +) + spacing * CGFloat(max(lines.count - 1, 0))
-        return CGSize(width: width, height: height)
+        let result = measure(subviews, width: proposal.width)
+        return CGSize(width: result.width, height: result.frames.last?.maxY ?? 0)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
-        var y = bounds.minY
-        for line in rows(ideal.map(\.width), width: bounds.width) {
-            let height = line.map { ideal[$0].height }.max() ?? 0
-            let free = bounds.width - spacing * CGFloat(line.count - 1)
-            let wanted = line.map { ideal[$0].width }.reduce(0, +)
-            // One row: each takes what its words need plus an equal part of what's left. A row of its own or a shared
-            // second row: equal parts of the width.
-            let extra = line.count == subviews.count && wanted <= free ? (free - wanted) / CGFloat(line.count) : nil
-            var x = bounds.minX
-            for index in line {
-                let width = extra.map { ideal[index].width + $0 } ?? free / CGFloat(line.count)
-                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: width, height: height))
-                x += width + spacing
-            }
-            y += height + spacing
+        for (view, frame) in zip(subviews, measure(subviews, width: bounds.width).frames) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
         }
     }
 }
@@ -1289,7 +1310,7 @@ enum TaskGrid {
 struct TaskGridRow<Icon: View, Words: View>: View {
     var last = false
     var topLine = false
-    var minHeight: CGFloat = dp(40)
+    var minHeight: CGFloat = DeviceWord.isMac ? dp(40) : 44
     @ViewBuilder var icon: () -> Icon
     @ViewBuilder var text: () -> Words
 
@@ -1299,8 +1320,9 @@ struct TaskGridRow<Icon: View, Words: View>: View {
                 .font(Font.inkBot(.callout))
                 .frame(width: TaskGrid.icon)
             text()
-                .font(Font.inkBot(.callout))
+                .font(Font.inkBot(DeviceWord.isMac ? .callout : .body))
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, DeviceWord.isMac ? 0 : dp(6))
         }
         .padding(.horizontal, TaskGrid.edge)
         .frame(minHeight: minHeight)

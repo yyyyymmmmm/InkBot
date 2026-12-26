@@ -636,10 +636,11 @@ extension SessionStore {
     // MARK: - A row's status inputs
 
     /// Chats where an approval, a question, a sudo or a secret prompt waits (stored ids).
-    func setNeedsInput(_ ids: Set<String>, details: [String: String] = [:]) {
-        guard ids != needsInput || details != inputDetails else { return }
+    func setNeedsInput(_ ids: Set<String>, details: [String: String] = [:], kinds: [String: NeedsInput] = [:]) {
+        guard ids != needsInput || details != inputDetails || kinds != inputKinds else { return }
         needsInput = ids
         inputDetails = details
+        inputKinds = kinds
         rebuild()
     }
 

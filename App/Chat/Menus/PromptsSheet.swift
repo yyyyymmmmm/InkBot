@@ -74,7 +74,7 @@ final class PromptsPageModel {
     func saveDraft() {
         library.add(text: draft)
         Haptics.play(.success)
-        MenusHUD.show(String(localized: "Saved to Prompts"), in: host?.view)   // the hold menu's words for the same save
+        InkBotAnnounce.say(String(localized: "Saved to Prompts"))
     }
 
     /// The editor, for `prompt` or (nil) a new one.
@@ -145,18 +145,7 @@ struct PromptsView: View {
             } else {
                 Section {
                     ForEach(model.prompts) { prompt in
-                        Button { model.use(prompt) } label: { SavedPromptRow(prompt: prompt) }
-                            .contextMenu {
-                                Button { model.use(prompt) } label: { Label("Put in Message Box", systemImage: "text.insert") }
-                                Button { model.edit(prompt) } label: { Label("Edit…", systemImage: "pencil") }
-                                Button { model.copy(prompt) } label: { Label("Copy", systemImage: "doc.on.doc") }
-                                Button(role: .destructive) { model.delete(prompt) } label: { Label("Delete", systemImage: "trash") }
-                            }
-                            .springSwipeActions(edge: .leading, onFullSwipe: { model.edit(prompt) }) {
-                                Button { model.edit(prompt) } label: { Label("Edit", systemImage: "pencil") }.tint(Color.inkBotTint)
-                            }
-                            .accessibilityIdentifier("prompts.row.\(prompt.displayTitle)")
-                        .springDelete { model.delete(prompt) }
+                        promptRow(prompt)
                     }
                     .onDelete { model.delete(at: $0) }
                     .onMove { model.move(from: $0, to: $1) }
@@ -185,6 +174,31 @@ struct PromptsView: View {
             }
         }
         .accessibilityIdentifier("prompts.list")
+    }
+
+    @ViewBuilder private func promptRow(_ prompt: SavedPrompt) -> some View {
+        let row = Button { model.use(prompt) } label: { SavedPromptRow(prompt: prompt) }
+            .contextMenu {
+                Button { model.use(prompt) } label: { Label("Put in Message Box", systemImage: "text.insert") }
+                Button { model.edit(prompt) } label: { Label("Edit…", systemImage: "pencil") }
+                Button { model.copy(prompt) } label: { Label("Copy", systemImage: "doc.on.doc") }
+                Button(role: .destructive) { model.delete(prompt) } label: { Label("Delete", systemImage: "trash") }
+            }
+            .accessibilityIdentifier("prompts.row.\(prompt.displayTitle)")
+        let edit = SwipeCommand(String(localized: "Edit"), "pencil", InkBotPalette.actionBlue) { model.edit(prompt) }
+        if UIDevice.current.userInterfaceIdiom != .phone {
+            row.springSwipeActions(edge: .leading) { edit }
+                .springDelete { model.delete(prompt) }
+        } else if model.editing {
+            row
+        } else {
+            row.buttonStyle(.plain).deleteDisabled(true)
+                .springSwipeActions(receipt: String(localized: "Deleted")) {
+                    SwipeCommand(String(localized: "Delete"), "trash", InkBotPalette.actionRed,
+                                 role: .destructive) { model.delete(prompt) }
+                    edit
+                }
+        }
     }
 
     /// [mac] Stress test 2026-10-28 round 9: the Mac's empty state is drawn over the List, centred, when the sheet has
@@ -216,16 +230,24 @@ struct PromptsView: View {
 
 struct SavedPromptRow: View {
     var prompt: SavedPrompt
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         VStack(alignment: .leading, spacing: dp(4)) {
-            Text(prompt.displayTitle).foregroundStyle(Color.inkBotLabel).lineLimit(1)
+            Text(prompt.displayTitle)
+                .font(Font.inkBot(.body, weight: .medium))
+                .foregroundStyle(Color.inkBotLabel)
+                .lineLimit(size.isAccessibilitySize ? nil : 2)
             if !prompt.preview.isEmpty {
-                Text(prompt.preview).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(2)
+                Text(prompt.preview)
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
+                    .lineLimit(size.isAccessibilitySize ? 4 : 2)
             }
         }
-        .padding(.vertical, dp(2))
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .padding(.vertical, dp(4))
+        .frame(maxWidth: .infinity, minHeight: dp(44), alignment: .leading)
         .contentShape(Rectangle())
     }
 }

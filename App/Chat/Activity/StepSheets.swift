@@ -2,7 +2,7 @@ import UIKit
 
 // The step sheet, made complete (docs/spec/1x-activity.md §12): "Terminal" or the step's title, a subtitle, a coloured
 // diff, sections paged 20,000 characters at a time, server-side output paged through the performance plugin, Copy; and
-// the Steps sheet of In Header and Show Steps (§10.4), whose rows push the step inside the same sheet. Both are system
+// Turn History, whose rows push the step inside the same sheet. Both are system
 // sheets in `ChatSheet.wrap` (spec 06 §8.8).
 
 /// Reads a tool row's full output through the performance plugin (spec 03 §2.4). Off the main actor: Copy's whole
@@ -86,17 +86,20 @@ nonisolated struct StepOutputSource: Sendable {
 // MARK: - Step detail
 
 final class StepDetailViewController: UIViewController {
-    private let call: ToolCall
+    private var call: ToolCall
+    var callProvider: (() -> ToolCall?)?
     private var detail: ToolDetail?
     private let source: StepOutputSource?
     private let scroll = UIScrollView()
     private let stack = UIStackView()
+    private let progressLabel = ShelfText.label(InkBotFont.preferred(.subheadline), color: InkBotPalette.glassInk2)
     private var serverBlock: PagedTextBlock?
     private var serverPages: [Int] = [0]        // offsets of the pages seen (Previous goes back)
     private var serverPageIndex = 0
     private var serverNext: Int?
     private var serverTotal: Int?
     private var serverText: String?
+    private var requestedOffset: Int?
 
     /// `detail` updates in place when the fresh detail arrives (a cached head first, §12 item 7).
     var detailProvider: (() -> ToolDetail?)?
@@ -130,6 +133,11 @@ final class StepDetailViewController: UIViewController {
     /// "Terminal" for a command; else the step's own title ("Edited app.ts", "Ran 1 command").
     static func title(_ call: ToolCall) -> String {
         isTerminal(call) ? String(localized: "Terminal") : ChatRunSummary.summarize([call], live: call.state == .running)
+    }
+
+    static func duration(_ call: ToolCall) -> String? {
+        guard let seconds = call.durationSeconds, seconds.isFinite, seconds >= 0 else { return nil }
+        return ToolCards.formatDurationSeconds(seconds)
     }
 
     static func meta(_ call: ToolCall, detail: ToolDetail?) -> String? {
@@ -166,14 +174,34 @@ final class StepDetailViewController: UIViewController {
             stack.trailingAnchor.constraint(equalTo: sides.trailingAnchor, constant: -dp(16)),
         ])
         build()
-        if detail?.payloadRef != nil, source != nil { loadServerPage(offset: 0) }
     }
 
     /// The fresh detail arrived: redraw in place.
     func refresh() {
-        guard let fresh = detailProvider?(), fresh != detail else { return }
+        let nextCall = callProvider?() ?? call
+        let fresh = detailProvider?() ?? detail
+        guard nextCall != call || fresh != detail else { return }
+        // Progress can arrive many times per second. Preserve the scroll position and any selected output.
+        if call.state == .running, fresh == detail {
+            var updated = call
+            updated.progress = nextCall.progress
+            if updated == nextCall {
+                call = nextCall
+                if isViewLoaded { updateProgress() }
+                return
+            }
+        }
+        call = nextCall
         detail = fresh
-        build()
+        title = Self.title(call)
+        if isViewLoaded { build() }
+    }
+
+    private func updateProgress() {
+        let progress = call.progress
+        let text = [progress?.percent.map { "\($0)%" }, progress?.message].compactMap { $0 }.joined(separator: " · ")
+        progressLabel.text = text
+        progressLabel.isHidden = text.isEmpty
     }
 
     private func build() {
@@ -183,6 +211,7 @@ final class StepDetailViewController: UIViewController {
         let stepTitle = ChatRunSummary.summarize([call], live: call.state == .running)
         if Self.isTerminal(call) {
             let heading = ShelfText.label(InkBotFont.preferred(.headline))
+            heading.accessibilityTraits.insert(.header)
             heading.text = stepTitle
             stack.addArrangedSubview(heading)
         }
@@ -193,11 +222,19 @@ final class StepDetailViewController: UIViewController {
             if !path.isEmpty, path != stepTitle { subtitle.append(path) }
         }
         if let meta = Self.meta(call, detail: detail) { subtitle.append(meta) }
+        else if call.state == .running { subtitle.append(String(localized: "Running")) }
+        if let duration = Self.duration(call) { subtitle.append(duration) }
         if !subtitle.isEmpty {
-            let sub = ShelfText.label(InkBotFont.preferred(.footnote), color: call.state == .failed ? ChatPalette.red : ChatPalette.label2)
+            let color = call.state == .failed ? ChatPalette.red : call.state == .running ? ChatPalette.tintText : InkBotPalette.glassInk2
+            let sub = ShelfText.label(InkBotFont.preferred(.footnote), color: color)
             sub.text = subtitle.joined(separator: " · ")
             sub.accessibilityIdentifier = "step.subtitle"
             stack.addArrangedSubview(sub)
+        }
+        if call.state == .running {
+            progressLabel.accessibilityIdentifier = "step.progress"
+            updateProgress()
+            stack.addArrangedSubview(progressLabel)
         }
         if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(dp(16), after: last) }
         // [screen] The step's screenshot, or the note that the gateway no longer has it.
@@ -233,20 +270,30 @@ final class StepDetailViewController: UIViewController {
         }
         // Output: the server's pages, else the detail's sections.
         if detail?.payloadRef != nil, source != nil {
-            addLabel(String(localized: "Output"))
-            let block = PagedTextBlock(text: serverText ?? String(localized: "Loading output…"), mono: serverText != nil)
-            block.onPrevious = { [weak self] in self?.serverPrevious() }
-            block.onNext = { [weak self] in self?.serverNextPage() }
-            block.onRetry = { [weak self] in self?.loadServerPage(offset: self?.serverPages.last ?? 0) }
-            serverBlock = block
+            addLabel(call.state == .failed ? String(localized: "Error") : String(localized: "Output"))
+            // Keep the current page, loading indicator and retry target through live metadata refreshes.
+            let block = serverBlock ?? PagedTextBlock(text: String(localized: "Loading output…"), mono: false)
+            if serverBlock == nil {
+                block.onPrevious = { [weak self] in self?.serverPrevious() }
+                block.onNext = { [weak self] in self?.serverNextPage() }
+                block.onRetry = { [weak self] in
+                    guard let self, let offset = self.requestedOffset else { return }
+                    self.loadServerPage(offset: offset)
+                }
+                serverBlock = block
+                updateServerPager()
+                loadServerPage(offset: 0)
+            }
             stack.addArrangedSubview(block)
             stack.setCustomSpacing(dp(20), after: block)
-            updateServerPager()
         } else if let detail {
             if detail.stdout != nil || detail.stderr != nil {
                 addSection(String(localized: "Output"), detail.stdout)
                 addSection(String(localized: "Error Output"), detail.stderr)
-            } else if !(isEdit && !diff.isEmpty) {
+                if call.state == .failed, detail.errorText != detail.stderr, detail.errorText != detail.stdout {
+                    addSection(String(localized: "Error"), detail.errorText)
+                }
+            } else if call.state == .failed || !(isEdit && !diff.isEmpty) {
                 let text = detail.errorText ?? detail.detail ?? call.summary
                 addSection(call.state == .failed ? String(localized: "Error") : String(localized: "Output"), gone ? ToolScreenshots.expiredOutput(text) : text)   // [screen]
             }
@@ -254,11 +301,7 @@ final class StepDetailViewController: UIViewController {
         } else {
             addSection(call.state == .failed ? String(localized: "Error") : String(localized: "Output"), call.summary)
         }
-        // The tool cards' words ("12m 34s"), not "754.3 s".
-        if let d = call.durationSeconds, !ToolCards.formatDurationSeconds(d).isEmpty {
-            addSection(String(localized: "Duration"), ToolCards.formatDurationSeconds(d), mono: false)
-        }
-        if !stack.arrangedSubviews.contains(where: { $0 is PagedTextBlock || $0 is DiffPanel }) {
+        if call.state != .running, !stack.arrangedSubviews.contains(where: { $0 is PagedTextBlock || $0 is DiffPanel }) {
             addSection(String(localized: "Details"), String(localized: "No details for this step."), mono: false)
         }
         if detail?.isCacheCopy == true {
@@ -266,6 +309,7 @@ final class StepDetailViewController: UIViewController {
             note.text = String(localized: "Showing the start. The rest loads when the chat finishes opening.")
             stack.addArrangedSubview(note)
         }
+        guard stack.arrangedSubviews.contains(where: { $0 is PagedTextBlock || $0 is DiffPanel }) else { return }
         // Copy.
         var config = UIButton.Configuration.inkBotSheetAction()   // [glass-design] solid like the cards, not glass on the glass
         config.title = String(localized: "Copy")
@@ -282,8 +326,9 @@ final class StepDetailViewController: UIViewController {
     }
 
     private func addLabel(_ text: String) {
-        let label = ShelfText.label(InkBotFont.preferred(.footnote), color: ChatPalette.label2)
+        let label = ShelfText.label(InkBotFont.style(.footnote, weight: .medium), color: InkBotPalette.glassInk2)
         label.text = text
+        label.accessibilityTraits.insert(.header)
         stack.addArrangedSubview(label)
         stack.setCustomSpacing(dp(6), after: label)
     }
@@ -302,11 +347,13 @@ final class StepDetailViewController: UIViewController {
 
     private func loadServerPage(offset: Int) {
         guard let source else { return }
+        requestedOffset = offset
         serverBlock?.setBusy(true)
         Task { [weak self] in
             do {
                 let page = try await source.page(offset: offset)
                 guard let self else { return }
+                self.requestedOffset = nil
                 self.serverText = page.text
                 self.serverNext = page.nextOffset
                 self.serverTotal = page.total
@@ -318,16 +365,21 @@ final class StepDetailViewController: UIViewController {
                 self.updateServerPager()
             } catch let failure as StepOutputSource.Failure {
                 guard let self else { return }
+                self.serverBlock?.setBusy(false)
                 switch failure {
                 case .gone: self.serverBlock?.setText(String(localized: "This output is no longer available."), mono: false)
                 case .unavailable: self.serverBlock?.setText(String(localized: "This version of Hermes can’t page the output. Copy gets all of it."), mono: false)
                 case .refused(let words): self.serverBlock?.setText(words, mono: false)
-                default: self.serverBlock?.showRetry(String(localized: "Couldn’t load this page. \(DeviceWord.Tap) to retry."))
+                default: self.showPageRetry()
                 }
             } catch {
-                self?.serverBlock?.showRetry(String(localized: "Couldn’t load this page. \(DeviceWord.Tap) to retry."))
+                self?.showPageRetry()
             }
         }
+    }
+
+    private func showPageRetry() {
+        serverBlock?.showRetry(String(localized: "Couldn’t load this page. \(DeviceWord.Tap) to retry."), keepPage: serverText != nil)
     }
 
     private func updateServerPager() {
@@ -353,6 +405,7 @@ final class StepDetailViewController: UIViewController {
         var parts: [String] = []
         if let diff = detail?.inlineDiff.map(StepRules.stripChrome), !diff.isEmpty { parts.append(diff) }
         for case let block as PagedTextBlock in stack.arrangedSubviews where block !== serverBlock { parts.append(block.fullText) }
+        if let duration = Self.duration(call) { parts.append(duration) }
         func finish(_ extra: String?, note: String?) {
             var all = parts
             if let extra { all.append(extra) }
@@ -405,20 +458,38 @@ final class PagedTextBlock: UIView {
         body.textColor = ChatPalette.label
         previousButton.setTitle(String(localized: "Previous"), for: .normal)
         nextButton.setTitle(String(localized: "Next"), for: .normal)
+        for button in [previousButton, nextButton] {
+            button.titleLabel?.font = InkBotFont.preferred(.subheadline)
+            button.titleLabel?.adjustsFontForContentSizeCategory = true
+            button.titleLabel?.numberOfLines = 0
+        }
+        position.adjustsFontForContentSizeCategory = true
         position.font = InkBotFont.preferred(.footnote)
         position.textColor = ChatPalette.label2
         position.textAlignment = .center
         previousButton.addAction(UIAction { [weak self] _ in self?.go(-1) }, for: .touchUpInside)
         nextButton.addAction(UIAction { [weak self] _ in self?.go(1) }, for: .touchUpInside)
-        for b in [previousButton, nextButton] { b.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true }
+        for b in [previousButton, nextButton] {
+            let minimum = b.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44))
+            minimum.priority = .defaultHigh
+            minimum.isActive = true
+        }
         pager.addArrangedSubview(previousButton)
         pager.addArrangedSubview(position)
         pager.addArrangedSubview(nextButton)
         pager.distribution = .equalSpacing
+        pager.axis = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (block: PagedTextBlock, _) in
+            block.pager.axis = block.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
+        }
         pager.isLayoutMarginsRelativeArrangement = true
         pager.layoutMargins = UIEdgeInsets(top: 0, left: dp(12), bottom: dp(4), right: dp(12))
         retry.isHidden = true
         retry.titleLabel?.numberOfLines = 0
+        retry.titleLabel?.textAlignment = .center
+        let retryHeight = retry.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44))
+        retryHeight.priority = .defaultHigh
+        retryHeight.isActive = true
         retry.addAction(UIAction { [weak self] _ in self?.onRetry?() }, for: .touchUpInside)
         let column = UIStackView(arrangedSubviews: [body, retry, pager])
         column.axis = .vertical
@@ -438,6 +509,7 @@ final class PagedTextBlock: UIView {
 
     func setText(_ text: String, mono: Bool) {
         fullText = text
+        body.isHidden = false
         retry.isHidden = true
         body.font = mono ? UIFontMetrics(forTextStyle: .footnote).scaledFont(for: InkBotFont.mono(ofSize: 13, weight: .regular))
             : InkBotFont.preferred(.footnote)
@@ -445,10 +517,15 @@ final class PagedTextBlock: UIView {
         render()
     }
 
-    func setBusy(_ busy: Bool) { body.alpha = busy ? 0.5 : 1 }
+    func setBusy(_ busy: Bool) {
+        body.alpha = busy ? 0.65 : 1
+        pager.isUserInteractionEnabled = !busy
+        retry.isEnabled = !busy
+    }
 
-    func showRetry(_ text: String) {
+    func showRetry(_ text: String, keepPage: Bool) {
         setBusy(false)
+        body.isHidden = !keepPage
         retry.setTitle(text, for: .normal)
         retry.isHidden = false
     }
@@ -550,31 +627,38 @@ final class PaddedLabel: UILabel {
     override func drawText(in rect: CGRect) { super.drawText(in: rect.inset(by: padding)) }
 }
 
-// MARK: - Steps (In Header, Show Steps)
+// MARK: - Turn history
 
-/// "Steps": the turn's tool calls as a timeline (live while it runs) — a badge per step on a rail down the leading
-/// edge, and beside it the step's own card: its words, how long it took, its code; a card pushes its step sheet inside
-/// the same sheet (DECISION: pages in one sheet, M:sheet-pages.md).
-/// [glass-design] Owner 2026-11-01 ("the tool calls look bad with all of the Liquid Glass"): the steps were one solid
-/// group the height of the sheet, so the glass showed only as a tinted rim around a grey slab. Each step is now its
-/// own card with the glass between them, and the badges and rail stand on the glass.
+/// A single timeline for the latest turn or a selected reply. Details push inside the same sheet.
 final class StepsListViewController: UITableViewController {
     struct Step { var messageId: String; var call: ToolCall }
     private var steps: [Step]
-    private let live: Bool
+    private var live: Bool
     var openStep: ((Step) -> UIViewController)?
     /// [mac-layout] The Mac inspector's narrow panel: smaller words, so a file path isn't four lines (sweep 2026-11-03).
     /// [inspector] Owner 2026-11-09: there the steps are the panel's flat rows (`StepPanelCell`) under a grey summary
-    /// line, not the sheet's cards on a rail.
-    var compact = false { didSet { if isViewLoaded { dressForPanel(); updateSubtitle(); updateEmptyLine(); tableView.reloadData() } } }
-    private weak var copyItem: UIBarButtonItem?
+    /// line.
+    var compact = false { didSet { if isViewLoaded { dressForPanel(); updateInspectorSummary(); refreshThought(); updateEmptyLine(); tableView.reloadData() } } }
+    private var copyItem: UIBarButtonItem?
+    /// These fields have already passed the session's visibility checks. A plan never replaces the summary.
+    private var visiblePlan: String?
+    private var visibleThought: String?
+    private var thoughtButton: UIButton?
+    private var planView: UIStackView?
+    private let planText = ShelfText.label(InkBotFont.preferred(.subheadline), color: InkBotPalette.glassInk2)
+    private var prefersExpandedThought: Bool?
+    private var thoughtHeader: UIStackView?
+    private var thoughtBlock: PagedTextBlock?
+    private var thoughtPage = 0
+    private var thoughtPages = 0
+    private var fittedWidth: CGFloat = 0
+    private let thoughtPageSize = 480
 
     init(steps: [Step], live: Bool) {
         self.steps = steps
         self.live = live
-        // Plain: each row draws its own card (`StepLineCell`), so no group clips them into one.
         super.init(style: .plain)
-        title = String(localized: "Steps")
+        title = String(localized: "Work process")
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -585,19 +669,179 @@ final class StepsListViewController: UITableViewController {
         tableView.register(StepLineCell.self, forCellReuseIdentifier: "step")
         tableView.register(StepPanelCell.self, forCellReuseIdentifier: "panel")
         tableView.accessibilityIdentifier = "steps.list"
-        // The rail joins the rows, so no rules between them; the first card starts just under the bar.
+        #if targetEnvironment(macCatalyst)
+        MacHover.rows(tableView)
+        #endif
+        // The rail joins consecutive rows. Leave room for the optional thought header.
         tableView.separatorStyle = .none
         tableView.sectionHeaderTopPadding = 0
         tableView.sectionHeaderHeight = 0
         tableView.tableHeaderView = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: dp(4)))
         tableView.tableFooterView = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: dp(12)))
         dressForPanel()
-        updateSubtitle()
+        updateInspectorSummary()
         let copy = UIBarButtonItem(title: String(localized: "Copy"), image: nil, primaryAction: UIAction { [weak self] _ in self?.copyAll() })
         copy.accessibilityIdentifier = "steps.copy"
-        navigationItem.rightBarButtonItem = copy
         copyItem = copy
+        updateCopyButton()
+        refreshThought()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (page: StepsListViewController, _) in
+            page.fitThought(force: true)
+        }
         updateEmptyLine()
+    }
+
+    private func updateCopyButton() {
+        guard let copyItem else { return }
+        // Keep the sheet close item in place on Catalyst. Copy is deliberately limited to tool calls.
+        var items = (navigationItem.rightBarButtonItems ?? []).filter { $0 !== copyItem }
+        if !steps.isEmpty { items.append(copyItem) }
+        navigationItem.rightBarButtonItems = items.isEmpty ? nil : items
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        fitThought()
+    }
+
+    private func fitThought(force: Bool = false) {
+        guard let header = thoughtHeader, !compact else { return }
+        let width = tableView.bounds.width
+        guard width > 0, force || abs(fittedWidth - width) > 0.5 else { return }
+        fittedWidth = width
+        let size = header.systemLayoutSizeFitting(CGSize(width: width, height: 0),
+                                                withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
+        let frame = CGRect(x: 0, y: 0, width: width, height: ceil(size.height))
+        guard tableView.tableHeaderView !== header || header.frame != frame else { return }
+        header.frame = frame
+        tableView.tableHeaderView = header
+    }
+
+    func apply(_ record: ChatActivityController.TurnHistory) {
+        let headerChanged = visiblePlan != record.plan || visibleThought != record.thought
+        let hadHeader = thoughtHeader != nil
+        live = record.running
+        visiblePlan = record.plan
+        visibleThought = record.thought
+        if headerChanged, isViewLoaded { refreshThought() }
+        update(record.steps)
+        guard isViewLoaded else { return }
+        if steps.isEmpty, hadHeader != (thoughtHeader != nil) { tableView.reloadData() }
+    }
+
+    func finishFollowing() {
+        live = false
+    }
+
+    private func refreshThought() {
+        guard !compact, visiblePlan != nil || visibleThought != nil else {
+            if thoughtHeader != nil, !compact { tableView.tableHeaderView = nil }
+            thoughtHeader = nil
+            planView = nil
+            thoughtButton = nil
+            thoughtBlock = nil
+            thoughtPage = 0
+            return
+        }
+        if thoughtHeader != nil, planText.text == visiblePlan, (planView != nil) == (visiblePlan != nil),
+           thoughtButton != nil, visibleThought != nil {
+            // A new summary token in a collapsed section doesn't change any measured content.
+            if thoughtBlock != nil { renderThought() }
+            return
+        }
+        let header = thoughtHeader ?? UIStackView()
+        if thoughtHeader == nil {
+            header.axis = .vertical
+            header.isLayoutMarginsRelativeArrangement = true
+            header.directionalLayoutMargins = .init(top: dp(6), leading: dp(16), bottom: dp(6), trailing: dp(16))
+            thoughtHeader = header
+        }
+        if let plan = visiblePlan {
+            if planView == nil {
+                let title = ShelfText.label(InkBotFont.preferred(.headline))
+                title.text = String(localized: "Plan for this turn")
+                title.accessibilityTraits = .header
+                title.accessibilityIdentifier = "steps.plan.title"
+                planText.accessibilityIdentifier = "steps.plan"
+                let group = UIStackView(arrangedSubviews: [title, planText])
+                group.axis = .vertical
+                group.spacing = dp(6)
+                group.isLayoutMarginsRelativeArrangement = true
+                group.directionalLayoutMargins = .init(top: dp(6), leading: 0, bottom: dp(8), trailing: 0)
+                header.insertArrangedSubview(group, at: 0)
+                planView = group
+            }
+            if planText.text != plan { planText.text = plan }
+        } else {
+            planView?.removeFromSuperview()
+            planView = nil
+            planText.text = nil
+        }
+        if visibleThought == nil {
+            thoughtButton?.removeFromSuperview()
+            thoughtButton = nil
+            thoughtBlock?.removeFromSuperview()
+            thoughtBlock = nil
+            thoughtPage = 0
+        } else if thoughtButton == nil {
+            var config = UIButton.Configuration.plain()
+            config.title = String(localized: "Summary")
+            config.imagePlacement = .trailing
+            config.imagePadding = dp(8)
+            config.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
+            config.baseForegroundColor = ChatPalette.label
+            config.contentInsets = .zero
+            let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
+                guard let self else { return }
+                prefersExpandedThought = thoughtBlock == nil
+                setThoughtExpanded(thoughtBlock == nil)
+                Haptics.play(.selection)
+            })
+            button.contentHorizontalAlignment = .leading
+            button.accessibilityIdentifier = "steps.thought"
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true
+            header.addArrangedSubview(button)
+            thoughtButton = button
+            setThoughtExpanded(prefersExpandedThought ?? (visiblePlan == nil && steps.isEmpty))
+        }
+        if thoughtBlock != nil { renderThought() }
+        fitThought(force: true)
+    }
+
+    private func setThoughtExpanded(_ expanded: Bool) {
+        guard let header = thoughtHeader, let button = thoughtButton else { return }
+        thoughtPage = 0
+        if expanded {
+            let block = PagedTextBlock(text: "", mono: false)
+            block.onPrevious = { [weak self] in self?.renderThought(delta: -1) }
+            block.onNext = { [weak self] in self?.renderThought(delta: 1) }
+            header.addArrangedSubview(block)
+            thoughtBlock = block
+            renderThought()
+        } else {
+            thoughtBlock?.removeFromSuperview()
+            thoughtBlock = nil
+        }
+        button.configuration?.image = UIImage(systemName: expanded ? "chevron.down" : "chevron.forward")
+        button.accessibilityValue = expanded ? String(localized: "Expanded") : String(localized: "Collapsed")
+        fitThought(force: true)
+    }
+
+    private func renderThought(delta: Int = 0) {
+        guard let text = visibleThought, let block = thoughtBlock else { return }
+        // Bound the measured text even if a provider sent a long explanation.
+        let pages = max(1, (text.count + thoughtPageSize - 1) / thoughtPageSize)
+        thoughtPage = max(0, min(thoughtPage + delta, pages - 1))
+        let snippet = String(text.dropFirst(thoughtPage * thoughtPageSize).prefix(thoughtPageSize))
+        guard delta != 0 || pages != thoughtPages || block.fullText != snippet else { return }
+        thoughtPages = pages
+        if block.fullText != snippet { block.setText(snippet, mono: false) }
+        block.setPager(pages > 1 ? (thoughtPage + 1, pages, thoughtPage > 0, thoughtPage < pages - 1) : nil)
+        fitThought(force: true)
+        if delta != 0 {
+            tableView.setContentOffset(CGPoint(x: 0, y: -tableView.adjustedContentInset.top), animated: !InkBotMotion.reduced)
+            UIAccessibility.post(notification: .layoutChanged, argument: block)
+        }
     }
 
     /// [mac-layout] Mac polish #61: in the inspector the empty line stands where its other tabs' do (the panel's middle,
@@ -627,23 +871,17 @@ final class StepsListViewController: UITableViewController {
         tableView.backgroundView = host
     }
 
-    /// "3 steps · 12s", "4 steps · 1 running", "2 steps · 1 failed · 8.4s".
-    static func subtitle(_ calls: [ToolCall]) -> String {
+    /// The Mac inspector has its own header. In the sheet, state belongs to each tool row.
+    private func updateInspectorSummary() {
+        guard compact, isViewLoaded else { return }
+        guard !steps.isEmpty else { tableView.tableHeaderView = nil; return }
+        let calls = steps.map(\.call)
         var parts = [calls.count == 1 ? String(localized: "1 step") : String(localized: "\(calls.count) steps")]
         let running = calls.filter { $0.state == .running }.count
         let failed = calls.filter { $0.state == .failed }.count
         if running > 0 { parts.append(String(localized: "\(running) running")) }
         if failed > 0 { parts.append(String(localized: "\(failed) failed")) }
-        let seconds = calls.compactMap(\.durationSeconds).reduce(0, +)
-        if running == 0, seconds > 0 { parts.append(ToolCards.formatDurationSeconds(seconds)) }
-        return parts.joined(separator: " · ")
-    }
-
-    private func updateSubtitle() {
-        navigationItem.subtitle = Self.subtitle(steps.map(\.call))
-        guard compact, isViewLoaded else { return }
-        // [inspector] The sheet's subtitle, as the grey line over the panel's rows.
-        tableView.tableHeaderView = steps.isEmpty ? nil : InspectorLook.summary(Self.subtitle(steps.map(\.call)))
+        tableView.tableHeaderView = InspectorLook.summary(parts.joined(separator: " · "))
     }
 
     private func dressForPanel() {
@@ -654,15 +892,28 @@ final class StepsListViewController: UITableViewController {
 
     /// The live list moved on.
     func update(_ next: [Step]) {
-        guard next.map(\.call) != steps.map(\.call) else { return }
+        let stable = next.count == steps.count && steps.indices.allSatisfy {
+            next[$0].messageId == steps[$0].messageId && next[$0].call.id == steps[$0].call.id
+        }
+        let changed = stable ? steps.indices.filter { next[$0].call != steps[$0].call } : []
+        guard !stable || !changed.isEmpty else { return }
         // Following the run: the reader hasn't scrolled, or the newest row is in sight, so the running one stays in
         // sight as rows arrive. A reader who scrolled back (to the top, too) keeps their place.
-        let follow = live && isViewLoaded && (steps.isEmpty || !userScrolled || lastRowVisible)
+        let follow = live && thoughtBlock == nil && isViewLoaded && !tableView.isDragging && !tableView.isDecelerating &&
+            !InkBotAccessibility.voiceOver && (steps.isEmpty || !userScrolled || lastRowVisible)
         let grew = next.count > steps.count
         steps = next
-        updateSubtitle()
-        updateEmptyLine()
-        tableView.reloadData()
+        guard isViewLoaded else { return }
+        if steps.isEmpty || grew { updateCopyButton() }
+        updateInspectorSummary()
+        if stable {
+            UIView.performWithoutAnimation {
+                tableView.reconfigureRows(at: changed.map { IndexPath(row: $0, section: 0) })
+            }
+        } else {
+            updateEmptyLine()
+            tableView.reloadData()
+        }
         guard follow, grew, let row = steps.lastIndex(where: { $0.call.state == .running }) ?? steps.indices.last else { return }
         tableView.layoutIfNeeded()
         tableView.scrollToRow(at: IndexPath(row: row, section: 0), at: .bottom, animated: !InkBotMotion.reduced)
@@ -690,16 +941,17 @@ final class StepsListViewController: UITableViewController {
             return cell
         }
         let cell = tableView.dequeueReusableCell(withIdentifier: "step", for: indexPath) as! StepLineCell
+        cell.accessibilityIdentifier = "steps.step.\(indexPath.row)"
         cell.configure(steps[indexPath.row].call, first: indexPath.row == 0, last: indexPath.row == steps.count - 1)
-        cell.setCompact(compact)
         return cell
     }
 
     override func tableView(_ tableView: UITableView, viewForFooterInSection section: Int) -> UIView? {
-        guard steps.isEmpty, !compact else { return nil }   // the inspector's: `updateEmptyLine`
+        guard steps.isEmpty, !compact, thoughtHeader == nil else { return nil }   // the inspector's: `updateEmptyLine`
         // [glass-design] On the glass itself: the primary label there (label 2 measured 3.2:1 over the blurred chat).
         let label = ShelfText.label(InkBotFont.preferred(.subheadline), color: InkBotPalette.glassInk2)
-        label.text = live ? String(localized: "No steps yet.") : String(localized: "This reply ran no tools.")
+        // An empty visible timeline can also mean the gateway hid its tools.
+        label.text = String(localized: "No activity in this turn yet.")
         label.textAlignment = .center
         let host = UIView()
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -714,296 +966,225 @@ final class StepsListViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {
-        steps.isEmpty && !compact ? UITableView.automaticDimension : .leastNonzeroMagnitude
+        steps.isEmpty && !compact && thoughtHeader == nil ? UITableView.automaticDimension : .leastNonzeroMagnitude
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        tableView.deselectRow(at: indexPath, animated: true)
-        guard let page = openStep?(steps[indexPath.row]) else { return }
+        tableView.deselectRow(at: indexPath, animated: !InkBotMotion.reduced)
+        guard steps.indices.contains(indexPath.row), let page = openStep?(steps[indexPath.row]) else { return }
         Haptics.play(.selection)
-        navigationController?.pushViewController(page, animated: true)
+        navigationController?.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 
     private func copyAll() {
+        guard !steps.isEmpty else { return }
         UIPasteboard.general.string = steps.map { ToolLines.line($0.call).copyText }.joined(separator: "\n")
         Haptics.play(.success)
         InkBotToast.copied(in: self)   // [toast] the one "Copied"
     }
 }
 
-/// One timeline row: a round badge with the step's emoji on a rail that joins the rows above and below, both on the
-/// sheet's page (the glass, at half height) · beside it the step's own card: the line's words (Body, wraps) with its
-/// time and a chevron at the trailing edge (the braille spinner while it runs, "Failed" in red when it failed) · its
-/// code under the words, full width, up to 3 lines each cut at the edge rather than wrapped · the finished call's
-/// short note ("10 KB output") in Footnote.
-/// [glass-design] The card and the badge are solid (no glass on glass, words on a card); the rail is a line, not words.
+/// Use the call's identity, not a localized verb, to keep symbols consistent across languages.
+nonisolated extension ChatGlyph {
+    static func step(_ call: ToolCall) -> ChatGlyph {
+        if call.state == .failed { return .error }
+        let name = call.name.hasPrefix("functions.") ? String(call.name.dropFirst("functions.".count)) : call.name
+        switch name {
+        case "message_agent": return .message
+        case "cronjob_manage": return .clock
+        case "read_file", "skill_view", "tool_describe": return .file
+        case "hermes_tool_search", "session_search": return .explore
+        default: break
+        }
+        switch ChatRunSummary.category(name) {
+        case .edit, .read: return .file
+        case .explore, .search, .browse, .analyze: return .explore
+        case .run: return .terminal
+        case .delegate: return .subagent
+        case .interact, .other: return .other
+        }
+    }
+}
+
+/// History is quiet even when tools run concurrently. Only the chat's main status animates.
+final class TurnStepGlyph: UIView {
+    var glyph = ChatGlyph.other { didSet { if oldValue != glyph { setNeedsDisplay() } } }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        contentMode = .redraw
+        isUserInteractionEnabled = false
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func tintColorDidChange() {
+        super.tintColorDidChange()
+        setNeedsDisplay()
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        context.setLineWidth(glyph.lineWidth)
+        context.setStrokeColor(tintColor.cgColor)
+        context.addPath(glyph.path(size: min(bounds.width, bounds.height)))
+        context.strokePath()
+    }
+}
+
+/// A step reads as one item in a continuous timeline. The full command and output open on tap.
 final class StepLineCell: UITableViewCell {
-    private let card = UIView()
-    private let badge = UIView()
-    /// A failed step's red wash over the badge's solid fill.
-    private let badgeWash = UIView()
-    private let emoji = UILabel()
+    private let mark = TurnStepGlyph()
     private let railUp = UIView()
     private let railDown = UIView()
-    private let hoverFill = UIView()
     private let text = UILabel()
     private let meta = UILabel()
-    private let chevron = UIImageView()
-    /// The code block: one label per line so each is cut at the edge (a label cuts only its last line).
-    private let code = UIView()
-    private let codeLines = UIStackView()
+    private let code = UILabel()
     private let note = UILabel()
-    /// The braille spinner every other running step in the activity UI shows (§7.4).
-    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: InkBotFont.symbolSize(17, like: .body, cap: 28))
-    private var running = false
 
-    static let codeLineCount = 3
-    /// Words inside a card, from its edges; the code block's corners are the card's less this, so the two nest.
-    static let cardPadding: CGFloat = MacIdiom.pt(12)
-    static let codeRadius: CGFloat = MacIdiom.pt(8)
-    /// The glass between two cards.
-    static let cardGap: CGFloat = MacIdiom.pt(8)
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        backgroundConfiguration = .clear()
-        let side = InkBotFont.symbolSize(30, like: .body, cap: 44)
-        badge.layer.cornerRadius = side / 2
-        badge.layer.cornerCurve = .circular
-        badge.clipsToBounds = true
-        badgeWash.backgroundColor = ChatPalette.red.withAlphaComponent(0.18)
-        emoji.font = InkBotFont.scaled(15, like: .body, cap: 22)
-        emoji.textAlignment = .center
+        backgroundColor = .clear
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        let pressed = UIView()
+        #if targetEnvironment(macCatalyst)
+        pressed.backgroundColor = MacSelection.fill(selected: true, pressed: false, in: .list) ?? InkBotPalette.cellPressed
+        #else
+        pressed.backgroundColor = InkBotPalette.cellPressed
+        #endif
+        selectedBackgroundView = pressed
         for rail in [railUp, railDown] { rail.backgroundColor = ChatPalette.separator }
-        card.layer.cornerCurve = .continuous
 
-        text.font = InkBotFont.preferred(.body)
-        text.adjustsFontForContentSizeCategory = true
-        text.numberOfLines = 0
+        text.font = InkBotFont.scaled(15, like: .subheadline)
+        text.textColor = ChatPalette.label
+        text.lineBreakMode = .byTruncatingTail
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        meta.font = InkBotFont.digits(15, like: .subheadline)
-        meta.adjustsFontForContentSizeCategory = true
+        meta.font = InkBotFont.digits(13, like: .footnote)
         meta.setContentHuggingPriority(.required, for: .horizontal)
-        meta.setContentCompressionResistancePriority(.required, for: .horizontal)
-        chevron.image = UIImage(systemName: "chevron.right",
-                                withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.style(.footnote, weight: .semibold)))
-        chevron.tintColor = InkBotPalette.cardNote   // [glass-design] label 3 measured 2.1:1 on the card
+        code.font = InkBotFont.mono(13, like: .footnote)
+        code.lineBreakMode = .byTruncatingMiddle
+        code.textColor = InkBotPalette.glassInk2
+        note.font = InkBotFont.scaled(13, like: .footnote)
+        note.textColor = InkBotPalette.glassInk2
+        for label in [text, meta, code, note] { label.adjustsFontForContentSizeCategory = true }
+
+        let chevron = UIImageView(image: UIImage(systemName: "chevron.forward",
+            withConfiguration: UIImage.SymbolConfiguration(textStyle: .caption1, scale: .small)))
+        chevron.tintColor = InkBotPalette.glassInk2
         chevron.contentMode = .center
         chevron.setContentHuggingPriority(.required, for: .horizontal)
         chevron.setContentCompressionResistancePriority(.required, for: .horizontal)
-        spinner.setContentHuggingPriority(.required, for: .horizontal)
-
-        codeLines.axis = .vertical
-        codeLines.spacing = dp(2)
-        codeLines.translatesAutoresizingMaskIntoConstraints = false
-        code.addSubview(codeLines)
-        NSLayoutConstraint.activate([
-            codeLines.topAnchor.constraint(equalTo: code.topAnchor, constant: dp(8)),
-            codeLines.bottomAnchor.constraint(equalTo: code.bottomAnchor, constant: -dp(8)),
-            codeLines.leadingAnchor.constraint(equalTo: code.leadingAnchor, constant: dp(10)),
-            codeLines.trailingAnchor.constraint(equalTo: code.trailingAnchor, constant: -dp(10)),
-        ])
-        for _ in 0...Self.codeLineCount {      // the lines, then "+N more lines"
-            let label = UILabel()
-            label.font = InkBotFont.mono(13, like: .footnote)
-            label.adjustsFontForContentSizeCategory = true
-            label.lineBreakMode = .byTruncatingTail
-            codeLines.addArrangedSubview(label)
-        }
-        code.backgroundColor = InkBotPalette.sheetCode
-        code.layer.cornerRadius = Self.codeRadius
-        code.layer.cornerCurve = .continuous
-        note.font = InkBotFont.preferred(.footnote)
-        note.adjustsFontForContentSizeCategory = true
-        note.textColor = InkBotPalette.cardNote
-        note.numberOfLines = 1
-
-        let head = UIStackView(arrangedSubviews: [text, meta, spinner, chevron])
-        head.spacing = dp(6)
-        head.alignment = .firstBaseline
+        let words = UIStackView(arrangedSubviews: [text, meta])
+        // Give the spare column width to the space after the disclosure. The
+        // title, duration and arrow read as one unit even above a long preview.
+        let space = UIView()
+        space.isUserInteractionEnabled = false
+        space.heightAnchor.constraint(equalToConstant: dp(1)).isActive = true
+        space.widthAnchor.constraint(greaterThanOrEqualToConstant: 0).isActive = true
+        let head = UIStackView(arrangedSubviews: [words, chevron, space])
+        head.spacing = dp(4)
+        head.setCustomSpacing(0, after: chevron)
+        head.alignment = .center
         let column = UIStackView(arrangedSubviews: [head, code, note])
         column.axis = .vertical
-        column.spacing = dp(8)
-        column.setCustomSpacing(dp(6), after: code)
+        column.spacing = dp(4)
+        let fit = { [words, text, meta, note] (category: UIContentSizeCategory) in
+            let large = category.isAccessibilityCategory
+            words.axis = large ? .vertical : .horizontal
+            words.spacing = dp(4)
+            words.alignment = large ? .leading : .firstBaseline
+            text.numberOfLines = large ? 0 : 2
+            meta.numberOfLines = large ? 0 : 1
+            meta.setContentCompressionResistancePriority(large ? .defaultHigh : .required, for: .horizontal)
+            note.numberOfLines = large ? 0 : 2
+        }
+        fit(traitCollection.preferredContentSizeCategory)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (cell: StepLineCell, _) in
+            fit(cell.traitCollection.preferredContentSizeCategory)
+        }
+        for view in [mark, railUp, railDown, column] as [UIView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            contentView.addSubview(view)
+        }
 
-        for v in [card, hoverFill, railUp, railDown, badge, badgeWash, emoji, column] as [UIView] {
-            v.translatesAutoresizingMaskIntoConstraints = false
-        }
-        hoverFill.isUserInteractionEnabled = false
-        hoverFill.alpha = 0
-        card.clipsToBounds = true
-        badge.addSubview(badgeWash)
-        badge.addSubview(emoji)
-        contentView.addSubview(railUp)
-        contentView.addSubview(railDown)
-        contentView.addSubview(badge)
-        contentView.addSubview(card)
-        card.addSubview(hoverFill)
-        card.addSubview(column)
-        #if targetEnvironment(macCatalyst)
-        hoverFill.backgroundColor = MacHover.rowFill
-        MacHover.ownsHover(self) { [weak self] on in
-            UIView.animate(withDuration: on ? 0 : InkBotMotion.hover, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {   // motion-ok: opacity only
-                self?.hoverFill.alpha = on ? 1 : 0
-            }
-        }
-        #endif
+        let side = InkBotFont.symbolSize(18, like: .subheadline, cap: 24)
         let margins = contentView.layoutMarginsGuide
-        let pad = Self.cardPadding
         NSLayoutConstraint.activate([
-            hoverFill.topAnchor.constraint(equalTo: card.topAnchor),
-            hoverFill.bottomAnchor.constraint(equalTo: card.bottomAnchor),
-            hoverFill.leadingAnchor.constraint(equalTo: card.leadingAnchor),
-            hoverFill.trailingAnchor.constraint(equalTo: card.trailingAnchor),
-            badge.widthAnchor.constraint(equalToConstant: side),
-            badge.heightAnchor.constraint(equalTo: badge.widthAnchor),
-            badge.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
-            // The badge sits centred on the card's first line of words.
-            badge.centerYAnchor.constraint(equalTo: text.firstBaselineAnchor, constant: -InkBotFont.preferred(.body).capHeight / 2),
-            badgeWash.topAnchor.constraint(equalTo: badge.topAnchor),
-            badgeWash.bottomAnchor.constraint(equalTo: badge.bottomAnchor),
-            badgeWash.leadingAnchor.constraint(equalTo: badge.leadingAnchor),
-            badgeWash.trailingAnchor.constraint(equalTo: badge.trailingAnchor),
-            emoji.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
-            emoji.centerYAnchor.constraint(equalTo: badge.centerYAnchor),
-            railUp.widthAnchor.constraint(equalToConstant: dp(2)),
-            railUp.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
+            mark.widthAnchor.constraint(equalToConstant: side),
+            mark.heightAnchor.constraint(equalTo: mark.widthAnchor),
+            mark.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            mark.centerYAnchor.constraint(equalTo: text.firstBaselineAnchor, constant: -text.font.capHeight / 2),
+            railUp.widthAnchor.constraint(equalToConstant: dp(1)),
+            railUp.centerXAnchor.constraint(equalTo: mark.centerXAnchor),
             railUp.topAnchor.constraint(equalTo: contentView.topAnchor),
-            railUp.bottomAnchor.constraint(equalTo: badge.topAnchor, constant: -dp(4)),
-            railDown.widthAnchor.constraint(equalToConstant: dp(2)),
-            railDown.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
-            railDown.topAnchor.constraint(equalTo: badge.bottomAnchor, constant: dp(4)),
+            railUp.bottomAnchor.constraint(equalTo: mark.topAnchor, constant: -dp(4)),
+            railDown.widthAnchor.constraint(equalToConstant: dp(1)),
+            railDown.centerXAnchor.constraint(equalTo: mark.centerXAnchor),
+            railDown.topAnchor.constraint(equalTo: mark.bottomAnchor, constant: dp(4)),
             railDown.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-            card.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Self.cardGap / 2),
-            card.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -Self.cardGap / 2),
-            card.leadingAnchor.constraint(equalTo: badge.trailingAnchor, constant: dp(10)),
-            card.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
-            column.topAnchor.constraint(equalTo: card.topAnchor, constant: pad),
-            column.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -pad),
-            column.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: pad + dp(2)),
-            column.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -pad - dp(2)),
-            card.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(48)),
+            column.leadingAnchor.constraint(equalTo: mark.trailingAnchor, constant: dp(10)),
+            column.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+            column.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: dp(10)),
+            column.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -dp(10)),
+            column.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)),
         ])
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    override func prepareForReuse() {
-        super.prepareForReuse()
-        hoverFill.alpha = 0
+    static func codePreview(_ line: ToolLine) -> String? {
+        guard let code = line.code, let first = code.split(maxSplits: 1, whereSeparator: { $0.isNewline }).first else { return nil }
+        let preview = String(first).trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "\t", with: "    ")
+        return NotificationText.redact(preview)
     }
 
-    /// The code's first lines (blank ones at either end dropped), each to be cut at the edge so a path or a long
-    /// command reads as code, not as a paragraph wrapped mid-word; and how many lines are left out.
-    static func codePreview(_ code: String) -> (lines: [String], more: Int) {
-        let lines = code.split(separator: "\n", omittingEmptySubsequences: false)
-            .map { String($0).replacingOccurrences(of: "\t", with: "    ") }
-        var kept = Array(lines.drop(while: { $0.trimmingCharacters(in: .whitespaces).isEmpty }))
-        while let last = kept.last, last.trimmingCharacters(in: .whitespaces).isEmpty { kept.removeLast() }
-        return (Array(kept.prefix(codeLineCount)), max(0, kept.count - codeLineCount))
+    nonisolated static func words(_ call: ToolCall, line: ToolLine) -> String {
+        if call.state == .done, let plain = ToolWords.plainLabel(name: call.name, args: ChatRunSummary.args(call), preview: call.title) { return plain }
+        if call.name == "terminal" {
+            return call.state == .running ? String(localized: "Running a command") : String(localized: "Ran a command")
+        }
+        return call.state == .done ? ToolLines.done(line.text) : line.text
     }
 
-    func setCompact(_ on: Bool) {
-        // InkBotFont.preferred lifts the small styles to body for legibility, so the size is given outright here.
-        text.font = on ? InkBotFont.scaled(15, like: .body, cap: 22) : InkBotFont.preferred(.body)
-        // Two lines at most there, a long path losing its middle rather than breaking inside a word.
-        text.numberOfLines = on ? 2 : 0
-        text.lineBreakMode = on ? .byTruncatingMiddle : .byWordWrapping
-        meta.font = on ? InkBotFont.digits(13, like: .footnote) : InkBotFont.digits(15, like: .subheadline)
+    static func status(_ call: ToolCall) -> String? {
+        switch call.state {
+        case .failed: return String(localized: "Failed")
+        case .running:
+            if let percent = call.progress?.percent { return "\(percent)%" }
+            return String(localized: "Running")
+        case .done: return StepDetailViewController.duration(call)
+        }
     }
 
-    /// A step's words: the chat row's own plain words when it has them, else Hermes's progress line, its verb in the
-    /// past once the step is done ("Read big.txt", "Ran a command"; a running or failed step keeps "Reading …").
-    static func words(_ call: ToolCall, line: ToolLine) -> String {
-        let failed = call.state == .failed, done = call.state == .done
-        if !failed, let plain = ToolWords.plainLabel(name: call.name, args: ChatRunSummary.args(call), preview: call.title) { return plain }
-        if call.name == "terminal" && line.text == "terminal" { return call.state == .running ? String(localized: "Running a command") : String(localized: "Ran a command") }
-        return done ? ToolLines.done(line.text) : line.text
+    static func tint(_ state: ToolCall.State, normal: UIColor) -> UIColor {
+        switch state {
+        case .failed: return ChatPalette.red
+        case .running: return ChatPalette.tintText
+        case .done: return normal
+        }
     }
 
     func configure(_ call: ToolCall, first: Bool, last: Bool) {
         let line = ToolLines.line(call)
-        emoji.text = line.emoji
-        let failed = call.state == .failed
-        running = call.state == .running
-        badgeWash.isHidden = !failed
+        mark.glyph = .step(call)
+        mark.tintColor = Self.tint(call.state, normal: InkBotPalette.glassInk2)
         railUp.isHidden = first
         railDown.isHidden = last
-        // Hermes's own progress line says just "terminal" for a command; the sheet words it like "Running code". The
-        // calls the chat's row words itself ("Checked how to use 3 tools", not "tool_describe…") read the same here.
         text.text = Self.words(call, line: line)
-        text.textColor = ChatPalette.label
-        let time = call.durationSeconds.map(ToolCards.formatDurationSeconds)
-        meta.text = failed ? String(localized: "Failed") : time
-        meta.textColor = failed ? ChatPalette.red : InkBotPalette.cardNote   // [glass-design] label 2 on the card
-        meta.isHidden = running || meta.text?.isEmpty != false
-        spinner.isHidden = !running
-        let preview = line.code.map(Self.codePreview) ?? (lines: [], more: 0)
-        code.isHidden = preview.lines.isEmpty
-        for (i, view) in codeLines.arrangedSubviews.enumerated() {
-            guard let label = view as? UILabel else { continue }
-            if i < Self.codeLineCount {
-                label.text = i < preview.lines.count ? preview.lines[i] : nil
-                label.textColor = ChatPalette.codeText
-                label.isHidden = i >= preview.lines.count
-            } else {
-                label.text = preview.more == 1 ? String(localized: "+1 more line") : String(localized: "+\(preview.more) more lines")
-                label.textColor = InkBotPalette.cardNote   // [glass-design] label 2 on the card
-                label.isHidden = preview.more == 0
-            }
-        }
-        let words = call.note?.trimmingCharacters(in: .whitespacesAndNewlines)
-        note.text = words
-        note.isHidden = running || words?.isEmpty != false
-        accessibilityLabel = [text.text, line.code, failed ? String(localized: "Failed") : nil, running ? String(localized: "running") : time, note.isHidden ? nil : words]
-            .compactMap { $0 }.joined(separator: ", ")
-        accessibilityTraits = .button
-        paint()
-        setNeedsUpdateConfiguration()
-    }
-
-    /// The card's and the badge's fill: in the iOS look the sheets' card (`InkBotPalette.sheetCard`, frosted on the glass,
-    /// solid off it); none in the Desktop Look, whose grouped rows are bare inside an outline (its card colour is the
-    /// code block's own, so the code vanished into a filled card); the Mac's grouped card on the Mac.
-    private var fill: UIColor {
-        if GlassSheetKit.designed { return InkBotPalette.sheetCard }
-        return Theme.isDesktop ? .clear : InkBotPalette.card
-    }
-
-    /// The colours a layer holds (resolved now, again when the look or the appearance changes) and the corners.
-    private func paint() {
-        // The Desktop Look outlines its cards (no glass, no shadows), as a project's card on Sessions. On the glass a
-        // hairline lifts the card off it (`InkBotPalette.glassEdge`, as every glass sheet's cards): the dark card measured
-        // 1.05:1 against the dark glass between the cards. At full height the page is opaque and there is none.
-        let ink = (Theme.isDesktop ? InkBotPalette.stroke : GlassSheetKit.designed ? InkBotPalette.glassEdge : nil)?
-            .resolvedColor(with: traitCollection).cgColor
-        let edge = ink.flatMap { $0.alpha > 0 ? $0 : nil }
-        // 20: the code block's 8 plus the 12 pt between; the Desktop Look's cards follow ProjectCard (10 pt at default).
-        card.layer.cornerRadius = GlassSheetKit.designed ? 20 : Theme.isDesktop ? min(16, ProjectCard.radius) : 12
-        card.layer.borderWidth = edge == nil ? 0 : InkBotShape.hairline
-        card.layer.borderColor = edge
-        badge.backgroundColor = fill
-        // A running step's badge rings in the tint; a still one has the cards' edge.
-        badge.layer.borderWidth = running ? 1.5 : (edge == nil ? 0 : 1)
-        badge.layer.borderColor = running ? ChatPalette.tint.resolvedColor(with: traitCollection).cgColor : edge
-    }
-
-    override func updateConfiguration(using state: UICellConfigurationState) {
-        super.updateConfiguration(using: state)
-        backgroundConfiguration = .clear()
-        let pressed = state.isHighlighted || state.isSelected
-        #if targetEnvironment(macCatalyst)
-        if DeviceWord.isMac, let mark = MacSelection.fill(selected: state.isSelected, pressed: state.isHighlighted, in: .list) {
-            card.backgroundColor = mark
-            return
-        }
-        #endif
-        card.backgroundColor = pressed ? InkBotPalette.cellPressed : fill
-    }
-
-    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
-        super.traitCollectionDidChange(previous)
-        paint()
-        setNeedsUpdateConfiguration()
+        meta.text = Self.status(call)
+        meta.textColor = mark.tintColor
+        meta.isHidden = meta.text?.isEmpty != false
+        code.text = Self.codePreview(line)
+        code.isHidden = code.text?.isEmpty != false
+        let detail = call.state == .running ? call.progress?.message : call.note
+        note.text = detail?.trimmingCharacters(in: .whitespacesAndNewlines)
+        note.isHidden = note.text?.isEmpty != false || note.text == code.text || note.text == text.text
+        accessibilityLabel = [text.text, code.text, meta.text, note.isHidden ? nil : note.text].compactMap { $0 }.joined(separator: ", ")
     }
 }
 

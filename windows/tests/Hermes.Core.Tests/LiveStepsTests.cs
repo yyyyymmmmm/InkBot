@@ -30,17 +30,19 @@ public class LiveStepsTests
     // MARK: LiveStepsTests.swift
 
     [Fact]
-    public void NamesTheNewestStepUntilTheReplyWrites()
+    public void NamesOnlyTheActiveStep()
     {
         var steps = new LiveSteps();
         Assert.False(steps.Handle(Event("message.start")));
         Assert.False(steps.ByRuntime.ContainsKey("r1"));                     // no step yet: "Working…"
         Assert.True(steps.Handle(Start("read_file", new() { ["path"] = "/Users/x/app/package.json" })));
         Assert.Equal("reading package.json", steps.ByRuntime["r1"]);
-        // A finished step stays named through the thinking after it (the thinking row's rule).
-        Assert.False(steps.Handle(Event("tool.complete", new() { ["name"] = "read_file", ["tool_id"] = "t-read_file" })));
-        Assert.False(steps.Handle(Event("reasoning.delta", new() { ["text"] = "Let me check" })));
+        // A late completion cannot clear a newer step. Its own completion can.
+        Assert.False(steps.Handle(Event("tool.complete", new() { ["name"] = "read_file", ["tool_id"] = "older" })));
         Assert.Equal("reading package.json", steps.ByRuntime["r1"]);
+        Assert.True(steps.Handle(Event("tool.complete", new() { ["name"] = "read_file", ["tool_id"] = "t-read_file" })));
+        Assert.False(steps.Handle(Event("reasoning.delta", new() { ["text"] = "Let me check" })));
+        Assert.False(steps.ByRuntime.ContainsKey("r1"));
         Assert.True(steps.Handle(Start("terminal", new() { ["command"] = "cd /Users/x/app && npm test" })));
         Assert.Equal("running npm test", steps.ByRuntime["r1"]);
         // A silent step leaves the one before it.
@@ -51,6 +53,50 @@ public class LiveStepsTests
         Assert.True(steps.Handle(Event("message.delta", new() { ["text"] = "All tests pass." })));
         Assert.False(steps.ByRuntime.ContainsKey("r1"));
         Assert.False(steps.Handle(Event("message.delta", new() { ["text"] = " More." })));   // nothing to clear: no change
+    }
+
+    [Fact]
+    public void CompletingTheNewestParallelCallRestoresThePreviousOne()
+    {
+        var steps = new LiveSteps();
+        Assert.True(steps.Handle(Start("read_file", new() { ["path"] = "brief.md" })));
+        Assert.True(steps.Handle(Start("terminal", new() { ["command"] = "npm test" })));
+        Assert.True(steps.Handle(Start("read_file", new() { ["path"] = "other.md" }, runtime: "r2")));
+        Assert.True(steps.Handle(Event("tool.complete", new() { ["tool_id"] = "t-terminal" })));
+        Assert.Equal("reading brief.md", steps.ByRuntime["r1"]);
+        Assert.False(steps.Handle(Event("tool.complete", new() { ["tool_id"] = "t-terminal" })));
+        Assert.True(steps.Handle(Event("tool.complete", new() { ["tool_id"] = "t-read_file" })));
+        Assert.False(steps.ByRuntime.ContainsKey("r1"));
+        Assert.Equal("reading other.md", steps.ByRuntime["r2"]);
+    }
+
+    [Fact]
+    public void CompletingAnOlderStepDoesNotResurrectItOrDuplicateAReplayedStart()
+    {
+        var steps = new LiveSteps();
+        Assert.True(steps.Handle(Start("terminal", new() { ["command"] = "npm test" })));
+        Assert.True(steps.Handle(Start("read_file", new() { ["path"] = "brief.md" })));
+        Assert.False(steps.Handle(Start("read_file", new() { ["path"] = "brief.md" })));
+        Assert.False(steps.Handle(Event("tool.complete", new() { ["tool_id"] = "t-terminal" })));
+        Assert.Equal("reading brief.md", steps.ByRuntime["r1"]);
+        Assert.True(steps.Handle(Event("tool.complete", new() { ["tool_id"] = "t-read_file" })));
+        Assert.Empty(steps.ByRuntime);
+    }
+
+    [Fact]
+    public void AnonymousCompletionNeverClosesAnIdentifiedStep()
+    {
+        var steps = new LiveSteps();
+        Assert.True(steps.Handle(Start("read_file", new() { ["path"] = "brief.md" })));
+        Assert.False(steps.Handle(Event("tool.complete", new() { ["name"] = "read_file" })));
+        Assert.True(steps.Handle(Event("tool.start", new() { ["name"] = "read_file",
+            ["args"] = new JsonObject { ["path"] = "summary.md" } })));
+        Assert.Equal("reading summary.md", steps.ByRuntime["r1"]);
+        Assert.True(steps.Handle(Event("tool.complete", new() { ["name"] = "read_file" })));
+        Assert.Equal("reading brief.md", steps.ByRuntime["r1"]);
+        Assert.True(steps.Handle(Event("message.complete")));
+        Assert.False(steps.Handle(Event("tool.complete", new() { ["tool_id"] = "t-read_file" })));
+        Assert.Empty(steps.ByRuntime);
     }
 
     [Fact]

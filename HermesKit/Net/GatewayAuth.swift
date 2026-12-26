@@ -710,14 +710,14 @@ actor GatewayAuth {
         request.httpBody = Data("{}".utf8)
         let data: Data, response: HTTPURLResponse
         do {
-            (data, response) = try await send(request, pool: .bulk)
+            (data, response) = try await send(request, pool: .interactive)
         } catch let lost as URLError where lost.code == .networkConnectionLost && lost.onReusedConnection {
             // A pooled connection that died while the app was away answers the first request after the return with
             // -1005 in a few ms, and URLSession drops it. One retry at once dials fresh instead of waiting for the
             // back-off ladder (log study 2026-10-28: a quarter of the iPhone's returns, up to 2.5 s more to ready).
             // A fresh connection dropped at once is the gateway's answer: that one goes to the redial rules.
             AppLog.trace("net", "ticket: pooled connection lost (\(lost.code.rawValue)); retrying at once")
-            (data, response) = try await send(request, pool: .bulk)
+            (data, response) = try await send(request, pool: .interactive)
         }
         switch response.statusCode {
         case 200..<300:

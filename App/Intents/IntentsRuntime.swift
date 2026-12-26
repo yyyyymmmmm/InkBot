@@ -63,7 +63,7 @@ import Intents
     /// Opens a group chat by its room key, as a tapped alert does; `.gone` when this gateway has no such room (UX study #265).
     func openRoom(_ key: String) async -> IntentsSessionOpen
     /// The Sessions tab with its search field focused and empty (DECISION I6).
-    func openSearch()
+    func openSearch(until deadline: Double) async throws
     func openBotChat(_ bot: Bot, until deadline: Double) async throws -> (any IntentsChat)?
     func openSessionChat(stored: String, profile: String, until deadline: Double) async -> IntentsSessionOpen
     func openRoom(_ key: String, until deadline: Double) async -> IntentsSessionOpen
@@ -625,7 +625,7 @@ nonisolated struct IntentsFailure: Error, Equatable, Sendable {
         try checkRoute()
         if action == "search" {
             onEvent?("search")
-            host.openSearch()
+            try await host.openSearch(until: deadline)
             return
         }
         guard let target = ShortcutPolicy.targets(defaults).first(where: { $0.id == id && $0.id.hasPrefix(current + ":") }) ?? fallback else {

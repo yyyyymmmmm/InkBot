@@ -104,19 +104,17 @@ import UIKit
         #expect(Dashboard.phoneSources(Dashboard.Source.allCases) == [.jobs, .todos, .board, .goals])
     }
 
-    @Test func cronInboxOnlyAppearsAboveSupportedUnsearchedSchedules() {
-        typealias Dashboard = InkBotTasksController
-        for source in Dashboard.Source.allCases {
-            #expect(Dashboard.showsInbox(source: source, query: "", supported: true) == (source == .jobs))
-            #expect(!Dashboard.showsInbox(source: source, query: "report", supported: true))
-            #expect(!Dashboard.showsInbox(source: source, query: "", supported: false))
-        }
-        let button = InkBotCronInboxButton(frame: .zero)
-        let unread = 123
-        button.display(unread: unread)
-        #expect(button.accessibilityLabel == String(localized: "Inbox, \(unread) unread"))
-        button.display(unread: 0)
-        #expect(button.accessibilityLabel == String(localized: "Inbox"))
+    @Test func standaloneSchedulesKeepOneInboxWhenTheDrawerIsAbsent() throws {
+        let fixture = InkBotPageFixture()
+        let client = fixture.client
+        let jobs = JobsViewController(store: JobsStore(client: client, account: client.account, directory: nil),
+                                      scope: PagesScope(account: client.account), services: fixture) { _ in UIViewController() }
+        jobs.loadViewIfNeeded()
+        let shared = try #require(AIInbox.shared(for: fixture))
+        #expect(jobs.notificationInbox === shared)
+        let entries = jobs.navigationItem.rightBarButtonItems?.filter { $0.accessibilityIdentifier == "jobs.inbox" } ?? []
+        #expect(entries.count == 1)
+        #expect(entries.first?.accessibilityLabel == String(localized: "Inbox"))
     }
 
     @Test func dashboardStatusKeepsFailuresVisibleAndSeparatesPausedAndCompleted() {
@@ -235,6 +233,25 @@ import UIKit
         }
     }
 
+    private func descendant(_ id: String, in view: UIView) -> UIView? {
+        if view.accessibilityIdentifier == id { return view }
+        for child in view.subviews {
+            if let match = descendant(id, in: child) { return match }
+        }
+        return nil
+    }
+
+    // These detached controllers do not receive a navigation appearance transition.
+    private func layoutPhoneHeader(in view: UIView) throws -> InkBotHeader {
+        let header = try #require(view.subviews.compactMap { $0 as? InkBotHeader }.first)
+        header.isHidden = false
+        header.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: InkBotHeaderMetrics.phoneListHeight)
+        header.setNeedsLayout()
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        return header
+    }
+
     @Test func phoneCategoriesAlignAcrossPageContainers() throws {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         let fixture = InkBotPageFixture()
@@ -247,46 +264,57 @@ import UIKit
         let bots = BotsViewController(services: services) { _ in UIViewController() }
         let dashboard = InkBotTasksController(pages: pages, jobs: jobs)
         let store = ArtifactsStore(client: client, account: client.account, directory: nil)
-        let library = ArtifactsViewController(store: store, scope: scope, services: fixture) { _ in UIViewController() }
+        let library = ArtifactsViewController(store: store, scope: scope, services: services) { _ in UIViewController() }
         library.isInkBotLibrary = true
-        let roots: [UIViewController] = [bots, dashboard, library]
+        let roots: [(UIViewController, String)] = [(bots, "bots.search"), (dashboard, "inkbot.tasks.search"),
+                                                  (library, "artifacts.search")]
         let cases: [(CGFloat, UIContentSizeCategory)] = [
             (390, .large), (320, .extraSmall), (369, .accessibilityExtraExtraExtraLarge), (370, .large)
         ]
         for (width, category) in cases {
             let inset: CGFloat = width < 370 ? 12 : 20
-            let headingFont = InkBotFont.scaled(26, weight: .bold, like: .title1, category: category)
+            let headingFont = InkBotFont.scaled(18, weight: .semibold, like: .headline, category: category)
             let selected = InkBotFont.scaled(13, weight: .semibold, like: .footnote, category: category)
-            let expectedY = max(44, 4 + ceil(headingFont.lineHeight) + 8)
-            for root in roots {
+            for (root, searchID) in roots {
                 root.loadViewIfNeeded()
                 root.view.frame = CGRect(x: 0, y: 0, width: width, height: 844)
                 root.view.traitOverrides.preferredContentSizeCategory = category
                 root.view.updateTraitsIfNeeded()
-                root.view.setNeedsLayout()
-                root.view.layoutIfNeeded()
+                let header = try layoutPhoneHeader(in: root.view)
                 let children = root.view.subviews.flatMap { $0.subviews }
                 let strip = try #require(children.compactMap { $0 as? InkBotListSegments }.first)
-                let title = try #require(strip.superview?.subviews.compactMap { $0 as? UILabel }.first)
+                let title = try #require(header.subviews.compactMap { $0 as? UILabel }.first)
+                let search = try #require(descendant(searchID, in: header) as? UIButton)
+                let searchFrame = search.convert(search.bounds, to: root.view)
                 strip.layoutIfNeeded()
                 let control = strip.control
                 let rect = control.convert(control.bounds, to: root.view)
                 let heading = title.convert(title.bounds, to: root.view)
-                #expect(heading.minX == inset)
-                #expect(title.font.pointSize == headingFont.pointSize)
+                #expect(heading.midX == width / 2)
+                #expect(title.font.pointSize == min(23, headingFont.pointSize))
                 #expect(control.drawnFont.pointSize == selected.pointSize)
-                #expect(rect.minY == expectedY)
-                #expect(rect.minY - heading.maxY == 8)
+                #expect(searchFrame.minX == inset && searchFrame.maxX == width - inset)
+                #expect(searchFrame.height >= 44)
+                #expect(searchFrame.minY - heading.maxY == InkBotHeaderMetrics.searchGap)
+                #expect(rect.minY - searchFrame.maxY == InkBotSpacing.controlGap)
                 #expect(rect.height == max(44, ceil(selected.lineHeight) + 16))
                 #expect(rect.height == strip.bounds.height)
                 #expect(control.frame.minX == inset)
                 #expect(abs(strip.contentSize.width - control.frame.maxX - inset) < 0.01)
                 #expect(strip.bounds.width == width)
+                if root === dashboard {
+                    let button = try #require(descendant("inkbot.tasks.views", in: header) as? UIButton)
+                    let bounds = button.convert(button.bounds, to: root.view)
+                    #expect(bounds.width >= 44 && bounds.height == 44)
+                    #expect(bounds.minX >= heading.maxX)
+                    #expect(bounds.maxX == width - inset)
+                    #expect(button.accessibilityValue == InkBotTasksController.Status.enabled.title)
+                }
             }
         }
     }
 
-    @Test func dashboardReusesJobsAndRejectsMissingGatewayCapabilities() {
+    @Test func dashboardReusesJobsAndRejectsMissingGatewayCapabilities() throws {
         let fixture = InkBotPageFixture()
         let client = fixture.client
         let scope = PagesScope(account: client.account)
@@ -309,11 +337,14 @@ import UIKit
             #expect(control?.selectedSegmentIndex == 0)
             #expect(control?.accessibilityIdentifier == "inkbot.tasks.source")
             dashboard.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-            dashboard.view.layoutIfNeeded()
-            let filter = dashboard.view.subviews.flatMap { $0.subviews }.first { $0.accessibilityIdentifier == "inkbot.tasks.views" } as? UIButton
-            #expect(filter?.showsMenuAsPrimaryAction == true)
-            #expect(filter?.menu != nil)
-            #expect(filter?.frame.size == CGSize(width: 44, height: 44))
+            let header = try layoutPhoneHeader(in: dashboard.view)
+            let filter = try #require(descendant("inkbot.tasks.views", in: header) as? UIButton)
+            #expect(filter.showsMenuAsPrimaryAction)
+            #expect(filter.menu != nil)
+            #expect(filter.frame.width >= 44)
+            #expect(filter.frame.height == 44)
+            #expect(filter.accessibilityValue == InkBotTasksController.Status.enabled.title)
+            #expect(filter.currentImage != nil)
             if let table { #expect(strips.first?.isDescendant(of: table) == false) }
             let heading = dashboard.view.subviews.flatMap { $0.subviews.compactMap { $0 as? UILabel } }
                 .first { $0.text == String(localized: "inkbot.iphone.tasks.title", defaultValue: "Tasks") }
@@ -348,6 +379,30 @@ import UIKit
         #expect(client.log.allSatisfy { $0.method == "GET" })
     }
 
+    @Test func phoneRepeatedScheduleTapKeepsOneDetailAndReturnsDirectlyToSource() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let fixture = InkBotPageFixture()
+        let client = fixture.client
+        client.respond { request in
+            guard request.path == JobsStore.listPath else { return .object([:]) }
+            return .array([["id": "brief", "profile": "otto", "state": "scheduled"]])
+        }
+        let store = JobsStore(client: client, account: client.account, directory: nil)
+        await store.refresh()
+        let job = try #require(store.job(key: "otto|brief"))
+        let jobs = JobsViewController(store: store, scope: PagesScope(account: client.account),
+                                      services: fixture) { _ in UIViewController() }
+        let source = UIViewController()
+        let stack = UINavigationController(rootViewController: source)
+        jobs.openDetail(job.key, from: source)
+        let detail = try #require(stack.topViewController as? JobDetailViewController)
+        jobs.openDetail(job.key, from: source)
+        #expect(stack.topViewController === detail)
+        #expect(stack.viewControllers.count == 2)
+        stack.popViewController(animated: false)
+        #expect(stack.topViewController === source)
+    }
+
     @Test func libraryKeepsExistingAccountStoreAndNoCreationOnReadOnlyGateway() {
         let fixture = InkBotPageFixture()
         let client = fixture.client
@@ -373,6 +428,30 @@ import UIKit
         }
         #expect(!identifiers.contains("inkbot.library.layout"))
         #expect(!identifiers.contains("tile.new"))
+    }
+
+    @Test func libraryActionsStayInlineAndHonorSourceAndWriteAccess() throws {
+        let fixture = InkBotPageFixture()
+        let client = fixture.client
+        let store = ArtifactsStore(client: client, account: client.account, directory: nil)
+        let page = ArtifactsViewController(store: store, scope: PagesScope(account: client.account),
+                                            services: fixture) { _ in UIViewController() }
+        page.isInkBotLibrary = true
+        let file = ArtifactRecord(id: "sample", kind: .file, value: "notes.md", href: "notes.md",
+                                  label: "notes.md", sessionId: "s1", profile: "default", sessionTitle: "Notes", timestamp: 1000)
+        let readOnly = page.menu(for: file, missing: false).children.compactMap { $0 as? UIMenu }
+        #expect(readOnly.allSatisfy { $0.options.contains(.displayInline) && !$0.children.isEmpty })
+        let conversation = try #require(readOnly.first)
+        #expect(conversation.children.count == 1)
+        #expect(!readOnly.flatMap { $0.children }.contains { ($0 as? UIAction)?.accessibilityIdentifier == "library.ask" })
+        fixture.readOnlyGateway = false
+        let writable = page.menu(for: file, missing: false).children.compactMap { $0 as? UIMenu }
+        let ask = try #require(writable.first?.children.first as? UIAction)
+        let remove = try #require(writable.last?.children.last as? UIAction)
+        #expect(ask.accessibilityIdentifier == "library.ask")
+        #expect(remove.attributes.contains(.destructive))
+        let missing = page.menu(for: file, missing: true).children.compactMap { $0 as? UIMenu }
+        #expect(!missing.flatMap { $0.children }.contains { ($0 as? UIAction)?.accessibilityIdentifier == "library.ask" })
     }
 
     @Test func taskRoutesReuseOnlyTheCurrentStoreAndDestination() {

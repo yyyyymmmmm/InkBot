@@ -26,7 +26,7 @@ internal static class QuestionUi
     };
 
     /// A round mark (accent, or grey when dim) with a Segoe Fluent glyph, and the title beside it.
-    public static StackPanel Header(string title, string glyph, bool dim = false)
+    public static Grid Header(string title, string glyph, bool dim = false)
     {
         var mark = new Border
         {
@@ -38,13 +38,17 @@ internal static class QuestionUi
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             },
         };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
         row.Children.Add(mark);
-        row.Children.Add(new TextBlock
+        var label = new TextBlock
         {
             Text = title, FontWeight = FontWeights.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
-        });
+        };
+        Grid.SetColumn(label, 1);
+        row.Children.Add(label);
         return row;
     }
 

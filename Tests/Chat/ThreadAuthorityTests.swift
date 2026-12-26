@@ -6,6 +6,52 @@ import Testing
     private let seed = [ThreadSeed.Row(role: .user, text: "The demo plan uses a blue kite."),
                         ThreadSeed.Row(role: .assistant, text: "Keep the kite blue.")]
 
+    @Test(arguments: ["fresh", "deferred", "nameless", "legacy", "different-profile", "queued", "restarted"])
+    func reuseOnlyAnAttachedIdleCreation(scenario: String) async throws {
+        let client = FakeGatewayClient(ready: ["session_authority": .bool(scenario != "legacy"), "replay_epoch": "first"])
+        let create = AsyncStream<Void>.makeStream()
+        client.onCall { method, _ in
+            switch method {
+            case "session.create":
+                for await _ in create.stream { break }
+                let profile = scenario == "different-profile" ? "other" : "default"
+                let pending: JSONValue = scenario == "queued" ? [["id": "queued"]] : []
+                return ["session_id": "demo", "stored_session_id": "demo", "running": false,
+                        "authority_epoch": 1, "replay_epoch": "session-epoch", "execution_generation": 0,
+                        "subscription_id": "demo-sub", "message_count": 0, "messages": [],
+                        "pending": pending, "prompts": [], "info": ["profile_name": .string(profile)]]
+            case "session.resume": return ["session_id": "resumed", "running": false]
+            case "prompt.submit": return ["status": "streaming", "user_row_id": 1]
+            default: return [:]
+            }
+        }
+        let profile = scenario == "nameless" ? "" : "default"
+        let chat = LiveChatSession(client: client, account: client.account, profile: profile, storedSessionId: nil,
+                                   title: "Demo", head: nil, cache: makeTempCache(), resolveSessionId: nil,
+                                   createSession: {
+            let made = try await SessionCreate.call(client, profile: profile, [:], timeout: .seconds(2))
+            return ("demo", made)
+        }, startsNew: true, frameMode: .manual)
+        defer { create.continuation.finish(); chat.stopObserving(); chat.stopListening() }
+        chat.opensOnFirstSend = scenario == "deferred"
+        chat.modelName = "demo"
+        chat.start()
+        try #require(await waitUntil { chat.connection == .ready })
+        if scenario == "deferred" { #expect(client.calls("session.create").isEmpty) }
+        chat.send("Check once")
+        try #require(await waitUntil { client.calls("session.create").count == 1 })
+        if scenario == "restarted" { client.setReady(["session_authority": true, "replay_epoch": "second"]) }
+        create.continuation.finish()
+        try #require(await waitUntil { chat.openFinished && !client.calls("prompt.submit").isEmpty })
+        let reuse = scenario == "fresh" || scenario == "deferred" || scenario == "nameless"
+        #expect(client.calls("session.resume").count == (reuse ? 0 : 1))
+        #expect(client.calls("session.create").count == 1)
+        #expect(client.calls("prompt.submit").count == 1)
+        #expect(client.calls("prompt.submit").first?.params["session_id"]?.string == (reuse ? "demo" : "resumed"))
+        #expect(client.calls("model.options").isEmpty)
+        #expect(!client.restLog.contains { $0.path.contains("history") })
+    }
+
     @Test(arguments: [true, false]) func seedTransport(authority: Bool) async throws {
         let client = FakeGatewayClient(ready: ["session_authority": .bool(authority)])
         client.onCall { method, _ in

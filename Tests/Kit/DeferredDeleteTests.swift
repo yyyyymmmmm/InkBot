@@ -133,6 +133,37 @@ import UIKit
         recovery.undoFromMenu()
     }
 
+    @Test func confirmationsPreserveProgressAndNeverExpireAnotherOperation() throws {
+        let (host, window) = host()
+        defer { window.isHidden = true }
+        var expired = 0
+        let running = try #require(InkBotToast.show("Preparing…", duration: .untilDismissed, in: host))
+        let owned = try #require(InkBotToast.show("Waiting", in: host, onExpire: { expired += 1 }))
+        let copy = try #require(InkBotToast.copied(in: host))
+        host.view.layoutIfNeeded()
+        #expect(running.isOnShow && owned.isOnShow && copy.isOnShow)
+        #expect(copy.frame.maxY <= owned.frame.minY && owned.frame.maxY <= running.frame.minY)
+        #expect(expired == 0)
+        copy.dismiss(animated: false)
+        running.dismiss(animated: false)
+        #expect(expired == 0)
+        owned.dismiss(animated: false)
+        #expect(expired == 1)
+    }
+
+    @Test func siblingControlsShareOneCopyAcknowledgement() throws {
+        let tabs = UITabBarController()
+        let page = UIViewController()
+        tabs.viewControllers = [page]
+        let (_, window) = host(tabs)
+        defer { window.isHidden = true }
+        tabs.view.layoutIfNeeded()
+        let first = try #require(InkBotToast.copied(in: page))
+        defer { first.dismiss(animated: false) }
+        let repeated = InkBotToast.copied(in: tabs)
+        #expect(first === repeated)
+    }
+
     @Test func readingTimeIncludesDetailAndIdeographs() {
         #expect(InkBotToast.seconds(for: "Copied", action: false) == 2)
         #expect(InkBotToast.seconds(for: "Saved", detail: "Offline", action: false) == 3)

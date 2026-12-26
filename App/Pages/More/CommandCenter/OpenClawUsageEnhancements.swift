@@ -1926,6 +1926,7 @@ private struct OpenClawUsageSessionsList: View {
 private struct OpenClawUsageSessionRowView: View {
     var model: OpenClawUsageExtraModel
     var session: OpenClawUsageSessionRow
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var pinned: Bool { model.pinnedKeys.contains(session.key) }
 
@@ -1965,22 +1966,27 @@ private struct OpenClawUsageSessionRowView: View {
     }
 
     private var label: some View {
-        HStack(spacing: dp(10)) {
-            Text(String((session.agentId ?? session.label).prefix(1)).uppercased())
-                .font(Font.inkBot(.caption, weight: .semibold))
-                .foregroundStyle(OCColor.accentText)
-                .frame(width: dp(28), height: dp(28))
-                .background(OCColor.accent.opacity(0.18), in: Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: dp(2)) {
-                Text(session.label).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel).lineLimit(1)
-                Text(detail).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
+        let stack = typeSize.isAccessibilitySize
+        let layout = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(6)))
+                           : AnyLayout(HStackLayout(spacing: dp(10)))
+        return layout {
+            if !stack {
+                Text(String((session.agentId ?? session.label).prefix(1)).uppercased())
+                    .font(Font.inkBot(.caption, weight: .semibold))
+                    .foregroundStyle(OCColor.accentText)
+                    .frame(width: dp(28), height: dp(28))
+                    .background(OCColor.accent.opacity(0.18), in: Circle())
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: dp(4)) {
+                Text(session.label).font(OCLook.rowTitle).foregroundStyle(Color.inkBotLabel).lineLimit(stack ? nil : 2)
+                Text(detail).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(stack ? nil : 1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if session.errorCount > 0 {
                 OCChip(session.errorCount == 1 ? "1 error" : "\(session.errorCount) errors", tone: .bad)
             }
-            VStack(alignment: .trailing, spacing: dp(2)) {
+            VStack(alignment: stack ? .leading : .trailing, spacing: dp(2)) {
                 Text(session.computing ? "Calculating…" : UsageFormat.compact(session.tokens))
                     .font(Font.inkBot(.footnote).monospacedDigit()).foregroundStyle(Color.inkBotLabel)
                 if let cost = session.cost {

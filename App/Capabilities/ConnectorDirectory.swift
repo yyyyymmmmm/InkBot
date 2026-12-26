@@ -269,7 +269,6 @@ struct ConnectorsSections: View {
                     }
                     .padding(.vertical, dp(16))
                     .padding(.horizontal, dp(16))
-                    .background(Color.inkBotAccentSoft.opacity(0.56), in: RoundedRectangle(cornerRadius: dp(20)))
                     .background(Color.inkBotGroupedCard, in: RoundedRectangle(cornerRadius: dp(20)))
                     .contentShape(Rectangle())
                 }
@@ -535,7 +534,7 @@ private struct AvailableAppGroup: View {
                                 canConnect: model.isConnected && model.store != nil && model.servers != nil
                                     && !model.serversFromCache && model.serversError == nil,
                                 open: { open(entry, $0) }) {
-                    CatalogLogo(entry: entry, size: Theme.isDesktop ? 34 : 42)
+                    CatalogLogo(entry: entry, size: SkillRowMetrics.icon)
                 }
                 .connectedRowInsets()
             }
@@ -557,23 +556,21 @@ struct AvailableAppRow<Logo: View>: View {
     let open: (Bool) -> Void
     @ViewBuilder var logo: () -> Logo
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorScheme) private var scheme
-    @ScaledMetric(relativeTo: .footnote) private var actionSize: CGFloat = 14
 
     var body: some View {
-        let stacked = typeSize.isAccessibilitySize
+        let stacked = typeSize >= .xxxLarge
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(6))) : AnyLayout(HStackLayout(spacing: dp(12)))
         layout {
             Button { open(false) } label: {
-                HStack(spacing: dp(12)) {
-                    logo()
-                    VStack(alignment: .leading, spacing: dp(4)) {
+                HStack(alignment: stacked ? .top : .center, spacing: SkillRowMetrics.gap) {
+                    logo().frame(width: SkillRowMetrics.slot).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: SkillRowMetrics.lineGap) {
                         Text(title)
-                            .font(Font.inkBot(.callout, weight: .semibold))
+                            .font(SkillRowMetrics.titleFont)
                             .foregroundStyle(Color.inkBotLabel)
-                        if !purpose.isEmpty {
+                        if DeviceWord.isMac, !purpose.isEmpty {
                             Text(purpose)
-                                .font(Font.inkBot(.footnote))
+                                .font(SkillRowMetrics.summaryFont)
                                 .foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(stacked ? nil : 2)
                         }
@@ -582,11 +579,12 @@ struct AvailableAppRow<Logo: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if readOnly { SettingsChevron() }
                 }
-                .padding(.vertical, dp(8))
-                .frame(minHeight: Theme.isDesktop ? dp(54) : dp(76))
+                .padding(.vertical, SkillRowMetrics.inset)
+                .frame(minHeight: SkillRowMetrics.height)
                 .contentShape(Rectangle())
             }
             .buttonStyle(InkBotPressStyle.dims(0.72))
+            .accessibilityHint(DeviceWord.isMac ? "" : purpose)
             .accessibilityIdentifier(rowID)
 
             if busy {
@@ -595,12 +593,12 @@ struct AvailableAppRow<Logo: View>: View {
             } else if !readOnly {
                 Button { open(true) } label: {
                     Text("Connect")
-                        .font(Font.inkBotSystem(size: actionSize, weight: .semibold))
-                        .foregroundStyle(Color(uiColor: UIColor(hex: scheme == .dark ? 0x92BDFF : 0x0661DF)))
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.inkBotTintText)
                         .padding(.horizontal, dp(10))
                         .padding(.vertical, dp(8))
                         .frame(minWidth: dp(60), minHeight: dp(34))
-                        .background(Color(uiColor: UIColor(hex: scheme == .dark ? 0x1A3258 : 0xEEF4FF)), in: Capsule())
+                        .background(Color.inkBotTint.opacity(0.08), in: Capsule())
                         .frame(minHeight: dp(44))
                         .contentShape(Rectangle())
                 }
@@ -620,7 +618,6 @@ private struct ConnectorFeature<Logo: View>: View {
     let title: String
     let logo: (CGFloat) -> Logo
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .title3) private var titleSize: CGFloat = 21
 
     var body: some View {
@@ -659,26 +656,9 @@ private struct ConnectorFeature<Logo: View>: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: dp(146))
-        .foregroundStyle(Color(uiColor: UIColor(hex: scheme == .dark ? 0xFFF5D9 : 0x17181B)))
+        .foregroundStyle(Color.inkBotLabel)
         .multilineTextAlignment(.leading)
-        .background {
-            LinearGradient(colors: [Color(uiColor: UIColor(hex: scheme == .dark ? 0x30291F : 0xFFF4CF)),
-                                    Color(uiColor: UIColor(hex: scheme == .dark ? 0x584121 : 0xFFE9A2))],
-                           startPoint: .topLeading, endPoint: .trailing)
-                .overlay {
-                    let dots = Color(uiColor: UIColor(hex: scheme == .dark ? 0xFFDF89 : 0x8B6A1B))
-                    Canvas { context, size in
-                        for x in stride(from: size.width - 5, to: size.width * 0.42, by: -11) {
-                            context.opacity = 0.22 * (x / size.width - 0.42) / 0.58
-                            var column = Path()
-                            for y in stride(from: CGFloat(5), to: size.height, by: 11) {
-                                column.addEllipse(in: CGRect(x: x, y: y, width: 2, height: 2))
-                            }
-                            context.fill(column, with: .color(dots))
-                        }
-                    }
-                }
-        }
+        .background(Color.inkBotGroupedCard)
         .clipShape(RoundedRectangle(cornerRadius: dp(22)))
         .contentShape(RoundedRectangle(cornerRadius: dp(22)))
     }
@@ -742,29 +722,6 @@ private struct ConnectorFeaturePaper<Logo: View>: View {
 
 /// [connector-rows] Owner 2026-11-10 (design pick 26): the two details are short enough for a line or two (they
 /// ran to three and four); the page each opens says the rest.
-/// [connectors-ux] The symbol on the quiet tile a connector without a logo has (UX study #173 kept colour tiles for
-/// More's own index), in the logos' 34 pt column: one icon treatment down the page, not tiles above and bare
-/// outline glyphs here.
-struct ConnectorWayRow: View {
-    var title: String
-    var detail: String
-    var symbol: String
-
-    var body: some View {
-        HStack(spacing: dp(12)) {
-            ConnectorSymbolTile(name: title, symbol: symbol, size: 34)
-            VStack(alignment: .leading, spacing: dp(2)) {
-                Text(title).font(Font.inkBot(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.inkBotLabel)   // [mac] regular on the Mac, as Skills' names (Mac polish #95)
-                Text(detail).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            SettingsChevron()
-        }
-        .padding(.vertical, dp(4))
-        .contentShape(Rectangle())
-    }
-}
-
 /// [composio-row] Composio's one row on Connectors and in the Marketplace's Connectors: under a search that found
 /// nothing, it says where else to look. Composio's place is its own row in More (owner 2026-11-12), not these pages.
 /// It opens the Composio page: the key page first, your apps after. Hidden with the feature (`ConnectAppsFeature`).
@@ -785,11 +742,10 @@ struct ComposioSection: View {
     var body: some View {
         if ConnectAppsFeature.isOn {
             Section {
-                Button { router.push(ConnectAppsScreens.makeRoot(services: model.services)) } label: {
-                    ConnectorWayRow(title: Self.title(keySaved: keySaved), detail: Self.detail(keySaved: keySaved),
-                                    symbol: "key")
+                NavRow(title: Self.title(keySaved: keySaved), systemImage: "key") {
+                    router.push(ConnectAppsScreens.makeRoot(services: model.services))
                 }
-                .buttonStyle(.plain)
+                .accessibilityHint(Self.detail(keySaved: keySaved))
                 .accessibilityIdentifier("connectors.connect-apps")
                 .onAppear { keySaved = ComposioKeychain().status().saved }
             } header: { InkBotSectionLabel { Text(Self.header) } }
@@ -798,29 +754,34 @@ struct ComposioSection: View {
 }
 
 struct CatalogRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entry: McpCatalogEntry
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
             HStack(spacing: dp(12)) {
-                CatalogLogo(entry: entry, size: 34)
-                // [connectors-ux] the names semibold as every other row on Connectors, and the description without the
-                // name it often repeats ("GitLab: issues, …")
-                VStack(alignment: .leading, spacing: dp(2)) {
-                    Text(entry.title).font(Font.inkBot(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.inkBotLabel)   // [mac] regular on the Mac, as Skills' names (Mac polish #95)
+                CatalogLogo(entry: entry, size: SkillRowMetrics.icon)
+                    .frame(width: SkillRowMetrics.slot).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: SkillRowMetrics.lineGap) {
+                    Text(entry.title).font(SkillRowMetrics.titleFont).foregroundStyle(Color.inkBotLabel)   // [mac] regular on the Mac, as Skills' names (Mac polish #95)
                     let words = entry.shortDescription
-                    if !words.isEmpty {
-                        Text(words).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).lineLimit(2)
+                    if DeviceWord.isMac, !words.isEmpty {
+                        Text(words).font(SkillRowMetrics.summaryFont).foregroundStyle(Color.inkBotLabel2)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     }
                 }
+                .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 SettingsChevron()
             }
-            .padding(.vertical, dp(4))
+            .padding(.vertical, SkillRowMetrics.inset)
+            .frame(minHeight: SkillRowMetrics.height)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .connectedRowInsets()
+        .accessibilityHint(DeviceWord.isMac ? "" : entry.shortDescription)
         .accessibilityIdentifier("catalog-row-\(entry.name)")
     }
 }
@@ -865,7 +826,7 @@ struct CatalogBrowseView: View {
     var body: some View {
         let all = model.catalogAvailable.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         let shown = all.filter { $0.matches(state.query) }
-        List {
+        List { Group {
             Section {
                 if shown.isEmpty {
                     Text(all.isEmpty ? "Every app here is installed for \(model.botName)." : "No app matches “\(state.query)”.")
@@ -877,7 +838,7 @@ struct CatalogBrowseView: View {
             } footer: { InkBotSectionFooter {
                 Text("Apps Hermes ships with, approved by Nous. Installing one adds it to \(model.botName) on \(HostWord.phrase).")
             } }
-        }
+        }.inkBotMacSettingsRowInsets() }
         .inkBotSettingsSpacing()
         .inkBotGroupedPage()
         .listStyle(.insetGrouped)
@@ -1419,6 +1380,7 @@ final class CatalogAppModel {
 // MARK: - Details shared by available and connected apps
 
 struct ConnectorAppHero<Logo: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     let category: String
     let status: String
@@ -1428,17 +1390,19 @@ struct ConnectorAppHero<Logo: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: dp(14)) {
-            HStack(spacing: dp(16)) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(8))) : AnyLayout(HStackLayout(spacing: dp(12)))
+            layout {
                 logo().accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text(title)
                         .font(Font.inkBot(.title, weight: .inkBotBold))
                         .foregroundStyle(Color.inkBotLabel)
                         .accessibilityAddTraits(.isHeader)
-                    HStack(spacing: dp(4)) {
+                    let statusLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4))) : AnyLayout(HStackLayout(spacing: dp(4)))
+                    statusLayout {
                         if !category.isEmpty {
                             Text(category)
-                            if !status.isEmpty { Text(verbatim: "·").accessibilityHidden(true) }
+                            if !typeSize.isAccessibilitySize && !status.isEmpty { Text(verbatim: "·").accessibilityHidden(true) }
                         }
                         Text(status).accessibilityIdentifier(statusID)
                     }
@@ -1463,10 +1427,10 @@ struct ConnectorDetailSection<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: dp(10)) {
+        VStack(alignment: .leading, spacing: dp(6)) {
             if !title.isEmpty {
                 Text(title)
-                    .font(Font.inkBot(.title3, weight: .semibold))
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
                     .foregroundStyle(Color.inkBotLabel)
                     .padding(.horizontal, dp(4))
                     .accessibilityAddTraits(.isHeader)
@@ -1480,8 +1444,13 @@ struct ConnectorDetailSection<Content: View>: View {
 }
 
 struct ConnectorDetailDivider: View {
+    var includesIcon = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        Divider().overlay(Color.inkBotStroke).padding(.leading, dp(16))
+        let column = includesIcon && typeSize < .accessibility3 ? SettingsListMetrics.iconSlot + SettingsListMetrics.iconGap : 0
+        Divider().overlay(Color(uiColor: InkBotPalette.settingsHair))
+            .padding(.leading, dp(SettingsListMetrics.rowInset + column))
     }
 }
 
@@ -1493,26 +1462,11 @@ struct ConnectorDetailRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: dp(12)) {
-                Image(systemName: icon)
-                    .font(Font.inkBot(.body))
-                    .foregroundStyle(Color.inkBotLabel2)
-                    .frame(width: dp(20))
-                    .accessibilityHidden(true)
-                InkBotResponsiveRow(spacing: dp(4), verticalSpacing: dp(4)) {
-                    Text(title).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel)
-                } trailing: {
-                    Text(value).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                }
-                Image(systemName: "chevron.forward")
-                    .font(Font.inkBot(.caption, weight: .medium))
-                    .foregroundStyle(Color.inkBotLabel3)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, dp(16))
-            .padding(.vertical, dp(12))
-            .frame(maxWidth: .infinity, minHeight: dp(52))
-            .contentShape(Rectangle())
+            SettingsDisclosureFace(title: title, systemImage: icon, value: value, valueColor: nil)
+                .padding(.horizontal, dp(SettingsListMetrics.rowInset))
+                .padding(.vertical, dp(SettingsListMetrics.verticalInset))
+                .frame(maxWidth: .infinity, minHeight: dp(SettingsListMetrics.minimumRowHeight))
+                .contentShape(Rectangle())
         }
         .buttonStyle(InkBotPressStyle.row)
         .accessibilityLabel(Text(title))
@@ -1534,7 +1488,7 @@ struct ConnectorExamples: View {
                         HStack(spacing: dp(12)) {
                             Text(examples[index])
                                 .multilineTextAlignment(.leading)
-                                .font(Font.inkBot(.subheadline))
+                                .font(Font.inkBot(.body))
                                 .foregroundStyle(Color.inkBotLabel)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
@@ -1567,7 +1521,7 @@ struct ConnectorActionBar<Caption: View>: View {
     var body: some View {
         VStack(spacing: dp(10)) {
             caption()
-                .font(Font.inkBot(.caption))
+                .font(Font.inkBot(.footnote))
                 .foregroundStyle(Color.inkBotLabel2)
                 .multilineTextAlignment(.center)
             Button(action: action) {
@@ -1581,7 +1535,7 @@ struct ConnectorActionBar<Caption: View>: View {
             .disabled(!enabled || working)
             .accessibilityIdentifier(identifier)
         }
-        .padding(.horizontal, dp(20))
+        .padding(.horizontal, dp(SettingsListMetrics.pageInset))
         .padding(.vertical, dp(12))
         .frame(maxWidth: 600)
         .frame(maxWidth: .infinity)
@@ -1655,7 +1609,7 @@ struct CatalogAppView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: dp(16)) {
+            VStack(alignment: .leading, spacing: dp(SettingsListMetrics.sectionSpacing)) {
                 ConnectorAppHero(title: entry.title, category: entry.categoryTitle,
                                  status: page.alreadyInstalled ? String(localized: "Installed") : String(localized: "Not connected yet"),
                                  purpose: entry.detailPurpose(agentName: page.agentName)) {
@@ -1682,7 +1636,7 @@ struct CatalogAppView: View {
                     .accessibilityIdentifier("catalog-app.details")
                 }
             }
-            .padding(.horizontal, dp(20))
+            .padding(.horizontal, dp(SettingsListMetrics.pageInset))
             .padding(.top, dp(4))
             .padding(.bottom, dp(16))
             .frame(maxWidth: 600)
@@ -1717,12 +1671,12 @@ struct CatalogAppView: View {
                 panel = .agent
             }
             .accessibilityIdentifier("catalog-app.agent")
-            ConnectorDetailDivider()
+            ConnectorDetailDivider(includesIcon: true)
             ConnectorDetailRow(icon: "checkmark.shield", title: String(localized: "Required permissions"), value: String(localized: "Review access")) {
                 panel = .permissions
             }
             .accessibilityIdentifier("catalog-app.permissions")
-            ConnectorDetailDivider()
+            ConnectorDetailDivider(includesIcon: true)
             ConnectorDetailRow(icon: "macwindow", title: String(localized: "Sign-in method"), value: signInMethod) {
                 panel = .signIn
             }
@@ -1887,7 +1841,7 @@ struct CatalogAppView: View {
                 }
             }
         }
-        .padding(.horizontal, dp(20))
+        .padding(.horizontal, dp(SettingsListMetrics.pageInset))
         .padding(.top, dp(16))
         .padding(.bottom, dp(12))
         // The primary action underneath must not show through the authorization sheet.

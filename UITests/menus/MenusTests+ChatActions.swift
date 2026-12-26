@@ -40,11 +40,16 @@ extension MenusTests {
         XCTAssertEqual(app.buttons["chat.more.delete"].label, "Delete Chat")
         XCTAssertTrue(app.buttons["chat.more.delete"].isHittable, "Delete is directly available")
         dismissMenu(app)
-        // Offline: the writes wait ("Offline"); Share, Find and Info don't.
+        // Observe availability where the action lives. Cached browsing has no
+        // global interruption and an empty composer keeps its normal placeholder.
         try account.control("/__menus/mode", ["offline": true])
-        XCTAssertTrue(waitUntil(timeout: 20) { (app.textViews["composer.text"].placeholderValue ?? "") == "Offline"
-            || app.staticTexts["Offline"].exists || app.staticTexts["Reconnecting…"].exists }, "the chat is offline")
         openMore(app)
+        XCTAssertTrue(waitUntil(timeout: 20) {
+            let archive = app.buttons["chat.more.archive"]
+            return archive.exists && !archive.isEnabled
+        }, "writes wait for recovery")
+        XCTAssertFalse(app.buttons["chat.connection.retry"].exists)
+        XCTAssertFalse(app.staticTexts["chat.connection.status"].exists)
         XCTAssertFalse(app.buttons["chat.more.pin"].exists)
         XCTAssertFalse(app.buttons["chat.more.archive"].isEnabled, "Archive waits offline")
         XCTAssertTrue(app.buttons["chat.more.find"].isEnabled, "Find works offline")

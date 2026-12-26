@@ -256,7 +256,7 @@ final class ChatFindBar: UIView {
     var onEarlier: (() -> Void)?
     /// The bar's height changed (the second line, the Search Earlier row): the transcript's top inset follows.
     var onHeightChange: ((CGFloat) -> Void)?
-    static let height: CGFloat = MacIdiom.pt(48)
+    static let height: CGFloat = MacIdiom.pt(DeviceWord.isMac ? 48 : 52)
     /// The narrowest the field may get beside the controls before they move to their own line.
     private static let minimumFieldWidth: CGFloat = MacIdiom.pt(88)
     private static let arrowWidth: CGFloat = MacIdiom.pt(44)
@@ -313,7 +313,10 @@ final class ChatFindBar: UIView {
         countLabel.adjustsFontForContentSizeCategory = true
         countLabel.textColor = ChatPalette.label2
         countLabel.accessibilityIdentifier = "chat.find.count"
-        countLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        // Long counts wrap in the lower row. A required intrinsic width here would push Done off screen.
+        countLabel.numberOfLines = 0
+        countLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        countLabel.setContentCompressionResistancePriority(.required, for: .vertical)
         countLabel.setContentHuggingPriority(.required, for: .horizontal)
         configure(previousButton, symbol: "chevron.up", label: String(localized: "Previous Match"), identifier: "chat.find.previous") { [weak self] in self?.onPrevious?() }
         configure(nextButton, symbol: "chevron.down", label: String(localized: "Next Match"), identifier: "chat.find.next") { [weak self] in self?.onNext?() }
@@ -371,6 +374,14 @@ final class ChatFindBar: UIView {
             nextButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(40)),
             heightAnchor.constraint(greaterThanOrEqualToConstant: Self.height),
         ])
+        if !DeviceWord.isMac {
+            doneButton.widthAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true
+            for control in [field, previousButton, nextButton, doneButton, earlierButton] as [UIView] {
+                let touchHeight = control.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44))
+                touchHeight.priority = UILayoutPriority(999)   // the hidden paging row must collapse
+                touchHeight.isActive = true
+            }
+        }
         setCount("", canStep: false)
     }
 
@@ -407,8 +418,10 @@ final class ChatFindBar: UIView {
         if traitCollection.preferredContentSizeCategory.isAccessibilityCategory { return true }
         guard width > 0 else { return stacked }
         let font = countLabel.font ?? InkBotFont.preferred(.footnote)
-        let count = ceil((String(localized: "No Results Yet") as NSString).size(withAttributes: [.font: font]).width)
-        let controls = 4 + count + 10 + Self.arrowWidth * 2 + 4 + doneButton.intrinsicContentSize.width
+        let count = max(ceil((String(localized: "No Results Yet") as NSString).size(withAttributes: [.font: font]).width),
+                        ceil(((countLabel.text ?? "") as NSString).size(withAttributes: [.font: font]).width))
+        let done = max(DeviceWord.isMac ? 0 : dp(44), doneButton.intrinsicContentSize.width)
+        let controls = 4 + count + 10 + Self.arrowWidth * 2 + 4 + done
         return width - dp(22) - controls < Self.minimumFieldWidth
     }
 
@@ -495,6 +508,8 @@ final class ChatFindBar: UIView {
     private var announced = ""
 
     func setCount(_ text: String, canStep: Bool) {
+        if text.isEmpty { announced = "" }
+        if countLabel.text != text { setNeedsLayout() }
         countLabel.text = text
         countLabel.isHidden = text.isEmpty
         previousButton.isEnabled = canStep
@@ -514,6 +529,7 @@ final class ChatFindBar: UIView {
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
             var a = a; a.font = UIFont.menusFont(.footnote, weight: .semibold); return a
         }
+        config.titleLineBreakMode = .byWordWrapping
         config.showsActivityIndicator = state == .loading
         config.imagePadding = 6
         config.contentInsets = NSDirectionalEdgeInsets(top: dp(4), leading: dp(4), bottom: dp(6), trailing: dp(4))

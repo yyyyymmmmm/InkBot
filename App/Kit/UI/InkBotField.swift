@@ -18,8 +18,10 @@ struct InkBotField<Control: View>: View {
         let _ = Theme.touch()
         VStack(alignment: .leading, spacing: dp(InkBotSpace.s6)) {
             if showsLabel {
-                HStack(spacing: dp(InkBotSpace.s4)) {
+                HStack(alignment: .firstTextBaseline, spacing: dp(InkBotSpace.s4)) {
                     Text(label)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
                         .font(Font.inkBot(.subheadline, weight: .semibold))
                         .foregroundStyle(Color.inkBotLabel)
                     if required {
@@ -29,6 +31,7 @@ struct InkBotField<Control: View>: View {
                             .accessibilityLabel("required")
                     }
                 }
+                .accessibilityElement(children: .combine)
             }
 
             control()
@@ -66,16 +69,20 @@ struct InkBotResponsiveRow<Leading: View, Trailing: View>: View {
     var verticalSpacing: CGFloat = dp(InkBotSpace.s8)
     @ViewBuilder var leading: () -> Leading
     @ViewBuilder var trailing: () -> Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: spacing) {
-                leading()
-                Spacer(minLength: spacing)
-                trailing()
+            if !typeSize.isAccessibilitySize {
+                // The spacer owns the gap. HStack spacing would add the gap twice more.
+                HStack(alignment: .center, spacing: 0) {
+                    leading()
+                    Spacer(minLength: spacing)
+                    trailing().fixedSize(horizontal: true, vertical: false)
+                }
             }
             VStack(alignment: .leading, spacing: verticalSpacing) {
-                leading()
+                leading().fixedSize(horizontal: false, vertical: true)
                 trailing()
             }
             .frame(maxWidth: .infinity, alignment: .leading)

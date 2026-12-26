@@ -28,7 +28,7 @@ struct ContextWindowView: View {
     private var whose: String { botName ?? router.services.bots.first { $0.id == "default" }?.name ?? "Hermes" }
 
     var body: some View {
-        List { Group {
+        InkBotSettingsList {
             SettingsBotSection(router: router)
             ConfigFailureSection(store: store)
             if store.config == nil {
@@ -66,9 +66,7 @@ struct ContextWindowView: View {
                         .accessibilityIdentifier("context-window.compression")
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(store.failure?.text)
         .task {
             await store.load()
@@ -102,7 +100,7 @@ struct ContextWindowView: View {
                         .font(Font.inkBot(.callout, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(selected ? Color.inkBotTintText : Color.inkBotLabel)
-                        .frame(maxWidth: .infinity, minHeight: dp(40))
+                        .frame(maxWidth: .infinity, minHeight: dp(44))
                         .background(RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous)
                             .fill(selected ? Color.inkBotTint.opacity(0.18) : Color.inkBotFill3))
                         .overlay(RoundedRectangle(cornerRadius: InkBotShape.radius(12, .card), style: .continuous)
@@ -120,7 +118,7 @@ struct ContextWindowView: View {
     }
 
     /// One size: on the Mac a radio leads it, elsewhere a ✓ ends it (as every Settings choice list).
-    /// Uniform 1-line at standard text sizes (Automatic's model window sits trailing before ✓); stacks at accessibility sizes.
+    /// Stack the value when space runs out. At accessibility sizes, include the full explanation.
     private func choice(_ title: String, detail: String?, hint: String?, selected: Bool, id: String, pick: @escaping () -> Void) -> some View {
         let stacked = typeSize.isAccessibilitySize && detail != nil
         return Button {
@@ -128,40 +126,16 @@ struct ContextWindowView: View {
             pick()
         } label: {
             if stacked {
-                HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 12) {
-                    InkBotRadioMark(selected: selected)
-                    VStack(alignment: .leading, spacing: dp(4)) {
-                        Text(title).foregroundStyle(Color.inkBotLabel).font(Font.inkBot(.body))
-                        if let detail {
-                            Text(hint ?? detail).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    InkBotCheckMark(selected: selected)
-                }
-                .inkBotRowPadding(4)
-                .frame(minHeight: DeviceWord.isMac ? nil : 44)
-                .contentShape(Rectangle())
+                InkBotOptionRowLabel(title: title, selected: selected, detail: hint ?? detail)
             } else {
-                HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : dp(8)) {
+                HStack(alignment: DeviceWord.isMac ? .firstTextBaseline : .center, spacing: DeviceWord.isMac ? MacForm.radioGap : dp(InkBotSpacing.controlGap)) {
                     InkBotRadioMark(selected: selected)
-                    Text(title)
-                        .foregroundStyle(Color.inkBotLabel)
-                        .font(Font.inkBot(.body))
-                        .lineLimit(1)
-                        .layoutPriority(1)
-                    Spacer(minLength: 12)
-                    if let detail {
-                        Text(detail)
-                            .foregroundStyle(Color.inkBotLabel2)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .truncationMode(.tail)
+                    InkBotFormRow(value: detail) {
+                        Text(title).foregroundStyle(Color.inkBotLabel).font(Font.inkBot(.body))
                     }
-                    InkBotCheckMark(selected: selected)
+                    .monospacedDigit()
+                    InkBotCheckMark(selected: selected, reservesSpace: true).accessibilityHidden(true)
                 }
-                .frame(minHeight: DeviceWord.isMac ? nil : 44)
                 .contentShape(Rectangle())
             }
         }
@@ -178,7 +152,7 @@ struct ContextWindowView: View {
 
     /// Any other size, typed ("300K", "300,000"); saved on Return or when the field is left.
     private var customRow: some View {
-        HStack(alignment: .center, spacing: DeviceWord.isMac ? MacForm.radioGap : 12) {
+        HStack(alignment: .center, spacing: DeviceWord.isMac ? MacForm.radioGap : dp(InkBotSpacing.controlGap)) {
             InkBotRadioMark(selected: custom != nil)
             Text("Custom").foregroundStyle(Color.inkBotLabel)
                 .font(Font.inkBot(.body))
@@ -199,7 +173,6 @@ struct ContextWindowView: View {
                 .accessibilityIdentifier("context-window.custom")
             InkBotCheckMark(selected: custom != nil)
         }
-        .frame(minHeight: DeviceWord.isMac ? nil : 44)
         .inkBotRadioRow()
         .onChange(of: typing) { _, now in
             guard now else { return saveCustom() }

@@ -32,7 +32,8 @@ import UIKit
 
 @MainActor
 enum TabMotion {
-    nonisolated enum Kind: Sendable {
+    nonisolated enum Kind: Sendable, Equatable {
+        case ink(InkTabArt)
         case bot, kanban, typing, clock, sunrise, spread
         case gear, grid, plug, person, message, folder, branch, gauge, tree, sparkles, sign, stack, pin, terminal, checklist, bag
         case changes, star, bars, favorite
@@ -56,6 +57,55 @@ enum TabMotion {
 
     private static func currentGeneration(for view: UIImageView) -> UInt {
         viewGenerations.object(forKey: view)?.value ?? 0
+    }
+
+    /// The glass lens and the bar can both show a copy of the selected tab.
+    /// Invalidate only this bar's previous playback, including a pending first tap.
+    private static let selections = NSMapTable<UITabBar, NSHashTable<UIImageView>>.weakToStrongObjects()
+
+    static func playSelection(in bar: UITabBar, at index: Int, item: UITabBarItem) {
+        if let previous = selections.object(forKey: bar) {
+            for icon in previous.allObjects {
+                _ = nextGeneration(for: icon)
+                for case let overlay as Overlay in icon.subviews {
+                    if icon.animationImages?.first === overlay.blank {
+                        icon.stopAnimating()
+                        icon.animationImages = nil
+                    }
+                    overlay.removeFromSuperview()
+                }
+            }
+            previous.removeAllObjects()
+        }
+        guard !InkBotMotion.decorativeStill else { return }
+        let source = TabIcons.selectionSource(item)
+        let icons = NSHashTable<UIImageView>.weakObjects()
+        selections.setObject(icons, forKey: bar)
+        for icon in barIcons(in: bar, at: index) {
+            icons.add(icon)
+            play(in: icon, source: source)
+        }
+    }
+
+    /// Share the first rasterization across the two copies of the glass tab.
+    /// Each copy still uses its own resolved tint.
+    private struct PendingKey: Hashable {
+        let source: ObjectIdentifier
+        let scale: CGFloat
+    }
+    private static var pending: [PendingKey: Task<Motion?, Never>] = [:]
+
+    private static func inkFrames(_ request: ArtRequest, source: UIImage) -> Task<Motion?, Never>? {
+        guard case .ink = request.kind else { return nil }
+        let key = PendingKey(source: ObjectIdentifier(source), scale: request.scale)
+        if let task = pending[key] { return task }
+        let task = Task.detached(priority: .userInitiated) { Self.computeMotion(request) }
+        pending[key] = task
+        Task {
+            _ = await task.value
+            pending[key] = nil
+        }
+        return task
     }
 
     private struct ArtRequest: @unchecked Sendable {
@@ -103,10 +153,14 @@ enum TabMotion {
             return
         }
         let token = nextGeneration(for: view)
+        let shared = cached == nil ? inkFrames(req, source: source) : nil
         nonisolated(unsafe) let colourCG = colour.cgColor
         Task { [weak view] in
             let prepared: PreparedPlayback? = await Task.detached(priority: .userInitiated) {
-                guard let motion = cached ?? Self.computeMotion(req) else { return nil }
+                let rendered: Motion?
+                if let shared { rendered = await shared.value }
+                else { rendered = cached ?? Self.computeMotion(req) }
+                guard let motion = rendered else { return nil }
                 let frames = Self.tintFrames(motion, colourCG: colourCG)
                 return PreparedPlayback(motion: motion, frames: frames)
             }.value
@@ -116,6 +170,7 @@ enum TabMotion {
             }
             storeTints(prepared.frames, for: prepared.motion, colour: colour)
             guard let view, !InkBotMotion.reduced, view.window != nil, currentGeneration(for: view) == token else { return }
+            if case .ink = kind, InkBotMotion.decorativeStill { return }
             installAndStart(prepared.motion, frames: prepared.frames, kind: kind, in: view)
         }
     }
@@ -135,6 +190,8 @@ enum TabMotion {
                                             y: pixel(view.bounds.midY - motion.size.height / 2),
                                             width: motion.size.width, height: motion.size.height))
         overlay.isUserInteractionEnabled = false
+        overlay.blank = motion.blank
+        overlay.isAccessibilityElement = false
         overlay.contentMode = .center
         overlay.image = frames.last
         overlay.animationImages = frames
@@ -170,7 +227,9 @@ enum TabMotion {
     }
 
     /// The view the frames play in, over the icon.
-    private final class Overlay: UIImageView {}
+    private final class Overlay: UIImageView {
+        var blank: UIImage?
+    }
 
     /// A motion's frames in a colour, kept as a bounded LRU (about 5 MB each; 12 covers every visible tab + look).
     private static var tints: [(frame: CGImage, colour: UIColor, frames: [UIImage])] = []
@@ -264,6 +323,7 @@ enum TabMotion {
     }
 
     static func kind(of source: UIImage) -> Kind? {
+        if let art = TabIcons.inkArt(of: source) { return .ink(art) }
         if TabIcons.spinner(of: source) != nil { return nil }       // the running Jobs ring turns already
         if source === TabIcons.jobs { return .clock }
         if let glyph = TabIcons.glyph(of: source) { return glyph.shape == .bot ? .bot : .kanban }
@@ -308,6 +368,7 @@ enum TabMotion {
              "text.bubble", "text.bubble.fill",
              "person.crop.square", "person.crop.square.fill",
              "ant", "ant.fill",
+             "rectangle.3.group", "rectangle.3.group.fill",
              "rectangle.split.3x1", "rectangle.split.3x1.fill",
              "moon.stars", "moon.stars.fill",
              "hammer", "hammer.fill",
@@ -370,6 +431,9 @@ enum TabMotion {
         let scale = view.traitCollection.displayScale > 0 ? view.traitCollection.displayScale : 3
         let bold = view.traitCollection.legibilityWeight == .bold
         switch kind {
+        case .ink:
+            return ArtRequest(kind: kind, glyph: nil, symbol: source, origin: .zero, size: source.size,
+                              scale: scale, room: 0, bold: bold, raster: nil, viewBoundsSize: view.bounds.size)
         case .bot, .kanban:
             guard let glyph = TabIcons.glyph(of: source) else { return nil }
             let rest = glyph.image(.rest)
@@ -392,6 +456,21 @@ enum TabMotion {
         let art = SymbolArt(symbol: req.symbol, origin: req.origin, size: req.size, scale: req.scale, room: req.room)
         let motion: Motion?
         switch req.kind {
+        case .ink(let drawing):
+            // Use the same vector drawing as the static tab at every phase. No
+            // reverse engineering of UIKit's tinted image or symbol masks.
+            let count = 37
+            guard let still = drawing.image(progress: 0, scale: req.scale).cgImage else { return nil }
+            var frames = [still]
+            frames.reserveCapacity(count)
+            for index in 1..<(count - 1) {
+                let progress = CGFloat(index) / CGFloat(count - 1)
+                guard let frame = drawing.image(progress: progress, scale: req.scale).cgImage else { return nil }
+                frames.append(frame)
+            }
+            frames.append(still)
+            motion = Motion(frames: frames, size: req.size, scale: req.scale, duration: Double(count) / fps,
+                            blank: SymbolArt.blank(req.size, scale: req.scale))
         case .bot, .kanban: motion = req.glyph.flatMap { glyphMotion($0, kind: req.kind, art: art) }
         case .typing: motion = typing(art)
         case .clock: motion = clock(art)

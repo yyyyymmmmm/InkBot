@@ -5,7 +5,7 @@ struct ProjectIconGuide: View {
     let coding: Bool
 
     var body: some View {
-        List {
+        InkBotSettingsList {
             if coding {
                 Section {
                     ForEach([SessionPRStatus.State.none, .draft, .open, .merged, .closed, .unknown], id: \.self) { state in
@@ -23,7 +23,7 @@ struct ProjectIconGuide: View {
                 entry(String(localized: "New"), String(localized: "There’s an unread update in the chat.")) { ProjectStateMark(state: .ready) }
                 entry(String(localized: "Working"), String(localized: "The bot is working in the chat.")) { ProjectStateMark(state: .working) }
             } header: { InkBotSectionLabel { Text("Chat Activity") } }
-        }.settingsList()
+        }
     }
 
     private func entry<Mark: View>(_ title: String, _ detail: String, @ViewBuilder mark: () -> Mark) -> some View {

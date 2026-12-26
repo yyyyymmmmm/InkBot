@@ -373,6 +373,68 @@ struct LiveChatSessionTests {
         #expect(s.sessionProblem?.detail == "model not configured")
     }
 
+    @Test func liveProgressSurvivesTheSubscriptionAndEndsWithItsOwnCall() async throws {
+        let h = try ChatHarness()
+        h.setPage("24", rows: [])
+        let s = h.make()
+        #expect(await h.open())
+        h.client.onCall { method, _ in method == "prompt.submit" ? ["status": "streaming"] : [:] }
+        s.send("Inspect two documents")
+        await h.emit([
+            h.event("message.start"),
+            h.event("thinking.delta", ["text": "spinner"]),
+            h.event("reasoning.delta", ["text": "Inspect"]),
+            h.event("reasoning.available", ["text": "Inspect both documents."]),
+            h.event("status.update", ["kind": "compacting"])
+        ])
+        #expect(s.statusText == String(localized: "Organizing context…"))
+        #expect(h.assistant?.parts == [.reasoning("Inspect both documents.")])
+        // The reconnect missed compacted. A fresh action takes priority.
+        await h.emit([h.event("tool.generating", ["name": "read_file"])])
+        #expect(!s.turn.compacting && s.turn.generatingTool == "read_file")
+        await h.emit([
+            h.event("tool.start", ["tool_id": "a", "name": "read_file", "args": ["path": "a.txt"]]),
+            h.event("tool.start", ["tool_id": "b", "name": "read_file", "args": ["path": "b.txt"]]),
+            h.event("tool.progress", ["tool_id": "a", "progress": 1, "total": 4, "percent": 25, "message": "First page"]),
+            h.event("tool.progress", ["tool_id": "b", "progress": 3, "total": 4]),
+            h.event("tool.progress", ["tool_id": "unknown", "percent": 40]),
+            h.event("tool.progress", ["tool_id": "a", "percent": 60], sid: "other")
+        ])
+        #expect(s.turn.generatingTool == nil)
+        let calls = toolCalls(h.assistant)
+        #expect(calls.compactMap { $0.progress?.percent } == [25, 75])
+        #expect(calls.first?.progress?.message == "First page")
+        await h.emit([
+            h.event("tool.complete", ["tool_id": "b", "name": "read_file", "is_error": true, "result": "Unavailable"]),
+            h.event("tool.progress", ["tool_id": "b", "percent": 99]),
+            h.event("tool.progress", ["tool_id": "a", "percent": 50])
+        ])
+        let partial = toolCalls(h.assistant)
+        #expect(partial.map(\.state) == [.running, .failed])
+        #expect(partial.compactMap { $0.progress?.percent } == [50])
+        await h.emit([
+            h.event("reasoning.available", ["text": "Check the result."]),
+            h.event("message.complete", ["text": "Done", "status": "complete"])
+        ])
+        #expect(!s.turn.busy && s.turn.pendingToolProgress.isEmpty)
+        #expect(toolCalls(h.assistant).allSatisfy { $0.progress == nil })
+        let summaries = h.assistant?.parts.compactMap { part -> String? in
+            if case .reasoning(let text) = part { return text }
+            return nil
+        }
+        #expect(summaries == ["Inspect both documents.", "Check the result."])
+    }
+
+    @Test func progressRejectsUnknownTotalsAndDoesNotExposeCredentials() {
+        #expect(ToolProgress(["progress": 64]) == nil)
+        #expect(ToolProgress(["percent": -1]) == nil)
+        #expect(ToolProgress(["progress": 1, "total": 0]) == nil)
+        #expect(ToolProgress(["progress": 3, "total": 10])?.percent == 30)
+        let text = ToolProgress(["message": "  Loading\n --password examplevalue  "])?.message
+        #expect(text?.contains("examplevalue") == false)
+        #expect(text?.contains("\n") == false)
+    }
+
     @Test func nonStreamingProviderReplyArrivesWhole() async throws {
         let h = try ChatHarness()
         try h.setPage("24", "perf-page-latest-24.json")
@@ -876,7 +938,7 @@ struct LiveChatSessionTests {
         #expect(h.lastUser?.plainText == "three")
         #expect(h.lastUser?.isPending == false)
         let failedID = try #require(h.lastUser?.id)
-        #expect(s.receipts[failedID] == .failed)
+        #expect(s.receipts[failedID] == .unconfirmed)
         #expect(h.drafts.count == 2)
 
         // "Check" (read-only): the gateway did store it.
@@ -888,6 +950,39 @@ struct LiveChatSessionTests {
         #expect(await waitUntil { h.lastUser?.error == nil })
         #expect(s.receipts[failedID] == nil)   // Check resolves uncertainty, never replays acceptance.
         #expect(h.client.calls("prompt.submit").count == before + 1)
+    }
+
+    @Test func checkingRepeatedWordsCannotBorrowAnotherSendsReceipt() async throws {
+        let h = try ChatHarness()
+        h.setPage("24", rows: [["role": "user", "content": "Continue", "row_id": 42, "timestamp": 1_791_590_000]])
+        let s = h.make()
+        let now = Date(timeIntervalSince1970: 1_791_590_000)
+        for id in ["local-user-first", "local-user-next"] {
+            var lost = ChatMessage(id: id, role: .user, parts: [.text("Continue")], timestamp: now, rowId: nil)
+            lost.error = LiveChatSession.unconfirmedMark
+            s.appendMessage(lost)
+        }
+        #expect(await s.checkDelivery("local-user-first") == nil)
+        #expect(await s.checkDelivery("local-user-next") == nil)
+        s.updateMessage("local-user-next") { $0.rowId = 42 }
+        #expect(await s.checkDelivery("local-user-first") == false)
+        #expect(s.receipts["local-user-first"] == .unconfirmed)
+        #expect(await s.checkDelivery("local-user-next") == true)
+        #expect(h.client.calls("prompt.submit").isEmpty)
+    }
+
+    @Test func checkingAfterUnnumberedHistoryIgnoresOldMatchingText() async throws {
+        let h = try ChatHarness()
+        h.setPage("24", rows: [["role": "user", "content": "Continue", "row_id": 11, "timestamp": 1_791_590_000]])
+        let s = h.make()
+        let now = Date(timeIntervalSince1970: 1_791_591_000)
+        s.appendMessage(ChatMessage(id: "local-reply", role: .assistant, parts: [.text("Ready")], timestamp: now, rowId: nil))
+        var lost = ChatMessage(id: "local-user-next", role: .user, parts: [.text("Continue")], timestamp: now, rowId: nil)
+        lost.error = LiveChatSession.unconfirmedMark
+        s.appendMessage(lost)
+        #expect(await s.checkDelivery(lost.id) == false)
+        #expect(s.receipts[lost.id] == .unconfirmed)
+        #expect(h.client.calls("prompt.submit").isEmpty)
     }
 
     // MARK: Reconnect catch-up (04 §7)

@@ -20,22 +20,22 @@ public class ChatVisualTokensTests
     }
 
     [Theory]
-    [InlineData(false, "#FEFEFE", "#1F2328", "#0053FD", "#0053FD", "#E9E9EB", "#E8E8E9", 0.85)]
-    [InlineData(true, "#0D1015", "#E6EDF3", "#4A84FE", "#3863BF", "#26282C", "#2B2F34", 0.88)]
+    [InlineData(false, "#FCFCFB", "#1C1D21", "#305BCB", "#E5EDFC", "#F0F1F3", "#FAFAFA")]
+    [InlineData(true, "#151618", "#ECEDEF", "#9CB9FF", "#263550", "#222427", "#191A1C")]
     public void ResolvedStandardBrushesUseShippingSrgb(bool dark, string page, string ink, string accent,
-        string mine, string reply, string sidebar, double timeAlpha)
+        string mine, string reply, string sidebar)
     {
         // HermesKit/Theme/ThemeTokens.swift:142–149,162–164; App/Mac/MacSidebar.swift:2025–2042.
         // Test the resolved paints (including the opaque panel), not merely their declarations.
         var t = ThemeResolver.Resolve(ThemeState.Default).Tokens(dark);
         Assert.Equal(page, t.Page.HexString);
         Assert.Equal(ink, t.Label.HexString);
-        Assert.Equal(0.94, t.Label.A);
+        Assert.Equal(1, t.Label.A);
         Assert.Equal(accent, t.Tint.HexString);
         Assert.Equal(reply, t.BotBubble.HexString);
         Assert.Equal(mine, t.MeBubble.HexString);
-        Assert.Equal(Rgba.White, t.MeText);
-        Assert.Equal(Rgba.White.Alpha(timeAlpha), t.MeTime);
+        Assert.Equal(t.Label, t.MeText);
+        Assert.True(t.MeTime.Over(t.MeBubble).Contrast(t.MeBubble) >= 4.5);
         Assert.Equal(sidebar, t.SidebarPanel.HexString);
         Assert.Equal(1, t.SidebarPanel.A);
     }

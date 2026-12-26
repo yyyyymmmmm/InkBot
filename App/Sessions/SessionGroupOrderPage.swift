@@ -62,6 +62,8 @@ struct SessionGroupOrderPage: View {
         .environment(\.editMode, .constant(DeviceWord.isMac ? .inactive : .active))
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     @ViewBuilder
     private func rows(_ lane: [Item], favorite: Bool) -> some View {
         ForEach(lane) { item in
@@ -79,13 +81,15 @@ struct SessionGroupOrderPage: View {
                     .frame(width: InkBotFont.scaled(24))
                     .accessibilityHidden(true)
                 }
-                Text(item.title).foregroundStyle(Color.inkBotLabel).lineLimit(2)
+                Text(item.title).foregroundStyle(Color.inkBotLabel)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if !bots {
                     if item.canDelete {
                         Button { onDelete(item) } label: {
                             Image(systemName: "trash")
-                                .foregroundStyle(Color.red)
+                                .foregroundStyle(Color.inkBotRed)
                                 .frame(minWidth: dp(44), minHeight: dp(44))
                                 .contentShape(Rectangle())
                         }
@@ -99,7 +103,7 @@ struct SessionGroupOrderPage: View {
                         onFavorite(item.key, on)
                     } label: {
                         Image(systemName: favorite ? "star.fill" : "star")
-                            .foregroundStyle(favorite ? Color.inkBotTintText : Color.inkBotLabel3)
+                            .foregroundStyle(favorite ? Color.inkBotTintText : Color.inkBotLabel2)
                             .frame(minWidth: dp(44), minHeight: dp(44))
                             .contentShape(Rectangle())
                     }

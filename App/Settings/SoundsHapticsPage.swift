@@ -31,11 +31,6 @@ enum SoundsHapticsPage {
     static func make(model: SettingsRootModel, router: SettingsRouter, reveal: String? = nil) -> UIViewController {
         let page = SettingsPageController(title: title, SoundsHapticsPageView(model: model, router: router, reveal: reveal))
         page.view.accessibilityIdentifier = "settings.sounds-page"
-        #if targetEnvironment(macCatalyst)
-        page.view.backgroundColor = InkBotPalette.paneGroupedPage
-        #else
-        page.view.backgroundColor = InkBotPalette.page
-        #endif
         return page
     }
 }
@@ -48,13 +43,11 @@ struct SoundsHapticsPageView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            List { Group {
+            InkBotSettingsList {
                 Section {
                     SoundsHapticsRowsContent(revealed: revealed)
                 }
-            }.inkBotMacSettingsRowInsets() }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-            .inkBotSettingsList()
+            }
             .accessibilityIdentifier("settings.sounds-list")
             .onAppear { model.refresh() }
             .task {

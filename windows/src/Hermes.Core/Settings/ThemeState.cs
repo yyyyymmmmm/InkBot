@@ -206,28 +206,8 @@ public sealed class ThemeStore(IPreferences prefs)
         prefs.Set(Key.Chosen, "picked");
     }
 
-    /// The Nous hand-off (desktop-look-row.tsx:10-25): Apple System has no desktop counterpart, so turning the look on
-    /// moves it to Nous, and back when the look goes off if nothing else was picked meanwhile.
-    public void SetDesktopLook(bool on)
-    {
-        var skin = SkinCatalog.Resolved(prefs.Get(Key.Skin)).Id;
-        if (on)
-        {
-            if (skin == SkinCatalog.IosId)
-            {
-                prefs.Set(Key.SkinBeforeLook, SkinCatalog.IosId);
-                prefs.Set(Key.Skin, SkinCatalog.DesktopDefaultId);
-            }
-            prefs.Set(Key.DesktopLook, "true");
-        }
-        else
-        {
-            if (prefs.Get(Key.SkinBeforeLook) == SkinCatalog.IosId && skin == SkinCatalog.DesktopDefaultId)
-                prefs.Set(Key.Skin, SkinCatalog.IosId);
-            prefs.Set(Key.SkinBeforeLook, null);
-            prefs.Set(Key.DesktopLook, null);
-        }
-    }
+    /// Layout is independent of the day/night palette, including after migration.
+    public void SetDesktopLook(bool on) => prefs.Set(Key.DesktopLook, on ? "true" : null);
 
     public void SetHighContrast(bool on) => prefs.Set(Key.HighContrast, on ? "true" : null);
 
@@ -305,9 +285,9 @@ public static class Appearance
 
     public static string Title(this AppearanceSetting a) => a switch
     {
-        AppearanceSetting.Light => "Light",
-        AppearanceSetting.Dark => "Dark",
-        _ => "System",
+        AppearanceSetting.Light => "Day",
+        AppearanceSetting.Dark => "Night",
+        _ => "Follow System",
     };
 
     public static AppearanceSetting Read(IPreferences prefs) => prefs.Get(Key) switch

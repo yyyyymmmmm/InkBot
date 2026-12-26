@@ -9,6 +9,45 @@ import Testing
 @Suite("Talk controller", .serialized)
 @MainActor
 struct TalkControllerTests {
+    @Test func orbCaptionsStayWithTheAudibleTurn() {
+        let captions = TalkOrbCaptions()
+        captions.heard = "Hello"
+        #expect(captions.line(for: .listening) == "Hello")
+        #expect(captions.line(for: .thinking) == nil)
+        captions.receive(.init(speaker: .assistant, text: "One", startMs: 0, endMs: 100))
+        captions.receive(.init(speaker: .assistant, text: " two.", startMs: 100, endMs: 200))
+        #expect(captions.line(for: .speaking) == "One two.")
+        captions.enabled = false
+        #expect(captions.line(for: .speaking) == nil)
+        #expect(captions.line(for: .listening) == nil)
+        captions.enabled = true
+        #expect(captions.line(for: .speaking) == "One two.")
+        captions.receive(.init(speaker: .user, text: "Wait", startMs: 200, endMs: 300))
+        #expect(captions.line(for: .speaking) == nil)
+        #expect(captions.line(for: .muted) == nil)
+        #expect(captions.line(for: .reconnecting) == nil)
+    }
+
+    @Test func orbTapsNeverSubmitARecording() async {
+        let (talk, speaker, _) = make(script: "say:0.5;hold")
+        let chat = FakeTalkChat()
+        talk.setFront(chat, onScreen: true)
+        talk.start(in: chat, name: "Ivy")
+        defer { talk.end() }
+        #expect(await waitUntil(timeout: .seconds(6)) { phase(talk) == .thinking })
+        chat.reply("m1", "Here is the plan.", done: false)
+        #expect(await waitUntil { !speaker.sessions.isEmpty })
+        speaker.sessions.first?.onCaption?("Here is the plan.")
+        speaker.begin()
+        #expect(await waitUntil { phase(talk) == .speaking })
+        #expect(talk.live?.captions.line(for: .speaking) == "Here is the plan.")
+        talk.interruptFromOrb()
+        #expect(await waitUntil { phase(talk) == .listening })
+        talk.interruptFromOrb()
+        #expect(phase(talk) == .listening)
+        #expect(chat.sent.count == 1)
+    }
+
     @Test func introRetryRequiresTheSameUninterruptedIntent() {
         let discarded = TalkIntroIntent()
         #expect(!discarded.consume(current: nil, cancelled: false))

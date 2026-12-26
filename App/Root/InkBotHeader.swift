@@ -4,10 +4,16 @@ import UIKit
 /// The gap below a collapsed row keeps scrolling content clear of its glass.
 enum InkBotHeaderMetrics {
     static let action: CGFloat = 44
-    static let avatar: CGFloat = 68
-    static let bird = CGSize(width: 72, height: 54)
+    static let searchGap: CGFloat = 10
+    static let phoneListHeight = action + searchGap + action
+    static let avatar: CGFloat = 52
+    static let bird = CGSize(width: 64, height: 48)
     static let overlap: CGFloat = 2
     static let compactAvatar: CGFloat = 32
+    static let compactInset = (action - compactAvatar) / 2
+    static let phoneNameGap: CGFloat = 8
+    static let phonePickerTrailing: CGFloat = 28
+    static let platePadding: CGFloat = 12
     static let plate: CGFloat = 30
     static let expandedIdentity = avatar - overlap + plate
     static let activePlate: CGFloat = 48
@@ -120,9 +126,10 @@ enum InkBotHeaderMetrics {
         return true
     }
 
-    static func refresh(in services: any AppServices) {
+    static func refresh(in services: any AppServices, listsOnly: Bool = false) {
         for header in attached.allObjects where header.services === services {
             if header.showing { header.refreshIdentity() }
+            guard !listsOnly else { continue }
             // The source list is covered while its chat is on top. Refresh that destination too,
             // including when its capsule was absent while the roster loaded.
             for chat in header.host?.navigationController?.viewControllers.compactMap({ $0 as? ChatViewController }) ?? [] {
@@ -132,7 +139,11 @@ enum InkBotHeaderMetrics {
     }
 
     static func searchChanged(on host: UIViewController) {
-        attached.allObjects.first { $0.host === host }?.layout()
+        guard let header = attached.allObjects.first(where: { $0.host === host }) else { return }
+        header.layout()
+        // The list owns its category band and top inset. Reflow them when
+        // search enters or exits, even when there is no change to the results.
+        host.viewIfLoaded?.setNeedsLayout()
     }
 
     static func prepareDestination(_ page: UIViewController, in navigation: UINavigationController, animated: Bool) {
@@ -150,7 +161,7 @@ enum InkBotHeaderMetrics {
         guard !DeviceWord.isMac, let source = navigation.viewControllers.first,
               let tabs = source.tabBarController as? MainTabController, tabs.split?.isDouble != true,
               let header = attached.allObjects.first(where: { $0.host === source }),
-              source.navigationItem.searchController == nil, !header.usesNativeBar else { return nil }
+              header.phone || source.navigationItem.searchController == nil, !header.usesNativeBar else { return nil }
         return header.tight
     }
 
@@ -163,7 +174,6 @@ enum InkBotHeaderMetrics {
     private weak var scroll: UIScrollView?
     private let services: any AppServices
     private let reservesInset: Bool
-    private let showsSearchAlongsideMore: Bool
     private var showing = false
     private var collapsed = false
     private var returningToTop = false
@@ -277,19 +287,22 @@ enum InkBotHeaderMetrics {
     private let toolsGlass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
     private let menuButton = UIButton(configuration: .glass())
     private(set) lazy var inboxDot = DrawerInboxDot(button: menuButton)
-    private let searchButton = InkBotToolButton(type: .system)
+    private let heading = UILabel()
+    private let searchButton: UIButton = UIDevice.current.userInterfaceIdiom == .phone
+        ? UIButton(type: .system) : InkBotToolButton(type: .system)
+    private var pageAction: UIButton?
     private let openSearch: () -> Void
     private weak var sourceMenu: UIMenu?
     private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     private(set) var addButton = UIButton(type: .system)
     private(set) var secondaryButton = UIButton(type: .system)
-    private let identity = InkBotIdentityButton(listAccessories: nil)
-    var arrivalAvatar: UIView? { isHidden || identity.faceHidden ? nil : identity.avatar }
+    private lazy var identity = InkBotIdentityButton(listAccessories: InkBotListIdentityAccessories())
+    var arrivalAvatar: UIView? { phone || isHidden || identity.faceHidden ? nil : identity.avatar }
     private var gatewaySwitcher: GatewayTitleSwitcher?
     private let titleText: String
     init(host: UIViewController, services: any AppServices, scrollView: UIScrollView?,
          title: String, search: @escaping () -> Void, add: UIBarButtonItem?, secondary: UIBarButtonItem?,
-         reservesInset: Bool = true, showsSearchAlongsideMore: Bool = false) {
+         reservesInset: Bool = true, phoneTitleID: String = "inkbot.pageTitle") {
         self.host = host
         self.services = services
         self.scroll = scrollView
@@ -298,7 +311,6 @@ enum InkBotHeaderMetrics {
             search()
         }
         self.reservesInset = reservesInset
-        self.showsSearchAlongsideMore = showsSearchAlongsideMore
         self.titleText = title
         super.init(frame: .zero)
         isHidden = true
@@ -313,11 +325,13 @@ enum InkBotHeaderMetrics {
                 InkBotScrollEdges.attach(.top, to: self, scrolling: scrollView)
             }
         }
-        // Observe UIKit's own vertical pan. On short lists the content offset rubber-bands
-        // straight back to zero, but the finger still travels the full distance.
+        // Phones keep one title row throughout scrolling. In adaptive layouts,
+        // observe the finger even if a short list springs back to its origin.
         scrollView?.alwaysBounceVertical = true
-        scrollView?.panGestureRecognizer.addTarget(self, action: #selector(trackPan(_:)))
-        addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(trackPan(_:))))
+        if !phone {
+            scrollView?.panGestureRecognizer.addTarget(self, action: #selector(trackPan(_:)))
+            addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(trackPan(_:))))
+        }
         Self.attached.add(self)
         if phone {
             // Keep the title metadata for Back and VoiceOver, never a large title row.
@@ -336,16 +350,66 @@ enum InkBotHeaderMetrics {
         menuButton.addAction(UIAction { [weak host] _ in
             (host?.tabBarController as? MainTabController)?.openInkBotNavigation()
         }, for: .primaryActionTriggered)
-        configure(searchButton, symbol: "magnifyingglass", label: String(localized: "Search"),
-                  id: PageBarCapsule.on(host)?.searchItem?.accessibilityIdentifier ?? "inkbot.search")
+        let searchID = PageBarCapsule.on(host)?.searchItem?.accessibilityIdentifier ?? "inkbot.search"
         searchButton.addAction(UIAction { [weak self] _ in self?.openSearch() }, for: .primaryActionTriggered)
-        identity.addAction(UIAction { _ in SpringRowPan.dismissAll() }, for: .touchDown)
-
-        addSubview(identity)
+        if phone {
+            heading.accessibilityIdentifier = phoneTitleID
+            heading.accessibilityTraits = .header
+            heading.text = title
+            heading.textColor = InkBotPalette.label
+            heading.textAlignment = .center
+            heading.adjustsFontSizeToFitWidth = true
+            heading.minimumScaleFactor = 0.8
+            addSubview(heading)
+            searchButton.accessibilityIdentifier = searchID
+            searchButton.accessibilityLabel = String(localized: "Search")
+            searchButton.isPointerInteractionEnabled = true
+            addSubview(searchButton)
+            stylePhoneHeader()
+            registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self,
+                                     UITraitLegibilityWeight.self]) { (header: InkBotHeader, _) in
+                header.stylePhoneHeader()
+            }
+        } else {
+            configure(searchButton, symbol: "magnifyingglass", label: String(localized: "Search"), id: searchID)
+            toolsGlass.contentView.addSubview(searchButton)
+            identity.addAction(UIAction { _ in SpringRowPan.dismissAll() }, for: .touchDown)
+            addSubview(identity)
+        }
         update(add: add, secondary: secondary)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// At rest the whole search surface is a single target. On activation
+    /// the page's own UISearchController takes over, including its scopes.
+    private func stylePhoneHeader() {
+        let category = traitCollection.preferredContentSizeCategory
+        let title = InkBotFont.scaled(18, weight: .semibold, like: .headline, category: category)
+        heading.font = title.withSize(min(23, title.pointSize))
+        let font = InkBotFont.scaled(16, weight: .regular, like: .body, category: category)
+        let label = font.withSize(min(22, font.pointSize))
+        var style = UIButton.Configuration.plain()
+        style.cornerStyle = .capsule
+        style.background.backgroundColor = InkBotPalette.searchFill
+        style.baseForegroundColor = InkBotPalette.label2
+        style.image = InkGlyph.image("magnifyingglass", size: label.pointSize + 2) ?? UIImage(systemName: "magnifyingglass", withConfiguration: UIImage.SymbolConfiguration(
+            pointSize: label.pointSize, weight: .regular))
+        style.imagePadding = 6
+        style.attributedTitle = AttributedString(String(localized: "Search"), attributes: AttributeContainer().font(label))
+        style.contentInsets = .zero
+        searchButton.configuration = style
+    }
+
+    /// Reuse the page's actual control and menu in the top action group.
+    func installPageAction(_ button: UIButton) {
+        guard phone, pageAction !== button else { return }
+        pageAction?.removeFromSuperview()
+        pageAction = button
+        button.isPointerInteractionEnabled = true
+        toolsGlass.contentView.addSubview(button)
+        setNeedsLayout()
+    }
 
     /// Keep the gateway menu reachable even when the native navigation bar is folded away.
     func bindGateways(_ switcher: GatewayTitleSwitcher?) {
@@ -354,6 +418,7 @@ enum InkBotHeaderMetrics {
     }
 
     private func refreshGatewayMenu() {
+        guard !phone else { return }
         let available = gatewaySwitcher?.isActive == true || !identity.faceHidden
         identity.isEnabled = available
         guard available != (identity.menu != nil) else { return }
@@ -364,6 +429,33 @@ enum InkBotHeaderMetrics {
             }
         ]) : nil
         identity.accessibilityHint = String(localized: "Choose the agent for new chats")
+    }
+
+    /// Resolve against the visible list when the drawer menu opens. The
+    /// previous identity button no longer owns menu actions on iPhone.
+    static func drawerChoices(in tabs: MainTabController) -> [UIMenuElement] {
+        let root = (tabs.selectedViewController as? UINavigationController)?.viewControllers.first
+        let headers = attached.allObjects.filter { $0.host?.tabBarController === tabs }
+        guard let header = headers.first(where: { $0.host === root }) ?? headers.first(where: { $0.showing }) ?? headers.first
+        else { return [] }
+        let account = tabs.services.account?.id
+        func inDrawer(_ item: UIMenuElement) -> UIMenuElement {
+            if let menu = item as? UIMenu {
+                return menu.replacingChildren(menu.children.map { inDrawer($0) })
+            }
+            guard let action = item as? UIAction else { return item }
+            let wrapped = UIAction(title: action.title, image: action.image, identifier: action.identifier,
+                                   attributes: action.attributes, state: action.state) { [weak tabs, weak header] _ in
+                guard let tabs, tabs.services.account?.id == account else { return }
+                tabs.inkBotDrawer.closeForMenuSelection()
+                header?.menuButton.sendAction(action)
+            }
+            wrapped.subtitle = action.subtitle
+            wrapped.accessibilityIdentifier = action.accessibilityIdentifier
+            wrapped.accessibilityLabel = action.accessibilityLabel
+            return wrapped
+        }
+        return header.identityChoices().map { inDrawer($0) }
     }
 
     private func identityChoices() -> [UIMenuElement] {
@@ -390,7 +482,7 @@ enum InkBotHeaderMetrics {
                 guard let self, let host = self.host, let bot = Self.currentBot(in: self.services) else { return }
                 BotInfoSheet.present(bot: bot, from: host, services: self.services)
             }
-            info.subtitle = identity.accessibilityValue
+            info.subtitle = phone ? Self.currentBot(in: services)?.name : identity.accessibilityValue
             let newTitle = phone ? String(localized: "inkbot.iphone.identity.new", defaultValue: "New Agent") : String(localized: "New Agent")
             let new = UIAction(title: newTitle, image: UIImage(systemName: "plus")) { [weak self] _ in
                 guard let self, let host = self.host, self.services.account?.id == account else { return }
@@ -403,15 +495,16 @@ enum InkBotHeaderMetrics {
             rows.append(UIMenu(options: .displayInline, children: [info, new]))
         }
         if let gatewaySwitcher, gatewaySwitcher.isActive { rows += gatewaySwitcher.menu([]).children }
+        if let recovery = GatewayRecovery.action(for: services) { rows.append(recovery) }
         return rows
     }
 
     private var canShowBot: Bool {
-        !identity.faceHidden && (services as? SettingsServices)?.botEditing != nil
+        activeBotID != nil && (services as? SettingsServices)?.botEditing != nil
     }
 
     private func configure(_ button: UIButton, symbol: String, label: String?, id: String?) {
-        button.setImage(UIImage(systemName: symbol), for: .normal)
+        button.setImage(InkGlyph.barImage(symbol), for: .normal)
         button.setPreferredSymbolConfiguration(.init(pointSize: 20, weight: .regular), forImageIn: .normal)
         button.tintColor = InkBotPalette.label
         button.accessibilityLabel = label
@@ -491,35 +584,16 @@ enum InkBotHeaderMetrics {
             secondaryButton.accessibilityValue = custom?.accessibilityValue
             if let menu = item.menu ?? custom?.menu, sourceMenu !== menu {
                 sourceMenu = menu
-                if phone && !showsSearchAlongsideMore {
-                    let search = UIAction(title: String(localized: "Search"), image: UIImage(systemName: "magnifyingglass"),
-                                          identifier: UIAction.Identifier("inkbot.search")) { [weak self] _ in
-                        self?.openSearch()
-                    }
-                    search.accessibilityIdentifier = "inkbot.search." + (secondaryButton.accessibilityIdentifier ?? "more")
-                    secondaryButton.menu = menu.replacingChildren([search] + menu.children)
-                } else {
-                    secondaryButton.menu = menu
-                }
+                secondaryButton.menu = menu
                 secondaryButton.showsMenuAsPrimaryAction = true
             }
         }
-        // Keep the two existing buttons in the same toolsGlass when the phone page opts in.
-        // A page without an available menu (e.g. an unsupported library) keeps direct search.
-        let phoneHasMore = phone && !secondaryButton.isHidden && secondaryButton.isEnabled && secondaryButton.menu != nil
-        searchButton.isHidden = phoneHasMore && !showsSearchAlongsideMore
-        if searchButton.isHidden {
-            if searchButton.superview != nil { searchButton.removeFromSuperview() }
-        } else if searchButton.superview == nil {
-            toolsGlass.contentView.addSubview(searchButton)
-        }
-        if phone && !phoneHasMore && secondaryItem?.primaryAction == nil { secondaryButton.isHidden = true }
+        if phone && secondaryButton.menu == nil && secondaryItem?.primaryAction == nil { secondaryButton.isHidden = true }
     }
 
     private func refreshIdentity() {
         let wasTight = tight
-        let bot = Self.currentBot(in: services)
-        identity.configure(bot: bot, services: services)
+        if !phone { identity.configure(bot: Self.currentBot(in: services), services: services) }
         syncActions()
         refreshGatewayMenu()
         if wasTight != tight { host?.viewIfLoaded?.setNeedsLayout() }
@@ -547,8 +621,11 @@ enum InkBotHeaderMetrics {
         }
     }
 
-    private var tight: Bool { collapsed || identity.faceHidden || (host?.viewIfLoaded?.bounds.height ?? 0) < 520 }
-    var height: CGFloat { isHidden ? 0 : InkBotHeaderMetrics.height(compact: tight) }
+    private var tight: Bool { phone || collapsed || identity.faceHidden || (host?.viewIfLoaded?.bounds.height ?? 0) < 520 }
+    var height: CGFloat {
+        guard !isHidden else { return 0 }
+        return phone ? InkBotHeaderMetrics.phoneListHeight : InkBotHeaderMetrics.height(compact: tight)
+    }
     func layout(animated: Bool = false) {
         guard showing, !layingOut, let host, let navigation = host.navigationController,
               navigation.topViewController === host else { return }
@@ -580,33 +657,11 @@ enum InkBotHeaderMetrics {
         refreshGatewayMenu()
     }
 
-    // Only the expanded header owns this shortcut. The list keeps pull-to-refresh.
-    private var canPullForSearch = false
-    private var searchArmed = false
-
     /// A pull on the header itself is also supported. Keep an upward flick latched
     /// until a deliberate downward gesture, even if UIKit springs back after release.
     @objc private func trackPan(_ pan: UIPanGestureRecognizer) {
         guard showing, !isHidden, !layingOut, !adjustingScroll, let host else { return }
         let delta = pan.translation(in: host.view)
-        if pan.view === self {
-            if pan.state == .began {
-                canPullForSearch = phone && !tight && searchButton.isHidden
-            }
-            let armed = canPullForSearch && !tight && delta.y >= 76 && delta.y > abs(delta.x)
-            if armed && !searchArmed && pan.state == .changed {
-                UISelectionFeedbackGenerator().selectionChanged()
-            }
-            searchArmed = armed
-            if pan.state == .cancelled || pan.state == .failed || pan.state == .ended {
-                canPullForSearch = false
-                searchArmed = false
-                if pan.state == .ended && armed {
-                    openSearch()
-                    return
-                }
-            }
-        }
         if pan.state == .began {
             returningToTop = false
             startTranslation = 0
@@ -628,7 +683,7 @@ enum InkBotHeaderMetrics {
     }
 
     func didScroll() {
-        guard !layingOut, !adjustingScroll, showing, !isHidden, let scroll, scroll.window != nil,
+        guard !phone, !layingOut, !adjustingScroll, showing, !isHidden, let scroll, scroll.window != nil,
               scroll.isDragging || scroll.isTracking || scroll.isDecelerating else { return }
         let distance = scroll.contentOffset.y + scroll.adjustedContentInset.top
         if !collapsed, !returningToTop, distance >= 48 {
@@ -672,54 +727,169 @@ enum InkBotHeaderMetrics {
         let side = InkBotHeaderMetrics.action
         let addWidth = addButton.isHidden ? 0 : side
         let moreWidth = secondaryButton.isHidden ? 0 : side
-        let searchWidth = searchButton.isHidden ? 0 : side
-        let toolsWidth = addWidth + searchWidth + moreWidth
-        menuButton.frame = CGRect(x: inset, y: 0, width: side, height: side)
-        toolsGlass.frame = CGRect(x: width - inset - toolsWidth, y: 0, width: toolsWidth, height: side)
-        addButton.frame = CGRect(x: 0, y: 0, width: addWidth, height: side)
-        searchButton.frame = CGRect(x: addWidth, y: 0, width: searchWidth, height: side)
-        secondaryButton.frame = CGRect(x: addWidth + searchWidth, y: 0, width: moreWidth, height: side)
-        // Move only the symbols inward, leaving each 44 pt button intact.
-        let paired = toolsWidth == 2 * side
+        let searchWidth = phone ? 0 : side
+        let pageWidth = pageAction?.isHidden == false ? side : 0
+        let toolsWidth = addWidth + searchWidth + pageWidth + moreWidth
+        let rtl = phone && effectiveUserInterfaceLayoutDirection == .rightToLeft
+        menuButton.frame = CGRect(x: rtl ? width - inset - side : inset, y: 0, width: side, height: side)
+        toolsGlass.isHidden = toolsWidth == 0
+        toolsGlass.frame = CGRect(x: rtl ? inset : width - inset - toolsWidth, y: 0, width: toolsWidth, height: side)
+        func slot(leading: CGFloat, width: CGFloat) -> CGRect {
+            CGRect(x: rtl ? toolsWidth - leading - width : leading, y: 0, width: width, height: side)
+        }
+        addButton.frame = slot(leading: 0, width: addWidth)
+        pageAction?.frame = slot(leading: addWidth, width: pageWidth)
+        secondaryButton.frame = slot(leading: addWidth + pageWidth + searchWidth, width: moreWidth)
+        if phone {
+            let titleInset = inset + max(side, toolsWidth) + InkBotSpacing.controlGap
+            heading.frame = CGRect(x: titleInset, y: 0, width: max(0, width - 2 * titleInset), height: side)
+            searchButton.frame = CGRect(x: inset, y: side + InkBotHeaderMetrics.searchGap,
+                                        width: max(0, width - 2 * inset), height: side)
+        } else {
+            searchButton.frame = CGRect(x: addWidth, y: 0, width: searchWidth, height: side)
+            identity.place(in: width, compact: tight)
+        }
+        // On phone every glyph stays centered in its own 44 pt target, including
+        // page-supplied controls. Keep the tighter search pairing on iPad.
+        let paired = !phone && toolsWidth == 2 * side && pageWidth == 0
         for button in [addButton, searchButton, secondaryButton] where !button.isHidden {
             let shift: CGFloat = paired ? (button.frame.minX == 0 ? 4 : -4) : 0
             (button as? InkBotToolButton)?.symbolOffset = shift
         }
-        // Reserve the same space even on read-only pages.
-        identity.place(in: width, compact: tight)
-
     }
 }
 
-/// Only list headers display gateway and picker accessories.
+/// A phone picker only needs the disclosure glyph. Keep the gateway indicator on iPad.
 @MainActor final class InkBotListIdentityAccessories {
-    private let dot = UIView()
+    private let dot: UIView? = UIDevice.current.userInterfaceIdiom == .phone ? nil : UIView()
     private let chevron = UIImageView(image: UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold)))
 
     func install(in content: UIView) {
-        content.addSubview(dot)
+        if let dot { content.addSubview(dot) }
         chevron.tintColor = InkBotPalette.label2
         content.addSubview(chevron)
     }
 
     func update(_ connection: ConnectionState) {
-        switch connection {
+        guard let dot else { return }
+        switch connection.forDisplay {
         case .ready: dot.backgroundColor = InkBotPalette.green
-        case .connecting, .reconnecting: dot.backgroundColor = InkBotPalette.orange
-        case .offline, .signedOut: dot.backgroundColor = InkBotPalette.label3
+        case .connecting, .reconnecting, .offline, .signedOut: dot.backgroundColor = InkBotPalette.label3
         }
     }
 
-    func trailing(available: CGFloat) -> CGFloat {
-        chevron.isHidden = available < 78
-        return chevron.isHidden ? 24 : 42
+    static func trailing(available: CGFloat) -> CGFloat {
+        available < 78 ? 24 : 42
     }
 
-    func place(in plate: CGRect, after name: CGRect) {
+    func place(in plate: CGRect, after name: CGRect, enabled: Bool) {
+        chevron.isHidden = !enabled || plate.width - name.maxX < (dot == nil ? InkBotHeaderMetrics.phonePickerTrailing : 40)
         chevron.frame = CGRect(x: plate.width - 21, y: plate.midY - 5, width: 11, height: 10)
+        guard let dot else { return }
         dot.isHidden = name.width < 20
         dot.frame = CGRect(x: name.maxX + 6, y: plate.midY - 3.5, width: 7, height: 7)
         dot.layer.cornerRadius = dot.bounds.height / 2
+    }
+}
+
+/// Keep the scope at the caller. A busy sibling conversation can animate the
+/// agent picker, but must never make an idle conversation appear to be working.
+enum InkBotIdentityActivity: Equatable {
+    case thinking
+    case work(ListWork)
+
+    var label: String {
+        switch self {
+        case .thinking: String(localized: "Thinking…")
+        case .work(let state): state.label
+        }
+    }
+
+    @MainActor static func agent(_ bot: Bot, in services: any AppServices) -> Self? {
+        guard services.connection == .ready else { return nil }
+        let store = (services as? SessionsServices)?.sessionStore
+        let focus = ListWork.byProfile(services.sessions) { $0.profile == bot.id && store?.turnFailure(for: $0) != nil }
+        return ListWork.agent(bot, focus: focus[bot.id]).map(Self.work)
+    }
+}
+
+/// A badge is a sibling of the face, so a circular profile photo never clips it.
+/// Native chat titles with their own subtitle use this same badge and glass.
+@MainActor final class InkBotIdentityMark: UIView {
+    private let symbol = UIImageView()
+    private var orb: WorkProgressOrb?
+    private(set) var activity: InkBotIdentityActivity?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+        isHidden = true
+        backgroundColor = InkBotPalette.page
+        symbol.contentMode = .scaleAspectFit
+        addSubview(symbol)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func show(_ next: InkBotIdentityActivity?) {
+        guard activity != next else { return }
+        layer.removeAnimation(forKey: "opacity")
+        alpha = 1
+        activity = next
+        if case .work(let work) = next, !work.moving {
+            orb?.isHidden = true
+            symbol.image = UIImage(systemName: work.symbol, withConfiguration: UIImage.SymbolConfiguration(weight: .bold))
+            symbol.tintColor = work == .failure ? InkBotPalette.red : InkBotPalette.orange
+            symbol.isHidden = false
+        } else if let next {
+            symbol.isHidden = true
+            if orb == nil {
+                let indicator = WorkProgressOrb(frame: .zero)
+                indicator.isHidden = true
+                addSubview(indicator)
+                orb = indicator
+            }
+            orb?.pulses = next == .thinking
+            orb?.isHidden = false
+        } else {
+            orb?.isHidden = true
+        }
+        isHidden = next == nil
+        setNeedsLayout()
+    }
+
+    /// Only a confirmed, successful terminal event may briefly show a check.
+    /// Reuse and a new turn cancel the fade without changing the capsule's size.
+    func finish() {
+        guard window != nil, activity == .thinking || activity == .work(.running) else { return }
+        activity = nil
+        orb?.isHidden = true
+        symbol.image = UIImage(systemName: "checkmark.circle.fill")
+        symbol.tintColor = InkBotPalette.green
+        symbol.isHidden = false
+        UIView.animate(withDuration: InkBotMotion.fade, delay: InkBotMotion.activityExitDelay,
+                       options: [.allowUserInteraction, .beginFromCurrentState]) {
+            self.alpha = 0
+        } completion: { [weak self] finished in
+            guard let self, finished, self.activity == nil else { return }
+            self.isHidden = true
+            self.alpha = 1
+        }
+    }
+
+    func place(on avatar: CGRect) {
+        let side: CGFloat = avatar.height > InkBotHeaderMetrics.compactAvatar ? 18 : 14
+        frame = CGRect(x: avatar.maxX - side + 2, y: avatar.maxY - side + (side == 18 ? -2 : 2),
+                       width: side, height: side)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.width / 2
+        symbol.frame = bounds.insetBy(dx: 1, dy: 1)
+        orb?.frame = bounds.insetBy(dx: 2, dy: 2)
+        orb?.lineWidth = bounds.width > 14 ? 1.75 : 1.5
     }
 }
 
@@ -728,11 +898,16 @@ enum InkBotHeaderMetrics {
     private let face = HeadView(frame: .zero)
     let avatar = UIView()
     private let feather = FeatherImage()
-    private let namePlate: UIVisualEffectView = {
+    let mark = InkBotIdentityMark(frame: .zero)
+
+    static func makePlate() -> UIVisualEffectView {
         let glass = UIGlassEffect(style: .regular)
         glass.isInteractive = true
-        return UIVisualEffectView(effect: glass)
-    }()
+        let plate = UIVisualEffectView(effect: glass)
+        plate.cornerConfiguration = .capsule()
+        return plate
+    }
+    private let namePlate = InkBotIdentityButton.makePlate()
     private let botName = UILabel()
     private var phaseLabel: UILabel?
 
@@ -770,6 +945,12 @@ enum InkBotHeaderMetrics {
         self.listAccessories = listAccessories
         super.init(frame: .zero)
         accessibilityIdentifier = "inkbot.identity"
+        showsLargeContentViewer = true
+        addInteraction(UILargeContentViewerInteraction())
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self,
+                                 UITraitLegibilityWeight.self]) { (button: InkBotIdentityButton, _) in
+            button.superview?.setNeedsLayout()
+        }
         namePlate.cornerConfiguration = .uniformCorners(radius: .fixed(12))
         face.isUserInteractionEnabled = false
         face.accessibilityElementsHidden = true
@@ -777,6 +958,7 @@ enum InkBotHeaderMetrics {
         addSubview(namePlate)
         avatar.isUserInteractionEnabled = false
         addSubview(avatar)
+        addSubview(mark)
         avatar.addSubview(face)
         avatar.addSubview(feather)
         face.onPhotoVisibilityChanged = { [weak self] in self?.refreshAvatar() }
@@ -794,18 +976,22 @@ enum InkBotHeaderMetrics {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func configure(bot: Bot?, services: any AppServices, phase: String? = nil) {
+    func configure(bot: Bot?, services: any AppServices, phase: String? = nil, activity: InkBotIdentityActivity? = nil) {
         setPhase(phase)
+        let work = listAccessories == nil ? activity : bot.flatMap { InkBotIdentityActivity.agent($0, in: services) }
+        mark.show(bot == nil ? nil : work)
         let name = bot?.name ?? String(localized: "Bots")
         botName.text = name
+        largeContentTitle = name
         face.isHidden = bot == nil
         avatar.isHidden = bot == nil
         if let bot {
-            let stamp = FaceStamp(account: services.account?.id, profile: bot.id, head: bot.head, working: bot.isWorking)
+            let stamp = FaceStamp(account: services.account?.id, profile: bot.id, head: bot.head,
+                                  working: listAccessories != nil && work == .work(.running))
             if stamp != faceStamp {
                 let previous = faceStamp
                 faceStamp = stamp
-                face.configure(raw: bot.head, profile: bot.id, accountId: stamp.account, working: bot.isWorking, follows: true)
+                face.configure(raw: bot.head, profile: bot.id, accountId: stamp.account, working: stamp.working, follows: listAccessories != nil)
                 if previous?.head != stamp.head || previous?.profile != stamp.profile || previous?.account != stamp.account {
                     refreshAvatar()
                 }
@@ -814,16 +1000,16 @@ enum InkBotHeaderMetrics {
             faceStamp = nil
         }
         listAccessories?.update(services.connection)
-        let state: String
-        switch services.connection {
+        let state: String?
+        switch services.connection.forDisplay {
         case .ready: state = String(localized: "Connected")
-        case .connecting: state = String(localized: "Connecting…")
-        case .reconnecting: state = String(localized: "Reconnecting…")
-        case .offline, .signedOut: state = String(localized: "Offline")
+        case .connecting, .reconnecting, .offline: state = nil
+        case .signedOut: state = String(localized: "Offline")
         }
         accessibilityLabel = name
-        let gateway = String(localized: "Gateway") + " " + state
-        accessibilityValue = phaseLabel?.text.map { $0 + ", " + gateway } ?? gateway
+        let gateway = state.map { String(localized: "Gateway") + " " + $0 }
+        let words = [phaseLabel?.text ?? work?.label, gateway].compactMap { $0 }
+        accessibilityValue = words.isEmpty ? nil : words.joined(separator: ", ")
     }
 
     private func refreshAvatar() {
@@ -843,7 +1029,7 @@ enum InkBotHeaderMetrics {
         return point.y >= namePlate.frame.minY - 4 || avatar.frame.contains(point)
     }
 
-    func place(in width: CGFloat, compact: Bool) {
+    func place(in width: CGFloat, compact: Bool, extraChatAction: Bool = false) {
         let inset = InkBotSpacing.inset(width)
         let action = InkBotHeaderMetrics.action
         let expanded = !compact && !face.isHidden
@@ -852,20 +1038,27 @@ enum InkBotHeaderMetrics {
         let standard = compact ? InkBotHeaderMetrics.compactAvatar : InkBotHeaderMetrics.avatar
         let side: CGFloat = face.isHidden ? 0 : (bird ? InkBotHeaderMetrics.bird.width : standard)
         let overlap: CGFloat = expanded && !bird ? InkBotHeaderMetrics.overlap : 0
-        // Keep the capsule centred even when the list has one more button than
-        // chat, including when a call is available.
-        let slots: CGFloat = UIDevice.current.userInterfaceIdiom == .phone ? 2 : 3
-        let centered = width - 2 * (inset + action * slots + 4)
-        let available = compact ? max(action, min(220, centered)) : min(160, max(action, width - 2 * inset))
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let phoneRow = phone && compact
+        // In a regular chat, reserve room for Back (including its unread badge)
+        // and More. A second action on either side needs the full list margin.
+        let singleChatAction = phoneRow && listAccessories == nil && !extraChatAction
+        let sideMargin = singleChatAction ? inset + 60 : inset + action * (phone ? 2 : 3) + 4
+        let centered = width - 2 * sideMargin
+        let available = compact ? max(action, min(phoneRow ? 200 : 220, centered)) : min(160, max(action, width - 2 * inset))
         let active = phaseLabel != nil
         let category = traitCollection.preferredContentSizeCategory
-        botName.font = InkBotFont.scaled(15, weight: .semibold, like: .subheadline,
+        botName.font = InkBotFont.scaled(phoneRow ? 16 : 15, weight: .semibold, like: .subheadline,
                                         cap: active ? (compact ? 17 : 19) : 23, category: category)
         phaseLabel?.font = InkBotFont.scaled(13, like: .footnote, cap: compact ? 14 : 16, category: category)
         let textWidth = ceil(max(botName.intrinsicContentSize.width, phaseLabel?.intrinsicContentSize.width ?? 0))
-        let leading = compact && side > 0 ? side + 12 : 12
-        let trailing = listAccessories?.trailing(available: available - leading) ?? 12
-        let pillWidth = min(available, max(action, textWidth + leading + trailing))
+        let nameGap = phoneRow ? InkBotHeaderMetrics.phoneNameGap : InkBotHeaderMetrics.compactInset
+        let leading = compact && side > 0 ? side + InkBotHeaderMetrics.compactInset + nameGap : InkBotHeaderMetrics.platePadding
+        // Fit the phone plate to its actual contents. Chat has no disclosure.
+        let pickerSpace = phoneRow ? (isEnabled ? InkBotHeaderMetrics.phonePickerTrailing : InkBotHeaderMetrics.platePadding)
+            : InkBotListIdentityAccessories.trailing(available: available - leading)
+        let trailing = listAccessories == nil ? InkBotHeaderMetrics.platePadding : pickerSpace
+        let pillWidth = min(available, max(action, textWidth + leading + (phoneRow ? trailing : pickerSpace)))
         let identityWidth = max(pillWidth, side)
         let plateY = compact ? 0 : InkBotHeaderMetrics.expandedIdentity - InkBotHeaderMetrics.plate
         let plateHeight = compact ? action : (active ? InkBotHeaderMetrics.activePlate : InkBotHeaderMetrics.plate)
@@ -873,10 +1066,12 @@ enum InkBotHeaderMetrics {
         // Keep the capsule fixed when a photo loads or is removed. The bird sits just above it.
         let avatarHeight = bird ? InkBotHeaderMetrics.bird.height : side
         let avatarY = compact ? (action - side) / 2 : (bird ? plateY - 2 - avatarHeight : 0)
-        avatar.frame = CGRect(x: compact ? 6 : (identityWidth - side) / 2, y: avatarY,
+        avatar.frame = CGRect(x: compact ? InkBotHeaderMetrics.compactInset : (identityWidth - side) / 2, y: avatarY,
                               width: side, height: avatarHeight)
-        avatar.clipsToBounds = photo
-        avatar.layer.cornerRadius = photo ? side / 2 : 0
+        mark.place(on: avatar.frame)
+        let roundPhoto = photo || (phoneRow && face.showsPhoto)
+        avatar.clipsToBounds = roundPhoto
+        avatar.layer.cornerRadius = roundPhoto ? side / 2 : 0
         if bird {
             // InkPixel bodies occupy 369 × 276 pixels of a transparent 384-square canvas.
             // Scale the square uniformly, snapping to device pixels for nearest-neighbour drawing.
@@ -900,14 +1095,172 @@ enum InkBotHeaderMetrics {
         } else {
             botName.frame = CGRect(x: leading, y: overlap, width: room, height: namePlate.bounds.height - overlap)
         }
-        listAccessories?.place(in: namePlate.bounds, after: botName.frame)
+        listAccessories?.place(in: namePlate.bounds, after: botName.frame, enabled: isEnabled)
     }
 }
 
-/// Draw the list's identity at the same safe-area origin beneath the transparent
-/// navigation bar. UIKit keeps ownership of back gestures and trailing actions.
+/// One stable tap target. The agent's picture identifies the speaker, while
+/// the title names the object the person opened. Activity never resizes it.
+@MainActor final class InkBotPhoneChatTitle: UIButton {
+    let face = HeadView(side: Metrics.face)
+    let mark = InkBotIdentityMark(frame: .zero)
+    let ring = WorkProgressOrb(frame: .zero)
+    private let plate = InkBotIdentityButton.makePlate()
+    private let topicLabel = UILabel()
+    private(set) var fullTitle = ""
+    var visibleTitle: String { topicLabel.text ?? "" }
+    var peerTitles: (() -> [String])? {
+        didSet { updateTitle() }
+    }
+    private var preferredText = ""
+    private var preferredWidth: CGFloat = 44
+    private var lastLayoutWidth: CGFloat?
+    private var stamp: FaceStamp?
+    private struct FaceStamp: Equatable {
+        let account: String?
+        let profile: String
+        let head: JSONValue?
+    }
+
+    private enum Metrics {
+        static let visualHeight: CGFloat = 34
+        static let face: CGFloat = 24
+        static let leading: CGFloat = 5
+        static let gap: CGFloat = 6
+        static let trailing: CGFloat = 11
+        static let chrome = leading + face + gap + trailing
+    }
+
+    var available: CGFloat = InkTitleFit.maximum {
+        didSet { if available != oldValue { updateTitle() } }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        accessibilityIdentifier = "inkbot.chat.title"
+        accessibilityHint = String(localized: "inkbot.space.open", defaultValue: "Open agent space")
+        isAccessibilityElement = true
+        plate.isUserInteractionEnabled = false
+        plate.accessibilityElementsHidden = true
+        addSubview(plate)
+        topicLabel.accessibilityIdentifier = "inkbot.chat.visibleTitle"
+        topicLabel.textColor = InkBotPalette.label
+        topicLabel.numberOfLines = 1
+        topicLabel.lineBreakMode = .byTruncatingTail
+        topicLabel.textAlignment = .natural
+        face.isUserInteractionEnabled = false
+        ring.showsCenter = false
+        ring.lineWidth = 1.5
+        ring.isHidden = true
+        for part in [face, topicLabel, ring, mark] as [UIView] {
+            plate.contentView.addSubview(part)
+        }
+        updateFont()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self,
+                                 UITraitLegibilityWeight.self]) { (button: InkBotPhoneChatTitle, _) in
+            button.updateFont()
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    private func updateFont() {
+        topicLabel.font = InkBotFont.scaled(15, weight: .semibold, like: .headline,
+                                           cap: 22, category: traitCollection.preferredContentSizeCategory)
+        updateTitle()
+    }
+
+    private func fitted(to width: CGFloat) -> String {
+        InkTitleFit.display(fullTitle, width: width - Metrics.chrome, font: topicLabel.font,
+                            peers: self.peerTitles?() ?? [])
+    }
+
+    private func updateTitle() {
+        let limit = min(InkTitleFit.maximum, available)
+        preferredText = fitted(to: limit)
+        let measured = (preferredText as NSString).size(withAttributes: [.font: topicLabel.font as UIFont]).width
+        preferredWidth = max(InkBotHeaderMetrics.action, min(ceil(measured) + Metrics.chrome, limit))
+        topicLabel.text = preferredText
+        lastLayoutWidth = nil
+        invalidateIntrinsicContentSize()
+        setNeedsLayout()
+    }
+
+    func configure(topic: String, agent: String, botChat: Bool, profile: String, account: String?, head: JSONValue?,
+                   phase: String?, activity: InkBotIdentityActivity?, connection: ConnectionState) {
+        let next = FaceStamp(account: account, profile: profile, head: head)
+        if stamp != next {
+            stamp = next
+            face.configure(raw: head, profile: profile, accountId: account)
+        }
+        let subject = topic.trimmingCharacters(in: .whitespacesAndNewlines)
+        let owner = agent.trimmingCharacters(in: .whitespacesAndNewlines)
+        let draft = subject.isEmpty || subject == "New Chat" || subject == "Untitled Chat"
+            || subject == String(localized: "New Chat") || subject == String(localized: "Untitled Chat")
+        let showOwner = !owner.isEmpty && (botChat || draft || subject.caseInsensitiveCompare(owner) == .orderedSame)
+        let title = showOwner ? owner : (subject.isEmpty ? String(localized: "New Chat") : subject)
+        if title != fullTitle {
+            fullTitle = title
+            largeContentTitle = title
+            accessibilityLabel = title
+            updateTitle()
+        }
+        if case .work(let work) = activity, !work.moving {
+            ring.isHidden = true
+            mark.show(activity)
+        } else {
+            mark.show(nil)
+            ring.isHidden = activity == nil
+        }
+        let offline: String? = if case .signedOut = connection { String(localized: "Offline") } else { nil }
+        let subtitle = showOwner || owner.isEmpty ? nil : owner
+        let parts = [subtitle, phase ?? activity?.label, offline].compactMap { $0 }
+        let value = parts.isEmpty ? nil : parts.joined(separator: ", ")
+        if accessibilityValue != value { accessibilityValue = value }
+    }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: preferredWidth, height: InkBotHeaderMetrics.action)
+    }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let natural = intrinsicContentSize
+        return CGSize(width: size.width > 0 ? min(natural.width, size.width) : natural.width,
+                      height: natural.height)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let height = min(Metrics.visualHeight, bounds.height)
+        let width = min(intrinsicContentSize.width, bounds.width)
+        // A navigation item can temporarily receive less than its requested
+        // width. Refit from the original text without shrinking the next layout.
+        if lastLayoutWidth != width {
+            lastLayoutWidth = width
+            topicLabel.text = width < preferredWidth ? fitted(to: width) : preferredText
+        }
+        plate.frame = CGRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2, width: width, height: height)
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let side = min(Metrics.face, max(0, min(height, width) - 2 * Metrics.leading))
+        let leading = rtl ? width - Metrics.leading - side : Metrics.leading
+        face.frame = CGRect(x: leading, y: (height - side) / 2, width: side, height: side)
+        ring.frame = face.frame.insetBy(dx: -2, dy: -2)
+        mark.place(on: face.frame)
+        let start = rtl ? Metrics.trailing : face.frame.maxX + Metrics.gap
+        topicLabel.frame = CGRect(x: min(start, width), y: 0, width: max(0, width - Metrics.chrome), height: height)
+    }
+}
+
+/// UIKit keeps ownership of back gestures and trailing actions. The phone
+/// uses a single compact capsule. The adaptive header can still expand on iPad.
 @MainActor final class InkBotChatIdentity: UIView {
-    let identity = InkBotIdentityButton(listAccessories: nil)
+    private(set) lazy var identity = InkBotIdentityButton(listAccessories: nil)
+    let phoneTitle: InkBotPhoneChatTitle?
+    private var button: UIButton {
+        if let phoneTitle { return phoneTitle }
+        return identity
+    }
+    var mark: InkBotIdentityMark { phoneTitle?.mark ?? identity.mark }
     // Forward touches intercepted by the native bar to the same title action.
     let barTarget = UIButton(type: .custom)
     private var lastCompact: Bool?
@@ -915,18 +1268,20 @@ enum InkBotHeaderMetrics {
     private var lastName: String?
     private var lastPhase: String?
     private var lastType: UIContentSizeCategory?
+    private var extraChatAction = false
 
-    init(onTap: @escaping () -> Void) {
+    init(phone: Bool, onTap: @escaping () -> Void) {
+        phoneTitle = phone ? InkBotPhoneChatTitle(frame: .zero) : nil
         super.init(frame: .zero)
         backgroundColor = .clear
         accessibilityIdentifier = "inkbot.chat.header"
-        identity.accessibilityHint = String(localized: "Chat Info")
+        button.accessibilityHint = String(localized: "Chat Info")
         barTarget.isAccessibilityElement = false
         barTarget.frame.size = CGSize(width: 80, height: 44)
-        for button in [identity, barTarget] {
-            button.addAction(UIAction { _ in onTap() }, for: .primaryActionTriggered)
+        for target in [button, barTarget] {
+            target.addAction(UIAction { _ in onTap() }, for: .primaryActionTriggered)
         }
-        addSubview(identity)
+        addSubview(button)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -938,19 +1293,37 @@ enum InkBotHeaderMetrics {
     }
 
     private func placeIdentity(compact: Bool) {
-        identity.place(in: bounds.width, compact: compact)
+        if let phoneTitle {
+            let margin = InkBotSpacing.inset(bounds.width) + (extraChatAction ? 92 : 60)
+            phoneTitle.available = InkTitleFit.maxWidth(in: bounds.width, available: bounds.width - 2 * margin)
+            let width = phoneTitle.intrinsicContentSize.width
+            phoneTitle.frame = CGRect(x: bounds.midX - width / 2, y: 0, width: width, height: InkBotHeaderMetrics.action)
+            barTarget.frame.size = phoneTitle.bounds.size
+            return
+        }
+        identity.place(in: bounds.width, compact: compact, extraChatAction: extraChatAction)
         barTarget.frame.size = CGSize(width: compact ? identity.bounds.width : min(80, identity.bounds.width), height: 44)
     }
 
-    func update(bot: Bot, services: any AppServices, compact: Bool, menu: UIMenu?, phase: String? = nil) {
-        identity.configure(bot: bot, services: services, phase: phase)
-        identity.accessibilityHint = menu == nil ? String(localized: "Chat Info") : String(localized: "Shows a menu")
-        for button in [identity, barTarget] where button.menu !== menu {
-            button.menu = menu
-            button.showsMenuAsPrimaryAction = menu != nil
+    func update(bot: Bot, services: any AppServices, compact: Bool, menu: UIMenu?, phase: String? = nil,
+                activity: InkBotIdentityActivity? = nil, extraChatAction: Bool = false,
+                topic: String = "", botChat: Bool = false) {
+        if let phoneTitle {
+            phoneTitle.configure(topic: topic, agent: bot.name, botChat: botChat, profile: bot.id,
+                                 account: services.account?.id, head: bot.head, phase: phase,
+                                 activity: activity, connection: services.connection)
+        } else {
+            identity.configure(bot: bot, services: services, phase: phase, activity: activity)
+        }
+        button.accessibilityHint = menu == nil ? String(localized: "Chat Info") : String(localized: "Shows a menu")
+        for target in [button, barTarget] where target.menu !== menu {
+            target.menu = menu
+            target.showsMenuAsPrimaryAction = menu != nil
         }
         let category = traitCollection.preferredContentSizeCategory
-        if lastWidth != bounds.width || lastCompact != compact || lastName != bot.name || lastType != category || lastPhase != phase {
+        if phoneTitle != nil || lastWidth != bounds.width || lastCompact != compact || lastName != bot.name || lastType != category ||
+            lastPhase != phase || self.extraChatAction != extraChatAction {
+            self.extraChatAction = extraChatAction
             lastPhase = phase
             lastWidth = bounds.width
             lastCompact = compact

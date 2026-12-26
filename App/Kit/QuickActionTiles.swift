@@ -75,11 +75,13 @@ struct QuickActionTiles: View {
     }
 
     private func tile(_ action: QuickAction, layout: QuickActionLayout) -> some View {
-        Button(action: action.run) {
+        let icon = InkActionIcon(action.symbol, size: InkBotFont.symbolSize(22, like: .title3, cap: 28))
+            .font(Font.inkBot(.title3))
+        return Button(action: action.run) {
             Group {
                 if layout == .stacked {
                     HStack(spacing: dp(12)) {
-                        Image(systemName: action.symbol).font(Font.inkBot(.title3)).frame(minWidth: dp(28))
+                        icon.frame(minWidth: dp(28))
                         Text(action.label).font(Font.inkBot(.caption, weight: .medium))
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -87,7 +89,7 @@ struct QuickActionTiles: View {
                     }
                 } else {
                     VStack(spacing: dp(4)) {
-                        Image(systemName: action.symbol).font(Font.inkBot(.title3))
+                        icon
                         // One line; it shrinks a little before the layout reflows at the next size class.
                         Text(action.label).font(Font.inkBot(.caption, weight: .medium))
                             .lineLimit(1).minimumScaleFactor(layout == .row ? 0.7 : 0.85)

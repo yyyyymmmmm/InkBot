@@ -127,7 +127,7 @@ public sealed partial class ChatPage : Page
             CodeBanner.Hide();
             StoredId = args.StoredId;
             ChatTitle = args.Title;
-            TitleText.Text = args.Title.ToUpperInvariant();
+            TitleText.Text = args.Title;
             ShowHeaderFace(args);
             _composerFit.SetTitle(args.Title);
             _composerFit.SetModel(null);
@@ -143,6 +143,9 @@ public sealed partial class ChatPage : Page
                 RowCount = () => vm.Items.Count, HasHiddenRows = () => session.HasOlder,
                 SetStatus = s => { if (_vm == vm) { _statusOverride = s; UpdateComposer(); } },
             };
+            void SyncWorkPrompt() => vm.SetWaitsOnUser(opening.WaitsOnUser);
+            opening.WaitsOnUserChanged += SyncWorkPrompt;
+            opening.Closed += () => opening.WaitsOnUserChanged -= SyncWorkPrompt;
             AttachOpening(opening, vm, args);
             opening.SetModelChip = name => { if (Owns(opening)) _composerFit.SetModel(name); };
             opening.RefreshComposer = () => { if (Owns(opening)) UpdateComposer(); };
@@ -378,6 +381,7 @@ public sealed partial class ChatPage : Page
 
         ProjectSubtitle.Visibility = Visibility.Visible;
         ProjectNameText.Text = next.Name;
+        ToolTipService.SetToolTip(ProjectNameText, next.Name);
         AutomationProperties.SetName(ProjectSubtitle, $"Project: {next.Name}");
 
         if (!string.IsNullOrWhiteSpace(next.Emoji))
@@ -692,7 +696,10 @@ public sealed partial class ChatPage : Page
         // [WIN-55] ComposerView.swift: `case .stop: accessibilityLabel = "Stop"`, `case .send, .disabled: … "Send"`.
         AutomationProperties.SetName(SendButton, stop ? "Stop" : "Send");
         SendButton.IsEnabled = busy || CanSend();
-        StatusText.Text = _statusOverride ?? _vm?.Status ?? (busy ? "Replying…" : "");
+        // The transcript owns ordinary work. Keep actionable notices, queue ownership and summarization.
+        var inTranscript = _vm is { } chat && (busy || chat.Session.ExternalWorking)
+            && chat.Session.WaitingForOwner == null && chat.Items.Count > 0 && chat.Status != "Summarizing the chat…";
+        StatusText.Text = _statusOverride ?? (inTranscript ? "" : _vm?.Status ?? (busy ? "Replying…" : ""));
         StatusText.Foreground = ThemeBrushes.Get(_statusOverride != null
             ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush");
         UpdateSubtitleSeparator();

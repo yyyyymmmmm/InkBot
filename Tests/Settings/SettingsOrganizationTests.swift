@@ -225,7 +225,45 @@ import UIKit
         #expect(navigation.topViewController === root)
     }
 
-    @Test func taskProgressSearchOpensToolCallsAndBackReturnsToSettings() throws {
+    @Test func workSummaryIsOneChatPreferenceForBothGateways() {
+        let target = SettingsSearchEntry.Target.root(ChatSettingsRows.workSummary)
+        for entries in [SettingsSearch.index(side: .hermes), SettingsSearch.openClawIndex(connected: false),
+                        SettingsSearch.openClawIndex(connected: true)] {
+            #expect(entries.filter { $0.target == target }.map(\.label) == [SettingsSearch.workSummaryLabel])
+            #expect(!entries.contains { $0.target == .root("tool-calls") })
+            let recent = SettingsRootModel.recentDestinations(in: entries, ids: ["app:tool-calls", "app:tool-call-style", "app:work-summary"])
+            #expect(recent.map(\.target) == [target])
+            for query in ["Tool Call Style", "Tool Calls After Reply", "hide steps", "工作过程", "工具调用", "过程摘要"] {
+                #expect(SettingsSearch.results(query, in: entries).contains { $0.target == target })
+            }
+        }
+        #expect(SettingsRootModel.category(ofRow: ChatSettingsRows.workSummary) == .chat)
+        #expect(!ChatSettingsRows.isDisplayOption(ChatSettingsRows.workSummary))
+        #expect(ChatSettingsRows.isDisplayOption(ChatSettingsRows.showTaskProgress))
+        #expect(ChatSettingsRows.isDisplayOption(ChatSettingsRows.showFileChanges))
+    }
+
+    @Test func workSummaryHonorsLegacyVisibilityAndUsesDefaultWithoutPersistingAnOverride() {
+        let d = UserDefaults.standard
+        let key = ToolCallSettings.afterReplyKey
+        let previous = d.object(forKey: key)
+        defer {
+            if let previous { d.set(previous, forKey: key) } else { d.removeObject(forKey: key) }
+        }
+        d.removeObject(forKey: key)
+        #expect(ToolCallSettings.presentationStyle == .line)
+        #expect(ToolCallSettings.showsSummary)
+        d.set("hide", forKey: key)
+        #expect(!ToolCallSettings.showsSummary)
+        #expect(ToolCallSettings.hidesSteps)
+        ToolCallSettings.showsSummary = true
+        #expect(!ToolCallSettings.hidesSteps)
+        #expect(d.object(forKey: key) == nil)
+        ToolCallSettings.showsSummary = false
+        #expect(d.string(forKey: key) == "hide")
+    }
+
+    @Test func taskProgressSearchOpensChatAndBackReturnsToSettings() throws {
         let services = FakeAppServices()
         services.account = FakeOpenClawNativeClient().account
         let root = SettingsRootController(services: services)
@@ -236,7 +274,7 @@ import UIKit
         #expect(target == .root(ChatSettingsRows.showTaskProgress))
         root.open(target: target)
         #expect(navigation.viewControllers.count == 2)
-        #expect(navigation.topViewController?.title == (DeviceWord.isMac ? ChatSettingsPage.title : SettingsHooks.toolCallsTitle))
+        #expect(navigation.topViewController?.title == ChatSettingsPage.title)
         navigation.popViewController(animated: false)
         #expect(navigation.topViewController === root)
     }
@@ -272,6 +310,42 @@ import UIKit
         for id in ["backup-reset", "billing", "row:check-plugin-updates", "tab-order:kanban"] {
             #expect(!entries.contains { $0.target == .root(id) })
         }
+    }
+
+    @Test func phoneGlobalResultReturnsDirectlyToTheSearchPage() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let results = UIViewController()
+        let navigation = UINavigationController(rootViewController: results)
+        let services = FakeAppServices()
+        SettingsScreens.pushTarget(.root("appearance"), on: navigation, services: services, returnToResults: true)
+        #expect(navigation.viewControllers.count == 2)
+        let page = try #require(navigation.topViewController)
+        #expect(page.title == AppearancePage.title)
+        #expect(page.hidesBottomBarWhenPushed)
+        navigation.popViewController(animated: false)
+        #expect(navigation.topViewController === results)
+        SettingsScreens.pushTarget(.root("appearance"), on: navigation, services: services)
+        #expect(navigation.viewControllers.count == 3)
+        navigation.popViewController(animated: false)
+        #expect(navigation.topViewController is SettingsRootController)
+    }
+
+    @Test func phoneShortcutSheetOwnsItsDestinationBeforePresentation() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let navigation = SettingsScreens.makeSheet(from: UIViewController(), services: FakeAppServices()) { nav in
+            (nav.viewControllers.first as? SettingsRootController)?.open(target: .root("licenses"))
+        }
+        let root = try #require(navigation.viewControllers.first as? SettingsRootController)
+        #expect(root.router.navigation === navigation)
+        #expect(root.isSheetRoot)
+        #expect(navigation.viewControllers.count == 3)
+        for page in navigation.viewControllers.dropFirst() {
+            let closes = page.navigationItem.rightBarButtonItems?.filter { $0.accessibilityIdentifier == "settings.close" }
+            #expect(closes?.count == 1)
+        }
+        navigation.popToRootViewController(animated: false)
+        root.open(target: .root("appearance"))
+        #expect(navigation.topViewController?.title == AppearancePage.title)
     }
 
     @Test func directResultsPushExactlyOnePageAboveSettings() {
@@ -392,11 +466,12 @@ import UIKit
 
     @Test func searchIndexReflectsReorganizedHomes() {
         let index = SettingsSearch.index()
-        for (query, id) in [("切换语言", "app:language"), ("配色", "app:theme"), ("暗黑", "app:appearance")] {
+        for (query, id) in [("切换语言", "app:language"), ("配色", "app:appearance"), ("暗黑", "app:appearance")] {
             #expect(SettingsSearch.results(query, in: index).first?.id == id)
         }
-        #expect(!SettingsSearch.themeKeywords.contains("reply bubbles"))
-        #expect(!SettingsSearch.themeKeywords.contains("回复气泡"))
+        let words = index.first { $0.id == "app:appearance" }?.keywords ?? []
+        #expect(!words.contains("reply bubbles") && !words.contains("回复气泡"))
+        #expect(!index.contains { $0.id == "app:theme" })
         #if targetEnvironment(macCatalyst)
         #expect(SettingsSearch.results("window transparency", in: index).first?.target == .root(AppearanceRows.windowTransparency))
         #expect(SettingsSearch.results("frosted", in: index).contains { $0.target == .root(AppearanceRows.windowTransparency) })

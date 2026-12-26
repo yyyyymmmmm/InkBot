@@ -1,13 +1,15 @@
 // [offline] What the offline stream reads from the app model (docs/spec/3x-offline.md): the Bots list's slow, stale and
-// failed states (§4), the launch screen's blocker (§3.2), the gateway named on the offline screen (§3.5) and the
-// reconnect notice's inputs (§5.1).
+// failed states (§4), the launch screen's blocker (§3.2), the gateway named on the offline screen (§3.5).
 
 import UIKit
 
 extension AppModel: RosterStateServices {
     var rosterFailure: RosterFailure? {
-        if case .failed(let failure) = botStore?.loadState { return failure }
-        return nil
+        guard let botStore, case .failed(let failure) = botStore.loadState else { return nil }
+        // A socket may already be back while its first refresh is pending. Do not flash
+        // the previous transport failure on that first ready frame over a saved roster.
+        if !botStore.bots.isEmpty, botStore.failurePredatesOpen { return nil }
+        return failure
     }
 
     var rosterFailureWords: String? { botStore?.failureWords }
@@ -23,13 +25,6 @@ extension AppModel: RosterStateServices {
 }
 
 extension AppModel: LaunchContentSource {
-    func retryFirstLaunchList() {
-        guard launchNeedsSessions else { return retryRoster() }
-        if offlineHub.sessionEnded { offlineHub.remindSessionEnded(); return }
-        refreshSessions()
-        if connection != .ready { client?.reconnectNow() }
-    }
-
     /// Missing stores are unsafe. Missing rows only mean the mounted shell needs progress.
     var launchBlocker: LaunchBlocker? {
         if launchNeedsSessions {

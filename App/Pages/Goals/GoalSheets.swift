@@ -448,13 +448,16 @@ struct GoalTeamRows: View {
             let who = GoalBots.whoLine(goal, botName: model.botName) ?? GoalBots.justMe
             Button { model.openTeam() } label: {
                 HStack(spacing: dp(8)) {
-                    Text("Bots").foregroundStyle(Color.inkBotLabel)
-                    Spacer(minLength: 8)
-                    ForEach(goal.team.prefix(3), id: \.self) { face in
-                        HeadImage(raw: model.bots.first { $0.id == face }?.head, profile: face, size: dp(20)).frame(width: dp(20), height: dp(20)).accessibilityHidden(true)
+                    InkBotFormRow(value: goal.team.isEmpty ? String(localized: "Add Bots") : who,
+                                  valueColor: goal.team.isEmpty ? Color.inkBotTintText : Color.inkBotLabel2) {
+                        HStack(spacing: dp(6)) {
+                            Text("Bots").foregroundStyle(Color.inkBotLabel)
+                            ForEach(goal.team.prefix(3), id: \.self) { face in
+                                HeadImage(raw: model.bots.first { $0.id == face }?.head, profile: face, size: dp(20))
+                                    .frame(width: dp(20), height: dp(20)).accessibilityHidden(true)
+                            }
+                        }
                     }
-                    Text(goal.team.isEmpty ? String(localized: "Add Bots") : who)
-                        .foregroundStyle(goal.team.isEmpty ? Color.inkBotTintText : Color.inkBotLabel2).lineLimit(1)
                     Image(systemName: "chevron.right").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
@@ -474,7 +477,7 @@ struct GoalTeamRows: View {
                         }
                     }
                 } label: {
-                    row("Check-in", value: GoalBots.reviewWords(goal.review), face: nil)
+                    row(String(localized: "Check-in"), value: GoalBots.reviewWords(goal.review))
                 }
                 .accessibilityLabel("Check-in, \(GoalBots.reviewWords(goal.review))")
                 .accessibilityIdentifier("goal.edit.review")
@@ -491,7 +494,7 @@ struct GoalTeamRows: View {
                     Text("Add Without Asking").tag(true)
                 }
             } label: {
-                row(String(localized: "New Tasks"), value: goal.adds == "auto" ? "Add Without Asking" : "Ask First", face: nil)
+                row(String(localized: "New Tasks"), value: goal.adds == "auto" ? String(localized: "Add Without Asking") : String(localized: "Ask First"))
             }
             .accessibilityLabel("New Tasks, \(goal.adds == "auto" ? "Add Without Asking" : "Ask First")")
             .accessibilityIdentifier("goal.edit.adds")
@@ -502,7 +505,7 @@ struct GoalTeamRows: View {
                         Button(bot.name + "…") { model.setSource(bot.id) }
                     }
                 } label: {
-                    row(String(localized: "Number From"), value: GoalBots.numberFromWords(measure, botName: model.botName), face: nil)
+                    row(String(localized: "Number From"), value: GoalBots.numberFromWords(measure, botName: model.botName))
                 }
                 .accessibilityLabel("Number From, \(GoalBots.numberFromWords(measure, botName: model.botName))")
                 .accessibilityIdentifier("goal.edit.source")
@@ -517,14 +520,11 @@ struct GoalTeamRows: View {
         .inkBotSheetRows()
     }
 
-    private func row(_ label: String, value: String, face: String?) -> some View {
+    private func row(_ label: String, value: String) -> some View {
         HStack(spacing: dp(8)) {
-            Text(label).foregroundStyle(Color.inkBotLabel)
-            Spacer(minLength: 8)
-            if let face {
-                HeadImage(raw: model.bots.first { $0.id == face }?.head, profile: face, size: dp(20)).frame(width: dp(20), height: dp(20)).accessibilityHidden(true)
+            InkBotFormRow(value: value) {
+                Text(label).foregroundStyle(Color.inkBotLabel)
             }
-            Text(value).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
             Image(systemName: "chevron.right").font(Font.inkBot(.caption, weight: .semibold)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
         }
         .contentShape(Rectangle())

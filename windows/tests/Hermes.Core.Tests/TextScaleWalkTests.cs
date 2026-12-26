@@ -142,11 +142,11 @@ public class TextScaleWalkTests
     [Fact]
     public void EveryOwnThemeBrushHasAHighContrastColour()
     {
-        // ThemeService paints the app's own brushes ("HQ…Brush") in its Light and Dark dictionaries; under a Windows
+        // ThemeService paints the app's own brushes ("InkBot…Brush" or "HQ…Brush") in its Light and Dark dictionaries; under a Windows
         // contrast theme WinUI looks them up in "HighContrast", which must hold every one of them.
         var source = AppSource(Path.Combine("Features", "Settings", "ThemeService.cs"));
-        var keys = Regex.Matches(source, @"\(""(HQ[A-Za-z0-9]+Brush)"",").Select(m => m.Groups[1].Value).ToList();
-        Assert.True(keys.Count >= 20, $"found only {keys.Count} HQ brushes in ThemeService.cs");
+        var keys = Regex.Matches(source, @"\(""((?:InkBot|HQ)[A-Za-z0-9]+Brush)"",").Select(m => m.Groups[1].Value).ToList();
+        Assert.True(keys.Count >= 20, $"found only {keys.Count} app brushes in ThemeService.cs");
         var missing = keys.Where(k => HighContrastWalkProof.SystemColourFor(k) == null).ToList();
         Assert.True(missing.Count == 0, "no High Contrast colour for: " + string.Join(", ", missing));
         Assert.Contains("ThemeDictionary(resources, \"HighContrast\")", source);

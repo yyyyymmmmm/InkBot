@@ -683,7 +683,7 @@ struct OpenClawVoiceSettingsView: View {
             previewSection
             OCFold(String(localized: "Advanced settings"), isOpen: $advancedOpen) {
                 Button { model.openConfig() } label: {
-                    OCRow(String(localized: "Open Config"), subtitle: String(localized: "The other talk settings are on the Config page."), chevron: true)
+                    OCRow(String(localized: "Open Config"), chevron: true)
                 }
                 .ocPress()
             }
@@ -1234,7 +1234,6 @@ private struct VoiceTalkGroupRows: View {
         .disabled(!model.canEditConfig)
         Button { model.openConfig() } label: {
             OCRow(String(localized: "Talk Realtime Provider Settings"),
-                  subtitle: String(localized: "Provider-specific realtime voice settings keyed by provider id."),
                   value: model.talkRealtimeProviderIds.isEmpty ? nil : model.talkRealtimeProviderIds.joined(separator: ", "),
                   chevron: true)
         }

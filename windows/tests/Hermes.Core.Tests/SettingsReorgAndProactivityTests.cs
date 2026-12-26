@@ -106,6 +106,7 @@ public sealed class SettingsReorgAndProactivityTests
     [InlineData("licenses", SettingsCategory.About)]
     [InlineData("about:detailed-log", SettingsCategory.About)]
     [InlineData("discord", SettingsCategory.About)]
+    [InlineData("row:feedback", SettingsCategory.About)]
     public void SearchCategoryRoutesTargetsToSevenMacCategories(string target, SettingsCategory expected)
     {
         Assert.Equal(expected, SettingsSearch.Category(target));
@@ -137,7 +138,8 @@ public sealed class SettingsReorgAndProactivityTests
             Assert.Contains(SettingsSearch.Results(q, index), h => h.Target == "proactivity-beta");
         Assert.Contains(SettingsSearch.Results("auxiliary models", index), h => h.Target == "auxiliary-models");
         Assert.Contains(SettingsSearch.Results("fallback models", index), h => h.Target == "models");
-        Assert.Contains(SettingsSearch.Results("discord", index), h => h.Target == "discord");
+        Assert.Contains(SettingsSearch.Results("Send Feedback", index), h => h.Target == "row:feedback");
+        Assert.DoesNotContain(index, h => h.Id == "app:discord");
         Assert.Contains(SettingsSearch.Results("webhooks", index), h => h.Target == "more:webhooks");
         Assert.Contains(SettingsSearch.Results("passwords", index), h => h.Target == "vault");
     }

@@ -324,33 +324,40 @@ extension Notification.Name {
         return .opened
     }
 
-    func openSearch() {
-        guard let root else { return }
-        let open = { [weak self] in
-            guard let self, let root = self.root else { return }
+    func openSearch(until deadline: Double) async throws {
+        guard let root, let model, root.services === model, let client = model.client,
+              current(root, client, until: deadline) else { throw IntentsKept() }
+        // A Home Screen search has the same sheet protection and time budget as
+        // opening a chat. A change of account or window must invalidate the tap.
+        let hadSheet = root.presentedViewController != nil
+        guard await root.clearForRoute(until: deadline, valid: {
+            self.current(root, client, until: deadline)
+        }) else { throw IntentsKept() }
+        // Let the previous sheet finish restoring its keyboard state.
+        if hadSheet { await Task.yield() }
+        guard current(root, client, until: deadline), root.presentedViewController == nil else { throw IntentsKept() }
+        guard let stack = root.controller(for: .sessions) as? UINavigationController else {
+            // Hidden lists have no usable field. Keep the current page underneath search.
             #if targetEnvironment(macCatalyst)
-            // [keys] Mac UI check 2026-11-13 (K1, K2): the Dock's Search Sessions does what Edit › Search Sessions (⇧⌘F)
-            // does: with no Sessions place in the sidebar, Open Quickly (which finds the sessions too).
-            if root.controller(for: .sessions) == nil {
-                (UIApplication.shared.delegate as? AppDelegate)?.inkBotOpenQuickly(nil)
-                return
-            }
-            #endif
-            #if targetEnvironment(macCatalyst)
-            // K2: the right pane follows, as a sidebar click on Sessions does (a Bots chat stayed beside the search).
-            if let split = root.split { split.switchPlace(to: root.controller(for: .sessions)) { root.select(.sessions) } } else { root.select(.sessions) }
+            (UIApplication.shared.delegate as? AppDelegate)?.inkBotOpenQuickly(nil)
             #else
-            root.select(.sessions)
+            KeyCommands.openQuickSearch(in: root)
             #endif
-            let sessions = root.sessionsViewController
-            sessions.navigationController?.popToRootViewController(animated: false)
-            sessions.search("")                              // the field open and empty (§9.5)
-            self.focusSearch(of: sessions, tries: 100)
+            return
         }
-        // An alert that is up remembers the keyboard as it was (none) and puts that back once it has gone. A field
-        // focused before then is left open with no keyboard (seen with another stream's alert up when the Home
-        // Screen item arrived), so the search opens only when the alert has finished going.
-        if root.presentedViewController != nil { root.dismiss(animated: false, completion: open) } else { open() }
+        #if targetEnvironment(macCatalyst)
+        if let split = root.split { split.switchPlace(to: stack) { root.select(.sessions) } }
+        else { root.select(.sessions) }
+        stack.popToRootViewController(animated: false)
+        #else
+        stack.popToRootViewController(animated: false)
+        if root.selectedViewController !== stack { root.select(.sessions) }
+        root.split?.setListHidden(false)
+        #endif
+        let sessions = root.sessionsViewController
+        sessions.loadViewIfNeeded()
+        sessions.search("")
+        focusSearch(of: sessions, tries: 100)
     }
 
     /// The keyboard for the search field. A quick action arrives while the app is still coming forward, so this

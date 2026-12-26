@@ -85,7 +85,9 @@ nonisolated final class BotPhotoDisk: @unchecked Sendable {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: url, options: .atomic)
             } catch {
-                AppLog.swallowed("store", "write bot photo index", error)
+                // Keep filesystem paths out of diagnostics. Rendering and scrubbing
+                // a full NSError here would also hold up every queued avatar read.
+                AppLog.trace("store", "write bot photo index failed (\((error as NSError).code))")
             }
         }
     }
@@ -97,7 +99,7 @@ nonisolated final class BotPhotoDisk: @unchecked Sendable {
                 try data.write(to: url, options: [.atomic])
             } catch {
                 // Full or unavailable storage: the picture is fetched again next launch.
-                AppLog.swallowed("store", "write bot photo \(url.lastPathComponent)", error)
+                AppLog.trace("store", "write bot photo failed (\((error as NSError).code))")
             }
         }
     }
@@ -199,7 +201,7 @@ final class BotPhotoStore {
     private(set) var fetchCount = 0
 
     init(client: any GatewayClient, account: GatewayAccount, cacheDirectory: URL, timing: BotPhotoTiming = .standard,
-         disk: BotPhotoDisk = .shared) {
+         disk: BotPhotoDisk = .shared, snapshot: LaunchStoreSnapshot? = nil) {
         self.client = client
         self.account = account
         self.timing = timing
@@ -207,7 +209,8 @@ final class BotPhotoStore {
         folder = Self.folder(cacheDirectory, account)
         indexURL = folder.appendingPathComponent(Self.indexName)
         // A missing or damaged index means "no verdicts": every picture is fetched again, nothing crashes.
-        if let file = RosterDisk.read(BotPhotoIndexFile.self, from: indexURL) {
+        let seed = snapshot.flatMap { $0.matches(account, cacheDirectory) ? $0 : nil }
+        if let file = (seed == nil ? RosterDisk.read(BotPhotoIndexFile.self, from: indexURL) : seed?.photoIndex) {
             order = file.order
             supportsAssets = file.assets ?? false
             entries = file.entries
@@ -442,9 +445,19 @@ final class BotPhotoStore {
                 continue
             }
             guard fetching != name else { continue }
-            if let entry = entries[name] {
-                let avatarChanged = profile.raw["avatar_fingerprint"]?.string.map { $0 != entry.fingerprint } ?? false
-                if avatarChanged || entry.bots != pair.bots || entry.head != pair.head {
+            if var entry = entries[name] {
+                let fingerprint = profile.raw["avatar_fingerprint"]?.nonEmptyString
+                let revisionChanged = entry.bots != pair.bots || entry.head != pair.head
+                // A name or role edit can advance the roster revision without changing
+                // the picture. Only trust an explicit match against a stored photo.
+                if entry.verdict == .photo, !entry.fingerprint.isEmpty, fingerprint == entry.fingerprint {
+                    if revisionChanged {
+                        entry.bots = pair.bots
+                        entry.head = pair.head
+                        entries[name] = entry
+                        dirty = true
+                    }
+                } else if revisionChanged || (fingerprint != nil && fingerprint != entry.fingerprint) {
                     pending[name] = Pending(due: now + timing.revisionDelay, reason: .revision)
                 }
             } else if !exhausted.contains(name) {

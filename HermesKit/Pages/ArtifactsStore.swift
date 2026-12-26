@@ -33,7 +33,7 @@ final class ArtifactsStore {
     private(set) var loadError: String?
     private(set) var lastPass: Date?
     /// The scope's scheduled jobs by id, for naming a cron run's artifacts after the job's current name
-    /// (`ArtifactJobNames`): read with each pass, and on its own for Bot Info's Artifacts tab.
+    /// (`ArtifactJobNames`): requested only for a library with scheduled results, or by Bot Info.
     private(set) var jobNames = ArtifactJobNames.empty
 
     /// What a row calls the chat an artifact came from: its job's current name for a cron run, else the
@@ -67,6 +67,7 @@ final class ArtifactsStore {
     @ObservationIgnored private lazy var storeTag = String(UInt(bitPattern: ObjectIdentifier(self).hashValue) & 0xFFFF, radix: 16)
     @ObservationIgnored private var pass: Task<Void, Never>?
     @ObservationIgnored private var prepared = false
+    @ObservationIgnored private var needsCatchUp = false
     @ObservationIgnored private var hiddenObserver: NSObjectProtocol?
 
     init(client: any GatewayClient, account: GatewayAccount, directory: URL?, scope: String = "all", hidden: ArtifactHidden? = nil) {
@@ -128,6 +129,7 @@ final class ArtifactsStore {
         jobNames = .empty   // the old scope's jobs say nothing about this scope's (never a false "deleted")
         pass?.cancel()
         refreshing = false
+        needsCatchUp = false
         loadError = nil
         lastPass = nil
         paintFromIndex()
@@ -147,18 +149,24 @@ final class ArtifactsStore {
         refresh(explicit: false)
     }
 
-    /// `explicit`: a pull to refresh. Files the gateway no longer has are removed on every pass.
+    /// Called only by the visible library. Don't leave a failed pass behind the freshness window.
+    func retryInterruptedPass() {
+        guard needsCatchUp, !refreshing else { return }
+        refresh(explicit: false)
+    }
+
+    /// Only a pull to refresh asks the server about every file. Regular visits
+    /// reuse the local index; opening a missing file also reconciles its 404.
     func refresh(explicit: Bool) {
-        guard !refreshing || explicit else { return }
+        guard client.account.id == account.id, !refreshing || explicit else { return }
         pass?.cancel()
         passGeneration += 1
         let generation = passGeneration
         refreshing = true
         AppLog.trace("pages", "artifacts pass #\(generation) start, scope \(scope), explicit \(explicit), store \(storeTag)")
         pass = Task { [weak self] in
-            await self?.runPass(generation)
+            await self?.runPass(generation, explicit: explicit)
         }
-        refreshJobNames()
         onChange?()
     }
 
@@ -187,7 +195,7 @@ final class ArtifactsStore {
         }
     }
 
-    private func runPass(_ generation: Int) async {
+    private func runPass(_ generation: Int, explicit: Bool) async {
         guard generation == passGeneration else { return }
         let scope = self.scope, client = self.client
         let start = ContinuousClock.now
@@ -196,7 +204,7 @@ final class ArtifactsStore {
             let listing = try await QueryRetry.read(delay: retryDelay) { try await self.listSessions(scope: scope) }
             let listedAt = Date()
             guard generation == passGeneration else { return }
-            if !listing.failedNames.isEmpty {
+            if explicit && !listing.failedNames.isEmpty {
                 onNotice?(String(localized: "Couldn’t list \(ListFormatter.localizedString(byJoining: listing.failedNames))’s chats, so their artifacts are missing."), 10)
             }
             // A large saved index loads asynchronously. A superseded pass must not claim it after reset.
@@ -227,12 +235,18 @@ final class ArtifactsStore {
             guard generation == passGeneration else { return }
             show(result.artifacts)
             guard generation == passGeneration else { return }
-            await confirmPresence(generation)
+            if artifacts.contains(where: {
+                $0.cronJobId != nil || ArtifactJobNames.jobId(fromSessionId: $0.sessionId, source: $0.sessionSource) != nil
+            }) {
+                refreshJobNames()
+            }
+            if explicit { await confirmPresence(generation) }
             guard generation == passGeneration else { return }
+            needsCatchUp = !listing.failed.isEmpty || !result.failures.isEmpty
             loaded = artifacts.count
             loadError = nil
             if !result.read.isEmpty { onSessionsRead?(result.read, listedAt) }
-            if !result.failures.isEmpty {
+            if !result.failures.isEmpty && (explicit || artifacts.isEmpty) {
                 onNotice?(String(localized: "Skipped \(result.failures.count) of \(listing.sessions.count) recent sessions while indexing artifacts."), 10)
             }
             AppLog.trace("pages", "artifacts pass #\(generation) done in \(AppLog.ms(since: start)) ms: \(listing.sessions.count) sessions, \(result.read.count) read, \(result.failures.count) failed, \(artifacts.count) shown")
@@ -243,9 +257,10 @@ final class ArtifactsStore {
                 onChange?()
                 return
             }
+            needsCatchUp = true
             loadError = PagesREST.reason(error)
             AppLog.note("pages", "artifacts pass #\(generation) failed after \(AppLog.ms(since: start)) ms: \(loadError ?? "?")")
-            if !artifacts.isEmpty { onNotice?(String(localized: "Couldn’t refresh. Showing what was saved."), 3) }
+            if explicit && !artifacts.isEmpty { onNotice?(String(localized: "Couldn’t refresh. Showing what was saved."), 3) }
         }
         guard generation == passGeneration else { return }
         refreshing = false
@@ -281,7 +296,11 @@ final class ArtifactsStore {
                 URLQueryItem(name: "order", value: "recent"), URLQueryItem(name: "profile", value: profile),
             ], timeout: 60)
             let listed = profile == "all" ? nil : profile
-            return (json["sessions"]?.array ?? json.array ?? []).compactMap { ArtifactSessionRow(json: $0, listedProfile: listed) }
+            guard let values = json["sessions"]?.array ?? json.array else { throw URLError(.cannotParseResponse) }
+            let rows = values.compactMap { ArtifactSessionRow(json: $0, listedProfile: listed) }
+            // A broken response isn't proof that every saved chat was deleted.
+            guard values.isEmpty || !rows.isEmpty else { throw URLError(.cannotParseResponse) }
+            return rows
         }
         if scope != "all" || names.count < 2 {
             let rows = try await list(scope)
@@ -347,7 +366,7 @@ final class ArtifactsStore {
             var next = targets.makeIterator()
             var running = 0
             func add() {
-                guard running < 3, let record = next.next() else { return }
+                guard !Task.isCancelled, running < 3, let record = next.next() else { return }
                 running += 1
                 group.addTask {
                     let found = await Self.fileExists(client, record)
@@ -382,6 +401,10 @@ final class ArtifactsStore {
         pass?.cancel()
         index.cancel()
         refreshing = false
+        needsCatchUp = false
+        loaded = nil
+        loadError = nil
+        lastPass = nil
         artifacts = []
     }
 }

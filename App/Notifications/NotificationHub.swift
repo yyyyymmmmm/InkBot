@@ -35,6 +35,8 @@ import UIKit
     var face: ((_ profile: String) -> BotFaces.Face?)?
     /// [all-gateways] Scoped face lookup for pooled secondary gateways.
     var scopedFace: ((_ accountId: String, _ profile: String) -> BotFaces.Face?)?
+    /// Local account IDs are not the keys used by the per-gateway mute stores.
+    var scopedOwner: ((_ accountId: String) -> String?)?
     /// The window the peek drops into.
     var window: (() -> UIWindow?)?
     /// [groups] Whether a stored session id is a group member's hidden turn session (the room alerts its replies itself).
@@ -77,7 +79,8 @@ import UIKit
         #if DEBUG
         // UI tests: Settings › Notifications as on a fresh install (all on, previews on, setup not yet offered).
         if UserDefaults.standard.bool(forKey: "InkBotDebugResetNotificationPrefs") {
-            for key in [NotificationPrefs.key, NotificationPrefs.bannersKey, "hermes.pushSetup.offeredLevel", AddOnUpdate.byHandKey, PluginUpdateReminder.autoCheckOffKey] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in [NotificationPrefs.key, NotificationPrefs.bannersKey, NotificationPrefs.bannerSoundKey,
+                        "hermes.pushSetup.offeredLevel", AddOnUpdate.byHandKey, PluginUpdateReminder.autoCheckOffKey] { UserDefaults.standard.removeObject(forKey: key) }
             // [addon-reminder] and every account's quiet reminder
             for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("push.addOnReminder.") {
                 UserDefaults.standard.removeObject(forKey: key)
@@ -354,39 +357,54 @@ import UIKit
         return true
     }
 
+    /// A pooled gateway can have a bot or a chat with the same name as the primary one.
+    /// Check its own mute rules at dispatch and again at presentation.
+    func allowsAlert(kind: String, profile: String, session: String, accountID: String? = nil, pushedOwner: String? = nil,
+                     bots: BotMuteCenter = .shared, projects: ProjectMuteCenter = .shared) -> Bool {
+        let owner: String
+        if let accountID {
+            guard let resolved = scopedOwner?(accountID) else { return false }
+            owner = resolved
+        } else if let pushedOwner {
+            owner = pushedOwner
+        } else {
+            return bots.allows(kind: kind, profile: profile) && projects.allows(kind: kind, session: session)
+        }
+        return BotMutes.allows(kind: kind, account: owner, profile: profile, mutes: bots.mutes, now: bots.now())
+            && ProjectMutes.allows(kind: kind, account: owner, session: session, levels: projects.levels)
+    }
+
     /// One local alert. `text` is what it previews (a reply, question, command or failure reason); `title`/`about` are
     /// the Settings test's own words or an approval's description.
     @discardableResult
     func post(kind: String, session: String, id: String = UUID().uuidString, title: String? = nil, text: String? = nil,
               about: String? = nil, request: String = "", entry: Entry? = nil, epoch: Int? = nil) async -> Bool {
         let observed = epoch ?? self.epoch
-        let prefs = NotificationPrefs.load()
-        guard kind == "test" || prefs.allows(NotificationPrefs.preference(kind)) else {
-            AppLog.trace("notify", "\(kind) \(AppLog.tag(session)) skipped: preference off")
-            return false
-        }
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard NotificationText.mayPost(observed: observed, current: self.epoch) else {
             AppLog.trace("notify", "\(kind) \(AppLog.tag(session)) skipped: sign-out epoch changed mid-post")
             return false
         }
-        let active = UIApplication.shared.applicationState == .active
-        let entry = entry ?? directory[session]
-        // Per-bot Mute on this iPhone: a muted bot's finished replies neither alert nor peek; approvals still do.
-        guard BotMuteCenter.shared.allows(kind: kind, profile: entry?.profile ?? "") else {
-            AppLog.note("notify", "muted \(kind) \(AppLog.tag(session))")
+        let prefs = NotificationPrefs.load()
+        guard kind == "test" || prefs.allows(NotificationPrefs.preference(kind)) else {
+            AppLog.trace("notify", "\(kind) \(AppLog.tag(session)) skipped: preference off")
             return false
         }
-        // [project-mute] The chat's project is on Only When It Needs Me or Mute: no alert and no peek for what it quiets.
-        guard ProjectMuteCenter.shared.allows(kind: kind, session: entry?.stored ?? session) else {
-            AppLog.note("notify", "project quiets \(kind) \(AppLog.tag(session))")
+        let active = ViewingBeat.inFront
+        let entry = entry ?? directory[session]
+        guard allowsAlert(kind: kind, profile: entry?.profile ?? "", session: entry?.stored ?? session, accountID: entry?.accountId) else {
+            AppLog.note("notify", "muted \(kind) \(AppLog.tag(session))")
             return false
         }
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
             // No permission: inside the app a reply still peeks.
             AppLog.trace("notify", "\(kind) \(AppLog.tag(session)) skipped: not authorized")
-            if kind == "message.complete", active, let entry { showPeek(name: entry.who.sender, body: text ?? "", entry: entry) }
+            if kind == "message.complete", active, let entry,
+               entry.accountId != nil || NotificationRules.shouldPost(session: entry.stored, active: active,
+                                                                      viewing: viewing, viewingStored: viewingStored) {
+                showPeek(name: entry.who.sender, body: text ?? "", entry: entry)
+            }
             return false
         }
         let copy = NotificationText.notification(kind: kind, who: entry?.who, text: text, title: title, body: about,
@@ -445,20 +463,24 @@ import UIKit
         let resolvedFace = entry.accountId == nil ? face?(entry.profile) : entry.accountId.flatMap { scopedFace?($0, entry.profile) }
         let alert = PeekAlert(name: name.isEmpty ? String(localized: "New reply") : name, body: body.isEmpty ? "" : copy.body, chat: copy.subtitle,
                               session: entry.stored, profile: entry.profile, accountId: entry.accountId, face: resolvedFace)
-        PresenceNotice.shared.dismiss(up: true)   // [presence] one banner at the banner spot: the newer one wins
         showRoutePeek(alert, in: window)
-        AppLog.note("notify", "peek")
     }
 
     private func showRoutePeek(_ alert: PeekAlert, in window: UIWindow) {
         let client = directoryClient
-        ReplyPeek.shared.show(alert, in: window) { [weak self, weak client] alert in
+        let shown = ReplyPeek.shared.show(alert, in: window) { [weak self, weak client] alert in
             guard let self, let client, self.directoryClient === client else { return }
             if let accountId = alert.accountId {
                 self.openScoped(accountId: accountId, stored: alert.session, profile: alert.profile)
             } else {
                 self.open(alert.session, profile: alert.profile)
             }
+        }
+        guard shown else { return }
+        AppLog.note("notify", "peek")
+        if NotificationPrefs.bannerSound() {
+            let key = alert.accountId.map { "gw:\($0):\(alert.session)" } ?? alert.session
+            CompletionCue.turnEnded(sessionKey: key)
         }
     }
 
@@ -533,7 +555,6 @@ import UIKit
         if content.userInfo[PhoneAlerts.alertKey] is String { return [.banner, .list, .sound] }
         let info = PushSeal.opened(content.userInfo, keys: PushSealKeys.all())
         let kind: String
-        let muteKind: String
         if let remote = info["dispatch"] as? [String: Any] {
             // [device-access] A bot's request reached the app on screen as a presented push (the add-on sends it silent;
             // a simulator only delivers it with words): answered, never shown.
@@ -556,35 +577,30 @@ import UIKit
             }
             // UX study #261: its real kind, so only a finished reply borrows the peek (questions keep iOS's banner).
             kind = NotificationRules.pushedKind(remote)
-            muteKind = BotMutes.pushKind(remote)
         } else {
             kind = info["kind"] as? String ?? ""
-            muteKind = kind
         }
-        if let owner = NotificationRules.account(info), owner != PushRegistrar.shared.owner {
-            return [.banner, .list, .sound, .badge]
-        }
+        let prefs = NotificationPrefs.load()
+        guard prefs.allowsPresentation(of: kind) else { return [] }
+        // UIKit can stay active behind another Mac app. Only the frontmost window gets in-app feedback.
+        let looking = !DeviceWord.isMac || ViewingBeat.inFront
+        let banner = NotificationRules.banner(kind: kind, looking: looking, replyBanners: NotificationPrefs.banners())
+        let owner = NotificationRules.account(info)
+        let otherOwner = owner != nil && owner != PushRegistrar.shared.owner
         let target = NotificationRules.target(info)
         let session = target?.session ?? ""
         // Only local notifications carry a trusted gateway id. Remote taps use the push owner check.
         let gatewayAccountId = notification.request.trigger is UNPushNotificationTrigger || info["dispatch"] != nil
             ? nil : (info["gatewayAccountId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        // Per-bot Mute: a muted bot's finished reply shows nothing while the app is open (the extension already made it quiet).
-        if let profile = target?.profile ?? (gatewayAccountId == nil ? directory[session]?.profile : nil), !BotMuteCenter.shared.allows(kind: muteKind, profile: profile) {
-            AppLog.trace("notify", "incoming \(kind) \(AppLog.tag(session)) presented as nothing: bot muted")
+        let profile = target?.profile ?? (gatewayAccountId == nil && !otherOwner ? directory[session]?.profile : nil)
+        guard allowsAlert(kind: kind, profile: profile ?? "", session: session, accountID: gatewayAccountId, pushedOwner: owner) else {
+            AppLog.trace("notify", "incoming \(kind) \(AppLog.tag(session)) presented as nothing: muted")
             return []
         }
-        // [project-mute] As a muted bot's: the extension already made it quiet, and it shows nothing in the open app.
-        if !ProjectMuteCenter.shared.allows(kind: muteKind, session: session) {
-            AppLog.trace("notify", "incoming \(kind) \(AppLog.tag(session)) presented as nothing: project quiets it")
-            return []
+        if otherOwner {
+            // Don't open an inactive account's chat in the current account via a peek.
+            return Self.presentationOptions(for: banner, fallback: prefs.previews)
         }
-        // [mac] Stress test 2026-10-28 #31: a Mac app runs while another app is in front, where the window (and a peek in
-        // it) goes unseen: only the frontmost app counts as looking, so a covered one gets the system's banner. iOS asks
-        // here only while the app is on screen.
-        // [viewing] 2026-11-19: UIKit's state stays "active" on the Mac with another app in front (measured), so the
-        // Mac's own frontmost state is asked; a covered window showed nothing for its chat's replies.
-        let looking = !DeviceWord.isMac || ViewingBeat.inFront
         // [all-gateways] A secondary gateway's alert never matches the primary gateway's currently viewed chat.
         if gatewayAccountId == nil {
             guard NotificationRules.shouldPost(session: session, active: looking, viewing: viewing ?? viewingStored, viewingStored: viewingStored)
@@ -600,13 +616,6 @@ import UIKit
             AppLog.trace("notify", "incoming \(kind) \(AppLog.tag(session)) presented as nothing: a group member's turn")
             return []
         }
-        // While the app is on screen another chat's finished reply is the app's own notice (the peek): iOS's banner
-        // would cover the chat's title. The sound and Notification Center stay; approvals keep the banner.
-        let banner = NotificationRules.banner(kind: kind, looking: looking, replyBanners: NotificationPrefs.banners())
-        if banner == .none {
-            // An explicit opt-out must not fall through to a system banner in the foreground.
-            return [.list, .sound, .badge]
-        }
         if banner == .peek, let target, let window = window?() {
             let entry = gatewayAccountId == nil ? self.entry(target.session, profile: target.profile, stored: target.session) : nil
             let name = entry?.who.sender.isEmpty == false ? entry!.who.sender : content.title
@@ -617,17 +626,24 @@ import UIKit
                 return face?(p)
             }
             // A push already in transit may have been built before previews were disabled.
-            let previews = NotificationPrefs.load().previews
+            let previews = prefs.previews
             let alert = PeekAlert(name: sender, body: previews ? content.body : "",
                                   chat: previews ? content.subtitle : "", session: target.session, profile: profile,
                                   accountId: gatewayAccountId, face: resolvedFace)
-            PresenceNotice.shared.dismiss(up: true)   // [presence] one banner at the banner spot
             showRoutePeek(alert, in: window)
-            AppLog.note("notify", "peek")
-            return [.list, .sound, .badge]
+            return Self.presentationOptions(for: banner)
         }
-        if !looking { AppLog.trace("notify", "incoming \(kind) \(AppLog.tag(session)) as a banner: another app in front") }
-        return [.banner, .list, .sound, .badge]
+        return Self.presentationOptions(for: banner, fallback: prefs.previews)
+    }
+
+    /// A visible peek owns the existing completion cue. A hidden one keeps only the list and badge,
+    /// even when target resolution fails. Approvals, questions and background delivery keep system sound.
+    static func presentationOptions(for banner: NotificationRules.Banner, fallback: Bool = false) -> UNNotificationPresentationOptions {
+        switch banner {
+        case .system: [.banner, .list, .sound, .badge]
+        case .peek where fallback: [.banner, .list, .badge]
+        case .peek, .none: [.list, .badge]
+        }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,

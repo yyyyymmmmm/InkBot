@@ -1384,11 +1384,7 @@ final class TasksAddedCell: ChatBaseCell {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// Ready green as words (iOS's own green is 2.2:1 on white).
-    private nonisolated static let green = UIColor { @Sendable traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 0.19, green: 0.82, blue: 0.35, alpha: 1)
-            : UIColor(red: 0.11, green: 0.50, blue: 0.22, alpha: 1)
-    }
+    private nonisolated static let green = TodoInk.ready
 
     override func configure(_ row: ChatRow, layout: RowLayout) {
         super.configure(row, layout: layout)

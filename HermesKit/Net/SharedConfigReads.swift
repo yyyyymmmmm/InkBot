@@ -24,8 +24,8 @@ nonisolated final class SharedConfigReads: Sendable {
     }
 
     private struct State {
-        var flights: [String: Flight] = [:]
-        var kept: [String: Kept] = [:]
+        var flights: [[URLQueryItem]: Flight] = [:]
+        var kept: [[URLQueryItem]: Kept] = [:]
         var nextId: UInt64 = 0
         /// Reads started (the tests count them).
         var started = 0
@@ -37,12 +37,11 @@ nonisolated final class SharedConfigReads: Sendable {
     }
 
     private let state = Mutex(State())
+    private let keepAnswers: Bool
 
-    init() {}
-
-    /// The key for a query: its items in order ("" for none).
-    static func key(_ query: [URLQueryItem]) -> String {
-        query.map { "\($0.name)=\($0.value ?? "")" }.joined(separator: "&")
+    /// Model options can share a running GET, but must always reflect the latest credentials after it ends.
+    init(keepAnswers: Bool = true) {
+        self.keepAnswers = keepAnswers
     }
 
     var readsStarted: Int { state.withLock { $0.started } }
@@ -51,7 +50,9 @@ nonisolated final class SharedConfigReads: Sendable {
     /// `maxAge` 0: only a read in flight is shared. A failed read is never kept.
     func data(_ query: [URLQueryItem], maxAge: TimeInterval = defaultMaxAge,
               read: @escaping @Sendable () async throws -> Data) async throws -> Data {
-        let key = Self.key(query)
+        try Task.checkCancellation()
+        // Keep item boundaries and order intact even if a profile contains query delimiters.
+        let key = query
         let now = ContinuousClock.now
         let plan: Plan = state.withLock { s in
             if maxAge > 0, let kept = s.kept[key], now - kept.at <= .seconds(maxAge) { return .hit(kept.data) }
@@ -75,16 +76,26 @@ nonisolated final class SharedConfigReads: Sendable {
         }
         switch plan {
         case .hit(let data): return data
-        case .wait(let task): return try await task.value
+        case .wait(let task):
+            // A dismissed view can stop waiting at once. Never cancel a GET still serving another caller.
+            let waiter = SettleOnce<Data>()
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    waiter.arm(continuation)
+                    waiter.track(Task { _ = waiter.settle(await task.result) })
+                }
+            } onCancel: {
+                waiter.settle(.failure(CancellationError()))
+            }
         }
     }
 
-    private func finish(_ key: String, _ id: UInt64, _ data: Data?) {
+    private func finish(_ key: [URLQueryItem], _ id: UInt64, _ data: Data?) {
         state.withLock { s in
             // A read that `invalidate` let go no longer speaks for the key: it neither clears nor fills it.
             guard s.flights[key]?.id == id else { return }
             s.flights[key] = nil
-            if let data { s.kept[key] = Kept(data: data, at: .now) }
+            if keepAnswers, let data { s.kept[key] = Kept(data: data, at: .now) }
         }
     }
 

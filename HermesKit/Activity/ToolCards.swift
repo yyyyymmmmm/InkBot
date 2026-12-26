@@ -486,17 +486,67 @@ nonisolated enum ToolCards {
 // MARK: - Provider waits and fallback notices (§8.2, §8.3)
 
 nonisolated enum ProviderWait {
+    // Fixed bridge marker. Never use untrusted endpoint or error text as a caption.
+    static let connecting = "⏳ Connecting to model…"
     private static let pattern = try! NSRegularExpression(
-        pattern: #"^(?:⏳|⚠|↻|⚙)\s*(?:(?:still\s+)?waiting on|loading|processing prompt|no (?:output|response)|model returned|rate limited|provider (?:overloaded|temporarily unavailable))"#,
+        pattern: #"^(?:⏳|⚠|↻|⚙)\uFE0F?\s*(?:(?:still\s+)?waiting on|loading|processing prompt|no (?:output|response)|model returned|rate limited|retrying|the free model is busy|provider (?:overloaded|temporarily unavailable))"#,
         options: [.caseInsensitive])
 
     /// The explained-wait text a `thinking.delta` carries, trimmed; "" for every other frame (spinner rewrites), which
     /// clears a shown wait (V:store/provider-wait.ts `providerWaitText`, `setSessionProviderWait`).
     static func text(_ raw: String?) -> String {
         let value = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if value == connecting { return value }
         guard !value.isEmpty else { return "" }
         let range = NSRange(value.startIndex..., in: value)
         return pattern.firstMatch(in: value, range: range) != nil ? value : ""
+    }
+
+    /// Keep endpoints, raw diagnostics, provider-specific model IDs and credentials
+    /// out of the transcript and its list previews. Only name a recognized family.
+    static func family(_ model: String) -> String? {
+        let id = ModelNames.modelBaseId(model).lowercased()
+        let token = id.prefix { $0.isLetter }
+        switch token {
+        case "gpt", "chatgpt": return "GPT"
+        case "claude": return "Claude"
+        case "grok": return "Grok"
+        case "gemini": return "Gemini"
+        case "deepseek": return "DeepSeek"
+        case "qwen": return "Qwen"
+        case "llama": return "Llama"
+        case "mistral": return "Mistral"
+        default: return nil
+        }
+    }
+
+    static func starting(model: String) -> String {
+        guard let name = family(model) else { return String(localized: "Preparing…") }
+        return String(localized: "Starting \(name)…")
+    }
+
+    static func waiting(model: String) -> String {
+        guard let name = family(model) else { return String(localized: "Waiting for model…") }
+        return String(localized: "Waiting for \(name)…")
+    }
+
+    /// Legacy Hermes emits text instead of a structured provider event. Never
+    /// advertise a retry based solely on elapsed time or a busy signal.
+    static func caption(_ wait: String, model: String) -> String {
+        if wait == connecting {
+            guard let name = family(model) else { return String(localized: "Connecting…") }
+            return String(localized: "Connecting to \(name)…")
+        }
+        let key = wait.prefix(200).lowercased()
+        let busy = key.contains("rate limited") || key.contains("overloaded") || key.contains("model is busy")
+        if key.contains("retrying") {
+            if busy, let name = family(model) { return String(localized: "\(name) is busy. Retrying…") }
+            return String(localized: "Retrying…")
+        }
+        if busy { return String(localized: "Model busy") }
+        if key.contains("loading ") { return starting(model: model) }
+        if key.contains("processing prompt") { return String(localized: "Preparing…") }
+        return waiting(model: model)
     }
 
     /// Events that end a shown wait (V:app/session/hooks/use-message-stream/gateway-event/index.ts:67-78).

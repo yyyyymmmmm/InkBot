@@ -20,7 +20,7 @@ import Testing
                                             info: true, name: true))
             view.layoutIfNeeded()
             let stack = try #require(view.subviews.first { $0 is UIStackView } as? UIStackView)
-            let card = try #require(view.subviews.first { $0 is UIVisualEffectView })
+            let card = try #require(view.subviews.first { $0 is SoftCardSurface })
             let frames = stack.arrangedSubviews.filter { !$0.isHidden }.map { stack.convert($0.frame, to: view) }
             let content = try #require(frames.first).union(frames.dropFirst().reduce(CGRect.null) { $0.union($1) })
             #expect(!card.isHidden)
@@ -97,7 +97,7 @@ import Testing
         view.setNeedsLayout()
         view.layoutIfNeeded()
         #expect(!face.isHidden)
-        #expect(try #require(view.subviews.first { $0 is UIVisualEffectView }).isHidden)
+        #expect(try #require(view.subviews.first { $0 is SoftCardSurface }).isHidden)
     }
 
     /// The keyboard lays the intro out inside its own animation. The face must fade as it folds away (and fade back in),

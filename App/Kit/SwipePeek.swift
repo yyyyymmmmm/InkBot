@@ -1,8 +1,5 @@
-// The one-time swipe peek (`S/ui-bots/bot-row.tsx:141-153`, parity §3 L161 and the Sessions list's own): shortly after
-// a list first shows rows, its first whole row slides 60 pt toward the leading edge, showing the colour and symbol of
-// its first trailing swipe action, and slides back. Once per install per list; never under Reduce Motion or VoiceOver
-// (the flag then stays unset, so it can play later). Bots and Sessions share this code so the two lists peek alike
-// (docs/spec/3x-botslist.md §0A item 2).
+// Once per installation and list, expose the first available row's real swipe affordance.
+// A partial reveal never enables its actions. Skip the hint under VoiceOver or Reduce Motion.
 
 import UIKit
 
@@ -15,6 +12,7 @@ import UIKit
     private let revealColor: UIColor
     private let symbol: String
     private var scheduled = false
+    private var endPhonePeek: (() -> Void)?
     /// The reveal strip, the marker and the moved content of a peek in flight (a touch snaps it back).
     private var playing: (reveal: UIView, marker: UIView, content: UIView, opaque: UIColor?, cell: UICollectionViewListCell, row: String?, run: Int)?
     private var runs = 0
@@ -60,11 +58,16 @@ import UIKit
         let quiet = view.window != nil && ready() && host.presentedViewController == nil
             && !collectionView.isDragging && !collectionView.isDecelerating && !collectionView.hasActiveDrag
             && UIApplication.shared.applicationState == .active
-        let shown = rows().first { cell in
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        var draw: ((SwipeMotion.Frame?) -> Void)?
+        let shown = quiet && wanted ? rows().first { cell in
             let frame = collectionView.convert(cell.frame, to: view)
-            return frame.minY >= view.safeAreaInsets.top && frame.maxY <= view.bounds.maxY - view.safeAreaInsets.bottom
-        }
-        guard quiet, wanted, let cell = shown else {
+            guard frame.minY >= view.safeAreaInsets.top && frame.maxY <= view.bounds.maxY - view.safeAreaInsets.bottom else { return false }
+            guard phone else { return true }
+            draw = SpringRowPan.makePeek(on: cell)
+            return draw != nil
+        } : nil
+        guard let cell = shown else {
             if tries > 1, view.window != nil, wanted {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak host, weak collectionView] in
                     guard let self, let host, let collectionView else { return }
@@ -77,6 +80,24 @@ import UIKit
         }
         // Set only now that the peek really runs (`bot-row.tsx:149`).
         UserDefaults.standard.set(true, forKey: key)
+        // UI tests see the peek through a marker on the page (it never plays under VoiceOver).
+        let marker = UIView(frame: CGRect(x: 0, y: view.bounds.midY, width: 1, height: 1))
+        marker.isAccessibilityElement = true
+        marker.accessibilityIdentifier = markerId
+        marker.accessibilityLabel = String(localized: "Swipe peek")
+        view.addSubview(marker)
+        #if DEBUG
+        // UI tests (`-InkBotDebugPeekHold <s>`): the row rests open that long, so a screenshot can catch it.
+        let debugHold = UserDefaults.standard.double(forKey: "InkBotDebugPeekHold")
+        let hold = debugHold > 0 ? debugHold : 0.45
+        DebugHooks.recordText("played", as: markerId == "sessions.peek" ? "peek.txt" : "\(markerId).txt")
+        #else
+        let hold = 0.45
+        #endif
+        if let draw {
+            playSpring(draw: draw, marker: marker, hold: hold)
+            return
+        }
         // The strip starts past the trailing edge and slides in as the row's content slides away.
         let reveal = UIView(frame: CGRect(x: cell.bounds.width, y: 0, width: dp(60), height: cell.bounds.height))
         reveal.backgroundColor = Theme.inkSwipe(revealColor)   // [paper-ink] as the swipe action it previews
@@ -87,12 +108,6 @@ import UIKit
         glyph.center = CGPoint(x: 30, y: reveal.bounds.midY)
         reveal.addSubview(glyph)
         cell.insertSubview(reveal, aboveSubview: cell.contentView)
-        // UI tests see the peek through a marker on the page (it never plays under VoiceOver).
-        let marker = UIView(frame: CGRect(x: 0, y: view.bounds.midY, width: 1, height: 1))
-        marker.isAccessibilityElement = true
-        marker.accessibilityIdentifier = markerId
-        marker.accessibilityLabel = String(localized: "Swipe peek")
-        view.addSubview(marker)
         let content = cell.contentView
         let opaque = content.backgroundColor
         content.backgroundColor = InkBotPalette.page
@@ -100,14 +115,6 @@ import UIKit
         let run = runs
         out = true
         playing = (reveal, marker, content, opaque, cell, cell.accessibilityIdentifier, run)
-        #if DEBUG
-        // UI tests (`-InkBotDebugPeekHold <s>`): the row rests open that long, so a screenshot can catch it.
-        let debugHold = UserDefaults.standard.double(forKey: "InkBotDebugPeekHold")
-        let hold = debugHold > 0 ? debugHold : 0.45
-        DebugHooks.recordText("played", as: markerId == "sessions.peek" ? "peek.txt" : "\(markerId).txt")
-        #else
-        let hold = 0.45
-        #endif
         UIView.animate(withDuration: InkBotMotion.move, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {   // motion-ok: the peek never plays under Reduce Motion (`wanted`)
             // The content's own origin moves, not its transform: the list cell lays its content view out by frame, and a
             // frame set on a transformed view puts it straight back where it was (the peek then showed nothing).
@@ -125,6 +132,32 @@ import UIKit
                     guard let self, self.playing?.run == run else { return }
                     self.finish()
                 }
+            }
+        }
+    }
+
+    /// Scale the shared release motion to a hint, leaving the destructive action tucked away.
+    /// Pausing at the crest also stops the display link while the row rests.
+    private func playSpring(draw: @escaping (SwipeMotion.Frame?) -> Void, marker: UIView, hold: Double) {
+        let player = SwipePlayer()
+        player.draw = { frame in
+            let scale = 60 / SwipeMotion.open
+            draw(.init(pull: .init(x: frame.pull.x * scale, v: frame.pull.v * scale)))
+        }
+        player.didClose = { [weak self] in self?.cancel() }
+        endPhonePeek = {
+            player.draw = nil
+            player.didClose = nil
+            player.reset()
+            draw(nil)
+            marker.removeFromSuperview()
+        }
+        player.settle(true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.43) { [weak player] in
+            guard let player else { return }
+            player.begin(stop: CGFloat(SwipeMotion.open))
+            DispatchQueue.main.asyncAfter(deadline: .now() + hold) { [weak player] in
+                player?.settle(false)
             }
         }
     }
@@ -151,6 +184,8 @@ import UIKit
 
     /// A touch on the list (a tap, a scroll, a swipe) ends a peek in flight at once; the touch then does its own work.
     func cancel() {
+        endPhonePeek?()
+        endPhonePeek = nil
         guard let playing else { return }
         playing.content.layer.removeAllAnimations()
         playing.reveal.layer.removeAllAnimations()

@@ -449,11 +449,14 @@ extension ChatViewController {
         let live = session as? LiveChatSession
         Haptics.play(.selection)
         AppLog.trace("proactive", "deck card \(AppLog.tag(id)) undo hide \(logTag)")
-        ProactiveDeckStore.shared.undoHide(id, client: live?.client, profile: live?.profileParam, scope: proactiveDeckScope) { [weak self] restored in
-            guard let self else { return }
+        let scope = proactiveDeckScope
+        ProactiveDeckStore.shared.undoHide(id, client: live?.client, profile: live?.profileParam, scope: scope) { [weak self] restored in
+            guard let self, self.proactiveDeckScope == scope else { return }
             self.rebuildProactiveDecks(also: card.messageId)
-            if !restored {
-                InkBotToast.show(ProactivePlugin.undoFailedWords, in: self, identifier: "proactive.deck.hidden")
+            if !restored, self.viewIfLoaded?.window != nil,
+               ProactiveDeckStore.shared.states(scope: scope).hidden.contains(id) {
+                // A missing acknowledgement is not proof the Undo failed. Do not repeat the POST.
+                self.showLongNotice(String(localized: "Couldn’t confirm the undo. This task is still hidden here."))
             }
         }
         // The pill goes now, even while the plugin is still answering (no-op when the card is already back).

@@ -208,7 +208,7 @@ final class TrayTileView: UIView {
         name.lineBreakMode = .byTruncatingMiddle
         card.addSubview(name)
         // Capped as the name is, so the two lines stay inside the 64 pt tile at every text size.
-        detail.font = InkBotFont.scaled(12, like: .caption1, cap: 18)
+        detail.font = InkBotFont.scaled(13, like: .footnote, cap: 18)
         detail.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change, as the name does
         detail.textColor = ChatPalette.label2
         card.addSubview(detail)
@@ -278,11 +278,12 @@ final class TrayTileView: UIView {
         var sizingDetail = detailText
         if a.kind == .file, case .uploading = a.upload { sizingDetail = "Uploading 100%" }
         let detailW = ceil((sizingDetail as NSString).size(withAttributes: [.font: detail.font!]).width)
-        return min(240, max(160, 12 + 40 + 10 + max(nameW + Self.nameTrailing - dp(12), detailW) + 12))
+        return min(240, max(160, 12 + 40 + 10 + max(nameW, detailW) + Self.nameTrailing))
     }
 
-    /// Room after the name for the tucked-in ✕ badge at the tile's top-trailing corner (20 pt, 4 pt in).
-    private static var nameTrailing: CGFloat { dp(20) + dp(4) + dp(6) }
+    /// The remove control has its own column on files and links. A tap on either line opens the file.
+    private static var removeSide: CGFloat { DeviceWord.isMac ? dp(36) : dp(44) }
+    private static var nameTrailing: CGFloat { removeSide + dp(4) }
 
     private var detailText: String {
         guard let a = attachment else { return "" }
@@ -438,7 +439,7 @@ final class TrayTileView: UIView {
         let nameH = ceil(name.font.lineHeight), detailH = ceil(detail.font.lineHeight)
         let top = (bounds.height - nameH - dp(2) - detailH) / 2
         name.frame = CGRect(x: textX, y: top, width: max(0, bounds.width - textX - Self.nameTrailing), height: nameH)
-        detail.frame = CGRect(x: textX, y: top + nameH + dp(2), width: max(0, bounds.width - textX - 12), height: detailH)
+        detail.frame = CGRect(x: textX, y: top + nameH + dp(2), width: name.frame.width, height: detailH)
         let ringCenter = attachment?.kind != .image ? CGPoint(x: iconBox.frame.midX, y: iconBox.frame.midY) : CGPoint(x: bounds.midX, y: bounds.midY)
         ring.frame = CGRect(x: ringCenter.x - 12, y: ringCenter.y - 12, width: dp(24), height: dp(24))
         spinner.center = ringCenter
@@ -446,14 +447,13 @@ final class TrayTileView: UIView {
         waitingBadge.frame = attachment?.kind == .image
             ? CGRect(x: dp(4), y: bounds.height - dp(20), width: dp(16), height: dp(16))
             : CGRect(x: iconBox.frame.maxX - dp(12), y: iconBox.frame.maxY - dp(12), width: dp(16), height: dp(16))
-        tapControl.frame = bounds
-        // Tucked inside the top-trailing corner of the tile so tiles sit flush inside the composer bubble without
-        // clipping or wasting vertical space above them; keeps a generous 36 pt hit target centered on the 20 pt badge.
+        let photo = attachment?.kind == .image
         let badge = dp(20)
-        let hit = dp(36)
-        let inset = dp(4)
-        let cx = bounds.width - inset - badge / 2
-        let cy = inset + badge / 2
+        // Preserve the photo's central preview target. Files have separate preview and remove regions.
+        let hit = photo ? dp(36) : Self.removeSide
+        tapControl.frame = photo ? bounds : CGRect(x: 0, y: 0, width: max(0, bounds.width - hit), height: bounds.height)
+        let cx = bounds.width - (photo ? dp(4) + badge / 2 : hit / 2)
+        let cy = photo ? dp(4) + badge / 2 : bounds.midY
         removeButton.frame = CGRect(x: (cx - hit / 2).rounded(), y: (cy - hit / 2).rounded(), width: hit, height: hit)
         removeDisc.frame = CGRect(x: ((hit - badge) / 2).rounded(), y: ((hit - badge) / 2).rounded(), width: badge, height: badge)
         removeDisc.layer.cornerRadius = badge / 2

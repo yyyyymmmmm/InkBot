@@ -97,7 +97,7 @@ struct TasksSmartTileModel: Identifiable, Hashable {
     var uiTint: UIColor {
         switch view {
         case .today: return InkBotPalette.tint
-        case .upcoming: return InkBotPalette.red
+        case .upcoming: return .systemIndigo
         case .inbox: return InkBotPalette.label2
         case .goals: return ChatPalette.green
         default: return InkBotPalette.tint

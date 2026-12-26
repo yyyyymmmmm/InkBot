@@ -5,6 +5,7 @@
 // TEST_RUNNER_HQN_SHOTS_DIR: screenshots of each screen are written there as PNGs too.
 
 import CryptoKit
+import UIKit
 import XCTest
 
 final class PagesTests: XCTestCase {
@@ -317,18 +318,23 @@ final class PagesTests: XCTestCase {
         XCTAssertTrue(waitUntil(10) { self.text("Paused", in: self.app.collectionViews["jobs.list"]).exists }, "the job ends paused")
     }
 
+    /// Jobs and board cards share one trailing action strip on iPhone.
+    @MainActor private func revealQuickActions(_ row: XCUIElement) {
+        if UIDevice.current.userInterfaceIdiom == .phone { row.swipeLeft() } else { row.swipeRight() }
+    }
+
     /// P-JOB-7: Pause from the swipe moves the row to Paused; an injected 500 says "Couldn't Pause Job" with Try Again.
     @MainActor func testJob7_PauseFromTheSwipeAndAFailure() throws {
         app = launchSignedIn()
         tab("Jobs")
         let row = jobRow("inbox|j-once")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        row.swipeRight()
+        revealQuickActions(row)
         app.buttons["Pause"].firstMatch.tap()
         XCTAssertTrue(waitUntil(5) { self.requests().contains { $0.method == "POST" && $0.path == "/api/cron/jobs/j-once/pause" } })
         try account.control("/__fixture/fail", ["method": "POST", "path": "/api/cron/jobs/j-triage/pause", "status": 500, "detail": "boom", "count": 1])
         let triage = jobRow("inbox|j-triage")
-        triage.swipeRight()
+        revealQuickActions(triage)
         app.buttons["Pause"].firstMatch.tap()
         let alert = app.alerts["Couldn’t Pause Job"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
@@ -417,7 +423,7 @@ final class PagesTests: XCTestCase {
         tab("Kanban")
         let task = taskRow("Approve the 2.4 release notes")
         XCTAssertTrue(task.waitForExistence(timeout: 10))
-        task.swipeRight()
+        revealQuickActions(task)
         app.buttons["Unblock"].firstMatch.tap()
         XCTAssertTrue(waitUntil(5) { !task.exists }, "the card leaves Blocked")
         XCTAssertTrue(waitUntil(5) { (try? self.account.control("/__fixture/state"))?["dispatch"] as? Int == 1 }, "one nudge")
@@ -433,7 +439,7 @@ final class PagesTests: XCTestCase {
         chip("todo").tap()
         let task = taskRow("Publish the 2.4 changelog")
         XCTAssertTrue(task.waitForExistence(timeout: 5))
-        task.swipeRight()
+        revealQuickActions(task)
         app.buttons["Mark Ready"].firstMatch.tap()
         let notice = app.descendants(matching: .any)["pages.notice"]
         XCTAssertTrue(waitUntil(5) { notice.label.contains("Cannot move to 'ready'") }, "the gateway's words (\(notice.label))")
@@ -863,8 +869,8 @@ final class PagesTests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 3), "the swipe asks again")
         confirm.tap()
         let hud = app.descendants(matching: .any)["pages.hud"]
-        XCTAssertTrue(waitUntil(5) { hud.exists && hud.label == "Removed" }, "Removed shows")
         XCTAssertTrue(waitUntil(5) { !row.exists }, "off the list")
+        XCTAssertFalse(hud.exists && hud.label == "Removed", "removal is visible in the list")
         list.swipeDown(); list.swipeDown()
         shot("remove-done")
 
@@ -957,22 +963,24 @@ final class PagesTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Jobs"].isSelected, "still the Jobs tab")
     }
 
-    /// P-JOB-11: on a read-only gateway Run, Pause and Delete say so and send nothing.
+    /// P-JOB-11: read-only gateways hide write actions on both the row and its menu.
     @MainActor func testJob11_ReadOnlySendsNothing() throws {
         app = launchSignedIn(["-InkBotPagesReadOnly", "YES"])
         tab("Jobs")
         let row = jobRow("inbox|j-triage")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        let hud = app.descendants(matching: .any)["pages.hud"]
-        holdMenu(of: row)
-        app.buttons["Run Now"].firstMatch.tap()
-        XCTAssertTrue(waitUntil(4) { hud.exists && hud.label == "Changes are off for this gateway." })
-        row.swipeRight()
-        app.buttons["Pause"].firstMatch.tap()
         row.swipeLeft()
-        app.buttons["Delete"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertFalse(app.alerts["Delete Job?"].exists, "no confirmation: nothing would be sent")
+        for action in ["Run", "Pause", "Delete"] {
+            XCTAssertFalse(app.buttons[action].exists, "Read-only swipe exposed \(action)")
+        }
+        XCTAssertTrue(row.exists)
+        row.press(forDuration: 1.0)
+        let favorite = app.buttons.matching(NSPredicate(format: "label IN %@", ["Add to Favorites", "Remove from Favorites"])).firstMatch
+        XCTAssertTrue(favorite.waitForExistence(timeout: 4), "Local actions remain available")
+        for action in ["Run Now", "Pause", "Edit Job…", "Delete Job"] {
+            XCTAssertFalse(app.buttons[action].exists, "Read-only menu exposed \(action)")
+        }
+        XCTAssertFalse(app.alerts["Delete Job?"].exists)
         let writes = requests().filter { $0.method != "GET" && !$0.path.hasSuffix("/inkbot-bridge/logs") }
             .map { $0.method + " " + $0.path }
         XCTAssertTrue(writes.isEmpty, "no write went out (sent: \(writes))")

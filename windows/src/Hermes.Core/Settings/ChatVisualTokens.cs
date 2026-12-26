@@ -9,13 +9,6 @@ public static class ChatVisualTokens
     // App/Theme/MacTypeSteps.swift:12–13 (not the optional debug font-snapping trial).
     public const double Dip = 0.77;
 
-    // HermesKit/Theme/ThemeTokens.swift:142–149,162–164: dark accent and dark outgoing differ.
-    public sealed record Palette(Rgba Page, Rgba Ink, Rgba Accent, Rgba Incoming, Rgba Outgoing, Rgba OutgoingTime);
-    public static readonly Palette Light = new(Rgba.Hex(0xFEFEFE), Rgba.Hex(0x1F2328), Rgba.Hex(0x0053FD),
-        Rgba.Hex(0xE9E9EB), Rgba.Hex(0x0053FD), Rgba.White.Alpha(0.85));
-    public static readonly Palette Dark = new(Rgba.Hex(0x0D1015), Rgba.Hex(0xE6EDF3), Rgba.Hex(0x4A84FE),
-        Rgba.Hex(0x26282C), Rgba.Hex(0x3863BF), Rgba.White.Alpha(0.88));
-
     // App/Mac/MacSidebar.swift:2025–2042: interpolate RGB, not premultiplied ink. The solid panel takes alpha 1.
     public static Rgba GlassTint(Rgba page, Rgba ink, bool dark)
     {

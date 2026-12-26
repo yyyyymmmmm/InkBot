@@ -4,6 +4,7 @@
 //
 // Each test stands alone (it signs in when the app shows the sign-in form); the first starts from a clean phone.
 
+import UIKit
 import XCTest
 
 struct FixtureAccount {
@@ -243,7 +244,7 @@ final class EndToEndTests: XCTestCase {
         clearDraft(field)
     }
 
-    // MARK: (g) ⋯ and the title open Info (spec 06 §4.1)
+    // MARK: (g) Chat actions and agent identity
 
     @MainActor func test7_ChatMenuAndTitleOpenInfo() throws {
         let account = try FixtureAccount.load()
@@ -252,8 +253,23 @@ final class EndToEndTests: XCTestCase {
         let more = app.navigationBars.buttons["chat.more"]
         XCTAssertTrue(more.waitForExistence(timeout: 5), "the chat bar has ⋯")
         more.tap()
-        // [menu-tidy] A bot's own chat: Share is a tile (in Archive's place), Info is under More ▸.
         XCTAssertTrue(app.chatMoreRow("share").exists, "⋯ offers Share")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertFalse(app.buttons["chat.more.info"].exists)
+            XCTAssertFalse(app.buttons["chat.more.bot-chats"].exists)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: 0.11)).tap()
+            let capsule = app.buttons["inkbot.chat.title"].firstMatch
+            XCTAssertTrue(capsule.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            capsule.tap()
+            let close = app.buttons["inkbot.space.close"].firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout: 6))
+            XCTAssertTrue(app.buttons["inkbot.space.name"].exists)
+            XCTAssertFalse(app.tables["info.list"].exists)
+            attachScreenshot(app, "chat-agent-space")
+            close.tap()
+            XCTAssertTrue(capsule.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            return
+        }
         let info = app.chatMoreRow("info")
         XCTAssertTrue(info.waitForExistence(timeout: 3), "⋯ offers Info")
         info.tap()

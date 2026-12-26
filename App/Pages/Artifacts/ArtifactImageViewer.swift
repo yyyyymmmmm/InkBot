@@ -9,6 +9,7 @@ final class ArtifactImageViewer: UIViewController, UIPageViewControllerDataSourc
     private var index: Int
     private let previews: ArtifactPreviews
     private let showInChat: (ArtifactRecord) -> Void
+    var stageSource: ((ArtifactRecord) -> Bool)?
     private let share: (ArtifactRecord, UIBarButtonItem) -> Void
     private let pages = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal,
                                              options: [.interPageSpacing: 16])
@@ -53,18 +54,22 @@ final class ArtifactImageViewer: UIViewController, UIPageViewControllerDataSourc
         pages.setViewControllers([page(index)], direction: .forward, animated: false)
         // [mac] Stress test 2026-10-28 #55: trailing on the Mac; owner 2026-11-18: filled there (`PhotoViewerChrome`).
         navigationItem.inkBotPlaceClose(PhotoViewerChrome.close(action: UIAction { [weak self] _ in
-            self?.dismiss(animated: true)
+            self?.dismiss(animated: !InkBotMotion.reduced)
         }))
-        let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: nil)
-        share.primaryAction = UIAction(image: UIImage(systemName: "square.and.arrow.up")) { [weak self, weak share] _ in
+        let shareIcon = InkGlyph.barImage("square.and.arrow.up")
+        let share = UIBarButtonItem(image: shareIcon, primaryAction: nil)
+        share.primaryAction = UIAction(image: shareIcon) { [weak self, weak share] _ in
             guard let self, let share else { return }
             self.share(self.records[self.index], share)
         }
         share.accessibilityLabel = String(localized: "Share")
-        let chat = UIBarButtonItem(image: UIImage(systemName: "bubble.left"), primaryAction: UIAction { [weak self] _ in
-            guard let self else { return }
+        let chat = UIBarButtonItem(image: InkGlyph.barImage("bubble.left"), primaryAction: UIAction { [weak self] _ in
+            guard let self, !self.isBeingDismissed, self.navigationController?.isBeingDismissed != true else { return }
             let record = self.records[self.index]
-            self.dismiss(animated: true) { self.showInChat(record) }
+            let staged = self.stageSource?(record) == true
+            self.dismiss(animated: !InkBotMotion.reduced) {
+                if !staged { self.showInChat(record) }
+            }
         })
         chat.accessibilityLabel = String(localized: "Show in Chat")
         let markup = UIBarButtonItem(image: UIImage(systemName: "pencil.tip.crop.circle"), primaryAction: UIAction { [weak self] _ in
@@ -72,7 +77,7 @@ final class ArtifactImageViewer: UIViewController, UIPageViewControllerDataSourc
         })
         markup.accessibilityLabel = String(localized: "Mark Up")
         markup.accessibilityIdentifier = "artifact.image.markup"
-        let info = UIBarButtonItem(image: UIImage(systemName: "info.circle"), primaryAction: UIAction { [weak self] _ in self?.showInfo() })
+        let info = UIBarButtonItem(image: InkGlyph.barImage("info.circle"), primaryAction: UIAction { [weak self] _ in self?.showInfo() })
         info.accessibilityLabel = String(localized: "Info")
         toolbarItems = [share, .flexibleSpace(), markup, .flexibleSpace(), chat, .flexibleSpace(), info]
         // Fling up or down to close (owner 2026-11-19): the image follows the finger and flies off the way it's thrown.
@@ -155,7 +160,10 @@ final class ArtifactImageViewer: UIViewController, UIPageViewControllerDataSourc
     private func openMarkup() {
         let record = records[index]
         Task { [weak self] in
-            guard let self, let data = try? await self.previews.imageData(record), let image = UIImage(data: data) else { return }
+            guard let self, let data = try? await self.previews.imageData(record),
+                  self.viewIfLoaded?.window != nil, self.presentedViewController == nil,
+                  self.navigationController?.isBeingDismissed != true, self.records[self.index].id == record.id,
+                  let image = UIImage(data: data) else { return }
             ImageMarkupController.present(image: image, mode: .apply(confirmTitle: String(localized: "Share…")), from: self) { [weak self] edited, note in
                 guard let self else { return }
                 let items: [Any] = note.isEmpty ? [edited] : [edited, note]

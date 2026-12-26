@@ -57,7 +57,7 @@ public static class SettingsSearch
             or Shell.SidebarPage.Target => SettingsCategory.Appearance,
         "notifications" or "proactivity-beta" or "row:completion-sound" or "row:sound" or "sound-picker"
             or "row:resume-last-chat" or "row:tips" => SettingsCategory.General,
-        "tool-calls" or "row:fewer-timestamps" or "row:attachment-limit" or "row:file-browser" or "row:message-reactions"
+        "tool-calls" or "row:work-summary" or "row:fewer-timestamps" or "row:attachment-limit" or "row:file-browser" or "row:message-reactions"
             or "row:intro-splash" or "row:session-strip" or "row:send-while-busy" or "row:new-chat-asks-project"
             or "action:clear-models" => SettingsCategory.Chat,
         "gateway" or "voice" or "voice:phone-calls" or "sessions" or "browser-cloud" or "models" or "main-model" or "fallback-models"
@@ -66,7 +66,7 @@ public static class SettingsSearch
         "capabilities" or "more:profiles" or "more:messaging" or "more:webhooks" or "more:import-sessions" or "tile-model"
             or "row:plugin-update-checks" or "row:check-plugin-updates" => SettingsCategory.Tools,
         "about" or "diagnostics" or "licenses" or "about:detailed-log" or "about:perf-log" or "about:mark"
-            or "discord" or "row:discord" => SettingsCategory.About,
+            or "discord" or "row:discord" or "row:feedback" => SettingsCategory.About,
         // [proactivity-080] Proactivity's subpages sit with its pane under General (SettingsNavigator.swift).
         _ when ProactivityBeta.SubpageFrom(target) != null => SettingsCategory.General,
         // Backup & Reset file actions moved under Hermes (Gateway) on desktop (SettingsNavigator.swift:16).
@@ -88,10 +88,6 @@ public static class SettingsSearch
     /// The file action a target names ("export", "import", "clear-models", "reset"…), or null when it is a page or a row.
     public static string? ActionId(string target) =>
         target.StartsWith(ActionPrefix, StringComparison.Ordinal) && target.Length > ActionPrefix.Length ? target[ActionPrefix.Length..] : null;
-
-    public static readonly string[] ThemeKeywords =
-        ["theme", "skin", "colours", "colors", "desktop themes", "accent", "accent color", "rose pine", "high contrast",
-            "factory light", "factory dark"];
 
     /// Everything Settings has on Windows, as the Mac's index words it (e27566897, b446e2abf, dcf89ffb1, 517927687).
     public static IReadOnlyList<SettingsSearchEntry> Index { get; } =
@@ -143,25 +139,25 @@ public static class SettingsSearch
         // About opens with the row itself scrolled to and marked ("about:<row>").
         new("app:detailed-log", DetailedLogging.Title, "About", ["logs", "debug", "diagnostics", "verbose"], "about:detailed-log"),
         new("app:share-logs", "Share Logs", "Diagnostics", ["crash", "logs", "zip"], "diagnostics"),
-        new("app:discord", CommunityInvite.FeedbackLabel, "About", ["feedback", "github", "issues", "oneday"], "discord"),
-        new("app:theme", "Theme", "Appearance", [.. ThemeKeywords, .. SkinCatalog.All.Select(s => s.Label.ToLowerInvariant())], "theme"),
+        new("app:feedback", CommunityInvite.FeedbackLabel, "About", ["feedback", "github issues", "反馈"], "row:feedback"),
         // Keep "desktop look" as a search keyword alias for "Hermes Look" (SettingsSearch.swift:99).
         new("app:desktop-look", SettingsWords.HermesLookTitle, "Appearance", ["native", "native look", "look", "desktop look", "desktop app", "square corners", "flat"], "row:desktop-look"),
         new("app:window-transparency", SettingsWords.WindowTransparencyLabel, "Appearance", ["transparency", "translucent", "glass", "frosted", "vibrancy", "opaque", "solid", "window", "sidebar", "mica", "acrylic"], "row:window-transparency"),
-        new("app:high-contrast", "High Contrast", "Appearance", ["contrast", "accessibility", "borders", "crisp", "flat themes", "hermes look", "desktop look"], "row:high-contrast"),
+        new("app:high-contrast", "High Contrast", "Appearance", ["contrast", "accessibility", "borders", "crisp", "hermes look", "desktop look"], "row:high-contrast"),
         new("app:hermes-corners", SettingsWords.HermesCornersLabel, "Appearance", ["border radius", "corner radius", "corners", "rounded", "boxy", "square", "hermes corners", "hermes look", "desktop look"], "row:hermes-corners"),
         new("app:working-ring", WorkingRing.Label, "Appearance", ["working animation", "ring", "arc", "outline", "glow", "spinner", "busy", "running", "motion"], WorkingRing.RowTarget),
         // Density is also useful when searching for UI Scale.
         new("app:density", DensityRow.Label, "Appearance", ["compact", "dense", "smaller rows", "fit more", "ui scale", "zoom", "smaller text"], DensityRow.RowTarget),
-        new("app:ui-scale", "UI Scale", "Appearance", ["theme", "text size", "bigger text", "smaller text", "larger", "zoom", "make text bigger", "font", "font size", "type size"], "row:ui-scale"),
+        new("app:ui-scale", "UI Scale", "Appearance", ["text size", "bigger text", "smaller text", "larger", "zoom", "make text bigger", "font", "font size", "type size"], "row:ui-scale"),
         // [theme-pages] Immediately after UI Scale as the Mac's index.
         new("app:chat-bubbles", ChatBubbles.Label, "Appearance", ["bubble corners", "rounded corners", "message corners", "glass bubbles", "tinted bubbles"], ChatBubbles.Target),
         new("app:reply-bubbles", SettingsWords.ReplyBubblesLabel, "Chat Bubbles", ["reply bubbles", "plain replies", "bot bubbles", "no bubble", "full width"], "row:reply-bubbles"),
-        new("app:appearance", "Light or Dark", "Appearance", ["appearance", "dark", "light", "theme", "mode"], "row:appearance"),
+        new("app:appearance", "Appearance Mode", "Appearance", ["appearance", "dark", "light", "theme", "mode", "follow system",
+            "day", "night", "colors", "colours", "主题", "配色", "外观", "白天", "夜间", "跟随系统"], "row:appearance"),
         // [taborder] Immediately after Light or Dark as the Mac's index.
         new("app:tab-order", Shell.SidebarPage.Title, "Appearance", ["tabs", "tab bar", "tab order", "reorder", "rearrange", "organize", "move tabs",
             "sessions first", "sidebar", "hide tabs", "hide bots", "custom tabs", "add a tab", "files tab"], Shell.SidebarPage.Target),
-        new("app:backgrounds", BackdropPrefs.Title, "Appearance", ["wallpaper", "background", "chat background", "app background", "solid", "photo", "dim", "blur", "studio matte"], BackdropPrefs.Target),
+        new("app:backgrounds", BackdropPrefs.Title, "Appearance", ["wallpaper", "background", "chat background", "app background", "photo", "dim", "blur"], BackdropPrefs.Target),
         new("app:thinking-bar", ThinkingBarRow.Label, "Appearance", ["thinking", "reasoning", "thought", "progress", "bar"], ThinkingBarRow.RowTarget),
         new("app:chats-under-bots", ChatsUnderBotsRow.Label, "Appearance", ["sidebar", "recent chats", "bots", "nested", "limit"], ChatsUnderBotsRow.RowTarget),
         new("app:bot-chats-style", SettingsWords.BotChatsStyleLabel, "Appearance", ["branch", "arrows", "splines", "quill", "dots", "rail", "line", "dividers", "chats under bots", "connector"], "row:bot-chats-style"),
@@ -173,8 +169,7 @@ public static class SettingsSearch
         new("app:resume-last-chat", SettingsWords.ResumeLastChatLabel, "General", ["resume", "restore", "last session", "startup", "launch"], "row:resume-last-chat"),
         new("app:tips", SettingsWords.InAppTipsLabel, "General", ["tips", "hints", "help"], "row:tips"),
         new("app:fewer-timestamps", "Fewer Timestamps", "Chat", ["timestamps", "times", "dates", "day line", "clock", SettingsWords.FewerTimestampsNote], "row:fewer-timestamps"),
-        new("app:tool-call-style", "Tool Call Style", "Chat", ["tool calls", "steps", "bubbles", "rows", "telegram", "commands"], "tool-calls"),
-        new("app:tool-calls", "Tool Calls After Reply", "Chat", ["tool calls", "steps", "hide steps", "keep"], "tool-calls"),
+        new("app:work-summary", "Show summary after reply", "Chat", ["work activity", "tool calls", "steps", "hide steps", "thinking", "工作过程", "工具调用", "过程摘要"], "row:work-summary"),
         new("app:attachment-limit", "Largest Attachment", "Chat", ["megabytes", "size", "file size", "limit", "mb", "upload"], "row:attachment-limit"),
         new("app:intro-splash", SettingsWords.IntroSplashLabel, "Chat", ["intro splash", "intro", "greeting", "empty chat", "face", "welcome"], "row:intro-splash"),
         new("app:file-browser", SettingsWords.FileBrowserLabel, "Chat", ["file browser", "files", "folder", "project folder", "workspace"], "row:file-browser"),

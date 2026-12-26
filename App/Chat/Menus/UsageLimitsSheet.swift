@@ -818,7 +818,14 @@ struct UsageHeadlineCard: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(12)))
             : AnyLayout(HStackLayout(alignment: .center, spacing: dp(16)))
         layout {
-            ring
+            if typeSize.isAccessibilitySize {
+                Text(gauge.leftText)
+                    .font(Font.inkBot(.title3, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(Color.inkBotLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ring
+            }
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text([block.title, block.account].compactMap { $0 }.joined(separator: " · "))
                     .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
@@ -840,7 +847,8 @@ struct UsageHeadlineCard: View {
     }
 
     private var ring: some View {
-        ZStack {
+        let diameter = max(dp(88), InkBotFont.preferred(.title3).pointSize * 4.5)
+        return ZStack {
             Circle().stroke(Color.inkBotFill3, lineWidth: dp(8))
             Circle()
                 .trim(from: 0, to: max(0.001, gauge.left))
@@ -850,13 +858,12 @@ struct UsageHeadlineCard: View {
                 Text(UsageLimitsModel.percent(gauge.left))
                     .font(Font.inkBot(.title3, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(Color.inkBotLabel)
-                    .minimumScaleFactor(0.6)
                     .lineLimit(1)
                 Text("left").font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel2)
             }
             .padding(.horizontal, dp(10))
         }
-        .frame(width: dp(76), height: dp(76))
+        .frame(width: diameter, height: diameter)
         .animation(InkBotMotion.reduced ? nil : .smooth(duration: 0.35), value: gauge.left)
     }
 }
@@ -879,13 +886,22 @@ struct UsageGaugeRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: dp(8)) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(gauge.title).foregroundStyle(Color.inkBotLabel)
-                Spacer(minLength: 8)
-                Text(gauge.leftText)
-                    .font(Font.inkBot(.body, weight: .semibold))
-                    .foregroundStyle(gauge.warning ? usageColor(gauge.left) : Color.inkBotLabel)
-                    .monospacedDigit()
+            let title = Text(gauge.title).foregroundStyle(Color.inkBotLabel)
+            let remaining = Text(gauge.leftText)
+                .font(Font.inkBot(.body, weight: .semibold))
+                .foregroundStyle(gauge.warning ? usageColor(gauge.left) : Color.inkBotLabel)
+                .monospacedDigit()
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
+                    title.fixedSize()
+                    Spacer(minLength: 0)
+                    remaining.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: dp(4)) {
+                    title
+                    remaining
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
             UsageBar(left: gauge.left, elapsed: gauge.elapsed)
                 .animation(InkBotMotion.reduced ? nil : .smooth(duration: 0.35), value: gauge.left)
@@ -908,7 +924,6 @@ struct UsageGaugeRow: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
-                    .padding(.vertical, -dp(12))   // a 44 pt target that doesn't grow the row
                     .accessibilityLabel(reminder ? "Cancel Reset Reminder" : "Remind Me When It Resets")
                     .help(reminder ? "Cancel Reset Reminder" : "Remind Me When It Resets")   // [mac] the pointer's tip
                     .accessibilityIdentifier("usage.remind.\(gauge.id)")

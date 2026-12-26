@@ -1,6 +1,5 @@
-// [offline] What the app model hands the offline stream (docs/spec/3x-offline.md §3.2, §5): the launch screen's
-// "something changed" signal, the reconnect notice fed from the connection's states, the "Sign in again" notice when
-// the gateway ends the session while the app is on screen, and the "Message too large" notice. One per `AppModel`.
+// Launch and action-required notices. The transport owns recovery. Browsing cached data
+// never posts a window-wide connection notice, including while coming back from suspension.
 
 import UIKit
 
@@ -11,10 +10,6 @@ import UIKit
 
     /// The tabs are on screen: notices may show (never over the launch, offline or sign-in screens).
     private(set) var appShown = false
-    private var machine: ReconnectBanner?
-    private let banner = ConnectionBanner()
-    private var state: ConnectionState = .connecting
-    private var offlineTurn: Timer?
 
     private var endedSession: SignInService.Prefill?
     private(set) var sessionNotice = NoticeSlot()
@@ -29,9 +24,6 @@ import UIKit
 
     init() {
         let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.banner.relayout() }
-        })
         // §6.9: Low Power Mode or heat changed: the roster and sessions polls are armed again with the new period.
         observers.append(center.addObserver(forName: PowerState.changed, object: PowerState.shared, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -43,16 +35,12 @@ import UIKit
 
     isolated deinit {
         observers.forEach(NotificationCenter.default.removeObserver)
-        offlineTurn?.invalidate()
         retryPresent?.cancel()
     }
 
-    /// The sentence the reconnect notice shows now ("" = none).
-    var bannerText: String { machine?.shown ?? "" }
     /// The gateway ended this phone's session and signing in again was put off.
     var sessionEnded: Bool { endedSession != nil }
 
-    private var window: UIWindow? { MainTabController.current?.viewIfLoaded?.window }
     private var active: Bool { UIApplication.shared.applicationState == .active }
 
     // MARK: Account lifecycle
@@ -61,19 +49,8 @@ import UIKit
         // §3.5: the offline screen can name the gateway while the Keychain cannot be read. Nothing secret.
         LastGatewayHint(url: account.baseURL.absoluteString, accountName: GatewayNaming.accountName(account), label: label,
                         username: account.kind == .password ? account.username : nil, engine: account.engine).save()
-        state = .connecting
-        OutageClock.shared.reset()
         endedSession = nil
         sessionNotice.reset()
-        machine = ReconnectBanner(engine: account.engine, offline: { [weak self] in
-            guard let self else { return false }
-            return OutageClock.shared.isOffline(self.state)
-        }, show: { [weak self] text in
-            guard let self else { return }
-            self.banner.show(text, in: self.appShown ? self.window : nil)
-        }, clear: { [weak self] in
-            self?.banner.clear()
-        })
         if !account.isOpenClaw {
             startPageWarm()
         } else {
@@ -81,9 +58,6 @@ import UIKit
             capabilitiesFlight?.cancel(); capabilitiesFlight = nil
         }
         #if DEBUG
-        banner.stayOverride = OfflineDebug.noticeStay
-        banner.onShown = { [weak self] sentence, frame in OfflineDebug.noticeShown(sentence, frame: frame, in: self?.window) }
-        banner.onGone = { OfflineDebug.noticeGone() }
         // `-InkBotDebugProcessClaim <stored id>:<process id>`: a running background-process claim to check (§6.6); the
         // real claims come from the composer stream's capsule (L461).
         if let claim = OfflineDebug.processClaim {
@@ -96,16 +70,10 @@ import UIKit
     func tornDown() {
         pageWarm?.stop(); pageWarm = nil
         capabilitiesFlight?.cancel(); capabilitiesFlight = nil
-        machine?.stop()
-        machine = nil
-        banner.clear()
-        offlineTurn?.invalidate(); offlineTurn = nil
-        OutageClock.shared.reset()
         endedSession = nil
         sessionNotice.reset()
         retryPresent?.cancel(); retryPresent = nil
         if let alert = sessionAlert { alert.dismiss(animated: false) }
-        state = .connecting
     }
 
     // MARK: Warm-ups (§6.10)
@@ -159,76 +127,16 @@ import UIKit
     func setAppShown(_ shown: Bool) {
         guard shown != appShown else { return }
         appShown = shown
-        if shown {
-            if let text = machine?.shown, !text.isEmpty { banner.show(text, in: window) }
-            resumeNotices()
-        } else {
-            banner.suspend()
-        }
+        if shown { resumeNotices() }
     }
 
-    // MARK: Connection (§5.1)
-
-    func connectionChanged(_ next: ConnectionState, failure: GatewayFailure?) {
-        let before = state
-        state = next
-        if OutageClock.shared.note(next) { armOfflineTurn() }
-        if case .reconnecting = next {} else { offlineTurn?.invalidate(); offlineTurn = nil }
-        if let machine {
-            if case .offline(let reason) = before, reason == GatewayFailure.offline.code, next != before {
-                machine.network(reachable: true)
-            }
-            switch next {
-            case .ready:
-                pageWarm?.conditionsChanged()                 // §6.10: a warm-up held while not connected runs now
-                machine.open()
-            case .reconnecting(let attempt):
-                // The first `.reconnecting` is the open socket dropping; from the second on, a reconnect has failed.
-                machine.socketError(attempt: attempt >= 2 ? 1 : 0)
-                if attempt >= 2 { machine.failure(reason: failure?.code) }
-            case .offline(let reason):
-                if reason == GatewayFailure.offline.code {
-                    machine.network(reachable: false)
-                } else if reason == GatewayFailure.paused.code {
-                    machine.failure(reason: reason)
-                } else {
-                    machine.socketError(attempt: 1)
-                    machine.failure(reason: reason)
-                }
-            case .signedOut:
-                AppLog.note("offline", "connection banner stopped: signed out")
-                machine.stop()
-            case .connecting:
-                break
-            }
-            machine.refresh()
-        }
+    func connectionChanged(_ next: ConnectionState) {
+        if next == .ready { pageWarm?.conditionsChanged() }
         onLaunchStateChange?()
     }
 
-    /// Reconnecting for 120 s turns the header to "Offline": the headers and the notice read it again then.
-    private func armOfflineTurn() {
-        offlineTurn?.invalidate()
-        let timer = Timer(timeInterval: HeaderLink.offlineAfter + 0.05, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.offlineTurn = nil
-                AppLog.note("offline", "header turned to Offline after \(Int(HeaderLink.offlineAfter))s reconnecting")
-                self.machine?.refresh()
-                self.model?.onConnectionChange?()
-                self.model?.settingsHub.notify()
-            }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        offlineTurn = timer
-    }
-
-    /// [connect-fast] The app is coming forward: the socket is about to dial back, so a "paused" reason goes now.
-    func willEnterForeground() { machine?.foreground() }
-
     func becameActive() {
         pageWarm?.conditionsChanged()
-        machine?.foreground()
         // §5.2: a session ended and put off ("Not Now") is said again each time the app is opened.
         if endedSession != nil, appShown, !sessionNotice.pending, !sessionNotice.showing {
             if sessionNotice.request(canShow: canPresent) { presentSessionAlert() }

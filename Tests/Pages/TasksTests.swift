@@ -239,6 +239,37 @@ struct TasksTests {
 
     // MARK: Store
 
+    @Test func concurrentPageReadsJoinAndLiveChangesCatchUpOnce() async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        defer { gate.continuation.finish() }
+        let client = PagesFakeClient { _ in
+            for await _ in gate.stream { break }
+            return ["rev": 1, "tasks": []]
+        }
+        let s = store(client, directory: nil)
+        let first = Task { await s.refresh() }
+        try #require(await waitUntil { !client.log.isEmpty })
+        var started = 0
+        let readers = (0..<10).map { index in
+            Task { @MainActor in
+                started += 1
+                await s.refresh(force: index >= 6)
+            }
+        }
+        try #require(await waitUntil { started == readers.count })
+        #expect(client.log.count == 1)
+        client.respond { request in
+            #expect(request.query["since"] == nil)
+            return ["rev": 2, "tasks": []]
+        }
+        gate.continuation.finish()
+        await first.value
+        for task in readers { await task.value }
+        #expect(client.log.count == 2)
+        #expect(s.rev == 2)
+        #expect(!s.loading)
+    }
+
     @Test func suggestedTitlesFollowSavedTaskAndRequireExplicitAcceptance() async throws {
         let original: JSONValue = ["id": "t_suggestion", "rev": 1, "title": "call vet"]
         let suggested: JSONValue = ["id": "t_suggestion", "rev": 2, "title": "call vet",

@@ -198,8 +198,8 @@ struct DeviceAccessKindView: View {
                 Section {
                     ForEach(model.drafts) { draft in
                         Button { model.openDraft(draft.id) } label: { DeviceAccessDraftRow(draft: draft) }
-                            .swipeActions {
-                                Button(String(localized: "Delete"), role: .destructive) { model.discardDraft(draft.id) }
+                            .springSwipeActions {
+                                SwipeCommand(String(localized: "Delete"), "trash", InkBotPalette.actionRed, role: .destructive) { model.discardDraft(draft.id) }
                             }
                             .contextMenu {
                                 Button(String(localized: "Open"), systemImage: draft.kind == "text" ? "message" : "envelope") { model.openDraft(draft.id) }
@@ -352,6 +352,7 @@ struct DeviceAccessRecentView: View {
 }
 
 private struct DeviceAccessDraftRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let draft: DeviceAccess.Draft
 
     private var line: String {
@@ -364,19 +365,20 @@ private struct DeviceAccessDraftRow: View {
             Image(systemName: draft.kind == "text" ? "message" : "envelope")
                 .font(Font.inkBot(.body))
                 .foregroundStyle(Color.inkBotTint)
-                .frame(width: dp(24))
+                .frame(width: dp(24)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(4)) {
                 Text(String(localized: "To \(draft.to.joined(separator: ", "))"))
                     .foregroundStyle(Color.inkBotLabel)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 Text(draft.subject.flatMap { $0.isEmpty ? nil : $0 } ?? draft.body)
                     .font(Font.inkBot(.subheadline))
                     .foregroundStyle(Color.inkBotLabel2)
-                    .lineLimit(2)
-                Text(line).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                Text(line).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: dp(44), alignment: .leading)
         .contentShape(Rectangle())
         .inkBotRowPadding(4)
         .accessibilityElement(children: .combine)

@@ -17,6 +17,7 @@ struct TaskLogbookView: View {
     let store: TasksStore
     let bots: [Bot]
     var onOpen: (String) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
     @Environment(\.dismiss) private var dismiss
 
@@ -82,7 +83,9 @@ struct TaskLogbookView: View {
     }
 
     private func row(_ task: TodoTask) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: dp(10)) {
+        let compact = !DeviceWord.isMac && InkBotListStyle.compact
+        let when = finishedLabel(task)
+        return HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
             Button {
                 PagesHaptics.selection()
                 Task { if await !store.setDone(task.id, false) { PagesHaptics.error() } }
@@ -90,7 +93,8 @@ struct TaskLogbookView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .font(Font.inkBot(.title3, weight: .light))
                     .foregroundStyle(Color.inkBotTint)
-                    .contentShape(Rectangle().inset(by: -8))
+                    .frame(minWidth: DeviceWord.isMac ? dp(24) : 44, minHeight: DeviceWord.isMac ? dp(24) : 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Reopen \(task.title)")
@@ -101,28 +105,31 @@ struct TaskLogbookView: View {
                 dismiss()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { onOpen(task.id) }
             } label: {
-                VStack(alignment: .leading, spacing: dp(2)) {
+                VStack(alignment: .leading, spacing: InkBotListStyle.textGap) {
                     Text(task.title.isEmpty ? String(localized: "Untitled Task") : task.title)
-                        .font(Font.inkBot(.callout))
+                        .font(Font.inkBot(compact ? .subheadline : .body, weight: .medium))
                         .foregroundStyle(Color.inkBotLabel)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     let meta = metadataLine(task)
                     if !meta.isEmpty {
                         Text(meta)
-                            .font(Font.inkBot(.caption))
+                            .font(Font.inkBot(compact ? .footnote : .subheadline))
                             .foregroundStyle(Color.inkBotLabel2)
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    }
+                    if typeSize.isAccessibilitySize, !when.isEmpty {
+                        Text(when).font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel2)
                     }
                 }
+                .frame(minHeight: DeviceWord.isMac ? dp(24) : 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
-            let when = finishedLabel(task)
-            if !when.isEmpty {
+            if !typeSize.isAccessibilitySize, !when.isEmpty {
                 Text(when)
-                    .font(Font.inkBot(.caption))
+                    .font(Font.inkBot(.footnote))
                     .monospacedDigit()
                     .foregroundStyle(Color.inkBotLabel2)
                     .lineLimit(1)

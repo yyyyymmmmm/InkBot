@@ -23,6 +23,41 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <!-- The shell uses the 24-point InkGlyph outlines from App/Kit/InkGlyph.swift. -->
+            <DataTemplate x:Key="InkSidebarGlyph">
+                <Canvas Width="24" Height="24" IsHitTestVisible="False">
+                    <Path Data="M3 5.6 H20.8 M3 12 H13 M3 18.4 H10"
+                          Stroke="{Binding}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <Path Data="M12.6 19 Q14 12.5 22 10.1 Q20.7 15.1 17.1 16 L18.6 14.1 Z M14.6 19.1 Q18.2 16.4 20.7 16.6 Q18 19.1 14.6 19.1Z" Fill="{Binding}" />
+                </Canvas>
+            </DataTemplate>
+            <DataTemplate x:Key="InkSearchGlyph">
+                <Canvas Width="24" Height="24" IsHitTestVisible="False">
+                    <Ellipse Canvas.Left="2.75" Canvas.Top="2.75" Width="14.5" Height="14.5" Stroke="{Binding}" StrokeThickness="2" />
+                    <Path Data="M14 16.1 L16.2 14.1 Q22.8 19 22 21.1 Q21 23.8 14 16.1Z" Fill="{Binding}" />
+                </Canvas>
+            </DataTemplate>
+            <DataTemplate x:Key="InkComposeGlyph">
+                <Canvas Width="24" Height="24" IsHitTestVisible="False">
+                    <Path Data="M12 3.4 H8 Q3 3.4 3 8.4 V16 Q3 21 8 21 H15.8 Q20.8 21 20.8 16 V12.6"
+                          Stroke="{Binding}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <Path Data="M7 17 Q9.6 6.3 22.6 1.7 Q21.7 9 14.6 12.2 L17.7 8 Z M9.5 17 Q12.8 13.8 17.3 13 Q15.5 16.5 9.5 17Z" Fill="{Binding}" />
+                </Canvas>
+            </DataTemplate>
+            <DataTemplate x:Key="InkSettingsGlyph">
+                <Canvas Width="24" Height="24" IsHitTestVisible="False">
+                    <Path Data="M10.2 2.2 H13.8 L14.9 4.7 L16.8 5.5 L19.2 4.6 L21.6 8.5 L20.1 10.4 V13.6 L21.6 15.6 L19.2 19.4 L16.8 18.6 L14.9 19.4 L13.8 21.8 H10.2 L9.1 19.4 L7.2 18.6 L4.8 19.4 L2.4 15.6 L3.9 13.6 V10.4 L2.4 8.5 L4.8 4.6 L7.2 5.5 L9.1 4.7 Z"
+                          Stroke="{Binding}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <Path Data="M8.4 15.5 Q8.4 9.6 15.8 8.1 Q15 14.4 8.4 15.5Z" Fill="{Binding}" />
+                </Canvas>
+            </DataTemplate>
+            <DataTemplate x:Key="InkAddGlyph">
+                <Canvas Width="24" Height="24" IsHitTestVisible="False">
+                    <Path Data="M3 12 H21 M12 3 V21"
+                          Stroke="{Binding}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <Path Data="M15.5 8.6 Q16 4.2 20.2 3.5 Q19.7 7.9 15.5 8.6Z" Fill="{Binding}" />
+                </Canvas>
+            </DataTemplate>
             <!-- A borderless icon button, for the list pane's footer. -->
             <Style x:Key="QuietButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
                 <Setter Property="Background" Value="Transparent" />

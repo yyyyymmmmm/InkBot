@@ -198,6 +198,20 @@ extension AppModel: GroupServices {
         // Already showing: nothing to do.
         if let top = root.chatOnShow,
            (top.session as? ChatRoomSurface)?.roomKey == key, root.presentedViewController == nil { return }
+        if UIDevice.current.userInterfaceIdiom == .phone, root.split?.isDouble != true {
+            let sheet = root.presentedViewController
+            guard root.guardedSheet == nil, sheet?.isBeingDismissed != true,
+                  let screen = makeRoomScreen(key) as? ChatViewController else { return }
+            // A picker may cover the previous chat. Replace its destination
+            // underneath in one transaction, keeping the list for Back.
+            let replacing = ChatViewController.replacesTopOnNextPush
+            ChatViewController.replacesTopOnNextPush = false
+            root.botsViewController.endSearchForPick()
+            guard root.placeRoutedChat(screen, bot: true, animated: sheet == nil && !replacing) else { return }
+            Haptics.play(.soft)
+            sheet?.dismiss(animated: !InkBotMotion.reduced)
+            return
+        }
         if let presented = root.presentedViewController { presented.dismiss(animated: true, completion: open) } else { open() }
     }
 

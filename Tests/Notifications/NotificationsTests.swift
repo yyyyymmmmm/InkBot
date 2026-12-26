@@ -175,6 +175,44 @@ enum UIImageForTests {
         }
     }
 
+    @MainActor @Test func foregroundRepliesNeverMixTheSystemSoundWithTheCompletionCue() {
+        for kind in ["message.complete", "turnDone", NotificationRules.pushedKind([:])] {
+            let hidden = NotificationRules.banner(kind: kind, looking: true, replyBanners: false)
+            let shown = NotificationRules.banner(kind: kind, looking: true, replyBanners: true)
+            #expect(NotificationHub.presentationOptions(for: hidden, fallback: true) == [.list, .badge])
+            #expect(NotificationHub.presentationOptions(for: shown) == [.list, .badge])
+            #expect(NotificationHub.presentationOptions(for: shown, fallback: true) == [.banner, .list, .badge])
+            let away = NotificationRules.banner(kind: kind, looking: false, replyBanners: false)
+            #expect(NotificationHub.presentationOptions(for: away) == [.banner, .list, .sound, .badge])
+        }
+        for kind in ["approval", "approval.request", "input", "turnError"] {
+            let decision = NotificationRules.banner(kind: kind, looking: true, replyBanners: false)
+            #expect(NotificationHub.presentationOptions(for: decision) == [.banner, .list, .sound, .badge])
+        }
+    }
+
+    @MainActor @Test func pooledNotificationsRespectTheSendingGatewayAndKeepApprovals() {
+        let hub = NotificationHub()
+        hub.scopedOwner = { $0 == "secondary" ? "other" : nil }
+        let mutes = BotMutes.encode([BotMutes.key(account: "primary", profile: "ivy"): .forever])
+        let bots = BotMuteCenter(storage: .init(load: { mutes }, save: { _ in }))
+        let levels = ProjectMutes.encode(["other": ["quiet": .mute]])
+        let projects = ProjectMuteCenter(storage: .init(load: { levels }, save: { _ in }))
+        bots.account = { "primary" }
+        projects.account = { "primary" }
+        func allows(_ kind: String, _ session: String, account: String? = nil, owner: String? = nil) -> Bool {
+            hub.allowsAlert(kind: kind, profile: "ivy", session: session, accountID: account, pushedOwner: owner,
+                            bots: bots, projects: projects)
+        }
+        #expect(!allows("message.complete", "chat"))
+        #expect(allows("message.complete", "chat", account: "secondary"))
+        #expect(!allows("message.complete", "quiet", account: "secondary"))
+        #expect(!allows("message.complete", "quiet", owner: "other"))
+        #expect(!allows("message.complete", "chat", account: "removed"))
+        #expect(allows("approval.request", "quiet", account: "secondary"))
+        #expect(allows("input", "quiet", owner: "other"))
+    }
+
     @Test func messagesRulesForWhichChatsAlert() {
         #expect(NotificationRules.shouldPost(session: "S", active: false, viewing: "S", viewingStored: "S"), "away: everything alerts")
         #expect(!NotificationRules.shouldPost(session: "S", active: true, viewing: nil, viewingStored: "S"), "the chat on screen doesn't")
@@ -250,6 +288,45 @@ enum UIImageForTests {
 }
 
 @Suite(.serialized) struct NotificationPrefsTests {
+    @Test func notificationGroupsPreserveTheGatewayKeysAndOrder() {
+        #expect(NotificationPrefs.Group.attention.kinds == ["approval", "input"])
+        #expect(NotificationPrefs.Group.results.kinds == ["turnDone", "turnError", "backgroundDone"])
+        #expect(NotificationPrefs.Group.other.kinds == ["credits"])
+        #expect(NotificationPrefs.shown == NotificationPrefs.kinds.filter { $0 != "plugin" })
+    }
+
+    @Test func bannerSoundIsLocalAndDoesNotResetOlderChoices() throws {
+        let name = "inkbot.notification-tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(false, forKey: NotificationPrefs.bannersKey)
+        defaults.set(["kinds": ["input": false], "previews": false], forKey: NotificationPrefs.key)
+        let original = NotificationPrefs.load(defaults)
+        #expect(!NotificationPrefs.banners(defaults))
+        #expect(NotificationPrefs.bannerSound(defaults))
+        NotificationPrefs.setBannerSound(false, defaults)
+        NotificationPrefs.setBanners(true, defaults)
+        original.save(defaults)
+        #expect(NotificationPrefs.banners(defaults))
+        #expect(!NotificationPrefs.bannerSound(defaults))
+        #expect(NotificationPrefs.load(defaults) == original)
+        #expect(!original.previews && !original.allows("input"))
+    }
+
+    @Test func anInFlightPushRespectsTheLatestSettings() {
+        var prefs = NotificationPrefs(kinds: ["turnDone": false, "outside": false])
+        for kind in ["turnDone", "message.complete", "outside"] {
+            #expect(!prefs.allowsPresentation(of: kind))
+        }
+        #expect(prefs.allowsPresentation(of: "approval.request"))
+        #expect(prefs.allowsPresentation(of: "input"))
+        prefs.enabled = false
+        #expect(!prefs.allowsPresentation(of: "approval.request"))
+        #expect(!prefs.allowsPresentation(of: "input"))
+        #expect(prefs.allowsPresentation(of: "task"))
+        #expect(prefs.allowsPresentation(of: "test"))
+    }
+
     @Test func readsTheWebAppsPrefsAndDefaultsToAllOn() throws {
         let defaults = try #require(UserDefaults(suiteName: "hqn.tests.notification-prefs"))
         defaults.removePersistentDomain(forName: "hqn.tests.notification-prefs")
@@ -291,12 +368,13 @@ enum UIImageForTests {
         #expect(PushPolicy.everyBotVersion == "0.1.0" && PushPolicy.wantedVersion == "0.1.0")
         #expect(PushPolicy.botHasPlugin([row("inkbot-bridge", "0.1.0")]) && PushPolicy.botHasPlugin([row("inkbot-bridge", "0.1.1")]))
         #expect(!PushPolicy.botHasPlugin([row("inkbot-bridge", "0.0.9")]), "below the 0.1.0 floor")
-        #expect(!PushPolicy.botHasPlugin([row("inkbot-bridge", "0.1.94")]), "a retired-line version is redeployed, not newer")
+        #expect(!PushPolicy.botHasPlugin([row("inkbot-bridge", "0.9.94")]), "a retired-line version is redeployed, not newer")
         #expect(!PushPolicy.botHasPlugin([row("inkbot-bridge", "0.1.0", on: false)]) && !PushPolicy.botHasPlugin([]))
         #expect(PushPolicy.versionAtLeast(PushPolicy.wantedVersion, PushPolicy.everyBotVersion), "the update on offer satisfies every bot")
+        #expect(PushPolicy.versionAtLeast("0.1.94", "0.1.0"), "patch releases stay on the supported line")
         #expect(PushPolicy.versionAtLeast("0.1.2", "0.1.0") && PushPolicy.versionAtLeast("0.1.0", "0.1.0"))
         #expect(!PushPolicy.versionAtLeast("0.0.9", "0.1.0") && !PushPolicy.versionAtLeast("", "0.1.0") && !PushPolicy.versionAtLeast("0.1.x", "0.1.0"))
-        #expect(!PushPolicy.versionAtLeast("0.1.1", "0.1.0") && !PushPolicy.versionAtLeast("0.1.94", "0.1.0"), "retired lines never meet the floor")
+        #expect(!PushPolicy.versionAtLeast("3.1.1", "0.1.0") && !PushPolicy.versionAtLeast("0.9.94", "0.1.0"), "retired lines never meet the floor")
         func bot(_ name: String) -> Bot {
             Bot(id: name.lowercased(), name: name, role: nil, preview: nil, lastActive: nil, isWorking: false, unread: false, pinned: false,
                 pinOrder: nil, sectionName: nil, hidden: false, canonicalSessionId: nil, head: nil)

@@ -1088,8 +1088,8 @@ struct ProactiveDeckCardsTests {
         #expect(rows.undoId == "pt-1111111111" && !rows.canUndo)
         #expect(store.waiting(scope: scope).map(\.stored) == ["hide:pt-1111111111"], "told to the plugin at once")
 
-        // A newer Hide takes the pill; a 0.8 plugin can take it back, so it offers Undo.
-        store.noteVersion("0.8.0-beta.1", scope: scope)
+        // A newer Hide takes the pill; a supported plugin can take it back, so it offers Undo.
+        store.noteVersion(ProactivePlugin.undoHideVersion, scope: scope)
         store.hide("pt-2222222222", scope: scope, client: client, profile: "otto") { closed += 1 }
         rows = store.rowsInput([], scope: scope)
         #expect(rows.undoId == "pt-2222222222" && rows.canUndo)
@@ -1473,7 +1473,7 @@ struct ProactiveDeckSettleTests {
     func undoAfterTheHideWentOut() async {
         let store = ProactiveDeckStore(defaults: Self.freshDefaults())
         let scope = "account|otto"
-        store.noteVersion("0.8.0-beta.1", scope: scope)
+        store.noteVersion(ProactivePlugin.undoHideVersion, scope: scope)
         let client = FakeGatewayClient()
         client.onRest { _, _ in Data("{\"ok\":true}".utf8) }
 
@@ -1501,7 +1501,7 @@ struct ProactiveDeckSettleTests {
 
         // The plugin keeps it hidden (409): it never came back here, so Start was never offered for it.
         let other = ProactiveDeckStore(defaults: Self.freshDefaults())
-        other.noteVersion("0.8.0-beta.1", scope: scope)
+        other.noteVersion(ProactivePlugin.undoHideVersion, scope: scope)
         client.onRest { _, _ in throw HTTPError(status: 409, body: nil) }
         other.markHidden("pt-5555555555", scope: scope)
         var kept: [Bool] = []
@@ -1578,7 +1578,7 @@ struct ProactiveDeckSettleTests {
         #expect(!store.mergeTakenBack(["pt-1111111111"], settled: ["pt-1111111111"], scope: scope), "version unknown: not believed")
         store.noteVersion("0.7.4", scope: scope)
         #expect(!store.mergeTakenBack(["pt-1111111111"], settled: ["pt-1111111111"], scope: scope), "a 0.7 plugin cannot take a Hide back")
-        store.noteVersion("0.8.0-beta.1", scope: scope)
+        store.noteVersion(ProactivePlugin.undoHideVersion, scope: scope)
         let before = store.settledHidden(scope: scope)
         store.markHidden("pt-3333333333", scope: scope)   // hidden while the answer was coming
         #expect(store.mergeTakenBack(["pt-1111111111", "pt-2222222222", "pt-3333333333"], settled: before, scope: scope))
@@ -1590,7 +1590,7 @@ struct ProactiveDeckSettleTests {
         mac.markHidden("pt-7777777777", scope: scope)
         let client = FakeGatewayClient()
         client.onRest { path, _ in
-            if path.hasSuffix("/status") { return Data(#"{"version":"0.8.0-beta.1"}"#.utf8) }
+            if path.hasSuffix("/status") { return Data(#"{"version":"\#(ProactivePlugin.undoHideVersion)"}"#.utf8) }
             if path.hasSuffix("/tasks/states") { return Data(#"{"ok":true,"states":{"pt-7777777777":"hidden"}}"#.utf8) }
             return Data(#"{"ok":true}"#.utf8)
         }
@@ -1609,7 +1609,7 @@ struct ProactiveDeckSettleTests {
 
         let store = ProactiveDeckStore(defaults: Self.freshDefaults())
         let scope = "account|otto"
-        store.noteVersion("0.8.0-beta.1", scope: scope)
+        store.noteVersion(ProactivePlugin.undoHideVersion, scope: scope)
         let client = FakeGatewayClient()
         client.onRest { _, _ in Data(#"{"ok":true,"task":{"card_id":"pt-1111111111","status":"expired"}}"#.utf8) }
         store.markHidden("pt-1111111111", scope: scope)

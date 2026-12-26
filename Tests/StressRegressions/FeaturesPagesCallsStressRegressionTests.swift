@@ -6,7 +6,7 @@
 // - BrowserFrameDecoder lock-release concurrency race & 32 MP JPEG bomb cap (H25)
 // - ScreenFramebuffer.drawJPEG bomb rejection & ScreenStream split DesktopSize non-incremental request (H26)
 // - TerminalConnection resize during dial() handshake (H27)
-// - ArtifactsViewController.point off-hierarchy popover anchor safety (H8)
+// - SheetStyle.anchorPopover off-hierarchy popover anchor safety (H8)
 // - HealthLookup.activityMoveModeName nil safety (H31)
 
 import CoreGraphics
@@ -671,6 +671,22 @@ struct TerminalResizeDialStressRegressionTests {
 @MainActor
 @Suite("Artifacts popover anchor safety regressions")
 struct ArtifactsPopoverStressRegressionTests {
+    @Test func attachedRowAnchorsToItsOwnBounds() throws {
+        let host = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 600))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+        let row = UIView(frame: CGRect(x: 14, y: 92, width: 360, height: 54))
+        host.view.addSubview(row)
+        let sheet = UIViewController()
+        sheet.modalPresentationStyle = .popover
+        SheetStyle.anchorPopover(sheet, item: nil, sourceView: row, in: host)
+        let popover = try #require(sheet.popoverPresentationController)
+        #expect(popover.sourceView === row)
+        #expect(popover.sourceRect == row.bounds)
+    }
+
     @Test func offHierarchyAnchorFallsBackToHostViewCenter() {
         let host = UIViewController()
         host.loadViewIfNeeded()
@@ -680,7 +696,7 @@ struct ArtifactsPopoverStressRegressionTests {
         let sheet = UIActivityViewController(activityItems: ["https://example.com"], applicationActivities: nil)
         sheet.modalPresentationStyle = .popover
 
-        ArtifactsViewController.point(sheet, item: nil, anchor: detachedAnchor, in: host)
+        SheetStyle.anchorPopover(sheet, item: nil, sourceView: detachedAnchor, in: host)
         if let popover = sheet.popoverPresentationController {
             #expect(popover.sourceView === host.view)
             #expect(popover.permittedArrowDirections == [])

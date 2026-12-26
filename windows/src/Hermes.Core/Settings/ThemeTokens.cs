@@ -44,10 +44,16 @@ public sealed record ThemeTokens
     public Rgba Elevated { get; set; }
     /// The sidebar's ground.
     public Rgba Sidebar { get; set; }
-    /// [WIN-ROW-FACE-RING-PANEL] What the Mac's sidebar rows and rail faces sit on (App/Mac/MacSidebar.swift
-    /// `panelColor`): the Desktop Look's raised panel (`Sidebar`), else the glass panel's tint made solid
-    /// (`ThemeResolver.GlassTint`). A sidebar face's badges are ringed in it (Mac polish #55).
+    /// Match the badge rings to the opaque sidebar underneath them.
     public Rgba SidebarPanel { get; set; }
+    public Rgba NavIcon { get; set; }
+    public Rgba SettingsField { get; set; }
+    public Rgba SettingsHair { get; set; }
+    public Rgba SettingsHint { get; set; }
+    public Rgba SettingsIcon { get; set; }
+    public Rgba SettingsChevron { get; set; }
+    public Rgba ToggleOn { get; set; }
+    public Rgba ToggleOff { get; set; }
     public Rgba StrokePrimary { get; set; }
     public Rgba StrokeSecondary { get; set; }
     public Rgba StrokeTertiary { get; set; }
@@ -80,13 +86,7 @@ public sealed record ThemeSet(ThemeState State, ThemeTokens Light, ThemeTokens D
 {
     public ThemeTokens Tokens(bool dark) => dark ? Dark : Light;
 
-    /// The app's standard look: no skin picked and the Desktop Look off.
-    public bool IsStandardLook => !State.DesktopLook && State.SkinId == SkinCatalog.DefaultId;
-
-    /// True when the grouped page uses the platform's own neutral palette (Nous or Apple System in Native Look;
-    /// HermesKit/Theme/ThemeTokens.swift `groupedPageIsSystem`).
-    public bool GroupedPageIsSystem =>
-        !State.DesktopLook && (State.SkinId == SkinCatalog.DefaultId || State.SkinId == SkinCatalog.IosId);
+    public bool IsStandardLook => !State.DesktopLook;
 }
 
 public static class ThemeResolver
@@ -101,36 +101,10 @@ public static class ThemeResolver
     public static ThemeSet Resolve(ThemeState state)
     {
         var skin = state.Skin;
-        ThemeTokens Tokens(bool wantsDark, bool contrast)
-        {
-            var seeds = skin.Seeds(wantsDark);
-            // A palette is painted in the mode its own background says (`renderedModeFor`).
-            var dark = skin.Id == SkinCatalog.DefaultId && !state.DesktopLook ? wantsDark : seeds.RendersDark;
-            var tokens = state.DesktopLook ? Desktop(seeds, dark, contrast) : Ios(skin, seeds, dark);
-            if (skin.Id == SkinCatalog.DefaultId)
-            {
-                tokens.Page = seeds.Background;
-                tokens.Sidebar = seeds.Muted;
-                tokens.Label = tokens.MeText = seeds.Foreground;
-                tokens.Tint = tokens.TintText = tokens.Caret = tokens.StatusWorking = seeds.Primary;
-                tokens.OnTint = dark ? Rgba.Hex(0x102D25) : Rgba.White;
-                tokens.MeBubble = seeds.Secondary;
-                tokens.MeTime = ThemeMath.Readable(seeds.MutedForeground, tokens.Label, tokens.MeBubble, 4.5);
-                tokens.BotBubble = tokens.PromptCard = seeds.Card;
-                tokens.ComposerGlyph = tokens.Label2;
-                if (!state.DesktopLook)
-                {
-                    tokens.Editor = tokens.GroupedCard = tokens.Lifted = tokens.Elevated = seeds.Card;
-                    tokens.Grouped = dark ? seeds.Background : seeds.Muted;
-                    tokens.Separator = tokens.ComposerBorder = tokens.PromptEdge = seeds.Border;
-                    tokens.Label2 = tokens.TabIdle = tokens.ComposerGlyph = seeds.MutedForeground;
-                }
-            }
-            tokens.SidebarPanel = SidebarPanel(tokens, state.DesktopLook, dark);
-            return tokens;
-        }
-        bool? forced = skin.HasOneLook ? skin.Light.RendersDark : null;
-        return new ThemeSet(state, Tokens(false, state.HighContrast), Tokens(true, state.HighContrast), forced);
+        ThemeTokens Tokens(bool dark) => state.DesktopLook
+            ? Desktop(skin.Seeds(dark), dark, state.HighContrast)
+            : Base(dark);
+        return new ThemeSet(state with { SkinId = skin.Id }, Tokens(false), Tokens(true), null);
     }
 
     /// [crisp-frosted-chrome] Whisper hairline framing frosted bars (`DesktopFrost.whisperLine`, `ddcf7975e`):
@@ -183,294 +157,69 @@ public static class ThemeResolver
         return bubble;
     }
 
-    /// [WIN-ROW-FACE-RING-PANEL] The sidebar's panel (MacSidebar.swift `panelColor` at 93f984bb1): `Theme.isDesktop ?
-    /// ChatPalette.sidebar : glassTintColor` with its alpha made 1.
-    public static Rgba SidebarPanel(ThemeTokens t, bool desktopLook, bool dark) =>
-        desktopLook ? t.Sidebar.Alpha(1) : GlassTint(t.Page, t.Label, dark).Alpha(1);
-
     /// [sidebar-light] The glass panel's tint (MacSidebar.swift `glassTintColor`): the page's colour 10 % of the way to its
     /// ink in light, 14 % in dark, at 0.85. The ink's channels as `getRed` reads them (its own alpha left out).
     public static Rgba GlassTint(Rgba page, Rgba label, bool dark) => ChatVisualTokens.GlassTint(page, label, dark);
 
-    // ---------------------------------------------------------------- the iOS look (the Windows app's standard look)
+    /// The same solid colours for both layouts. Separate grouped cards, replies and
+    /// the settings field so changing one surface never tints all the others.
+    public static ThemeTokens Base(bool dark) => Palette(SkinCatalog.All[0].Seeds(dark), dark);
 
-    /// The Nous palette the app shipped with (spec 06 §1.2).
-    public static ThemeTokens Base(bool dark)
+    private static ThemeTokens Palette(SkinSeeds seeds, bool dark)
     {
-        Rgba Pick(Rgba light, Rgba darkValue) => dark ? darkValue : light;
-        var chat = dark ? ChatVisualTokens.Dark : ChatVisualTokens.Light;
-        var ink = chat.Ink;
-        var page = chat.Page;
-        var separator = Pick(Rgba.C(60, 60, 67, 0.29), Rgba.C(84, 84, 88, 0.6));
-        var groupedCard = Pick(Rgba.Hex(0xF2F2F7), Rgba.Hex(0x1C1C1E));
-        var tint = chat.Accent;
+        Rgba Pick(uint day, uint night) => Rgba.Hex(dark ? night : day);
+        var ink = seeds.Foreground;
+        var page = seeds.Background;
+        var card = Pick(0xFFFFFF, 0x232427);
+        var line = seeds.Border;
+        var muted = seeds.MutedForeground;
+        var code = ink.Alpha(0.045);
+        var fill2 = ink.Alpha(0.12);
         return new ThemeTokens
         {
-            Page = page, Label = ink.Alpha(0.94), Label2 = ink.Alpha(0.74), Label3 = ink.Alpha(0.36),
-            Tint = tint, TintText = Pick(Rgba.Hex(0x0040DD), Rgba.Hex(0x0A84FF)), OnTint = Rgba.White,
-            Separator = separator,
-            Fill1 = Pick(Rgba.C(120, 120, 128, 0.2), Rgba.C(120, 120, 128, 0.36)),
-            Fill2 = Pick(Rgba.C(120, 120, 128, 0.16), Rgba.C(120, 120, 128, 0.32)),
-            Fill2OnPage = Pick(Rgba.C(232.6, 232.6, 233.8), Rgba.C(47.2, 49.3, 55.2)),
-            Fill3 = Pick(Rgba.C(118, 118, 128, 0.12), Rgba.C(118, 118, 128, 0.24)),
-            Fill4 = Pick(Rgba.C(116, 116, 128, 0.08), Rgba.C(118, 118, 128, 0.18)),
-            CellPressed = Pick(Rgba.Hex(0xD1D1D6), Rgba.Hex(0x2C2C2E)),
-            GroupedCard = groupedCard, Lifted = Pick(Rgba.Hex(0xFFFFFF), Rgba.Hex(0x1C1C1E)),
-            SearchFill = Rgba.C(118, 118, 128, 0.12),
-            Orange = Pick(Rgba.Hex(0xC93400), Rgba.Hex(0xFF9F0A)), Red = Pick(Rgba.Hex(0xD70015), Rgba.Hex(0xFF453A)),
-            AlertRed = Pick(Rgba.Hex(0xFF3B30), Rgba.Hex(0xFF453A)),
-            Green = Pick(Rgba.Hex(0x248A3D), Rgba.Hex(0x30D158)), Muted = Rgba.Hex(0x8E8E93),
-            BotBubble = chat.Incoming,
-            PromptCard = chat.Incoming,
-            PromptEdge = Pick(Rgba.C(60, 60, 67, 0.22), Rgba.C(255, 255, 255, 0.14)),
-            MeBubble = chat.Outgoing, MeText = Rgba.White, MeTime = chat.OutgoingTime,
-            CodeFill = Pick(Rgba.C(116, 116, 128, 0.08), Rgba.Hex(0x1F2023)),
-            CodeFillOnBubble = Pick(Rgba.C(223.6, 223.6, 226.4), Rgba.Hex(0x1F2023)),
-            CodeText = Pick(Rgba.Hex(0x1F2328), Rgba.Hex(0xA1ABB5)),
-            Grouped = Pick(Rgba.Hex(0xF6F8FA), Rgba.Hex(0x010409)),
-            StatusWorking = Pick(Rgba.Hex(0x0040DD), Rgba.Hex(0xE6EDF3, 0.94)),
-            Editor = groupedCard, Elevated = groupedCard, Sidebar = Pick(Rgba.Hex(0xF6F8FA), Rgba.Hex(0x010409)),
-            StrokePrimary = separator, StrokeSecondary = separator, StrokeTertiary = separator,
-            MeBorder = Rgba.Clear, ComposerBorder = separator, ComposerGlyph = ink.Alpha(0.74), Caret = tint,
-            TabIdle = ink.Alpha(0.36),
-            WhisperLine = ink.Alpha(dark ? 0.09 : 0.07),
+            Page = page, Label = ink, Label2 = muted, Label3 = muted,
+            Tint = seeds.Primary, TintText = seeds.Brand, OnTint = Pick(0xFFFFFF, 0x101F3F),
+            Separator = line, Fill1 = ink.Alpha(0.18), Fill2 = fill2, Fill2OnPage = fill2.Over(page),
+            Fill3 = ink.Alpha(0.08), Fill4 = code, CellPressed = Pick(0xE7E8EB, 0x34363B),
+            GroupedCard = card, Lifted = card, SearchFill = seeds.Input,
+            Orange = Pick(0x865000, 0xFFCA80), Red = seeds.Destructive, AlertRed = seeds.Destructive,
+            Green = Pick(0x0E704F, 0x77D9AE), Muted = muted,
+            BotBubble = seeds.Card, PromptCard = seeds.Card, PromptEdge = line,
+            MeBubble = seeds.Secondary, MeText = ink, MeTime = ThemeMath.Readable(muted, ink, seeds.Secondary, 4.5),
+            CodeFill = code, CodeFillOnBubble = code.Over(seeds.Card), CodeText = ink,
+            Grouped = Pick(0xF1F1F3, 0x131416), StatusWorking = seeds.Brand,
+            Editor = card, Elevated = card, Sidebar = seeds.Muted, SidebarPanel = Pick(0xFAFAFA, 0x191A1C),
+            NavIcon = Pick(0x41464E, 0xD0D2D7),
+            SettingsField = Pick(0xE5E5E9, 0x292B30), SettingsHair = Pick(0xDADCE0, 0x3B3D43),
+            SettingsHint = Pick(0x5C626F, 0xB5B9C1), SettingsIcon = Pick(0x565C65, 0xB3B7BF),
+            SettingsChevron = Pick(0x787B84, 0x9C9EA6),
+            ToggleOn = dark ? Rgba.Hex(0x426CF1) : seeds.Primary, ToggleOff = Rgba.Hex(0x777C85),
+            StrokePrimary = ink.Alpha(dark ? 0.25 : 0.19), StrokeSecondary = line, StrokeTertiary = ink.Alpha(0.08),
+            MeBorder = Rgba.Clear, ComposerBorder = line, ComposerGlyph = muted, Caret = seeds.Brand,
+            TabIdle = muted, WhisperLine = ink.Alpha(dark ? 0.09 : 0.07),
         };
     }
 
-    /// The desktop's chat surface (`--ui-bg-chrome`): the skin's background pulled toward a neutral.
-    public static Rgba Chrome(SkinSeeds seeds, bool dark) =>
-        seeds.Background.Mix(dark ? 74 : 92, dark ? Rgba.Hex(0x0D0D0E) : Rgba.Hex(0xF3F3F3));
-
-    /// A skin in the iOS look: it gives the page, the text and the accent; cells, fills, separators and the bot bubble
-    /// stay the app's own palette (phone-ui-desktop.css:3-4).
-    public static ThemeTokens Ios(Skin skin, SkinSeeds seeds, bool dark)
-    {
-        var t = Base(dark);
-        if (skin.Id == SkinCatalog.DefaultId) return t;
-        var ink = seeds.Foreground;
-        if (skin.Id == SkinCatalog.IosId)
-        {
-            t.Page = dark ? Rgba.Black : Rgba.White;
-            t.Label = dark ? Rgba.White : Rgba.Black;
-            t.Label2 = dark ? Rgba.C(235, 235, 245, 0.6) : Rgba.C(60, 60, 67, 0.6);
-            t.Label3 = dark ? Rgba.C(235, 235, 245, 0.3) : Rgba.C(60, 60, 67, 0.3);
-            t.Tint = dark ? Rgba.Hex(0x0A84FF) : Rgba.Hex(0x007AFF);
-            t.TintText = dark ? Rgba.Hex(0x0A84FF) : Rgba.Hex(0x0040DD);
-            t.CellPressed = dark ? Rgba.Hex(0x3A3A3C) : Rgba.Hex(0xD1D1D6);
-            t.Grouped = dark ? Rgba.Black : Rgba.Hex(0xF2F2F7);
-            t.CodeFill = dark ? Rgba.Hex(0x1C1C1E) : Rgba.Hex(0xF2F2F7);
-        }
-        else
-        {
-            var own = skin.OwnLook?.Pick(dark);
-            var neutral = seeds.MutedForeground;
-            t.Page = own?.Page ?? Chrome(seeds, dark);
-            t.Label = ink.Alpha(0.94);
-            t.Label2 = ThemeMath.Readable(own?.Subtle ?? ink.Alpha(0.74), ink.Alpha(0.94), t.Page);
-            t.Label3 = own?.Muted ?? ink.Alpha(0.36);
-            // In dark an accent is brightened to CIELAB L 57, as iOS brightens its tints.
-            t.Tint = dark ? seeds.Brand.RaisingL(57) : seeds.Brand;
-            t.TintText = ThemeMath.Readable(t.Tint, t.Label, t.Page);
-            var rawGrouped = seeds.SidebarBackground ?? seeds.Background;
-            t.Grouped = !dark && rawGrouped == seeds.Background ? t.Page.Mix(94, neutral) : rawGrouped;
-            t.CodeText = dark ? ink.Mix(72, t.Page) : ink;
-            // Hue-matched neutrals for every custom skin (HermesKit/Theme/ThemeTokens.swift:214-225).
-            t.Fill1 = neutral.Alpha(dark ? 0.32 : 0.18);
-            t.Fill2 = neutral.Alpha(dark ? 0.26 : 0.14);
-            t.Fill3 = neutral.Alpha(dark ? 0.20 : 0.11);
-            t.Fill4 = neutral.Alpha(dark ? 0.14 : 0.08);
-            t.Separator = neutral.Alpha(dark ? 0.36 : 0.28);
-            t.StrokePrimary = t.Separator;
-            t.StrokeSecondary = t.Separator;
-            t.StrokeTertiary = t.Separator;
-            t.SearchFill = neutral.Alpha(dark ? 0.18 : 0.12);
-            t.Muted = neutral;
-            // Cards lift gently off the grouped canvas in light mode and rise a step in ink in dark mode.
-            var card = dark ? t.Page.Mix(91, ink) : (t.Page.LabL > 96 ? Rgba.White : t.Page.Mix(32, Rgba.White));
-            t.GroupedCard = card;
-            t.Lifted = dark ? card : t.Page.Mix(24, Rgba.White);
-            t.Editor = card;
-            t.Elevated = card;
-            t.CellPressed = t.Page.Mix(dark ? 83 : 88, ink);
-            t.BotBubble = t.Page.Mix(dark ? 87 : 91, ink);
-            // [cards] Standalone cards keep the bubble's elevation when primary text reads at 4.5:1 on it; otherwise
-            // they lift cleanly off the page with a border in the skin's hue.
-            t.PromptCard = t.Label.Over(t.BotBubble).Contrast(t.BotBubble) >= 4.5
-                ? t.BotBubble
-                : LiftedCard(t.Page, ink, t.Label, dark, contrast: false);
-            t.PromptEdge = ink.Alpha(dark ? 0.16 : 0.14);
-            if (dark)
-            {
-                t.CodeFill = t.Page.Mix(95, ink);
-                t.CodeFillOnBubble = t.CodeFill;
-            }
-            else
-            {
-                t.CodeFill = t.Page.Mix(94, ink);
-                t.CodeFillOnBubble = t.CodeFill.Over(t.BotBubble);
-            }
-            if (own != null)
-            {
-                Paint(t, own, ink);
-                t.OwnLook = own;
-                if (own.ChosenRow is { } row) t.RowAccent = row;
-            }
-        }
-        t.OnTint = t.Tint.LabL >= 60 ? Rgba.Black : Rgba.White;
-        if (skin.OwnLook?.Pick(dark) is { } ownLook)
-        {
-            // Your message is the theme's own soft box with its explicit ink or the theme's text.
-            var meInk = ownLook.MeText ?? t.Label;
-            var meTimeSeed = ownLook.MeText != null ? meInk.Alpha(dark ? 0.88 : 0.85) : ownLook.Subtle;
-            t.MeBubble = ownLook.MeBubble;
-            t.MeText = meInk;
-            t.MeTime = ThemeMath.Readable(meTimeSeed, meInk, ownLook.MeBubble.Over(t.Page), 3);
-        }
-        else
-        {
-            t.MeBubble = dark ? t.Tint.Mix(75, Rgba.Black) : t.Tint;
-            // White, as iOS writes on its own blue; an accent white nearly reads on (3:1 or better) is deepened just
-            // enough for white to reach 4.5:1, instead of turning the text black.
-            if (skin.Id != SkinCatalog.IosId && Rgba.White.Contrast(t.MeBubble.Over(t.Page)) >= 3)
-            {
-                var accent = t.MeBubble;
-                var keep = 100.0;
-                while (keep > 60 && Rgba.White.Contrast(t.MeBubble.Over(t.Page)) < 4.5)
-                {
-                    keep -= 2;
-                    t.MeBubble = accent.Mix(keep, Rgba.Black);
-                }
-            }
-            var meGround = t.MeBubble.Over(t.Page);
-            var whiteReads = Rgba.White.Contrast(meGround) >= 4.5 || skin.Id == SkinCatalog.IosId;
-            var meInk = whiteReads || Rgba.White.Contrast(meGround) >= Rgba.Black.Contrast(meGround) ? Rgba.White : Rgba.Black;
-            t.MeText = meInk;
-            t.MeTime = meInk.Alpha(dark ? 0.88 : 0.85);
-        }
-        t.StatusWorking = dark ? t.Label : t.TintText;
-        t.Fill2OnPage = t.Fill2.Over(t.Page);
-        t.Sidebar = t.Grouped;
-        t.TabIdle = t.Label3;
-        t.WhisperLine = WhisperLine(t, dark, highContrast: false);
-        return t;
-    }
-
-    /// A skin's own iOS look over what the general rule made: its surfaces, its greys, its code card.
-    private static void Paint(ThemeTokens t, SkinOwnLook own, Rgba ink)
-    {
-        t.GroupedCard = own.Card; t.Lifted = own.Card; t.Editor = own.Card; t.Elevated = own.Card;
-        if (own.Grouped is { } grouped) t.Grouped = grouped;
-        t.BotBubble = own.Reply ?? own.Card;
-        t.PromptCard = own.Card;
-        t.PromptEdge = own.Separator;
-        t.CellPressed = own.Pressed;
-        t.CodeFill = own.CodeFill; t.CodeFillOnBubble = own.CodeFill;
-        t.CodeText = ink;
-        t.Fill1 = own.Grey.Alpha(own.FillAlphas[0]);
-        t.Fill2 = own.Grey.Alpha(own.FillAlphas[1]);
-        t.Fill3 = own.Grey.Alpha(own.FillAlphas[2]);
-        t.Fill4 = own.Grey.Alpha(own.FillAlphas[3]);
-        t.SearchFill = own.Grey.Alpha(0.12);
-        t.Separator = own.Separator;
-        t.StrokePrimary = own.Separator;
-        t.StrokeSecondary = own.Separator;
-        t.StrokeTertiary = own.Separator;
-        t.Muted = own.Muted;
-    }
-
-    // ---------------------------------------------------------------- the Desktop Look
-
-    /// The desktop's own mixes (styles.css:297-399) mapped to the app's tokens, then High Contrast on top
-    /// (phone-ui-contrast.css:10-49).
+    /// Desktop layout adds outlines and retains its optional contrast boost.
     public static ThemeTokens Desktop(SkinSeeds seeds, bool dark, bool contrast)
     {
-        var t = Base(dark);
-        Rgba ink = seeds.Foreground, accent = seeds.Brand;
-        var neutralCard = dark ? Rgba.Hex(0x161618) : Rgba.Hex(0xFCFCFC);
-        var page = Chrome(seeds, dark);
-        var editor = seeds.Card.Mix(dark ? 38 : 22, neutralCard);
-        var elevated = seeds.Popover.Mix(dark ? 46 : 28, neutralCard);
-        var sidebar = seeds.SidebarBackground ?? seeds.Background;
-        Rgba textPrimary = ink.Alpha(0.94), textSecondary = ink.Alpha(0.74), textTertiary = ink.Alpha(0.54);
-        var textQuaternary = ink.Alpha(0.36);
-        Rgba Tinted(double accentShare, double inkShare) => accent.Mix(accentShare, ink.Faded(inkShare));
-        Rgba strokePrimary = Tinted(24, 10), strokeSecondary = Tinted(16, 7), strokeTertiary = Tinted(10, 5);
-        Rgba bgTertiary = Tinted(8, 5), bgQuaternary = Tinted(5, 4);
-        var bgCard = Tinted(4, 4);
-        var rowActive = Tinted(8, 5);
-        var meBubble = (seeds.UserBubble ?? seeds.Popover).Mix(dark ? 46 : 0, neutralCard);
-        var meBorder = seeds.UserBubbleBorder ?? seeds.Border;
-        // Repair skins (such as Everforest) whose seed border equals the page background so the message box keeps an edge.
-        var pageGround = page.Over(Rgba.White);
-        var bubbleGround = meBubble.Over(pageGround);
-        if (meBorder.Over(pageGround).Contrast(pageGround) < 1.15 &&
-            meBorder.Over(bubbleGround).Contrast(bubbleGround) < 1.15)
-        {
-            meBorder = strokePrimary;
-        }
-        // Legible colours (desktop-look.ts:64-128).
-        var accentText = ThemeMath.Legible(accent, textPrimary, page);
-        var label2 = ThemeMath.Legible(textSecondary, textPrimary, page);
-        var label3 = textTertiary;
-        var separator = strokeSecondary;
-        var fill1 = bgQuaternary;
-        var composerBorder = strokePrimary;
-        var tabIdle = textTertiary;
-        if (contrast)
-        {
-            strokePrimary = textPrimary.Faded(18); strokeSecondary = textPrimary.Faded(13); strokeTertiary = textPrimary.Faded(10);
-            separator = strokeTertiary;
-            label2 = label2.MixOklab(65, textPrimary);
-            label3 = textTertiary.MixOklab(70, textPrimary);
-            var solidInk = textPrimary.Over(page);
-            editor = solidInk.MixOklab(dark ? 10 : 5, page);
-            bgCard = editor;
-            fill1 = solidInk.MixOklab(12, page);
-            rowActive = accent.MixOklab(dark ? 22 : 14, page);
-            meBubble = accent.MixOklab(dark ? 28 : 13, page);
-            meBorder = accent.MixOklab(dark ? 75 : 65, page);
-            composerBorder = textPrimary.Faded(50);
-            tabIdle = label2;
-        }
-        t.Page = page;
-        t.Label = textPrimary; t.Label2 = label2; t.Label3 = label3;
-        t.Tint = accentText; t.TintText = accentText;
-        t.OnTint = accentText.Over(page).LabL >= 60 ? Rgba.Black : Rgba.White;
-        t.Separator = separator;
-        t.Fill1 = fill1; t.Fill2 = bgTertiary; t.Fill3 = bgTertiary; t.Fill4 = bgCard;
-        t.Fill2OnPage = bgTertiary.Over(page);
-        t.CellPressed = rowActive.Over(page);
-        t.GroupedCard = editor; t.Lifted = editor;
-        t.SearchFill = bgTertiary;
-        t.Muted = textQuaternary.Over(page);
-        t.BotBubble = editor;
-        t.PromptCard = LiftedCard(page, ink, textPrimary, dark, contrast);
-        t.PromptEdge = contrast ? strokePrimary : strokeSecondary;
-        t.SoftReply = contrast;
-        // Your message is text on a box. Where a skin's box is too close to its text, the text goes toward plain black
-        // or white until it reads.
-        var meGround = meBubble.Over(page.Over(Rgba.White));
-        var strongest = Rgba.White.Contrast(meGround) >= Rgba.Black.Contrast(meGround) ? Rgba.White : Rgba.Black;
-        var meInk = textPrimary;
-        for (var keep = 100.0; keep >= 0; keep -= 10)
-        {
-            meInk = textPrimary.MixOklab(keep, strongest);
-            if (meInk.Over(meGround).Contrast(meGround) >= 4.5) break;
-        }
-        t.MeBubble = meBubble; t.MeText = meInk; t.MeTime = textTertiary;
-        t.CodeFill = editor; t.CodeFillOnBubble = editor;
-        t.CodeText = ink.Alpha(0.86).Over(editor);
-        t.Grouped = page;
-        t.StatusWorking = dark ? textPrimary : accentText;
-        t.Editor = editor; t.Elevated = elevated; t.Sidebar = sidebar;
-        t.StrokePrimary = strokePrimary; t.StrokeSecondary = strokeSecondary; t.StrokeTertiary = strokeTertiary;
-        t.MeBorder = meBorder; t.ComposerBorder = composerBorder; t.TabIdle = tabIdle;
-        t.ComposerGlyph = label3; t.Caret = textPrimary;
-        t.WhisperLine = WhisperLine(t, dark, contrast);
-        // Status colours keep the system's own, in the shade that reads on this page.
-        t.Red = ThemeMath.Readable(t.Red, textPrimary, page, 4.5);
-        t.Orange = ThemeMath.Readable(t.Orange, textPrimary, page, 4.5);
-        t.Green = ThemeMath.Readable(t.Green, textPrimary, page, 4.5);
+        var t = Palette(seeds, dark);
+        t.MeBorder = seeds.UserBubbleBorder ?? seeds.Border;
+        if (!contrast) return t;
+        var text = t.Label.Alpha(0.94);
+        var ink = text.Over(t.Page);
+        t.StrokePrimary = t.PromptEdge = text.Faded(18);
+        t.StrokeSecondary = text.Faded(13);
+        t.StrokeTertiary = t.Separator = t.WhisperLine = text.Faded(10);
+        t.Label2 = t.Muted = t.TabIdle = t.ComposerGlyph = t.SettingsHint = t.Label2.MixOklab(65, text);
+        t.Label3 = t.SettingsIcon = t.SettingsChevron = t.Label2;
+        t.SettingsHair = text.Faded(35);
+        t.Editor = t.GroupedCard = t.Fill4 = ink.MixOklab(dark ? 10 : 5, t.Page);
+        t.Fill1 = ink.MixOklab(12, t.Page);
+        t.CellPressed = seeds.Brand.MixOklab(dark ? 22 : 14, t.Page);
+        t.MeBorder = seeds.Brand.MixOklab(dark ? 75 : 65, t.Page);
+        t.ComposerBorder = text.Faded(50);
+        t.SoftReply = true;
         return t;
     }
 

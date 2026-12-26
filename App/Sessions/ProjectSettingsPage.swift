@@ -58,15 +58,14 @@ struct ProjectSettingsPage: View {
 
     var body: some View {
         let _ = (tick, refresh.tick)
-        return List { Group {
+        return InkBotSettingsList {
             if !isHome { look }
             chats
             if !isHome { codingSection }
             notifications
             if !isHome { newChats }
             iconGuide
-        }.inkBotMacSettingsRowInsets() }
-        .settingsList()
+        }
         .inkBotMacSettingsRows()
         .accessibilityIdentifier("sessions.projectSettings")
         .onAppear { tick += 1 }
@@ -95,9 +94,7 @@ struct ProjectSettingsPage: View {
             Toggle("Pins Stay in Project", isOn: bound({ store.isProjectPinsLocal(project) }) { store.setProjectPinsLocal(project, $0) })
                 .accessibilityHint("Pinning a chat here pins it in this project only, not in your other lists")
                 .accessibilityIdentifier("sessions.projectPage.localPins")
-        } header: { if isHome { InkBotSectionLabel { Text("Chats") } } } footer: { InkBotSectionFooter {
-            Text("Pinning a chat on this page pins it here only.")
-        } }
+        } header: { if isHome { InkBotSectionLabel { Text("Chats") } } }
         Section {
             Picker("Move Quiet Chats to Done", selection: bound({ store.projectAutoDone(project).days ?? 0 }) { days in
                 var rule = store.projectAutoDone(project)
@@ -261,31 +258,10 @@ struct ProjectSettingsPage: View {
 
     private var look: some View {
         let current = store.projectLook(project)
-        let colour = current.color.map { Color(uiColor: SessionsOrganizer.uiColor($0)) }
         return Section {
             if let onLook {
                 Button(action: onLook) {
-                    HStack(spacing: dp(12)) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: InkBotShape.radius(10, .control), style: .continuous)
-                                .fill(colour.map { $0.opacity(current.emoji != nil ? 0.24 : 0.16) } ?? Color.inkBotFill3)
-                                .frame(width: InkBotFont.scaled(36), height: InkBotFont.scaled(36))
-                            ProjectLookMark(look: current, size: 19, defaultFilled: false)
-                        }
-                        VStack(alignment: .leading, spacing: dp(2)) {
-                            Text("Icon & Color")
-                                .font(Font.inkBot(.body, weight: .medium))
-                                .foregroundStyle(Color.inkBotLabel)
-                            Text(current.summaryLabel)
-                                .font(Font.inkBot(.footnote))
-                                .foregroundStyle(Color.inkBotLabel2)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 8)
-                        SettingsChevron()
-                    }
-                    .padding(.vertical, dp(2))
-                    .contentShape(Rectangle())
+                    ProjectLookLinkLabel(look: current)
                     .inkBotMacRowHover()
                 }
                 .buttonStyle(.plain)

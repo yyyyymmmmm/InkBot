@@ -8,6 +8,11 @@ import XCTest
 import UIKit
 
 final class SessionsTests: XCTestCase {
+    @MainActor func sessionTitle(_ app: XCUIApplication) -> XCUIElement {
+        let identifier = UIDevice.current.userInterfaceIdiom == .phone ? "inkbot.chat.title" : "chat.title"
+        return app.descendants(matching: .any)[identifier].firstMatch
+    }
+
     var account: FixtureAccount!
     nonisolated(unsafe) static var freshThisRun = false
     /// [sessions-layout] This test's first launch clears the device's unread marks (a test's own relaunches keep them).
@@ -33,7 +38,7 @@ final class SessionsTests: XCTestCase {
         let app = launch(peek: true, extra: ["-InkBotDebugResetSwipePeek", "YES", "-InkBotDebugPeekHold", "20"])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         let peek = app.otherElements["sessions.peek"]
-        XCTAssertTrue(peek.waitForExistence(timeout: 15), "the first row peeks its Pin action")
+        XCTAssertTrue(peek.waitForExistence(timeout: 15), "the first row peeks its trailing action")
         shot(app, "peek")
         XCTAssertTrue(waitUntil(40) { !peek.exists }, "the row slides back")
         if Self.textOutFolder != nil { XCTAssertEqual(textOut("peek.txt"), "played") }
@@ -47,7 +52,7 @@ final class SessionsTests: XCTestCase {
         }
     }
 
-    /// Trailing swipe: Pin, Archive, Delete. Archive asks nothing, shows "Archived · Undo" naming Filter and Sort › Show › Archived;
+    /// Trailing swipe: Archive and Delete, plus Pin on larger devices. Archive asks nothing, shows "Archived · Undo" naming Filter and Sort › Show › Archived;
     /// Undo brings the row back. Both writes carry the owner.
     @MainActor func test02_ArchiveSwipeWithUndo() throws {
         let app = launch(extra: ["-InkBotDebugUndoSeconds", "60"])      // the pill outlasts a busy Mac's slow queries
@@ -55,12 +60,18 @@ final class SessionsTests: XCTestCase {
         XCTAssertTrue(garden.waitForExistence(timeout: 15))
         shot(app, "list")
         swipe(garden, left: true)
-        for title in ["Delete", "Archive", "Pin"] {
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        for title in ["Delete", "Archive"] {
             XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 3), "trailing \(title)")
         }
         let list = app.collectionViews["sessions.list"]
         XCTAssertGreaterThan(list.buttons["Delete"].frame.minX, list.buttons["Archive"].frame.minX, "Delete outermost")
-        XCTAssertGreaterThan(list.buttons["Archive"].frame.minX, list.buttons["Pin"].frame.minX, "Pin innermost")
+        if phone {
+            XCTAssertFalse(list.buttons["Pin"].exists)
+        } else {
+            XCTAssertTrue(list.buttons["Pin"].waitForExistence(timeout: 3))
+            XCTAssertGreaterThan(list.buttons["Archive"].frame.minX, list.buttons["Pin"].frame.minX, "Pin innermost")
+        }
         shot(app, "swipe-trailing")
         app.buttons["Archive"].tap()
         let pill = app.descendants(matching: .any)["undo-pill"]
@@ -78,19 +89,28 @@ final class SessionsTests: XCTestCase {
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 8), "the row is back")
     }
 
-    /// Leading swipe: Unread/Read. Trailing swipe: Pin. Pin moves the row under Pinned; Unread marks it.
+    /// On iPhone, Mark Unread and Pin live in the hold menu. Other devices keep their swipe actions.
     @MainActor func test03_LeadingSwipeUnreadAndPin() throws {
         let app = launch()
         let trip = row(app, "s-trip")
         XCTAssertTrue(trip.waitForExistence(timeout: 15))
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
         swipe(trip, left: false)
-        XCTAssertTrue(app.buttons["Mark as Unread"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["Pin"].exists)
-        shot(app, "swipe-leading")
-        app.buttons["Mark as Unread"].tap()
+        if phone {
+            XCTAssertFalse(app.buttons["Mark as Unread"].exists || app.buttons["Pin"].exists)
+            openMenu(app, trip, until: "Mark Unread")
+            XCTAssertTrue(app.buttons["Pin"].firstMatch.exists)
+            shot(app, "hold-unread-pin")
+            app.buttons["Mark Unread"].firstMatch.tap()
+        } else {
+            XCTAssertTrue(app.buttons["Mark as Unread"].waitForExistence(timeout: 3))
+            XCTAssertFalse(app.buttons["Pin"].exists)
+            shot(app, "swipe-leading")
+            app.buttons["Mark as Unread"].tap()
+        }
         XCTAssertTrue(waitUntil(5) { self.writes("PATCH", "/api/sessions/s-trip").contains { $0["unread"] as? Bool == true } }, "unread:true sent")
         XCTAssertTrue(waitUntil(5) { labelOf(trip).contains("Unread") }, "the row reads Unread (\(labelOf(trip)))")
-        swipe(trip, left: true)
+        if phone { openMenu(app, trip, until: "Pin") } else { swipe(trip, left: true) }
         XCTAssertTrue(app.buttons["Pin"].waitForExistence(timeout: 3))
         app.buttons["Pin"].tap()
         XCTAssertTrue(waitUntil(5) { self.writes("PATCH", "/api/sessions/s-trip").contains { $0["pinned"] as? Bool == true } }, "pinned:true sent")
@@ -144,12 +164,19 @@ final class SessionsTests: XCTestCase {
         }
         shot(app, "menu")
         app.buttons["Rename…"].firstMatch.tap()
-        let field = app.textFields["session.rename"]
-        XCTAssertTrue(field.waitForExistence(timeout: 3))
-        Thread.sleep(forTimeInterval: 0.5)
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let field = phone ? app.textViews["session.rename"] : app.textFields["session.rename"]
+        let save = app.buttons[phone ? "inkbot.title.save" : "Save"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        if phone {
+            field.tap()
+            field.typeKey("a", modifierFlags: .command)
+        } else {
+            Thread.sleep(forTimeInterval: 0.5)
+        }
         field.typeText("Lisbon hotels")                    // the title starts selected: typing replaces it
-        XCTAssertTrue(waitUntil(5) { app.buttons["Save"].isEnabled }, "Save takes the new title")
-        app.buttons["Save"].tap()
+        XCTAssertTrue(waitUntil(5) { save.isEnabled }, "Save takes the new title")
+        save.tap()
         XCTAssertTrue(waitUntil(5) { self.writes("PATCH", "/api/sessions/s-trip").contains { $0["title"] as? String == "Lisbon hotels" } }, "title sent")
         XCTAssertTrue(waitUntil(5) { labelOf(trip).hasPrefix("Lisbon hotels") }, "the row shows it (\(labelOf(trip)))")
 
@@ -252,15 +279,10 @@ final class SessionsTests: XCTestCase {
     // MARK: - Search and Filter
 
     @MainActor func openSessionSearch(_ app: XCUIApplication) {
-        let direct = app.buttons["sessions.search"].firstMatch
-        if direct.exists && direct.isHittable {
-            direct.tap()
-        } else {
-            app.buttons["sessions.filter"].firstMatch.tap()
-            let action = app.buttons["inkbot.search.sessions.filter"].firstMatch
-            XCTAssertTrue(action.waitForExistence(timeout: 4))
-            action.tap()
-        }
+        let search = app.buttons["sessions.search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        XCTAssertTrue(search.isHittable)
+        search.tap()
     }
 
     /// The loaded rows match as you type; the gateway's hits follow with the match marked (a background run the list
@@ -269,20 +291,23 @@ final class SessionsTests: XCTestCase {
         let app = launch()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         XCTAssertFalse(row(app, "s-run").exists, "background runs are hidden")
-        XCTAssertFalse(app.searchFields.firstMatch.exists, "no search field until the magnifier opens it")
+        XCTAssertFalse(app.searchFields.firstMatch.exists, "the native search field opens on tap")
         let filter = app.buttons["sessions.filter"].frame
         let compose = app.buttons["sessions.compose"].frame
+        let searches = app.buttons.matching(identifier: "sessions.search")
+        XCTAssertEqual(searches.count, 1)
         if app.buttons["inkbot.navigation"].exists && UIDevice.current.userInterfaceIdiom == .phone {
-            XCTAssertFalse(app.buttons["sessions.search"].exists)
+            let search = searches.firstMatch.frame
+            XCTAssertGreaterThanOrEqual(search.minY, max(compose.maxY, filter.maxY))
+            XCTAssertGreaterThanOrEqual(search.height, 44)
+            XCTAssertGreaterThan(search.width, app.frame.width * 0.75)
             XCTAssertLessThanOrEqual(compose.maxX, filter.minX + 1)
-        } else {
-            XCTAssertTrue(app.buttons["sessions.search"].exists)
         }
         XCTAssertEqual(filter.midY, compose.midY, accuracy: 2, "one row, top right")
         shot(app, "bar-capsule")
         openSessionSearch(app)
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "the magnifier unfolds the field")
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "search activates the native field")
         XCTAssertTrue(waitUntil(3) { app.keyboards.count > 0 }, "with the keyboard up")
         field.typeText("budget")
         let budget = row(app, "s-budget")

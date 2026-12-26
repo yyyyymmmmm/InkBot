@@ -61,12 +61,65 @@ struct VerificationRoundOneScreenTests {
         #expect(state.text == "Delivery Unconfirmed · Check")
         #expect(state.actionable)
         guard case .line(let line) = TextLayout.make(rows.last!, width: 402, style: style).content else { Issue.record("a line"); return }
-        #expect((line.tapFrame?.width ?? 0) >= 44 && (line.tapFrame?.height ?? 0) >= 32)
+        #expect((line.tapFrame?.width ?? 0) >= 44 && (line.tapFrame?.height ?? 0) >= 44)
+        #expect(!state.rejected)
+        let misses = [ChatRowBuilder.notFoundKey(message.id), ChatRowBuilder.checkFailedKey(message.id)]
+        for key in misses {
+            let retryRows = ChatRowBuilder.build(input([message], expanded: [key]))
+            guard case .sendState(let retry)? = retryRows.last?.kind else { Issue.record("Missing Check result"); return }
+            #expect(retry.text.contains("Check again"))
+            #expect(retry.actionable && !retry.rejected)
+        }
         // While the check runs.
         let checking = ChatRowBuilder.build(input([message], expanded: [ChatRowBuilder.checkingKey(message.id)]))
         guard case .sendState(let busy)? = checking.last?.kind else { Issue.record("expected the caption"); return }
         #expect(busy.text == "Checking Delivery…")
         #expect(!busy.actionable)
+    }
+
+    @Test func deliveryAccessibilitySeparatesCheckingFromResendingOnCellReuse() {
+        let cell = ChatLineCell(style: .default, reuseIdentifier: ChatLineCell.reuse)
+        func configure(_ state: SendStateRow) {
+            let row = ChatRow(id: "local|send", messageId: "local", scope: "test", fingerprint: 1,
+                              kind: .sendState(state), gapAbove: 2, variant: 0)
+            cell.configure(row, layout: TextLayout.make(row, width: 320, style: style))
+            #expect(cell.accessibilityLabel == state.text)
+            #expect(cell.accessibilityTraits.contains(.button) == state.actionable)
+        }
+        configure(SendStateRow(text: "Not Delivered · Try Again", actionable: true, rejected: true))
+        #expect(cell.accessibilityHint == "Send Again")
+        configure(SendStateRow(text: ChatRowBuilder.deliveryCaption("local", expanded: []), actionable: true))
+        #expect(cell.accessibilityIdentifier == "chat.delivery-check")
+        #expect(cell.accessibilityHint == "Checks whether \(HostWord.phrase) got this message")
+        configure(SendStateRow(text: "Checking Delivery…", actionable: false))
+        #expect(cell.accessibilityHint == nil && cell.accessibilityIdentifier == nil)
+        #expect(!cell.accessibilityActivate())
+    }
+
+    @Test func disconnectedQueueOnlyOffersLocalEditingActions() {
+        let card = ChatQueueCard()
+        let local = QueuedMessage(id: "local", text: "Check the plan")
+        let remote = QueuedMessage(id: "accepted", text: "Already on the server")
+        card.canSendInThread = { _ in true }
+        card.canEdit = { _ in true }
+        card.canSendNow = { _ in true }
+        card.canDelete = { _ in true }
+        card.update([local], parked: false, running: true, server: [remote], connected: false)
+        #expect(card.rowMenu(local, sending: false).children.map(\.title) == ["Edit", "Delete"])
+        #expect(card.rowMenu(remote, sending: false).children.isEmpty)
+        card.update([local], parked: false, running: true, server: [remote], connected: true)
+        #expect(card.rowMenu(local, sending: false).children.contains { $0.title == "Send Now" })
+    }
+
+    @Test func onlyAWaitingMessageShowsAnInlineHintWithoutARetryButton() throws {
+        let notice = ChatConnectionNotice()
+        #expect(notice.isHidden)
+        notice.update(.waitingToSend)
+        let label = try #require(notice.subviews.compactMap { $0 as? UILabel }.first)
+        #expect(!notice.isHidden && label.text == ChatConnectionNotice.State.waitingToSend.text)
+        #expect(notice.subviews.allSatisfy { !($0 is UIButton) })
+        notice.update(nil)
+        #expect(notice.isHidden && label.text == nil)
     }
 
     // MARK: The error card (spec 06 §5.6.1)

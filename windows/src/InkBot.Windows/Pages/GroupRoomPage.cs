@@ -62,8 +62,8 @@ public sealed partial class GroupRoomPage : Page
     private bool _roomGone;
     private string? _shownAvatarImage;
     private readonly Dictionary<string, (MessageItem Item, MessageView View)> _rows = [];
-    private readonly TextBlock _title = new() { FontWeight = FontWeights.Bold, FontSize = 13, CharacterSpacing = 40, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _status = new() { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Grid _avatar = new() { Width = GroupRoomChrome.TitleAvatarSide, Height = GroupRoomChrome.TitleAvatarSide, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _more = new() { Width = 32, Height = 32, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
     private readonly MenuFlyout _moreMenu = new();
@@ -100,9 +100,14 @@ public sealed partial class GroupRoomPage : Page
 
         AutomationProperties.SetAutomationId(_title, TitleId);
         AutomationProperties.SetAutomationId(_avatar, AvatarId);
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Children = { _avatar, _title } };
+        var titleRow = new Grid { ColumnSpacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Children = { _avatar, _title } };
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(_title, 1);
+        AutomationProperties.SetHeadingLevel(_title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         _status.Foreground = Brush("TextFillColorSecondaryBrush");
-        var header = new StackPanel { Spacing = 2, Children = { titleRow, _status } };
+        // Reserve equal space on both sides to centre the room without covering More.
+        var header = new StackPanel { Spacing = 2, Margin = new Thickness(40, 0, 40, 0), Children = { titleRow, _status } };
         // The room's ⋯ (the chat's More button): its items are made as it opens, from the room's state then.
         AutomationProperties.SetAutomationId(_more, MoreId);
         AutomationProperties.SetName(_more, "More");
@@ -368,7 +373,7 @@ public sealed partial class GroupRoomPage : Page
         Interlocked.Exchange(ref _dirty, 0);
         if (_session is not { } session) return;
         var atEnd = _scroller.VerticalOffset >= _scroller.ScrollableHeight - 60;
-        _title.Text = session.Title.ToUpperInvariant();
+        _title.Text = session.Title;
         _composer.PlaceholderText = GroupRoomChrome.Placeholder(session.Title);
         if (!_roomGone) _status.Text = session.RoomStatusLine;
         ShowAvatar(session);

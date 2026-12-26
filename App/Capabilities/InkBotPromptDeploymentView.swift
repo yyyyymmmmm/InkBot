@@ -190,7 +190,7 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
 
     var body: some View {
         NavigationStack {
-            List {
+            List { Group {
                 Section {
                     LabeledContent("Agent", value: agent)
                     LabeledContent("Location", value: snapshot?.location ?? templateID)
@@ -215,7 +215,8 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                         options(item)
                     }
                 }
-            }
+            }.inkBotMacSettingsRowInsets() }
+            .inkBotSettingsSpacing()
             .inkBotGroupedPage()
             .listStyle(.insetGrouped)
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
@@ -236,7 +237,7 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                         if choice == .keep { dismiss() } else { confirming = true }
                     } label: {
                         Text(buttonTitle).frame(maxWidth: .infinity)
-                    }.buttonStyle(.borderedProminent).controlSize(.large)
+                    }.inkBotProminentButtonStyle().controlSize(.large)
                         .padding().background(.bar)
                         .disabled(working || noChangeHint != nil || (choice != .keep && (!writable || item.target(choice, text: memoryText, index: entryIndex) == nil)))
                         .accessibilityIdentifier("inkbot.template.submit")
@@ -282,10 +283,11 @@ nonisolated struct InkBotPromptSnapshot: Decodable {
                         if let limit = item.memoryLimit {
                             let used = item.current.unicodeScalars.count + memoryText.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count
                             let total = used + (choice == .replace ? -entries[entryIndex].unicodeScalars.count : entries.isEmpty ? 0 : 3)
-                            Text("\(total) / \(limit) characters").font(Font.inkBot(.caption)).foregroundStyle(total > limit ? Color.inkBotRed : Color.inkBotLabel2)
+                            Text("\(total) / \(limit) characters").font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(total > limit ? Color.inkBotRed : Color.inkBotLabel2)
                         }
                         if let hint = noChangeHint {
-                            Text(hint).font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
+                            Text(hint).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }

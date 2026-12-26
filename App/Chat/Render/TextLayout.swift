@@ -656,6 +656,16 @@ nonisolated struct BubbleLayout: @unchecked Sendable {
     var faceSender: ChatSender? = nil
 }
 
+/// The first wait, live work, and settled summary share the same leading edge, baseline and tap height.
+nonisolated enum WorkLineMetrics {
+    static func side(_ style: ChatStyle) -> CGFloat { max(dp(22), style.toolGlyph) }
+    static func textX(_ style: ChatStyle) -> CGFloat { ChatMetrics.toolRowPadH + side(style) + dp(10) }
+    static func height(_ style: ChatStyle) -> CGFloat {
+        let textHeight = ceil(style.tool.lineHeight) * (style.isAccessibilitySize ? 2 : 1)
+        return max(dp(44), max(textHeight, side(style)) + 2 * ChatMetrics.toolRowPadV)
+    }
+}
+
 nonisolated struct ToolRowLayout: @unchecked Sendable {
     var rowFrame: CGRect              // the 40 pt line
     var title: String
@@ -668,7 +678,15 @@ nonisolated struct ToolRowLayout: @unchecked Sendable {
     var single: Bool
     /// Open run: the inset card and its step lines (titles, metas).
     var cardFrame: CGRect
-    var steps: [(title: String, meta: String?, frame: CGRect, failed: Bool, live: Bool)]
+    struct Step {
+        var title: String
+        var meta: String?
+        var frame: CGRect
+        var failed: Bool
+        var live: Bool
+        var glyph: ChatGlyph?
+    }
+    var steps: [Step]
     /// Open thought: its text inside the card.
     var thoughtText: TextKitLayout?
     var thoughtFrame: CGRect
@@ -732,6 +750,7 @@ nonisolated struct WaitingLayout: @unchecked Sendable {
     var capsule: CGRect
     /// Where the wait text ("Ivy is thinking…", then the timer) starts; one line, centred on the capsule.
     var textFrame: CGRect
+    var workFrame: CGRect? = nil
 }
 
 nonisolated struct RowLayout: @unchecked Sendable {
@@ -845,8 +864,27 @@ nonisolated enum TextLayout {
             return ModelFallbackCardLayout.layout(fallback, width: width, gap: gap, style: style)
         case .toolRun(let t):
             if let line = t.line {                          // Tool Call Style › One Line: the reply's line
+                let opensStep = t.opensSingleStep
+                if let title = line.processTitle {
+                    let opened = t.expanded && !opensStep && (!t.tools.isEmpty || line.hasDetail)
+                    // A quiet disclosure can sit above streaming text. It says nothing
+                    // about success, and elapsed times belong in the detail view.
+                    let glyph: ChatGlyph = line.awaitingInput ? .clock : line.failed ? .error : .note
+                    // Inline expansion (Catalyst) follows the same visibility rules as the phone sheet.
+                    let detail: String? = {
+                        guard opened else { return nil }
+                        guard let plan = line.plan else { return line.thought }
+                        guard let thought = line.thought, thought != plan.text else { return plan.text }
+                        return [plan.text, String(localized: "Summary"), thought].joined(separator: "\n\n")
+                    }()
+                    return toolRow(title: title, glyph: glyph, meta: nil, metaIsError: false,
+                                   live: t.live && !line.awaitingInput && !line.failed && !line.stopped,
+                                   expanded: opened, single: opensStep,
+                                   steps: opened ? t.tools : [], thought: detail,
+                                   gap: gap, width: width, style: style, capsSteps: true,
+                                   asked: line.plan == nil ? "" : String(localized: "Plan for this turn"), process: true)
+                }
                 let failed = t.tools.filter { $0.state == .failed }.count
-                let opensStep = t.tools.count == 1 && line.thought == nil
                 // [chat-refine] A summary too long for its row gives way to its count, whole, instead of being cut.
                 let swapped = oneLineSwaps(line, group: t.group, failed: failed, width: width, style: style)
                 var layout = toolRow(title: swapped ? line.short ?? line.title : line.title, glyph: line.glyph,
@@ -953,11 +991,11 @@ nonisolated enum TextLayout {
         case .error(let e):
             return errorCard(e, gap: gap, width: width, style: style)
         case .sendState(let state):
-            // One line under your bubble, trailing, Footnote: red and a button when it offers Check (spec 06 §5.6.4).
-            let color = state.actionable ? ChatPalette.red : ChatPalette.lineInk
+            // Reserve red for an explicit rejection. A missing receipt only offers a read-only check.
+            let color = state.rejected ? ChatPalette.red : (state.actionable ? ChatPalette.tintText : ChatPalette.lineInk)
             let w = width - 2 * ChatMetrics.sideInset - dp(12)
             let tk = TextKitLayout(line(state.text, font: style.notice, color: color, align: .right), width: w)
-            let rowH = max(32, tk.size.height + dp(8))
+            let rowH = max(state.actionable ? 44 : 32, tk.size.height + dp(8))
             let frame = CGRect(x: ChatMetrics.sideInset + dp(6), y: gap + (rowH - tk.size.height) / 2, width: w, height: tk.size.height)
             let textW = min(w, tk.lastLineMaxX > 0 ? tk.size.width : w)
             let tapW = max(44, textW + 24)
@@ -977,6 +1015,18 @@ nonisolated enum TextLayout {
         case .thread(let t):
             return ThreadRows.layout(t, row: row, width: width, style: style, keep: keep)   // [threads]
         case .waiting(let waiting):
+            if waiting.workLine && !waiting.plain {
+                let frame = CGRect(x: ChatMetrics.sideInset, y: max(0, gap), width: replyWidth(width),
+                                   height: WorkLineMetrics.height(style))
+                let side = WorkLineMetrics.side(style)
+                let orb = CGRect(x: frame.minX + ChatMetrics.toolRowPadH, y: (frame.midY - side / 2).rounded(),
+                                 width: side, height: side)
+                let left = WorkLineMetrics.textX(style)
+                let text = CGRect(x: frame.minX + left, y: frame.minY, width: max(0, frame.width - left - ChatMetrics.toolRowPadH),
+                                  height: frame.height)
+                return RowLayout(height: ceil(frame.maxY), content: .waiting(WaitingLayout(
+                    face: nil, capsule: orb, textFrame: text, workFrame: frame)))
+            }
             let textH = ceil(style.notice.lineHeight)
             let h = max(30, textH)
             // [groups] A room's typing row leaves the face column free (the face sits in it).
@@ -1734,11 +1784,13 @@ nonisolated enum TextLayout {
     private static func toolRow(title: String, glyph: ChatGlyph, meta: String?, metaIsError: Bool, live: Bool, expanded: Bool,
                                 single: Bool, steps: [ToolCall], thought: String?, gap: CGFloat, width: CGFloat,
                                 style: ChatStyle, thoughtLinks: ResultLinks = .none, capsSteps: Bool = false,
-                                asked: String = "", centered: Bool = false) -> RowLayout {
+                                asked: String = "", centered: Bool = false, process: Bool = false) -> RowLayout {
         let lineH = ceil((centered ? style.notice : style.tool).lineHeight)
         // A negative gap pulls the row into its neighbour's padding (adjacent runs read as one list).
         let topPad = ChatMetrics.toolRowPadV + min(0, gap)
-        let rowH = max(ChatMetrics.toolRowMin + min(0, gap), topPad + lineH + ChatMetrics.toolRowPadV)
+        let minimum = glyph == .thinking && !centered ? dp(44) : ChatMetrics.toolRowMin + min(0, gap)
+        let rowH = process ? WorkLineMetrics.height(style)
+                           : max(minimum, topPad + lineH + ChatMetrics.toolRowPadV)
         let top = max(0, gap)
         // [updates] A group's line spans the chat (the cell centres its words in it).
         let rowFrame = CGRect(x: ChatMetrics.sideInset, y: top, width: centered ? width - 2 * ChatMetrics.sideInset : replyWidth(width),
@@ -1748,7 +1800,7 @@ nonisolated enum TextLayout {
         // card). A group's members are in its sheet (UpdatesSheet.swift).
         var height = top + rowH
         var cardFrame = CGRect.zero
-        var stepLines: [(String, String?, CGRect, Bool, Bool)] = []
+        var stepLines: [ToolRowLayout.Step] = []
         var thoughtTK: TextKitLayout?
         var thoughtFrame = CGRect.zero
         var firstStep = 0
@@ -1758,33 +1810,58 @@ nonisolated enum TextLayout {
             // centred in the whole width), 4 pt under it.
             let cardW = centered ? UpdateCard.width(width) : replyWidth(width)
             let cardX = centered ? UpdateCard.x(width) : ChatMetrics.sideInset
+            let leading = process ? WorkLineMetrics.textX(style) : dp(12)
+            let stepLeft = process ? ChatMetrics.toolRowPadH : dp(12)
+            let trailing = stepLeft
+            let textWidth = max(1, cardW - leading - trailing)
             var y: CGFloat = 0
             if let thought {
-                let tk = TextKitLayout(askedText(asked, then: resultText(thought, links: thoughtLinks, style: style), style: style),
-                                       width: cardW - 24)
+                let body = resultText(thought, links: thoughtLinks, style: style)
+                let content: NSAttributedString
+                if process && !asked.isEmpty {
+                    let spacing = NSMutableParagraphStyle()
+                    spacing.paragraphSpacing = dp(4)
+                    let plan = NSMutableAttributedString(string: asked + "\n", attributes: [
+                        .font: style.timeBold, .foregroundColor: ChatPalette.label, .paragraphStyle: spacing,
+                    ])
+                    plan.append(body)
+                    content = plan
+                } else {
+                    content = askedText(asked, then: body, style: style)
+                }
+                let tk = TextKitLayout(content, width: textWidth)
                 thoughtTK = tk
-                thoughtFrame = CGRect(x: dp(12), y: dp(10), width: tk.size.width, height: tk.size.height)
-                y = 10 + tk.size.height + dp(10)
+                thoughtFrame = CGRect(x: leading, y: process ? dp(8) : dp(10), width: tk.size.width, height: tk.size.height)
+                y = thoughtFrame.maxY + dp(10)
             }
             do {   // One Line opens on its thought and its steps together; other rows have one or the other
-                let stepH = max(ChatMetrics.stepMinHeight, ChatMetrics.stepPadV * 2 + lineH)
+                let stepTextH = process && style.isAccessibilitySize ? ceil(style.notice.lineHeight) * 2 : lineH
+                let stepH = max(process ? dp(47) : ChatMetrics.stepMinHeight, ChatMetrics.stepPadV * 2 + stepTextH)
                 // A long opened One Line card (past 12 steps) keeps its last 10: the rest are a row away in the Steps
                 // sheet, and "Show Less" under them closes it without a scroll back to the line.
                 let capped = capsSteps && steps.count > 12
                 if capped {
                     firstStep = steps.count - 10
-                    showAllFrame = CGRect(x: dp(12), y: y, width: cardW - 24, height: stepH)
+                    showAllFrame = CGRect(x: leading, y: y, width: textWidth, height: stepH)
                     y += stepH
                 }
                 for call in steps[firstStep...] {
-                    let stepTitle = ChatRunSummary.summarize([call], live: live && call.state == .running)
-                    stepLines.append((stepTitle, call.state == .failed ? String(localized: "Failed") : nil,
-                                      CGRect(x: dp(12), y: y, width: cardW - 24, height: stepH), call.state == .failed,
-                                      call.state == .running))
+                    let running = live && call.state == .running
+                    let stepTitle = process ? StepLineCell.words(call, line: ToolLines.line(call))
+                                            : ChatRunSummary.summarize([call], live: running)
+                    let note: String?
+                    if call.state == .failed { note = String(localized: "Failed") }
+                    else if running { note = process ? nil : String(localized: "Running") }
+                    else if process, let seconds = call.durationSeconds { note = OneLineRow.elapsed(seconds) }
+                    else { note = nil }
+                    stepLines.append(.init(title: stepTitle, meta: note,
+                                           frame: CGRect(x: stepLeft, y: y, width: max(0, cardW - stepLeft - trailing), height: stepH),
+                                           failed: call.state == .failed, live: running,
+                                           glyph: process ? ChatGlyph.step(call) : nil))
                     y += stepH
                 }
                 if capped {
-                    showLessFrame = CGRect(x: dp(12), y: y, width: cardW - 24, height: stepH)
+                    showLessFrame = CGRect(x: leading, y: y, width: textWidth, height: stepH)
                     y += stepH
                 }
             }
@@ -1799,7 +1876,7 @@ nonisolated enum TextLayout {
         }
         var layout = ToolRowLayout(rowFrame: rowFrame, title: title, glyph: glyph, meta: meta, metaIsError: metaIsError,
                                    live: live, expanded: expanded, single: single, cardFrame: cardFrame,
-                                   steps: stepLines.map { (title: $0.0, meta: $0.1, frame: $0.2, failed: $0.3, live: $0.4) },
+                                   steps: stepLines,
                                    thoughtText: thoughtTK, thoughtFrame: thoughtFrame)
         layout.firstStep = firstStep
         layout.stepCount = steps.count

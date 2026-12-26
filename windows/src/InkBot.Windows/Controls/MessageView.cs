@@ -18,7 +18,7 @@ namespace InkBot.Controls;
 
 /// One message, drawn as the Mac's transcript (App/Chat/ChatRow.swift, Cells/ChatCells.swift): a centred day line
 /// ("Today 11:13 AM") when the day changes; your coloured bubble on the right; a reply on the left, boxed unless
-/// the look asks for plain replies, its time at the end of the run; steps folded into one quiet centred line ("Checked how
+/// the look asks for plain replies, its time at the end of the run; steps folded into one leading line ("Checked how
 /// to use web search, explored big.txt, ran 1 command ⌄") that opens on its steps (Tool Call Style: Rows, One Line,
 /// At the Bottom, Bubbles, In Header); thoughts, error cards, "Stopped", Tapbacks; and the right-click menu (Copy,
 /// Share…, Select Text, React, Show / Hide Steps).
@@ -104,8 +104,8 @@ public sealed partial class MessageView : ContentControl
     private static bool HasChatBackground()
     {
         if (ThemeService.State.DesktopLook || ThemeService.SystemHighContrast) return false;
-        var app = BackdropPainter.Prefs.Load(BackdropPlace.App);
-        var chats = BackdropPainter.Prefs.Load(BackdropPlace.Chats);
+        var app = BackdropPainter.Prefs.LoadWallpaper(BackdropPlace.App);
+        var chats = BackdropPainter.Prefs.LoadWallpaper(BackdropPlace.Chats);
         return chats.EffectiveSource(app) != null;
     }
 
@@ -504,7 +504,7 @@ public sealed partial class MessageView : ContentControl
             // then cards that appeared after prose, then trailing action/files rows.
             var isTrailingChrome = Equals(row.Tag, "chat.reply.actions")
                 || Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(row) == "chat.files-changed";
-            if (!emittedBefore && !Equals(row.Tag, QuietFoldTag))
+            if (!emittedBefore && !Equals(row.Tag, QuietFoldTag) && !Equals(row.Tag, "chat.work-line"))
             {
                 emittedBefore = true;
                 foreach (var c in beforeProseCards) yield return c;
@@ -669,11 +669,10 @@ public sealed partial class MessageView : ContentControl
 
     private static Rgba ResolveChatBackdropTint(ThemeTokens tokens, bool dark)
     {
-        var app = BackdropPainter.Prefs.Load(BackdropPlace.App);
-        var chats = BackdropPainter.Prefs.Load(BackdropPlace.Chats);
+        var app = BackdropPainter.Prefs.LoadWallpaper(BackdropPlace.App);
+        var chats = BackdropPainter.Prefs.LoadWallpaper(BackdropPlace.Chats);
         var source = chats.EffectiveSource(app);
         if (source == null) return tokens.Tint;
-        if (source.IsSolid) return BackdropCatalog.ResolveSolidBase(source, dark, tokens.Tint);
         if (source is BackdropSource.Preset p && BackdropCatalog.Find(p.Id) is { } info)
             return p.Id == "glow" ? OkLabSolidAdapt.Adapt(tokens.Tint, dark, isTint: true) : Rgba.Hex(dark ? info.DarkHex : info.LightHex);
         return tokens.Tint;
@@ -1075,34 +1074,61 @@ public sealed partial class MessageView : ContentControl
     /// thought and steps; a step's row opens that step in the inspector.
     private FrameworkElement StepLine(MessageItem item, StepsRow s)
     {
-        var key = $"{item.Id}|{s.Key}";
+        var key = $"{item.Owner?.ScopeKey}|{item.Id}|{s.Key}";
+        // Live expansion belongs only to this run. Settled replies start collapsed.
+        if (s.IsLine)
+        {
+            if (s.Live || item.Display.Context.WaitsOnUser) key += "|live";
+            else Expanded.Remove(key + "|live");
+        }
         var open = Expanded.Contains(key);
+        var failed = s.Steps.Any(t => t.State == ToolState.Failed) || item.Message.Error != null;
+        var ink = failed ? "SystemFillColorCriticalBrush" : s.Live || item.Display.Context.WaitsOnUser
+            ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush";
+        var heading = open && s.IsLine && s.Live && s.Steps.Any(t => t.State == ToolState.Running)
+            ? s.Steps.Count == 1 ? "Working" : $"Working · {s.Steps.Count} steps"
+            : s.Title;
         var title = new TextBlock
         {
-            Text = s.Title, FontSize = s.IsLine ? Type.Footnote.Size : Type.Subhead.Size, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Res<Brush>("TextFillColorSecondaryBrush"),
+            Text = heading, FontSize = Type.Subhead.Size, TextTrimming = TextTrimming.CharacterEllipsis,
+            FontWeight = s.Live || failed ? FontWeights.SemiBold : FontWeights.Normal,
+            VerticalAlignment = VerticalAlignment.Center, Foreground = Res<Brush>(ink),
         };
-        if (s.Short is { } brief) ToolTipService.SetToolTip(title, s.Title);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.Children.Add(s.Live
-            ? new ProgressRing { IsActive = true, Width = 12, Height = 12, VerticalAlignment = VerticalAlignment.Center }
-            : new FontIcon { Glyph = Glyph(s.Glyph), FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Res<Brush>("TextFillColorSecondaryBrush") });
+            ? WorkingRingView.Mark()
+            : new FontIcon { Glyph = failed ? "\uE783" : item.Message.Interrupted ? "\uE71A" : Glyph(s.Glyph), FontSize = 14,
+                VerticalAlignment = VerticalAlignment.Center, Foreground = Res<Brush>(ink) });
+        Grid.SetColumn(title, 1);
         row.Children.Add(title);
-        if (s.Meta is { } meta && s.Short == null)
-            row.Children.Add(new TextBlock { Text = meta, FontSize = Type.Footnote.Size, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Res<Brush>("TextFillColorTertiaryBrush") });
-        row.Children.Add(new FontIcon { Glyph = open ? "" : "", FontSize = 9, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Res<Brush>("TextFillColorSecondaryBrush") });
+        if (s.Meta != null || s.Live)
+        {
+            var time = new TextBlock { Text = s.Meta ?? "", FontSize = Type.Footnote.Size, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = Res<Brush>("TextFillColorSecondaryBrush") };
+            if (s.Live && s.Meta == null && item.Owner?.WorkStartedAt is { } start)
+                AttachWorkClock(time, start);
+            Grid.SetColumn(time, 2);
+            row.Children.Add(time);
+        }
+        var arrow = new FontIcon { Glyph = open ? "\uE70E" : "\uE70D", FontSize = 10,
+            VerticalAlignment = VerticalAlignment.Center, Foreground = Res<Brush>("TextFillColorSecondaryBrush") };
+        Grid.SetColumn(arrow, 3);
+        row.Children.Add(arrow);
         var button = new Button
         {
             Content = row, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0),
-            Padding = new Thickness(6, 3, 6, 3), CornerRadius = new CornerRadius(6),
-            HorizontalAlignment = s.IsLine ? HorizontalAlignment.Center : HorizontalAlignment.Left,
+            Padding = new Thickness(6, 3, 6, 3), CornerRadius = new CornerRadius(6), MinHeight = 40,
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        AutomationName(button, s.Title + (s.Meta is { } m2 ? ", " + m2 : ""));
+        ToolTipService.SetToolTip(button, s.Title);
+        AutomationName(button, heading + (s.Meta is { } m2 ? ", " + m2 : "") + (open ? ", Collapse" : ", Expand"));
         button.Click += (_, _) => { if (!Expanded.Remove(key)) Expanded.Add(key); Redraw(); };
-        var stack = new StackPanel { Margin = new Thickness(Side - 6, 6, Side, 6), Tag = open ? null : QuietFoldTag };
+        var stack = new StackPanel { Margin = new Thickness(Side - 6, 2, Side, 2), MaxWidth = Column,
+            HorizontalAlignment = HorizontalAlignment.Left, Tag = open ? "chat.work-line" : QuietFoldTag };
         stack.Children.Add(button);
         if (open)
         {
@@ -1119,7 +1145,36 @@ public sealed partial class MessageView : ContentControl
         return stack;
     }
 
-    /// One step as the Steps list shows it: its emoji, its words ("Ran a command"), the command's first lines, the
+    // Only the live label ticks. Streaming redraws reuse the turn start and never invalidate a whole message.
+    private static void AttachWorkClock(TextBlock time, long start)
+    {
+        Microsoft.UI.Dispatching.DispatcherQueueTimer? timer = null;
+        void Tick()
+        {
+            var seconds = (int)Math.Max(0, (Environment.TickCount64 - start) / 1000);
+            time.Text = seconds >= 10 ? StepWords.FormatElapsed(seconds) : "";
+        }
+        time.Loaded += (_, _) =>
+        {
+            if (timer != null) return;
+            Tick();
+            timer = time.DispatcherQueue.CreateTimer();
+            timer.Interval = TimeSpan.FromSeconds(1);
+            timer.IsRepeating = true;
+            timer.Tick += OnTick;
+            timer.Start();
+        };
+        void OnTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args) => Tick();
+        time.Unloaded += (_, _) =>
+        {
+            if (timer == null) return;
+            timer.Stop();
+            timer.Tick -= OnTick;
+            timer = null;
+        };
+    }
+
+    /// One step as the Steps list shows it: its glyph, its words ("Ran a command"), the command's first lines, the
     /// time or "Failed". A click opens the step sheet in the inspector.
     internal static FrameworkElement StepRow(MessageItem? item, ToolCall call, Action? open = null)
     {
@@ -1128,7 +1183,8 @@ public sealed partial class MessageView : ContentControl
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(new TextBlock { Text = line.Emoji, FontSize = 13, VerticalAlignment = VerticalAlignment.Top });
+        grid.Children.Add(new FontIcon { Glyph = Glyph(RunSummary.GlyphFor(RunSummary.Summarize([call], false))),
+            FontSize = 13, VerticalAlignment = VerticalAlignment.Top, Foreground = Res<Brush>("TextFillColorSecondaryBrush") });
         var words = new StackPanel();
         words.Children.Add(new TextBlock
         {
@@ -1148,13 +1204,15 @@ public sealed partial class MessageView : ContentControl
         Grid.SetColumn(words, 1);
         grid.Children.Add(words);
         var failed = call.State == ToolState.Failed;
-        FrameworkElement meta = call.State == ToolState.Running
-            ? new ProgressRing { IsActive = true, Width = 12, Height = 12 }
-            : new TextBlock
-            {
-                Text = failed ? "Failed" : call.DurationSeconds is { } d ? StepWords.FormatDuration(d) : "", FontSize = Type.Footnote.Size,
-                Foreground = Res<Brush>(failed ? "SystemFillColorCriticalBrush" : "TextFillColorTertiaryBrush"),
-            };
+        var meta = new TextBlock
+        {
+            Text = failed ? "Failed" : call.State == ToolState.Running
+                ? item?.Display.Context.WaitsOnUser == true ? "Waiting"
+                    : item?.Message.Interrupted == true ? "Stopped"
+                    : item?.Display.Context.Working == false ? "Unconfirmed" : "Running"
+                : call.DurationSeconds is { } d ? StepWords.FormatDuration(d) : "",
+            FontSize = Type.Footnote.Size, Foreground = Res<Brush>(failed ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush"),
+        };
         meta.VerticalAlignment = VerticalAlignment.Top;
         Grid.SetColumn(meta, 2);
         grid.Children.Add(meta);
@@ -1438,7 +1496,9 @@ public sealed partial class MessageView : ContentControl
         var ctx = new MessageMenuContext(
             Streaming: m.IsStreaming, Running: owner?.Busy == true,
             Latest: owner != null && reply && Hermes.Core.Chat.ChatActionRules.LatestReplyId(owner.Session.Messages) == m.Id,
-            ShowSteps: owner != null && reply && hide && ReplyLayout.HasSteps(m) ? !owner.Revealed(m.Id) : null,
+            ShowSteps: owner != null && reply && hide && !item.Display.Context.Working && !item.Display.Context.WaitsOnUser
+                && !ReplyLayout.RetainsWorkLine(m) && (ReplyLayout.HasSteps(m) || (item.Display.Context.ShowReasoning
+                    && m.Parts.Any(p => p is ReasoningPart r && !string.IsNullOrWhiteSpace(r.Text)))) ? !owner.Revealed(m.Id) : null,
             CanEdit: rewindable, CanRewind: rewindable,
             // [WIN-UNDELIVERED-ACTIONS] Send Again and Delete on your unconfirmed send (ChatMenus `ctx.undelivered`).
             Undelivered: owner != null && !reply && Hermes.Core.Chat.ChatSession.IsUndelivered(m),

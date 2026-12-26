@@ -118,6 +118,19 @@ public sealed partial class ChatViewModel : Observable, IAsyncDisposable
 
     private static string Capitalized(string s) => char.ToUpperInvariant(s[0]) + s[1..];
 
+    // Stored styles remain readable for older versions. No stored choice moves a live row.
+    internal static ToolCallStyle PresentationStyle { get; set; } = ToolCallStyle.Line;
+    private bool _waitsOnUser;
+    // Elapsed time since this window first observed the turn. Do not infer a start from a historical prompt.
+    internal long? WorkStartedAt { get; private set; }
+    internal void SetWaitsOnUser(bool value)
+    {
+        if (_waitsOnUser == value) return;
+        _waitsOnUser = value;
+        _streamLayout = null;
+        OnChanged();
+    }
+
     /// Show Steps / Hide Steps on a reply (After Reply › Hide, the message menu).
     public void ToggleSteps(string messageId)
     {
@@ -157,7 +170,7 @@ public sealed partial class ChatViewModel : Observable, IAsyncDisposable
     }
 
     private (bool, ToolCallStyle, bool, bool, DateTime) LayoutKey() =>
-        (ChatDisplaySettings.FewerTimestamps, ChatDisplaySettings.Style, ChatDisplaySettings.HidesSteps,
+        (ChatDisplaySettings.FewerTimestamps, PresentationStyle, ChatDisplaySettings.HidesSteps,
             ShowReasoning?.Invoke(Session) ?? true, DateTime.Today);
 
     private void Apply()
@@ -168,6 +181,9 @@ public sealed partial class ChatViewModel : Observable, IAsyncDisposable
         var messages = Session.Messages;
         Busy = Session.Busy;
         Status = Session.Status;
+        if ((Busy || Session.ExternalWorking) && Session.WaitingForOwner == null)
+            WorkStartedAt ??= Environment.TickCount64;
+        else WorkStartedAt = null;
         if (UpdateTail(messages)) { ItemsChanged?.Invoke(); return; }
         var tidy = _declutter?.Get(scope).Tidy;
         var projection = TranscriptFilter.Project(
@@ -286,7 +302,7 @@ public sealed partial class ChatViewModel : Observable, IAsyncDisposable
         var turn = ExternalSurfaces.Transcript(Session.Busy, Session.ExternalWorking, Session.WaitingForOwner != null);
         var busy = turn.Running;
         var fewer = ChatDisplaySettings.FewerTimestamps;
-        var style = ChatDisplaySettings.Style;
+        var style = PresentationStyle;
         var hide = ChatDisplaySettings.HidesSteps;
         var showReasoning = ShowReasoning?.Invoke(Session) ?? true;
         var now = DateTimeOffset.Now;
@@ -320,6 +336,7 @@ public sealed partial class ChatViewModel : Observable, IAsyncDisposable
                 Revealed = _revealed.Contains(m.Id),
                 ShowReasoning = showReasoning,
                 Working = working,
+                WaitsOnUser = _waitsOnUser && i == lastAssistant && i > lastUser,
                 RunningTail = busy && i == messages.Count - 1,
                 // [WIN-OWN-TURN-ROWS] The other process's turn: its live step line on the last row only (`externalTail`).
                 ExternalTail = turn.ExternalTail(i, messages.Count),

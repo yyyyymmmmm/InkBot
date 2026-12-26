@@ -58,7 +58,7 @@ final class SelectTextViewController: UIViewController, UITextViewDelegate {
         view.addSubview(textView)
         errorLabel.font = InkBotFont.preferred(.footnote)
         errorLabel.adjustsFontForContentSizeCategory = true
-        errorLabel.textColor = .systemRed
+        errorLabel.textColor = ChatPalette.red
         errorLabel.textAlignment = .center
         errorLabel.isHidden = true
         errorLabel.translatesAutoresizingMaskIntoConstraints = false

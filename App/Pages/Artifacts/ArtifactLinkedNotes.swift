@@ -59,7 +59,16 @@ enum ArtifactLinkedNotes {
                 wire(viewer, record: record, client: client, account: account)
                 return viewer
             }
-            page.show(from: from)
+            // Linked notes are a reading history. Keep a single sheet and let
+            // Back return to the previous note, including its scroll position.
+            if let source = from.parent as? InkFilePage, let nav = source.navigationController {
+                guard nav.topViewController === source, source.valid(), !nav.isBeingDismissed,
+                      nav.transitionCoordinator == nil, source.presentedViewController == nil else { return }
+                page.valid = { [weak source] in source?.valid() == true }
+                nav.pushViewController(page, animated: !InkBotMotion.reduced)
+            } else {
+                page.show(from: from)
+            }
             return
         }
         guard case .text(let markdown, let language) = opening else {
@@ -88,7 +97,7 @@ enum ArtifactLinkedNotes {
             quickLook(record, url: url, from: viewer, client: client, kept: box.data)
         }
         wire(viewer, record: record, client: client, account: account)
-        from.navigationController?.pushViewController(viewer, animated: true)
+        from.navigationController?.pushViewController(viewer, animated: !InkBotMotion.reduced)
     }
 
     /// What the note's download gave, kept for Share and Quick Look (main actor only).

@@ -75,6 +75,40 @@ struct ProjectLookMark: View {
     }
 }
 
+/// The same editable, two-line summary in New Project and Project Settings.
+struct ProjectLookLinkLabel: View {
+    let look: ProjectLook
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let tint = look.color.map { Color(uiColor: SessionsOrganizer.uiColor($0)) }
+        let compact = !Theme.isDesktop && !typeSize.isAccessibilitySize && InkBotListStyle.compact
+        let side: CGFloat = Theme.isDesktop ? dp(36) : InkBotListStyle.avatar
+        HStack(spacing: InkBotSpace.s12) {
+            RoundedRectangle(cornerRadius: InkBotShape.radius(10, .control), style: .continuous)
+                .fill(tint.map { $0.opacity(look.emoji != nil ? 0.24 : 0.16) } ?? Color.inkBotFill3)
+                .frame(width: side, height: side)
+                .overlay { ProjectLookMark(look: look, size: 20, defaultFilled: false) }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: compact ? InkBotSpace.s2 : InkBotSpace.s4) {
+                Text("Icon & Color")
+                    .font(Font.inkBot(compact ? .subheadline : .body, weight: .medium))
+                    .foregroundStyle(Color.inkBotLabel)
+                Text(look.summaryLabel)
+                    .font(Font.inkBot(compact || Theme.isDesktop ? .footnote : .subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: InkBotSpace.s8)
+            SettingsChevron()
+        }
+        .padding(.vertical, InkBotSpace.s2)
+        .contentShape(Rectangle())
+    }
+}
+
 /// Live preview of how the project's badge and Sessions pill appear.
 struct ProjectLookPreview: View {
     var name: String
@@ -343,11 +377,18 @@ struct ProjectLookPickerView: View {
         .padding(.vertical, dp(6))
     }
 
+    private var selectedSymbolInk: Color {
+        guard let index = look.color else { return .inkBotOnTintFill }
+        let rgb = SessionColors.rgb(index)
+        let swatch = RGBA(unit: rgb.red, rgb.green, rgb.blue)
+        return swatch.contrast(with: .white) > swatch.contrast(with: .black) ? .white : .black
+    }
+
     private var symbolGrid: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: InkBotFont.scaled(44)), spacing: dp(8))], spacing: dp(8)) {
             ForEach(ProjectLook.symbols, id: \.name) { item in
                 let chosen = look.symbol == item.name
-                let glyphColor: Color = chosen ? .white : (look.color.map { Color(uiColor: SessionsOrganizer.uiColor($0)) } ?? Color.inkBotLabel)
+                let glyphColor = chosen ? selectedSymbolInk : (look.color == nil ? Color.inkBotLabel : accentColor)
                 Button {
                     Haptics.play(.selection)
                     if chosen {

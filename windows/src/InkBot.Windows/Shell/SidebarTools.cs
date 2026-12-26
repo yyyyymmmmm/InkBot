@@ -16,8 +16,6 @@ namespace InkBot.Shell;
 /// Sizes, words and inks are `Hermes.Core.Shell.SidebarSearch`.
 public static class SidebarTools
 {
-    private const string Glass = "\uE721", Pencil = "\uE70F";
-
     /// The row for the open sidebar or the rail. `openQuickly` is the shell's own Ctrl+K action; `newChat` its Ctrl+N.
     public static FrameworkElement Build(bool rail, Action openQuickly, Action newChat)
     {
@@ -60,11 +58,7 @@ public static class SidebarTools
         inside.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(15) });
         inside.ColumnDefinitions.Add(new ColumnDefinition());
         inside.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var glass = new FontIcon
-        {
-            Glyph = Glass, FontSize = SidebarSearch.GlassSize, Foreground = Res("InkBotLabel2Brush"),
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        };
+        var glass = InkGlyph.Search(SidebarSearch.GlassSize);
         var word = new TextBlock
         {
             Text = SidebarSearch.SearchName, FontSize = SidebarSearch.WordSize, Foreground = Res("InkBotLabel2Brush"),
@@ -88,7 +82,7 @@ public static class SidebarTools
         Well(compose);
         compose.Width = side;
         compose.Height = side;
-        compose.Content = new FontIcon { Glyph = Pencil, FontSize = SidebarSearch.ComposeGlyphSize(rail: false), Foreground = Res("InkBotLabelBrush") };
+        compose.Content = InkGlyph.Compose(SidebarSearch.ComposeGlyphSize(rail: false));
         Grid.SetColumn(compose, 1);
         row.Children.Add(compose);
         return row;
@@ -106,8 +100,8 @@ public static class SidebarTools
             b.Width = side;
             b.Height = side;
         }
-        search.Content = new FontIcon { Glyph = Glass, FontSize = SidebarSearch.RailGlassSize, Foreground = Res("InkBotLabel2Brush") };
-        compose.Content = new FontIcon { Glyph = Pencil, FontSize = SidebarSearch.ComposeGlyphSize(rail: true), Foreground = Res("InkBotLabel2Brush") };
+        search.Content = InkGlyph.Search(SidebarSearch.RailGlassSize);
+        compose.Content = InkGlyph.Compose(SidebarSearch.ComposeGlyphSize(rail: true), quiet: true);
         var pair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = SidebarSearch.RailGap, HorizontalAlignment = HorizontalAlignment.Center };
         pair.Children.Add(search);
         pair.Children.Add(compose);
@@ -116,27 +110,25 @@ public static class SidebarTools
             Height = 1, Width = SidebarSearch.RailRowWidth - 2 * SidebarSearch.RuleInset, HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, SidebarSearch.RuleGap, 0, SidebarSearch.RuleBottom),
         };
-        void Paint() => rule.Fill = Ink(rule.ActualTheme == ElementTheme.Dark, SidebarSearch.RuleAlpha(rule.ActualTheme == ElementTheme.Dark));
-        rule.Loaded += (_, _) => Paint();
-        rule.ActualThemeChanged += (_, _) => Paint();
+        rule.Fill = Res("InkBotSeparatorBrush");
         var column = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
         column.Children.Add(pair);
         column.Children.Add(rule);
         return column;
     }
 
-    /// A well: label ink at 6 % (white at 8 % dark), 10 % (13 %) under the pointer and while pressed; corners 9 (7 here).
+    /// Use shared live brushes so an open sidebar follows the current mode.
     private static void Well(Button button)
     {
         button.CornerRadius = new CornerRadius(SidebarSearch.WellCorner);
         var resources = new ResourceDictionary();
-        foreach (var (theme, dark) in new[] { ("Light", false), ("Dark", true) })
+        foreach (var theme in new[] { "Light", "Dark" })
         {
             var d = new ResourceDictionary
             {
-                ["ButtonBackground"] = Ink(dark, SidebarSearch.WellAlpha(dark)),
-                ["ButtonBackgroundPointerOver"] = Ink(dark, SidebarSearch.WellHoverAlpha(dark)),
-                ["ButtonBackgroundPressed"] = Ink(dark, SidebarSearch.WellHoverAlpha(dark)),
+                ["ButtonBackground"] = Res("InkBotSearchFillBrush"),
+                ["ButtonBackgroundPointerOver"] = Res("InkBotPressedBrush"),
+                ["ButtonBackgroundPressed"] = Res("InkBotPressedBrush"),
                 ["ButtonBorderBrush"] = new SolidColorBrush(Colors.Transparent),
                 ["ButtonBorderBrushPointerOver"] = new SolidColorBrush(Colors.Transparent),
                 ["ButtonBorderBrushPressed"] = new SolidColorBrush(Colors.Transparent),
@@ -144,12 +136,6 @@ public static class SidebarTools
             resources.ThemeDictionaries[theme] = d;
         }
         button.Resources = resources;
-    }
-
-    private static SolidColorBrush Ink(bool dark, double alpha)
-    {
-        var v = (byte)(dark ? 255 : 0);
-        return new SolidColorBrush(ColorHelper.FromArgb((byte)Math.Round(alpha * 255), v, v, v));
     }
 
     /// A press dims the glass, the word and the hint to half (the Mac's configurationUpdateHandler); the hint keeps its

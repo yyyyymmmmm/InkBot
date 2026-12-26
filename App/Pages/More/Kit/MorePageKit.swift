@@ -254,31 +254,41 @@ struct MoreBotPicker: View {
     /// [mac] Stress test 2026-10-28 round 8: the card's and the table row's sides, a List row's own inset.
     static let macSide: CGFloat = MacIdiom.pt(20)
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var phoneSelection: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4)))
+            : AnyLayout(HStackLayout(spacing: dp(12)))
+        return layout {
+            label
+                .fixedSize(horizontal: false, vertical: true)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            picker.labelsHidden()
+                .accessibilityLabel(title)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+
     @ViewBuilder private var phoneBody: some View {
         if row {
-            HStack(spacing: dp(12)) {
-                label
-                Spacer(minLength: 8)
-                picker.labelsHidden()
-            }
-            .accessibilityElement(children: .contain)
+            phoneSelection
         } else if card {
-            HStack(spacing: dp(12)) {
-                label
-                Spacer(minLength: 8)
-                picker.labelsHidden()
-            }
-            .padding(.leading, dp(16))
-            .padding(.trailing, dp(6))
-            .padding(.vertical, dp(6))
-            .frame(minHeight: dp(52))
-            // A List row's own card (inkBotGroupedCard is the page's grey in light, so the card vanished: UX study #94);
-            // in the Desktop Look the flat outlined box its lists draw.
-            .background(Theme.isDesktop ? Color.inkBotPage : Color(uiColor: InkBotPalette.card),
-                        in: RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: cardRadius, style: .continuous)
-                .strokeBorder(Theme.isDesktop ? Color.inkBotStroke : Color.clear, lineWidth: InkBotShape.hairline))
-            .accessibilityElement(children: .contain)
+            phoneSelection
+                .padding(.leading, dp(16))
+                .padding(.trailing, dp(6))
+                .padding(.vertical, dp(6))
+                .frame(minHeight: dp(52))
+                // A List row's own card (inkBotGroupedCard is the page's grey in light, so the card vanished: UX study #94);
+                // in the Desktop Look the flat outlined box its lists draw.
+                .background(Theme.isDesktop ? Color.inkBotPage : Color(uiColor: InkBotPalette.card),
+                            in: RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: cardRadius, style: .continuous)
+                    .strokeBorder(Theme.isDesktop ? Color.inkBotStroke : Color.clear, lineWidth: InkBotShape.hairline))
+                .accessibilityElement(children: .contain)
+        } else if typeSize.isAccessibilitySize {
+            phoneSelection
         } else {
             picker
         }

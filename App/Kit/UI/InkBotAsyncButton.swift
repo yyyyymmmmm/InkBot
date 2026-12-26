@@ -66,7 +66,7 @@ struct InkBotAsyncButton: View {
             // Size from both states, without running a hidden spinner or leaving an empty icon slot.
             ZStack {
                 HStack(spacing: dp(InkBotSpace.s6)) {
-                    if let symbol { Image(systemName: symbol) }
+                    if let symbol { InkActionIcon(symbol, size: InkBotFont.symbolSize(16, cap: 22)) }
                     Text(title)
                 }
                 .opacity(busy ? 0 : 1)

@@ -52,6 +52,8 @@ nonisolated enum SpeechOutcome: Equatable, Sendable {
     var messageId: String { get }
     /// The first audio left the speaker.
     var onStarted: (() -> Void)? { get set }
+    /// Sanitized streaming text, or the sentence queued for playback.
+    var onCaption: ((String) -> Void)? { get set }
     /// The whole reply so far (Markdown). Only the new part is sent.
     func append(_ fullTextSoFar: String)
     /// The reply is complete.
@@ -243,6 +245,8 @@ nonisolated enum PhoneVoiceStart: Sendable, Equatable { case gateway, chosen, re
     let messageId: String
     let owner: SpeechOwner
     var onStarted: (() -> Void)?
+    var onCaption: ((String) -> Void)?
+    private var streamCaption = ""
     private let profile: String?
     private let client: any GatewayClient
     private var host: TalkPlaybackHost?
@@ -472,6 +476,10 @@ nonisolated enum PhoneVoiceStart: Sendable, Equatable { case gateway, chosen, re
         }
         guard mode == .streaming, let socket else { return }
         if let next = text.nextStreamText(finished: finished) {
+            if let onCaption {
+                streamCaption = String((streamCaption + next).suffix(640))
+                onCaption(SpeechText.sanitizeForSpeech(streamCaption))
+            }
             socket.send(.string(VoiceWire.textFrame(next))) { _ in }
         }
         if finished, !doneSent {
@@ -565,6 +573,7 @@ nonisolated enum PhoneVoiceStart: Sendable, Equatable { case gateway, chosen, re
                 return
             }
             guard mode == .clips else { return }
+            onCaption?(current.sentence)
             becomeAudible()
             do {
                 try await output?.playClip(clip)
@@ -661,6 +670,7 @@ nonisolated enum PhoneVoiceStart: Sendable, Equatable { case gateway, chosen, re
                 VoiceEvents.note("speech: reading with the \(DeviceWord.name) voice (\(voice))")
             }
             do {
+                var announced = false
                 for try await piece in renderer.render(sentence) {
                     guard mode == .phone else { return }
                     if format?.rate != piece.sampleRate || format?.channels != piece.channels {
@@ -674,6 +684,10 @@ nonisolated enum PhoneVoiceStart: Sendable, Equatable { case gateway, chosen, re
                         streamStarted = true
                         streamRate = piece.sampleRate
                         channels = piece.channels
+                    }
+                    if !announced {
+                        announced = true
+                        onCaption?(sentence)
                     }
                     for slice in PhonePCMConvert.slices(piece) { output?.schedule(slice) }
                     becomeAudible()

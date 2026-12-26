@@ -1005,7 +1005,11 @@ final class OpenClawCronScratchpadModel {
             if clear { content = "" }
             saved = content
             recoveredDraft = nil
-            noticeMessage = clear ? String(localized: "Scratchpad cleared.") : String(localized: "Scratchpad saved.")
+            if clear {
+                InkBotAnnounce.say(String(localized: "Scratchpad cleared."))
+            } else {
+                noticeMessage = String(localized: "Scratchpad saved.")
+            }
         } catch {
             errorMessage = OpenClawErrors.message(for: error)
         }

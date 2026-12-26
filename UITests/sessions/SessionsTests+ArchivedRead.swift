@@ -1,6 +1,7 @@
 // Sessions with Show › Archived: Mark as Read on an archived chat clears its dot at once (n20-sessions B3: the server
 // flag was rewritten in the live slices only, so an archived row kept its dot until the next archived read).
 
+import UIKit
 import XCTest
 
 extension SessionsTests {
@@ -22,9 +23,14 @@ extension SessionsTests {
         XCTAssertTrue(waitUntil(6) { self.labelOf(old).contains("Unread") }, "it is unread (\(labelOf(old)))")
         shot(app, "archived-unread-before-\(look)")
         let before = unreadWrites().count
-        swipe(old, left: false)
-        XCTAssertTrue(app.buttons["Mark as Read"].waitForExistence(timeout: 3))
-        app.buttons["Mark as Read"].tap()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            openMenu(app, old, until: "Mark Read")
+            app.buttons["Mark Read"].firstMatch.tap()
+        } else {
+            swipe(old, left: false)
+            XCTAssertTrue(app.buttons["Mark as Read"].waitForExistence(timeout: 3))
+            app.buttons["Mark as Read"].tap()
+        }
         XCTAssertTrue(waitUntil(3) { !self.labelOf(old).contains("Unread") }, "the dot goes with the tap (\(labelOf(old)))")
         XCTAssertTrue(waitUntil(6) { self.unreadWrites().count == before + 1 })
         XCTAssertEqual(unreadWrites().last?.path, "/api/sessions/s-old")

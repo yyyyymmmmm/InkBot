@@ -48,9 +48,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button x:Name="FoldButton" Style="{StaticResource QuietButtonStyle}" Click="Fold_Click"
-                        ToolTipService.ToolTip="Hide Sidebar (Ctrl+Shift+S)" AutomationProperties.Name="Hide Sidebar">
-                    <FontIcon Glyph="&#xE89F;" FontSize="14" />
-                </Button>
+                        ToolTipService.ToolTip="Hide Sidebar (Ctrl+Shift+S)" AutomationProperties.Name="Hide Sidebar" />
                 <!-- The gateway in use; the gateways feature replaces it with its own line (ShellExtensions.GatewayFoot). -->
                 <ContentControl IsTabStop="False" x:Name="GatewayFootHost" Grid.Column="1" HorizontalContentAlignment="Stretch" VerticalAlignment="Center">
                     <StackPanel x:Name="AccountPanel" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="4,0,0,0">
@@ -61,13 +59,9 @@
                 </ContentControl>
                 <StackPanel x:Name="FootButtons" Grid.Column="2" Orientation="Horizontal" Spacing="2">
                     <Button x:Name="SettingsButton" Style="{StaticResource QuietButtonStyle}" Click="Settings_Click" ToolTipService.ToolTip="Settings (Ctrl+,)"
-                            AutomationProperties.Name="Settings">
-                        <FontIcon Glyph="&#xE713;" FontSize="14" />
-                    </Button>
+                            AutomationProperties.Name="Settings" />
                     <Button x:Name="AddButton" Style="{StaticResource QuietButtonStyle}" Click="Add_Click" ToolTipService.ToolTip="Add"
-                            AutomationProperties.Name="Add to Sidebar">
-                        <FontIcon Glyph="&#xE710;" FontSize="14" />
-                    </Button>
+                            AutomationProperties.Name="Add to Sidebar" />
                     <Button Style="{StaticResource QuietButtonStyle}" ToolTipService.ToolTip="Account" AutomationProperties.Name="Account"
                             AutomationProperties.AutomationId="shell.account">
                         <FontIcon Glyph="&#xE77B;" FontSize="14" />

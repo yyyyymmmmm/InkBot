@@ -142,16 +142,12 @@ struct ProfileRowView: View {
         .accessibilityIdentifier("profiles.row.\(row.name)")
         .springSwipeActions() {
             if model.canChange(row) {
-                Button(role: .destructive) { model.delete(row, from: model.host) } label: {
-                    Label("Delete", systemImage: "trash")
-                }
-                .accessibilityIdentifier("profiles.swipe.delete.\(row.name)")
-                Button { model.rename(row, from: model.host) } label: {
-                    Label(SwipeTitle.short(String(localized: "Rename")), systemImage: "pencil")
-                }
-                .tint(Color(uiColor: Theme.inkSwipe(.systemBlue)))   // [paper-ink]
-                .accessibilityLabel("Rename")
-                .accessibilityIdentifier("profiles.swipe.rename.\(row.name)")
+                // Wait for confirmation before a native swipe can animate the row away.
+                SwipeCommand(String(localized: "Delete"), "trash", InkBotPalette.actionRed,
+                             role: UIDevice.current.userInterfaceIdiom == .phone ? nil : .destructive,
+                             id: "profiles.swipe.delete.\(row.name)") { model.delete(row, from: model.host) }
+                SwipeCommand(String(localized: "Rename"), "pencil", InkBotPalette.actionBlue,
+                             id: "profiles.swipe.rename.\(row.name)") { model.rename(row, from: model.host) }
             }
         }
         .contextMenu { if model.canChange(row) { actions } }

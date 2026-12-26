@@ -116,8 +116,8 @@ struct KanbanPriorityMark: View {
         }
         .font(Font.inkBot(compact ? .caption2 : .footnote, weight: .semibold))
         .foregroundStyle(high ? Color.inkBotOrange : Color.inkBotLabel2)
-        .padding(.horizontal, compact ? dp(6) : dp(6))
-        .padding(.vertical, compact ? dp(2) : dp(2))
+        .padding(.horizontal, dp(6))
+        .padding(.vertical, dp(2))
         .background {
             let radius = Theme.isDesktop ? InkBotShape.desktopRadius(.inline) : 5
             RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -206,7 +206,7 @@ struct KanbanRowView: View {
     private var flowBits: [KanbanRowModel.Bit] { edged ? row.bits.filter { $0.edge == nil } : row.bits }
 
     private func edgeText(_ text: String) -> some View {
-        Text(text).font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel3).lineLimit(1).fixedSize()
+        Text(text).font(Font.inkBot(.footnote)).monospacedDigit().foregroundStyle(Color.inkBotLabel2).lineLimit(1).fixedSize()
     }
 
     /// Bits joined by " · ". The dot stays with the bit before it (a no-break space), so a bit that wraps starts its

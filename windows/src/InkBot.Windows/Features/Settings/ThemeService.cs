@@ -57,13 +57,24 @@ public static class ThemeService
         ("SystemFillColorSuccessBrush", t => t.Green),
         ("SystemFillColorCautionBrush", t => t.Orange),
         // Controls' own keys that are made from the accent inside WinUI's dictionary (a lookup there doesn't see ours).
-        ("ToggleSwitchFillOn", t => t.Tint),
-        ("ToggleSwitchFillOnPointerOver", t => t.Tint.Alpha(0.9)),
-        ("ToggleSwitchFillOnPressed", t => t.Tint.Alpha(0.8)),
-        ("ToggleSwitchStrokeOn", t => t.Tint),
-        ("ToggleSwitchKnobFillOn", t => t.OnTint),
-        ("ToggleSwitchKnobFillOnPointerOver", t => t.OnTint),
-        ("ToggleSwitchKnobFillOnPressed", t => t.OnTint),
+        ("ToggleSwitchFillOn", t => t.ToggleOn),
+        ("ToggleSwitchFillOnPointerOver", t => t.ToggleOn.Mix(96, Hermes.Core.Settings.Rgba.Black)),
+        ("ToggleSwitchFillOnPressed", t => t.ToggleOn.Mix(91, Hermes.Core.Settings.Rgba.Black)),
+        ("ToggleSwitchStrokeOn", t => t.ToggleOn),
+        ("ToggleSwitchStrokeOnPointerOver", t => t.ToggleOn.Mix(96, Hermes.Core.Settings.Rgba.Black)),
+        ("ToggleSwitchStrokeOnPressed", t => t.ToggleOn.Mix(91, Hermes.Core.Settings.Rgba.Black)),
+        ("ToggleSwitchKnobFillOn", t => Hermes.Core.Settings.Rgba.White),
+        ("ToggleSwitchKnobFillOnPointerOver", t => Hermes.Core.Settings.Rgba.White),
+        ("ToggleSwitchKnobFillOnPressed", t => Hermes.Core.Settings.Rgba.White),
+        ("ToggleSwitchFillOff", t => t.ToggleOff),
+        ("ToggleSwitchFillOffPointerOver", t => t.ToggleOff.Mix(96, Hermes.Core.Settings.Rgba.Black)),
+        ("ToggleSwitchFillOffPressed", t => t.ToggleOff.Mix(91, Hermes.Core.Settings.Rgba.Black)),
+        ("ToggleSwitchStrokeOff", t => t.ToggleOff),
+        ("ToggleSwitchStrokeOffPointerOver", t => t.ToggleOff.Mix(96, Hermes.Core.Settings.Rgba.Black)),
+        ("ToggleSwitchStrokeOffPressed", t => t.ToggleOff.Mix(91, Hermes.Core.Settings.Rgba.Black)),
+        ("ToggleSwitchKnobFillOff", t => Hermes.Core.Settings.Rgba.White),
+        ("ToggleSwitchKnobFillOffPointerOver", t => Hermes.Core.Settings.Rgba.White),
+        ("ToggleSwitchKnobFillOffPressed", t => Hermes.Core.Settings.Rgba.White),
         ("AccentButtonBackground", t => t.Tint),
         ("AccentButtonBackgroundPointerOver", t => t.Tint.Alpha(0.9)),
         ("AccentButtonBackgroundPressed", t => t.Tint.Alpha(0.8)),
@@ -90,12 +101,12 @@ public static class ThemeService
         ("InkBotSidebarBrush", t => t.Sidebar),
         // [WIN-ROW-FACE-RING-PANEL] The Mac sidebar's panel: what a sidebar face's badges are ringed in.
         ("InkBotSidebarPanelBrush", t => t.SidebarPanel),
+        ("InkBotNavIconBrush", t => t.NavIcon),
+        ("InkBotSearchFillBrush", t => t.SearchFill),
         ("InkBotGroupedBrush", t => t.Grouped),
         ("InkBotCardBrush", t => t.GroupedCard),
         ("InkBotLabelBrush", t => t.Label),
-        ("InkBotReplyTextBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
-            && (State.SkinId == SkinCatalog.DefaultId || State.SkinId == SkinCatalog.IosId)
-            ? (Dark ? Hermes.Core.Settings.Rgba.Hex(0xE3E3E3) : Hermes.Core.Settings.Rgba.Hex(0x262626)) : t.Label),
+        ("InkBotReplyTextBrush", t => t.Label),
         ("InkBotLabel2Brush", t => t.Label2),
         ("InkBotLabel3Brush", t => t.Label3),
         ("InkBotTintBrush", t => t.Tint),
@@ -104,16 +115,16 @@ public static class ThemeService
         ("InkBotSeparatorBrush", t => t.Separator),
         ("InkBotSettingsPaneLineBrush", t => SettingsColumnLayout.PaneLine(t, State.DesktopLook, Dark)),
         ("InkBotSettingsMarkBrush", t => Hermes.Core.Shell.DesktopLook.Accent(t.ChosenRow, Dark)),
-        ("InkBotSettingsFieldBrush", t => t.Fill3),
+        ("InkBotSettingsFieldBrush", t => t.SettingsField),
+        ("InkBotSettingsHairBrush", t => t.SettingsHair),
+        ("InkBotSettingsIconBrush", t => t.SettingsIcon),
+        ("InkBotSettingsHintBrush", t => t.SettingsHint),
+        ("InkBotSettingsChevronBrush", t => t.SettingsChevron),
         ("InkBotChosenRowBrush", t => t.ChosenRow.Alpha(t.ChosenRow.A * 0.22)),
         ("InkBotPressedBrush", t => t.CellPressed),
         ("InkBotBotBubbleBrush", t => t.BotBubble),
-        ("InkBotReplyFillBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
-            && (State.SkinId == SkinCatalog.DefaultId || State.SkinId == SkinCatalog.IosId)
-            ? (Dark ? Hermes.Core.Settings.Rgba.Hex(0x1B1B1B).Alpha(0.80) : Hermes.Core.Settings.Rgba.Hex(0xF7F7F7).Alpha(0.92)) : t.ReplyFill),
-        ("InkBotReplyEdgeBrush", t => !State.DesktopLook && !State.HighContrast && !SystemHighContrast
-            && (State.SkinId == SkinCatalog.DefaultId || State.SkinId == SkinCatalog.IosId)
-            ? Hermes.Core.Settings.Rgba.Clear : t.ReplyEdge),
+        ("InkBotReplyFillBrush", t => t.ReplyFill),
+        ("InkBotReplyEdgeBrush", t => t.ReplyEdge),
         ("InkBotPromptCardBrush", t => t.PromptCard),
         ("InkBotPromptEdgeBrush", t => t.PromptEdge),
         ("InkBotMeBubbleBrush", t => t.MeBubble),
@@ -144,16 +155,18 @@ public static class ThemeService
     private static Frame? _content;
     private static bool _paintedRoot;
 
-    /// In App's constructor (the only time Application.RequestedTheme can be set): the saved Light or Dark, so pages and
-    /// dialogs that look a resource up by key in code start in the right mode.
-    public static void ApplyStartupTheme(Application app)
+    // Leave Application.RequestedTheme under Windows control. Forcing the application at
+    // startup would keep ElementTheme.Default pinned to the old manual choice until restart.
+    private static ElementTheme WindowMode => Chosen switch
     {
-        var skin = new ThemeStore(FilePreferences.Shared).Load().Skin;
-        switch (Appearance.ForcedBy(skin) ?? Appearance.Read(FilePreferences.Shared))
-        {
-            case AppearanceSetting.Dark: app.RequestedTheme = ApplicationTheme.Dark; break;
-            case AppearanceSetting.Light: app.RequestedTheme = ApplicationTheme.Light; break;
-        }
+        AppearanceSetting.Dark => ElementTheme.Dark,
+        AppearanceSetting.Light => ElementTheme.Light,
+        _ => ElementTheme.Default,
+    };
+
+    public static void ApplyStartupTheme(Window window)
+    {
+        if (window.Content is FrameworkElement root) root.RequestedTheme = WindowMode;
     }
 
     /// At startup, before the window is made: the brushes exist under their keys before any page looks them up.
@@ -168,7 +181,7 @@ public static class ThemeService
         State = Store.Load();
         Chosen = Appearance.Read(FilePreferences.Shared);
         Set = ThemeResolver.Resolve(State);
-        Dark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
+        Dark = Appearance.DrawsDark(State.Skin, Chosen, Application.Current.RequestedTheme == ApplicationTheme.Dark);
         var resources = Application.Current.Resources;
         var light = ThemeDictionary(resources, "Light");
         var dark = ThemeDictionary(resources, "Dark");
@@ -230,7 +243,7 @@ public static class ThemeService
     private static void PaintSoftCards(ThemeTokens t)
     {
         if (_softCardBrush == null || _listSoftCardBrush == null) return;
-        var appBg = new BackdropPrefs(FilePreferences.Shared).Load(BackdropPlace.App);
+        var appBg = BackdropPainter.Prefs.LoadWallpaper(BackdropPlace.App);
         var active = !SystemHighContrast && !State.DesktopLook && appBg.Source != null;
         var style = active ? appBg.CardStyle.Effective(InkBot.Shell.GlassShell.SystemReduceTransparency) : CardStyle.Off;
 
@@ -254,7 +267,7 @@ public static class ThemeService
         {
             // Liquid Glass: real in-app GPU-blurred Acrylic over the App Background.
             brush.AlwaysUseFallback = false;
-            brush.TintColor = Dark ? Color.FromArgb(255, 28, 30, 36) : Color.FromArgb(255, 255, 255, 255);
+            brush.TintColor = ToColor(t.GroupedCard);
             brush.TintOpacity = Dark ? 0.22 : 0.16;
             brush.TintLuminosityOpacity = Dark ? 0.34 : 0.28;
             brush.FallbackColor = ToColor(t.Page.Alpha(Dark ? 0.42 : 0.48));
@@ -289,7 +302,7 @@ public static class ThemeService
         !active || style == CardStyle.Off ? Hermes.Core.Settings.Rgba.Clear : CardStroke(t, active, style);
 
     private static readonly Dictionary<string, (SolidColorBrush Brush, Windows.UI.ViewManagement.UIElementType Element)> ContrastBrushes = [];
-    // Made on first use, never in the type's initializer (ApplyStartupTheme runs in App's constructor).
+    // Made on first use, never in the type's initializer.
     private static Windows.UI.ViewManagement.UISettings? _systemColours;
     private static Windows.UI.ViewManagement.UISettings SystemColours => _systemColours ??= new();
 
@@ -383,13 +396,6 @@ public static class ThemeService
         Chosen = value;
         AppLog.Note("settings", $"appearance {value}");
         Refresh();
-    }
-
-    public static void PickSkin(string id)
-    {
-        Store.PickSkin(id);
-        AppLog.Note("settings", $"theme {id}");
-        Reload();
     }
 
     public static void SetDesktopLook(bool on)
@@ -499,13 +505,7 @@ public static class ThemeService
     {
         if (_root != null)
         {
-            var forced = Appearance.ForcedBy(State.Skin) ?? Chosen;
-            _root.RequestedTheme = forced switch
-            {
-                AppearanceSetting.Dark => ElementTheme.Dark,
-                AppearanceSetting.Light => ElementTheme.Light,
-                _ => ElementTheme.Default,
-            };
+            if (_root.RequestedTheme != WindowMode) _root.RequestedTheme = WindowMode;
             Dark = _root.ActualTheme == ElementTheme.Dark;
         }
         Paint();

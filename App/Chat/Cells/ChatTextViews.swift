@@ -215,7 +215,7 @@ final class BlockView: UIView, UIScrollViewDelegate {
         label.lineBreakMode = .byTruncatingTail
         addSubview(label)
         var config = UIButton.Configuration.plain()
-        config.image = UIImage(systemName: "doc.on.doc", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(12), weight: .regular))
+        config.image = Self.copyImage(done: false)
         config.baseForegroundColor = ChatPalette.label2
         copyButton.configuration = config
         copyButton.accessibilityLabel = String(localized: "Copy Code")
@@ -929,12 +929,17 @@ final class BlockView: UIView, UIScrollViewDelegate {
         }
     }
 
+    private static func copyImage(done: Bool) -> UIImage? {
+        if !done, let image = InkGlyph.image("doc.on.doc", size: 15) { return image }
+        return UIImage(systemName: done ? "checkmark" : "doc.on.doc",
+                       withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(12), weight: .regular))
+    }
+
     private func setCopyGlyph(done: Bool, animated: Bool = false) {
         copyGlyphDone = done
         let apply = {
             var config = self.copyButton.configuration
-            config?.image = UIImage(systemName: done ? "checkmark" : "doc.on.doc",
-                                    withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(12), weight: .regular))
+            config?.image = Self.copyImage(done: done)
             self.copyButton.configuration = config
             self.restyleCopy()
         }

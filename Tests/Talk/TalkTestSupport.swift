@@ -84,6 +84,7 @@ import Foundation
 @MainActor final class FakeSpeechSession: SpeechSession {
     let messageId: String
     var onStarted: (() -> Void)?
+    var onCaption: ((String) -> Void)?
     private(set) var appended: [String] = []
     private(set) var finished = false
     private var result: SpeechOutcome?

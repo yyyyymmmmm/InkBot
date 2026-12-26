@@ -64,6 +64,9 @@ public sealed partial class ShellPage : Page
     public ShellPage()
     {
         InitializeComponent();
+        FoldButton.Content = InkGlyph.Sidebar();
+        SettingsButton.Content = InkGlyph.Settings();
+        AddButton.Content = InkGlyph.Add();
         BotChatsStylePrefs.Store ??= FilePreferences.Shared;
         Unloaded += (_, _) => DetachShell();
         _layout = SidebarLayout.Load(_disk);
@@ -294,6 +297,8 @@ public sealed partial class ShellPage : Page
     {
         if (_detached) return;
         _detached = true;
+        ++_navGeneration;
+        EndWaking();
         _allTools?.Dismiss();
         if (Current == this) Current = null;
         _notice?.Dispose();
@@ -638,7 +643,7 @@ public sealed partial class ShellPage : Page
                 Navigator.Open("sessions", m.Bot);
                 break;
             case SidebarPlace p:
-                Navigator.Open(p.Place.Id);
+                SelectSidebarPlace(p.Place.Id);
                 break;
             case SidebarAction a:
                 a.Run();
@@ -664,7 +669,7 @@ public sealed partial class ShellPage : Page
         AppLog.Note("keys", "select tab");
         KeyActs++;
         SelectionMark.SetFocus(Hermes.Core.Shell.DesktopLook.Pane.Sidebar);   // [WIN-49] MacSelection.focus(on:): a tab by key gives the sidebar the focus
-        if (places[at] != PlaceKeys.Bots) { Navigator.Open(places[at]); return true; }
+        if (places[at] != PlaceKeys.Bots) { SelectSidebarPlace(places[at]); return true; }
         if (_openChat != null && !_fromSessions) return true;   // the Bots place is on show already
         if (_botsChat is { } back) Navigator.Go(back);
         else ClosePane();
@@ -893,7 +898,7 @@ public sealed partial class ShellPage : Page
                 _layout.Add(choice.Id, infos);
                 SaveLayout();
             }
-            else Navigator.Open(choice.Id);
+            else SelectSidebarPlace(choice.Id);
         }
         finally { _allTools = null; }
     }
@@ -909,7 +914,7 @@ public sealed partial class ShellPage : Page
             foreach (var id in groups[i].PlaceIds)
             {
                 var place = Places.Get(id);
-                menu.Items.Add(Item(place.Title, place.Glyph, () => Navigator.Open(place.Id)));
+                menu.Items.Add(Item(place.Title, place.Glyph, () => SelectSidebarPlace(place.Id)));
             }
         }
     }
@@ -1099,12 +1104,30 @@ public sealed partial class ShellPage : Page
     // ------------------------------------------------------------------ the content pane
 
     private int _navGeneration;
+    private bool _plainPlace;
+
+    // Reselecting a sidebar item keeps the current page and its scroll position.
+    // A filtered route or a failed page must still be able to open the plain page.
+    private void SelectSidebarPlace(string id)
+    {
+        if (_plainPlace && _openKey == "place:" + id && _wakingBot == null &&
+            ContentPlaceholder.Visibility != Visibility.Visible)
+        {
+            ++_navGeneration;
+            Mark(_openKey);
+            App.Window?.DismissToolTips();
+            return;
+        }
+        Navigator.Open(id);
+    }
 
     private async void Show(Destination d)
     {
-        if (_client == null || _hub == null) return;
+        if (_client == null || _hub == null || _detached || AppShutdown.Stopping) return;
+        // Looking up a bot's chat can create it. Don't start a second lookup on a double click.
+        if (d is BotChatDestination { Bot.Name: var requested } && _wakingBot == requested) return;
         var gen = ++_navGeneration;
-        EndWaking(d);
+        EndWaking();
         App.Window?.DismissToolTips();
         try
         {
@@ -1125,12 +1148,9 @@ public sealed partial class ShellPage : Page
                     try
                     {
                         var id = await bots.BotChatIdAsync(bot.Name);
-                        if (_wakingBot == bot.Name) _wakingBot = null;
-                        if (gen != _navGeneration || _detached || AppShutdown.Stopping)
-                        {
-                            bots.NoteBotOpening(bot.Name, false);
-                            return;
-                        }
+                        // EndWaking already released a superseded request. A new one may own this bot now.
+                        if (gen != _navGeneration || _detached || AppShutdown.Stopping) return;
+                        _wakingBot = null;
                         // The chat already on screen opens no page, so nothing else would end the wait.
                         if (!OpenChat(new ChatDestination(bot.Name, id, bot.DisplayName), botChat: true)) bots.NoteBotOpening(bot.Name, false);
                         bots.MarkRead(bot.Name);
@@ -1140,9 +1160,9 @@ public sealed partial class ShellPage : Page
                     }
                     catch (Exception x) when (x is GatewayException or BotWriteException)
                     {
-                        if (_wakingBot == bot.Name) _wakingBot = null;
-                        bots.NoteBotOpening(bot.Name, false);   // the open failed: the wait is over
                         if (gen != _navGeneration || _detached || AppShutdown.Stopping) return;
+                        _wakingBot = null;
+                        bots.NoteBotOpening(bot.Name, false);   // the open failed: the wait is over
                         AppLog.Note("open", "bot chat failed");
                         if (RosterRules.IsGatewayBusy(x)) ShowMessage("Your gateway is busy", $"Couldn’t open {bot.DisplayName}’s chat in time. Try again in a moment.");
                         else ShowMessage($"Could not open {bot.DisplayName}’s chat", "Try again.");
@@ -1198,7 +1218,12 @@ public sealed partial class ShellPage : Page
                     _openKey = "place:" + id;
                     _openChat = null;
                     ContentPlaceholder.Visibility = Visibility.Collapsed;
-                    try { ContentFrame.Navigate(place.Page, new PlaceArgs(place, arg), new SuppressNavigationTransitionInfo()); }
+                    _plainPlace = false;
+                    try
+                    {
+                        var opened = ContentFrame.Navigate(place.Page, new PlaceArgs(place, arg), new SuppressNavigationTransitionInfo());
+                        if (gen == _navGeneration) _plainPlace = opened && arg == null;
+                    }
                     catch (Exception e)
                     {
                         // A page that throws while it is built shows what went wrong instead of closing the app.
@@ -1211,7 +1236,11 @@ public sealed partial class ShellPage : Page
                     break;
             }
         }
-        catch (Exception ex) { AppLog.Error("shell", ex); }
+        catch (Exception ex)
+        {
+            if (gen == _navGeneration) EndWaking();
+            AppLog.Error("shell", ex);
+        }
     }
 
     /// False when that chat is the one already open (no page is made).
@@ -1231,9 +1260,9 @@ public sealed partial class ShellPage : Page
 
     /// [botslist] Going anywhere but that bot's chat while its id is still being found leaves the chat: the wait ends
     /// (AppModel.chatLeft at 93f984bb1).
-    private void EndWaking(Destination? next)
+    private void EndWaking()
     {
-        if (_wakingBot is not { } waking || next is BotChatDestination { Bot.Name: var name } && name == waking) return;
+        if (_wakingBot is not { } waking) return;
         _wakingBot = null;
         _hub?.Bots.NoteBotOpening(waking, false);
     }
@@ -1301,10 +1330,12 @@ public sealed partial class ShellPage : Page
 
     private async Task NewChatWithAsync(string bot, string? folder = null)
     {
-        if (_hub == null || App.Window?.Lifetime is not { IsClosing: false } lifetime) return;
+        if (_hub is not { } hub || _detached || App.Window?.Lifetime is not { IsClosing: false } lifetime) return;
+        var gen = _navGeneration;
         string? id = null;
-        await Prompts.RunAsync(XamlRoot, "Couldn’t Start a New Chat", async () => id = await _hub.Sessions.NewChatAsync(bot, folder, lifetime.StopToken), lifetime.StopToken);
-        if (!lifetime.IsClosing && id != null) Navigator.Go(new ChatDestination(bot, id, "New Chat"));
+        await Prompts.RunAsync(XamlRoot, "Couldn’t Start a New Chat", async () => id = await hub.Sessions.NewChatAsync(bot, folder, lifetime.StopToken), lifetime.StopToken);
+        if (gen != _navGeneration || _detached || lifetime.IsClosing || _client != AppState.Client || hub != _hub) return;
+        if (id != null) Navigator.Go(new ChatDestination(bot, id, "New Chat"));
     }
 
     // ------------------------------------------------------------------ File's chat keys (Hermes.Core.Shell.ChatKeys)
@@ -1388,7 +1419,8 @@ public sealed partial class ShellPage : Page
     /// The pane empty, "No Chat Open" in it, no sidebar row marked, the sidebar focused (the Mac pops to its list).
     private void ClosePane()
     {
-        EndWaking(null);
+        ++_navGeneration;
+        EndWaking();
         _openChat = null;
         _fromSessions = false;
         _botsChat = null;
@@ -1408,6 +1440,8 @@ public sealed partial class ShellPage : Page
         App.Window?.DismissToolTips();
         ContentFrame.Navigate(typeof(EmptyPane), null, new SuppressNavigationTransitionInfo());   // the chat page lets go of its chat
         ContentFrame.BackStack.Clear();
+        // The old pane is gone. A deliberate reopen of that same chat must restore its tab.
+        _closingTabId = null;
         PlaceholderTitle.Text = "No Chat Open";
         PlaceholderText.Text = "Choose a bot to open its chat.";
         ContentPlaceholder.Visibility = Visibility.Visible;

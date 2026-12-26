@@ -172,6 +172,68 @@ struct QueueThreadTests {
         #expect(h.client.calls("prompt.submit").count == 1)
     }
 
+    private func threadReplyScreen(_ h: ChatHarness, _ host: QueueThreadHost) throws -> ChatViewController {
+        let s = h.make()
+        s.appendMessage(ChatMessage(id: "original", role: .assistant, parts: [.text("Review the plan")],
+                                    timestamp: Date(), rowId: 7))
+        let screen = ChatViewController(session: s)
+        screen.threadsHost = host
+        screen.loadViewIfNeeded()
+        let tray = try #require(screen.attachments)
+        tray.center.add(photo, scope: tray.scope, profile: s.profile)
+        screen.beginThreadReply("original")
+        try #require(screen.threadAnchorId == "original")
+        return screen
+    }
+
+    @Test func explicitThreadOwnsTheEntireSendIncludingBareFilesAndVoice() throws {
+        let memo = MemoFile(path: "/demo/note.m4a", seconds: 2, peaks: [], mime: "audio/x-m4a")
+        let cases: [(String, MemoFile?)] = [("Review the photo", nil), ("", nil), ("Add a note", memo)]
+        for (text, recording) in cases {
+            let h = try ChatHarness(stored: UUID().uuidString)
+            let host = QueueThreadHost()
+            let screen = try threadReplyScreen(h, host)
+            if let recording {
+                screen.sendMemo(recording, text: text)
+            } else {
+                screen.composer.text = text
+                screen.composer.submit()
+            }
+            #expect(host.starts == 1 && host.anchor?.id == "original")
+            #expect(host.received?.attachments == [photo])
+            #expect(host.received?.text == text && host.received?.memo == recording)
+            #expect(host.opened == "started")
+            #expect(screen.threadAnchorId == nil && screen.composer.editBanner == nil)
+            #expect(screen.attachments?.hasAttachments == false)
+            #expect(h.session.messages.count == 1 && h.session.queuedMessages.isEmpty)
+            #expect(h.client.calls("prompt.submit").isEmpty)
+        }
+    }
+
+    @Test func unavailableThreadKeepsOriginalWordsAndFilesWithoutSendingToParent() throws {
+        for reason in ["missing", "host", "refused"] {
+            let h = try ChatHarness(stored: UUID().uuidString)
+            let host = QueueThreadHost()
+            let screen = try threadReplyScreen(h, host)
+            let tray = try #require(screen.attachments)
+            defer { _ = tray.takeForSend() }
+            host.accepted = false
+            if reason == "missing" { h.session.removeMessage("original") }
+            if reason == "host" { screen.threadsHost = nil }
+            let count = h.session.messages.count
+            let original = "    Keep the indentation  "
+            screen.composer.text = original
+            screen.composer.submit()
+            #expect(screen.composer.text == original)
+            #expect(screen.threadAnchorId == "original" && screen.composer.editBanner != nil)
+            #expect(tray.center.draft(tray.scope).attachments == [photo])
+            #expect(host.starts == (reason == "refused" ? 1 : 0))
+            #expect(host.opened == nil)
+            #expect(h.session.messages.count == count && h.session.queuedMessages.isEmpty)
+            #expect(h.client.calls("prompt.submit").isEmpty)
+        }
+    }
+
     @Test func controllerUsesComposerAnchorAndPassesRichPayload() async throws {
         let (_, s) = try await busy()
         let memo = MemoFile(path: "/demo/note.m4a", seconds: 2, peaks: [], mime: "audio/x-m4a")

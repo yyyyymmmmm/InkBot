@@ -7,7 +7,7 @@ import UIKit
 struct PhoneGuideView: View {
 
     var body: some View {
-        Form {
+        Form { Group {
             Section {
                 guideStep(
                     number: "1",
@@ -30,10 +30,10 @@ struct PhoneGuideView: View {
                     detail: String(localized: "Check My Setup reads your samplehost account without placing a call. Use Refresh from samplehost after making changes in the portal.")
                 )
                 Link(destination: URL(string: "https://portal.samplehost.invalid/")!) {
-                    Label("Open samplehost Portal", systemImage: "arrow.up.right.square")
+                    SettingsRowLabel(title: String(localized: "Open samplehost Portal"), systemImage: "arrow.up.right.square")
                 }
             } header: {
-                Text("Quick Setup")
+                InkBotSectionLabel { Text("Quick Setup") }
             }
 
             Section {
@@ -59,7 +59,7 @@ struct PhoneGuideView: View {
                     detail: String(localized: "If sharing is on, InkBot sends the outcome, answers and transcript to the original chat. If that chat is closed, the result waits until you open it. Manage this in Phone Calls settings.")
                 )
             } header: {
-                Text("How to use Phone Calls")
+                InkBotSectionLabel { Text("How to use Phone Calls") }
             }
 
             Section {
@@ -73,7 +73,6 @@ struct PhoneGuideView: View {
                         .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color.inkBotLabel2)
                 }
-                .padding(.vertical, dp(2))
 
                 Button {
                     UIPasteboard.general.string = PhoneLimits.voiceWebhookURL
@@ -81,10 +80,11 @@ struct PhoneGuideView: View {
                     InkBotToast.copied()   // [toast] the one "Copied"
                 } label: {
                     HStack {
-                        VStack(alignment: .leading, spacing: dp(2)) {
+                        VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
                             Text("Copy no-server webhook URL")
                             Text(PhoneLimits.voiceWebhookURL)
-                                .font(Font.inkBot(.caption))
+                                .font(Font.inkBot(.footnote))
+                                .fixedSize(horizontal: false, vertical: true)
                                 .foregroundStyle(Color.inkBotLabel2)
                         }
                         Spacer()
@@ -92,12 +92,14 @@ struct PhoneGuideView: View {
                             .foregroundStyle(Color.inkBotTintText)
                             .accessibilityHidden(true)
                     }
+                    .multilineTextAlignment(.leading)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("phone.guide.copy-webhook")
             } header: {
-                Text("Voice Connection Troubleshooting")
+                InkBotSectionLabel { Text("Voice Connection Troubleshooting") }
             } footer: {
-                Text("InkBot reads call status, events, and transcripts directly from samplehost with your API key, so no webhook server is needed.")
+                InkBotSectionFooter { Text("InkBot reads call status, events, and transcripts directly from samplehost with your API key, so no webhook server is needed.") }
             }
 
             Section {
@@ -108,51 +110,28 @@ struct PhoneGuideView: View {
                         .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color.inkBotLabel2)
                 }
-                .padding(.vertical, dp(2))
             } header: {
-                Text("Calling Outside Your Own Number")
+                InkBotSectionLabel { Text("Calling Outside Your Own Number") }
             }
-        }
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotSettingsSpacing()
         .inkBotGroupedPage()
         .accessibilityIdentifier("phone.guide")
     }
 
     private func guideStep(number: String, title: String, detail: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
-            Text(number)
-                .font(Font.inkBot(.subheadline, weight: .bold))
-                .foregroundStyle(Color.inkBotTintText)
-                .frame(minWidth: dp(18), alignment: .leading)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: dp(4)) {
-                Text(title)
-                    .font(Font.inkBot(.subheadline, weight: .semibold))
-                Text(detail)
-                    .font(Font.inkBot(.footnote))
-                    .foregroundStyle(Color.inkBotLabel2)
-            }
-        }
-        .padding(.vertical, dp(2))
-        .accessibilityElement(children: .combine)
+        guideRow(symbol: number + ".circle", title: title, detail: detail)
     }
 
     private func guideRow(symbol: String, symbolFallback: String? = nil, title: String, detail: String) -> some View {
         let resolvedSymbol = UIImage(systemName: symbol) != nil ? symbol : (symbolFallback ?? "phone")
-        return HStack(alignment: .firstTextBaseline, spacing: dp(12)) {
-            Image(systemName: resolvedSymbol)
-                .font(Font.inkBot(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.inkBotTintText)
-                .frame(minWidth: dp(20))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: dp(4)) {
-                Text(title)
-                    .font(Font.inkBot(.subheadline, weight: .semibold))
-                Text(detail)
-                    .font(Font.inkBot(.footnote))
-                    .foregroundStyle(Color.inkBotLabel2)
-            }
+        return DisclosureGroup {
+            Text(detail)
+                .font(Font.inkBot(.subheadline))
+                .foregroundStyle(Color.inkBotLabel2)
+                .fixedSize(horizontal: false, vertical: true)
+        } label: {
+            SettingsRowLabel(title: title, systemImage: resolvedSymbol)
         }
-        .padding(.vertical, dp(2))
-        .accessibilityElement(children: .combine)
     }
 }

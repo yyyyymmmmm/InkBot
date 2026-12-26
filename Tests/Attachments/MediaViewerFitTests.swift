@@ -39,10 +39,11 @@ import UIKit
 
         // Seed the small thumbnail in MediaMemoryCache (192x144, bucket 256), as the tray / chat cell does.
         let thumb = makeUIImage(width: 192, height: 144)
-        MediaMemoryCache.shared.set(thumb, key: key, bucket: 256)
 
         let context = MediaContext(accountId: accountId, profile: "default")
         let attachment = MessageAttachment(kind: .image, source: .inline(mediaKey: key), name: "photo.png", pixelWidth: 1600, pixelHeight: 1200)
+        let displayKey = try #require(MediaLoader.shared.key(attachment, context))
+        MediaMemoryCache.shared.set(thumb, key: displayKey, bucket: 256)
         let item = MediaItem(attachment: attachment, index: -1, context: context, label: "Photo, photo.png")
 
         let page = MediaPageController(item: item, index: 0)
@@ -70,6 +71,22 @@ import UIKit
                 "expected fitted width ~\(expectedWidth), got \(imageView.frame.width) (zoomScale=\(scroll.zoomScale), min=\(scroll.minimumZoomScale))")
         #expect(abs(imageView.frame.height - expectedHeight) < 2,
                 "expected fitted height ~\(expectedHeight), got \(imageView.frame.height) (zoomScale=\(scroll.zoomScale), min=\(scroll.minimumZoomScale))")
+    }
+
+    @Test func remoteAndInlineThumbnailsDoNotLeakBetweenAccounts() throws {
+        let first = MediaContext(accountId: UUID().uuidString, profile: "default")
+        let second = MediaContext(accountId: UUID().uuidString, profile: "default")
+        let url = try #require(URL(string: "https://example.com/photo.png"))
+        let sources: [MessageAttachment.Source] = [.remote(url), .inline(mediaKey: "i|same")]
+        for source in sources {
+            let attachment = MessageAttachment(kind: .image, source: source, name: "photo.png")
+            let key = try #require(MediaLoader.shared.key(attachment, first))
+            #expect(key != MediaLoader.shared.key(attachment, second))
+            let image = makeUIImage(width: 10, height: 10)
+            MediaMemoryCache.shared.set(image, key: key, bucket: 256)
+            #expect(MediaLoader.shared.cachedImage(attachment, context: first, maxPixel: 256) === image)
+            #expect(MediaLoader.shared.cachedImage(attachment, context: second, maxPixel: 256) == nil)
+        }
     }
 
     @Test func stagedPhotoPreviewFillsPhoneViewportAfterThumbnail() async throws {

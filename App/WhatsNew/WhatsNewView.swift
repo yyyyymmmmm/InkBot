@@ -35,7 +35,7 @@ struct WhatsNewView: View {
                 .padding(.bottom, dp(20))
             }
             .frame(maxWidth: dp(460))
-            .padding(.horizontal, dp(24))
+            .connectionPageMargins()
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -152,7 +152,7 @@ struct WhatsNewView: View {
                 .buttonBorderShape(.capsule)
                 .accessibilityIdentifier("whats-new.continue")
                 .frame(maxWidth: dp(460))
-                .padding(.horizontal, dp(24))
+                .connectionPageMargins()
                 .padding(.top, dp(6))
                 .padding(.bottom, dp(14))
             }

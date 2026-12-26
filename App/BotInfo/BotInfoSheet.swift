@@ -326,11 +326,27 @@ final class BotInfoModel {
         AppLog.trace("botinfo", "bot \(AppLog.tag(botId)) recent chats loaded: \(rows.count)")
     }
 
-    /// Closes the sheet, then works on the Bots list (its tab selected, anything over it closed).
+    /// On a phone the sheet is the transition. Prepare the chat underneath
+    /// it, keeping the agent list one Back away.
+    private func openChat(_ work: @escaping (BotsViewController, Bool) -> Void) {
+        guard let host, services.account?.id == accountID,
+              host.navigationController?.isBeingDismissed != true else { return }
+        if let root = AppRoot.tabs(host.viewIfLoaded?.window), ListChatTransition.phone(root) {
+            guard root.services === services, let list = BotExtras.botsList(in: root) else { return }
+            work(list, false)
+            host.dismiss(animated: !InkBotMotion.reduced)
+        } else {
+            closeThen { work($0, true) }
+        }
+    }
+
+    /// Voice actions require the presentation to have fully finished.
     private func closeThen(_ work: @escaping (BotsViewController) -> Void) {
-        guard let host else { return }
-        host.dismiss(animated: true) {
-            if let list = BotExtras.botsList() { work(list) }
+        host?.dismiss(animated: true) { [accountID, services] in
+            guard services.account?.id == accountID,
+                  let root = MainTabController.current, root.services === services,
+                  let list = BotExtras.botsList(in: root) else { return }
+            work(list)
         }
     }
 
@@ -342,17 +358,17 @@ final class BotInfoModel {
             host?.dismiss(animated: true)
             return
         }
-        closeThen { $0.open(id) }
+        openChat { $0.open(id, animated: $1) }
     }
 
     func openRecent(_ session: SessionSummary) {
         let services = self.services
-        closeThen { $0.push(services.chat(for: session)) }
+        openChat { $0.push(services.chat(for: session), animated: $1) }
     }
 
     func newChat() {
         let bot = self.bot
-        closeThen { $0.openNewChat(bot) }
+        openChat { $0.openNewChat(bot, animated: $1) }
     }
 
     /// Return to the presenting chat or bot list before opening its drawer. The original draft stays in place.
@@ -620,7 +636,8 @@ final class BotInfoController: UIHostingController<InkBotScaledRoot<BotInfoView>
                 }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader))
                 host.view.backgroundColor = .clear
                 // Measured first: handed to the bar unsized, it was given the face's width and the name was cut away.
-                let room = max(120, (view.window?.bounds.width ?? 375) - 180)
+                let barWidth = navigationController?.navigationBar.bounds.width ?? view.bounds.width
+                let room = max(44, barWidth - 180)
                 let size = host.sizeThatFits(in: CGSize(width: room, height: dp(44)))
                 host.view.frame = CGRect(x: 0, y: 0, width: min(room, ceil(size.width)), height: max(28, ceil(size.height)))
                 host.view.translatesAutoresizingMaskIntoConstraints = true
@@ -939,9 +956,6 @@ struct BotInfoSettingsTab: View {
             } }
         }
 
-        // [bot-colour] Owner 2026-11-11: this bot's own message colour.
-        BotColourSection(bot: bot)
-
         if !model.isOpenClaw {
             Section {
                 Toggle("Pinned", isOn: Binding(get: { model.bot.pinned }, set: { model.setPinned($0) }))
@@ -1251,20 +1265,31 @@ struct BotInfoConversations: View {
             .accessibilityIdentifier(id)
     }
 
-    /// A recent chat: title and time on one line; at accessibility sizes the time goes under the title, since side by
-    /// side the title was cut to a word or two ([botinfo-chats] "Visa forms" read "Visa for…" at AX-L).
-    @ViewBuilder private func recentLabel(_ session: SessionSummary) -> some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: dp(2)) {
-                Text(session.title).foregroundStyle(Color.inkBotLabel).lineLimit(2)
-                Text(ListTime.string(session.lastActive)).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+    /// Reflow long names and dates before a narrow pane reduces the title to a few characters.
+    private func recentLabel(_ session: SessionSummary) -> some View {
+        let title = Text(SessionRowView.title(session))
+            .foregroundStyle(Color.inkBotLabel)
+        let stamp = Text(ListTime.string(session.lastActive))
+            .font(Font.inkBot(.footnote))
+            .monospacedDigit()
+            .foregroundStyle(Color.inkBotLabel2)
+        return ViewThatFits(in: .horizontal) {
+            if !typeSize.isAccessibilitySize {
+                HStack(spacing: InkBotSpace.s8) {
+                    title.fixedSize()
+                    Spacer(minLength: 0)
+                    stamp.fixedSize()
+                }
             }
-        } else {
-            HStack(spacing: dp(8)) {
-                Text(session.title).foregroundStyle(Color.inkBotLabel).lineLimit(1)
-                Spacer(minLength: 8)
-                Text(ListTime.string(session.lastActive)).foregroundStyle(Color.inkBotLabel2).lineLimit(1).fixedSize()
+            VStack(alignment: .leading, spacing: InkBotSpace.s4) {
+                title.lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                stamp
             }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }

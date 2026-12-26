@@ -18,7 +18,7 @@ private func close(_ a: RGBA, _ b: RGBA, _ tolerance: Double = 0.5 / 255) -> Boo
 }
 
 private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
-    [(false, false), (true, false), (true, true)].map { look, contrast in
+    [(false, false), (false, true), (true, false), (true, true)].map { look, contrast in
         ThemeState(skinID: skin.id, desktopLook: look, highContrast: contrast, uiScalePercent: 100)
     }
 }
@@ -68,38 +68,19 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
 }
 
 @Suite struct SkinCatalogTests {
-    // Independent reference values, in picker order. Page, sidebar, body, outgoing, send, reply, link.
+    // Independent reference values. Page, sidebar, body, outgoing, send, reply, link.
     private static let reference: [(id: String, light: [UInt32], dark: [UInt32])] = [
-        ("featherBlue", [0xFFFFFF, 0xF4F7FC, 0x1C2430, 0xE6EFFF, 0x245DE5, 0xF4F5F8, 0x245DE5],
-         [0x14171D, 0x1A1E25, 0xE8ECF3, 0x2A3D5D, 0x91B5FF, 0x232830, 0x91B5FF]),
-        ("pineMist", [0xF5F6F0, 0xE8EDE5, 0x293833, 0xD6ECE1, 0x006D5B, 0xFDFEF9, 0x006D5B],
-         [0x141F1D, 0x263631, 0xD7E3DD, 0x20463C, 0x6DD7B7, 0x202E2A, 0x6DD7B7]),
-        ("ios", [0xFFFFFF, 0xF2F2F7, 0x19191C, 0xE9E9EE, 0x005AC8, 0xF5F5F7, 0x004DBE],
-         [0x000000, 0x1C1C1E, 0xF5F5F7, 0x303034, 0x70B6FF, 0x1C1C1E, 0x70B6FF]),
-        ("notion", [0xFFFFFF, 0xF7F6F3, 0x37352F, 0xEFEDE9, 0x37352F, 0xF7F6F3, 0x195FA0],
-         [0x191919, 0x111110, 0xE7E6E3, 0x30302D, 0xE7E6E3, 0x242422, 0x83BFFF]),
-        ("github", [0xFFFFFF, 0xF6F8FA, 0x1F2328, 0xE6EDF3, 0x1A7338, 0xF6F8FA, 0x0969DA],
-         [0x0D1117, 0x06090E, 0xE6EDF3, 0x1E2936, 0x62C788, 0x161B22, 0x75B6FF]),
-        ("codex", [0xFFFFFF, 0xF5F5F6, 0x0D0D0D, 0xF1F1F2, 0x0D0D0D, 0xF8F8F8, 0x0061B8],
-         [0x181818, 0x101010, 0xF8F8F8, 0x303030, 0xF8F8F8, 0x232323, 0x64B5FF]),
-        ("claude", [0xFAF9F5, 0xEFEDE6, 0x282621, 0xF2E5DB, 0xA34428, 0xF1EFE7, 0x9C4329],
-         [0x1C1B19, 0x11110F, 0xF5F1E9, 0x3A2E27, 0xF39D7C, 0x292723, 0xF39D7C]),
-        ("vscode", [0xFFFFFF, 0xF8F8F8, 0x3B3B3B, 0xE4EDF5, 0x005FB8, 0xF5F6F8, 0x005FB8],
-         [0x1F1F1F, 0x181818, 0xDCDCDC, 0x303841, 0x76BFFF, 0x292929, 0x76BFFF]),
-        ("deepseek", [0xFFFFFF, 0xF4F6FC, 0x20232A, 0xEAF0FF, 0x4057D4, 0xF5F6F9, 0x374FC8],
-         [0x25262B, 0x191A1F, 0xEDEEF4, 0x323D5A, 0x9CAFFF, 0x303136, 0x9CAFFF]),
-        ("paper", [0xFFFCF0, 0xF2F0E5, 0x25231F, 0xE6EEE6, 0x146963, 0xF3F0E4, 0x146963],
-         [0x191817, 0x100F0F, 0xF2F0E5, 0x253B37, 0x69C9BA, 0x282623, 0x69C9BA]),
+        ("featherBlue", [0xFCFCFB, 0xFFFFFF, 0x1C1D21, 0xE5EDFC, 0x305BCB, 0xF0F1F3, 0x214EB8],
+         [0x151618, 0x1D1F22, 0xECEDEF, 0x263550, 0x9CB9FF, 0x222427, 0xABC5FF]),
     ]
 
-    @Test func bothGatewaysShareExactlyTenAdaptiveThemes() throws {
+    @Test func bothGatewaysShareOneAdaptivePalette() throws {
         let ids = Self.reference.map(\.id)
         #expect(SkinCatalog.defaultID == "featherBlue" && ThemeState.default.skinID == "featherBlue")
         #expect(SkinCatalog.all.map(\.id) == ids)
         #expect(SkinCatalog.inkBotThemes == SkinCatalog.all)
         #expect(SkinCatalog.openClaw == SkinCatalog.all)
-        let labels = [String(localized: "Feather Blue"), String(localized: "Pine Mist"), "iOS", "Notion", "GitHub", "Codex", "Claude", "VS Code", "DeepSeek", String(localized: "Paper")]
-        #expect(SkinCatalog.all.map(\.label) == labels)
+        #expect(SkinCatalog.all.allSatisfy { !$0.label.isEmpty })
         for side in ThemeSide.allCases {
             #expect(SkinCatalog.defaultID(for: side) == "featherBlue")
             #expect(SkinCatalog.list(for: side) == SkinCatalog.all)
@@ -142,6 +123,38 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         }
     }
 
+    @Test func drawerSettingsAndControlsMatchTheDayAndNightReference() {
+        let roles: [(KeyPath<ThemeTokens, RGBA>, UInt32, UInt32)] = [
+            (\.drawer, 0xFAFAFA, 0x191A1C), (\.navIcon, 0x41464E, 0xD0D2D7),
+            (\.grouped, 0xF1F1F3, 0x131416), (\.groupedCard, 0xFFFFFF, 0x232427),
+            (\.settingsField, 0xE5E5E9, 0x292B30), (\.settingsHint, 0x5C626F, 0xB5B9C1),
+            (\.settingsIcon, 0x565C65, 0xB3B7BF), (\.settingsChevron, 0x787B84, 0x9C9EA6),
+            (\.settingsHair, 0xDADCE0, 0x3B3D43), (\.cellPressed, 0xE7E8EB, 0x34363B),
+            (\.toggleOn, 0x305BCB, 0x426CF1), (\.toggleOff, 0x777C85, 0x777C85),
+            (\.onTint, 0xFFFFFF, 0x101F3F), (\.searchFill, 0xEBECEE, 0x282A2E),
+            (\.red, 0xB22936, 0xFF959A), (\.orange, 0x865000, 0xFFCA80), (\.green, 0x0E704F, 0x77D9AE)
+        ]
+        for side in ThemeSide.allCases {
+            let set = ThemeResolver.resolve(ThemeState(side: side))
+            for (key, day, night) in roles {
+                #expect(set.light[keyPath: key] == RGBA(hex: day), "\(side) day \(key)")
+                #expect(set.dark[keyPath: key] == RGBA(hex: night), "\(side) night \(key)")
+            }
+            for t in [set.light, set.dark] {
+                for surface in [t.drawer, t.grouped, t.groupedCard, t.settingsField, t.cellPressed] {
+                    #expect(t.settingsHint.over(surface).contrast(with: surface) >= 4.5)
+                    #expect(t.settingsIcon.over(surface).contrast(with: surface) >= 3)
+                }
+                #expect(t.navIcon.over(t.drawer).contrast(with: t.drawer) >= 3)
+                #expect(t.settingsChevron.over(t.groupedCard).contrast(with: t.groupedCard) >= 3)
+                for track in [t.toggleOn, t.toggleOff] {
+                    #expect(track.contrast(with: .white) >= 3)
+                    #expect(track.contrast(with: t.groupedCard) >= 3)
+                }
+            }
+        }
+    }
+
     @Test func textAndLinksAreReadableOnTheirActualSurfaces() {
         for skin in SkinCatalog.inkBotThemes {
             let set = ThemeResolver.resolve(ThemeState(skinID: skin.id))
@@ -163,20 +176,23 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     @Test func retiredChoicesMigrateOnlyOnRead() {
         let suite = defaults()
         let store = ThemeStore(defaults: suite)
-        let replacements = ["inkbot": "featherBlue", "nous": "featherBlue", "midnight": "github", "rose-pine": "notion",
-                            "wheat": "claude", "cyberpunk": "vscode", "factory-dark": "deepseek",
-                            "graphite": "codex", "olive": "paper", "unknown": "featherBlue"]
+        let retiredIDs = ["inkbot", "nous", "midnight", "rose-pine", "wheat", "cyberpunk", "factory-dark",
+                          "graphite", "olive", "unknown", "pineMist", "ios", "notion", "github", "codex",
+                          "claude", "vscode", "deepseek", "paper"]
         for side in ThemeSide.allCases {
             store.setSide(side)
             let key = ThemeStore.skinKey(for: side)
-            for (retired, expected) in replacements {
+            let current = ThemeResolver.resolve(ThemeState(side: side))
+            for retired in retiredIDs {
                 #expect(SkinCatalog.skin(retired) == nil && SkinCatalog.skin(retired, on: side) == nil)
                 suite.set(retired, forKey: key)
-                #expect(store.loadAppearance().skinID == expected, "\(side) \(retired)")
+                #expect(store.loadAppearance().skinID == SkinCatalog.defaultID, "\(side) \(retired)")
+                let resolved = ThemeResolver.resolve(store.loadAppearance())
+                #expect(resolved.light == current.light && resolved.dark == current.dark)
                 #expect(suite.string(forKey: key) == retired)
-                store.pick(skin: "github")
+                store.pick(skin: SkinCatalog.defaultID)
                 store.pick(skin: retired)
-                #expect(suite.string(forKey: key) == "github")
+                #expect(suite.string(forKey: key) == SkinCatalog.defaultID)
             }
         }
     }
@@ -201,57 +217,64 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     }
 }
 
-/// The neutral base is retained for components outside the theme swatches.
+/// Native rendering, including any legacy code path starting at base(), uses the same colours.
 @Suite struct ThemeIdentityTests {
-    @Test func neutralBaseKeepsItsOriginalTokens() {
-        let light = ThemeResolver.base(dark: false), dark = ThemeResolver.base(dark: true)
-        #expect(light.page == RGBA(hex: 0xFFFFFF) && dark.page == RGBA(hex: 0x161616))
-        #expect(light.label == RGBA(hex: 0x1C1C1C) && dark.label == RGBA(hex: 0xF5F5F5))
-        #expect(light.label2 == RGBA(hex: 0x1C1C1C, alpha: 0.68) && dark.label2 == RGBA(hex: 0xF5F5F5, alpha: 0.66))
-        #expect(light.label3 == RGBA(hex: 0x1C1C1C, alpha: 0.50) && dark.label3 == RGBA(hex: 0xF5F5F5, alpha: 0.48))
-        #expect(light.tint == RGBA(hex: 0x126FD4) && dark.tint == RGBA(hex: 0x4D9BFF))
-        #expect(light.tintText == RGBA(hex: 0x0B6DD3) && dark.tintText == RGBA(hex: 0x4D9BFF))
-        #expect(light.onTint == .white && dark.onTint == .white)
-        #expect(light.separator == RGBA(hex: 0x1C1C1C, alpha: 0.12) && dark.separator == RGBA(hex: 0xF5F5F5, alpha: 0.10))
-        #expect(light.strokePrimary == RGBA(hex: 0x1C1C1C, alpha: 0.24) && dark.strokePrimary == RGBA(hex: 0xF5F5F5, alpha: 0.22))
-        #expect(light.strokeSecondary == RGBA(hex: 0x1C1C1C, alpha: 0.12) && dark.strokeSecondary == RGBA(hex: 0xF5F5F5, alpha: 0.10))
-        #expect(light.strokeTertiary == RGBA(hex: 0x1C1C1C, alpha: 0.08) && dark.strokeTertiary == RGBA(hex: 0xF5F5F5, alpha: 0.06))
-        #expect(light.fill1 == RGBA(hex: 0x1C1C1C, alpha: 0.14) && dark.fill1 == RGBA(hex: 0xF5F5F5, alpha: 0.16))
-        #expect(light.fill2 == RGBA(hex: 0x1C1C1C, alpha: 0.10) && dark.fill2 == RGBA(hex: 0xF5F5F5, alpha: 0.12))
-        #expect(light.fill2OnPage == light.fill2.over(light.page) && dark.fill2OnPage == dark.fill2.over(dark.page))
-        #expect(light.fill3 == RGBA(hex: 0x1C1C1C, alpha: 0.07) && dark.fill3 == RGBA(hex: 0xF5F5F5, alpha: 0.08))
-        #expect(light.fill4 == RGBA(hex: 0x1C1C1C, alpha: 0.04) && dark.fill4 == RGBA(hex: 0xF5F5F5, alpha: 0.04))
-        #expect(light.cellPressed == RGBA(hex: 0xE5E5E5) && dark.cellPressed == RGBA(hex: 0x292929))
-        #expect(light.groupedCard == RGBA(hex: 0xF5F5F5) && dark.groupedCard == RGBA(hex: 0x1F1F1F))
-        #expect(light.lifted == RGBA(hex: 0xFFFFFF) && dark.lifted == RGBA(hex: 0x1F1F1F))
-        #expect(light.searchFill == RGBA(hex: 0x1C1C1C, alpha: 0.06) && dark.searchFill == RGBA(hex: 0xF5F5F5, alpha: 0.06))
-        for (mode, tokens) in [("light", light), ("dark", dark)] {
-            let page = tokens.page.over(.white)
-            for ground in [page, tokens.groupedCard.over(page), tokens.botBubble.over(page)] {
-                #expect(tokens.orange.over(ground).contrast(with: ground) >= 4.5 - 0.01, "neutral \(mode) orange")
-                #expect(tokens.red.over(ground).contrast(with: ground) >= 4.5 - 0.01, "neutral \(mode) red")
-                #expect(tokens.green.over(ground).contrast(with: ground) >= 4.5 - 0.01, "neutral \(mode) green")
+    @Test func baseUsesTheAdaptivePaletteBeforeAccessibilityAdjustments() {
+        let set = ThemeResolver.resolve(.default)
+        for dark in [false, true] {
+            let t = ThemeResolver.base(dark: dark)
+            let resolved = set.tokens(dark: dark)
+            #expect(t.page == resolved.page && t.grouped == resolved.grouped && t.groupedCard == resolved.groupedCard)
+            #expect(t.label == resolved.label && t.label2 == RGBA(hex: dark ? 0xB3B7BF : 0x606773))
+            #expect(t.label3 == t.settingsChevron && t.muted == t.label2)
+            #expect(t.tint == resolved.tint && t.tintText == resolved.tintText && t.onTint == resolved.onTint)
+            #expect(t.separator == RGBA(hex: dark ? 0x35373B : 0xDDDEE2))
+            #expect(t.strokePrimary == t.label.alpha(dark ? 0.25 : 0.19))
+            #expect(t.strokeSecondary == t.label.alpha(dark ? 0.17 : 0.12))
+            #expect(t.strokeTertiary == t.label.alpha(0.08))
+            #expect(t.fill1 == t.label.alpha(0.18) && t.fill2 == t.label.alpha(0.12))
+            #expect(t.fill2OnPage == t.fill2.over(t.page))
+            #expect(t.fill3 == t.label.alpha(0.08) && t.fill4 == t.label.alpha(0.045))
+            #expect(t.cellPressed == resolved.cellPressed && t.searchFill == resolved.searchFill)
+            #expect(t.lifted == t.groupedCard && t.decisionCard == t.groupedCard)
+            for ground in [t.page, t.groupedCard, t.botBubble] {
+                for ink in [t.orange, t.red, t.green, t.label2, t.tintText] {
+                    #expect(ink.over(ground).contrast(with: ground) >= 4.5)
+                }
             }
+            #expect(t.alertRed == t.red)
+            #expect(t.meBubble == resolved.meBubble && t.botBubble == resolved.botBubble)
+            #expect(t.meText == t.label && t.meTime == t.label2)
+            #expect(t.codeFill == t.fill4 && t.codeFillOnBubble == t.fill4.over(t.botBubble))
+            #expect(t.codeText == t.label && t.statusWorking == t.tintText)
         }
-        #expect(light.alertRed == RGBA(hex: 0xE72E3B) && dark.alertRed == RGBA(hex: 0xFF6463))
-        #expect(light.muted == RGBA(hex: 0x7A7A7A) && dark.muted == RGBA(hex: 0x8C8C8C))
-        #expect(light.botBubble == RGBA(hex: 0xF2F2F2) && dark.botBubble == RGBA(hex: 0x1F1F1F))
-        #expect(light.meBubble == RGBA(hex: 0x126FD4) && dark.meBubble == RGBA(hex: 0x116DD2))
-        #expect(light.meText == .white && dark.meText == .white)
-        #expect(light.meTime == RGBA.white.alpha(0.85) && dark.meTime == RGBA.white.alpha(0.88))
-        #expect(light.codeFill == RGBA(hex: 0x1C1C1C, alpha: 0.04) && dark.codeFill == RGBA(hex: 0x1A1A1A))
-        #expect(light.codeFillOnBubble == light.codeFill.over(light.botBubble) && dark.codeFillOnBubble == RGBA(hex: 0x1A1A1A))
-        #expect(light.codeText == RGBA(hex: 0x1C1C1C) && dark.codeText == RGBA(hex: 0xC8C8C8))
-        #expect(light.grouped == RGBA(hex: 0xF5F5F5) && dark.grouped == RGBA(hex: 0x0E0E0E))
-        #expect(light.statusWorking == RGBA(hex: 0x0B6DD3) && dark.statusWorking == RGBA(hex: 0xF5F5F5))
     }
 
-    /// A stored High Contrast does nothing while the look is off (C4). [density] UI Scale applies in both looks.
-    @Test func storedOptionsDoNothingWithTheLookOff() {
+    @MainActor @Test func appearanceModeSupportsSystemAndOnlyTwoExplicitStyles() {
+        #expect(AppearanceSetting.allCases.map(\.rawValue) == ["system", "light", "dark"])
+        #expect(AppearanceSetting.system.style == .unspecified)
+        #expect(AppearanceSetting.light.style == .light)
+        #expect(AppearanceSetting.dark.style == .dark)
+        for side in ThemeSide.allCases {
+            let set = ThemeResolver.resolve(ThemeState(skinID: "factory-dark", side: side))
+            ThemeTable.$testSet.withValue(set) {
+                #expect(AppearanceSetting.forcedBySkin == nil)
+                #expect(AppearanceSetting.shown == AppearanceSetting.current)
+            }
+        }
+    }
+
+    /// Stronger contrast changes ink and separators without invalidating the chat layout.
+    @Test func highContrastUsesTheSystemVariantWithoutChangingLayout() {
         var state = ThemeState.default
         state.highContrast = true
         let set = ThemeResolver.resolve(state)
-        #expect(set.light == ThemeResolver.resolve(.default).light && set.dark == ThemeResolver.resolve(.default).dark)
+        let normal = ThemeResolver.resolve(.default)
+        for dark in [false, true] {
+            let strong = set.tokens(dark: dark)
+            #expect(strong == normal.tokens(dark: dark, increaseContrast: true))
+            #expect(strong.separator.over(strong.page).contrast(with: strong.page) >= 3)
+        }
         #expect(state.layoutSignature == ThemeState.default.layoutSignature)
         state.uiScalePercent = 150
         #expect(state.scale == 1.5, "UI Scale reaches the iOS look too")
@@ -269,10 +292,10 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
             colour.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
             return String(format: "%02X%02X%02X/%.2f", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded()), a)
         }
-        #expect(hex(InkBotPalette.page, light) == "FFFFFF/1.00" && hex(InkBotPalette.page, dark) == "000000/1.00")
-        #expect(hex(InkBotPalette.tint, light) == "005AC8/1.00" && hex(ChatPalette.tint, dark) == "70B6FF/1.00")
-        #expect(hex(ChatPalette.meBubble, dark) == "303034/1.00" && hex(ChatPalette.botBubble, light) == "F5F5F7/1.00")
-        #expect(hex(InkBotPalette.label, light) == "19191C/1.00")
+        #expect(hex(InkBotPalette.page, light) == "FCFCFB/1.00" && hex(InkBotPalette.page, dark) == "151618/1.00")
+        #expect(hex(InkBotPalette.tint, light) == "305BCB/1.00" && hex(ChatPalette.tint, dark) == "9CB9FF/1.00")
+        #expect(hex(ChatPalette.meBubble, dark) == "263550/1.00" && hex(ChatPalette.botBubble, light) == "F0F1F3/1.00")
+        #expect(hex(InkBotPalette.label, light) == "1C1D21/1.00")
         #expect(hex(InkBotPalette.label2, light) == hex(ThemeTable.current.light.label2.uiColor, light))
     }
 
@@ -297,7 +320,8 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(InkBotFont.mono(ofSize: 12) == UIFont.monospacedSystemFont(ofSize: 12, weight: .regular))
         #expect(InkBotFont.monoDigit(ofSize: 12, weight: .semibold) == UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold))
         #expect(InkBotFont.scaled(36) == 36)
-        #expect(ChatMetrics.bubbleRadius == 18 && ChatMetrics.codeRadius == 10)
+        #expect(ThemeState.defaultBubbleCorners == 22 && ChatMetrics.bubbleRadius == dp(22))
+        #expect(ChatMetrics.codeRadius == 10)
         #expect(ChatMetrics.insetCardRadius == 14 && ChatMetrics.fieldRadius == 18)
         #expect(InkBotShape.gutter(16) == 16 && InkBotShape.radius(14, .card) == 14)
         #expect(ThemeTable.layoutTag == "", "layout cache keys are what they always were")
@@ -487,7 +511,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     }
 
     @Test func desktopMaterialsKeepTheirMixesAndTheSelectedPalette() throws {
-        let skin = try #require(SkinCatalog.skin("github"))
+        let skin = try #require(SkinCatalog.skin(SkinCatalog.defaultID))
         let seeds = try #require(skin.dark)
         let desktop = ThemeResolver.desktop(seeds, dark: true, contrast: false, skinID: skin.id)
         #expect(close(desktop.page, seeds.background.mix(74, RGBA(hex: 0x0D0D0E))))
@@ -512,7 +536,10 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 for dark in [false, true] {
                     let tokens = set.tokens(dark: dark)
                     #expect(tokens.tintText.over(tokens.page).contrast(with: tokens.page) >= 4.5)
-                    #expect(tokens.tintText == skin.seeds(dark: dark).brand)
+                    let brand = skin.seeds(dark: dark).brand
+                    let bubble = tokens.meBubble.over(tokens.page)
+                    #expect(tokens.tintText.over(bubble).contrast(with: bubble) >= 4.5)
+                    #expect(tokens.tintText == ThemeMath.readable(brand, text: dark ? .white : .black, on: [bubble]))
                 }
             }
         }
@@ -533,47 +560,45 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 #expect(strong.page == seeds.background && plain.page == seeds.background, Comment(rawValue: tag))
                 #expect(strong.sidebar == seeds.sidebarBackground && strong.label == seeds.foreground, Comment(rawValue: tag))
                 #expect(strong.meBubble == seeds.userBubble && strong.botBubble == seeds.card, Comment(rawValue: tag))
-                #expect(strong.tint == seeds.primary && strong.tintText == seeds.brand, Comment(rawValue: tag))
+                let link = ThemeMath.readable(seeds.brand, text: dark ? .white : .black, on: [strong.meBubble.over(strong.page)])
+                #expect(strong.tint == seeds.primary && strong.tintText == link, Comment(rawValue: tag))
                 #expect(strong.meText == strong.label, Comment(rawValue: tag))
                 #expect(strong.label2.over(strong.page).contrast(with: strong.page)
                         >= plain.label2.over(plain.page).contrast(with: plain.page) - 0.01, Comment(rawValue: tag))
                 #expect(close(strong.strokePrimary, ink.faded(18)) && close(strong.strokeSecondary, ink.faded(13)), Comment(rawValue: tag))
                 #expect(close(strong.separator, ink.faded(10)), Comment(rawValue: tag))
                 #expect(close(strong.editor, ink.over(desktopPage).mixOklab(dark ? 10 : 5, desktopPage)), Comment(rawValue: tag))
-                #expect(close(strong.cellPressed, accent.mixOklab(dark ? 22 : 14, desktopPage).over(desktopPage)), Comment(rawValue: tag))
+                #expect(strong.cellPressed == plain.cellPressed && strong.cellPressed == ThemeResolver.base(dark: dark).cellPressed, Comment(rawValue: tag))
                 #expect(close(strong.meBorder, accent.mixOklab(dark ? 75 : 65, desktopPage)), Comment(rawValue: tag))
                 #expect(strong.meBorder.over(strong.page).contrast(with: strong.page) >= 1.5, Comment(rawValue: tag))
-                #expect(close(strong.composerBorder, ink.faded(50)), Comment(rawValue: tag))
+                let editor = strong.editor.over(desktopPage)
+                let border = ThemeMath.readable(ink.faded(50), text: seeds.foreground, on: [editor], ratio: 2.5)
+                #expect(close(strong.composerBorder, border), Comment(rawValue: tag))
+                #expect(strong.composerBorder.over(editor).contrast(with: editor) >= 2.5, Comment(rawValue: tag))
                 #expect(close(strong.tabIdle, strong.label2), Comment(rawValue: tag))
                 #expect(strong.tableHead.over(strong.botBubble).labDistance(to: strong.botBubble) >= 3, Comment(rawValue: tag))
             }
         }
     }
 
-    @Test func aSkinInTheIOSLookKeepsHueMatchedNeutralsAndCards() {
-        let base = ThemeResolver.base(dark: true)
-        for id in ["claude", "deepseek", "notion"] {
-            let tokens = ThemeResolver.resolve(ThemeState(skinID: id)).dark
-            let seeds = SkinCatalog.skin(id)!.seeds(dark: true)
-            #expect(tokens.page == seeds.background && tokens.tint == seeds.primary, Comment(rawValue: id))
-            #expect(tokens.page != base.page && tokens.tint != base.tint, Comment(rawValue: id))
-            #expect(tokens.separator == tokens.strokeSecondary.over(tokens.page), Comment(rawValue: id))
-            #expect(tokens.strokePrimary.a > tokens.strokeSecondary.a
-                    && tokens.strokeSecondary.a > tokens.strokeTertiary.a, Comment(rawValue: id))
-            #expect(tokens.groupedCard == seeds.card && tokens.botBubble == seeds.card, Comment(rawValue: id))
-            #expect(tokens.groupedCard.contrast(with: tokens.page) > 1.05, Comment(rawValue: id))
+    @Test func retiredSkinsCannotRestoreSystemGroupedCardsOrMessageFills() {
+        for id in ["ios", "claude", "deepseek", "notion"] {
+            let set = ThemeResolver.resolve(ThemeState(skinID: id))
+            #expect(!set.groupedPageIsSystem && !set.usesDefaultNeutrals)
+            for dark in [false, true] {
+                let t = set.tokens(dark: dark)
+                let seeds = ThemeState.default.skin.seeds(dark: dark)
+                #expect(t.page == seeds.background && t.tint == seeds.primary)
+                #expect(t.strokePrimary.a > t.strokeSecondary.a && t.strokeSecondary.a > t.strokeTertiary.a)
+                #expect(t.groupedCard != t.botBubble && t.botBubble == seeds.card)
+                #expect(t.groupedCard.contrast(with: t.grouped) > 1.1)
+            }
         }
-        let ios = ThemeResolver.resolve(ThemeState(skinID: "ios"))
-        #expect(ios.light.page == .white && ios.dark.page == .black, "true black in dark")
-        #expect(ios.light.tint == RGBA(hex: 0x005AC8) && ios.dark.tint == RGBA(hex: 0x70B6FF), "iOS tint")
-        #expect(ios.light.tintText == RGBA(hex: 0x004DBE) && ios.dark.tintText == RGBA(hex: 0x70B6FF), "iOS link")
-        #expect(ios.light.meBubble == RGBA(hex: 0xE9E9EE) && ios.dark.meBubble == RGBA(hex: 0x303034))
-        #expect(ios.light.botBubble == RGBA(hex: 0xF5F5F7) && ios.dark.botBubble == RGBA(hex: 0x1C1C1E))
     }
 }
 
 @Suite struct ThemeStoreTests {
-    @Test func aFreshPhoneUsesIOSAtStandardScale() {
+    @Test func aFreshPhoneUsesInkBotAtStandardScale() {
         let store = ThemeStore(defaults: defaults())
         store.migrate()
         #expect(store.load() == ThemeState.default)
@@ -583,9 +608,9 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     @Test func choicesSurviveAReload() {
         let suite = defaults()
         let store = ThemeStore(defaults: suite)
-        store.pick(skin: "deepseek"); store.setDesktopLook(true); store.setHighContrast(true); store.setUIScale(125)
+        store.pick(skin: SkinCatalog.defaultID); store.setDesktopLook(true); store.setHighContrast(true); store.setUIScale(125)
         let loaded = ThemeStore(defaults: suite).load()
-        #expect(loaded == ThemeState(skinID: "deepseek", desktopLook: true, highContrast: true, uiScalePercent: 125))
+        #expect(loaded == ThemeState(skinID: SkinCatalog.defaultID, desktopLook: true, highContrast: true, uiScalePercent: 125))
         #expect(suite.string(forKey: "hqn.theme.chosen") == "picked")
         // 100 % is stored as nothing (ui-scale.ts:31-33)
         store.setUIScale(100)
@@ -605,11 +630,11 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
             store.setSide(side)
             store.pick(skin: "ios")
             store.setDesktopLook(true)
-            #expect(store.load().skinID == "ios")
+            #expect(store.load().skinID == SkinCatalog.defaultID)
             store.pick(skin: "claude")
             suite.set("ios", forKey: ThemeStore.Key.skinBeforeLook)
             store.setDesktopLook(false)
-            #expect(store.load().skinID == "claude" && !store.load().desktopLook)
+            #expect(store.load().skinID == SkinCatalog.defaultID && !store.load().desktopLook)
             for skin in SkinCatalog.all {
                 store.pick(skin: skin.id)
                 let preview = ThemeStore.previewLook(true, from: store.load(), skinBeforeLook: "nous")
@@ -940,53 +965,39 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         }
     }
 
-    @Test func onlyIOSKeepsTheSystemsGroupedPage() {
-        for skin in SkinCatalog.all {
-            #expect(ThemeResolver.resolve(ThemeState(skinID: skin.id)).groupedPageIsSystem == (skin.id == SkinCatalog.iosID), "\(skin.id)")
-            #expect(!ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: true)).groupedPageIsSystem, "\(skin.id) in the look")
-        }
-    }
-
-    /// The iOS theme: exactly iOS's colour, in light and dark, on a page and in a sheet.
-    @MainActor @Test func theStandardGroupedPageIsExactlyTheSystems() {
-        for id in ["ios"] {
-            ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(skinID: id))) {
-                for traits in looks {
-                    #expect(hex(InkBotPalette.groupedPage, traits) == hex(.systemGroupedBackground, traits), "\(id)")
-                }
-            }
-        }
-    }
-
-    /// Every other skin: its own grouped colour, never iOS's grey or black, the same on a page and in a sheet.
-    @MainActor @Test func aPickedSkinPaintsTheGroupedPage() {
-        for skin in SkinCatalog.all where skin.id != SkinCatalog.iosID {
-            let set = ThemeResolver.resolve(ThemeState(skinID: skin.id))
+    @MainActor @Test func groupedPagesAndCardsResolveInWindowsAndSheets() {
+        for id in [SkinCatalog.defaultID, "ios", "paper"] {
+            let set = ThemeResolver.resolve(ThemeState(skinID: id))
+            #expect(!set.groupedPageIsSystem)
+            #expect(!ThemeResolver.resolve(ThemeState(skinID: id, desktopLook: true)).groupedPageIsSystem)
             ThemeTable.$testSet.withValue(set) {
                 for traits in looks {
-                    let dark = traits.userInterfaceStyle == .dark
+                    let t = set.tokens(dark: traits.userInterfaceStyle == .dark)
                     let got = hex(InkBotPalette.groupedPage, traits)
-                    #expect(got == hex(set.tokens(dark: dark).grouped.uiColor, traits), "\(skin.id)")
-                    #expect(got != hex(.systemGroupedBackground, traits), "\(skin.id) still shows iOS's grouped page")
+                    #expect(got == hex(t.grouped.uiColor, traits), "\(id)")
+                    #expect(got != hex(.systemGroupedBackground, traits), "\(id) still shows iOS's grouped page")
+                    #expect(hex(InkBotPalette.card, traits) == hex(t.groupedCard.uiColor, traits))
+                    #expect(hex(InkBotPalette.drawer, traits) == hex(t.drawer.uiColor, traits))
+                    #expect(hex(InkBotPalette.settingsField, traits) == hex(t.settingsField.uiColor, traits))
+                    #expect(hex(InkBotPalette.toggleOn, traits) == hex(t.toggleOn.uiColor, traits))
                 }
             }
         }
     }
 
-    /// The Desktop Look's own search words lead nowhere in a build that hides its controls. [page-tabs] The other tabs'
-    /// words are their own rows', not the Theme row's (which opens on Themes).
-    @Test func searchWordsFollowWhatTheThemePageShows() {
+    @Test func searchWordsFollowWhatTheAppearancePageShows() throws {
         let look = SettingsSearch.appRows.first { $0.id == "app:desktop-look" }
         #expect((look != nil) == ThemeFeature.desktopLook)
-        let theme = SettingsSearch.appRows.first { $0.id == "app:theme" }
-        #expect(theme?.keywords == SettingsSearch.themeKeywords)
-        #expect(theme?.target == .root("appearance"))
-        for word in ["desktop look", "ui scale", "chat bubbles", "bubble corners", "chat background", "wallpaper"] {
-            #expect(theme?.keywords.contains(word) == false, "\(word)")
+        let mode = try #require(SettingsSearch.appRows.first { $0.id == "app:appearance" })
+        #expect(mode.target == .root("row:appearance"))
+        #expect(!SettingsSearch.appRows.contains { $0.id == "app:theme" })
+        for word in ["desktop look", "ui scale", "chat bubbles", "bubble corners", "chat background", "wallpaper",
+                     "vscode", "深度求索", "纸张", "换肤"] {
+            #expect(!mode.keywords.contains(word), "\(word)")
         }
-        #expect(SettingsSearch.themeKeywords.contains("skin") && SettingsSearch.themeKeywords.contains("vscode") && SettingsSearch.themeKeywords.contains("深度求索"))
-        #expect(!SettingsSearch.themeKeywords.contains("deepseek"))
-        #expect(!SettingsSearch.themeKeywords.contains("浓墨"))
+        for word in ["白天", "夜间", "跟随系统"] {
+            #expect(SettingsSearch.results(word, in: [mode]).map(\.id) == ["app:appearance"])
+        }
     }
 }
 
@@ -998,7 +1009,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         for query in ["soft cards", "glass cards", "卡片", "玻璃卡片"] {
             #expect(!find(query).contains { $0.target == .root("background:app") || $0.target == .root("appearance") })
         }
-        #expect(find("skin").first?.target == .root("appearance"))
+        #expect(find("白天").first?.target == .root("row:appearance"))
         #expect(AppearanceRows.contains(AppearanceRows.desktopLook) == DeviceWord.isMac)
         for retired in ["row:reply-bubbles", "row:density", "tab-order", "tab-order:kanban", "backgrounds", "chat-bubbles", "row:top-edge", "row:working-ring", "row:thinking-drive"] {
             #expect(!SettingsSearch.appRows.contains { $0.target == .root(retired) })
@@ -1223,8 +1234,8 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(.default)) {
             let solo = BubbleShape.path(BubbleShape.Key(width: 200, height: 60, mine: true, joinsAbove: false, joinsBelow: false, tail: false))
             let joined = BubbleShape.path(BubbleShape.Key(width: 200, height: 60, mine: true, joinsAbove: false, joinsBelow: true, tail: false))
-            let probe = CGPoint(x: 196, y: 56) // inside 6 pt arc, outside 18 pt arc
-            #expect(!solo.contains(probe), "solo 18 pt bottom-trailing corner clips probe")
+            let probe = CGPoint(x: 196, y: 56) // inside 6 pt arc, outside 22 pt arc
+            #expect(!solo.contains(probe), "solo 22 pt bottom-trailing corner clips probe")
             #expect(joined.contains(probe), "grouped 6 pt bottom-trailing corner keeps probe inside")
         }
     }
@@ -1314,11 +1325,13 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(tail.withoutTail == BubbleShape.Key(width: 200, height: 80, mine: false, joinsAbove: true, joinsBelow: false, tail: false))
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(.default)) {
             let reply = GlassBubbles.corners(tail)
-            #expect(reply.topLeft == 6 && reply.bottomLeft == 18 && reply.topRight == 18 && reply.bottomRight == 18)
+            let outer = dp(22)
+            #expect(reply.topLeft == 6 && reply.bottomLeft == 7 && reply.topRight == outer && reply.bottomRight == outer)
             let mine = GlassBubbles.corners(BubbleShape.Key(width: 200, height: 80, mine: true, joinsAbove: true, joinsBelow: true, tail: true))
-            #expect(mine.topLeft == 18 && mine.bottomLeft == 18 && mine.topRight == 6 && mine.bottomRight == 6)
-            #expect(ChatMetrics.timeCorner(mine: true, joinsBelow: false, tail: true) == 18)
-            #expect(ChatMetrics.timeCorner(mine: true, joinsBelow: true, tail: false) == 18)
+            #expect(mine.topLeft == outer && mine.bottomLeft == outer && mine.topRight == 6 && mine.bottomRight == 6)
+            #expect(ChatMetrics.timeCorner(mine: true, joinsBelow: false, tail: true) == outer)
+            #expect(ChatMetrics.timeCorner(mine: true, joinsBelow: true, tail: false) == 6)
+            #expect(ChatMetrics.timeCorner(mine: true, joinsAbove: true, tail: true) == 7)
             let pill = GlassBubbles.corners(BubbleShape.Key(width: 200, height: 16, mine: true, joinsAbove: false, joinsBelow: false, tail: false))
             #expect(pill.topLeft == 8, "no bigger than half the bubble")
         }
@@ -1567,7 +1580,8 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                     let ground = tokens.page.over(.white), veil = tokens.page.alpha(0.3 * tokens.page.a)
                     for mine in [false, true] {
                         let bubble = mine ? tokens.meBubble : tokens.botBubble
-                        guard TintedBubbles.isDark(bubble.over(ground)) else { continue }
+                        #expect(TintedBubbles.isDark(bubble.over(ground)) == dark)
+                        guard dark else { continue }
                         checked += 1
                         let card = mine ? bubble.over(ground) : ground
                         let show = mine ? TintedBubbles.ownCardShow : TintedBubbles.cardShow
@@ -1589,7 +1603,9 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 }
             }
         }
-        #expect(checked > 500, "dark bubbles checked: \(checked)")
+        // One night mode, both speakers, every wallpaper, including legacy presets.
+        #expect(SkinCatalog.all.count == 1 && !BackdropPreset.allCases.isEmpty)
+        #expect(checked == BackdropPreset.allCases.count * 2, "dark bubbles checked: \(checked)")
         #expect(failures.isEmpty, "\(failures.count) not a card:\n\(failures.prefix(20).joined(separator: "\n"))")
         print("[tinted-dark] \(checked) dark bubbles are cards")
     }
@@ -1668,7 +1684,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(SyncedSettingKeys.settings.contains(ThemeStore.Key.messageColour), "it follows the owner to the other device")
     }
 
-    @Test func blueIsTheAppsOwnBlueAndThemeChangesNothingElse() {
+    @Test func legacyBlueChangesOnlyTheOutgoingMessage() {
         let standard = ThemeResolver.resolve(.default)
         var state = ThemeState.default
         state.messageColour = .preset(.blue)
@@ -1676,7 +1692,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(blue.light.meBubble == RGBA(hex: 0x126FD4) && blue.dark.meBubble == RGBA(hex: 0x116DD2))
         #expect(blue.light.meText == .white && blue.dark.meText == .white)
         #expect(blue.light.meBubble != standard.light.meBubble && blue.dark.meBubble != standard.dark.meBubble,
-                "Blue replaces Feather Blue's outgoing surface")
+                "A legacy blue override replaces the default outgoing surface")
         // Nothing but your message changes.
         state.messageColour = .preset(.red)
         var red = ThemeResolver.resolve(state).light
@@ -1722,7 +1738,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         var state = ThemeState.default
         state.messageColour = .preset(.blue)
         let blue = ThemeResolver.resolve(state)
-        #expect(blue.light.chosenRow == RGBA(hex: 0x126FD4) && blue.dark.chosenRow == RGBA(hex: 0x4D9BFF),
+        #expect(blue.light.chosenRow == standard.light.tint && blue.dark.chosenRow == standard.dark.tint,
                 "Blue keeps the neutral base row")
         state.messageColour = .preset(.green)
         let green = ThemeResolver.resolve(state)
@@ -1736,10 +1752,10 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         #expect(ThemeResolver.resolve(state).light.rowAccent == nil, "the Desktop Look keeps its own")
     }
 
-    @Test func papersChosenRowFollowsItsTintUntilAPickOverridesIt() {
+    @Test func legacyPaperRowsFollowTheInkBotTintUntilAPickOverridesIt() {
         let paper = ThemeResolver.resolve(ThemeState(skinID: "paper"))
-        #expect(paper.light.rowAccent == nil && paper.light.chosenRow == RGBA(hex: 0x146963))
-        #expect(paper.dark.rowAccent == nil && paper.dark.chosenRow == RGBA(hex: 0x69C9BA))
+        #expect(paper.light.rowAccent == nil && paper.light.chosenRow == RGBA(hex: 0x305BCB))
+        #expect(paper.dark.rowAccent == nil && paper.dark.chosenRow == RGBA(hex: 0x9CB9FF))
         var state = ThemeState(skinID: "paper")
         state.messageColour = .preset(.green)
         #expect(ThemeResolver.resolve(state).light.chosenRow == RGBA(hex: 0x1D883C))
@@ -2102,7 +2118,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 store.pick(skin: id)
                 store.migrate()
                 let state = ThemeStore(defaults: suite).load()
-                #expect(state.skinID == id)
+                #expect(state.skinID == SkinCatalog.defaultID)
                 #expect(state.plainReplies == plain)
                 #expect(state.bubbleStyle == .glass && state.appliedBubbleCorners == 13)
                 #expect(state.messageColour == .preset(.green))
@@ -2201,7 +2217,12 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         ThemeTable.$testSet.withValue(ThemeResolver.resolve(.default)) {
             let bubbled = TextLayout.maxBubbleWidth(mine: false, width: width, style: normal)
             #expect(bubbled == floor(fullColumn * ChatMetrics.replyMaxFraction))
-            #expect(width - ChatMetrics.sideInset - bubbled >= 58, "leaves ~60 pt trailing breathing room on iPhone")
+            #expect(ChatMetrics.replyMaxFraction == 0.94)
+            if !DeviceWord.isMac {
+                #expect(width - ChatMetrics.sideInset - bubbled == 39, "402 pt screen, 16 pt inset and 347 pt reply")
+                let wide = TextLayout.maxBubbleWidth(mine: false, width: 768, style: normal)
+                #expect(768 - ChatMetrics.sideInset - wide == 61, "768 pt screen retains the wider trailing gap")
+            }
             #expect(TextLayout.maxBubbleWidth(mine: false, width: width, style: access) == fullColumn,
                     "accessibility text keeps full column width")
         }
@@ -2340,7 +2361,8 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                         #expect(tokens.tabSelected.over(bar).labDistance(to: tokens.tabIdle.over(bar)) >= 12.0,
                                 "\(tag) tabSelected vs tabIdle")
                         #expect(bar.labDistance(to: grouped) >= 2.0, "\(tag) docked bar vs grouped canvas")
-                        #expect(sidebar.labDistance(to: page) >= 2.5, "\(tag) sidebar vs page")
+                        #expect(sidebar == skin.seeds(dark: mode == "dark").sidebarBackground, "\(tag) sidebar")
+                        #expect(sidebar != page && tokens.separator.over(sidebar).labDistance(to: sidebar) >= 2.5, "\(tag) sidebar seam")
                         #expect(elevated.labDistance(to: page) >= 2.0, "\(tag) elevated vs page")
                         if !hc {
                             #expect(editor.labDistance(to: page) >= 1.5, "\(tag) editor vs page")
@@ -2367,11 +2389,11 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 }
             }
         }
-        let codexLight = ThemeResolver.resolve(ThemeState(skinID: "codex")).light
-        #expect(codexLight.groupedCard.labDistance(to: codexLight.grouped) >= 2.0, "Codex light groupedCard vs grouped")
+        let light = ThemeResolver.resolve(.default).light
+        #expect(light.groupedCard.labDistance(to: light.grouped) >= 2.0, "The light card lifts off its canvas")
         for id in ["notion", "paper", "codex"] {
             let dark = ThemeResolver.resolve(ThemeState(skinID: id)).dark
-            #expect(dark.grouped == dark.page, "\(id) dark grouped is the page")
+            #expect(dark.grouped != dark.page, "\(id) settings have a dedicated dark canvas")
             #expect(dark.groupedCard.over(dark.grouped).labDistance(to: dark.grouped.over(.white)) >= 4.0,
                     "\(id) dark groupedCard lifts cleanly off grouped")
         }

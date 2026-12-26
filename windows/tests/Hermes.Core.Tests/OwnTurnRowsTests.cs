@@ -280,12 +280,12 @@ public class OwnTurnRowsTests
         DateTimeOffset.Now, 2, IsStreaming: streaming);
 
     [Fact]
-    public void TheExternalTailsLineSaysItsLatestStep()
+    public void AnExternalTurnDoesNotPresentAFinishedCommandAsRunning()
     {
         var line = ReplyLayout.Build(Steps(false), new ReplyContext { Style = ToolCallStyle.Line, Working = true, ExternalTail = true })
             .OfType<StepsRow>().Single();
         Assert.True(line.Live);
-        Assert.Equal("Running npm test", line.Title);
+        Assert.Equal("Thinking", line.Title);
         // Not the tail (or the other turn ended): what it did.
         var settled = ReplyLayout.Build(Steps(false), new ReplyContext { Style = ToolCallStyle.Line })
             .OfType<StepsRow>().Single();

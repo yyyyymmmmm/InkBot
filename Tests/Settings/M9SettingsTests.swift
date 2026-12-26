@@ -110,7 +110,7 @@ private func swiftSources(_ folders: [String]) -> [(file: String, lines: [String
     @Test func rootSwitchesAndNotificationSwitchesAreSearchable() {
         func find(_ words: String) -> [SettingsSearchEntry] { SettingsSearch.results(words, in: SettingsSearch.appRows) }
         #expect(find("previews").map(\.label).contains("Show Previews"))
-        #expect(find("banners").map(\.label).contains("Bot Activity Banners"))
+        #expect(find("banners").map(\.label).contains("Reply Banners"))
         #expect(find("enable notifications").first?.target == .root("notifications"))
         #expect(find("haptics").first?.target == .root("row:haptics"))
     }

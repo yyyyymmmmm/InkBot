@@ -8,6 +8,18 @@ import Testing
         ToolCall(id: "c-\(name)", name: name, title: name, argsText: args, summary: nil, state: state, durationSeconds: nil)
     }
 
+    @Test func aStoredCommandFailureSurvivesLossOfTheLiveErrorFlag() {
+        func failed(_ result: JSONValue, name: String = "terminal") -> Bool {
+            ToolPresentation.detail(args: [:], argsText: nil, result: result, isError: false,
+                                    inlineDiff: nil, payloadRef: nil, toolName: name).failed
+        }
+        #expect(failed(.string(#"{"exit_code":1,"output":"Missing input file"}"#)))
+        #expect(failed(["exit_code": 2], name: "execute_code"))
+        #expect(!failed(["exit_code": 1, "success": true]))
+        #expect(!failed(["exit_code": 0]))
+        #expect(!failed(["exit_code": 1], name: "read_file"))
+    }
+
     @Test func commandsKeepSudoAndMaskPasswords() {
         #expect(ToolNow.phrase(Self.call("terminal", #"{"command": "sudo env FOO=1 /usr/local/bin/brew upgrade"}"#)) == "running sudo brew upgrade")
         #expect(ToolNow.phrase(Self.call("terminal", #"{"command": "sudo mysql -u root -pHunter22 db"}"#)) == "running sudo mysql -u root -p•••• db")

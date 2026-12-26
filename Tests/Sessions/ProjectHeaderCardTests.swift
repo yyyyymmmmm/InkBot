@@ -47,7 +47,7 @@ import UIKit
         var out: [(String, RGBA, RGBA, RGBA)] = []
         for skin in SkinCatalog.all {
             for desktop in [false, true] {
-                for high in [false, true] where desktop || !high {
+                for high in [false, true] {
                     let set = ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: desktop, highContrast: high, uiScalePercent: 100))
                     for dark in [false, true] {
                         let t = set.tokens(dark: dark)
@@ -61,7 +61,8 @@ import UIKit
 
     @Test func theCardStandsApartFromThePageInEveryLook() {
         let all = Self.cases()
-        #expect(all.count >= 14 * 2 * 3)
+        #expect(SkinCatalog.all.map(\.id) == [SkinCatalog.defaultID])
+        #expect(all.count == SkinCatalog.all.count * 2 * 4)
         var stepped: [String] = []
         for look in all {
             let drawn = ProjectPageHeader.cardColour(page: look.page, card: look.card, ink: look.ink)

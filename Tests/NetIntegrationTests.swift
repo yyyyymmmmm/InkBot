@@ -2,6 +2,224 @@ import Foundation
 import Testing
 @testable import InkBot
 
+/// Two loopback listeners on ephemeral ports. These tests run without a fixture process, credentials or Wi-Fi.
+@Suite("Dual gateway route integration")
+nonisolated struct GatewayRouteIntegrationTests {
+    private static let ready = #"{"jsonrpc":"2.0","method":"event","params":{"type":"gateway.ready","session_id":"","payload":{"replay_epoch":"test"}}}"#
+
+    private func account(_ port: UInt16) -> StoredAccount {
+        StoredAccount(url: "http://127.0.0.1:\(port)", username: "tester",
+                      cookies: [SavedCookie(name: "s", value: "fixture", domain: "127.0.0.1")])
+    }
+
+    @Test(arguments: [PathChange.verify, .replaced])
+    func aHealthySocketKeepsItsInFlightSubmit(change: PathChange) async throws {
+        let opened = Locked(0)
+        let submits = Locked<[(LoopbackWebSocketServer.Peer, Int)]>([])
+        let lan = try LoopbackWebSocketServer(onOpen: { peer in
+            opened.mutate { $0 += 1 }
+            peer.sendText(Self.ready)
+        }, onRPC: { peer, frame in
+            guard let id = frame["id"]?.int else { return }
+            if frame["method"]?.string == "prompt.submit" {
+                submits.mutate { $0.append((peer, id)) }
+            } else {
+                peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{}}"#)
+            }
+        })
+        let lanPort = try await lan.start()
+        defer { lan.stop() }
+        let remote = try LoopbackHTTP { _ in (503, Data()) }
+        let remotePort = try await remote.start()
+        defer { remote.stop() }
+        var stored = account(remotePort)
+        let routes = try #require(GatewayRoutes(lan: "http://127.0.0.1:\(lanPort)", remote: stored.url, mode: .automatic))
+        stored.routes = routes
+        let vault = Fixtures.testVault("verify-route-\(UUID().uuidString)")
+        defer { vault.removeAll() }
+        let transport = HTTPTransport()
+        transport.routing.configure(base: routes.remote, routes: routes)
+        await transport.routing.resolve { _ in true }
+        let client = LiveGatewayClient(stored: stored, transport: transport, vault: vault, verified: false, watchNetwork: false)
+        defer { client.shutdown() }
+        try await waitFor(client, .ready, within: 8)
+        let epoch = await client.debugConnection.debugSocketEpoch
+        async let result = client.call("prompt.submit", ["session_id": "test", "text": "hello"], timeout: .seconds(8))
+        try await eventually(within: 5, "prompt reached the original socket") { !submits.value.isEmpty }
+        await client.debugConnection.handle(.path(change))
+        let (peer, id) = try #require(submits.value.first)
+        peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{"status":"streaming"}}"#)
+        let answer = try await result
+        #expect(answer["status"]?.string == "streaming")
+        #expect(await client.debugConnection.debugSocketEpoch == epoch)
+        #expect(client.activeGatewayRoute == routes.lan)
+        #expect(client.state == .ready)
+        #expect(opened.value == 1)
+        #expect(submits.value.count == 1)
+        #expect(remote.requests.allSatisfy { $0.path == "/api/status" })
+    }
+
+    /// Only the Wi-Fi availability decision is simulated. Both ticket exchanges, WebSockets and
+    /// the RPC after handoff use real loopback listeners.
+    @Test(arguments: [true, false])
+    func returnsToLANOnlyWhenIdleAndTheReplayEpochMatches(sameEpoch: Bool) async throws {
+        let pending = Locked<(LoopbackWebSocketServer.Peer, Int)?>(nil)
+        let remote = try LoopbackWebSocketServer(onOpen: { $0.sendText(Self.ready) }, onRPC: { peer, frame in
+            guard let id = frame["id"]?.int else { return }
+            if frame["method"]?.string == "prompt.submit" {
+                pending.set((peer, id))
+            } else {
+                peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{"source":"remote"}}"#)
+            }
+        })
+        let remotePort = try await remote.start()
+        defer { remote.stop() }
+        let opened = Locked(0)
+        let lan = try LoopbackWebSocketServer(onOpen: { peer in
+            opened.mutate { $0 += 1 }
+            peer.sendText(sameEpoch ? Self.ready : Self.ready.replacingOccurrences(of: "test", with: "another"))
+        }, onRPC: { peer, frame in
+            guard let id = frame["id"]?.int else { return }
+            peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{"source":"lan"}}"#)
+        })
+        let lanPort = try await lan.start()
+        defer { lan.stop() }
+        var stored = account(remotePort)
+        let routes = try #require(GatewayRoutes(lan: "http://127.0.0.1:\(lanPort)", remote: stored.url, mode: .automatic))
+        stored.routes = routes
+        let vault = Fixtures.testVault("handoff-\(UUID().uuidString)")
+        defer { vault.removeAll() }
+        let transport = HTTPTransport()
+        transport.routing.configure(base: routes.remote, routes: routes)
+        await transport.routing.resolve { _ in false }
+        let client = LiveGatewayClient(stored: stored, transport: transport, vault: vault, verified: false, watchNetwork: false)
+        defer { client.shutdown() }
+        try await waitFor(client, .ready, within: 8)
+        #expect(client.activeGatewayRoute == routes.remote)
+        let connection = client.debugConnection
+        async let result = client.call("prompt.submit", ["session_id": "test", "text": "hello"], timeout: .seconds(8))
+        try await eventually(within: 5, "remote submit pending") { pending.value != nil }
+        await connection.debugTryLANReturn()
+        #expect(opened.value == 0)
+        let (peer, id) = try #require(pending.value)
+        peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{"status":"streaming"}}"#)
+        _ = try await result
+        await connection.debugTryLANReturn()
+        #expect(opened.value == 0, "keep the socket between the acknowledgement and the first stream event")
+        await connection.debugReceive(#"{"jsonrpc":"2.0","method":"event","params":{"type":"message.start","session_id":"test","payload":{}}}"#)
+        await connection.debugTryLANReturn()
+        #expect(opened.value == 0)
+        #expect(client.activeGatewayRoute == routes.remote)
+        await connection.debugReceive(#"{"jsonrpc":"2.0","method":"event","params":{"type":"message.complete","session_id":"test","payload":{}}}"#)
+        await connection.debugTryLANReturn()
+        #expect(opened.value == 1)
+        let expected = sameEpoch ? routes.lan : routes.remote
+        #expect(client.activeGatewayRoute == expected)
+        #expect(transport.routing.active == expected)
+        #expect(client.state == .ready)
+        let answer = try await client.call("profiles.list", [:], timeout: .seconds(5))
+        #expect(answer["source"]?.string == (sameEpoch ? "lan" : "remote"))
+    }
+
+    @Test(arguments: [GatewayRoutes.Mode.lanOnly, .remoteOnly])
+    func validationRequiresReadyFromTheSelectedEndpoint(mode: GatewayRoutes.Mode) async throws {
+        let opened = Locked(0)
+        let live = try LoopbackWebSocketServer(onOpen: { peer in
+            opened.mutate { $0 += 1 }
+            peer.sendText(Self.ready)
+        }, onRPC: { _, _ in })
+        let livePort = try await live.start()
+        defer { live.stop() }
+        // The second address mints tickets successfully but cannot upgrade the socket.
+        let broken = try LoopbackHTTP { request in
+            if request.path == "/api/auth/ws-ticket" { return (200, Data(#"{"ticket":"fixture"}"#.utf8)) }
+            return (503, Data())
+        }
+        let brokenPort = try await broken.start()
+        defer { broken.stop() }
+        let stored = account(brokenPort)
+        let address = "http://127.0.0.1:\(livePort)"
+        let good = try #require(GatewayRoutes(lan: mode == .lanOnly ? address : stored.url,
+                                              remote: mode == .remoteOnly ? address : stored.url, mode: mode))
+        let chosen = try await GatewayConnection.validateRoute(stored: stored, routes: good)
+        #expect(chosen.address.absoluteString == address)
+        #expect(chosen.epoch == "test")
+        #expect(broken.requests.isEmpty)
+        let bad = try #require(GatewayRoutes(lan: good.remote.absoluteString, remote: good.lan.absoluteString, mode: mode))
+        await #expect(throws: (any Error).self) {
+            _ = try await GatewayConnection.validateRoute(stored: stored, routes: bad)
+        }
+        #expect(broken.requests.map(\.path) == ["/api/auth/ws-ticket", "/api/ws"])
+        #expect(opened.value == 1)
+        await #expect(throws: GatewayFailure.invalidDestination) {
+            _ = try await GatewayConnection.validateRoute(stored: stored, routes: good, expectedEpoch: "different")
+        }
+    }
+
+    @Test func restoringTheOriginalAddressRequiresGatewayReady() async throws {
+        let opened = Locked(0)
+        let server = try LoopbackWebSocketServer(onOpen: { peer in
+            opened.mutate { $0 += 1 }
+            peer.sendText(#"{"jsonrpc":"2.0","method":"event","params":{"type":"message.delta","session_id":"test","payload":{}}}"#)
+            peer.close()
+        }, onRPC: { _, _ in })
+        let port = try await server.start()
+        defer { server.stop() }
+        let stored = account(port)
+        await #expect(throws: (any Error).self) {
+            _ = try await GatewayConnection.validateRoute(stored: stored, routes: nil)
+        }
+        #expect(opened.value == 1)
+    }
+
+    @Test(arguments: ["/api/messages", "/api/files/api/auth/ws-ticket", "/api/files/api/auth/me"])
+    func aRejectedWriteNeverReachesTheOtherAddress(path: String) async throws {
+        let server = try LoopbackHTTP { _ in (401, Data()) }
+        let port = try await server.start()
+        defer { server.stop() }
+        let base = try #require(URL(string: "http://127.0.0.1:\(port)"))
+        let routes = try #require(GatewayRoutes(lan: base.absoluteString + "/local", remote: base.absoluteString, mode: .automatic))
+        let transport = HTTPTransport()
+        defer { transport.invalidate() }
+        transport.routing.configure(base: base, routes: routes)
+        await transport.routing.resolve { _ in true }
+        var write = URLRequest(url: try GatewayAddress.endpoint(base: base, path: path))
+        write.httpMethod = "POST"
+        write.httpBody = Data("{}".utf8)
+        await #expect(throws: GatewayFailure.connectionChanged) {
+            _ = try await transport.data(for: write, pool: .bulk, ceiling: 1024)
+        }
+        #expect(server.requests.map(\.path) == ["/local" + path])
+    }
+
+    @Test func staleTicketCannotChangeTheNewRouteOrItsCookies() async throws {
+        let transport = HTTPTransport()
+        defer { transport.invalidate() }
+        // Switch after receiving the request and before replying, without timing races. The new route
+        // must remain active, so skipping the cookie only because no route is selected cannot pass.
+        let replacement = Locked<GatewayRoutes?>(nil)
+        let server = try LoopbackHTTP(headers: { _ in ["Set-Cookie": "stale=yes; Path=/"] }) { _ in
+            if let next = replacement.value { transport.routing.configure(base: next.remote, routes: next) }
+            return (200, Data(#"{"ticket":"expired"}"#.utf8))
+        }
+        let port = try await server.start()
+        defer { server.stop() }
+        let base = try #require(URL(string: "http://127.0.0.1:\(port)"))
+        let routes = try #require(GatewayRoutes(lan: base.absoluteString + "/local", remote: base.absoluteString, mode: .automatic))
+        replacement.set(try #require(GatewayRoutes(lan: routes.lan.absoluteString, remote: base.absoluteString, mode: .remoteOnly)))
+        transport.routing.configure(base: base, routes: routes)
+        await transport.routing.resolve { _ in true }
+        var ticket = URLRequest(url: try GatewayAddress.endpoint(base: base, path: SettingsAuthPath.authWsTicket))
+        ticket.httpMethod = "POST"
+        await #expect(throws: GatewayFailure.connectionChanged) {
+            _ = try await transport.data(for: ticket, pool: .bulk, ceiling: 1024)
+        }
+        #expect(transport.routing.active == routes.remote)
+        #expect(!transport.cookies(for: base).contains { $0.name == "stale" })
+        #expect(server.requests.map(\.path) == ["/local/api/auth/ws-ticket"])
+    }
+}
+
 // Against the stand-in gateways (docs/spec/05-fixtures-release.md A5, A6), started with the commands in that spec:
 //   performance fixture on 127.0.0.1:9711, credentials in build/fixtures/perf.json
 //   Nous fixture on 127.0.0.1:9713 (+ fake Portal on 9714), password in build/fixtures/nous.json

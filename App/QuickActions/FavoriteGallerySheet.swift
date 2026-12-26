@@ -109,6 +109,7 @@ private final class FavoriteGalleryHost: UIHostingController<InkBotScaledRoot<Fa
 }
 
 private struct FavoriteGalleryView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     var liveModel: FavoritesLiveModel
     var pageSections: [MoreSection]
     var onQuickAdd: (QuickTile) -> Void
@@ -233,21 +234,23 @@ private struct FavoriteGalleryView: View {
                                 Button { onConfigure(item) } label: {
                                     HStack(spacing: dp(12)) {
                                         QuickTileIcon(symbol: item.symbol, color: item.color, side: InkBotFont.scaled(30))
-                                        VStack(alignment: .leading, spacing: 1) {
+                                        VStack(alignment: .leading, spacing: InkBotListStyle.textGap) {
                                             Text(item.title)
                                                 .font(Font.inkBot(.body, weight: .medium))
                                                 .foregroundStyle(Color.inkBotLabel)
-                                                .lineLimit(1)
+                                                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                                             Text(item.detail)
-                                                .font(Font.inkBot(.footnote))
+                                                .font(Font.inkBot(.subheadline))
                                                 .foregroundStyle(Color.inkBotLabel2)
-                                                .lineLimit(1)
+                                                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                                         }
                                         Spacer(minLength: 4)
-                                        Image(systemName: "chevron.right")
+                                        Image(systemName: "chevron.forward")
+                                            .accessibilityHidden(true)
                                             .font(Font.inkBot(.caption, weight: .semibold))
                                             .foregroundStyle(Color.inkBotLabel3)
                                     }
+                                    .multilineTextAlignment(.leading)
                                     .padding(.horizontal, dp(14))
                                     .padding(.vertical, dp(10))
                                     .contentShape(Rectangle())
@@ -306,23 +309,26 @@ private struct FavoriteGalleryView: View {
                         .overlay(RoundedRectangle(cornerRadius: dp(18), style: .continuous).stroke(Color.inkBotStroke, lineWidth: 1))
                     livePreview(for: previewTile, size: spec.defaultSize)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
                 .frame(width: cardWidth, height: cardHeight)
                 .clipShape(RoundedRectangle(cornerRadius: dp(18), style: .continuous))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text(spec.title))
+            .accessibilityValue(Text(spec.subtitle))
             .accessibilityIdentifier("favorites.gallery.widget.\(spec.id)")
 
             HStack(spacing: dp(6)) {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: InkBotListStyle.textGap) {
                     Text(spec.title)
                         .font(Font.inkBot(.footnote, weight: .semibold))
                         .foregroundStyle(Color.inkBotLabel)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     Text(spec.subtitle)
-                        .font(Font.inkBot(.caption2))
+                        .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color.inkBotLabel2)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 }
                 Spacer(minLength: 4)
                 if canQuickAdd {
@@ -330,6 +336,8 @@ private struct FavoriteGalleryView: View {
                         Image(systemName: "plus.circle.fill")
                             .font(Font.inkBot(.title3))
                             .foregroundStyle(Color.inkBotTint)
+                            .frame(minWidth: dp(44), minHeight: dp(44))
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Add \(spec.title)")

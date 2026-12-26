@@ -33,6 +33,27 @@ struct BotPhotoStoreTests {
 
     // MARK: §4.3, row by row
 
+    @Test func unchangedFingerprintKeepsPhotoAcrossRosterMetadataEdits() async throws {
+        let gateway = PhotoGateway(avatars: ["ivy": PhotoTest.photoB])
+        let store = makeStore(gateway)
+        defer { store.stop() }
+        await store.adopt("ivy", dataURL: PhotoTest.photoA)
+        let fingerprint = try #require(store.fingerprint(for: "ivy"))
+        var row = try #require(PhotoGateway.row("ivy", bots: 4, head: 2).object)
+        row["avatar_fingerprint"] = .string(fingerprint)
+        rows(try #require(RosterProfile(json: .object(row))), to: store)
+        #expect(store.isIdle)
+        #expect(store.entries["ivy"]?.bots == 4)
+        #expect(store.entries["ivy"]?.head == 2)
+        #expect(store.fingerprint(for: "ivy") == fingerprint)
+        #expect(gateway.fetches.isEmpty)
+        row["avatar_fingerprint"] = .string(BotPicture.fingerprint(try #require(BotPicture.bytes(of: PhotoTest.photoB))))
+        rows(try #require(RosterProfile(json: .object(row))), to: store)
+        await settle(store)
+        #expect(gateway.fetches == ["ivy"])
+        #expect(store.fingerprint(for: "ivy") == row["avatar_fingerprint"]?.string)
+    }
+
     @Test func aGatewayWithoutTheAssetStoreIsNeverAsked() async {
         let gateway = PhotoGateway(avatars: ["ivy": PhotoTest.photoA])
         let store = makeStore(gateway)
@@ -103,11 +124,21 @@ struct BotPhotoStoreTests {
         let gateway = PhotoGateway(avatars: ["ivy": PhotoTest.photoA])
         let store = BotPhotoStore(client: gateway.client, account: .botsTestAccount, cacheDirectory: blocker.appendingPathComponent("lists"), timing: .fast)
         store.start()
+        // Don't count earlier tests' queued filesystem work against this deadline.
+        // Also keep the blocker in place through the last queued index write.
+        BotPhotoDisk.shared.flush()
+        defer {
+            store.stop()
+            BotPhotoDisk.shared.flush()
+        }
         let faces = BotFaces()
         faces.use(store)
         rows(PhotoGateway.profile("ivy"), to: store)
         // Each read comes back as a photo that cannot be kept: after the first try and two more, it stops.
-        await BotsTest.waitUntil(.seconds(8)) { gateway.fetches("ivy") == 1 + BotPhotoStore.discardLimit && store.isIdle && !store.hasPhoto("ivy") }
+        let settled = await BotsTest.waitUntil(.seconds(8)) {
+            gateway.fetches("ivy") == 1 + BotPhotoStore.discardLimit && store.isIdle && !store.hasPhoto("ivy")
+        }
+        #expect(settled)
         try? await Task.sleep(for: .milliseconds(500))
         #expect(gateway.fetches("ivy") == 1 + BotPhotoStore.discardLimit)
         #expect(faces.photo(for: "ivy") == nil && !faces.showsPhoto("ivy"))
@@ -115,7 +146,7 @@ struct BotPhotoStoreTests {
         rows(PhotoGateway.profile("ivy"), to: store)
         try? await Task.sleep(for: .milliseconds(300))
         #expect(gateway.fetches("ivy") == 1 + BotPhotoStore.discardLimit)
-        store.stop()
+        #expect(store.isIdle && !store.hasPhoto("ivy"))
     }
 
     @Test func theUploadWaitIsThirtySeconds() {

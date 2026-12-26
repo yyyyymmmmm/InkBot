@@ -3,8 +3,7 @@ import Testing
 import UIKit
 @testable import InkBot
 
-/// UX study 2026-10-19 #95: iOS Increase Contrast turns the Desktop Look's High Contrast on; a picked skin says it keeps
-/// its own colours; with the setting off nothing changes.
+/// Accessibility variants follow system contrast on both phone and desktop.
 @Suite struct ThemeContrastTests {
     private func state(look: Bool, contrast: Bool = false, skin: String = "github") -> ThemeState {
         ThemeState(skinID: skin, desktopLook: look, highContrast: contrast, uiScalePercent: 100)
@@ -18,10 +17,21 @@ import UIKit
             // Increase Contrast off: the owner-tuned colours, unchanged.
             #expect(off.tokens(dark: dark, increaseContrast: false) == off.tokens(dark: dark))
         }
-        // The switch on already draws them; the iOS look carries none (the standard look has its own values).
+        // The explicit switch already draws the stronger values.
         #expect(on.systemContrastLight == nil && on.systemContrastDark == nil)
         let ios = ThemeResolver.resolve(state(look: false))
-        #expect(ios.systemContrastLight == nil && ios.tokens(dark: false, increaseContrast: true) == ios.tokens(dark: false))
+        let explicit = ThemeResolver.resolve(state(look: false, contrast: true))
+        for dark in [false, true] {
+            let strong = ios.tokens(dark: dark, increaseContrast: true)
+            #expect(strong == explicit.tokens(dark: dark))
+            #expect(strong != ios.tokens(dark: dark))
+            for surface in [strong.groupedCard, strong.grouped, strong.drawer, strong.settingsField, strong.cellPressed] {
+                #expect(Self.reads(strong.settingsHint, on: surface) >= 7)
+                #expect(Self.reads(strong.settingsIcon, on: surface) >= 7)
+                #expect(Self.reads(strong.settingsHair, on: surface) >= 3)
+                #expect(Self.reads(strong.settingsChevron, on: surface) >= 4.5)
+            }
+        }
     }
 
     @Test func theSwitchShowsWhyItIsOn() {
@@ -33,15 +43,62 @@ import UIKit
         #expect(ThemeContrast.switchNote(state(look: true, contrast: true), increaseContrast: true) == nil)
     }
 
-    @Test func aPickedSkinSaysItKeepsItsColours() {
-        #expect(ThemeContrast.skinGridNote(state(look: false), increaseContrast: true) == ThemeContrast.skinNote)
-        #expect(ThemeContrast.skinGridNote(state(look: false), increaseContrast: false) == nil)
-        #expect(ThemeContrast.skinGridNote(state(look: false, skin: SkinCatalog.defaultID), increaseContrast: true) == nil)
-        #expect(ThemeContrast.skinGridNote(state(look: true), increaseContrast: true) == nil)
+    @Test func retiredSkinNamesCannotDisableSystemContrast() {
+        for skin in ["ios", "github", "paper", SkinCatalog.defaultID] {
+            for desktop in [true, false] {
+                #expect(ThemeContrast.followsSystem(state(look: desktop, skin: skin)))
+                #expect(!ThemeContrast.followsSystem(state(look: desktop, contrast: true, skin: skin)))
+            }
+        }
+    }
+
+    @Test func retiredPaperCannotChangeAnyResolvedColors() {
+        for skin in SkinCatalog.all {
+            var settings = ThemeState(skinID: skin.id)
+            settings.messageColour = .custom(0x197CB8)
+            let original = ThemeResolver.resolve(settings)
+            for paper in AppearanceColors.Paper.allCases where paper != .theme {
+                settings.colors.paper = paper
+                let set = ThemeResolver.resolve(settings)
+                for dark in [false, true] {
+                    let t = set.tokens(dark: dark)
+                    let previous = original.tokens(dark: dark)
+                    let tag = "\(skin.id) \(paper) dark=\(dark)"
+                    #expect(t == previous, Comment(rawValue: tag))
+                    #expect(t.green == previous.green && t.orange == previous.orange && t.red == previous.red, Comment(rawValue: tag))
+                    #expect(t.fill2OnPage == t.fill2.over(t.page), Comment(rawValue: tag))
+                    for ground in [t.page, t.groupedCard.over(t.page), t.botBubble.over(t.page)] {
+                        for ink in [t.label2, t.tintText, t.statusWorking] {
+                            #expect(Self.reads(ink, on: ground) >= 4.5, Comment(rawValue: tag))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func inlineBannerChecksItsOwnWashEvenOverAPicture() {
+        for skin in SkinCatalog.all {
+            let set = ThemeResolver.resolve(ThemeState(skinID: skin.id))
+            for dark in [false, true] {
+                for high in [false, true] {
+                    let t = set.isStandardLook && high
+                        ? (dark ? ThemedColor.increasedDark : ThemedColor.increasedLight)
+                        : set.tokens(dark: dark, increaseContrast: high)
+                    for tone in InkBotTone.allCases {
+                        let colors = InkBotBannerColors(tone: tone, tokens: t, dark: dark, high: high)
+                        let tag = "\(skin.id) \(tone) dark=\(dark) high=\(high)"
+                        #expect(colors.fill.a == 1, Comment(rawValue: tag))
+                        for ink in [colors.icon, colors.detail, t.label] {
+                            #expect(Self.reads(ink, on: colors.fill) >= 4.5, Comment(rawValue: tag))
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Check the resolved colours on the surfaces where they appear, including selected rows and the attachment menu.
-    /// Only the iOS theme keeps the system's grouped page; every other current theme paints its own.
     @Test func detailsAndGlyphsReadAcrossBothThemeCatalogs() {
         for side in ThemeSide.allCases {
             for skin in side.skins {
@@ -53,7 +110,7 @@ import UIKit
                         let tag = "\(skin.id) dark=\(dark) look=\(look) highContrast=\(strong)"
                         let page = t.page.over(.white), grouped = t.grouped.over(.white)
                         #expect(Self.reads(t.meTime, on: t.meBubble.over(page)) >= 4.5, "\(tag) attachment details")
-                        #expect(set.groupedPageIsSystem == (!look && skin.id == SkinCatalog.iosID), Comment(rawValue: tag))
+                        #expect(!set.groupedPageIsSystem, Comment(rawValue: tag))
                         let surfaces = [page, grouped, t.groupedCard.over(grouped), t.cellPressed.over(page), t.elevated.over(page), t.editor.over(page),
                                         t.botBubble.over(page), t.promptCard.over(page), t.decisionCard.over(page), t.sidebar.over(page)]
                         func check(_ role: String, _ ink: RGBA, on grounds: [RGBA], minimum: Double = 4.5) {
@@ -220,8 +277,7 @@ import UIKit
     }
 
     #if targetEnvironment(macCatalyst)
-    /// On the Mac, only the iOS theme keeps the neutral shell. Feather Blue and picked themes
-    /// take their frame, reply frost and canvas seam from their own palette.
+    /// The Mac shell follows the shared palette even after reading legacy names.
     @MainActor @Test func theMacShellFollowsTheCurrentTheme() {
         func rgba(_ colour: UIColor, _ traits: UITraitCollection) -> RGBA {
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
@@ -231,52 +287,24 @@ import UIKit
         func same(_ a: RGBA, _ b: RGBA) -> Bool {
             abs(a.r - b.r) < 0.5 / 255 && abs(a.g - b.g) < 0.5 / 255 && abs(a.b - b.b) < 0.5 / 255 && abs(a.a - b.a) < 0.002
         }
-        func grey(_ level: Double, _ alpha: Double) -> RGBA { RGBA(level, level, level, alpha) }
         let lightTraits = UITraitCollection(userInterfaceStyle: .light), darkTraits = UITraitCollection(userInterfaceStyle: .dark)
-
-        ThemeTable.$testSet.withValue(ThemeResolver.resolve(ThemeState(skinID: SkinCatalog.iosID))) {
-            #expect(same(rgba(MacGlassShell.fallbackShellColor, lightTraits), grey(245, 1)))
-            #expect(same(rgba(MacGlassShell.fallbackShellColor, darkTraits), grey(14, 1)))
-            #expect(same(rgba(MacGlassShell.glassVeilColor, lightTraits), grey(245, 0.92)))
-            #expect(same(rgba(MacGlassShell.glassVeilColor, darkTraits), grey(14, 0.8)))
-            #expect(same(rgba(MacGlassShell.replyFrostColor, lightTraits), grey(247, 0.92)))
-            #expect(same(rgba(MacGlassShell.replyFrostColor, darkTraits), grey(27, 0.80)))
-            #expect(rgba(MacGlassShell.replyFrostEdge, lightTraits).a == 0)
-            #expect(rgba(MacGlassShell.replyFrostEdge, darkTraits).a == 0)
-            #expect(same(rgba(MacGlassShell.canvasBaseColor, lightTraits), grey(255, 1)))
-            #expect(same(rgba(MacGlassShell.canvasBaseColor, darkTraits), grey(22, 1)))
-            #expect(same(rgba(MacGlassShell.canvasBorderColor, lightTraits), RGBA(28, 28, 28, 0.10)))
-            #expect(same(rgba(MacGlassShell.canvasBorderColor, darkTraits), RGBA(245, 245, 245, 0.08)))
-        }
-
-        let feather = ThemeResolver.resolve(.default)
-        ThemeTable.$testSet.withValue(feather) {
-            #expect(same(rgba(MacGlassShell.fallbackShellColor, lightTraits), grey(240.975, 1)))
-            #expect(same(rgba(MacGlassShell.fallbackShellColor, darkTraits), RGBA(9.8, 12.8, 18.8, 1)))
-            #expect(same(rgba(MacGlassShell.glassVeilColor, lightTraits), grey(255, 0.56)))
-            #expect(same(rgba(MacGlassShell.glassVeilColor, darkTraits), RGBA(14.9, 17.9, 23.9, 0.56)))
-            #expect(same(rgba(MacGlassShell.canvasBaseColor, lightTraits), feather.light.page))
-            #expect(same(rgba(MacGlassShell.canvasBaseColor, darkTraits), RGBA(22.55, 25.55, 31.55, 1)))
-            for (traits, share) in [(lightTraits, 0.92), (darkTraits, 0.80)] {
-                let tokens = feather.tokens(dark: traits.userInterfaceStyle == .dark)
-                #expect(same(rgba(MacGlassShell.replyFrostColor, traits), tokens.botBubble.alpha(share)))
-                #expect(same(rgba(MacGlassShell.replyFrostEdge, traits), tokens.strokeTertiary))
-                #expect(same(rgba(MacGlassShell.canvasBorderColor, traits), tokens.strokeSecondary))
+        for id in [SkinCatalog.defaultID, "ios", "github"] {
+            let set = ThemeResolver.resolve(ThemeState(skinID: id))
+            ThemeTable.$testSet.withValue(set) {
+                #expect(same(rgba(MacGlassShell.fallbackShellColor, lightTraits), RGBA(237.975, 237.975, 236.975, 1)))
+                #expect(same(rgba(MacGlassShell.fallbackShellColor, darkTraits), RGBA(10.8, 11.8, 13.8, 1)))
+                #expect(same(rgba(MacGlassShell.glassVeilColor, lightTraits), set.light.page.alpha(0.56)))
+                #expect(same(rgba(MacGlassShell.glassVeilColor, darkTraits), RGBA(15.9, 16.9, 18.9, 0.56)))
+                #expect(same(rgba(MacGlassShell.canvasBaseColor, lightTraits), set.light.page))
+                #expect(same(rgba(MacGlassShell.canvasBaseColor, darkTraits), RGBA(23.55, 24.55, 26.55, 1)))
+                for (traits, share) in [(lightTraits, 0.92), (darkTraits, 0.80)] {
+                    let tokens = set.tokens(dark: traits.userInterfaceStyle == .dark)
+                    #expect(same(rgba(MacGlassShell.replyFrostColor, traits), tokens.botBubble.alpha(share)))
+                    #expect(same(rgba(MacGlassShell.replyFrostEdge, traits), tokens.strokeTertiary))
+                    #expect(same(rgba(MacGlassShell.canvasBorderColor, traits), tokens.strokeSecondary))
+                }
+                #expect(!MacGlassShell.clearCanvas(lightTraits) && !MacGlassShell.clearCanvas(darkTraits))
             }
-            #expect(!MacGlassShell.clearCanvas(lightTraits) && !MacGlassShell.clearCanvas(darkTraits))
-        }
-
-        let github = ThemeResolver.resolve(ThemeState(skinID: "github", desktopLook: false, highContrast: false, uiScalePercent: 100))
-        ThemeTable.$testSet.withValue(github) {
-            for (traits, share) in [(lightTraits, 0.92), (darkTraits, 0.80)] {
-                let tokens = github.tokens(dark: traits.userInterfaceStyle == .dark)
-                #expect(same(rgba(MacGlassShell.replyFrostColor, traits), tokens.botBubble.alpha(share)), "a picked skin's reply frost")
-                #expect(same(rgba(MacGlassShell.replyFrostEdge, traits), tokens.strokeTertiary), "its whisper hairline")
-                #expect(same(rgba(MacGlassShell.canvasBorderColor, traits), tokens.strokeSecondary), "its card's seam")
-            }
-            #expect(same(rgba(MacGlassShell.canvasBaseColor, lightTraits), github.light.page))
-            #expect(same(rgba(MacGlassShell.canvasBaseColor, darkTraits), RGBA(15.55, 19.55, 25.55, 1)))
-            #expect(!MacGlassShell.clearCanvas(lightTraits) && !MacGlassShell.clearCanvas(darkTraits))
         }
     }
 

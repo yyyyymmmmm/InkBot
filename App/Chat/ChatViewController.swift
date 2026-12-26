@@ -109,7 +109,96 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         #endif
     }
-    /// Tapping the title (Bot Info, later).
+    /// The route owns this choice. Entering an agent's history still opens a
+    /// specific conversation, even when the previous screen was the agent list.
+    var inkSpaceUsesAgentName = false {
+        didSet {
+            if inkSpaceUsesAgentName != oldValue, isViewLoaded { updateSessionTitle() }
+        }
+    }
+    /// A gateway may reuse the agent's main chat model for a named history
+    /// row. In that case the model's title contains only the agent's name.
+    var inkSpaceSessionTitle: String? {
+        didSet {
+            if inkSpaceSessionTitle != oldValue, isViewLoaded { updateSessionTitle() }
+        }
+    }
+    var onInkAgentSpace: (() -> Void)? {
+        didSet {
+            guard isViewLoaded, UIDevice.current.userInterfaceIdiom == .phone else { return }
+            refreshInkIdentity()
+            syncTitleMenu()
+            updateSessionTitle()
+            sizeTitle()
+            if !usesAgentSpace && inkHeader == nil { placeholder.identityInHeader = false }
+            applyChatLook()
+        }
+    }
+    private var usesAgentSpace: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && onInkAgentSpace != nil &&
+            titleOverride == nil && titleMenu == nil && shownName == nil && !titleHidesFace &&
+            !startPage && menus?.isTaskChat != true && !(session is ChatRoomSurface)
+    }
+
+    var onInkTitleDetail: (() -> Void)?
+    var inkSpacePeers: (() -> [String])?
+    var inkSpaceFullTitle: String { spaceTitle.fullTitle }
+    var inkSpaceDisplaysAgent: Bool { inkSpaceUsesAgentName }
+
+    @objc private func heldSpaceTitle(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began, usesAgentSpace, presentedViewController == nil,
+              let show = onInkTitleDetail else { return }
+        Haptics.play(.soft)
+        show()
+    }
+
+    private lazy var spaceTitle: InkBotPhoneChatTitle = {
+        let button = InkBotPhoneChatTitle(frame: .zero)
+        button.peerTitles = { [weak self] in
+            guard let self, !self.inkSpaceUsesAgentName else { return [] }
+            return self.inkSpacePeers?() ?? []
+        }
+        button.addAction(UIAction { [weak self] _ in self?.onInkAgentSpace?() }, for: .primaryActionTriggered)
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(heldSpaceTitle(_:)))
+        hold.minimumPressDuration = 0.42
+        hold.cancelsTouchesInView = true
+        button.addGestureRecognizer(hold)
+        let read = String(localized: "inkbot.title.read", defaultValue: "View full name")
+        button.accessibilityCustomActions = [UIAccessibilityCustomAction(name: read) { [weak self] _ in
+            guard let self, self.usesAgentSpace, let show = self.onInkTitleDetail else { return false }
+            show()
+            return true
+        }]
+        return button
+    }()
+
+    var inkSpaceSourceView: UIView? { usesAgentSpace && isViewLoaded ? spaceTitle : nil }
+    var inkSpaceAvatarSource: UIView? { usesAgentSpace && isViewLoaded ? spaceTitle.face : nil }
+
+    private func updateSpaceWidth() {
+        let safe = view.safeAreaInsets
+        let extra = (navigationItem.rightBarButtonItems?.count ?? 0) > 1 || navigationItem.leftBarButtonItems?.isEmpty == false
+        let cap = max(44, view.bounds.width - safe.left - safe.right - (extra ? 212 : 136))
+        let width = InkTitleFit.maxWidth(in: view.bounds.width - safe.left - safe.right, available: cap)
+        if spaceTitle.available != width {
+            spaceTitle.available = width
+            if navigationItem.titleView === spaceTitle { sizeTitle() }
+        }
+    }
+
+    /// Use the same native title view on pushes, notifications and stand-alone
+    /// presentations. It owns both the hit area and the zoom source.
+    private func installSpaceTitle() {
+        guard isViewLoaded else { return }
+        updateSpaceWidth()
+        spaceTitle.configure(topic: inkSpaceSessionTitle ?? shownTitle, agent: botName, botChat: inkSpaceUsesAgentName,
+                             profile: session.profile, account: (session as? LiveChatSession)?.account.id,
+                             head: session.head, phase: nil, activity: inkActivity, connection: session.connection)
+        if !placeholder.identityInHeader { placeholder.identityInHeader = true }
+        sizeTitle()
+    }
+
+    /// Tapping a title outside the agent space.
     var onTitleTap: (() -> Void)? { didSet { titleView.onTap = onTitleTap } }
     /// [tasks-first] A menu the bar's title opens in place of its tap (a task's view: the list it is in, to move it).
     var titleMenu: UIMenu? { didSet { syncTitleMenu(); syncCrumb(); sizeTitle() } }
@@ -225,6 +314,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var chipModelState: ChatModelState?
     private var chipLinkReady: Bool?
     private let composerNotices = UIStackView()
+    private let connectionNotice = ChatConnectionNotice()
     private let problemCard = ChatNoticeCard(identifier: "chat.problem")
     private let sendFailureCard = ChatNoticeCard(identifier: "chat.sendFailure")
     private let ownerWaitCard = ChatNoticeCard(identifier: "chat.ownerWait")   // [owner-wait]
@@ -232,6 +322,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var composerNoticesCollapsed: NSLayoutConstraint!
     private var inkHeader: InkBotChatIdentity?
     private var inkPhase: String?
+    private var inkActivity: InkBotIdentityActivity?
+    private var identityHelpersRunning = false
     private var stepsMenu: UIMenu?
     private weak var stepsMenuBase: UIMenu?
 
@@ -241,10 +333,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let anchor = live.turnAnchorIndex()
         guard live.turn.busy, live.turn.waitingForOwner == nil, anchor < live.messages.count,
               let reply = live.messages[(anchor + 1)...].last(where: { $0.role == .assistant }),
-              let tool = reply.parts.reversed().compactMap({ part -> ToolCall? in
-                  guard case .tool(let call) = part, call.state == .running else { return nil }
-                  return call
-              }).first else { return nil }
+              let running = reply.parts.last(where: { part in
+                  if case .tool(let call) = part { return call.state == .running }
+                  return false
+              }), case .tool(let tool) = running else { return nil }
 
         let key: String.LocalizationValue
         switch tool.name {
@@ -262,8 +354,12 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         guard let text = session.statusText, !text.isEmpty else { return nil }
         if let live = session as? LiveChatSession {
             guard live.statusIsWork(includingSummary: true) else { return nil }
-            if live.turn.compacting { return String(localized: "Summarizing…") }
+            if live.turn.compacting { return String(localized: "Organizing context…") }
             if let action = identityToolAction(for: live) { return action }
+            if let name = live.turn.generatingTool, !name.isEmpty, !ToolPresentation.isSilent(name) {
+                return ToolNow.preparing(name)
+            }
+            if let phase = live.activityLink.preparationText { return phase }
         } else {
             guard session.isRunning, session.connection == .ready else { return nil }
         }
@@ -273,9 +369,55 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         return String(localized: "Working…")
     }
 
+    /// A prompt takes precedence over a running turn. Only the latest settled
+    /// message can leave an error mark, never a stopped turn or an older error.
+    static func identityActivity(for session: any ChatSessionModel, phase: String?, helpers: Bool) -> InkBotIdentityActivity? {
+        guard session.connection == .ready else { return nil }
+        if let need = (session as? ChatPrompting)?.prompts.needsInput { return .work(.waiting(need)) }
+        if let phase {
+            return phase == String(localized: "Thinking…") && !helpers ? .thinking : .work(.running)
+        }
+        if helpers { return .work(.running) }
+        guard !session.isRunning, let last = session.messages.last, !last.interrupted, !last.isPending,
+              last.error != nil else { return nil }
+        switch last.role {
+        case .user: return .work(.delivery)
+        case .assistant: return .work(.failure)
+        case .system: return nil
+        }
+    }
+
+    func updateIdentityHelpers(running: Bool) {
+        guard running != identityHelpersRunning else { return }
+        identityHelpersRunning = running
+        updateIdentityMark(phase: Self.identityPhase(for: session))
+    }
+
+    private func updateIdentityMark(phase: String?) {
+        guard !DeviceWord.isMac else { return }
+        let work = Self.identityActivity(for: session, phase: phase, helpers: identityHelpersRunning)
+        titleView.identityActivity = inkHeader == nil && !usesAgentSpace ? work : nil
+        if inkActivity != work {
+            inkActivity = work
+            if usesAgentSpace { installSpaceTitle() }
+            if inkHeader != nil { viewIfLoaded?.setNeedsLayout() }
+        }
+    }
+
+    @objc private func identityReplyCompleted(_ note: Notification) {
+        guard let live = note.object as? LiveChatSession, live === session, live.connection == .ready,
+              !identityHelpersRunning, !live.isRunning, live.promptStatusText == nil,
+              let last = live.messages.last, last.role == .assistant, !last.isStreaming,
+              !last.interrupted, last.error == nil, !last.parts.contains(where: {
+                  if case .tool(let tool) = $0 { return tool.state != .done || tool.summary == String(localized: "Result unavailable") }
+                  return false
+              }) else { return }
+        (inkHeader?.mark ?? titleView.identityMark).finish()
+    }
+
     private func identityMenu() -> UIMenu? {
         let base = titleView.menu
-        guard inkPhase != nil, ToolCallSettings.style == .header,
+        guard inkPhase != nil, ToolCallSettings.presentationStyle == .header,
               (session as? ChatActivityProviding)?.statusIsWorking == true else {
             stepsMenu = nil
             return base
@@ -308,7 +450,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     private var inkCompact: Bool {
-        inkSourceCompact == true || view.bounds.height < 520 || inkKeyboardVisible
+        UIDevice.current.userInterfaceIdiom == .phone || inkSourceCompact == true || view.bounds.height < 520 || inkKeyboardVisible
     }
 
     // Observe the finger in screen coordinates: the message table is inverted.
@@ -362,7 +504,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         #if !targetEnvironment(macCatalyst)
         guard let navigation = navigationController, navigation.topViewController === self else { return }
         let source = navigation.viewControllers.first
-        guard source is SessionsViewController || source is BotsViewController,
+        guard !usesAgentSpace, source is SessionsViewController || source is BotsViewController,
               !isNativeSearchPresented,
               let compact = InkBotHeader.sourceCompact(in: navigation),
               let tabs = source?.tabBarController as? MainTabController,
@@ -390,20 +532,24 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             }
             return
         }
-        if inkSourceCompact == nil { inkSourceCompact = compact }
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        if !phone, inkSourceCompact == nil { inkSourceCompact = compact }
         let folded = inkCompact
         let header: InkBotChatIdentity
         if let inkHeader {
             header = inkHeader
         } else {
-            header = InkBotChatIdentity { [weak self] in self?.onTitleTap?() }
+            header = InkBotChatIdentity(phone: phone) { [weak self] in self?.onTitleTap?() }
             inkHeader = header
             refreshStatusPresentation()
-            // The compact capsule is under the native bar, which receives its own touches.
-            for target in [header, header.barTarget] as [UIView] {
-                target.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(trackInkHeaderPan(_:))))
+            // Only the adaptive header can expand. Keep phone taps and scrolling
+            // independent of the keyboard and of the source list's scroll position.
+            if !phone {
+                for target in [header, header.barTarget] as [UIView] {
+                    target.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(trackInkHeaderPan(_:))))
+                }
+                tableView.panGestureRecognizer.addTarget(self, action: #selector(trackInkHeaderPan(_:)))
             }
-            tableView.panGestureRecognizer.addTarget(self, action: #selector(trackInkHeaderPan(_:)))
             placeholder.identityInHeader = true
             updateMobileTopEdgeLook()
             // The navigation controller otherwise switches its own material mid-push.
@@ -424,7 +570,11 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let width = max(0, view.bounds.width - area.left - area.right)
         let identityHeight = InkBotHeaderMetrics.chatHeight(compact: folded, active: inkPhase != nil)
         header.frame = CGRect(x: area.left, y: origin, width: width, height: identityHeight)
-        header.update(bot: bot, services: tabs.services, compact: folded, menu: identityMenu(), phase: inkPhase)
+        let extraAction = phone && ((navigationItem.rightBarButtonItems?.count ?? 0) > 1 ||
+            navigationItem.leftBarButtonItems?.isEmpty == false)
+        header.update(bot: bot, services: tabs.services, compact: folded, menu: identityMenu(),
+                      phase: inkPhase, activity: inkActivity, extraChatAction: extraAction,
+                      topic: session.title, botChat: (session as? ChatSessionActions)?.isBotChat == true)
         let reserve = max(0, header.frame.maxY - (area.top - additionalSafeAreaInsets.top))
         let delta = reserve - inkHeaderInset
         if abs(delta) > 0.5 {
@@ -589,7 +739,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// The soft top edge during the push (UIKit draws its own only once the push is over). [glass-system] In the
     /// iOS look the system's soft edge takes over from it afterwards (`handOver`); the Desktop Look and the Mac keep
     /// the self-made band (`keeps`).
-    private let edgeStandIn = ChatEdgeStandIn()
+    private lazy var edgeStandIn = ChatEdgeStandIn()
+    private var usesSystemChatEdges: Bool { UIDevice.current.userInterfaceIdiom == .phone && !DeviceWord.isMac }
     /// [Mac AAA rest 2026-11-17] Where the stand-in ends: the top edge element's foot (the iOS look's fade), or in the
     /// Desktop Look the bar's foot, where the system's hard edge it lies over is cut.
     private lazy var standInToElement = edgeStandIn.bottomAnchor.constraint(equalTo: topEdgeElement.bottomAnchor)
@@ -626,6 +777,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private static let approvalRowId = "\(PromptRows.tailMessageId)|approval"
     /// Cached immutable inline diffs for completed edit tools so `input()` doesn't re-parse history every delta.
     private var cachedEditDiffs: [String: String] = [:]
+    var inkSpaceHasEdits: Bool { !cachedEditDiffs.isEmpty }
     private var layouts: [RowLayout] = []
     private(set) var expanded: Set<String> = []
     private var style: ChatStyle
@@ -721,6 +873,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var pendingActivityChange = false
     private var flushScheduled = false
     private var lastApplyTime: CFTimeInterval = 0
+    private var pacedSegment: StreamSegment?
     private var throttledApply: Timer?
     private var trimTimer: Timer?
     private var revealing = false
@@ -790,6 +943,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// reads answered as the push ended and the transcript glided 150 pt up after it).
     var shelfMayAnimate: Bool { didAppear && transitionCoordinator == nil }
     private var firstContentLogged = false
+    #if DEBUG
+    var listOpenStart: CFTimeInterval?
+    #endif
     /// Observing the session (between `start()` and `stopObserving()`).
     private var attached = false
     /// [questions] The approval card, question dock and password sheets (App/Questions/ChatPromptsController.swift).
@@ -1111,7 +1267,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     private var retiredRestore = false
-    private var chatUnavailable: Bool { retiredRestore || (session as? LiveChatSession)?.chatGone == true }
+    var chatUnavailable: Bool { retiredRestore || (session as? LiveChatSession)?.chatGone == true }
     private static let goneReason = String(localized: "This chat is no longer on your gateway.")
 
     /// Lock before starting the pop: queued actions may outlive the transition.
@@ -1186,6 +1342,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         } else if composer.viewOnlyReason != nil {
             composer.viewOnlyReason = nil
         }
+        let work = activity.rowsInput()
         var input = ChatRowBuilder.Input(messages: messages, isRunning: (session.isRunning || externalWorking) && !ownerWaiting,
                                          botName: botName, expanded: expanded,
                                          now: Date(), scope: scope, modelName: details?.modelName,
@@ -1204,7 +1361,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
            let seconds = marks.turnSeconds(messages[at].id) {
             input.turnSeconds = [messages[at].id: seconds]
         }
-        input.activity = activity.rowsInput()                                                  // [activity]
+        input.activity = work                                                  // [activity]
         input.bots = DeliveryRoster.seats                                                      // [botdm]
         if presentFeatures.contains(.drafts) {
             input.drafts = DraftEdits.shared.rowsInput(messages, queued: draftQueuedTexts, scope: scope)                  // [drafts]
@@ -1446,13 +1603,13 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         defer { MainTrail.end(span) }
         ChatPerf.mark("chat.viewDidLoad")
         claimLandsNext()   // [notify] the chat a tapped alert named
-        applyChatColour()   // [bot-colour] before the first row is drawn
-        watchChatColour()
         view.backgroundColor = InkBotPalette.panePage
         backdrop.frame = view.bounds
         backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.insertSubview(backdrop, at: 0)
         if !DeviceWord.isMac {
+            NotificationCenter.default.addObserver(self, selector: #selector(identityReplyCompleted(_:)),
+                                                   name: LiveChatSession.turnCompleted, object: session)
             // [status-bar-top] Under everything (the backdrop covers it, so it never takes a touch), along the top.
             topCatcher.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: 1)
             topCatcher.autoresizingMask = [.flexibleWidth, .flexibleBottomMargin]
@@ -1504,9 +1661,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         // a layout before the install asked for a cell nobody had registered (build 294 crash, chat opened from a
         // notification).
         ActivityCells.register(in: tableView)
-        // The table is flipped, so its own top edge effect sits at the screen's bottom: that one is the composer's
-        // fade (sized by the visual-bottom inset). The bar's fade comes from `edgeHost`, an unflipped still scroll
-        // view around the table (spec 06 §4.1, §4.3: the system scroll edge effect at both ends).
+        // The inverted table would swap the two effects. Its upright host owns both system edges.
         tableView.topEdgeEffect.isHidden = true
         tableView.bottomEdgeEffect.isHidden = true
         edgeHost.isScrollEnabled = false
@@ -1524,7 +1679,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         // [desktop-glass-sweep] The chat keeps its soft edges in the Desktop Look too (owner 2026-10-18: the top and
         // bottom of chats see-through "like it used to be", as the look's bar has been since 2026-10-13).
         DesktopEdges.leaveAlone(edgeHost)
-        if DeviceWord.isMac {
+        if DeviceWord.isMac || UIDevice.current.userInterfaceIdiom == .phone {
             // [battery] Hardware scissor-clipping container (`clipsToBounds = true`) instead of `edgeHost.layer.mask`,
             // avoiding a full-window GPU offscreen render pass on every frame.
             transcriptClipView.clipsToBounds = true
@@ -1570,9 +1725,17 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         topEdgeElement.isUserInteractionEnabled = false
         topEdgeElement.backgroundColor = .clear
         view.addSubview(topEdgeElement)
-        edgeStandIn.isHidden = DeviceWord.isMac   // the Mac's iOS look shows it from `applyChatLook`
-        edgeStandIn.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(edgeStandIn)
+        if !usesSystemChatEdges {
+            edgeStandIn.isHidden = DeviceWord.isMac
+            edgeStandIn.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(edgeStandIn)
+            NSLayoutConstraint.activate([
+                edgeStandIn.topAnchor.constraint(equalTo: view.topAnchor),
+                edgeStandIn.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                edgeStandIn.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                standInToElement,
+            ])
+        }
         if !DeviceWord.isMac {   // [Mac AAA 2026-11-17] the Mac's top reads nothing from the rows (above)
             InkBotScrollEdges.attach(.top, to: topEdgeElement, scrolling: edgeHost)
         }
@@ -1607,7 +1770,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             // submit() clears before calling us. Preserve a draft if a shortcut or
             // already queued tap races definitive deletion.
             if let self, self.chatUnavailable {
-                if self.composer.text.isEmpty { self.composer.text = text }
+                if self.composer.text.isEmpty { self.composer.text = self.composer.submittedDraft ?? text }
                 return
             }
             self?.menus?.closeModelPanel()
@@ -1647,7 +1810,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         queueCard.canDelete = { [weak self] item in (self?.session as? ChatQueueing)?.canDiscardQueued(item.id) == true }
         // A send from the card closes the model panel as the composer's Send does (the card sits above the panel).
         queueCard.onSendNow = { [weak self] id in
-            guard self?.chatUnavailable == false, let q = self?.session as? ChatQueueing, !q.serverQueueHeld else { return }
+            guard self?.chatUnavailable == false, self?.session.connection == .ready,
+                  let q = self?.session as? ChatQueueing, !q.serverQueueHeld else { return }
             if q.isReplyRunning {
                 // Busy: only a steerable row, once (a second tap while the first is out must not become Stop and Send).
                 guard q.canSteer(id) else { return }
@@ -1664,12 +1828,12 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         queueCard.canSendInThread = { [weak self] _ in self?.chatUnavailable == false && self?.threadsHost != nil }
         queueCard.onSendInThread = { [weak self] id in
             Task { @MainActor [weak self] in
-                guard self?.chatUnavailable == false else { return }
+                guard self?.chatUnavailable == false, self?.session.connection == .ready else { return }
                 await self?.sendQueuedInThread(id)
             }
         }
         queueCard.onStopAndSend = { [weak self] id in
-            guard self?.chatUnavailable == false else { return }
+            guard self?.chatUnavailable == false, self?.session.connection == .ready else { return }
             self?.menus?.closeModelPanel()
             (self?.session as? ChatQueueing)?.sendQueuedNow(id)
         }
@@ -1833,10 +1997,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             topEdgeElement.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             topEdgeElement.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             topEdgeBottom,
-            edgeStandIn.topAnchor.constraint(equalTo: view.topAnchor),
-            edgeStandIn.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            edgeStandIn.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            standInToElement,
         ] + restingBottomConstraints)
 
         applyChatLook()
@@ -1855,7 +2015,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         syncTitleMenu()
         syncCrumb()   // [openclaw-chat]
         titleView.onSizeChange = { [weak self] in self?.sizeTitle() }
-        sizeTitle()
+        if usesAgentSpace { installSpaceTitle() } else { sizeTitle() }
         updateMoreButton()
 
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: ChatViewController, _) in
@@ -1873,7 +2033,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             let layout = (note.userInfo?["layout"] as? Bool) ?? true
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.applyChatColour()   // [bot-colour] Chat Bubbles › Colour moved to or from Bot's Face
                 self.applyChatLook()
                 if layout {
                     self.style = ChatStyleCache.shared.style(for: self.traitCollection.preferredContentSizeCategory)
@@ -1972,7 +2131,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// Normal taps navigate immediately with cached rows or a skeleton. Callers can opt into a bounded
     /// wait for first rows by supplying a positive limit. The completion runs once for either path.
     static func push(_ screen: UIViewController, on navigation: UINavigationController, limit: TimeInterval = 0,
-                     done: @escaping () -> Void) {
+                     animated: Bool = true, done: @escaping () -> Void) {
         // [m9/ipad] Next / Previous Chat in the phone layout: the new chat takes the place of the one on show in one
         // step (the list never flashes between them).
         dropHeldPush()   // [mac-feel] a chat still held for its rows gives way to this newer pick
@@ -1982,7 +2141,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             if replace, let list = navigation.viewControllers.first, navigation.viewControllers.count > 1 {
                 navigation.setViewControllers([list, screen], animated: false)
             } else {
-                navigation.pushViewController(screen, animated: true)
+                navigation.pushViewController(screen, animated: animated && !InkBotMotion.reduced)
             }
         }
         guard limit > 0, let chat = screen as? ChatViewController, chat.rows.isEmpty, chat.openPhase == .opening else {
@@ -2102,8 +2261,15 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             case .opening: mode = .loading
             case .failed(let reason): mode = .failed(reason)
             case .open:
-                mode = roomChrome != nil ? nil
-                    : .empty(name: botName, head: session.head, profile: session.profile, intro: emptyIntro())   // [talk] [groups]
+                // A restored turn can already be working before its first row arrives.
+                // A restored turn gets the same activity mark as a live reply.
+                if roomChrome != nil {
+                    mode = nil
+                } else if Self.identityPhase(for: session) != nil {
+                    mode = .working
+                } else {
+                    mode = .empty(name: botName, head: session.head, profile: session.profile, intro: emptyIntro())
+                }
             }
         }
         roomChrome?.setEmpty(rows.isEmpty)   // [groups] an empty room draws its own centre
@@ -2145,7 +2311,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             return
         }
         guard !placeholder.isHidden else { return }
-        if fade && wasSkeleton {
+        // A local send is already drawing the new bubble above the composer. Crossfading
+        // the loading skeleton behind it would briefly show a second outgoing message.
+        if fade && wasSkeleton && !rows.isEmpty && lift == nil {
             guard !placeholderHiding else { return }          // a second call while it fades does nothing
             placeholderHiding = true
             // Not from the current state: the rows' 0 → 1 must start at 0 (the presentation layer still says 1).
@@ -2337,7 +2505,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             },
             sendCommand: { [weak self] command in
                 guard let self else { return }
-                if self.sendHasAttachments() {
+                if self.sendHasAttachments(), self.threadAnchorId == nil {
                     self.composer.text = ""
                     self.runCommand(command)
                 } else {
@@ -2645,7 +2813,13 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         // column down one edge (iOS 27.2 SDK), and its ⋯ sat on the first bubble. The composer, the docks and the
         // column guide keep to the same safe area. Zero on every other iPhone, iPad and Mac.
         let safe = view.safeAreaInsets
-        let tableHost: UIView = DeviceWord.isMac ? transcriptClipView : edgeHost
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            // Keep the inverted table in full-height coordinates, including behind the title.
+            let frame = CGRect(x: 0, y: 0, width: edgeHost.bounds.width, height: view.bounds.height)
+            if transcriptClipView.frame != frame { transcriptClipView.frame = frame }
+            if usesAgentSpace { updateSpaceWidth() }
+        }
+        let tableHost: UIView = transcriptClipView.superview == nil ? edgeHost : transcriptClipView
         let target = view.convert(view.bounds.inset(by: UIEdgeInsets(top: 0, left: safe.left, bottom: 0, right: safe.right)), to: tableHost)
         // In an inverted table a taller viewport otherwise moves the reading line before
         // the first width-correction batch even starts. Keep the old visual top through rotation.
@@ -2713,7 +2887,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if lead != nil { layoutLead() }   // [tasks]
         if !firstContentLogged && tableView.visibleCells.contains(where: { !$0.contentView.isHidden }) {
             firstContentLogged = true
-            ChatPerf.firstContentLaidOut()
+            #if DEBUG
+            ChatPerf.firstContentLaidOut(since: listOpenStart)
+            #endif
         }
     }
 
@@ -2723,9 +2899,13 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if placeholder.frame != placeholderFrame { placeholder.frame = placeholderFrame }
     }
 
+    private var transcriptTop: CGFloat {
+        view.safeAreaInsets.top + macTitleOverhang + ChatMetrics.statusLineHeight - dp(4) + ChatMetrics.transcriptTopGap
+    }
+
     private var transcriptRoom: CGRect {
         let dockTop = transcriptBottom   // [questions] composer or dock, queue card, prompt chip; VOICE memo notice; [activity] shelf
-        let top = view.safeAreaInsets.top + macTitleOverhang + ChatMetrics.statusLineHeight - dp(4) + ChatMetrics.transcriptTopGap
+        let top = transcriptTop
         return CGRect(x: 0, y: top, width: view.bounds.width, height: max(0, dockTop - ChatMetrics.composerContentGap - top))
     }
 
@@ -2734,6 +2914,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         #if !targetEnvironment(macCatalyst)
         // Mount the shared header before UIKit captures the destination bar.
         layoutInkIdentity()
+        if usesAgentSpace { installSpaceTitle() }
         #endif
         syncKeyboardGuideConstraints()
         if let make = makeTopStrip {   // [session-strip]
@@ -2748,7 +2929,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         #endif
         ChatPerf.mark("chat.viewWillAppear")
         claimLandsNext()   // [notify] a kept screen, shown again for a tapped alert
-        applyChatColour()   // [bot-colour] the face may have changed while this chat was covered
         viewOnScreen = true
         refreshReceipts()
         repairLayouts()
@@ -2775,6 +2955,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         navigationController?.navigationBar.inkBotPinOwnStyle()
         #endif
         super.viewWillDisappear(animated)
+        pendingLift = nil
+        lift?.plane?.cancel()
         TalkAwayPill.setHorizontalOffset(0, animated: false)
         #if !targetEnvironment(macCatalyst)
         botChatsDrawer?.dismissImmediately()
@@ -2935,7 +3117,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if isUntouchedStartPage, DeviceWord.isMac { focusComposer() }   // [start-page] ready for a message as it shows
         syncProactiveDeckIfConnected()   // [proactive-deck] announce card support + sync hidden/started states
         DroppedFilesHandOff.claim(self)   // [spring-drop] files let go on this chat's row in a list
-        if inkHeader == nil { edgeStandIn.handOver() }
+        if !usesSystemChatEdges && inkHeader == nil { edgeStandIn.handOver() }
         // [desktoplook4] Panels that joined the window during the push sat under its dimming wrapper then: flatten
         // whatever is still glass now that it's done.
         if Theme.isDesktop || Theme.solidChrome { ThemeChrome.restyleGlass(in: view) }   // [paper-solid]
@@ -3065,17 +3247,17 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// one, reinstall on the next turn of the main run loop, once, however many callers asked.
     private func sizeTitle() {
         if inkHeader != nil { viewIfLoaded?.setNeedsLayout(); return }
-        let size = titleView.intrinsicContentSize
+        let size = nativeChatTitle.intrinsicContentSize
         guard titleInBar else {
-            titleView.frame.size = size
+            nativeChatTitle.frame.size = size
             putTitleInBar()
             installedTitleSize = size
             return
         }
         guard size != installedTitleSize else { return }
-        if titleView.superview == nil, titleView.window == nil, navigationController == nil {
+        if nativeChatTitle.superview == nil, nativeChatTitle.window == nil, navigationController == nil {
             installedTitleSize = size
-            titleView.frame.size = size
+            nativeChatTitle.frame.size = size
             return
         }
         guard !titleReinstallQueued else { return }
@@ -3084,10 +3266,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             guard let self else { return }
             self.titleReinstallQueued = false
             guard self.titleInBar else { return }
-            let size = self.titleView.intrinsicContentSize
+            let size = self.nativeChatTitle.intrinsicContentSize
             guard size != self.installedTitleSize else { return }
             self.installedTitleSize = size
-            self.titleView.frame.size = size
+            self.nativeChatTitle.frame.size = size
             self.takeTitleDown()
             self.putTitleInBar()
             self.titleReinstalls += 1
@@ -3098,7 +3280,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// laid out, a title view out of the window goes back in.
     private func reclaimTitle() {
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.view.window != nil, self.titleInBar, self.titleView.window == nil else { return }
+            guard let self, self.view.window != nil, self.titleInBar, self.nativeChatTitle.window == nil else { return }
             AppLog.note("screen", "chat title put back after a move between panes")
             self.takeTitleDown()
             self.putTitleInBar()
@@ -3107,8 +3289,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// The face, the name and its status line sit in the middle of the bar, on the Mac as on the iPhone. (The Mac led
     /// the bar with them from the layout study of 2026-11-03 until the owner saw it in Mac 915, 2026-11-09: "This
     /// looks odd left aligned. It's centered on iOS".)
-    private var titleInBar: Bool { navigationItem.titleView === titleView }
-    private func putTitleInBar() { navigationItem.titleView = titleView }
+    private var nativeChatTitle: UIView { usesAgentSpace ? spaceTitle : titleView }
+    private var titleInBar: Bool { navigationItem.titleView === nativeChatTitle }
+    private func putTitleInBar() { navigationItem.titleView = nativeChatTitle }
     private func takeTitleDown() { navigationItem.titleView = nil }
     private var installedTitleSize: CGSize = .zero
     private var titleReinstallQueued = false
@@ -3163,7 +3346,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let config = MacGlyph.bar(weight: .regular).applying(UIImage.SymbolConfiguration(scale: .medium))
         return UIImage(systemName: name, withConfiguration: config)
         #else
-        return barImage(name)
+        return InkGlyph.image(name, size: InkGlyph.barSize) ?? barImage(name)
         #endif
     }
     #if targetEnvironment(macCatalyst)
@@ -3502,10 +3685,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     private func makeReadAloudButton() -> UIBarButtonItem {
-        let off = UIAction(title: String(localized: "Stop Reading Replies Aloud"), image: UIImage(systemName: "speaker.slash")) { [weak self] _ in
+        let off = UIAction(title: String(localized: "Stop Reading Replies Aloud"), image: UIImage(systemName: "speaker.slash")) { _ in
             Haptics.play(.selection)
             TalkController.readsRepliesAloud = false
-            self?.showNotice(String(localized: "Read Replies Aloud is off"))
+            InkBotAnnounce.say(String(localized: "Read Replies Aloud is off"))
         }
         off.accessibilityIdentifier = "chat.readAloud.off"
         let item = UIBarButtonItem(image: Self.headerImage("speaker.wave.2"),
@@ -3572,7 +3755,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     /// Empty Return follows the first visible row's Send Now action. Only an explicit Stop and Send can interrupt.
     private func hardwareReturnInEmptyField() {
-        guard let queue = session as? ChatQueueing, queue.queueEditingId == nil else { return }
+        guard session.connection == .ready, let queue = session as? ChatQueueing, queue.queueEditingId == nil else { return }
         let server = queue.serverQueuedMessages
         let local = queue.queueCardMessages
         guard let head = server.first ?? local.first, !queue.isQueuedSending(head.id) else { return }
@@ -3746,7 +3929,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let show = !local.isEmpty || !server.isEmpty
         let sending = Set((server + local).lazy.map(\.id).filter { queue.isQueuedSending($0) })
         let changed = queueCard.update(local, parked: queue.isQueueParked, running: queue.isReplyRunning, sending: sending,
-                                       editing: queue.queueEditingId, server: server, serverHeld: queue.serverQueueHeld)
+                                       editing: queue.queueEditingId, server: server, serverHeld: queue.serverQueueHeld,
+                                       connected: session.connection == .ready)
         guard changed || show == queueCard.isHidden else { return }
         let animate = view.window != nil && !InkBotMotion.reduced && UIView.areAnimationsEnabled
         if show && queueCard.isHidden { queueCard.alpha = 0; queueCard.isHidden = false }
@@ -3775,21 +3959,28 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         // [refine 2026-12-08] On the Mac the status capsule is its own opaque plate, so the edge never runs on past
         // it: it ends at the bar's foot whether a status shows or not.
         let macSoft = DeviceWord.isMac && !Theme.isDesktop
-        let hardTop = Theme.isDesktop && !ocLookChat   // [openclaw-look] the OpenClaw chat keeps the soft fade
+        let hardTop = !usesSystemChatEdges && Theme.isDesktop && !ocLookChat
         var edge = statusPill.text == nil || macSoft ? Self.topEdgeBelowStatus(hardTop: hardTop) : Self.topEdgeBelowShownStatus(hardTop: hardTop)
         // [openclaw-look] The OpenClaw chat's page-coloured top runs out over `ocTopEdgeTail` under the bar's foot
         // (`ChatEdgeStandIn.pageBarTail`), or under the status capsule while one shows.
-        if ocLookChat {
+        if !usesSystemChatEdges && ocLookChat {
             edge += Self.ocTopEdgeTail - (statusPill.text == nil ? Self.topEdgeTail : Self.topEdgeBelowShownStatus(hardTop: false))
         }
         #if !targetEnvironment(macCatalyst)
         if inkHeader != nil, statusPill.text == nil { edge = 0 }
-        edgeStandIn.pageBarTail = ocLookChat && inkHeader == nil ? Self.ocTopEdgeTail : 0
+        if !usesSystemChatEdges { edgeStandIn.pageBarTail = ocLookChat && inkHeader == nil ? Self.ocTopEdgeTail : 0 }
         #endif
         if let topEdgeBottom, topEdgeBottom.constant != edge { topEdgeBottom.constant = edge }
-        // [glass-system] The iOS look's system soft top edge follows the element's foot (a status line moving
-        // it changes whether rows are under the bar).
+        updateChatTopEdge()
+    }
+
+    /// Re-evaluate the visible header when either the transcript or the status line moves.
+    private func updateChatTopEdge() {
+        #if targetEnvironment(macCatalyst)
+        updateTopBand()
+        #else
         updateInkTopEdge()
+        #endif
     }
 
     /// The system's soft edge reaches about 40 pt above the composer, so the newest bubble, resting 8 pt above it, sat
@@ -3819,7 +4010,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         var clear: UINavigationBarAppearance? = desktop ? ThemeChrome.solidBar() : nil
         #if !targetEnvironment(macCatalyst)
         updateMobileTopEdgeLook()
-        if inkHeader != nil { clear = Self.inkBarAppearance }
+        if usesSystemChatEdges || inkHeader != nil { clear = Self.inkBarAppearance }
         // [openclaw-look] The OpenClaw chat's ‹ and ⋯ on round discs in the bar's ink (chat.html's `.navbtn`), drawn
         // only while the look is on (`OCLookBar.active`); its bar stays clear over the soft fade.
         let round = isOpenClawChat
@@ -3893,18 +4084,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     // Match the list's upright edge host. The transcript is inverted, so the
     // oldest row crosses the header when its *bottom* passes the visual top.
     private func updateInkTopEdge() {
-        if let header = inkHeader {
-            let limit = tableView.bounds.height - header.frame.maxY
-            let overlap = tableView.contentSize.height - tableView.contentOffset.y - limit
-            let hidden = tableView.bounds.isEmpty || tableView.contentSize.height <= 0 || overlap < 0.5
-            if edgeHost.topEdgeEffect.isHidden != hidden { edgeHost.topEdgeEffect.isHidden = hidden }
-            return
-        }
-        // [glass-system] The iOS look's top edge is the system's soft one: it shows only once rows are under the
-        // bar, none at rest (as the tab lists' still host does). The Desktop Look's hard edge, the OpenClaw chat's
-        // page-colour top and the Mac's own band are left alone.
-        guard !DeviceWord.isMac, !Theme.isDesktop else { return }
-        let reach = topEdgeElement.frame.maxY
+        guard usesSystemChatEdges || inkHeader != nil || (!DeviceWord.isMac && !Theme.isDesktop) else { return }
+        let reach = inkHeader?.frame.maxY ?? topEdgeElement.frame.maxY
         let hidden: Bool
         if tableView.bounds.isEmpty || tableView.contentSize.height <= 0 || reach <= 0 {
             hidden = true
@@ -3917,10 +4098,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     private func updateMobileTopEdgeLook() {
         updateBottomEdge()
-        // The chat uses an inverted table. Its upright scroll host draws both
-        // native edges, so the avatar and input need no page-coloured backdrop.
-        edgeStandIn.isHidden = inkHeader != nil
-        if inkHeader != nil {
+        if !usesSystemChatEdges { edgeStandIn.isHidden = inkHeader != nil }
+        if usesSystemChatEdges || inkHeader != nil {
             edgeHost.topEdgeEffect.style = .soft
             edgeHost.bottomEdgeEffect.style = .soft
             updateInkTopEdge()
@@ -3980,11 +4159,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     private func updateBottomEdge() {
         guard isViewLoaded else { return }
-        #if targetEnvironment(macCatalyst)
-        updateTopBand()
-        #else
-        updateInkTopEdge()
-        #endif
+        updateChatTopEdge()
         let under = tableView.contentOffset.y - minOffset - ChatMetrics.composerContentGap > 0.5
         // The Mac field floats over the rows and supplies its own surface.
         let hide = (following && glideLink == nil) || !under || DeviceWord.isMac
@@ -4029,8 +4204,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let dockBottom = max(0, view.bounds.maxY - dockTop) + ChatMetrics.composerContentGap
         // [Mac AAA 2026-11-17] The Find bar standing in the empty status line's place (`findGap`) takes that much less.
         let findRoom = findInset > 0 && findGap < 0 ? max(0, findInset + findGap) : findInset
-        let top = max(view.safeAreaInsets.top + macTitleOverhang + ChatMetrics.statusLineHeight - dp(4) + ChatMetrics.transcriptTopGap + findRoom,
-                      earlierRoom)
+        let top = max(transcriptTop + findRoom, earlierRoom)
         let bottom = dockBottom
         let old = tableView.contentInset
         // The scroll bar runs the whole height the rows can show in: down behind the composer to the screen's bottom
@@ -4159,7 +4333,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let cell = tableView.dequeueReusableCell(withIdentifier: reuse, for: indexPath)
         if cell.alpha < 1 { cell.alpha = 1 }
         let pending = layouts[indexPath.row].key == nil
-        cell.contentView.isHidden = pending
+        cell.contentView.isHidden = pending || coveredByLift(at: indexPath.row)
         cell.accessibilityElementsHidden = pending
         cell.isUserInteractionEnabled = !pending
         if pending {
@@ -4180,6 +4354,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
         if let bubble = cell as? ChatBubbleCell { refreshReceipt(bubble) }
+        // UIKit may prepare a cell before the lift starts, or display it after cancellation.
+        if indexPath.row < layouts.count, indexPath.row < rows.count, layouts[indexPath.row].key != nil {
+            cell.contentView.isHidden = coveredByLift(at: indexPath.row)
+        }
         // A cell hidden as its row was deleted (`apply`) that the table prepared ahead for another row shows again.
         if cell.alpha < 1 { cell.alpha = 1 }
         // A reply taller than the screen draws only the text near it (positioned now, before the first draw).
@@ -4407,20 +4585,23 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             deferredApplyWhileHidden = true
             return
         }
-        if !force, !syncApply, session.isRunning, !pendingReset,
-           let last = session.messages.last, last.role == .assistant, last.isStreaming,
-           pendingTouched.allSatisfy({ $0 == last.id }) {
-            let cost = last.parts.reduce(0) { amount, part in
-                if case .text(let text) = part { return amount + text.utf8.count }
-                return amount
+        if session.isRunning, let last = session.messages.last, last.role == .assistant, last.isStreaming {
+            let tail = StreamSegment.inspect(last)
+            if !force, !syncApply, !pendingReset, pendingTouched.allSatisfy({ $0 == last.id }) {
+                // The preceding paint may be the user's bubble or a tool status. Never charge
+                // its throttle interval to the first text that follows it.
+                let first = following && tail.segment != nil && pacedSegment != tail.segment
+                let interval = Self.streamApplyInterval(cost: tail.cost, warmOrSaving: PowerState.shared.isWarmOrSaving)
+                let delay = lastApplyTime + interval - CACurrentMediaTime()
+                if layoutInFlight || (!first && delay > 0) {
+                    if pendingTouched.count > 1 { pendingTouched = [last.id] }
+                    if !layoutInFlight { scheduleThrottledApply(after: delay) }
+                    return
+                }
             }
-            let interval = Self.streamApplyInterval(cost: cost, warmOrSaving: PowerState.shared.isWarmOrSaving)
-            let delay = lastApplyTime + interval - CACurrentMediaTime()
-            if delay > 0 || layoutInFlight {
-                if pendingTouched.count > 1 { pendingTouched = [last.id] }
-                if !layoutInFlight { scheduleThrottledApply(after: delay) }
-                return
-            }
+            pacedSegment = tail.segment
+        } else {
+            pacedSegment = nil
         }
         let span = MainTrail.begin(pendingReset ? "chat.flush.reset" : "chat.flush")   // [diagnostics] build 292
         defer { MainTrail.end(span) }
@@ -4493,7 +4674,19 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// Whether the chat's "Reconnecting…" may show now; while it is held, a timer reads the state again when it ends.
     private func reconnectWordsShown() -> Bool {
         let reconnecting: Bool
-        if case .reconnecting = session.connection { reconnecting = true } else { reconnecting = session.statusText == HeaderLink.reconnecting }
+        switch session.connection {
+        case .reconnecting, .offline:
+            reconnecting = session.connection.forDisplay != .connecting
+        case .connecting:
+            // A cold chat can already have a local outbox while waiting for its first connection.
+            reconnecting = session.statusText == HeaderLink.reconnecting ||
+                (session as? LiveChatSession)?.hasOutboxWaitingForConnection == true
+        default:
+            reconnecting = session.statusText == HeaderLink.reconnecting
+        }
+        // Keep an existing offline line in place while the socket recovers. The quiet
+        // window applies only at the beginning of an outage.
+        if reconnecting, connectionNotice.state != nil { return true }
         let (show, recheck) = reconnectWords.note(reconnecting: reconnecting)
         if let recheck {
             if reconnectWordsTimer == nil {
@@ -4516,7 +4709,12 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     func refreshStatusPresentation(reconnectShown: Bool? = nil) {
         let reconnectShown = reconnectShown ?? reconnectWordsShown()
-        let phase = inkHeader == nil ? nil : Self.identityPhase(for: session)
+        // The live line owns the reply phase, even when the keyboard changes the height of the header.
+        // Connection and input prompts have their own priority and must remain reachable.
+        let inline = ToolCallSettings.presentationStyle == .line
+        let currentPhase = Self.identityPhase(for: session)
+        updateIdentityMark(phase: currentPhase)
+        let phase = inkHeader == nil || inline ? nil : currentPhase
         if inkPhase != phase {
             inkPhase = phase
             viewIfLoaded?.setNeedsLayout()
@@ -4524,12 +4722,16 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         activity.identityShowsWork = phase != nil
         var statusText = session.statusText == HeaderLink.reconnecting && !reconnectShown ? nil : session.statusText   // [connect-fast]
         // [toolnow] At the Bottom: what the bot is doing shows once, under the typing dots, not in the pill as well.
-        if ToolCallSettings.style == .bottom, (session as? LiveChatSession)?.statusIsWork() == true { statusText = nil }
+        if ToolCallSettings.presentationStyle == .bottom, !session.messages.isEmpty,
+           (session as? LiveChatSession)?.statusIsWork() == true { statusText = nil }
         // [openclaw-look] The docked approval card says it already: no "Waiting for your approval" over the top bubble.
         if docksLiveApprovals, !approvalCard.isHidden, approvalCard.hasContent, statusText == NeedsInput.approval.statusText {
             statusText = nil
         }
-        if phase != nil { statusText = nil }
+        if phase != nil || (inline && currentPhase != nil) { statusText = nil }
+        if statusText == HeaderLink.offline || statusText == HeaderLink.reconnecting {
+            statusText = nil   // the connection notice by the composer owns these states
+        }
         statusPill.set(statusText)
         placeholder.topClearance = statusText == nil ? 0 : ChatMetrics.introBelowStatus
         updateNoticeTop()
@@ -4561,12 +4763,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         // Text and attachments can queue while the gateway is away. Voice and live controls still need the link.
         switch link {
-        case .reconnecting:
+        case .reconnecting, .offline:
             composer.isEnabled = false
-            composer.setPlaceholder(String(localized: "Reconnecting…"))
-        case .offline:
-            composer.isEnabled = false
-            composer.setPlaceholder(String(localized: "Offline"))
+            composer.setPlaceholder(String(localized: "Write a message…"))
         case .signedOut:
             composer.isEnabled = false
             composer.setPlaceholder(String(localized: "Signed Out"))
@@ -4578,7 +4777,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             if room?.replyTarget != nil {
                 composer.setPlaceholder(String(localized: "Reply in thread…"))
             } else if room == nil, !DeviceWord.isMac {
-                composer.setPlaceholder(String(localized: "Write a message…"))
+                composer.setPlaceholder(String(localized: "Write a message…"),
+                                        fieldLabel: name.isEmpty ? message : String(localized: "Message \(name)"))
             } else if name.isEmpty && room == nil {
                 composer.setPlaceholder(message)
             } else {
@@ -4602,7 +4802,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         updateQueueCard()
         updateProgressCard()             // [openclaw-look] Task progress (an OpenClaw gateway's chats)
-        updateComposerNotices()          // [transcript] the chat's problem card, "Couldn’t Send"
+        updateComposerNotices(reconnectShown: reconnectShown)          // [transcript] the chat's problem card, "Couldn’t Send"
         if onOpenPreviewSuggestion != nil, previewFolder != (session as? ChatSessionMoreActions)?.workingDirectory {
             updatePreviewSuggestions()
         }
@@ -4646,6 +4846,11 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// when the shared identity is visible. Other headers keep their original behavior.
     private func syncTitleMenu() {
         defer { if inkHeader != nil { viewIfLoaded?.setNeedsLayout() } }
+        if usesAgentSpace {
+            headerModelMenuInstalledInfoTitle = nil
+            if titleView.menu != nil { titleView.menu = nil }
+            return
+        }
         let useModelMenu = !DeviceWord.isMac
             && titleOverride == nil
             && titleMenu == nil
@@ -4669,6 +4874,12 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     private func updateSessionTitle() {
+        if usesAgentSpace {
+            let previous = navigationItem.titleView?.accessibilityLabel
+            installSpaceTitle()
+            if isViewLoaded, previous != spaceTitle.accessibilityLabel { updatePlaceholder(animated: false) }
+            return
+        }
         // A session that isn't the bot's own chat names its bot under the title (spec 06 §4.1), except a project chat
         // shows its project there instead (the bot is already named in the composer and intro).
         let projectSubtitle = showsProjectSubtitle ? sessionProject : nil
@@ -4783,6 +4994,31 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     // MARK: Applying rows to the table
+
+    /// One turn can have a preamble and a separate answer after tools. Consecutive
+    /// text chunks are one segment, regardless of how the gateway splits them.
+    nonisolated struct StreamSegment: Equatable {
+        let message: String
+        let afterTool: String?
+
+        static func inspect(_ message: ChatMessage) -> (segment: Self?, cost: Int) {
+            var tool: String?
+            var hasText = false
+            var cost = 0
+            for part in message.parts {
+                switch part {
+                case .text(let text):
+                    cost += text.utf8.count
+                    if !hasText { hasText = text.contains { !$0.isWhitespace } }
+                case .tool(let call):
+                    tool = call.id
+                    hasText = false
+                case .reasoning: break
+                }
+            }
+            return (hasText ? Self(message: message.id, afterTool: tool) : nil, cost)
+        }
+    }
 
     /// Brings the table up to the model's shown rows. Layouts missing from the cache are measured off the main
     /// thread first (or right here when they are small), then applied in one batch with no animation.
@@ -5290,7 +5526,13 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     /// A send waiting for its bubble's first apply: the message and where the draft's text was drawn (view coordinates).
-    private var pendingLift: (messageId: String, source: CGRect, at: CFTimeInterval)?
+    private struct PendingLift {
+        let messageId: String
+        let source: CGRect
+        var planeOrigin: CGPoint? = nil
+        let at = CACurrentMediaTime()
+    }
+    private var pendingLift: PendingLift?
 
     /// The bubble rises from the composer: its text starts on the draft's (last line on the draft's last line, first
     /// character on the draft's), solid, while the bubble opens out around it; the rows above rise with it. A stand-in
@@ -5300,6 +5542,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         var rowIndex: Int
         var layoutKey: TextLayoutKey?
         var standIn: ChatBubbleCell
+        var plane: ComposerPlaneFlight?
         /// The start minus the real row's live place when the lift began (screen points, the rows' rise included): the
         /// stand-in sits at the row's live place plus this × (1 − progress), so it lands exactly on the row wherever the
         /// row ends up (a reply that lands mid-lift hands the rows' rise to the stream glide).
@@ -5325,15 +5568,24 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                 y: max(0, source.maxY - (rest.minY + text.maxY) - growth))
     }
 
+    /// Reconfiguration can run between display ticks, especially for a fast acknowledgement.
+    /// Keep the real bubble covered and reserve the space for its incoming status line.
+    private func coveredByLift(at index: Int) -> Bool {
+        guard let lift else { return false }
+        if rows[index].id == lift.rowId { return true }
+        guard lift.plane != nil, case .waiting(let status) = rows[index].kind, !status.plain,
+              index + 1 < rows.count else { return false }
+        return rows[index + 1].id == lift.rowId
+    }
+
     /// Starts the lift for the pending send if its bubble is in the table (called right after the apply that added
     /// it, with the content offset at the end). `growth`: how far the rows above moved up.
     private func beginLift(growth: CGFloat) -> Bool {
         guard let pending = pendingLift else { return false }
         if CACurrentMediaTime() - pending.at > 0.5 { pendingLift = nil; return false }
-        guard let index = rows.lastIndex(where: { row in
-            guard row.messageId == pending.messageId, case .bubble = row.kind else { return false }
-            return true
-        }) else { return false }        // not in this apply: wait for the one that brings it
+        // The inverted table starts at the newest bubble. A queue row can graduate to
+        // the transcript during this lift without changing its outgoing ID.
+        guard let index = rows.firstIndex(where: { $0.outgoingID == pending.messageId }) else { return false }
         pendingLift = nil
         endLift()
         guard index < layouts.count, case .bubble(let b) = layouts[index].content else { return false }
@@ -5376,7 +5628,12 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let standIn = ChatBubbleCell.liftStandIn(rows[index], layout: layouts[index], width: rest.width, host: view, above: composer)
         cell.contentView.isHidden = true
         stopStreamGlide()
-        lift = Lift(rowId: rows[index].id, rowIndex: index, layoutKey: layouts[index].key, standIn: standIn, delta: delta, growth: growth, startInsets: startInsets)
+        let plane = ComposerPlaneFlight(origin: pending.planeOrigin, target: cell.receiptCenter(in: view), above: standIn)
+        lift = Lift(rowId: rows[index].id, rowIndex: index, layoutKey: layouts[index].key, standIn: standIn,
+                    plane: plane, delta: delta, growth: growth, startInsets: startInsets)
+        if index > 0, coveredByLift(at: index - 1) {
+            tableView.cellForRow(at: IndexPath(row: index - 1, section: 0))?.contentView.isHidden = true
+        }
         ensureHeadroom(for: minOffset + growth)
         renderLift(progress: 0)
         let proxy = InkBotDisplayLinkProxy(owner: self) { vc, link in vc.liftStep(link) }
@@ -5392,7 +5649,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     /// One frame of the lift at eased progress `e` (0 → 1).
-    private func renderLift(progress e: CGFloat) {
+    private func renderLift(progress e: CGFloat, elapsed: CFTimeInterval = 0) {
         guard let l = lift else { return }
         let r = 1 - e
         if l.drivesOffset {
@@ -5410,7 +5667,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             endLift()
             return
         }
-        guard let cell = tableView.cellForRow(at: IndexPath(row: index, section: 0)) else {
+        guard let cell = tableView.cellForRow(at: IndexPath(row: index, section: 0)) as? ChatBubbleCell,
+              cell.rowId == l.rowId else {
             endLift()
             return
         }
@@ -5423,6 +5681,18 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             l.standIn.contentView.frame = l.standIn.bounds
             l.standIn.configure(rows[index], layout: layouts[index])
         }
+        if let plane = l.plane {
+            // The table is inverted. Subtract only the growth still owed by this lift.
+            // A reply or keyboard change may hand the offset to a different animator.
+            var target = cell.receiptCenter(in: view)
+            if l.drivesOffset { target.y -= l.growth * r }
+            // In-turn redirects have a real bubble but can lack a separate receipt.
+            if let id = cell.receiptMessageID, (session as? LiveChatSession)?.receipts[id] == .unconfirmed {
+                plane.cancel()
+            } else {
+                plane.render(target: target, elapsed: elapsed)
+            }
+        }
         let s = l.startInsets
         let open: CGFloat = -dp(24)
         l.standIn.setReveal(UIEdgeInsets(top: s.top + (open - s.top) * e, left: s.left + (open - s.left) * e,
@@ -5430,14 +5700,17 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     @objc private func liftStep(_ link: CADisplayLink) {
-        if AppVisibility.shared.isOccludedOrAway {
+        if AppVisibility.shared.isOccludedOrAway || InkBotMotion.reduced || viewIfLoaded?.window == nil {
             endLift()
             return
         }
         guard var l = lift else { link.invalidate(); liftLink = nil; return }
-        let t = l.clock.progress(timestamp: link.timestamp, targetTimestamp: link.targetTimestamp, duration: Self.liftDuration)
+        // Reveal the real receipt in the very frame the plane disappears. Other lifts
+        // (including voice memos and the desktop) keep their existing timing.
+        let duration = l.plane == nil ? Self.liftDuration : ComposerPlaneFlight.duration
+        let t = l.clock.progress(timestamp: link.timestamp, targetTimestamp: link.targetTimestamp, duration: duration)
         lift = l
-        renderLift(progress: CGFloat(Self.liftCurve.solve(t)))
+        renderLift(progress: CGFloat(Self.liftCurve.solve(t)), elapsed: t * duration)
         if Self.traceScroll {
             print(String(format: "[Lift] t=%.2f offset=%.1f min=%.1f standIn=%.1f", t, tableView.contentOffset.y, minOffset,
                          lift?.standIn.frame.minY ?? -1))
@@ -5451,8 +5724,11 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         liftLink = nil
         guard let l = lift else { return }
         lift = nil
+        l.plane?.cancel()
         l.standIn.removeFromSuperview()
-        for cell in tableView.visibleCells where cell.contentView.isHidden { cell.contentView.isHidden = false }
+        for cell in tableView.visibleCells where cell.contentView.isHidden && cell.isUserInteractionEnabled {
+            cell.contentView.isHidden = false
+        }
         if let index = rows.firstIndex(where: { $0.id == l.rowId }),
            let cell = tableView.cellForRow(at: IndexPath(row: index, section: 0)) { cell.contentView.isHidden = false }
         if l.drivesOffset, following, glideLink == nil, streamLink == nil { tableView.contentOffset.y = minOffset }
@@ -6181,6 +6457,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         if scrollView === tableView, !rows.isEmpty { onEngage?(.drag) }   // [tasks] the pinned panel rolls up
         topClimb = nil   // [status-bar-top] your scroll wins
+        pendingLift = nil
         endLift()
         stopGlide()
         stopStreamGlide()
@@ -6613,6 +6890,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     private func send(_ text: String) {
+        #if DEBUG
+        let sendBegan = CACurrentMediaTime()
+        #endif
+        if sendAsThreadReply(text) { return }
         if chatUnavailable || composer.viewOnlyReason != nil { return }
         // [groups] A room refuses slash commands and a send with no member to take it (the words go back to the field).
         if let roomChrome, roomChrome.refuses(text) { return }
@@ -6622,8 +6903,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if voice.talkTypedSend(text, hasAttachments: sendHasAttachments()) { return }
         // MENUS (spec 1x §8.1): a typed slash command runs through the dispatcher instead of going out as a message.
         if SlashCommand.matches(text), !sendHasAttachments(), runCommand(text) { return }
-        // [threads] Reply in Thread: the words start a thread under the message it was chosen on.
-        if !sendHasAttachments(), sendAsThreadReply(text) { return }
         let text = takeReplyQuote(into: text)
         leadPinEnded = true   // [tasks] a send: the newest end wins over the task's details
         endLanding()
@@ -6632,11 +6911,16 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         awaitingReply = true
         awaitFromIndex = session.messages.count
         lastSendTime = CACurrentMediaTime()
-        let atEnd = isAtBottom
+        // A previous lift temporarily holds the table above its resting offset. A rapid
+        // second send should inherit that movement, not start a scroll away from its target.
+        let atEnd = isAtBottom || (lift != nil && following && !tableView.isDragging)
         if !atEnd { scrollToBottom(animated: true) }
         following = true
         let source = composer.liftSource.map { view.convert($0, from: nil) }
+        let origin = composer.planeOrigin.map { view.convert($0, from: nil) }
         let before = session.messages.last?.id
+        let previousQueued = (session as? LiveChatSession)?.queuedMessages.last?.id
+        pendingLift = nil
         // Pass the exact one-off choice through opening/reconnect. Attachment and non-Hermes
         // senders keep their existing queue flag.
         if let attachments, attachments.hasAttachments, let sender = session as? ChatAttachmentSending {
@@ -6653,14 +6937,27 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                 session.send(text)
             }
         }
-        guard let sent = session.messages.last, sent.id != before, sent.role == .user else { return }
-        if let origin = composer.planeOrigin {
-            ComposerPlaneFlight.launch(from: view.convert(origin, from: nil), in: self)
+        // Only animate a bubble created by this submission. Offline queue cards have no
+        // destination, and a later drain or reconnect must not replay the tap.
+        let id: String
+        let inline: Bool
+        if let sent = session.messages.last, sent.id != before, sent.role == .user {
+            id = sent.id
+            inline = false
+            considerAutoTip(for: id)
+        } else if let queued = (session as? LiveChatSession)?.queuedMessages.last,
+                  queued.id != previousQueued, queued.isInlineFollowUp {
+            id = queued.bubbleID
+            inline = true
+        } else {
+            return
         }
-        considerAutoTip(for: sent.id)
-        // The bubble lifts out of the draft (spec 06 §5.2), from a reader already at the end (a send from higher up
-        // glides down to it instead).
-        if atEnd, let source { pendingLift = (sent.id, source, CACurrentMediaTime()) }
+        // Only the newest outgoing bubble owns a plane. Keep the previous lift's
+        // remaining movement until beginLift transfers it to the new row.
+        lift?.plane?.cancel()
+        if atEnd, let source {
+            pendingLift = PendingLift(messageId: id, source: source, planeOrigin: origin)
+        }
         // Its row reaches the table now, in the frame the field clears: no frame shows neither (verification round 3:
         // two main-queue hops left ~65 ms with the text nowhere and Stop showing first).
         (session as? ChatChangeFlushing)?.flushChanges()
@@ -6669,8 +6966,15 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             flush()
             syncApply = false
         }
+        #if DEBUG
+        if viewOnScreen, tableView.indexPathsForVisibleRows?.contains(where: {
+            rows.indices.contains($0.row) && rows[$0.row].outgoingID == id
+        }) == true {
+            ChatPerf.nextRefresh("SEND TO VISIBLE ROW", since: sendBegan)
+        }
+        #endif
+        guard !inline else { return }   // The inline queue has its own waiting row.
         // "Sending…" under it once it has waited 2 s (spec 06 §5.6.4).
-        let id = sent.id
         DispatchQueue.main.asyncAfter(deadline: .now() + ChatRowBuilder.sendingDelay + 0.05) { [weak self] in
             guard let self, self.session.messages.last(where: { $0.id == id })?.isPending == true else { return }
             self.rebuildMessage(id)
@@ -6787,14 +7091,15 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     // MARK: VOICE (spec 1x-voice; App/Chat/Voice/)
 
     /// Sends a voice memo (with words typed beside it) as this chat's next message: the screen follows it like a send.
-    func sendMemo(_ memo: MemoFile, text: String, liftSource: CGRect? = nil) {
+    func sendMemo(_ memo: MemoFile, text draft: String, liftSource: CGRect? = nil) {
+        let words = ComposerKeyboard.sendText(draft)
         guard let memos = session as? ChatVoiceMemos else { return }
-        if let roomChrome, roomChrome.refusesMemo(memo, typed: text) { return }   // [groups] no one to send to
+        if let roomChrome, roomChrome.refusesMemo(memo, typed: words) { return }   // [groups] no one to send to
         menus?.closeModelPanel()
         voice.memoSending()
-        if sendAsThreadReply(memo: memo, text: text) { return }   // [threads] Reply in Thread with a voice memo
+        if sendAsThreadReply(draft, memo: memo) { return }   // [threads] Reply in Thread with a voice memo
         // A memo recorded under "Replying to …" goes out under the quote too (after the memo, which opens the message).
-        let text = takeReplyQuote(into: text)
+        let text = takeReplyQuote(into: words)
         endLanding()   // [notify]
         anchorMessageId = nil
         awaitingReply = true
@@ -6809,7 +7114,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let taken = attachments?.takeForSend() ?? []   // #521: photos/files attached before or during memo review go with it
         memos.sendMemo(memo, text: text, attachments: taken, mode: composer.sendMode)
         if let sent = session.messages.last, sent.id != before, sent.role == .user, atEnd, let source {
-            pendingLift = (sent.id, source, CACurrentMediaTime())
+            pendingLift = PendingLift(messageId: sent.id, source: source)
         }
         (session as? ChatChangeFlushing)?.flushChanges()
         if flushScheduled {
@@ -6876,7 +7181,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     // MARK: [transcript] The cards above the composer (docs/spec/3x-transcript.md §6.2, §6.3)
 
     private func updatePreviewSuggestions() {
-        guard onOpenPreviewSuggestion != nil, !isOpenClawChat, let source = session as? ChatToolDetails else {
+        // Tool output can contain localhost URLs belonging to the remote host.
+        // On a phone, keep deliverables in their originating messages only.
+        guard UIDevice.current.userInterfaceIdiom != .phone, onOpenPreviewSuggestion != nil,
+              !isOpenClawChat, let source = session as? ChatToolDetails else {
             previewCandidates = []
             if previewBar != nil { showPreviewSuggestions([]) }
             return
@@ -6921,6 +7229,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         problemCard.isHidden = true
         sendFailureCard.isHidden = true
         ownerWaitCard.isHidden = true
+        composerNotices.addArrangedSubview(connectionNotice)
         composerNotices.addArrangedSubview(problemCard)
         composerNotices.addArrangedSubview(sendFailureCard)
         composerNotices.addArrangedSubview(ownerWaitCard)
@@ -6953,13 +7262,17 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
     }
 
-    private func updateComposerNotices() {
+    private func updateComposerNotices(reconnectShown: Bool) {
         let source = session as? ChatComposerNotices
         let problem = source?.sessionProblem.map(ChatNoticeCard.Content.init)
         let failure = source?.sendFailure.map(ChatNoticeCard.Content.init)
         let wait = source?.ownerWaitNotice.map(ChatNoticeCard.Content.init)
+        let connection = (session as? LiveChatSession).flatMap {
+            ChatConnectionNotice.State.make(for: $0, reconnectShown: reconnectShown)
+        }
         guard problem != problemCard.shownContent || failure != sendFailureCard.shownContent
-                || wait != ownerWaitCard.shownContent else { return }
+                || wait != ownerWaitCard.shownContent || connectionNotice.state != connection else { return }
+        connectionNotice.update(connection)
         if let wait, wait != ownerWaitCard.shownContent {
             InkBotAnnounce.say("\(wait.title). \(wait.body)", priority: .high, coalesce: true)
             AppLog.trace("chatui", "owner-wait card shown \(logTag)")
@@ -7029,8 +7342,17 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             activity.presentHelpers(requestID: requestID)
             return
         }
+        #if !targetEnvironment(macCatalyst)
+        // Keep the transcript in place. Even a single live step can become a
+        // multi-step turn while the reader is looking at its progress.
+        if case .toolRun(let run) = row.kind, let line = run.line, line.processTitle != nil,
+           !run.tools.isEmpty || line.hasDetail {
+            activity.openStepsSheet(forMessage: row.messageId == "waiting" ? nil : row.messageId)
+            return
+        }
+        #endif
         // A run of one opens its step sheet directly (spec 03 §8.4).
-        if case .toolRun(let run) = row.kind, run.tools.count == 1, run.line?.thought == nil {
+        if case .toolRun(let run) = row.kind, run.opensSingleStep {
             chatCellOpenStep(rowId: rowId, index: 0)
             return
         }
@@ -7044,7 +7366,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             presentUpdates(line: row)
             return
         }
-        if expanded.contains(rowId) { expanded.remove(rowId) } else { expanded.insert(rowId) }
+        // Once a reply exists, further taps belong to that row. Closing it must
+        // also release an earlier tap on the plan, even if all tasks just finished.
+        if case .toolRun(let run) = row.kind, run.live, run.expanded, run.line?.processTitle != nil {
+            expanded.remove(rowId)
+            expanded.remove(run.line?.plan?.key ?? ChatRowBuilder.planKey(session.messages, anchor: activity.provider?.hiddenTurnAnchor))
+        } else if !expanded.insert(rowId).inserted {
+            expanded.remove(rowId)
+        }
         // The newest row, opened while the chat sits at its end (the files card's "Show All N Files" is usually
         // there): the end stays put and the row grows up into view. Held by its top it grew down, under the composer.
         if !(following && rows.first?.id == rowId) { holdRowId = rowId }
@@ -7089,7 +7418,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// Rebuilds one message's rows in place (an expansion changed), however deep in history it is.
     func rebuildMessage(_ messageId: String) {
         let messages = session.messages
-        if messageId == ChatRowBuilder.inlineTailMessageId {
+        if messageId == ChatRowBuilder.inlineTailMessageId || messageId == "waiting" {
             model.rebuildNewest(input(), fromMessage: max(0, messages.count - 1))
         } else {
             guard let index = messages.lastIndex(where: { $0.id == messageId }) else { return }
@@ -7149,6 +7478,11 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     func activityRow(id: String) -> ChatRow? { rows.first { $0.id == id } }
 
     /// The table still shows step rows of this reply (a fold's removal hasn't landed).
+    /// Only an expansion made during this live reply folds on completion. Historical rows stay as the reader left them.
+    func collapseLiveWorkLine(_ messageId: String) {
+        expanded.remove("\(messageId)|line")
+    }
+
     func activityHasStepRows(of messageId: String) -> Bool { rows.contains { $0.messageId == messageId && $0.isStepBlock } }
 
     /// A stream glide, the send lift or a jump is moving the rows (the fold's slide waits for it).
@@ -7162,22 +7496,27 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let messageId = row.messageId
         let key = ChatRowBuilder.checkingKey(messageId)
         guard !expanded.contains(key) else { return }
+        expanded.remove(ChatRowBuilder.notFoundKey(messageId))
+        expanded.remove(ChatRowBuilder.checkFailedKey(messageId))
         expanded.insert(key)
         rebuildMessage(messageId)
         Task { [weak self] in
             let found = await checker.checkDelivery(messageId)
             guard let self else { return }
             self.expanded.remove(key)
-            self.rebuildMessage(messageId)
-            switch found {
-            case true?: Haptics.play(.success)
-            case false?:
-                Haptics.play(.warning)
-                self.showNotice(String(localized: "\(HostWord.sentence) doesn’t have this message yet."))
-            case nil:
-                Haptics.play(.error)
-                self.showNotice(String(localized: "Couldn’t check right now. Try again in a moment."))
+            // A replay can settle the send while this read is in flight. Never put an old
+            // negative result back under an acknowledged or removed bubble.
+            guard let message = self.session.messages.last(where: { $0.id == messageId }) else { return }
+            if message.error != nil, found != true {
+                self.expanded.insert(found == false ? ChatRowBuilder.notFoundKey(messageId) : ChatRowBuilder.checkFailedKey(messageId))
+                if self.viewOnScreen {
+                    Haptics.play(found == false ? .warning : .error)
+                    InkBotAnnounce.say(ChatRowBuilder.deliveryCaption(messageId, expanded: self.expanded))
+                }
+            } else if self.viewOnScreen {
+                Haptics.play(.success)
             }
+            self.rebuildMessage(messageId)
         }
     }
 
@@ -7909,7 +8248,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         controller.view.backgroundColor = .clear
         // Over the rows and the top edge's own views (the Mac's bar backing, the edge element and its stand-in: the
         // Mac's hard edge drew over a panel put under them), under the status line, the notices and the composer.
-        view.insertSubview(controller.view, aboveSubview: edgeStandIn)
+        view.insertSubview(controller.view, aboveSubview: usesSystemChatEdges ? topEdgeElement : edgeStandIn)
         // The empty chat's intro goes under it: the task's view covers the chat, and the intro had drawn over the task.
         if placeholder.superview === view { view.insertSubview(placeholder, belowSubview: controller.view) }
         let height = controller.view.heightAnchor.constraint(equalToConstant: 0)

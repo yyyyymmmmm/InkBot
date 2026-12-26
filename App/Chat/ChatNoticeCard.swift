@@ -470,3 +470,56 @@ extension ChatNoticeCard.Content {
         self.init(title: OwnerWait.cardTitle, body: wait.cardBody, primary: OwnerWait.cancelTitle, copyText: nil, calm: true)
     }
 }
+
+/// Only an active, locally queued message needs a hint while the transport recovers.
+/// A delivery with an unknown acknowledgement keeps its own check action on the message.
+final class ChatConnectionNotice: UIView {
+    enum State: Equatable {
+        case waitingToSend
+
+        static func make(for chat: LiveChatSession, reconnectShown: Bool) -> State? {
+            guard reconnectShown, !chat.chatGone, chat.hasOutboxWaitingForConnection else { return nil }
+            switch chat.connection {
+            case .offline(let reason) where reason == GatewayFailure.paused.code: return nil
+            case .ready, .signedOut:
+                return nil
+            case .offline, .reconnecting, .connecting:
+                return .waitingToSend
+            }
+        }
+
+        var text: String { String(localized: "Waiting to send. Sends automatically when connected.") }
+    }
+
+    private(set) var state: State?
+    private let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isHidden = true
+        label.numberOfLines = 0
+        label.textColor = ChatPalette.label2
+        label.textAlignment = .center
+        label.font = InkBotFont.preferred(.footnote)
+        label.adjustsFontForContentSizeCategory = true
+        label.accessibilityIdentifier = "chat.connection.status"
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: topAnchor),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: dp(12)),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -dp(12))
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func update(_ next: State?) {
+        guard next != state else { return }
+        state = next
+        label.text = next?.text
+        isHidden = next == nil
+        if let next, window != nil { InkBotAnnounce.say(next.text, coalesce: true) }
+    }
+}

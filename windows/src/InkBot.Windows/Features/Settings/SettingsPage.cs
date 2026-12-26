@@ -267,7 +267,7 @@ public sealed partial class SettingsPage : Page
     private FrameworkElement CategoryItem(SettingsCategory c)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Padding = new Thickness(2, 6, 2, 6), Tag = c };
-        row.Children.Add(new FontIcon { Glyph = Glyph(c), FontSize = 15, Foreground = Kit.B("AccentTextFillColorPrimaryBrush") });
+        row.Children.Add(new FontIcon { Glyph = Glyph(c), FontSize = 15, Foreground = Kit.B("InkBotSettingsIconBrush") });
         row.Children.Add(new TextBlock { Text = c.Title(), VerticalAlignment = VerticalAlignment.Center });
         AutomationProperties.SetName(row, c.Title());
         AutomationProperties.SetAutomationId(row, "settings.category." + c.Key());
@@ -302,7 +302,7 @@ public sealed partial class SettingsPage : Page
         var grid = new Grid { ColumnSpacing = 10 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(new FontIcon { Glyph = "", FontSize = 22, Foreground = Kit.B("AccentTextFillColorPrimaryBrush"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) });
+        grid.Children.Add(new FontIcon { Glyph = "", FontSize = 22, Foreground = Kit.B("InkBotSettingsIconBrush"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) });
         var words = new StackPanel { Spacing = 1 };
         words.Children.Add(new TextBlock { Text = info.Name, FontWeight = FontWeights.SemiBold, FontSize = 15, TextWrapping = TextWrapping.Wrap });
         if (info.Host.Length > 0 && !string.Equals(info.Host, info.Name, StringComparison.OrdinalIgnoreCase))
@@ -425,9 +425,9 @@ public sealed partial class SettingsPage : Page
         var results = Results();
         if (results.Count == 0)
         {
-            var none = new StackPanel { Spacing = 4, Margin = new Thickness(0, 60, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
-            none.Children.Add(new TextBlock { Text = $"No Results for “{q}”", FontSize = 17, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
-            none.Children.Add(new TextBlock { Text = "Check the spelling or try other words.", Foreground = Kit.B("TextFillColorSecondaryBrush"), HorizontalAlignment = HorizontalAlignment.Center });
+            var none = new StackPanel { Spacing = 6, MaxWidth = 480, Margin = new Thickness(16, 60, 16, 0), HorizontalAlignment = HorizontalAlignment.Center };
+            none.Children.Add(new TextBlock { Text = $"No Results for “{q}”", TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 17, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
+            none.Children.Add(new TextBlock { Text = "Check the spelling or try other words.", TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = Kit.B("TextFillColorSecondaryBrush"), HorizontalAlignment = HorizontalAlignment.Center });
             _form.Child = none;
             return;
         }
@@ -439,6 +439,7 @@ public sealed partial class SettingsPage : Page
     /// Where a search result, a deep link or another page's link goes: its category, then its page or row.
     public void Open(string target, bool fromSearch = false)
     {
+        if (target == "tool-calls") target = "row:work-summary";   // Existing links go to the single preference.
         if (fromSearch) _search.Text = "";
         if (target == "gateway") { OpenGateway(); return; }
         // The category index and detail both say About. Keep the index beneath the detail for Back, as on the Mac.
@@ -465,7 +466,8 @@ public sealed partial class SettingsPage : Page
             FlashOnLayout(target);
             return;
         }
-        if (target == "discord")
+        // The existing About automation anchor also handles older feedback links.
+        if (target is "row:feedback" or "discord")
         {
             if (!Searching && _paneQuery.Length > 0) Rebuild();
             FlashOnLayout("row:discord");

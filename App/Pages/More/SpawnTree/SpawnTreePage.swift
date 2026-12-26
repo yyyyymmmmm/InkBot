@@ -201,9 +201,8 @@ final class SpawnTreeModel {
 
     /// `fromDashboard`: the Mac's whole-window tree (the chat gets a ✕ that gives the window back to it).
     func open(_ chat: SpawnTree.Chat, profile: String, fromDashboard: Bool = false) {
-        guard let id = chat.sessionId else { return }
-        let navigation = host?.navigationController
-        if let session = context.services.sessions.first(where: { $0.id == id }) {
+        guard let id = chat.sessionId, let navigation = MorePages.activeStack(from: host) else { return }
+        if let session = context.services.sessions.first(where: { $0.id == id && SessionStripRules.sameBot($0.profile, profile) }) {
             MorePages.openChat(session, on: navigation, closes: fromDashboard)
         } else {
             MorePages.openChat(sessionId: id, profile: profile, title: chat.title, on: navigation, closes: fromDashboard)
@@ -329,6 +328,7 @@ struct SpawnTreeView: View {
 
 /// One subagent: its goal (two lines), then "<model> · N tools · running 2m 10s", indented 16 pt a level (four at most).
 struct SpawnRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     var row: SpawnTree.Row
     var now: Double
     var opens: Bool
@@ -336,16 +336,20 @@ struct SpawnRow: View {
     /// The glyph's column grows with the text size, so a large checkmark never runs into the goal.
     @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = dp(20)
 
+    private var leadingIndent: CGFloat {
+        CGFloat(row.indent) * (typeSize.isAccessibilitySize ? InkBotSpace.s8 : CGFloat(SpawnTree.indentWidth))
+    }
+
     var body: some View {
         if opens {
             Button(action: open) { content }
-                .padding(.leading, CGFloat(row.indent) * SpawnTree.indentWidth)
+                .padding(.leading, leadingIndent)
                 .accessibilityLabel(SpawnTree.spoken(row, now: now))
                 .accessibilityHint("Opens the chat")
                 .accessibilityIdentifier("spawn-tree.row.\(row.record.id)")
         } else {
             content
-                .padding(.leading, CGFloat(row.indent) * SpawnTree.indentWidth)
+                .padding(.leading, leadingIndent)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(SpawnTree.spoken(row, now: now))
                 .accessibilityIdentifier("spawn-tree.row.\(row.record.id)")
@@ -356,11 +360,11 @@ struct SpawnRow: View {
         HStack(alignment: .top, spacing: dp(10)) {
             glyph.frame(width: glyphWidth, height: glyphWidth).padding(.top, 1).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: dp(4)) {
-                Text(row.record.goal ?? String(localized: "Subagent")).foregroundStyle(Color.inkBotLabel).lineLimit(2)
+                Text(row.record.goal ?? String(localized: "Subagent")).font(Font.inkBot(.body, weight: .medium)).foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     .multilineTextAlignment(.leading)
                 Text(SpawnTree.detail(row.record, now: now))
                     .font(Font.inkBot(.footnote)).foregroundStyle(row.record.status == .failed ? Color.inkBotRed : Color.inkBotLabel2)
-                    .lineLimit(2).multilineTextAlignment(.leading)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2).multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if opens {
@@ -368,7 +372,8 @@ struct SpawnRow: View {
                     .padding(.top, dp(4)).accessibilityHidden(true)
             }
         }
-        .padding(.vertical, dp(12))
+        .padding(.vertical, DeviceWord.isMac ? dp(12) : dp(InkBotListStyle.verticalInset))
+        .frame(minHeight: DeviceWord.isMac ? nil : InkBotListStyle.minimumHeight)
         .contentShape(Rectangle())
     }
 

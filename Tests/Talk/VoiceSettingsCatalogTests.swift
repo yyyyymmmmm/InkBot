@@ -155,7 +155,9 @@ struct VoiceSettingsCatalogTests {
         func entry(_ label: String) -> SettingsSearchEntry? { found.first { $0.label == label } }
         #expect(try #require(entry("Read Replies Aloud")).target == .page("voice.speech"))
         #expect(try #require(entry("Voice Diagnostics")).target == .page("voice.conversation"))
-        #expect(try #require(entry("Mic Button")).target == .page("voice.conversation"))
+        // The composer always dictates. Search must not lead to a retired mode picker.
+        #expect(entry("Mic Button") == nil)
+        #expect(!found.contains { $0.id == "app:mic-button" })
         #expect(try #require(entry("Send on Release")).target == .page("voice.conversation"))
         #expect(try #require(entry("How Voice Works")).target == .page("voice.conversation"))
         #expect(try #require(entry("Voice")).target == .root("config:voice"))
@@ -190,6 +192,38 @@ struct VoiceSettingsRowsTests {
         #expect(ConfigRenderer.summary(field("stt.local.language", .text, .string("fr"))) == "fr")
         #expect(ConfigRenderer.summary(field("voice.max_recording_seconds", .number, .number(120))) == "120 s")
         #expect(ConfigRenderer.summary(field("tts.xai.speed", .number, nil)) == "Not Set")
+    }
+
+    @MainActor @Test func hiddenFieldDescriptionsDoNotAddGaps() {
+        let fields = [
+            field("stt.enabled", .toggle, .bool(true)),
+            field("stt.provider", .text, nil, description: "Service"),
+            field("stt.local.model", .text, nil, description: "Model"),
+            field("stt.local.language", .text, nil, description: "Language"),
+            field("stt.echo_transcripts", .toggle, nil)
+        ]
+        let groups = VoiceGatewayFields.groups(fields)
+        #expect(groups.map { $0.map(\.key) } == [
+            ["stt.enabled"], ["stt.provider", "stt.local.model", "stt.local.language"], ["stt.echo_transcripts"]
+        ])
+    }
+
+    @MainActor @Test func transcriptionKeepsRemoteAndDownloadNotices() {
+        let local = VoiceConversationPage.transcriptionNotice(on: true, source: .device, gatewayOffered: nil,
+                                                              local: .unknown, better: false, highAccuracy: .unknown)
+        #expect(local == nil)
+        let remote = VoiceConversationPage.transcriptionNotice(on: true, source: .hermes, gatewayOffered: false,
+                                                               local: .unknown, better: false, highAccuracy: .unknown)
+        #expect(remote == VoiceSettingsCatalog.wordsFromHermesNote(offered: false))
+        let downloading = VoiceConversationPage.transcriptionNotice(on: true, source: .device, gatewayOffered: nil,
+                                                                    local: .unknown, better: true, highAccuracy: .downloading(25))
+        #expect(downloading == VoiceSettingsCatalog.betterWordsNote(on: true, readiness: .downloading(25)))
+        let fallback = VoiceConversationPage.transcriptionNotice(on: true, source: .device, gatewayOffered: nil,
+                                                                 local: .downloading, better: false, highAccuracy: .unknown)
+        #expect(fallback == VoiceSettingsCatalog.liveWordsNote(on: true, readiness: .downloading))
+        let ready = VoiceConversationPage.transcriptionNotice(on: true, source: .device, gatewayOffered: nil,
+                                                              local: .downloading, better: true, highAccuracy: .ready)
+        #expect(ready == nil)
     }
 
     @Test func thePageIsAFewSectionsNotACardPerField() {

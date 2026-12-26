@@ -16,8 +16,9 @@ import UIKit
             item("1", "address", "Home"), item("2", "payment", "Travel Card"), item("3", "login", "zebra"),
             item("4", "login", "Bank"), item("5", "passkey", "Work"),
         ])
-        #expect(groups.map(\.title) == ["Logins", "Cards", "Addresses", "Passkey"])
+        #expect(groups.map(\.title) == ["Logins", "Payment Cards", "Addresses", "Passkey"])
         #expect(groups[0].items.map(\.label) == ["Bank", "zebra"])
+        #expect(groups.first { $0.title == "Payment Cards" }?.items.map(\.label) == ["Travel Card"])
         #expect(PasswordsLayout.groups([]).isEmpty)
     }
 

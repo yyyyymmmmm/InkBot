@@ -54,6 +54,7 @@ struct InkBotFormRow<Title: View>: View {
     var controlSuppliesValue = false
     @ViewBuilder var title: Title
     @Environment(\.formInlineWidth) private var groupWidth
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -63,12 +64,14 @@ struct InkBotFormRow<Title: View>: View {
                     .allowsHitTesting(!controlSuppliesValue)
                     .accessibilityHidden(controlSuppliesValue)
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        title.fixedSize()
-                        Spacer(minLength: dp(12))
-                        detail.fixedSize()
+                    if !typeSize.isAccessibilitySize && !value.contains(where: \.isNewline) {
+                        HStack(alignment: .firstTextBaseline, spacing: 0) {
+                            title.fixedSize()
+                            Spacer(minLength: dp(InkBotSpace.s12))
+                            detail.fixedSize()
+                        }
+                        .frame(minWidth: groupWidth)
                     }
-                    .frame(minWidth: groupWidth)
                     VStack(alignment: .leading, spacing: dp(InkBotSpacing.fieldGap)) {
                         title
                         detail

@@ -205,7 +205,7 @@ public static class SidebarRowView
         g.Children.Add(Face(bot, z.Face));
         var (prefix, text, tone) = BotList.SecondLine(bot);
         var name = RowName(row, bot.Name, z.Name, BotList.ShowsUnread(bot));
-        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name } };
+        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = PageBar.DetailGap, Children = { name } };
         if (BotList.StatusOf(bot) != BotList.RowStatus.Idle)
         {
             var words = new TextBlock
@@ -240,7 +240,7 @@ public static class SidebarRowView
         g.Children.Add(marks);
         // [working-ring] The ring round the row while it works (not while it waits on you), when Working Ring is on; off,
         // the face's mark and "Working…" still say it works.
-        return WorkingRingView.Wrap(g, WorkingRing.ShowsBotRing(bot, WorkingRing.IsOn), new Thickness(6, 1, 6, 1));
+        return WorkingRingView.Wrap(g, WorkingRing.ShowsBotRing(bot, WorkingRing.IsOn) && !bot.Waking, new Thickness(6, 1, 6, 1));
     }
 
     /// [groups] A room's row as a bot's (MacBotsRailHead in the open sidebar): the group face, the name (bold while unread),
@@ -255,7 +255,7 @@ public static class SidebarRowView
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.Children.Add(RoomFace(room, z.Face));
         var name = RowName(row, room.Name, z.Name, room.Unread);
-        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name } };
+        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = PageBar.DetailGap, Children = { name } };
         if (BotListRooms.Status(room) is { } status)
             lines.Children.Add(new TextBlock { Text = status, FontSize = Tokens.SidebarSmall, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Res("AccentTextFillColorPrimaryBrush") });
         Grid.SetColumn(lines, 1);
@@ -302,7 +302,10 @@ public static class SidebarRowView
             case BotList.FaceBadge.Attention: face.Children.Add(AttentionBadge(BotList.BadgeSize(size))); break;
             case BotList.FaceBadge.Waking: face.Children.Add(WakingBadge(BotList.BadgeSize(size))); break;
             case BotList.FaceBadge.Waiting: face.Children.Add(WaitingBadge(BotList.WaitingSize(size))); break;
-            case BotList.FaceBadge.Working: face.Children.Add(WorkingBadge(BotList.BadgeSize(size))); break;
+            case BotList.FaceBadge.Working:
+                if (bot.NeedsInput != null) face.Children.Add(WaitingBadge(BotList.WaitingSize(size)));
+                else if (!bot.Waking) face.Children.Add(WorkingBadge(BotList.BadgeSize(size), tile || !WorkingRing.IsOn));
+                break;
             case BotList.FaceBadge.Unread: face.Children.Add(PresenceDot(BotList.PresenceSize(size))); break;
         }
         return face;
@@ -342,35 +345,11 @@ public static class SidebarRowView
         return RingedDot(dot, "SystemFillColorCautionBrush");
     }
 
-    /// Working: an accent circle with three white dots that brighten in turn (`WorkingBadge`: the chat's typing wave,
-    /// 0.2 s apart every 1.2 s on the shared clock); with Windows' animations off they stand at full strength, as the
-    /// Mac's under Reduce Motion. The waves start when the badge is shown and stop when it goes.
-    private static Grid WorkingBadge(double badge)
+    /// One animation per row. An optional outline takes over motion from the small status mark.
+    private static Grid WorkingBadge(double badge, bool move)
     {
-        var (side, gap) = BotList.WorkingDots(badge);
-        var mark = new Grid { Width = badge, Height = badge, Margin = new Thickness(BotList.BadgeRingWidth) };
-        mark.Children.Add(new Ellipse { Fill = Res("AccentFillColorDefaultBrush") });
-        var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = gap, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        for (var d = 0; d < TypingDots.Count; d++)
-            dots.Children.Add(new Ellipse { Width = side, Height = side, Fill = Res("TextOnAccentFillColorPrimaryBrush") });
-        mark.Children.Add(dots);
-        var waves = new List<Microsoft.UI.Xaml.Media.Animation.Storyboard>();
-        mark.Loaded += (_, _) =>
-        {
-            if (waves.Count > 0 || !TypingDots.Animates(new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)) return;
-            var clock = Environment.TickCount64 / 1000.0;   // the shared clock: a row drawn again doesn't restart the wave
-            for (var d = 0; d < dots.Children.Count; d++)
-            {
-                try { waves.Add(InkBot.Pages.GroupRoomPage.Wave(dots.Children[d], d, clock)); }
-                catch (System.Runtime.InteropServices.COMException) { }   // the dot stays still
-            }
-        };
-        mark.Unloaded += (_, _) =>
-        {
-            foreach (var wave in waves) wave.Stop();
-            waves.Clear();
-            foreach (var dot in dots.Children) dot.Opacity = 1;
-        };
+        var mark = WorkingRingView.Mark(badge, move);
+        mark.Margin = new Thickness(BotList.BadgeRingWidth);
         return RingedBadge(badge, mark);
     }
 
@@ -390,14 +369,14 @@ public static class SidebarRowView
         return g;
     }
 
-    /// [botslist] A standing problem on a tile: an orange circle with a white "!" (`AttentionBadge`).
+    /// [botslist] A standing problem on a tile: an amber circle with contrasting ink (`AttentionBadge`).
     private static Grid AttentionBadge(double badge)
     {
         var mark = new Grid { Width = badge, Height = badge, Margin = new Thickness(BotList.BadgeRingWidth) };
-        mark.Children.Add(new Ellipse { Fill = Res("SystemFillColorCautionBrush") });
+        mark.Children.Add(new Ellipse { Fill = Res("InkBotOrangeBrush") });
         mark.Children.Add(new TextBlock
         {
-            Text = "!", FontSize = badge * 0.55, FontWeight = FontWeights.Black, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
+            Text = "!", FontSize = badge * 0.55, FontWeight = FontWeights.Black, Foreground = Res("InkBotPageBrush"),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         });
         return RingedBadge(badge, mark);
@@ -477,11 +456,16 @@ public static class SidebarRowView
 
         var status = SessionRowWords.StatusWords(c.Chat.Status, c.Chat.Step);
         var trail = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        trail.Children.Add(new TextBlock
+        if (c.Chat.Status == SessionStatus.Working)
+            trail.Children.Add(WorkingRingView.Mark(12, move: !WorkingRing.IsOn));
+        var detail = new TextBlock
         {
             Text = status ?? ListTime.Format(c.Chat.LastActive), FontSize = Tokens.SidebarSmall,
-            Foreground = Res(status != null ? "AccentTextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"),
-        });
+            MaxWidth = 116, TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = Res(c.Chat.Status == SessionStatus.NeedsInput ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush"),
+        };
+        if (status != null) ToolTipService.SetToolTip(detail, status);
+        trail.Children.Add(detail);
         if (c.Chat.Unread) trail.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = Res("AccentFillColorDefaultBrush") });
         Grid.SetColumn(trail, 2);
         g.Children.Add(trail);
@@ -575,7 +559,7 @@ public static class SidebarRowView
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition());
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.Children.Add(new FontIcon { Glyph = p.Glyph, FontSize = Tokens.PlaceIcon });
+        g.Children.Add(new FontIcon { Glyph = p.Glyph, FontSize = Tokens.PlaceIcon, Foreground = Res("InkBotNavIconBrush") });
         var t = RowName(row, p.Title, z.Name);
         Grid.SetColumn(t, 1);
         g.Children.Add(t);
@@ -620,7 +604,7 @@ public static class SidebarRowView
             {
                 var s = new StackPanel { Spacing = 2, Padding = new Thickness(0, 6, 0, 6), HorizontalAlignment = HorizontalAlignment.Center };
                 var icon = new Grid();
-                icon.Children.Add(new FontIcon { Glyph = p.Glyph, FontSize = 16 });
+                icon.Children.Add(new FontIcon { Glyph = p.Glyph, FontSize = 16, Foreground = Res("InkBotNavIconBrush") });
                 if (p.Place.Badge?.Invoke(true) is { } badge) icon.Children.Add(badge);
                 s.Children.Add(icon);
                 if (named) s.Children.Add(new TextBlock { Text = p.Title, FontSize = 11, MaxWidth = 100, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center });

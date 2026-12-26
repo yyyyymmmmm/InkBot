@@ -21,20 +21,60 @@ import Foundation
     /// Only the most recently opened tool list, scoped to this gateway. Setup and keys never enter this preview.
     var recentTools: (profile: String, at: Date, list: [Toolset], usage: [String: Int]?)?
     private var connectorReads: [String: UUID] = [:]
+    // One store belongs to one gateway. Share simultaneous reads from Settings,
+    // foreground pages and launch sweeps, but never reuse completed live status.
+    private let installedReads = SharedReads<[SkillInfo]>()
+    private let officialReads = SharedReads<[OfficialSkill]>()
+    private let serverReads = SharedReads<JSONValue>()
+    private let statusReads = SharedReads<JSONValue>()
+    let toolsetReads = SharedReads<[Toolset]>()
+    let pluginChecks = SharedReads<[PluginCheckRow]>()
+    private var catalogRevisions: [String: UInt64] = [:]
+    private var connectorRevisions: [String: UInt64] = [:]
+
+    func catalogReadKey(_ profile: String) -> String {
+        if catalogRevisions[profile] == nil { catalogRevisions[profile] = 0 }
+        return "\(catalogRevisions[profile, default: 0])|\(profile)"
+    }
+
+    func invalidateAllCatalogReads() {
+        for profile in Array(catalogRevisions.keys) { invalidateCatalogReads(profile) }
+    }
+
+    /// A follow-up read after a write must start on the new side of the write.
+    func invalidateCatalogReads(_ profile: String) {
+        catalogRevisions[profile, default: 0] &+= 1
+        supersedeConnectorReads(profile)
+    }
+
+    func supersedeConnectorReads(_ profile: String) {
+        connectorRevisions[profile, default: 0] &+= 1
+        connectorReads[profile] = nil
+    }
+
+    private func connectorReadKey(_ profile: String) -> String {
+        "\(connectorRevisions[profile, default: 0])|\(catalogReadKey(profile))"
+    }
     /// [plugin-updates] Coalesces duplicate in-flight `plugins.manage list` reads per profile and serializes
     /// background reads across profiles so a slow backend cannot saturate Hermes's shared RPC pool.
     /// Foreground user-initiated checks (`concurrent: true`) bypass the serial tail while still coalescing per profile
     /// and respecting mutation invalidations.
-    final class PluginListFlight {
+    @MainActor final class PluginListFlight {
         let id: UInt64
-        let generation: UInt64
-        let concurrent: Bool
+        private var ready = false
+        private var permission: CheckedContinuation<Void, Never>?
         var waiters: Set<UUID> = []
         var task: Task<[PluginInfo], Error>!
-        init(id: UInt64, generation: UInt64, concurrent: Bool) {
-            self.id = id
-            self.generation = generation
-            self.concurrent = concurrent
+        init(id: UInt64) { self.id = id }
+
+        func allowStart() {
+            ready = true
+            permission?.resume()
+            permission = nil
+        }
+
+        func awaitStart() async {
+            if !ready { await withCheckedContinuation { permission = $0 } }
         }
     }
     var pluginListFlights: [String: PluginListFlight] = [:]
@@ -62,6 +102,8 @@ import Foundation
         let previous = tails[profile]
         let task = Task { @MainActor () async throws -> T in
             await previous?.value
+            self.invalidateCatalogReads(profile)
+            defer { self.invalidateCatalogReads(profile) }
             return try await work()
         }
         tails[profile] = Task { @MainActor in _ = try? await task.value }
@@ -71,8 +113,10 @@ import Foundation
     // MARK: Skills
 
     func skills(_ profile: String) async throws -> [SkillInfo] {
-        let data = try await client.skillsList(query: query(profile))
-        return try await Self.decodeSkills(data)
+        try Task.checkCancellation()
+        return try await installedReads.read(catalogReadKey(profile)) { [client, items = query(profile)] in
+            try await Self.decodeSkills(client.skillsList(query: items))
+        }
     }
 
     /// [perf] Parsed and mapped off the main thread: the answer lands while the page is being pushed.
@@ -90,8 +134,10 @@ import Foundation
     }
 
     func officialSkills(_ profile: String) async throws -> [OfficialSkill] {
-        let data = try await client.skillsOfficial(query: query(profile))
-        return try await Self.decodeOfficial(data)
+        try Task.checkCancellation()
+        return try await officialReads.read(catalogReadKey(profile)) { [client, items = query(profile)] in
+            try await Self.decodeOfficial(client.skillsOfficial(query: items))
+        }
     }
 
     /// [perf] The whole hub catalog, parsed and mapped off the main thread.
@@ -186,6 +232,8 @@ import Foundation
             let task = Task { @MainActor in
                 do {
                     if readOnly { throw BotWriteError(title: "", reason: BotWriteError.readOnlyReason) }
+                    self.invalidateCatalogReads(profile)
+                    defer { self.invalidateCatalogReads(profile) }
                     let started = try JSONValue.parse(try await client.runSkillAction(action, query: [URLQueryItem(name: "profile", value: profile)],
                                                                               body: try? body.encoded()))
                     guard let name = RosterText.trimmed(started["name"]) else { throw HTTPError(status: 500, body: "no action name") }
@@ -232,10 +280,13 @@ import Foundation
     // MARK: Connectors
 
     func mcpServers(_ profile: String) async throws -> [McpServer] {
+        await recoverConnectors(profile)   // a tool-list save cut off half way: put the connector back first
+        try Task.checkCancellation()
         let read = UUID()
         connectorReads[profile] = read
-        await recoverConnectors(profile)   // a tool-list save cut off half way: put the connector back first
-        let value = try await client.mcpServersList(profile: profile)
+        let value = try await serverReads.read(connectorReadKey(profile)) { [client] in
+            try await client.mcpServersList(profile: profile)
+        }
         let servers: [McpServer] = (value["servers"]?.array ?? []).compactMap { row in
             guard let name = RosterText.trimmed(row["name"]) else { return nil }
             return McpServer(name: name, transport: RosterText.text(row["transport"]), enabled: row["enabled"]?.bool ?? true,
@@ -252,7 +303,10 @@ import Foundation
     }
 
     func mcpStatus(_ profile: String) async throws -> [String: (status: String, tools: Int)] {
-        let value = try await client.mcpServersStatus(profile: profile)
+        try Task.checkCancellation()
+        let value = try await statusReads.read(connectorReadKey(profile)) { [client] in
+            try await client.mcpServersStatus(profile: profile)
+        }
         var out: [String: (status: String, tools: Int)] = [:]
         for row in value["servers"]?.array ?? [] {
             guard let name = RosterText.trimmed(row["name"]) else { continue }

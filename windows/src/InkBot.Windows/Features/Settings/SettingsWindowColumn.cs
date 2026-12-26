@@ -198,7 +198,7 @@ internal sealed class SettingsWindowColumn
                 if (_contrast) element.ClearValue(ink); else element.SetValue(ink, Kit.B(key));
             }
         }
-        Paint(icon, IconElement.ForegroundProperty, "InkBotTintTextBrush");
+        Paint(icon, IconElement.ForegroundProperty, "InkBotSettingsIconBrush");
         Paint(name, TextBlock.ForegroundProperty, "InkBotLabelBrush");
         if (address != null) Paint(address, TextBlock.ForegroundProperty, "InkBotLabel2Brush");
     }

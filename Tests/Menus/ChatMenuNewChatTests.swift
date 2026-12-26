@@ -61,7 +61,15 @@ struct ChatMenuNewChatTests {
         let index = try #require(rows.firstIndex { ($0 as? UIAction)?.accessibilityIdentifier == "chat.more.newChat" })
         #expect(!rows.contains { ($0 as? UIAction)?.accessibilityIdentifier == "chat.more.model" })
         #if !targetEnvironment(macCatalyst)
-        #expect(index == 1) // First row immediately after the top icon group.
+        // No Find or Share tile until there is a message.
+        #expect(menus.menuState().empty)
+        #expect(index == 0)
+        let live = try #require(chat.session as? LiveChatSession)
+        live.messages = [ChatMessage(id: "fixture", role: .user, parts: [.text("Example")], timestamp: Date())]
+        let populated = flattenedRows(menus)
+        let tiles = try #require(populated.first as? UIMenu)
+        #expect(tiles.options.contains(.displayInline))
+        #expect(populated.firstIndex { ($0 as? UIAction)?.accessibilityIdentifier == "chat.more.newChat" } == 1)
         #endif
         #expect(rows[index].title == "New Chat")
         #expect((rows[index] as? UIAction)?.attributes.contains(.disabled) == false)

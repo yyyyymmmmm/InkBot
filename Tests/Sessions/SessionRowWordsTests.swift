@@ -151,6 +151,25 @@ import UIKit
     }
 
     @MainActor
+    @Test func phoneUnreadCountDoesNotAddAThirdLine() {
+        func height(unread: Bool, width: CGFloat) -> CGFloat {
+            var session = chat(title: "Weekly notes", preview: "Review the open tasks", status: unread ? .unread : .idle)
+            session.unreadMessageCount = unread ? 128 : nil
+            let row = SessionRowView(session: session, ownerName: "Otto", ownerHead: nil,
+                                     time: "9:41", fresh: .recent, phoneList: true)
+            let host = UIHostingController(rootView: row.dynamicTypeSize(.large))
+            host.safeAreaRegions = []
+            return host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        }
+        for width: CGFloat in [320, 430] {
+            let read = height(unread: false, width: width)
+            let unread = height(unread: true, width: width)
+            #expect(read >= InkBotListStyle.minimumHeight)
+            #expect(abs(unread - read) <= 2)
+        }
+    }
+
+    @MainActor
     @Test func pinnedWorkingRowAlignsWithIdlePinnedRowHeightAndBaseline() throws {
         let prevRing = UserDefaults.standard.object(forKey: WorkingRing.key)
         UserDefaults.standard.set(false, forKey: WorkingRing.key)
@@ -184,12 +203,12 @@ import UIKit
             host.view.frame = CGRect(x: 0, y: 0, width: 402, height: size.height)
             host.view.setNeedsLayout()
             host.view.layoutIfNeeded()
-            func findDots(_ view: UIView) -> UIView? {
-                if String(describing: type(of: view)).contains("DotsLayerView") { return view }
-                for child in view.subviews { if let hit = findDots(child) { return hit } }
+            func findWorkMark(_ view: UIView) -> UIView? {
+                if view is WorkProgressOrb { return view }
+                for child in view.subviews { if let hit = findWorkMark(child) { return hit } }
                 return nil
             }
-            let badgeMidY = findDots(host.view).map { $0.convert($0.bounds, to: host.view).midY }
+            let badgeMidY = findWorkMark(host.view).map { $0.convert($0.bounds, to: host.view).midY }
             window.isHidden = true
             return (size, badgeMidY)
         }
@@ -198,7 +217,7 @@ import UIKit
         let working = measure(working: true)
         #expect(abs(working.size.height - idle.size.height) <= 1.0,
                 "working pinned row height (\(working.size.height)) should match idle (\(idle.size.height))")
-        let badgeMidY = try #require(working.badgeMidY, "expected live WorkingBadge dots view")
+        let badgeMidY = try #require(working.badgeMidY, "expected a live work mark")
         // The badge sits on the single title line (vertically centered in the row), never pushed down below the baseline.
         let rowMidY = working.size.height / 2
         #expect(abs(badgeMidY - rowMidY) <= 3.0,

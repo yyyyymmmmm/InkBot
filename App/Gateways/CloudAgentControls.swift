@@ -500,7 +500,7 @@ extension CloudCopy {
 
     static func stillWorking(_ name: String) -> String {
         // [mac] Mac polish #144: the Mac's Your Agents refreshes with ⌘R (`KeyCommands.sheetRefresh`), not a pull.
-        let refresh = DeviceWord.isMac ? "Press Command-R on Your Agents" : "Pull down on Your Agents"
+        let refresh = DeviceWord.isMac ? String(localized: "Press Command-R on Your Agents") : String(localized: "Pull down on Your Agents")
         return String(localized: "Nous is still working on \(name). \(refresh) in a minute to see where it is.")
     }
 

@@ -48,52 +48,16 @@ public static class WindowTransparency
 
     public static void Reset() => IsEnabled = true;
 
-    /// Soft neutral fallback color for the outer shell when transparency is off or Reduce Transparency is active
-    /// (`MacGlassShell.fallbackShellColor`).
-    public static Rgba FallbackShellColor(ThemeSet set, bool dark)
-    {
-        if (set.GroupedPageIsSystem)
-            return dark ? new(0.10, 0.105, 0.12, 1) : new(0.915, 0.922, 0.938, 1);
-        var page = set.Tokens(dark).Page;
-        return Adjusted(page, dark ? -0.04 : -0.055);
-    }
+    /// Preserve window translucency while matching the frame and canvas to the active palette.
+    public static Rgba FallbackShellColor(ThemeSet set, bool dark) => set.Tokens(dark).SidebarPanel;
 
-    /// Light translucent tint over the live behind-window backdrop so the outer sidebar & top bar feel noticeably
-    /// more transparent and glassy than the floating content canvas (`MacGlassShell.glassVeilColor`).
-    public static Rgba GlassVeilColor(ThemeSet set, bool dark)
-    {
-        if (set.GroupedPageIsSystem)
-            return dark ? new(0.04, 0.048, 0.065, 0.40) : new(0.99, 0.994, 1.0, 0.34);
-        var page = set.Tokens(dark).Page;
-        return dark ? Adjusted(page, -0.02).Alpha(0.52) : page.Alpha(0.50);
-    }
+    public static Rgba GlassVeilColor(ThemeSet set, bool dark) =>
+        FallbackShellColor(set, dark).Alpha(dark ? 0.40 : 0.34);
 
-    /// Opaque base tone of the floating content canvas (`MacGlassShell.canvasBaseColor`).
-    public static Rgba CanvasBaseColor(ThemeSet set, bool dark)
-    {
-        var page = set.Tokens(dark).Page;
-        if (set.GroupedPageIsSystem)
-        {
-            if (dark)
-            {
-                var lift = set.State.DesktopLook ? 0.010 : 0.014;
-                return Adjusted(page, lift);
-            }
-            return Rgba.White;
-        }
-        return dark ? Adjusted(page, 0.010) : page;
-    }
+    public static Rgba CanvasBaseColor(ThemeSet set, bool dark) => set.Tokens(dark).Page;
 
-    /// Subtly translucent surface for the floating content canvas (`MacGlassShell.canvasSurfaceColor`).
-    /// Solid `Page` when transparency is off; translucent over the glass shell when on.
-    public static Rgba CanvasSurfaceColor(ThemeSet set, bool dark, bool transparent)
-    {
-        if (!transparent) return set.Tokens(dark).Page;
-        var @base = CanvasBaseColor(set, dark);
-        if (set.GroupedPageIsSystem)
-            return @base.Alpha(dark ? 0.76 : 0.84);
-        return @base.Alpha(dark ? 0.78 : 0.84);
-    }
+    public static Rgba CanvasSurfaceColor(ThemeSet set, bool dark, bool transparent) =>
+        CanvasBaseColor(set, dark).Alpha(transparent ? (dark ? 0.76 : 0.84) : 1);
 
     public static Rgba CanvasSurfaceColor(ThemeSet set, bool dark) => CanvasSurfaceColor(set, dark, IsEnabled);
 

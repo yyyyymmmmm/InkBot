@@ -338,7 +338,8 @@ nonisolated struct PhoneSettingsDraft: Equatable, Sendable {
         self.saved = next
         verified = true
         draft = PhoneSettingsDraft(next)
-        notice = String(localized: "Call settings saved.")
+        let confirmation = String(localized: "Call settings saved.")
+        if ready { InkBotAnnounce.say(confirmation) } else { notice = confirmation }
     }
 
     func createAssistant() async {

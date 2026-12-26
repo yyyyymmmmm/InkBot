@@ -268,6 +268,7 @@ final class TasksStore {
     private(set) var hasList = false
     /// The last read failed (shown only when there is no list).
     private(set) var error: String?
+    private(set) var loadInterrupted = false
     private(set) var loading = false
     /// The add-on on the computer predates Tasks.
     private(set) var needsAddOn = false
@@ -316,6 +317,8 @@ final class TasksStore {
     @ObservationIgnored private var gatewayReadyTask: Task<Void, Never>?
     @ObservationIgnored private var readGeneration = 0
     @ObservationIgnored private var lastReadAt: Date?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var needsFullRead = false
     @ObservationIgnored private var sectionsWriting = false
     @ObservationIgnored private var offersWriting = 0
     /// [goals] Goals with a write on its way (by id): a read that left before it landed doesn't take it back.
@@ -422,7 +425,9 @@ final class TasksStore {
         pendingCount = pendingOps.count
         guard !closed, let url = pendingURL else { return }
         if pendingOps.isEmpty {
-            try? FileManager.default.removeItem(at: url)
+            // An older snapshot may still be encoding. Delete in the same FIFO as
+            // writes, otherwise it can reappear and replay after the next launch.
+            PagesCache.writer.async { try? FileManager.default.removeItem(at: url) }
         } else {
             PagesCache.write(PagesCached(at: Date().timeIntervalSince1970, value: pendingOps), to: url)
         }
@@ -617,7 +622,8 @@ final class TasksStore {
                 changed()
             } catch {
                 guard !closed else { break }
-                if Self.isOfflineError(error) { break }
+                if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled
+                    || Self.isOfflineError(error) { break }
                 // Permanent server refusal: drop this op and notify so the rest of the queue isn't blocked forever.
                 let wasPresent = pendingOps.contains { $0.id == opID }
                 pendingOps.removeAll { $0.id == opID }
@@ -644,11 +650,10 @@ final class TasksStore {
     /// Gateway reconnected (`gateway.ready`): replay any queued offline mutations, then refresh.
     func gatewayReady() {
         guard !closed else { return }
-        gatewayReadyTask?.cancel()
+        guard gatewayReadyTask == nil else { return }
         gatewayReadyTask = Task { [weak self] in
             guard let self, !self.closed else { return }
-            await self.flushPending()
-            guard !self.closed, !Task.isCancelled else { return }
+            defer { self.gatewayReadyTask = nil }
             await self.refresh(force: true)
         }
     }
@@ -698,7 +703,7 @@ final class TasksStore {
                                     goalBots: goalBotsSupported, goalPages: goalPagesSupported,
                                     seenOffers: seenOffers.isEmpty ? nil : Array(seenOffers.values),
                                     customRepeat: customRepeatSupported)
-        PagesCache.write(PagesCached(at: Date().timeIntervalSince1970, value: snapshot), to: url)
+        PagesCache.write(PagesCached(at: Date().timeIntervalSince1970, value: snapshot), to: url, coalescing: true)
     }
 
     private func changed() {
@@ -715,8 +720,31 @@ final class TasksStore {
     func refresh(force: Bool = false) async {
         guard !closed else { return }
         prepare()
-        if !pendingOps.isEmpty { await flushPending() }
-        if !force, let at = lastReadAt, Date().timeIntervalSince(at) < 2 { return }
+        // Foreground, the page and the reminder feed share the same snapshot.
+        // A push arriving during a read needs one full follow-up to see its changes.
+        if force { needsFullRead = true }
+        if let refreshTask {
+            await refreshTask.value
+            return
+        }
+        if !force, pendingOps.isEmpty, let at = lastReadAt, Date().timeIntervalSince(at) < 2 { return }
+        let task = Task { [weak self] in
+            guard let self else { return }
+            defer { self.refreshTask = nil }
+            while !self.closed && !Task.isCancelled {
+                if !self.pendingOps.isEmpty { await self.flushPending() }
+                guard !self.closed, !Task.isCancelled else { return }
+                let full = self.needsFullRead
+                self.needsFullRead = false
+                await self.readList(force: full)
+                if !self.needsFullRead { break }
+            }
+        }
+        refreshTask = task
+        await task.value
+    }
+
+    private func readList(force: Bool) async {
         readGeneration += 1
         let generation = readGeneration
         loading = true
@@ -726,11 +754,14 @@ final class TasksStore {
             let answer = try await api.list(since: hasList && !force && rev > 0 ? rev : nil)
             guard generation == readGeneration else { return }
             lastReadAt = Date()
+            loadInterrupted = false
             if answer.unchanged { error = nil; needsAddOn = false; return }
             guard let fresh = answer.tasks else {
                 // An add-on with no Tasks answers an empty object (or a page of its own).
-                needsAddOn = await api.addOnServesTasks() != true
-                if !needsAddOn { error = MoreWire.olderHermes }
+                let absent = await api.addOnServesTasks() != true
+                guard generation == readGeneration else { return }
+                needsAddOn = absent
+                error = absent ? nil : MoreWire.olderHermes
                 return
             }
             needsAddOn = false
@@ -776,6 +807,7 @@ final class TasksStore {
             } else {
                 self.error = PagesREST.reason(error)
             }
+            loadInterrupted = self.error != nil && GatewayFailure.from(error).interruptsRead
             if hasList, !needsAddOn, let reason = self.error { onRefreshFailed?(reason) }
         }
     }
@@ -1752,6 +1784,10 @@ final class TasksStore {
     /// Signed out or switched away: forget the list in memory (the cache folder is purged with the account's).
     func forget() {
         closed = true
+        refreshTask?.cancel()
+        refreshTask = nil
+        needsFullRead = false
+        loading = false
         pollTask?.cancel()
         pollTask = nil
         visibleCount = 0
@@ -1771,6 +1807,8 @@ final class TasksStore {
         taskEditToken = [:]
         rev = 0
         hasList = false
+        error = nil
+        loadInterrupted = false
         prepared = false
         readGeneration += 1             // a read on its way is dropped
         onChange?()

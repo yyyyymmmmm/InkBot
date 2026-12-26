@@ -41,8 +41,7 @@ protocol ChatSessionMoreActions: AnyObject {
     @discardableResult func edit(_ messageId: String, to text: String, onFailed: @escaping (String) -> Void) -> Bool
     /// Everything after your message removed; it runs again from there (Rewind to Here).
     @discardableResult func rewind(to messageId: String, onFailed: @escaping (String) -> Void) -> Bool
-    /// Your unconfirmed send, sent once more as a new message (its old bubble goes). Delete drops it from the screen.
-    func sendAgain(_ messageId: String)
+    /// Delete drops an unconfirmed message from the screen.
     func deleteUndelivered(_ messageId: String)
     /// Whether this message can be edited / rewound to: your stored text message (not a voice memo, nothing attached).
     func canRewind(_ messageId: String) -> Bool
@@ -345,15 +344,64 @@ extension LiveChatSession: ChatSessionMoreActions {
 
     // MARK: Send Again / Delete (an unconfirmed send)
 
-    func sendAgain(_ messageId: String) {
-        guard let index = indexById[messageId], messages[index].role == .user, messages[index].error != nil else { return }
-        let text = ChatTranscript.messageText(messages[index])
+    struct SendAgainReview {
+        fileprivate let session: ObjectIdentifier
+        fileprivate let stored: String?
+        fileprivate let message: ChatMessage
+    }
+
+    enum SendAgainDecision {
+        case confirm(SendAgainReview)
+        case delivered, incomplete, busy, obsolete
+    }
+
+    func canRetryAsText(_ message: ChatMessage) -> Bool {
+        let id = message.id
+        guard !isIncompleteLostSend(id), metaById[id]?.attachments.isEmpty != false,
+              metaById[id]?.attachmentRefs.isEmpty != false, inFlightAttachments[id]?.isEmpty != false,
+              memoSends[id] == nil, message.sender == nil else { return false }
+        let text = ChatTranscript.messageText(message)
+        return !ChatText.trimmed(text).isEmpty && VoiceMemo.parse(text) == nil && !VoiceChatRecord.isRecord(text)
+    }
+
+    /// Do not turn a stale confirmation into a steer, a different thread, or a queued send after reconnect.
+    private var readyToResend: Bool {
+        guard case .ready = connection else { return false }
+        return !isRunning && !externalWorking && !turn.stopTerminalPending && shouldRouteToBusyThread?() != true
+    }
+
+    private func stillUnconfirmed(_ review: SendAgainReview) -> Bool {
+        guard review.session == ObjectIdentifier(self), readSessionId == review.stored, !chatGone,
+              let index = indexById[review.message.id] else { return false }
+        return messages[index] == review.message && review.message.error == Self.unconfirmedMark
+    }
+
+    /// Looking in recent history is never permission to submit. Even a successful read can miss an older row.
+    func reviewSendAgain(_ messageId: String) async -> SendAgainDecision {
+        guard !chatGone, let index = indexById[messageId], messages[index].role == .user,
+              messages[index].error == Self.unconfirmedMark, reviewingSends.insert(messageId).inserted else { return .obsolete }
+        defer { reviewingSends.remove(messageId) }
+        let review = SendAgainReview(session: ObjectIdentifier(self), stored: readSessionId, message: messages[index])
+        if await checkDelivery(messageId) == true { return .delivered }
+        guard !Task.isCancelled, stillUnconfirmed(review) else { return .obsolete }
+        guard canRetryAsText(review.message) else { return .incomplete }
+        guard readyToResend else { return .busy }
+        return .confirm(review)
+    }
+
+    @discardableResult
+    func sendAgain(after review: SendAgainReview) -> Bool {
+        let messageId = review.message.id
+        guard stillUnconfirmed(review), readyToResend, !isCheckingDelivery(messageId),
+              !reviewingSends.contains(messageId), canRetryAsText(review.message) else { return false }
+        let text = ChatTranscript.messageText(review.message)
         AppLog.trace("send", "send again \(AppLog.tag(messageId)) in \(logIds): unconfirmed bubble replaced by a new send")
         removeMessage(messageId)
         clearLostSend(messageId)                        // [sessions-m9]
         changes.markState()
         send(text)
         scheduleFlush()
+        return true
     }
 
     func deleteUndelivered(_ messageId: String) {

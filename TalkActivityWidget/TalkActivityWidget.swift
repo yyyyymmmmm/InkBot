@@ -135,6 +135,7 @@ private struct TalkSmallBannerView: View {
                 .truncationMode(.tail)
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -309,24 +310,28 @@ struct TalkLockScreenView: View {
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    HStack(spacing: 4) {
-                        Text(state.title)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                            .allowsTightening(true)
-                            .truncationMode(.tail)
-                        Text("·")
-                        // Leading, or the digits sit at the far end of the timer's (widest-value) box, away from the dot.
-                        TalkClock(startedAt: context.attributes.startedAt, state: state, alignment: .leading)
-                            .fontWidth(.condensed)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .layoutPriority(1)
+                    // Keep the phase legible next to long durations and keep the call controls in place.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(state.title).lineLimit(1).fixedSize()
+                            Text("·").accessibilityHidden(true)
+                            TalkClock(startedAt: context.attributes.startedAt, state: state, alignment: .leading)
+                                .fontWidth(.condensed)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(state.title).lineLimit(2)
+                            TalkClock(startedAt: context.attributes.startedAt, state: state, alignment: .leading)
+                                .fontWidth(.condensed)
+                        }
                     }
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.75))
                 }
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: 4)
                 TalkButtons(state: state)
+                    .fixedSize()
             }
         }
         .padding(.horizontal, 16)

@@ -50,8 +50,11 @@ nonisolated extension GoalViews {
     /// "The next task, “Finish lesson 2”, has been open since Nov 28. Still want this one?"
     static func stallQuestion(_ stall: GoalStall, now: Date, calendar: Calendar = .current) -> String {
         guard let task = stall.task else { return String(localized: "Still want this one?") }
-        let since = stall.since.map { " since " + TodoWords.monthDay($0, now: now, calendar: calendar) } ?? ""
-        return String(localized: "The next task, “\(task.title)”, has been open\(since). Still want this one?")
+        if let since = stall.since {
+            let date = TodoWords.monthDay(since, now: now, calendar: calendar)
+            return String(localized: "The next task, “\(task.title)”, has been open since \(date). Still want this one?")
+        }
+        return String(localized: "The next task, “\(task.title)”, has been open. Still want this one?")
     }
 }
 

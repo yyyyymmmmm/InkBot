@@ -439,7 +439,7 @@ struct ModelProviderSections: View {
         if !model.readOnly {
             Section {
                 ForEach(overview.suggestions) { choice in
-                    ModelSettingsRow(title: choice.name, provider: choice.id, value: setupLabel(choice), valueColor: .inkBotTint) {
+                    ModelSettingsRow(title: choice.name, provider: choice.id, value: setupLabel(choice)) {
                         switch choice.action {
                         case .signIn(let account):
                             ProviderAdd.openSignIn(account, model: model, router: router)
@@ -454,8 +454,7 @@ struct ModelProviderSections: View {
                 }
                 .accessibilityLabel(String(localized: "All Providers"))
                 .accessibilityIdentifier("models.all-providers")
-                ModelSettingsRow(title: String(localized: "settings.add-provider.custom-row", defaultValue: "Custom"), symbol: "server.rack",
-                                 detail: String(localized: "Use an OpenAI-compatible address")) {
+                ModelSettingsRow(title: String(localized: "settings.add-provider.custom-row", defaultValue: "Custom"), symbol: "server.rack") {
                     ProviderAdd.open(.custom(CustomProviderDraft()), title: String(localized: "Custom Provider"),
                                      env: model.env, custom: model.custom, router: router)
                 }
@@ -491,14 +490,14 @@ struct ModelProviderSections: View {
                 ForEach(rows) { row in
                     let status = status(for: row)
                     ModelSettingsRow(title: row.name(model.prefs), provider: row.id,
-                                     value: status.value, valueColor: status.warning ? Color.inkBotOrange : nil,
-                                     detail: connectionMethod(row)) {
+                                     value: status.value, valueColor: status.warning ? Color.inkBotOrange : nil) {
                         ProviderPages.open(row.id, model: model, router: router)
                     }
+                    .accessibilityHint(connectionMethod(row))
                     .accessibilityIdentifier("provider.\(row.id)")
                 }
             } header: {
-                HStack(spacing: dp(10)) {
+                HStack(spacing: dp(SettingsListMetrics.iconGap)) {
                     ModelDirectoryHeader(title: title, count: rows.count)
                     if manage {
                         Button {
@@ -516,7 +515,6 @@ struct ModelProviderSections: View {
                     }
                 }
                 .textCase(nil)
-                .listRowInsets(EdgeInsets(top: 0, leading: dp(4), bottom: 0, trailing: dp(4)))
             }
         }
     }
@@ -547,17 +545,17 @@ struct ProvidersPageView: View {
     @State private var selecting = false
     @State private var picked: Set<String> = []
 
-    init(router: SettingsRouter, startAdding: Bool = false, openProvider: String? = nil) {
+    init(router: SettingsRouter, startAdding: Bool = false, openProvider: String? = nil, model: ProvidersModel? = nil) {
         self.router = router
         self.startAdding = startAdding
         self.openProvider = openProvider
-        _model = State(initialValue: ProvidersModel(router: router))
+        _model = State(initialValue: model ?? ProvidersModel(router: router))
     }
 
     var body: some View {
         let rows = model.rows
         let prefs = model.prefs
-        List { Group {
+        InkBotSettingsList {
             if let failure = model.failure ?? model.custom.listFailure {
                 SaveFailureSection(text: failure, detail: nil, retry: nil, dismiss: { model.failure = nil; model.custom.listFailure = nil })
             }
@@ -595,14 +593,14 @@ struct ProvidersPageView: View {
                         }
                     }
                 }
-                // Keep Add Provider… in its own action card so the Providers card holds only uniform 2-line provider rows.
+                // Keep the action separate from the providers and their visibility switches.
                 if !model.readOnly, !selecting {
                     Section {
                         Button(action: openAdd) {
                             if DeviceWord.isMac {
                                 MacAddRowLabel(title: String(localized: "Add Provider…"))
                             } else {
-                                Label("Add Provider…", systemImage: "plus")
+                                SettingsRowLabel(title: String(localized: "Add Provider…"), systemImage: "plus")
                             }
                         }
                         .inkBotMacFormRowHeight()
@@ -614,9 +612,7 @@ struct ProvidersPageView: View {
                     LoadFailureSection(title: String(localized: "Couldn’t Load Your Sign-Ins"), text: error) { Task { await model.loadAccounts() } }
                 }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(model.failure)
         .task { await model.load() }
         .refreshable { await model.load() }
@@ -726,9 +722,23 @@ struct ProvidersPageView: View {
             ?? model.rows.first(where: { CredentialPoolSupport.poolKey(for: $0.id) == normalized })
         guard let match else { return }
         openedProvider = true
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(120))
-            ProviderPages.open(match.id, model: model, router: router)
+        let origin = router.navigation?.topViewController
+        Task { @MainActor [weak origin] in
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                // These rows depend on a catalog response. Don't push the
+                // result over a different page if the user has left the list.
+                await Task.yield()
+                guard let origin, origin is SettingsPageController<ProvidersPageView>,
+                      router.navigation?.topViewController === origin, !origin.isMovingFromParent,
+                      router.navigation?.isBeingDismissed != true,
+                      router.services.account?.id == model.account else { return }
+                UIView.performWithoutAnimation {
+                    ProviderPages.open(match.id, model: model, router: router)
+                }
+            } else {
+                try? await Task.sleep(for: .milliseconds(120))
+                ProviderPages.open(match.id, model: model, router: router)
+            }
         }
     }
 }
@@ -751,46 +761,48 @@ private struct ProviderListRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // [provider-rows] Owner 2026-11-10 (design pick 4): two lines a row, a dot leading the second: green, or orange
-        // when the provider has nothing to pick from. [provider-off] Owner 2026-11-15: the switch has the trailing
-        // edge, so how many models show leads the second line; a provider turned off is grey and says "Off".
         let line = ProviderList.rowLine(row, catalog: catalog, prefs: prefs)
         let name = row.name(prefs)
-        HStack(spacing: dp(12)) {
+        HStack(spacing: dp(SettingsListMetrics.iconGap)) {
             Button(action: open) {
-                HStack(spacing: dp(12)) {
+                HStack(spacing: dp(SettingsListMetrics.iconGap)) {
                     if let picked {
                         Image(systemName: picked ? "checkmark.circle.fill" : "circle")
                             .font(Font.inkBot(.title3))
                             .foregroundStyle(picked ? Color.inkBotTint : Color.inkBotLabel3)
+                            .frame(width: DeviceWord.isMac ? nil : dp(SettingsListMetrics.iconSlot))
                             .accessibilityHidden(true)
                     } else if !DeviceWord.isMac {
                         ModelSettingsIcon(provider: row.id)
                     }
-                    VStack(alignment: .leading, spacing: dp(2)) {
-                        Text(name)
-                            .foregroundStyle(line.off ? Color.inkBotLabel2 : Color.inkBotLabel)
-                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                            .truncationMode(.tail)
-                        HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
-                            if DeviceWord.isMac {
-                                Circle().fill(line.off ? Color.inkBotLabel3 : line.none ? Color.inkBotOrange : Color(uiColor: .systemGreen))
+                    if DeviceWord.isMac {
+                        VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
+                            Text(name)
+                                .foregroundStyle(line.off ? Color.inkBotLabel2 : Color.inkBotLabel)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
+                                Circle().fill(line.off ? Color.inkBotLabel3 : line.none ? Color.inkBotOrange : Color.inkBotGreen)
                                     .frame(width: dp(7), height: dp(7))
                                     .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 1 }
                                     .accessibilityHidden(true)
+                                (removing ? Text("Removing…")
+                                    : Text(line.count).foregroundStyle(line.none ? Color.inkBotOrange : Color.inkBotLabel2) + Text(" · \(line.source)"))
+                                    .font(Font.inkBotDetail).monospacedDigit()
+                                    .foregroundStyle(Color.inkBotLabel2)
+                                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                                    .truncationMode(.tail)
+                                    .multilineTextAlignment(.leading)
                             }
-                            // Only the count is orange when there is nothing to pick; what the provider is stays grey.
-                            // Uniform 2-line provider rows at standard sizes (long sign-in emails truncate cleanly instead of wrapping to 3 lines).
-                            (removing ? Text("Removing…")
-                                : Text(line.count).foregroundStyle(line.none ? Color.inkBotOrange : Color.inkBotLabel2) + Text(" · \(line.source)"))
-                                .font(Font.inkBot(.footnote)).monospacedDigit()
-                                .foregroundStyle(Color.inkBotLabel2)
-                                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                                .truncationMode(.tail)
-                                .multilineTextAlignment(.leading)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        SettingsRowLabel(title: name, keepsColumn: false,
+                                         value: removing ? String(localized: "Removing…") : line.count,
+                                         valueColor: line.none && !removing ? Color.inkBotOrange : nil)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .contentShape(Rectangle())
             }
@@ -810,11 +822,12 @@ private struct ProviderListRow: View {
                     .accessibilityIdentifier("provider.on.\(row.id)")
             }
         }
-        .inkBotRowPadding(4)   // [mac] Stress test 2026-10-28 round 9: the list's one room on the Mac
         // Red, not the destructive role, which animates the row out before the confirm (GatewayPageView's rows). A row
         // that can't be removed still offers Remove, which says why.
         .springSwipeActions() {
-            if !readOnly, !removing, picked == nil { Button(SwipeTitle.short(removeWord)) { remove() }.tint(.red).accessibilityLabel(removeWord) }
+            if !readOnly, !removing, picked == nil {
+                SwipeCommand(removeWord, removeIcon, InkBotPalette.actionRed, action: remove)
+            }
         }
         // A mouse has no swipe: the same on a right-click (and a touch and hold).
         .contextMenu {
@@ -940,7 +953,7 @@ private struct ProviderSelectBar: View {
         guard let services = MainTabController.current?.services, let presenter else { return }
         var top = presenter
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-        SettingsScreens.presentSettings(from: top, services: services) { navigation in
+        SettingsScreens.presentDestination(from: top, services: services) { navigation in
             guard let root = navigation.viewControllers.first as? SettingsRootController else { return }
             push(root.router)
         }
@@ -1030,7 +1043,7 @@ struct ProviderPageView: View {
 
     var body: some View {
         let row = model.row(id) ?? (endpointDeleted ? nil : last)
-        List { Group {
+        InkBotSettingsList {
             if let failure = failure ?? model.failure {
                 SaveFailureSection(text: failure, detail: nil, retry: nil, dismiss: { self.failure = nil; model.failure = nil })
             }
@@ -1052,9 +1065,7 @@ struct ProviderPageView: View {
             } else {
                 Section { Text("This provider was removed.").foregroundStyle(Color.inkBotLabel2) }
             }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList()
+        }
         .saveFailureFeedback(failure)
         .onChange(of: row?.endpoint) { _, _ in
             // The previous test and any models it discovered belong to the old endpoint only.
@@ -1088,26 +1099,18 @@ struct ProviderPageView: View {
             Button {
                 ProviderPages.rename(row, model: model, router: router, onPage: true)
             } label: {
-                HStack(spacing: dp(12)) {
-                    ModelSettingsIcon(provider: row.id, prominent: true)
-                    VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
-                        Text(row.name(prefs))
-                            .font(DeviceWord.isMac ? Font.inkBot(.body) : Font.inkBot(.title3, weight: .semibold))
-                            .foregroundStyle(Color.inkBotLabel)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(row.endpoint?.shortAddress ?? row.sourceLine)
-                            .font(Font.inkBotDetail)
-                            .foregroundStyle(Color.inkBotDetail)
-                            .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: dp(SettingsListMetrics.iconGap)) {
+                    ModelSettingsIcon(provider: row.id)
+                    // This detail page owns the full source or custom address, omitted from the directory.
+                    InkBotFormRow(value: row.endpoint?.shortAddress ?? row.sourceLine) {
+                        Text(row.name(prefs)).font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                     }
-                    Spacer(minLength: 0)
                     if !model.readOnly {
                         Image(systemName: "pencil")
                             .foregroundStyle(Color.inkBotLabel2)
                             .accessibilityHidden(true)
                     }
                 }
-                .inkBotRowPadding(4)
                 .contentShape(Rectangle())
             }
             .disabled(locked)
@@ -1142,7 +1145,6 @@ struct ProviderPageView: View {
                 TextField("Search Models", text: $query)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .inkBotRowPadding(4)
                     .accessibilityIdentifier("provider-models.search")
             }
             // [provider-models] Owner 2026-11-10 (design pick 20): on the iPhone and iPad, Show All and Hide All sit on
@@ -1171,18 +1173,21 @@ struct ProviderPageView: View {
             ForEach(shown, id: \.self) { id in modelRow(id, row).disabled(off).opacity(off ? 0.5 : 1) }
             if !model.readOnly, !off {
                 Button { addModel(row) } label: {
-                    if DeviceWord.isMac { MacAddRowLabel(title: String(localized: "Add Model…")) } else { Label("Add Model…", systemImage: "plus") }
+                    if DeviceWord.isMac {
+                        MacAddRowLabel(title: String(localized: "Add Model…"))
+                    } else {
+                        SettingsRowLabel(title: String(localized: "Add Model…"), systemImage: "plus")
+                    }
                 }
                 .disabled(locked)
-                .inkBotRowPadding(4)
                 .accessibilityIdentifier("provider-models.add")
             }
             if row.endpoint == nil {
                 Button {
                     Task { await model.catalog.load() }
                 } label: {
-                    Label(model.catalog.loading ? String(localized: "Refreshing…") : String(localized: "Refresh Models"),
-                          systemImage: "arrow.clockwise")
+                    SettingsRowLabel(title: model.catalog.loading ? String(localized: "Refreshing…") : String(localized: "Refresh Models"),
+                                     systemImage: "arrow.clockwise")
                 }
                 .disabled(model.catalog.loading || model.api == nil)
                 .inkBotMacPushButton(leading: true)
@@ -1222,34 +1227,20 @@ struct ProviderPageView: View {
     private func modelRow(_ id: String, _ row: ManagedProvider) -> some View {
         let hidden = prefs.isHidden(provider: row.id, model: id)
         let added = prefs.extraModels(row.id).contains(id)
-        return HStack(spacing: dp(12)) {
+        let title = name(id, row)
+        let note = ModelChoiceLabel.summary(name: title, model: id, facts: added ? String(localized: "Added by you") : nil)
+        return HStack(spacing: dp(SettingsListMetrics.iconGap)) {
             Button {
                 ProviderPages.renameModel(id, provider: row, model: model, router: router)
             } label: {
-                let note = [name(id, row) != id ? id : nil, added ? String(localized: "Added by you") : nil].compactMap { $0 }.joined(separator: " · ")
-                // [provider-models] One line a model: its own id beside its name, in small type, when both fit; else
-                // the id under the name as before.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                        Text(name(id, row)).foregroundStyle(hidden ? Color.inkBotLabel2 : Color.inkBotLabel).lineLimit(1).fixedSize()
-                        if !note.isEmpty {
-                            Text(note).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail).lineLimit(1).fixedSize()
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: dp(2)) {
-                        Text(name(id, row)).foregroundStyle(hidden ? Color.inkBotLabel2 : Color.inkBotLabel)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !note.isEmpty {
-                            Text(note).font(Font.inkBotDetail).foregroundStyle(Color.inkBotDetail).lineLimit(2)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                SettingsRowLabel(title: title, keepsColumn: false, value: note)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(model.readOnly)
-            .accessibilityLabel(name(id, row))
+            .accessibilityLabel(title)
+            .accessibilityValue(note ?? "")
             .accessibilityHint("Renames it")
             .accessibilityIdentifier("provider-model.\(id)")
             Toggle("Show", isOn: Binding(get: { !hidden }, set: { on in
@@ -1262,7 +1253,6 @@ struct ProviderPageView: View {
             .accessibilityLabel("Show \(name(id, row))")
             .accessibilityIdentifier("provider-model.show.\(id)")
         }
-        .inkBotRowPadding(4)
         .contextMenu {
             if !model.readOnly {
                 Button("Rename…", systemImage: "pencil") { ProviderPages.renameModel(id, provider: row, model: model, router: router) }

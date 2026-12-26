@@ -416,7 +416,7 @@ final class WorkspacePage: UITableViewController {
             config.secondaryText = "\(change.statusName) · \(MoreWorkspaceRoot.counts(added: change.added, removed: change.removed))"
             config.image = UIImage(systemName: change.status == "A" || change.status == "?" ? "plus.square"
                                    : change.status == "D" ? "minus.square" : "pencil.line")
-            config.imageProperties.tintColor = change.status == "D" ? .systemRed : change.status == "A" || change.status == "?" ? .systemGreen : .tintColor
+            config.imageProperties.tintColor = change.status == "D" ? ChatPalette.red : change.status == "A" || change.status == "?" ? ChatPalette.green : ChatPalette.tint
             cell.inkBotDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
             cell.accessibilityIdentifier = "workspace.change.\(change.path)"
             if let padCell = cell as? PadChangeCell {

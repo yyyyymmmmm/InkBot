@@ -26,6 +26,8 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
     private var submitted = false
     /// The Where to Buy rows' menus (an interaction holds its delegate weakly).
     private var linkMenus: [CardLinkMenu] = []
+    private var pairs: [(stack: UIStackView, name: UILabel, value: UILabel, accessory: UIImageView?)] = []
+    private var arrangedWidth: CGFloat = 0
     private static let photoHeight: CGFloat = MacIdiom.pt(260)
 
     init(product: ShoppingCards.Product, asks: Set<ShoppingCards.Ask>, inOrder: Bool = false, shownAt: Date? = nil,
@@ -80,6 +82,11 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
             stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -dp(16)),
         ])
         build()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (page: ProductPageSheet, _) in
+            page.arrangedWidth = 0
+            page.view.setNeedsLayout()
+            (page.navigationController ?? page).sheetPresentationController?.invalidateDetents()
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -104,6 +111,7 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
     /// The height the page needs at `width` (its own detent reads it).
     func fittedHeight(width: CGFloat) -> CGFloat {
         loadViewIfNeeded()
+        arrangePairs(width: width)
         let size = stack.systemLayoutSizeFitting(CGSize(width: max(120, width - dp(32)), height: UIView.layoutFittingCompressedSize.height),
                                                  withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
         return ceil(size.height) + dp(8) + dp(16)
@@ -174,10 +182,11 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
         stack.setCustomSpacing(spacing, after: view)
     }
 
-    private func label(_ text: String, _ font: UIFont, _ color: UIColor, lines: Int = 1) -> UILabel {
+    private func label(_ text: String, _ font: UIFont, _ color: UIColor, lines: Int = 0) -> UILabel {
         let l = UILabel()
         l.text = text
         l.font = font
+        l.adjustsFontForContentSizeCategory = true
         l.textColor = color
         l.numberOfLines = lines
         return l
@@ -185,7 +194,7 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
 
     /// A section's name over its card, as the step sheet and Error Details have theirs.
     private func sectionLabel(_ text: String) -> UILabel {
-        let l = label(text, InkBotFont.preferred(.footnote), ChatPalette.label2)
+        let l = label(text, InkBotFont.style(.subheadline, weight: .semibold), ChatPalette.label2)
         l.accessibilityTraits = .header
         return l
     }
@@ -283,6 +292,7 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        arrangePairs(width: view.safeAreaLayoutGuide.layoutFrame.width)
         let size = pager.bounds.size
         guard size.width > 0 else { return }
         let widthChanged = abs(size.width - lastPagerWidth) > 0.5
@@ -352,7 +362,10 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
         // card-coloured capsule with the tint's words; both 44 pt, the same on every glass sheet.
         var c: UIButton.Configuration = filled ? .inkBotSheetProminent() : .inkBotSheetAction()
         c.title = title
+        c.titleLineBreakMode = .byWordWrapping
+        c.titleAlignment = .center
         let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.ask(ask) }).inkBotPad()
+        b.heightAnchor.constraint(greaterThanOrEqualToConstant: InkBotSpacing.iconSlot).isActive = true
         b.accessibilityIdentifier = "shopping.\(ask.rawValue.replacingOccurrences(of: " ", with: "-"))"
         #if targetEnvironment(macCatalyst)
         PointerEffects.button(b)
@@ -396,7 +409,7 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
                 rule.heightAnchor.constraint(equalToConstant: InkBotShape.pixel(traitCollection.displayScale)).isActive = true
                 let holder = UIView()
                 holder.addSubview(rule)
-                NSLayoutConstraint.activate([rule.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: dp(14)),
+                NSLayoutConstraint.activate([rule.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: dp(InkBotSpacing.cardInset)),
                                              rule.trailingAnchor.constraint(equalTo: holder.trailingAnchor),
                                              rule.topAnchor.constraint(equalTo: holder.topAnchor),
                                              rule.bottomAnchor.constraint(equalTo: holder.bottomAnchor)])
@@ -414,23 +427,45 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
         NSLayoutConstraint.activate([
             content.topAnchor.constraint(equalTo: holder.topAnchor, constant: dp(10)),
             content.bottomAnchor.constraint(equalTo: holder.bottomAnchor, constant: -dp(10)),
-            content.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: dp(14)),
-            content.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -dp(14)),
+            content.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: dp(InkBotSpacing.cardInset)),
+            content.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -dp(InkBotSpacing.cardInset)),
         ])
         return holder
+    }
+
+    /// The same calculation is used by the detent and the live sheet during a resize.
+    private func arrangePairs(width: CGFloat) {
+        guard width > 0, abs(arrangedWidth - width) > 0.5 else { return }
+        arrangedWidth = width
+        let room = width - 2 * (dp(16) + dp(InkBotSpacing.cardInset))
+        let naturalSize = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        for pair in pairs {
+            let icon = pair.accessory.map { $0.intrinsicContentSize.width + dp(InkBotSpacing.controlGap) } ?? 0
+            let ideal = pair.name.sizeThatFits(naturalSize).width + pair.value.sizeThatFits(naturalSize).width
+            let vertical = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ||
+                ideal + icon + dp(InkBotSpacing.itemGap) > room
+            let axis: NSLayoutConstraint.Axis = vertical ? .vertical : .horizontal
+            guard pair.stack.axis != axis else { continue }
+            pair.stack.alignment = .fill
+            pair.stack.axis = axis
+            pair.stack.spacing = dp(vertical ? InkBotSpacing.titleGap : InkBotSpacing.itemGap)
+            if !vertical { pair.stack.alignment = .firstBaseline }
+            pair.value.textAlignment = vertical ? .natural : .right
+        }
     }
 
     /// "Colour  Navy", "Weight  1.2 kg".
     private func row(_ name: String, _ value: String) -> UIView {
         let line = UIStackView()
         line.spacing = dp(12)
-        let n = label(name, InkBotFont.style(.subheadline), ChatPalette.label2)
-        n.setContentHuggingPriority(.required, for: .horizontal)
-        n.setContentCompressionResistancePriority(.required, for: .horizontal)
+        line.alignment = .firstBaseline
+        let n = label(name, InkBotFont.style(.subheadline), ChatPalette.label2, lines: 0)
+        n.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         let v = label(value, InkBotFont.style(.subheadline), ChatPalette.label, lines: 0)
         v.textAlignment = .right
         line.addArrangedSubview(n)
         line.addArrangedSubview(v)
+        pairs.append((line, n, v, nil))
         line.isAccessibilityElement = true
         line.accessibilityLabel = "\(name): \(value)"
         return padded(line)
@@ -456,10 +491,10 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
         let control = UIControl()
         let words = UIStackView()
         words.axis = .vertical
-        words.spacing = 1
+        words.spacing = dp(InkBotSpacing.titleGap)
         words.isUserInteractionEnabled = false
         let top = UIStackView()
-        top.spacing = dp(8)
+        top.spacing = dp(InkBotSpacing.itemGap)
         top.alignment = .firstBaseline
         // A long name wraps under itself rather than end in "…" (large text, a narrow window).
         let store = label(offer.store, InkBotFont.style(.subheadline, weight: .semibold), ChatPalette.label, lines: 0)
@@ -476,14 +511,19 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
                 .font: InkBotFont.style(.footnote), .foregroundColor: ChatPalette.label3, .strikethroughStyle: NSUnderlineStyle.single.rawValue]))
         }
         price.attributedText = text
-        price.setContentHuggingPriority(.required, for: .horizontal)
-        price.setContentCompressionResistancePriority(.required, for: .horizontal)
+        price.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        price.numberOfLines = 0
+        price.isHidden = text.length == 0
+        price.textAlignment = .right
         top.addArrangedSubview(price)
         let chevron = UIImageView(image: UIImage(systemName: "arrow.up.right", withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.style(.footnote, weight: .semibold))))
         chevron.tintColor = ChatPalette.label3
-        chevron.setContentHuggingPriority(.required, for: .horizontal)
-        top.addArrangedSubview(chevron)
-        words.addArrangedSubview(top)
+        chevron.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        let offerLine = UIStackView(arrangedSubviews: [top, chevron])
+        offerLine.spacing = dp(InkBotSpacing.controlGap)
+        offerLine.alignment = .top
+        pairs.append((top, store, price, chevron))
+        words.addArrangedSubview(offerLine)
         let under = [ShoppingCards.stockText(offer.stock), offer.delivery.isEmpty ? nil : offer.delivery].compactMap { $0 }
         if !under.isEmpty, !quiet { words.addArrangedSubview(label(under.joined(separator: " · "), InkBotFont.style(.footnote), ChatPalette.label2)) }
         let holder = padded(words)
@@ -492,6 +532,7 @@ final class ProductPageSheet: UIViewController, UIScrollViewDelegate {
         control.addSubview(holder)
         NSLayoutConstraint.activate([holder.topAnchor.constraint(equalTo: control.topAnchor), holder.bottomAnchor.constraint(equalTo: control.bottomAnchor),
                                      holder.leadingAnchor.constraint(equalTo: control.leadingAnchor), holder.trailingAnchor.constraint(equalTo: control.trailingAnchor)])
+        control.heightAnchor.constraint(greaterThanOrEqualToConstant: InkBotSpacing.iconSlot).isActive = true
         let url = offer.url
         control.addAction(UIAction { [weak self] _ in
             guard let self else { return }

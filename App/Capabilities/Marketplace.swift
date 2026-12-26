@@ -372,7 +372,7 @@ final class MarketplaceController: SearchPageHost<InkBotScaledRoot<MarketplaceVi
                 })])
             }
         }])
-        let item = UIBarButtonItem(image: UIImage(systemName: "arrow.up.arrow.down"), menu: menu)
+        let item = UIBarButtonItem(image: InkGlyph.barImage("arrow.up.arrow.down"), menu: menu)
         item.accessibilityLabel = String(localized: "Sort By")
         item.accessibilityIdentifier = "marketplace.sort"
         navigationItem.rightBarButtonItem = item
@@ -416,7 +416,7 @@ final class MarketplaceController: SearchPageHost<InkBotScaledRoot<MarketplaceVi
     }
     func debugOpen(_ entry: PluginCatalogEntry) {
         let page = PluginCatalogEntryController(model: debugModel, entry: entry, router: router)
-        let close = UIBarButtonItem(image: UIImage(systemName: "xmark"), primaryAction: UIAction { _ in
+        let close = UIBarButtonItem(image: InkGlyph.barImage("xmark"), primaryAction: UIAction { _ in
             MainTabController.current?.split?.closeDetail(animated: true)
         })
         page.navigationItem.leftBarButtonItem = close
@@ -456,7 +456,7 @@ struct MarketplaceView: View {
         if DeviceWord.isMac {
             gridPage
         } else {
-            List {
+            List { Group {
                 if state.kind == .connectors {
                     controls
                     MarketplaceConnectors(model: model, router: router, query: state.trimmed)   // [connect-find]
@@ -471,7 +471,7 @@ struct MarketplaceView: View {
                         results
                     }
                 }
-            }
+            }.inkBotMacSettingsRowInsets() }
             .inkBotSettingsSpacing()
             .inkBotGroupedPage()
             .listStyle(.insetGrouped)
@@ -1161,7 +1161,7 @@ struct MarketplaceView: View {
     @discardableResult private func beside(_ page: UIViewController) -> Bool {
         #if targetEnvironment(macCatalyst)
         guard let split = MainTabController.current?.split, split.isDouble else { return false }
-        let close = UIBarButtonItem(image: UIImage(systemName: "xmark"), primaryAction: UIAction { _ in
+        let close = UIBarButtonItem(image: InkGlyph.barImage("xmark"), primaryAction: UIAction { _ in
             MainTabController.current?.split?.closeDetail(animated: true)
         })
         close.accessibilityLabel = String(localized: "Close")
@@ -1739,24 +1739,26 @@ struct SkillCatalogRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: dp(12)) {
-                SkillIcon(name: entry.name, category: entry.category, size: DeviceWord.isMac ? 34 : 42)
-                VStack(alignment: .leading, spacing: dp(2)) {
+                SkillIcon(name: entry.name, category: entry.category, size: SkillRowMetrics.icon)
+                    .frame(width: SkillRowMetrics.slot).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: SkillRowMetrics.lineGap) {
                     HStack(spacing: dp(6)) {
-                        Text(SkillPresentation.title(entry.name)).font(Font.inkBot(.callout, weight: .semibold)).foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        Text(SkillPresentation.title(entry.name)).font(SkillRowMetrics.titleFont).foregroundStyle(Color.inkBotLabel).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         PluginTierBadge(words: entry.badge)
                     }
                     if !entry.description.isEmpty {
-                        Text(SkillPresentation.purpose(entry.name, description: entry.description)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                            .lineLimit(typeSize.isAccessibilitySize ? nil : Density.compact ? 1 : 2)   // [ui-sizing] Compact: one line
+                        Text(SkillPresentation.purpose(entry.name, description: entry.description)).font(SkillRowMetrics.summaryFont).foregroundStyle(Color.inkBotLabel2)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : SkillRowMetrics.compact ? 1 : 2)   // [ui-sizing] Compact: one line
                     }
                     if installed {
                         Label("Installed", systemImage: "checkmark.circle.fill").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotGreen)
                             .labelStyle(.titleAndIcon)
                     } else {
                         Text([entry.author, SkillPresentation.category(entry.category)].filter { !$0.isEmpty }.joined(separator: "  ·  "))
-                            .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel3).lineLimit(1)
+                            .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     }
                 }
+                .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if chevron { SettingsChevron() }
             }

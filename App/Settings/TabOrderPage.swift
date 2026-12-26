@@ -53,7 +53,7 @@ struct TabOrderPage: View {
         let more = (movable + pages.map { TabChoice.page($0.id) }).filter { !current.contains($0) }
         let full = current.count >= TabOrder.limit
         ScrollViewReader { proxy in
-            List { Group {
+            InkBotSettingsList {
                 Section {
                     if DeviceWord.isMac {
                         // [sidebar-separators] The sidebar's own list, separators and all, moved as it is there.
@@ -124,9 +124,7 @@ struct TabOrderPage: View {
                         .accessibilityIdentifier("tab-order.default")
                     }
                 }
-            }.inkBotMacSettingsRowInsets() }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-            .inkBotSettingsList()
+            }
             .environment(\.editMode, .constant(.active))
             .onReceive(NotificationCenter.default.publisher(for: .inkBotGatewayDidSwitch)
                 .merge(with: NotificationCenter.default.publisher(for: .inkBotGatewayDidFocus))) { note in
@@ -229,7 +227,7 @@ struct TabOrderPage: View {
                         Label {
                             Text(Self.kanbanName).foregroundStyle(Color.inkBotLabel)
                         } icon: {
-                            iconBox(Image(uiImage: kanbanGlyph).foregroundStyle(Color.inkBotLabel))
+                            iconBox(Image(uiImage: kanbanGlyph).foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon)))
                         }
                     }
                     Spacer(minLength: 16)
@@ -277,7 +275,7 @@ struct TabOrderPage: View {
                     Text(Self.kanbanName).foregroundStyle(Color.inkBotLabel)
                 }
             } icon: {
-                iconBox(Image(uiImage: kanbanGlyph).foregroundStyle(Color.inkBotLabel))
+                iconBox(Image(uiImage: kanbanGlyph).foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon)))
             }
             Section {
                 Group {
@@ -326,7 +324,7 @@ struct TabOrderPage: View {
                 Text("Jobs Badge").foregroundStyle(Color.inkBotLabel)
             }
         } icon: {
-            iconBox(symbol("calendar.badge.clock").foregroundStyle(Color.inkBotLabel))
+            iconBox(symbol("calendar.badge.clock").foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon)))
         }
         Section {
             if DeviceWord.isMac {
@@ -431,7 +429,7 @@ struct TabOrderPage: View {
                 Image(systemName: entry == nil ? "plus.circle.fill" : "minus.circle.fill")
                     .font(Font.inkBot(.title2))
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, entry == nil ? Color.green : Color.red)
+                    .foregroundStyle(Color.inkBotGroupedCard, entry == nil ? Color.inkBotGreen : Color.inkBotRed)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(entry == nil ? String(localized: "Add Separator") : String(localized: "Remove Separator"))
@@ -457,7 +455,7 @@ struct TabOrderPage: View {
         let label = Label {
             InkBotFormRow(value: String(localized: "Replace…")) { Text(title).foregroundStyle(Color.inkBotLabel) }
         } icon: {
-            iconBox(icon(tab, page: page).foregroundStyle(Color.inkBotLabel))
+            iconBox(icon(tab, page: page).foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon)))
         }
         return SettingsMenuRowFace(label: label)
             .overlay {
@@ -496,7 +494,7 @@ struct TabOrderPage: View {
                     }
                 }
             } icon: {
-                iconBox(icon(tab, page: page).foregroundStyle(Color.inkBotLabel))
+                iconBox(icon(tab, page: page).foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon)))
             }
         }
         .tint(Color.inkBotTint)

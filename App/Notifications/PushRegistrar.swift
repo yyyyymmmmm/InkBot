@@ -451,17 +451,17 @@ import UserNotifications
                              app: String = AppIdentity.current.displayName) -> String {
         let quoted = command.isEmpty ? nil : "“\(command)”"
         switch outcome {
-        case .waiting: return quoted.map { "Your answer to \($0) hasn’t been sent yet. Open \(app) to send it." }
+        case .waiting: return quoted.map { String(localized: "Your answer to \($0) hasn’t been sent yet. Open \(app) to send it.") }
             ?? String(localized: "Your answer hasn’t been sent yet. Open \(app) to send it.")
-        case .expired: return quoted.map { "Couldn’t answer \($0) in time. Open \(app) to review it." }
+        case .expired: return quoted.map { String(localized: "Couldn’t answer \($0) in time. Open \(app) to review it.") }
             ?? String(localized: "Couldn’t answer that request in time. Open \(app) to review it.")
         case .stale: return Self.otherGatewayWords
         default:
             if resolved {
-                return quoted.map { "The request to run \($0) was already answered or had expired. Open \(app) to review it." }
+                return quoted.map { String(localized: "The request to run \($0) was already answered or had expired. Open \(app) to review it.") }
                     ?? String(localized: "That request was already answered or had expired. Open \(app) to review it.")
             }
-            return quoted.map { "Your answer to \($0) wasn’t sent. Open \(app) to review it." }
+            return quoted.map { String(localized: "Your answer to \($0) wasn’t sent. Open \(app) to review it.") }
                 ?? String(localized: "Couldn’t answer that request. Open \(app) to review it.")
         }
     }

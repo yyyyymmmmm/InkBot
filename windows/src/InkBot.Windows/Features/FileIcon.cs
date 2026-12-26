@@ -36,7 +36,7 @@ internal static class FileIcon
                 Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly,
                 Child = new TextBlock
                 {
-                    Text = extension, FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.Semibold,
+                    Text = extension, FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Colors.White), IsTextScaleFactorEnabled = false,
                     TextWrapping = TextWrapping.NoWrap,
                 },

@@ -26,10 +26,7 @@ final class MacSidebarHeader: UIView {
         }, for: .touchUpInside)
 
         brand.text = "InkBot"
-        brand.textColor = InkBotPalette.label
-        brand.font = MacSidebar.font(24, weight: .semibold)
         brand.adjustsFontSizeToFitWidth = true
-        brand.minimumScaleFactor = 0.75
         brand.accessibilityTraits = .header
         mark.contentMode = .scaleAspectFit
         mark.clipsToBounds = true
@@ -70,9 +67,13 @@ final class MacSidebarHeader: UIView {
         let row = max(0, bounds.height - topH)
         let side = min(max(0, row - 8), max(32, (44 * MacSidebar.chrome).rounded()))
         let leading = max(inset, 14)
-        mark.frame = CGRect(x: leading, y: topH + ((row - side) / 2).rounded(), width: side, height: side)
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let gap = InkBotSpacing.itemGap
+        mark.frame = CGRect(x: rtl ? bounds.width - leading - side : leading, y: topH + ((row - side) / 2).rounded(), width: side, height: side)
         mark.layer.cornerRadius = side * 0.24
-        brand.frame = CGRect(x: mark.frame.maxX + 10, y: topH, width: max(0, bounds.width - mark.frame.maxX - 10 - leading), height: row)
+        brand.textAlignment = rtl ? .right : .left
+        brand.frame = CGRect(x: rtl ? leading : mark.frame.maxX + gap, y: topH,
+                             width: max(0, bounds.width - side - gap - 2 * leading), height: row)
         let composeX = bounds.width - inset - btnSize
         let searchX = composeX - MacSpacing.xs - btnSize
         composeButton.frame = CGRect(x: composeX, y: (midY - btnSize / 2).rounded(), width: btnSize, height: btnSize)
@@ -80,6 +81,8 @@ final class MacSidebarHeader: UIView {
     }
 
     func recolor() {
+        brand.font = MacSidebar.font(24, weight: .semibold)
+        brand.minimumScaleFactor = MacSidebar.shrink(brand.font, least: 0.85)
         brand.textColor = InkBotPalette.label
         searchButton.recolor()
         composeButton.recolor()

@@ -217,14 +217,16 @@ final class MoreWorkspaceController: UITableViewController {
         guard offersGrid else { return }
         let title = space.grid ? String(localized: "Show List") : String(localized: "Show Grid")
         let symbol = space.grid ? "list.bullet" : "square.grid.2x2"
-        let action = UIAction(title: title, image: UIImage(systemName: symbol)) { [weak self] _ in
+        let image = InkGlyph.image(space.grid ? "list.bullet" : "rectangle.grid.2x2", size: InkGlyph.barSize)
+            ?? UIImage(systemName: symbol)
+        let action = UIAction(title: title, image: image) { [weak self] _ in
             guard let self else { return }
             PagesHaptics.selection()
             self.space.grid.toggle()
             self.updateLayoutButton()
             self.updateColumns(animated: true)
         }
-        let button = UIBarButtonItem(image: UIImage(systemName: symbol), primaryAction: action)
+        let button = UIBarButtonItem(image: image, primaryAction: action)
         button.accessibilityLabel = title
         button.accessibilityIdentifier = "workspace.layout"
         navigationItem.rightBarButtonItem = button
@@ -800,6 +802,15 @@ final class MoreWorkspaceController: UITableViewController {
     }
 
     private func pushChooser(_ path: String, animated: Bool) {
+        guard canOpenEntry else { return }
+        // Going up to a folder already visited in this chooser must not add
+        // another copy of it to the Back stack.
+        if InkFilePage.enabled, let nav = navigationController,
+           let existing = nav.viewControllers.compactMap({ $0 as? MoreWorkspaceController })
+            .last(where: { $0.space === space && $0.mode == .chooser(path) }) {
+            nav.popToViewController(existing, animated: animated && !InkBotMotion.reduced)
+            return
+        }
         let page = MoreWorkspaceController(space: space, mode: .chooser(path))
         page.onUse = onUse ?? { [weak self] chosen in
             guard let self else { return }
@@ -808,12 +819,12 @@ final class MoreWorkspaceController: UITableViewController {
             self.folderPositions.removeAll()
             self.returningTo = nil
             self.repoRoot = nil
-            self.navigationController?.popToViewController(self, animated: true)
+            self.navigationController?.popToViewController(self, animated: !InkBotMotion.reduced)
             // [mac-tools] The chooser stood in the pane beside the table: it leaves with the choice.
             if self.isTable { MainTabController.current?.split?.closeDetail(animated: true) }
             self.reload()
         }
-        navigationController?.pushViewController(page, animated: animated)
+        navigationController?.pushViewController(page, animated: animated && !InkBotMotion.reduced)
     }
 
     private func rootMenu() -> UIMenu {
@@ -1180,6 +1191,7 @@ final class MoreWorkspaceController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         if !isTable { tableView.deselectRow(at: indexPath, animated: !InkBotMotion.reduced) }   // [mac-tools] the table marks the file on show
+        guard canOpenEntry else { return }
         if indexPath.section < contentSection {
             // The whole row opens its menu, not just the button at its end.
             (tableView.cellForRow(at: indexPath)?.accessoryView as? UIButton)?.performPrimaryAction()
@@ -1216,7 +1228,7 @@ final class MoreWorkspaceController: UITableViewController {
                 return diff.isEmpty ? "No differences to show." : diff
             }
             if isTable { mark(change.path, page: page) }
-            navigationController?.pushViewController(page, animated: true)
+            navigationController?.pushViewController(page, animated: !InkBotMotion.reduced)
         default:
             break
         }
@@ -1345,6 +1357,12 @@ final class MoreWorkspaceController: UITableViewController {
 
     // MARK: Opening a file
 
+    private var canOpenEntry: Bool {
+        guard InkFilePage.enabled else { return true }
+        guard let nav = navigationController else { return false }
+        return nav.topViewController === self && nav.transitionCoordinator == nil && presentedViewController == nil
+    }
+
     private func setBusy(_ path: String?) {
         let old = busyPath
         busyPath = path
@@ -1377,7 +1395,7 @@ final class MoreWorkspaceController: UITableViewController {
             HStack(alignment: .top, spacing: dp(12)) {
                 ForEach(files, id: \.path) { file in
                     Button {
-                        guard let self else { return }
+                        guard let self, self.canOpenEntry else { return }
                         PagesHaptics.selection()
                         if file.isDirectory {
                             self.navigationController?.pushViewController(MoreWorkspaceController(space: self.space, mode: .folder(file.path)), animated: !InkBotMotion.reduced)
@@ -1453,14 +1471,20 @@ final class MoreWorkspaceController: UITableViewController {
                     PinActions.toggle(file, pins: pins, from: page)
                 }
             }
-            if !space.context.readOnly, let bot = space.context.bots.first(where: { $0.id == profile && !$0.hidden }) {
-                page.process = { [weak self] in
-                    guard let self, let navigation = self.navigationController, space.profile == profile,
+            if !space.context.readOnly, space.context.bots.contains(where: { $0.id == profile && !$0.hidden }) {
+                let prepare: (Bool) -> Bool = { [weak self] animated in
+                    guard let self, let navigation = self.navigationController, navigation.topViewController === self,
+                          space.profile == profile,
                           let context = MorePages.context, context.account.id == scope.accountId, !context.readOnly,
-                          let chat = context.makeChat(context.services.chat(for: bot)) as? ChatViewController else { return }
+                          let bot = context.bots.first(where: { $0.id == profile && !$0.hidden }),
+                          let chat = context.makeChat(context.services.chat(for: bot)) as? ChatViewController else { return false }
                     chat.libraryDraftOnAppear = entry.path + "\n"
-                    ChatViewController.push(chat, on: navigation) {}
+                    chat.hidesBottomBarWhenPushed = true
+                    ChatViewController.push(chat, on: navigation, animated: animated) {}
+                    return true
                 }
+                page.stageProcess = { prepare(false) }
+                page.process = { _ = prepare(!InkBotMotion.reduced) }
             }
             page.measure(space.workspace, path: entry.path)
             page.valid = { space.profile == profile && MorePages.context?.account.id == space.context.account.id }
@@ -1756,7 +1780,7 @@ final class MoreWorkspaceTextPage: UIViewController {
         ])
         page.didMove(toParent: self)
 
-        let item = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in self?.shareNow() })
+        let item = UIBarButtonItem(image: InkGlyph.barImage("square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in self?.shareNow() })
         item.accessibilityLabel = String(localized: "Share")
         item.accessibilityIdentifier = "workspace.share"
         item.isEnabled = false

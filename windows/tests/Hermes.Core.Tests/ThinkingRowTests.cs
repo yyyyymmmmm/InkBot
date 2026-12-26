@@ -82,8 +82,8 @@ public class ThinkingRowTests
         var you = new ChatMessage("u", Role.User, [new TextPart("go")], At, RowId: 1);
         var row = ThinkingRow.Build(new ThinkingRow.Input([you], true, "Ivy"));
         Assert.NotNull(row);
-        Assert.Equal("Ivy is thinking…", row.Label);
-        Assert.Equal("Ivy is still thinking…", row.LongLabel);
+        Assert.Equal("Thinking", row.Label);
+        Assert.Equal("Still thinking", row.LongLabel);
         Assert.False(row.Doing);
         Assert.False(row.OpensSteps);
         Assert.Equal("u", row.Turn);
@@ -136,8 +136,13 @@ public class ThinkingRowTests
         // In Header: the status line under the name says what runs (§10.4); not before the reply has a part, though.
         Assert.Null(Label(Rows(parts, style: ToolCallStyle.Header)));
         Assert.Equal("Ivy is thinking…", Label(Rows([], style: ToolCallStyle.Header)));
-        // Every other style keeps it under a working reply.
-        foreach (var style in new[] { ToolCallStyle.Rows, ToolCallStyle.Line, ToolCallStyle.Bottom, ToolCallStyle.Bubbles })
+        // The work line takes over from the initial wait without a second footer.
+        Assert.Null(Label(Rows(parts, style: ToolCallStyle.Line)));
+        Assert.Equal("Thinking", Label(Rows([], style: ToolCallStyle.Line)));
+        var thought = Rows([new ReasoningPart("Plan")], style: ToolCallStyle.Line);
+        Assert.Null(Label(thought));
+        Assert.Equal("Thinking", Label(thought with { Context = new ReplyContext { ShowReasoning = false, Working = true } }));
+        foreach (var style in new[] { ToolCallStyle.Rows, ToolCallStyle.Bottom, ToolCallStyle.Bubbles })
             Assert.Equal("Ivy is running npm test…", Label(Rows(parts, style: style)));
     }
 

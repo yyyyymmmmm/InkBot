@@ -561,6 +561,16 @@ import Testing
 // MARK: - Failures, compatibility, probe mapping
 
 @Suite struct FailureTests {
+    @Test func reachabilityDoesNotGuessTheCause() {
+        #expect(GatewayFailure.unreachable.message == "Can’t reach the gateway.")
+        #expect(GatewayFailure.timeout.message == "Connection timed out.")
+        #expect(GatewayFailure.tailscaleOff.message.contains("Tailscale"))
+        for failure in [GatewayFailure.unreachable, .timeout, .socketDead, .offline, .unavailable, .heldTimeout, .heldUnreachable] {
+            #expect(!failure.message.contains("Tailscale"))
+            #expect(!failure.message.contains("Retrying"))
+        }
+    }
+
     @Test func httpStatusesMapToPlainFailures() {
         #expect(GatewayFailure.from(HTTPError(status: 401, body: nil)) == .sessionEnded)
         #expect(GatewayFailure.from(HTTPError(status: 403, body: #"{"error":"not_authorized"}"#)) == .notOwner)

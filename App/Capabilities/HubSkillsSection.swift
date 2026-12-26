@@ -65,26 +65,32 @@ struct HubSkillRow: View {
     let install: () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: dp(16)) {
+        let stacked = typeSize >= .xxxLarge
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(8))) : AnyLayout(HStackLayout(spacing: dp(12)))
+        layout {
             Button(action: open) {
                 HStack(spacing: dp(12)) {
-                    SkillIcon(name: skill.name, category: nil, size: DeviceWord.isMac ? 34 : 42)
-                    VStack(alignment: .leading, spacing: Theme.isDesktop ? dp(4) : dp(1)) {
-                        Text(SkillPresentation.title(skill.name)).font(Font.inkBot(.body, weight: SkillRowMetrics.titleWeight)).foregroundStyle(Color.inkBotLabel)
+                    SkillIcon(name: skill.name, category: nil, size: SkillRowMetrics.icon)
+                        .frame(width: SkillRowMetrics.slot).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: SkillRowMetrics.lineGap) {
+                        Text(SkillPresentation.title(skill.name)).font(SkillRowMetrics.titleFont).foregroundStyle(Color.inkBotLabel)
                         if !skill.description.isEmpty {
-                            Text(SkillPresentation.purpose(skill.name, description: skill.description)).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                            Text(SkillPresentation.purpose(skill.name, description: skill.description)).font(SkillRowMetrics.summaryFont).foregroundStyle(Color.inkBotLabel2)
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : Density.compact ? 1 : 2)   // [ui-sizing] Compact: one line
                         }
-                        HStack(spacing: dp(InkBotSpace.s6)) {
+                        let infoLayout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4))) : AnyLayout(HStackLayout(spacing: dp(6)))
+                        infoLayout {
                             InkBotBadge(text: skill.trustWord, tone: trustTone, style: .soft)
                             Text(([skill.sourceWord] + (skill.repo.map { [$0] } ?? [])).joined(separator: " · "))
-                                .font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2).lineLimit(1)
+                                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).lineLimit(stacked ? nil : 1)
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(skill.provenance)
                     }
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .frame(minHeight: dp(44))
                 .contentShape(Rectangle())
             }
             .buttonStyle(InkBotPressStyle.card)

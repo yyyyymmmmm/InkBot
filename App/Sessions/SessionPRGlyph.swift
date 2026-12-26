@@ -4,9 +4,9 @@ import UIKit
 @MainActor enum SessionPRGlyph {
     static func color(_ state: SessionPRStatus.State) -> UIColor {
         switch state {
-        case .open: .systemGreen
+        case .open: InkBotPalette.green
         case .merged: .systemPurple
-        case .closed: .systemRed
+        case .closed: InkBotPalette.red
         case .none, .draft, .unknown: InkBotPalette.label2
         }
     }

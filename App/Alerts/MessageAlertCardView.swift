@@ -343,27 +343,31 @@ nonisolated enum MessageAlertCardLayout {
                 case .queued: ("clock", .quiet, ChatPalette.label2, a.action.queuedLead)
                 // [alerts] On a live chat a reply kept with an error mark may well have gone (a refused one is
                 // removed), so it reads as the ask cards do, never as a retry.
-                case .failed: ("exclamationmark.circle", .quiet, ChatPalette.label2, "Delivery unconfirmed")
+                case .failed: ("exclamationmark.circle", .quiet, ChatPalette.label2, String(localized: "Delivery unconfirmed"))
                 }
             }()
 
-            let statusAttr = NSMutableAttributedString(attributedString: PromptLayout.text(statusMeta.lead, statusFont, statusMeta.color))
+            let statusW = max(60, innerW - m - dp(6))
+            let receipt = PromptLayout.text(statusMeta.lead, statusFont, statusMeta.color)
+            let statusAttr = NSMutableAttributedString(attributedString: receipt)
             if !reply.text.isEmpty {
                 let preview = reply.text.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
                 statusAttr.append(PromptLayout.text(" · " + preview, quietFont, ChatPalette.label2))
             }
-            let statusW = max(60, innerW - m - dp(6))
-            let (st, _) = PromptLayout.clamped(statusAttr, width: statusW, maxLines: 1)
+            // A delivery warning takes precedence over the optional reply excerpt.
+            let lead = TextKitLayout(receipt, width: statusW)
+            let st = PromptLayout.lineCount(lead) > 1 ? lead : PromptLayout.clamped(statusAttr, width: statusW, maxLines: 1).0
+            let offset = max(0, ((firstH - st.size.height) / 2).rounded())
             texts.append(PromptPlacedText(
                 text: st,
-                frame: CGRect(x: x + m + dp(6), y: y + ((firstH - st.size.height) / 2).rounded(),
+                frame: CGRect(x: x + m + dp(6), y: y + offset,
                               width: statusW, height: st.size.height)
             ))
             symbols.append(PromptSymbol(
                 frame: CGRect(x: x, y: y + ((firstH - m) / 2).rounded(), width: m, height: m),
                 name: statusMeta.icon, style: statusMeta.style
             ))
-            y += firstH
+            y += max(firstH, st.size.height + offset)
             spoken.append(reply.text.isEmpty ? statusMeta.lead : "\(statusMeta.lead): \(reply.text)")
         }
 

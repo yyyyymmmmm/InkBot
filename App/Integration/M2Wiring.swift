@@ -19,11 +19,6 @@ import UIKit
         guard !installed else { return }
         installed = true
 
-        // [activity] → settings: Settings › Chat › Tool Calls (Tool Call Style, After Reply).
-        SettingsHooks.toolCallsScreen = { ToolCallSettings.makeScreen() }
-        SettingsHooks.toolCallsTitle = String(localized: "Tool Calls")
-        SettingsHooks.toolCallsSummary = { ToolCallSettings.summary }
-
         // [pages] → settings: the Kanban Tab picker (Appearance › Tabs) shows once the gateway answered and has the Kanban API.
         SettingsHooks.kanbanAvailability = { account in PagesTabs.probedKanbanAvailability(account) }
 

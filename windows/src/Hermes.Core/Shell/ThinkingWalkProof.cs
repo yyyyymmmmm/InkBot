@@ -113,7 +113,7 @@ public static class ThinkingWalkProof
         var at = DateTimeOffset.FromUnixTimeSeconds(1_790_000_000);
         var you = new ChatMessage("u", Role.User, [new TextPart(Text)], at, RowId: 1);
         var reply = new ChatMessage("a", Role.Assistant, [new ToolPart(StepCall())], at.AddSeconds(1), RowId: 2, IsStreaming: true);
-        var row = ThinkingRow.Build(new ThinkingRow.Input([you, reply], true, BotName));
+        var row = ThinkingRow.Build(new ThinkingRow.Input([you, reply], true, BotName) { Style = ToolCallStyle.Bottom });
         if (row == null) return "words: no thinking row for the held step";
         if (row.Label != Label) return $"words: the row reads \"{row.Label}\", not \"{Label}\"";
         if (!row.OpensSteps) return "words: the row doesn't open the turn's steps";

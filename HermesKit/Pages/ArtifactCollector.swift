@@ -594,7 +594,9 @@ nonisolated enum ArtifactCollector {
             try Task.checkCancellation()
             let data = try await page(session, pageSize, offset)
             let json = try JSONValue.parse(data)
-            let messages = json["messages"]?.array ?? json.array ?? []
+            guard let messages = json["messages"]?.array ?? json.array else {
+                throw URLError(.cannotParseResponse)
+            }
             // The page's JSON size (`JSON.stringify(page.messages).length`): the answer's bytes bound it closely.
             if data.count > maxPageJSONChars, let encoded = try? JSONValue.array(messages).encoded(), encoded.count > maxPageJSONChars {
                 throw ArtifactLoadError.safeLoadLimit

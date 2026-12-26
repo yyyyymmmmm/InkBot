@@ -560,73 +560,33 @@ extension ReconnectShareTests {
         store.stop(); good.stop()
     }
 
-    /// The reconnect notice's type stops growing at the first accessibility size and its sentence is never cut.
-    @Test func theNoticeIsNeverCutAndStopsGrowing() {
-        let largest = ConnectionBanner.BannerView.font(at: .accessibilityExtraExtraExtraLarge)
-        let cap = ConnectionBanner.BannerView.font(at: .accessibilityMedium)
-        #expect(largest.pointSize == cap.pointSize)
-        #if targetEnvironment(macCatalyst)
-        // The Mac uses the theme's UI Scale, not iOS Dynamic Type.
-        let subheadline = InkBotFont.preferred(.subheadline)
-        #expect(ConnectionBanner.BannerView.font(at: .large).pointSize == subheadline.pointSize)
-        #expect(cap.pointSize == subheadline.pointSize)
-        #expect(cap.fontName == subheadline.fontName)
-        #else
-        #expect(ConnectionBanner.BannerView.font(at: .large).pointSize < cap.pointSize, "below the cap it follows the text size")
-        #endif
-        let banner = ConnectionBanner.BannerView()
-        let longest = "Can’t reach the computer running Hermes. Check your network or VPN connection. InkBot keeps trying."
-        banner.fill(longest)
-        let width: CGFloat = 378
-        let height = banner.height(for: width)
-        banner.frame = CGRect(x: 0, y: 0, width: width, height: height)
-        banner.layoutIfNeeded()
-        let label = all(banner).first { $0.accessibilityIdentifier == "connection.banner.text" } as? UILabel
-        #expect(label?.text == longest)
-        #expect(label?.numberOfLines == 0, "no line limit")
-        if let label {
-            let needed = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude)).height
-            #expect(label.bounds.height >= needed - 0.5, "the whole sentence fits: \(label.bounds.height) of \(needed)")
+    @Test func manualRecoveryNeedsAnExplicitSelection() {
+        var selections = 0
+        let retry = GatewayRecovery.reconnect.menuItem(target: "Studio") { selections += 1 }
+        #expect(retry.title == "Reconnect")
+        #expect(retry.subtitle == "Studio")
+        #expect(retry.accessibilityIdentifier == "gateway-menu-reconnect")
+        let button = UIButton(primaryAction: retry)
+        #expect(selections == 0)
+        button.sendActions(for: .primaryActionTriggered)
+        #expect(selections == 1)
+
+        let login = GatewayRecovery.signInAgain.menuItem(target: nil) {}
+        #expect(login.title == OfflineNotices.signInAgainAction)
+        #expect(login.subtitle == nil)
+        #expect(login.accessibilityIdentifier == "gateway-menu-sign-in")
+    }
+
+    @Test func browsingTransportChangesNeverQueueAnAlert() {
+        let hub = OfflineHub()
+        hub.setAppShown(true)
+        for state in [ConnectionState.connecting, .offline(reason: GatewayFailure.paused.code),
+                      .reconnecting(attempt: 0), .offline(reason: "network"), .reconnecting(attempt: 8), .ready] {
+            hub.connectionChanged(state)
+            #expect(hub.sessionNotice == NoticeSlot())
+            #expect(hub.tooLargeNotice == NoticeSlot())
         }
-        #expect(height < 220, "a notice, not a wall: \(height)")
     }
-
-    #if targetEnvironment(macCatalyst)
-    @Test func onlyTheMacCloseButtonTakesClicks() throws {
-        let banner = ConnectionBanner.BannerView()
-        banner.fill("Reconnecting…")
-        banner.frame = CGRect(x: 0, y: 0, width: 378, height: banner.height(for: 378))
-        banner.layoutIfNeeded()
-        let close = try #require(banner.close)
-        #expect(banner.isUserInteractionEnabled)
-        #expect(close.accessibilityIdentifier == "connection.banner.close")
-        #expect(close.toolTip == "Hide")
-        let frame = close.convert(close.bounds, to: banner)
-        #expect(!frame.isEmpty && banner.bounds.contains(frame))
-        let target = CGPoint(x: frame.midX, y: frame.midY)
-        #expect(banner.hitTest(target, with: nil) === close)
-        #expect(banner.hitTest(CGPoint(x: banner.bounds.midX, y: banner.bounds.midY), with: nil) == nil)
-        var dismissed = false
-        banner.onClose = { dismissed = true }
-        close.sendActions(for: .primaryActionTriggered)
-        #expect(dismissed)
-        banner.alpha = 0
-        #expect(banner.hitTest(target, with: nil) == nil)
-    }
-    #else
-    /// Mac stress #45: the ✕ is the Mac's alone. On a phone the notice has none and takes no touch at all (the bar's
-    /// buttons under it work through it).
-    @Test func theNoticeHasNoCloseButtonOnAPhone() {
-        let banner = ConnectionBanner.BannerView()
-        banner.fill("Reconnecting…")
-        #expect(banner.close == nil)
-        #expect(!banner.isUserInteractionEnabled)
-        banner.frame = CGRect(x: 0, y: 0, width: 378, height: banner.height(for: 378))
-        #expect(banner.hitTest(CGPoint(x: 360, y: 20), with: nil) == nil)
-    }
-    #endif
-
-    private func all(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap { all($0) } }
 
     /// A `Retry-After` holds a reconnect for two minutes at most, before and after the first ready.
     @Test func retryAfterIsCappedAtTwoMinutesEverywhere() {

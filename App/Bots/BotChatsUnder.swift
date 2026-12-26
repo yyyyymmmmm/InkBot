@@ -169,10 +169,13 @@ nonisolated enum BotChatsUnder {
 enum BotChatsMetrics {
     static var leading: CGFloat { Theme.isDesktop ? DesktopRows.gutter : BotRowMetrics.leading }
     static var lineX: CGFloat {
-        Theme.isDesktop ? DesktopRows.gutter + DesktopRows.face / 2 : BotRowMetrics.leading + BotRowMetrics.face / 2
+        Theme.isDesktop ? DesktopRows.gutter + DesktopRows.face / 2 : BotRowMetrics.leading + BotRowMetrics.slot / 2
     }
     static var textX: CGFloat { lineX + 19 }
-    static var rowHeight: CGFloat { Theme.isDesktop ? dp(34) : Density.ios(34, 28) }
+    static var rowHeight: CGFloat {
+        if DeviceWord.isMac { return Theme.isDesktop ? dp(34) : Density.ios(34, 28) }
+        return 44
+    }
     /// Under the last row, before the next bot.
     static let tail: CGFloat = MacIdiom.pt(6)
 
@@ -553,39 +556,42 @@ struct BotChatRowView: View {
     /// The bot's own colour (its line in the tint style).
     var tint: Color = .inkBotStroke
     var style: BotChatsStyle = .saved
+    var failed = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .callout) private var height: CGFloat = BotChatsMetrics.rowHeight
 
     var body: some View {
         let time = ListTime.string(session.lastActive)
+        let large = typeSize.isAccessibilitySize
+        let stamp = Text(time)
+            .font(Font.inkBot(.footnote))
+            .monospacedDigit()
+            .foregroundStyle(Color.inkBotLabel2)
         HStack(spacing: dp(8)) {
             if showsPin {
                 Image(systemName: "pin.fill").font(Font.inkBot(.caption2)).foregroundStyle(Color.inkBotLabel3).accessibilityHidden(true)
             }
             // [Mac AAA rest 2026-11-17] A chat with no title yet was a blank row with only its time: it is named as its
             // Sessions row (and the Mac sidebar) names it, the title, else its first words, else "Untitled Chat".
-            Text(SessionRowView.title(session))
-                .font(Font.inkBot(Density.compact && !Theme.isDesktop ? .subheadline : .callout, weight: session.unread ? .semibold : .regular))
-                .foregroundStyle(Color.inkBotLabel)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            // A chat that waits for you is in the middle of its turn: the orange dot outranks the spinner.
-            if session.isRunning, session.status != .needsInput {
-                ProgressView().controlSize(.mini).accessibilityHidden(true)
-            } else if session.unread || session.status == .needsInput {
-                // Orange when it waits for an answer, as the Sessions page marks it.
-                Circle().fill(session.status == .needsInput ? Color.inkBotOrange : Color.inkBotTint)
-                    .frame(width: dp(8), height: dp(8)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: InkBotSpace.s4) {
+                Text(SessionRowView.title(session))
+                    .font(Font.inkBot(large ? .body : Density.compact && !Theme.isDesktop ? .subheadline : .callout,
+                                      weight: session.unread ? .semibold : .regular))
+                    .foregroundStyle(Color.inkBotLabel)
+                    .lineLimit(large ? 3 : 1)
+                if large, !time.isEmpty { stamp }
             }
-            Text(time)
-                .font(Font.inkBot(.footnote))
-                .monospacedDigit()
-                .foregroundStyle(Color.inkBotLabel2)
-                .lineLimit(1)
-                .fixedSize()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let state = ListWork.chat(session, failed: failed) {
+                ListWorkMark(state: state)
+            } else if session.unread {
+                Circle().fill(Color.inkBotTint).frame(width: dp(8), height: dp(8)).accessibilityHidden(true)
+            }
+            if !large, !time.isEmpty { stamp.fixedSize() }
         }
         .padding(.leading, BotChatsMetrics.textX)
         .padding(.trailing, BotChatsMetrics.leading)
-        .frame(minHeight: height)
+        .frame(minHeight: DeviceWord.isMac ? height : max(44, height))
         .overlay(alignment: .bottom) {
             if style == .dividers, !last {
                 Rectangle().fill(Color.inkBotStroke).frame(height: InkBotShape.line(0.5))
@@ -599,15 +605,15 @@ struct BotChatRowView: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(BotChatRowView.label(session, time: time))
+        .accessibilityLabel(BotChatRowView.label(session, time: time, failed: failed))
         .accessibilityAddTraits(.isButton)
     }
 
-    static func label(_ session: SessionSummary, time: String) -> String {
+    static func label(_ session: SessionSummary, time: String, failed: Bool = false) -> String {
         var words = [SessionRowView.title(session)]
         if session.pinned { words.append(String(localized: "Pinned")) }
-        if session.status == .needsInput { words.append(String(localized: "Waiting for you")) }
-        if session.isRunning { words.append(String(localized: "Working")) } else if session.unread { words.append(String(localized: "Unread")) }
+        if let state = ListWork.chat(session, failed: failed) { words.append(state.label) }
+        if session.unread { words.append(String(localized: "Unread")) }
         if !time.isEmpty { words.append(time) }
         return words.joined(separator: ", ")
     }
@@ -620,7 +626,7 @@ struct BotChatsMoreView: View {
     var first = false
     var tint: Color = .inkBotStroke
     var style: BotChatsStyle = .saved
-    // [ui-sizing] The chat rows' height (Compact's too) as its own: a fixed 32 stood taller than Compact's 28 pt rows.
+    // Match the chat rows in each environment, including the desktop compact style.
     @ScaledMetric(relativeTo: .subheadline) private var textHeight: CGFloat = dp(32)
     private var height: CGFloat { textHeight / dp(32) * BotChatsMetrics.rowHeight }
 
@@ -631,7 +637,7 @@ struct BotChatsMoreView: View {
         }
         .foregroundStyle(Color.inkBotTintText)
         .padding(.leading, BotChatsMetrics.textX)
-        .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: DeviceWord.isMac ? height : max(44, height), alignment: .leading)
         .padding(.bottom, BotChatsMetrics.tail)
         .background(alignment: .leading) {
             BotChatsLine(first: first, last: true, tint: tint, lineX: BotChatsMetrics.lineX, style: style, more: true)

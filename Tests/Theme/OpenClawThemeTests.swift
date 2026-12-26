@@ -1,4 +1,4 @@
-// Hermes and OpenClaw have independent selections in the same local palette catalog.
+// Both gateways use the same palette, including on devices with older per-gateway preferences.
 
 import Foundation
 import Testing
@@ -12,7 +12,7 @@ private func defaults() -> UserDefaults {
 }
 
 @Suite struct OpenClawThemeTests {
-    private let ids = ["featherBlue", "pineMist", "ios", "notion", "github", "codex", "claude", "vscode", "deepseek", "paper"]
+    private let ids = ["featherBlue"]
 
     @Test func bothGatewaysOfferOnlyInkBotPalettes() {
         for side in ThemeSide.allCases {
@@ -30,28 +30,24 @@ private func defaults() -> UserDefaults {
         }
     }
 
-    @Test func eachSideKeepsItsOwnPick() {
+    @Test func switchingGatewaysDoesNotReapplyOrRewriteOldSelections() {
         let suite = defaults()
         let store = ThemeStore(defaults: suite)
+        suite.set("notion", forKey: ThemeStore.Key.skin)
+        suite.set("deepseek", forKey: ThemeStore.Key.openClawSkin)
         store.migrate()
-        #expect(store.load().skinID == "featherBlue")
-        store.pick(skin: "notion")
-        store.setSide(.openClaw)
-        #expect(store.load().skinID == "featherBlue")
-        store.pick(skin: "deepseek")
-        #expect(suite.string(forKey: ThemeStore.Key.openClawSkin) == "deepseek")
-        #expect(suite.string(forKey: ThemeStore.Key.skin) == "notion")
-        let restored = ThemeStore(defaults: suite)
-        #expect(restored.load().skinID == "deepseek" && restored.load().side == .openClaw)
-        restored.setSide(.hermes)
-        #expect(restored.load().skinID == "notion")
-        #expect(suite.object(forKey: ThemeStore.Key.side) == nil)
-        restored.setSide(.openClaw)
-        #expect(restored.load().skinID == "deepseek")
-        restored.reset()
-        #expect(restored.load().side == .openClaw && restored.load().skinID == "featherBlue")
-        restored.setSide(.hermes)
-        #expect(restored.load().skinID == "featherBlue")
+        for side in [ThemeSide.hermes, .openClaw, .hermes, .openClaw] {
+            store.setSide(side)
+            let restored = ThemeStore(defaults: suite).load()
+            #expect(restored.side == side && restored.skinID == SkinCatalog.defaultID)
+            #expect(suite.string(forKey: ThemeStore.Key.openClawSkin) == "deepseek")
+            #expect(suite.string(forKey: ThemeStore.Key.skin) == "notion")
+            if side == .hermes { #expect(suite.object(forKey: ThemeStore.Key.side) == nil) }
+        }
+        store.reset()
+        #expect(store.load().side == .openClaw && store.load().skinID == SkinCatalog.defaultID)
+        #expect(suite.object(forKey: ThemeStore.Key.openClawSkin) == nil)
+        #expect(suite.object(forKey: ThemeStore.Key.skin) == nil)
     }
 
     @Test func legacyIdsAreMappedOnReadOnly() {
@@ -60,20 +56,15 @@ private func defaults() -> UserDefaults {
         for side in ThemeSide.allCases {
             store.setSide(side)
             let key = ThemeStore.skinKey(for: side)
-            store.pick(skin: "github")
-            for retired in ["oc-claw", "oc-tide", "midnight", "inkbot", "invalid"] {
-                store.pick(skin: retired)
-                #expect(suite.string(forKey: key) == "github")
-                #expect(SkinCatalog.skin(retired, on: side) == nil)
-            }
-            for (old, current) in [("oc-tide", side == .openClaw ? "github" : "featherBlue"),
-                                   ("oc-phosphor", side == .openClaw ? "vscode" : "featherBlue"),
-                                   ("inkbot", "featherBlue"), ("retired", "featherBlue"), ("midnight", "github")] {
-                suite.set(old, forKey: key)
+            for retired in ["oc-claw", "oc-tide", "oc-phosphor", "midnight", "inkbot", "invalid"] {
+                suite.set(retired, forKey: key)
                 let state = store.loadAppearance()
-                #expect(state.skinID == current)
-                #expect(state.skin.id == current)
-                #expect(suite.string(forKey: key) == old)
+                #expect(state.skinID == SkinCatalog.defaultID && state.skin.id == SkinCatalog.defaultID)
+                #expect(suite.string(forKey: key) == retired)
+                store.pick(skin: SkinCatalog.defaultID)
+                store.pick(skin: retired)
+                #expect(suite.string(forKey: key) == SkinCatalog.defaultID)
+                #expect(SkinCatalog.skin(retired, on: side) == nil)
             }
         }
     }
@@ -112,14 +103,14 @@ private func defaults() -> UserDefaults {
         store.pick(skin: "vscode")
         suite.set("ios", forKey: ThemeStore.Key.skinBeforeLook)
         store.setDesktopLook(true)
-        #expect(store.load().skinID == "vscode")
+        #expect(store.load().skinID == SkinCatalog.defaultID)
         store.setSide(.hermes)
-        #expect(store.load().skinID == "ios")
+        #expect(store.load().skinID == SkinCatalog.defaultID)
         store.pick(skin: "paper")
         store.setDesktopLook(false)
-        #expect(store.load().skinID == "paper")
+        #expect(store.load().skinID == SkinCatalog.defaultID)
         store.setSide(.openClaw)
-        #expect(store.load().skinID == "vscode")
+        #expect(store.load().skinID == SkinCatalog.defaultID)
         #expect(!store.loadAppearance().appliedPlainReplies)
         #expect(store.load().messageColour == .custom(0x237FFF))
         #expect(store.load().bubbleStyle == .glass && store.load().bubbleCorners == 7)
@@ -137,34 +128,26 @@ private func defaults() -> UserDefaults {
             #expect(openClaw.first { $0.id == "app:desktop-look" }?.label == "OpenClaw Look")
             #expect(SettingsSearch.results("openclaw look", in: openClaw).map(\.id).contains("app:high-contrast"))
         }
-        let themeWords = openClaw.first { $0.id == "app:theme" }?.keywords ?? []
-        #expect(themeWords == SettingsSearch.themeKeywords)
-        #expect(hermes.first { $0.id == "app:theme" }?.keywords == SettingsSearch.themeKeywords)
+        let modeWords = openClaw.first { $0.id == "app:appearance" }?.keywords ?? []
+        #expect(!modeWords.isEmpty)
+        #expect(hermes.first { $0.id == "app:appearance" }?.keywords == modeWords)
         #expect(openClaw.allSatisfy { !$0.keywords.contains("hermes look") })
     }
 
-    /// A search on an OpenClaw gateway is run on that side's rows whatever side was saved last, so retired Hermes
-    /// theme names never find Theme there.
-    @Test func aSearchIndexBuiltForOpenClawCarriesNoHermesThemeNames() throws {
-        let index = SettingsSearch.index(side: .openClaw).filter(SettingsSearch.isAvailableOnOpenClaw)
-        let theme = try #require(index.first { $0.id == "app:theme" })
-        #expect(theme.keywords == SettingsSearch.openClawThemeKeywords)
-        #expect(!theme.keywords.contains("nous") && !theme.keywords.contains("hermes portal"))
-        for query in ["nous portal", "hermes portal", "nous"] {
-            #expect(SettingsSearch.results(query, in: [theme]).isEmpty, "\(query)")
-        }
-        #expect(SettingsSearch.results("nous portal", in: index).isEmpty)
-        #expect(SettingsSearch.results("theme", in: index).contains { $0.id == "app:theme" })
-        #expect(!SettingsSearch.results("gateway theme sync", in: index).contains { $0.id == "app:theme" })
-        let lookIndex = SettingsSearch.openClawIndex(connected: false, openClawLook: true)
-        #expect(SettingsSearch.results("contour lines", in: lookIndex).map(\.id) == ["app:chat-background"])
-        // Both sides use the same local palette catalog.
-        let hermes = SettingsSearch.index(side: .hermes)
-        for skin in SkinCatalog.inkBotThemes {
-            for entries in [hermes, index] {
-                #expect(SettingsSearch.results(skin.label, in: entries).contains { $0.id == "app:theme" })
+    @Test func neitherGatewayIndexesRetiredThemes() throws {
+        let claw = SettingsSearch.index(side: .openClaw).filter(SettingsSearch.isAvailableOnOpenClaw)
+        for index in [SettingsSearch.index(side: .hermes), claw] {
+            let mode = try #require(index.first { $0.id == "app:appearance" })
+            #expect(!index.contains { $0.id == "app:theme" })
+            for query in ["nous portal", "hermes portal", "nous", "Feather Blue", "gateway theme sync", "vscode"] {
+                #expect(SettingsSearch.results(query, in: [mode]).isEmpty, "\(query)")
+            }
+            for query in ["白天", "夜间", "跟随系统"] {
+                #expect(SettingsSearch.results(query, in: index).contains { $0.id == mode.id })
             }
         }
-        #expect(!SettingsSearch.results("gateway theme sync", in: hermes).contains { $0.id == "app:theme" })
+        #expect(SettingsSearch.results("nous portal", in: claw).isEmpty)
+        let lookIndex = SettingsSearch.openClawIndex(connected: false, openClawLook: true)
+        #expect(SettingsSearch.results("contour lines", in: lookIndex).map(\.id) == ["app:chat-background"])
     }
 }

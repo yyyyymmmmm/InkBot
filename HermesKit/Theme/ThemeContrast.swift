@@ -1,12 +1,13 @@
-// [a11y] iOS Increase Contrast under the Desktop Look and picked skins (UX study 2026-10-19 #95). The standard look has
-// its own stronger values (ThemedColor.increased); the Desktop Look takes its High Contrast mixes, unchanged; a picked
-// skin keeps its own colours and the Theme page says so.
+// [a11y] The native iOS palette uses ThemedColor.increased. The default InkBot palette
+// and Desktop Look resolve stronger variants. Other selected phone skins keep their colours.
 
 import Foundation
 
 nonisolated enum ThemeContrast {
-    /// The set carries the High Contrast mixes for iOS Increase Contrast: the Desktop Look with its switch off.
-    static func followsSystem(_ state: ThemeState) -> Bool { state.desktopLook && !state.highContrast }
+    /// An explicitly enabled contrast setting already resolved the stronger palette.
+    static func followsSystem(_ state: ThemeState) -> Bool {
+        !state.highContrast && (state.desktopLook || state.skin.id == SkinCatalog.defaultID)
+    }
 
     /// The Theme page's High Contrast switch reads on when it is, or when iOS Increase Contrast turns it on.
     static func switchOn(_ state: ThemeState, increaseContrast: Bool) -> Bool { state.highContrast || increaseContrast }
@@ -25,6 +26,8 @@ nonisolated enum ThemeContrast {
 
     /// What the skin grid's note adds in the iOS look: a picked skin does not follow Increase Contrast.
     static func skinGridNote(_ state: ThemeState, increaseContrast: Bool) -> String? {
-        increaseContrast && !state.desktopLook && !SkinCatalog.usesNativeBase(state.skinID) ? skinNote : nil
+        guard increaseContrast, !state.desktopLook else { return nil }
+        let id = state.skin.id
+        return id == SkinCatalog.defaultID || SkinCatalog.usesNativeBase(id) ? nil : skinNote
     }
 }

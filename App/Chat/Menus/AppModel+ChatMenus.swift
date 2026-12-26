@@ -173,7 +173,7 @@ extension AppModel: ChatMenuHosting {
     }
 
     func openNewChat(like chat: any ChatSessionModel, draft: String, replacing screen: UIViewController,
-                     keepBot: Bool, projectKey: String? = nil) -> Bool {
+                     keepBot: Bool, projectKey: String? = nil, animated: Bool = true) -> Bool {
         let profile = !DeviceWord.isMac && chat.profile.isEmpty ? "default" : chat.profile
         guard let bot = botStore?.bot(named: profile) ?? bots.first(where: { $0.id == profile }),
               let navigation = screen.navigationController else {
@@ -198,13 +198,14 @@ extension AppModel: ChatMenuHosting {
         }
         Haptics.play(.soft)
         let next = makeChatScreen(model)
+        SessionStrip.configurePhoneEntry(next, agent: true, services: self)
         next.hidesBottomBarWhenPushed = true
         next.navigationItem.largeTitleDisplayMode = .never
         SessionStrip.carryBack(from: screen, to: next, app: self)   // [bot-chat-back] New Chat from a bot's own chat
         // The mobile live-tab doorway retains the canonical bot screen and its draft for Back.
         if !keepBot { stack.remove(at: index) }
         stack.append(next)
-        let draftCount = Self.placeNewChat(next, on: navigation, stack: stack, draft: draft)
+        let draftCount = Self.placeNewChat(next, on: navigation, stack: stack, draft: draft, animated: animated)
         AppLog.trace("chat", "/new: a new chat with \(AppLog.tag(bot.id)) opened in place\(draftCount == 0 ? "" : ", \(draftCount) chars in its field")")
         return true
     }
@@ -213,7 +214,7 @@ extension AppModel: ChatMenuHosting {
     /// synchronous appearance (animations disabled, two-pane swaps, tests) still sees `focusesOnAppear`.
     @discardableResult
     static func placeNewChat(_ next: UIViewController, on navigation: UINavigationController,
-                             stack: [UIViewController], draft: String) -> Int {
+                             stack: [UIViewController], draft: String, animated: Bool = true) -> Int {
         let words = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if let chatScreen = next as? ChatViewController {
             // Fresh chats take the keys as they appear; set before setViewControllers can fire viewIsAppearing.
@@ -223,7 +224,7 @@ extension AppModel: ChatMenuHosting {
                 chatScreen.composer.text = words
             }
         }
-        navigation.setViewControllers(stack, animated: true)
+        navigation.setViewControllers(stack, animated: animated && !InkBotMotion.reduced)
         Self.markPane(navigation)
         return words.count
     }
