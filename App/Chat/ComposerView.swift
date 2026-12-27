@@ -2737,7 +2737,7 @@ final class PrimaryButton: UIControl {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         disc.isHidden = ComposerView.oneBox || paperSolidTalk || compactMonochrome
         if compactMonochrome {
-            let branded = kind == .send || (kind == .talk && ThemeTable.current.state.skinID == SkinCatalog.defaultID)
+            let branded = kind == .send || kind == .talk
             let ink = (branded ? ChatPalette.tint : ChatPalette.label).resolvedColor(with: t)
             let ground = (branded ? ChatPalette.onTint : ChatPalette.page).resolvedColor(with: t).cgColor
             let disabledGlyph = ChatPalette.label3.resolvedColor(with: t).cgColor

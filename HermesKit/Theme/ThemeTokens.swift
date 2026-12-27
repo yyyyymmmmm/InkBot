@@ -210,8 +210,8 @@ nonisolated enum ThemeResolver {
             let seeds = skin.seeds(dark: dark)
             var t = state.desktopLook
                 ? desktop(seeds, dark: dark, contrast: contrast, skinID: skin.id)
-                : base(dark: dark)
-            if state.desktopLook { alignDesktop(&t, dark: dark, contrast: contrast) }
+                : base(dark: dark, skinID: skin.id)
+            if state.desktopLook { alignDesktop(&t, dark: dark, contrast: contrast, skinID: skin.id) }
             if contrast {
                 let grounds = [t.grouped, t.groupedCard, t.page, t.drawer, t.settingsField, t.cellPressed]
                 t.settingsHair = ThemeMath.readable(t.settingsHair, text: t.label, on: grounds, ratio: 3)
@@ -250,8 +250,8 @@ nonisolated enum ThemeResolver {
 
     /// Keep grouped settings, message bubbles and the drawer independent even where their
     /// current colours happen to be close. All regular controls use neutral strokes.
-    static func base(dark: Bool) -> ThemeTokens {
-        let p = InkBotTonePalette.mode(dark: dark)
+    static func base(dark: Bool, skinID: String = SkinCatalog.defaultID) -> ThemeTokens {
+        let p = InkBotTonePalette.mode(dark: dark, skinID: skinID)
         let c = p.seeds
         let ink = c.foreground, muted = c.mutedForeground
         let accent = c.primary, link = c.brand
@@ -282,8 +282,8 @@ nonisolated enum ThemeResolver {
 
     /// Desktop keeps its own editor, outlines and menu elevation. The shared roles match
     /// the phone, including after restoring a preference from a previous version.
-    private static func alignDesktop(_ t: inout ThemeTokens, dark: Bool, contrast: Bool) {
-        let p = InkBotTonePalette.mode(dark: dark)
+    private static func alignDesktop(_ t: inout ThemeTokens, dark: Bool, contrast: Bool, skinID: String) {
+        let p = InkBotTonePalette.mode(dark: dark, skinID: skinID)
         let c = p.seeds
         let ink: RGBA = dark ? .white : .black
         t.page = c.background
@@ -445,7 +445,7 @@ nonisolated enum ThemeResolver {
 
     /// The desktop's own mixes mapped to the app's tokens, then High Contrast on top.
     static func desktop(_ seeds: SkinSeeds, dark: Bool, contrast: Bool, skinID: String = "") -> ThemeTokens {
-        var t = base(dark: dark)
+        var t = base(dark: dark, skinID: skinID)
         let ink = seeds.foreground, accent = seeds.brand
         let neutralCard = dark ? RGBA(hex: 0x161618) : RGBA(hex: 0xFCFCFC)
         let page = chrome(seeds, dark: dark)

@@ -266,7 +266,7 @@ struct VoiceConversationPage: View {
             } else {
                 Text(VoicePickerCopy.text("暂未确认可用的自动语音模式，可在上方手动选择。",
                                           "No supported automatic voice mode confirmed. Choose a mode above."))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkBotLabel2)
             }
             Section {
                 // Uniform 1-line rows in Live Words: details live in the section footer, accessibility hints, and Mac tooltips.

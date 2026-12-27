@@ -1,0 +1,257 @@
+import SwiftUI
+
+extension InkBotTheme {
+    var cover: String { "theme-" + id }
+
+    func titleFont(_ style: Font.TextStyle, weight: Font.Weight) -> Font {
+        switch heading {
+        case .standard: Font.inkBot(style, weight: weight)
+        case .serif: Font.inkBotSystem(style, design: .serif, weight: weight)
+        case .rounded: Font.inkBotSystem(style, design: .rounded, weight: weight)
+        case .bold: Font.inkBot(style, weight: weight == .semibold ? .bold : .semibold)
+        }
+    }
+}
+
+struct InkBotThemePicker: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.layoutDirection) private var direction
+    @State private var group = InkBotThemeGroup.category(of: Theme.shared.state.skinID)
+    @State private var offsets: [InkBotThemeGroup: CGFloat] = [:]
+    @State private var position = ScrollPosition(idType: String.self)
+
+    private let gallery = InkBotThemeGroup.gallery
+    private var palette: InkBotTonePalette { .mode(dark: scheme == .dark) }
+    private var accent: Color { Color(uiColor: palette.seeds.primary.uiColor) }
+    private var selected: String { Theme.shared.state.skinID }
+    private var index: Int { gallery.firstIndex { $0.id == selected } ?? 0 }
+    private var name: String { label(gallery[index]) }
+
+    private func label(_ skin: Skin) -> String {
+        skin.id == SkinCatalog.defaultID ? String(localized: "InkBot Default") : skin.label
+    }
+
+    private func select(_ id: String) {
+        guard id != selected else { return }
+        let target = InkBotThemeGroup.category(of: id)
+        if group != target { group = target }
+        Haptics.play(.selection)
+        Theme.shared.choosePalette(id)
+    }
+
+    private func step(_ delta: Int) {
+        select(gallery[(index + gallery.count + delta) % gallery.count].id)
+    }
+
+    var body: some View {
+        let _ = Theme.touch()
+        GeometryReader { proxy in
+            let wide = proxy.size.width >= 640 && !typeSize.isAccessibilitySize
+            let height = proxy.size.height
+            let inset: CGFloat = proxy.size.width < 360 ? 14 : 20
+            let layout = wide ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 6))
+            layout {
+                if height > 330 || wide {
+                    preview(height: wide ? min(234, height * 0.65) : min(238, max(145, height * 0.32)))
+                        .frame(maxWidth: wide ? 360 : .infinity)
+                }
+                VStack(spacing: 0) {
+                    InkBotSegmentedPicker(String(localized: "Theme"),
+                                          options: InkBotThemeGroup.allCases.map { ($0.title, $0) }, selection: $group)
+                        .accessibilityIdentifier("themes.categories")
+                        .padding(.horizontal, 4)
+                        .padding(.bottom, 4)
+                    cards
+                }
+            }
+            .padding(.top, 8)
+            .padding(.horizontal, inset - 4)
+            .frame(maxWidth: 1080)
+            .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(Color(uiColor: palette.seeds.foreground.uiColor))
+        .tint(accent)
+        .background(Color(uiColor: palette.seeds.background.uiColor).ignoresSafeArea())
+    }
+
+    private func preview(height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            ThemePager(ids: gallery.map(\.id), index: index, step: step)
+                .frame(height: height)
+                .clipShape(.rect(cornerRadius: 24))
+                .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Color(uiColor: palette.line.uiColor),
+                                                                         lineWidth: InkBotShape.hairline))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Chat Preview"))
+                .accessibilityValue(name)
+                .accessibilityIdentifier("themes.preview")
+                .accessibilityAdjustableAction { change in
+                    switch change {
+                    case .increment: step(1)
+                    case .decrement: step(-1)
+                    @unknown default: break
+                    }
+                }
+            HStack(spacing: 0) {
+                arrow(forward: false)
+                HStack(spacing: 8) {
+                    Text(name)
+                        .font(Font.inkBot(.subheadline, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.82)
+                    if !typeSize.isAccessibilitySize {
+                        Text(verbatim: "\(index + 1) / \(gallery.count)")
+                            .font(Font.inkBot(.footnote))
+                            .monospacedDigit()
+                            .foregroundStyle(Color(uiColor: palette.settingsHint.uiColor))
+                            .fixedSize()
+                    }
+                }
+                .frame(maxWidth: 190)
+                .contentTransition(.opacity)
+                .animation(InkBotMotion.sandEase(), value: selected)
+                arrow(forward: true)
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private func arrow(forward: Bool) -> some View {
+        Button { step(forward ? 1 : -1) } label: {
+            Image(systemName: forward ? "chevron.forward" : "chevron.backward")
+                .font(Font.inkBot(.footnote, weight: .semibold))
+                .foregroundStyle(Color(uiColor: palette.settingsHint.uiColor))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(forward ? String(localized: "Next Theme") : String(localized: "Previous Theme"))
+        .accessibilityIdentifier(forward ? "themes.next" : "themes.previous")
+    }
+
+    private var cards: some View {
+        let section = group
+        return ScrollView {
+            ThemeCardLayout(minimumWidth: typeSize.isAccessibilitySize ? 275 : 130, maxColumns: 3, spacing: 16) {
+                ForEach(gallery.filter { InkBotThemeGroup.category(of: $0.id) == section }) { skin in
+                    card(skin).id(skin.id)
+                }
+            }
+            .scrollTargetLayout()
+            .padding(.horizontal, 4)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+        }
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: CGFloat.self) { geo in
+            max(0, (geo.contentOffset.y + geo.contentInsets.top).rounded())
+        } action: { _, y in
+            offsets[section] = y
+        }
+        .onAppear {
+            if section == InkBotThemeGroup.category(of: selected) {
+                position.scrollTo(id: selected)
+            } else {
+                position.scrollTo(y: offsets[section] ?? 0)
+            }
+        }
+        .onChange(of: selected) { _, id in
+            if InkBotThemeGroup.category(of: id) == section {
+                InkBotMotion.withAnimation(.easeOut(duration: InkBotMotion.pane)) { position.scrollTo(id: id) }
+            }
+        }
+        .accessibilityIdentifier("themes.grid")
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+            guard value.startLocation.x > 12, abs(value.translation.width) > max(48, abs(value.translation.height) * 1.6) else { return }
+            let groups = InkBotThemeGroup.allCases
+            let delta = (value.translation.width < 0) == (direction == .leftToRight) ? 1 : -1
+            guard let i = groups.firstIndex(of: group), groups.indices.contains(i + delta) else { return }
+            Haptics.play(.selection)
+            group = groups[i + delta]
+        })
+        .id(section)
+        .transition(.opacity.animation(InkBotMotion.sandEase()))
+    }
+
+    private func card(_ skin: Skin) -> some View {
+        let picked = selected == skin.id
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return Button {
+            select(skin.id)
+        } label: {
+            VStack(spacing: 8) {
+                Color.clear
+                    .aspectRatio(1.32, contentMode: .fit)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .overlay { InkBotThemeSample(id: skin.id, miniature: true) }
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(picked ? accent : Color(uiColor: palette.line.uiColor),
+                                                lineWidth: picked ? 2 : InkBotShape.hairline))
+                    .overlay(alignment: .topTrailing) {
+                        if picked {
+                            Image(systemName: "checkmark")
+                                .font(Font.inkBotSystem(size: 12, weight: .bold))
+                                .foregroundStyle(Color(uiColor: palette.onAccent.uiColor))
+                                .frame(width: 22, height: 22)
+                                .background(accent, in: Circle())
+                                .overlay(Circle().stroke(Color(uiColor: palette.seeds.background.uiColor), lineWidth: 2))
+                                .padding(10)
+                                .transition(InkBotMotion.reduced ? .identity : .scale.combined(with: .opacity))
+                        }
+                    }
+                Text(label(skin))
+                    .font(Font.inkBot(.subheadline, weight: picked ? .semibold : .medium))
+                    .foregroundStyle(picked ? accent : Color(uiColor: palette.seeds.foreground.uiColor))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+            }
+            .animation(InkBotMotion.Spring.snappy.animation(), value: picked)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label(skin))
+        .accessibilityAddTraits(picked ? .isSelected : [])
+        .accessibilityIdentifier(skin.id == SkinCatalog.defaultID ? "themes.default" : "themes." + skin.id)
+    }
+}
+
+/// Only the current sample and its neighbours participate in a drag. Never persist in-flight values.
+private struct ThemePager: View {
+    let ids: [String]
+    let index: Int
+    let step: (Int) -> Void
+    @Environment(\.layoutDirection) private var direction
+    @GestureState(resetTransaction: Transaction(animation: InkBotMotion.Spring.snappy.animation())) private var drag: CGFloat = 0
+
+    var body: some View {
+        let sign: CGFloat = direction == .leftToRight ? 1 : -1
+        let pages = [-1, 0, 1].map { ids[(index + $0 + ids.count) % ids.count] }
+        GeometryReader { geo in
+            let width = geo.size.width
+            ZStack {
+                ForEach(pages, id: \.self) { id in
+                    let slot = (pages.firstIndex(of: id) ?? 1) - 1
+                    InkBotThemeSample(id: id, miniature: false)
+                        .offset(x: CGFloat(slot) * width * sign)
+                        .transition(.opacity)
+                }
+            }
+            .animation(InkBotMotion.Spring.snappy.animation(), value: index)
+            .offset(x: InkBotMotion.reduced ? 0 : min(width, max(-width, drag)))
+            .frame(width: width, height: geo.size.height)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 10)
+                .updating($drag) { value, amount, _ in
+                    if abs(value.translation.width) > abs(value.translation.height) { amount = value.translation.width }
+                }
+                .onEnded { value in
+                    let dx = value.translation.width
+                    guard abs(dx) > max(18, abs(value.translation.height)),
+                          abs(dx) > width * 0.2 || abs(value.predictedEndTranslation.width) > width * 0.45 else { return }
+                    step(dx * sign < 0 ? 1 : -1)
+                })
+        }
+    }
+}

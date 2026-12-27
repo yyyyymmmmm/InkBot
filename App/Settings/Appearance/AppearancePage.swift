@@ -10,11 +10,12 @@ enum AppearanceRows {
     static let highContrast = "row:high-contrast"
     static let desktopRadius = "row:desktop-radius"
     static let windowTransparency = "row:window-transparency"
+    static let palette = "row:color-theme"
     static let uiScale = "row:ui-scale"
 
     static func contains(_ row: String) -> Bool {
         switch row {
-        case lightOrDark, uiScale: true
+        case lightOrDark, palette, uiScale: true
         case desktopLook, highContrast, desktopRadius, windowTransparency: DeviceWord.isMac
         default: false
         }
@@ -28,6 +29,30 @@ enum AppearancePage {
     static func make(model: SettingsRootModel, router: SettingsRouter, reveal: String? = nil) -> UIViewController {
         let page = SettingsPageController(title: title, AppearancePageView(model: model, router: router, reveal: reveal))
         page.view.accessibilityIdentifier = "settings.appearance-page"
+        return page
+    }
+
+    static func themeGallery(style: UIUserInterfaceStyle) -> UIViewController {
+        let page = SettingsPageController(title: String(localized: "Theme"), InkBotThemePicker())
+        page.hidesBottomBarWhenPushed = UIDevice.current.userInterfaceIdiom == .phone
+        let mode = UIBarButtonItem(image: nil, primaryAction: UIAction { [weak page] _ in
+            guard let page else { return }
+            if !DeviceWord.isMac { Haptics.play(.selection) }
+            AppearanceSetting.current = page.traitCollection.userInterfaceStyle == .dark ? .light : .dark
+        })
+        mode.accessibilityIdentifier = "themes.mode"
+        page.navigationItem.rightBarButtonItem = mode
+
+        // The system or another window can change the effective mode while the gallery is visible.
+        func update(_ style: UIUserInterfaceStyle) {
+            let dark = style == .dark
+            mode.image = InkGlyph.barImage(dark ? "sun.max" : "moon")
+            mode.accessibilityLabel = dark ? String(localized: "Switch to Daytime") : String(localized: "Switch to Nighttime")
+        }
+        update(style)
+        page.registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (controller: SettingsPageController<InkBotThemePicker>, _) in
+            update(controller.traitCollection.userInterfaceStyle)
+        }
         return page
     }
 }
@@ -91,6 +116,11 @@ struct AppearanceSections: View {
         let state = Theme.shared.state
         AppearanceModeSection(revealed: revealed)
         Section {
+            NavRow(title: String(localized: "Theme"), systemImage: "paintpalette", value: state.skin.label) {
+                router.push(AppearancePage.themeGallery(style: router.navigation?.traitCollection.userInterfaceStyle ?? .unspecified))
+            }
+            .accessibilityIdentifier("settings.palette-row")
+            .revealRow(AppearanceRows.palette, revealed)
             textSize(state)
                 .revealRow(AppearanceRows.uiScale, revealed)
             if AppIcons.canChange {

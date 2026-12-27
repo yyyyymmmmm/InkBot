@@ -74,6 +74,7 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
     private lazy var bubble = skeleton.addBar()
     private var lines: [UIView] = []
     private let stack = UIStackView()
+    private let themeCover = UIImageView()
     /// [backdrop] Under the intro on a chat background: a standard content card (SoftCardSurface), so the role and
     /// the grey words stay readable.
     private let card = SoftCardSurface()
@@ -246,6 +247,16 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
         stack.insertArrangedSubview(startGreeting, at: 1)
         stack.setCustomSpacing(dp(8), after: startGreeting)
         #endif
+        themeCover.contentMode = .scaleAspectFill
+        themeCover.clipsToBounds = true
+        themeCover.layer.cornerCurve = .continuous
+        themeCover.isAccessibilityElement = false
+        themeCover.isHidden = true
+        let width = themeCover.widthAnchor.constraint(equalToConstant: 356)
+        width.priority = .defaultHigh
+        let height = themeCover.heightAnchor.constraint(equalTo: themeCover.widthAnchor, multiplier: 160.0 / 356)
+        height.priority = UILayoutPriority(999) // Let the stack collapse the illustration first.
+        NSLayoutConstraint.activate([width, height])
         nameEditor.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor).isActive = true
         // [start-page] Over the face and the name: a click opens the bots' menu.
         botButton.showsMenuAsPrimaryAction = true
@@ -405,6 +416,9 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
 
     private func apply() {
         unsqueeze()
+        themeCover.removeFromSuperview()
+        themeCover.isHidden = true
+        themeCover.image = nil
         starterList?.removeFromSuperview()
         starterList = nil
         titleLabel.accessibilityCustomActions = nil
@@ -457,6 +471,15 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
             bodyLabel.isHidden = false
             botButton.isHidden = true
         case .empty(let name, let raw, let profile, let intro):
+            if !intro.hasDraft, !Backdrop.chats.showsPicture, !DeviceWord.isMac,
+               let theme = InkBotTheme.byID[Theme.shared.state.skinID], let image = UIImage(named: theme.cover) {
+                themeCover.image = image
+                themeCover.layer.cornerRadius = CGFloat(theme.corners)
+                themeCover.isHidden = false
+                stack.insertArrangedSubview(themeCover, at: 0)
+                themeCover.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor).isActive = true
+                stack.setCustomSpacing(dp(16), after: themeCover)
+            }
             head.isHidden = identityInHeader && !intro.start
             if !head.isHidden { head.configure(raw: raw, profile: profile) }
             // [start-page] The name with a small chevron while it opens the bots' menu.
@@ -587,7 +610,7 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
             was.forEach { $0.isHidden = false }
             fit = fitting()
             if case .empty = mode {
-                var optionalRows: [UIView?] = [starterList, head, bodyLabel, roleLabel]
+                var optionalRows: [UIView?] = [themeCover, starterList, head, bodyLabel, roleLabel]
                 #if targetEnvironment(macCatalyst)
                 optionalRows.append(startGreeting)
                 #endif

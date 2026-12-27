@@ -133,8 +133,13 @@ struct SessionRowView: View {
 
     private var rowMeasurementFont: UIFont {
         if usesPhoneRow {
-            return InkBotFont.preferred(InkBotListStyle.compact ? .subheadline : .body)
-                .pagesWeight(rowNews ? .semibold : .medium)
+            let base = InkBotFont.preferred(InkBotListStyle.compact ? .subheadline : .body)
+            let heading = InkBotTheme.byID[Theme.shared.state.skinID]?.heading
+            if heading == .bold { return base.pagesWeight(rowNews ? .bold : .semibold) }
+            let weighted = base.pagesWeight(rowNews ? .semibold : .medium)
+            guard heading == .serif || heading == .rounded,
+                  let descriptor = weighted.fontDescriptor.withDesign(heading == .serif ? .serif : .rounded) else { return weighted }
+            return UIFont(descriptor: descriptor, size: weighted.pointSize)
         }
         return InkBotFont.preferred(Density.compact ? .callout : .body)
             .pagesWeight(rowNews ? .medium : .regular)
@@ -318,6 +323,10 @@ struct SessionRowView: View {
         let roomy = detail.contains(.preview) || summary != nil
         let side = InkBotListStyle.avatar
         let tight = InkBotListStyle.compact
+        let style: Font.TextStyle = tight ? .subheadline : .body
+        let weight: Font.Weight = rowNews ? .semibold : .medium
+        let sessionTitleFont = InkBotTheme.byID[Theme.shared.state.skinID]?.titleFont(style, weight: weight)
+            ?? Font.inkBot(style, weight: weight)
         let showsBadge = !desk && !busy && session.unread
         return HStack(spacing: InkBotListStyle.gap) {
             if faces {
@@ -329,7 +338,7 @@ struct SessionRowView: View {
                     HStack(spacing: InkBotSpacing.fieldGap) {
                         if let origin { PlatformMark(source: origin, size: 15) }
                         rowTitle
-                            .font(Font.inkBot(tight ? .subheadline : .body, weight: rowNews ? .semibold : .medium))
+                            .font(sessionTitleFont)
                             .foregroundStyle(titleInk)
                             .lineLimit(1)
                         if let color = session.color {

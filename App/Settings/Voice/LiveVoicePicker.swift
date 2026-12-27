@@ -319,24 +319,24 @@ private struct VoiceGallery: View {
                 TabView(selection: $selection) {
                     ForEach(voices) { voice in
                         let playing = samples.playing == LiveVoiceSamples.tag(engine, voice.id)
-                        VStack(spacing: 18) {
+                        VStack(spacing: 16) {
                             Image(systemName: "waveform")
-                                .font(.largeTitle)
+                                .font(Font.inkBot(.largeTitle))
                                 .foregroundStyle(Color.inkBotTint)
                                 .frame(width: 116, height: 116)
                                 .background(Color.inkBotTint.opacity(playing ? 0.22 : 0.09), in: Circle())
                                 .scaleEffect(playing && !reduceMotion ? 1.08 : 1)
                                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: playing)
                                 .accessibilityHidden(true)
-                            Text(voice.name).font(.title.bold())
-                            Text(voice.feel).foregroundStyle(.secondary)
+                            Text(voice.name).font(Font.inkBot(.title, weight: .bold))
+                            Text(voice.feel).foregroundStyle(Color.inkBotLabel2)
                             if LiveVoices.sampleURL(engine, voice.id) != nil {
                                 Button { samples.toggle(engine, voice.id) } label: {
                                     Label(playing ? String(localized: "Stop") : VoicePickerCopy.text("试听", "Preview"),
                                           systemImage: playing ? "stop.fill" : "play.fill")
                                 }.buttonStyle(.bordered)
                             } else {
-                                Text(VoicePickerCopy.text("暂无试听样本", "No preview available")).foregroundStyle(.secondary)
+                                Text(VoicePickerCopy.text("暂无试听样本", "No preview available")).foregroundStyle(Color.inkBotLabel2)
                             }
                         }
                         .padding(.bottom, 42)
@@ -418,7 +418,7 @@ private struct LiveVoiceOptions: View {
                 }
                 if engine == .gptLive, let configured, configured != value {
                     Text(VoicePickerCopy.text("之前设置的音色未生效，请重新选择。", "Your previous voice is not active. Choose a new voice."))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkBotLabel2)
                 }
                 Button {
                     selection = voices.first(where: { $0.id == value })?.id ?? voices.first?.id ?? ""

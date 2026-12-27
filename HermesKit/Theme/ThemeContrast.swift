@@ -1,12 +1,9 @@
-// [a11y] The native iOS palette uses ThemedColor.increased. The default InkBot palette
-// and Desktop Look resolve stronger variants. Other selected phone skins keep their colours.
-
 import Foundation
 
 nonisolated enum ThemeContrast {
     /// An explicitly enabled contrast setting already resolved the stronger palette.
     static func followsSystem(_ state: ThemeState) -> Bool {
-        !state.highContrast && (state.desktopLook || state.skin.id == SkinCatalog.defaultID)
+        !state.highContrast
     }
 
     /// The Theme page's High Contrast switch reads on when it is, or when iOS Increase Contrast turns it on.

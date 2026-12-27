@@ -252,6 +252,7 @@ enum SettingsDestination: Hashable, Identifiable {
             switch id {
             case "row:language": return "globe"
             case AppearanceRows.lightOrDark: return "circle.lefthalf.filled"
+            case AppearanceRows.palette: return "paintpalette"
             case AppearanceRows.uiScale: return "textformat.size"
             case "app-icon": return "app"
             case "background:app": return "photo"

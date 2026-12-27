@@ -394,7 +394,7 @@ nonisolated struct ThemeStore: @unchecked Sendable {
         state.messageColour = .theme
         state.plainReplies = false
         state.bubbleStyle = .solid
-        state.bubbleCorners = ThemeState.defaultBubbleCorners
+        state.bubbleCorners = InkBotTheme.byID[state.skinID]?.corners ?? ThemeState.defaultBubbleCorners
         state.desktopCorners = ThemeState.defaultDesktopCorners
         state.desktopCornersOverridden = false
         state.topEdge = .soft

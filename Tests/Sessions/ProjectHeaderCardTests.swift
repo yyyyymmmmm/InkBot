@@ -61,7 +61,7 @@ import UIKit
 
     @Test func theCardStandsApartFromThePageInEveryLook() {
         let all = Self.cases()
-        #expect(SkinCatalog.all.map(\.id) == [SkinCatalog.defaultID])
+        #expect(SkinCatalog.all.contains { $0.id == SkinCatalog.defaultID })
         #expect(all.count == SkinCatalog.all.count * 2 * 4)
         var stepped: [String] = []
         for look in all {

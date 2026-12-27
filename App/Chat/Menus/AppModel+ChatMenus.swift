@@ -348,11 +348,11 @@ private struct SpaceModelPanel: View {
             ToolbarItem(placement: .principal) {
                 Button(action: model.choose) {
                     VStack(spacing: 1) {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4) {
                             Text(catalog.mainModel.isEmpty ? String(localized: "Choose Model")
                                  : catalog.modelName(catalog.mainProvider, catalog.mainModel))
                                 .font(.inkBot(.headline)).truncationMode(.middle)
-                            if model.writable { Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.secondary) }
+                            if model.writable { Image(systemName: "chevron.forward").font(Font.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2) }
                         }
                         Text(model.editor.switching == nil ? String(localized: "Default Model") : String(localized: "Switching…"))
                             .font(.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)

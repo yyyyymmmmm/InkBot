@@ -206,6 +206,7 @@ enum ThemeDebugHooks {
                     openDeviceAccess(on: stack)
                     return
                 }
+                tabs.select(.bots)
                 tabs.botsViewController.navigationController?.pushViewController(settings, animated: false)
                 openDeviceAccess(on: tabs.botsViewController.navigationController)
                 // Shared Chat settings, with demo-only services, for shortcut UI approval captures.
@@ -226,6 +227,7 @@ enum ThemeDebugHooks {
         guard let root, UserDefaults.standard.bool(forKey: "InkBotDebugOpenTheme") else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             if let tabs = root as? MainTabController, let stack = tabs.botsViewController.navigationController {
+                tabs.select(.bots)
                 let page = themePage(services: tabs.services)
                 page.navigationItem.largeTitleDisplayMode = .never
                 stack.pushViewController(page, animated: false)

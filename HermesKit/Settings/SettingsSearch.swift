@@ -148,6 +148,8 @@ nonisolated enum SettingsSearch {
               keywords: ["appearance", "follow system", "daytime", "nighttime", "dark", "light", "theme", "mode", "colors", "colours",
                          "明暗模式", "跟随系统", "白天", "夜间", "深色", "暗黑", "夜间模式", "浅色", "主题", "配色", "颜色"],
               target: .root("row:appearance")),
+        .init(id: "app:color-theme", label: String(localized: "Theme"), context: String(localized: "Appearance"),
+              keywords: ["themes", "color theme", "palette", "配色", "色彩主题", "皮肤"] + InkBotTheme.all.map(\.name), target: .root("row:color-theme")),
         .init(id: "app:ui-scale", label: String(localized: "Text Size"), context: String(localized: "Appearance"), keywords: ["ui scale", "text size", "bigger text", "smaller text", "larger", "zoom", "make text bigger", "font", "font size", "type size"], target: .root("row:ui-scale")),
 
         .init(id: "app:chat-background", label: String(localized: "App Background"), context: String(localized: "Appearance"), keywords: ["主题背景", "科技风", "chat background", "壁纸", "墙纸", "聊天背景", "wallpaper", "background picture", "chat picture"], target: .root("background:app")),

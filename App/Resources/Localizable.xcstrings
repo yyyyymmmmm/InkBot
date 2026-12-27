@@ -1,6 +1,376 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Native Light": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "晨光"
+          }
+        }
+      }
+    },
+    "Stub Club": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "票根俱乐部"
+          }
+        }
+      }
+    },
+    "Bisque Drip": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流釉"
+          }
+        }
+      }
+    },
+    "Irongall Envoi": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "铁胆墨书"
+          }
+        }
+      }
+    },
+    "Bilge Cutaway": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "水线以下"
+          }
+        }
+      }
+    },
+    "Clerestory Glow": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高窗微光"
+          }
+        }
+      }
+    },
+    "Icemint Contour": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冰薄荷"
+          }
+        }
+      }
+    },
+    "Bushing Cloth": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "红毡琴键"
+          }
+        }
+      }
+    },
+    "Enamel Foldout": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "珐琅折页"
+          }
+        }
+      }
+    },
+    "Spruce Strata": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云杉地层"
+          }
+        }
+      }
+    },
+    "Glassplate Nova": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玻璃底片"
+          }
+        }
+      }
+    },
+    "Buckram Headband": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "布脊书架"
+          }
+        }
+      }
+    },
+    "Linen Cobalt": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "亚麻钴蓝"
+          }
+        }
+      }
+    },
+    "Porcelain Deck": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白瓷卡组"
+          }
+        }
+      }
+    },
+    "Photofinish Lanes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终点快照"
+          }
+        }
+      }
+    },
+    "Porcelain Squall": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "瓷海风图"
+          }
+        }
+      }
+    },
+    "Lilac Windowseat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "丁香舷窗"
+          }
+        }
+      }
+    },
+    "Feedsack Ninepatch": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "九格拼布"
+          }
+        }
+      }
+    },
+    "Gummed Prattle": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴对白"
+          }
+        }
+      }
+    },
+    "Aubergine Mobile": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "悬挂剪纸"
+          }
+        }
+      }
+    },
+    "Moulted Vane": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "羽毛图鉴"
+          }
+        }
+      }
+    },
+    "Tuft Tally": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绒线计数"
+          }
+        }
+      }
+    },
+    "Poster Slate": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "石板放映厅"
+          }
+        }
+      }
+    },
+    "Daybreak Collage": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "破晓拼贴"
+          }
+        }
+      }
+    },
+    "Stompbox Gig": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "演出现场"
+          }
+        }
+      }
+    },
+    "Iris Keepsake": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鸢尾"
+          }
+        }
+      }
+    },
+    "Ivory Tide": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "象牙潮汐"
+          }
+        }
+      }
+    },
+    "Butter Hatch": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黄油手记"
+          }
+        }
+      }
+    },
+    "InkBot Default": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "InkBot 默认"
+          }
+        }
+      }
+    },
+    "Inspiration": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "灵感"
+          }
+        }
+      }
+    },
+    "Paper & Ink": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "纸墨"
+          }
+        }
+      }
+    },
+    "Switch to Nighttime": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换到夜间"
+          }
+        }
+      }
+    },
+    "Switch to Daytime": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换到白天"
+          }
+        }
+      }
+    },
+    "Let’s see the snow this weekend.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "周末，一起去看雪吧。"
+          }
+        }
+      }
+    },
+    "I’ll plan the route.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "好，我来规划路线。"
+          }
+        }
+      }
+    },
+    "Previous Theme": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一个主题"
+          }
+        }
+      }
+    },
+    "Next Theme": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一个主题"
+          }
+        }
+      }
+    },
     "First Snow": {
       "localizations": {
         "zh-Hans": {

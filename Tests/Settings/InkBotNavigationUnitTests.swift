@@ -59,9 +59,8 @@ import UIKit
     }
 
     @Test func themeControlsFollowThePaletteInLightAndDark() {
-        let ids = ["featherBlue"]
         let choices = SkinCatalog.all
-        #expect(choices.map(\.id) == ids)
+        #expect(choices.contains { $0.id == SkinCatalog.defaultID })
         for skin in choices {
             let set = ThemeResolver.resolve(ThemeState(skinID: skin.id))
             for (mode, colors) in [("light", set.light), ("dark", set.dark)] {

@@ -74,8 +74,10 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
          [0x151618, 0x1D1F22, 0xECEDEF, 0x263550, 0x9CB9FF, 0x222427, 0xABC5FF]),
     ]
 
-    @Test func oneAdaptivePaletteFitsBothLayouts() throws {
-        let ids = Self.reference.map(\.id)
+    @Test func adaptivePalettesFitBothLayouts() throws {
+        let ids = Self.reference.map(\.id) + InkBotTheme.all.map(\.id)
+        #expect(Set(ids).count == 29)
+        #expect(InkBotThemeGroup.allCases.map { group in InkBotTheme.all.filter { $0.group == group }.count } == [9, 9, 10])
         #expect(SkinCatalog.defaultID == "featherBlue" && ThemeState.default.skinID == "featherBlue")
         #expect(SkinCatalog.all.map(\.id) == ids)
         #expect(SkinCatalog.inkBotThemes == SkinCatalog.all)
@@ -93,6 +95,42 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
             #expect(!skin.light.rendersDark && skin.dark?.rendersDark == true)
             #expect(!skin.label.contains("Dispatch") && !skin.description.contains("Dispatch"))
         }
+    }
+
+    @Test func galleryContainsEveryPaletteOnceInDisplayOrder() {
+        let ids = InkBotThemeGroup.gallery.map(\.id)
+        #expect(ids.first == SkinCatalog.defaultID)
+        #expect(ids.count == Set(ids).count)
+        #expect(Set(ids) == Set(SkinCatalog.all.map(\.id)))
+        let sections = InkBotThemeGroup.allCases.map { group in
+            ids.filter { InkBotThemeGroup.category(of: $0) == group }
+        }
+        #expect(sections.map(\.count) == [10, 9, 10])
+        #expect(sections.flatMap { $0 } == ids)
+    }
+
+    @MainActor @Test func themeGalleryRoundTrip() throws {
+        let store = ThemeStore(defaults: defaults())
+        var light = Set<SkinSeeds>(), dark = Set<SkinSeeds>()
+        for theme in InkBotTheme.all {
+            store.pick(skin: theme.id)
+            let state = ThemeStore(defaults: store.defaults).loadAppearance()
+            #expect(state.skinID == theme.id && state.appliedBubbleCorners == theme.corners)
+            #expect(UIImage(named: theme.cover) != nil, "\(theme.id)")
+            let set = ThemeResolver.resolve(state)
+            for night in [true, false] {
+                let colors = set.tokens(dark: night)
+                let seeds = state.skin.seeds(dark: night)
+                #expect(colors.page == seeds.background && colors.meBubble == seeds.secondary && colors.botBubble == seeds.card)
+                #expect(colors.tint == seeds.primary && colors.tint.contrast(with: colors.onTint) >= 4.5)
+                #expect(colors.settingsHint.contrast(with: colors.settingsField) >= 4.5)
+            }
+            light.insert(theme.light.seeds)
+            dark.insert(theme.dark.seeds)
+        }
+        #expect(light.count == 28 && dark.count == 28)
+        store.pick(skin: SkinCatalog.defaultID)
+        #expect(store.loadAppearance().bubbleCorners == ThemeState.defaultBubbleCorners)
     }
 
     @Test func paletteAndChatMatchEveryReferenceSwatch() throws {
@@ -553,7 +591,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
                 #expect(close(strong.strokePrimary, ink.faded(18)) && close(strong.strokeSecondary, ink.faded(13)), Comment(rawValue: tag))
                 #expect(close(strong.separator, ink.faded(10)), Comment(rawValue: tag))
                 #expect(close(strong.editor, ink.over(desktopPage).mixOklab(dark ? 10 : 5, desktopPage)), Comment(rawValue: tag))
-                #expect(strong.cellPressed == plain.cellPressed && strong.cellPressed == ThemeResolver.base(dark: dark).cellPressed, Comment(rawValue: tag))
+                #expect(strong.cellPressed == plain.cellPressed && strong.cellPressed == ThemeResolver.base(dark: dark, skinID: skin.id).cellPressed, Comment(rawValue: tag))
                 #expect(close(strong.meBorder, accent.mixOklab(dark ? 75 : 65, desktopPage)), Comment(rawValue: tag))
                 #expect(strong.meBorder.over(strong.page).contrast(with: strong.page) >= 1.5, Comment(rawValue: tag))
                 let editor = strong.editor.over(desktopPage)
@@ -1586,8 +1624,8 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
             }
         }
         // One night mode, both speakers, every wallpaper, including legacy presets.
-        #expect(SkinCatalog.all.count == 1 && !BackdropPreset.allCases.isEmpty)
-        #expect(checked == BackdropPreset.allCases.count * 2, "dark bubbles checked: \(checked)")
+        #expect(SkinCatalog.all.count == 29 && !BackdropPreset.allCases.isEmpty)
+        #expect(checked == BackdropPreset.allCases.count * 2 * SkinCatalog.all.count, "dark bubbles checked: \(checked)")
         #expect(failures.isEmpty, "\(failures.count) not a card:\n\(failures.prefix(20).joined(separator: "\n"))")
         print("[tinted-dark] \(checked) dark bubbles are cards")
     }

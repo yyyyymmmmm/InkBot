@@ -316,7 +316,7 @@ private struct DeviceLockCover: View {
             if lock.session.active && lock.session.locked {
                 VStack(spacing: 20) {
                     Image(systemName: TerminalUnlock.symbol)
-                        .font(.system(size: 50, weight: .light))
+                        .font(Font.inkBotSystem(size: 50, weight: .light))
                         .foregroundStyle(Color.inkBotTint)
                         .accessibilityHidden(true)
                     Text("InkBot is locked")
