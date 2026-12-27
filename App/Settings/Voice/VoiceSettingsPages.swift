@@ -103,6 +103,8 @@ struct VoiceSectionView: View {
                     ValueRow(title: page.title, value: nil, systemImage: page.symbol) { ConfigScreens.open(page: page, router: router) }
                         .accessibilityIdentifier("config-page.\(page.key)")
                 }
+            } footer: {
+                InkBotSectionFooter { Text(VoicePickerCopy.scope) }
             }
             if !DeviceWord.isMac || (router.services as? AppModel)?.client != nil {
                 Section {
@@ -138,6 +140,7 @@ struct VoiceConversationPage: View {
     let router: SettingsRouter
     @State private var sendOnRelease = MemoController.shared.sendOnRelease
     @State private var engine = TalkController.chosenEngine
+    @State private var automaticMode: TalkEngine?
     @State private var liveWords = LiveWords.isOn   // [live words]
     @State private var liveWordsReadiness = LiveWords.readiness
     @State private var wordsFrom = LiveWords.source   // [words from Hermes]
@@ -149,10 +152,12 @@ struct VoiceConversationPage: View {
     @State private var wordFixes = WordFixes.all.count
 
     /// [gpt-live] This device's choice, else the gateway's `voice.voice_chat_mode`.
-    private var shownEngine: TalkEngine {
+    private var shownEngine: TalkEngine? {
         if let engine { return engine }
         guard let config = router.gatewaySettings?.configStore?.config else { return .standard }
-        return TalkEngine(mode: ConfigText.text(ConfigPath.get(config, "voice.voice_chat_mode")))
+        let raw = ConfigText.text(ConfigPath.get(config, "voice.voice_chat_mode"))
+        if raw.lowercased() == "auto" { return automaticMode }
+        return TalkEngine(mode: raw)
     }
 
     /// [words from Hermes] What the gateway's settings say about its live speech to text (nil: not read yet).
@@ -208,16 +213,15 @@ struct VoiceConversationPage: View {
 
     @ViewBuilder private func engineLabel(_ choice: TalkEngine) -> some View {
         if DeviceWord.isMac {
-            InkBotOptionRowLabel(title: VoiceSettingsCatalog.engineTitle(choice), selected: shownEngine == choice,
+            InkBotOptionRowLabel(title: VoiceSettingsCatalog.engineTitle(choice), selected: engine == choice,
                                  detail: VoiceSettingsCatalog.engineHint(choice))
         } else {
             HStack(spacing: dp(InkBotSpacing.itemGap)) {
-                InkBotFormRow(value: choice == .gptLive
-                    ? String(localized: "settings.voice.live-rate", defaultValue: "~5¢/min") : nil) {
+                InkBotFormRow(value: nil) {
                     Text(VoiceSettingsCatalog.engineTitle(choice))
                         .font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel)
                 }
-                InkBotCheckMark(selected: shownEngine == choice, reservesSpace: true)
+                InkBotCheckMark(selected: engine == choice, reservesSpace: true)
                     .accessibilityHidden(true)
             }
             .contentShape(Rectangle())
@@ -228,6 +232,15 @@ struct VoiceConversationPage: View {
     var body: some View {
         InkBotSettingsList {
             Section {
+                Button {
+                    engine = nil
+                    TalkController.chosenEngine = nil
+                } label: {
+                    InkBotOptionRowLabel(title: VoicePickerCopy.text("跟随网关", "Follow gateway"), selected: engine == nil,
+                                         detail: engine == nil ? shownEngine.map { VoiceSettingsCatalog.engineTitle($0) } : nil)
+                }
+                .accessibilityIdentifier("voice.settings.engine.auto")
+                .inkBotRadioRow()
                 ForEach(TalkEngine.allCases, id: \.self) { choice in
                     Button {
                         Haptics.play(.selection)
@@ -237,22 +250,24 @@ struct VoiceConversationPage: View {
                         engineLabel(choice)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(shownEngine == choice ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAddTraits(engine == choice ? [.isButton, .isSelected] : .isButton)
                     .accessibilityIdentifier("voice.settings.engine.\(choice.rawValue)")
                     .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
                 }
             } header: { InkBotSectionLabel {
                 Text("Voice Model")
             } } footer: {
-                if DeviceWord.isMac {
+                if DeviceWord.isMac || shownEngine?.isLive == true {
                     InkBotSectionFooter { Text(VoiceSettingsCatalog.engineNote) }
-                } else if shownEngine.isLive {
-                    InkBotSectionFooter {
-                        Text(String(localized: "settings.voice.live-requirements", defaultValue: "GPT-Live requires an OpenAI key. Grok Live requires the InkBot add-on and a Grok login on your computer. If unavailable, calls continue in Standard."))
-                    }
                 }
             }
-            LiveVoiceSection(engine: shownEngine, router: router)   // [voice picker]
+            if let shownEngine {
+                LiveVoiceSection(engine: shownEngine, router: router)
+            } else {
+                Text(VoicePickerCopy.text("暂未确认可用的自动语音模式，可在上方手动选择。",
+                                          "No supported automatic voice mode confirmed. Choose a mode above."))
+                    .foregroundStyle(.secondary)
+            }
             Section {
                 // Uniform 1-line rows in Live Words: details live in the section footer, accessibility hints, and Mac tooltips.
                 SwitchRow(title: VoiceSettingsCatalog.liveWordsTitle, isOn: Binding(
@@ -370,7 +385,15 @@ struct VoiceConversationPage: View {
         #if targetEnvironment(macCatalyst)
         .contentMargins(.top, MacInset.top, for: .scrollContent)
         #endif
-        .task { await router.gatewaySettings?.configStore?.load() }
+        .task(id: router.gatewaySettings?.configStore.map { ObjectIdentifier($0) }) {
+            automaticMode = nil
+            guard let store = router.gatewaySettings?.configStore else { return }
+            await store.load()
+            if store.value("voice.voice_chat_mode")?.string?.lowercased() == "auto" {
+                let status = await VoiceGateway.liveStatus(client: store.api.client, profile: store.api.profile)
+                if !Task.isCancelled { automaticMode = status?.mode }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: TalkController.engineChanged)) { _ in
             engine = TalkController.chosenEngine
         }
@@ -424,6 +447,10 @@ struct VoiceFieldsPage: View {
                 } header: { InkBotSectionLabel {
                     Text("Read Aloud")
                 } } footer: {
+                    InkBotSectionFooter {
+                        Text(VoicePickerCopy.text("仅设置这台设备如何朗读回复。实时通话音色请在「语音对话」中选择。",
+                                                  "These settings control read-aloud replies on this device. Choose live call voices in Voice Conversation."))
+                    }
                     if suggestsBetterVoice {
                         InkBotSectionFooter {
                             Text(PhoneVoiceWords.enhancedHint)

@@ -751,9 +751,8 @@ struct VoiceChatRecordControllerTests {
         await talk.resetForTests()
     }
 
-    /// Falling back from live voice to Standard Talk releases any in-flight/unheard delegated turn immediately while
-    /// keeping already-heard live turns folded until the conversation ends.
-    @Test func fallbackToStandardReleasesUnheardTurnImmediately() async throws {
+    /// A dropped call ends the record and releases any unheard delegated turn.
+    @Test func liveDropReleasesUnheardTurnImmediately() async throws {
         let (talk, box) = make()
         let (h, s) = try await openSession()
         let baseline = buildRows(s).filter(\.isBubble).count
@@ -777,7 +776,7 @@ struct VoiceChatRecordControllerTests {
         transport.onSpeaking?(false)
         #expect(await waitUntil { talk.live?.heardLiveReplyIds.count == 1 })
 
-        // Turn 2: still streaming when the live transport drops -> fallback to Standard!
+        // Turn 2: still streaming when the live transport drops.
         transport.play(#"{"type":"session.input_transcript.delta","delta":"Summarize the weekly notes","start_ms":1000,"end_ms":1600}"#)
         transport.play(#"{"type":"session.delegation.created","delegation":{"id":"del_2"}}"#)
         #expect(await waitUntil { h.client.calls("prompt.submit").count == 2 })
@@ -785,12 +784,12 @@ struct VoiceChatRecordControllerTests {
         #expect(buildRows(s).filter(\.isBubble).count == baseline)
 
         transport.onDropped?("network lost")
-        #expect(await waitUntil { talk.live?.engine == .standard })
-        let duringStandard = buildRows(s).compactMap { row -> String? in if case .bubble(let b) = row.kind { return b.text } else { return nil } }
-        // Turn 2 is immediately visible during Standard Talk; Turn 1 remains folded waiting for the record at end.
-        #expect(duringStandard.count == baseline + 2)
-        #expect(duringStandard.contains("Working through the weekly notes…"))
-        #expect(!duringStandard.contains("The code is four two nine zero."))
+        #expect(await waitUntil { !talk.isLive })
+        let afterDrop = buildRows(s).compactMap { row -> String? in if case .bubble(let b) = row.kind { return b.text } else { return nil } }
+        // Turn 2 is visible after disconnect. Turn 1 stays folded into the voice record.
+        #expect(afterDrop.count == baseline + 2)
+        #expect(afterDrop.contains("Working through the weekly notes…"))
+        #expect(!afterDrop.contains("The code is four two nine zero."))
         await talk.resetForTests()
     }
 

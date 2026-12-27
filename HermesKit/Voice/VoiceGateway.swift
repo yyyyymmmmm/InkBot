@@ -176,7 +176,7 @@ nonisolated enum VoiceWire {
 
 /// The calls. Stateless but for the voice settings kept 60 s per account and profile.
 nonisolated enum VoiceGateway {
-    private struct Kept: Sendable { var config: TalkConfig; var at: Date }
+    private struct Kept: Sendable { var config: TalkConfig; var at: Date; var automatic: Bool }
     private static let kept = Locked<[String: Kept]>([:])
     static let configLifetime: TimeInterval = 60
 
@@ -195,8 +195,15 @@ nonisolated enum VoiceGateway {
             return TalkConfig()
         }
         let config = TalkConfig(config: value)
-        kept.mutate { $0[key] = Kept(config: config, at: now) }
+        let mode = value["voice"]?["voice_chat_mode"]?.string
+        let automatic = mode?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "auto"
+        kept.mutate { $0[key] = Kept(config: config, at: now, automatic: automatic) }
         return config
+    }
+
+    /// TalkEngine represents concrete engines only. Keep the gateway's auto flag beside its config.
+    static func usesAutomaticMode(client: any GatewayClient, profile: String?) -> Bool {
+        kept.value[key(client, profile)]?.automatic == true
     }
 
     /// What is already known without asking (the voice options menu reads it). Unknown is nil and counts as on.
@@ -323,7 +330,7 @@ nonisolated extension VoiceGateway {
     /// answer. Kept as long as the voice settings.
     static func liveStatus(client: any GatewayClient, profile: String?, now: Date = Date()) async -> LiveVoiceStatus? {
         let key = "\(client.account.id)|\(profile ?? "")"
-        if let hit = keptStatus.value[key], now.timeIntervalSince(hit.at) < configLifetime { return hit.status }
+        if let hit = keptStatus.value[key], hit.status?.available == true, now.timeIntervalSince(hit.at) < configLifetime { return hit.status }
         let data = try? await client.rest("GET", LiveVoiceWire.statusPath, query: VoiceWire.profileQuery(profile), body: nil)
         let status = LiveVoiceStatus(json: data.flatMap { try? JSONValue.parse($0) })
         keptStatus.mutate { $0[key] = KeptStatus(status: status, at: now) }
@@ -371,7 +378,7 @@ nonisolated extension VoiceGateway {
     /// Kept as long as the voice settings.
     static func grokStatus(client: any GatewayClient, profile: String?, now: Date = Date()) async -> GrokLiveStatus? {
         let key = "\(client.account.id)|\(profile ?? "")"
-        if let hit = keptGrok.value[key], now.timeIntervalSince(hit.at) < configLifetime { return hit.status }
+        if let hit = keptGrok.value[key], hit.status?.available == true, now.timeIntervalSince(hit.at) < configLifetime { return hit.status }
         let data = try? await client.rest("GET", GrokLiveWire.statusPath, query: VoiceWire.profileQuery(profile), body: nil)
         let status = GrokLiveStatus(json: data.flatMap { try? JSONValue.parse($0) })
         keptGrok.mutate { $0[key] = KeptGrok(status: status, at: now) }

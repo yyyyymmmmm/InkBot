@@ -11,7 +11,7 @@ nonisolated enum TalkEngine: String, Sendable, Equatable, CaseIterable {
     /// OpenAI's full-duplex `gpt-live-1`, which hands every real request to Hermes (`voice.voice_chat_mode: gpt-live`).
     case gptLive = "gpt-live"
     /// [grok-live] xAI's realtime voice over the add-on's client secret; its `ask_agent` tool is the delegation
-    /// (docs/spec/3x-grok-live.md). Only ever this device's choice: no gateway mode names it.
+    /// (docs/spec/3x-grok-live.md). Also selectable by a resolved automatic gateway mode.
     case grokLive = "grok-live"
 
     /// One of the full-duplex engines (the shared `LiveTalkLoop` runs it).
@@ -36,12 +36,22 @@ nonisolated enum TalkEngine: String, Sendable, Equatable, CaseIterable {
 
 /// `GET /api/audio/voice-live/status`: non-secret, never contacts OpenAI (`HA:tools/voice_live.py:131-144`).
 nonisolated struct LiveVoiceStatus: Sendable, Equatable {
-    var mode: TalkEngine
+    // A missing or unsupported resolved engine must never authorize a Standard call.
+    var mode: TalkEngine?
     /// A key resolves on the gateway. Not proof OpenAI accepts it: the session start says that.
     var available: Bool
     var reason: String?
     var model: String
     var voice: String
+    var source: String? = nil
+    var usesChatGPT: Bool {
+        model.lowercased().hasSuffix("-codex") || source?.lowercased() == "chatgpt subscription"
+    }
+
+    func matchesVoice(_ configured: String?) -> Bool {
+        guard let configured else { return true }
+        return voice.lowercased() == configured && (!usesChatGPT || LiveVoices.chatGPT.contains { $0.id == configured })
+    }
 
     init(mode: TalkEngine, available: Bool, reason: String? = nil, model: String = "gpt-live-1", voice: String = "marin") {
         self.mode = mode
@@ -54,11 +64,23 @@ nonisolated struct LiveVoiceStatus: Sendable, Equatable {
     /// Nil for anything but an `ok` answer (an older gateway has no route: standard only).
     init?(json: JSONValue?) {
         guard let json, case .bool(true)? = json["ok"] else { return nil }
-        mode = TalkEngine(mode: json["mode"]?.string)
-        if case .bool(let on)? = json["available"] { available = on } else { available = false }
-        reason = json["reason"]?.string
-        model = json["model"]?.string ?? "gpt-live-1"
-        voice = json["voice"]?.string ?? "marin"
+        let resolved = json["mode"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased().replacingOccurrences(of: "_", with: "-")
+        switch resolved {
+        case "gpt-live", "gptlive", "live": mode = .gptLive
+        case "grok-live", "groklive", "grok", "grok-voice", "xai": mode = .grokLive
+        case "chained", "standard": mode = .standard
+        default: mode = nil
+        }
+        // The top level describes the automatically selected engine, possibly Gemini or Grok.
+        let legacyGPT = json["engines"] == nil && (resolved == nil || mode == .gptLive || mode == .standard)
+        let gpt = json["engines"]?["gpt-live"] ?? (legacyGPT ? json : .null)
+        if case .bool(let on)? = gpt["available"] { available = on } else { available = false }
+        reason = gpt["reason"]?.string
+        model = gpt["model"]?.string ?? "gpt-live-1"
+        source = gpt["source"]?.string
+        voice = ""
+        voice = gpt["voice"]?.string ?? (usesChatGPT ? "" : "marin")
     }
 }
 

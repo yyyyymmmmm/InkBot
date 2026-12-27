@@ -110,6 +110,7 @@ extension LiveVoiceTransport {
         default:
             break
         }
+        guard !finished, !closing else { throw CancellationError() }
         // WebRTC sets the category again when its audio starts; with its own options (no `.defaultToSpeaker`) the
         // replies came out of the earpiece. The coordinator also puts the loudspeaker back on each route change.
         let config = RTCAudioSessionConfiguration.webRTC()
@@ -146,14 +147,14 @@ extension LiveVoiceTransport {
             throw LiveVoiceError.noMicrophone
         }
         rtc.audioSessionDidActivate(AVAudioSession.sharedInstance())
-        rtc.isAudioEnabled = true
+        // Signaling uses the data channel. Keep microphone audio off until session.started.
         do {
             try await connect(exchange: exchange)
             AppLog.trace("voice", "gpt-live transport connected")
         } catch {
-            rtc.isAudioEnabled = false
-            rtc.audioSessionDidDeactivate(AVAudioSession.sharedInstance())
             if let grant = sessionGrant {
+                rtc.isAudioEnabled = false
+                rtc.audioSessionDidDeactivate(AVAudioSession.sharedInstance())
                 sessionGrant = nil
                 coordinator.releaseAbandoned(.conversation, grant: grant)
             }
@@ -174,6 +175,10 @@ extension LiveVoiceTransport {
                 self.wakeConfirmWaiters()
             }
             self.onEvent?(event)
+            if case .started = event, !self.closing, !self.finished, !self.sawClosed, self.sessionGrant != nil {
+                // The controller has applied any mute requested while connecting.
+                RTCAudioSession.sharedInstance().isAudioEnabled = true
+            }
         }
         core.onDropped = { [weak self] why in
             guard let self, !self.finished, !self.sawClosed else { return }
@@ -240,6 +245,8 @@ extension LiveVoiceTransport {
             return
         }
         closing = true
+        track?.isEnabled = false
+        if sessionGrant != nil { RTCAudioSession.sharedInstance().isAudioEnabled = false }
         if let core, core.isOpen, !sawClosed {
             core.send(LiveVoiceWire.close)
             await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in

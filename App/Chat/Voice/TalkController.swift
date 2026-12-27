@@ -56,14 +56,15 @@ import UIKit
         /// When GPT-Live took this conversation: replies dated earlier are the seed's, never passed on.
         var liveSince = Date()
         /// [voice record] Everything said with the live voice, both speakers (`VoiceChatRecord`): sent to the chat when
-        /// the conversation ends. It outlives a fall back to the standard engine, whose turns are messages already.
+        /// the conversation ends.
         var record: [VoiceChatRecord.Turn] = []
         /// [voice record] Assistant message ids whose replies finished being spoken aloud and heard in the live voice.
-        /// Outlives a fall back to the standard engine alongside `record`.
         var heardLiveReplyIds: Set<String> = []
         /// Heard ids recorded during the currently active live voice segment (mirrors revocations on barge-in/stop).
         var activeSegmentHeardIds: Set<String> = []
-        /// The standard engine's warm-up leases are held (given back when GPT-Live takes over).
+        var failedEngine: TalkEngine?
+        var automaticLookupFailed = false
+        /// Only Standard acquires the gateway speech leases.
         var leased = false
         // [live words] (docs/spec/3x-live-words.md)
         /// What heard each ended take that still waits for its words, by the take's file.
@@ -100,6 +101,8 @@ import UIKit
         var profile: String
         var at: TimeInterval
         weak var chat: (any ChatVoiceTurns)?
+        var failedEngine: TalkEngine?
+        var automaticLookupFailed = false
     }
 
     // What tests and the debug hooks swap.
@@ -280,6 +283,11 @@ import UIKit
         return live.state.status == .speaking ? speaker.level : live.level
     }
 
+    func offersStandard(for scope: String) -> Bool {
+        guard let entry = waiting[scope] else { return false }
+        return entry.automaticLookupFailed || entry.failedEngine != nil
+    }
+    func failedEngine(for scope: String) -> TalkEngine? { waiting[scope]?.failedEngine }
     func notice(for scope: String) -> TalkNotice? { waiting[scope]?.notice }
     var waitingNotices: [Waiting] { waiting.values.sorted { $0.at < $1.at } }
     func endedCaption(for scope: String) -> String? { endedCaptions[scope] }
@@ -330,7 +338,7 @@ import UIKit
 
     /// Starts a conversation in `chat` (the chat on screen). Whatever was live elsewhere ends first; every stale
     /// paused / stopped notice is cleared (an explicit start always begins clean).
-    func start(in chat: any ChatVoiceTurns, name: String) {
+    func start(in chat: any ChatVoiceTurns, name: String, engineOverride: TalkEngine? = nil) {
         guard isOnScreen() else {
             VoiceEvents.note("conversation did not start: the app is not on screen")
             AppLog.note("talk", "failed to start \(AppLog.tag(chat.memoScope)): app not on screen")
@@ -353,50 +361,72 @@ import UIKit
         KeepAwake.hold(.conversation)
         chat.voiceClient.holdThroughBackground(true)   // [talk-background] the socket outlives leaving the app
         TalkActivity.shared.began(conversation.name, chat: chat, owner: self)   // [talk-background]
-        if holdsLeases {
-            conversation.leased = true
-            VoiceGateway.lease(client: chat.voiceClient, kind: .tts, lease: .conversation, active: true, profile: chat.profile.isEmpty ? nil : chat.profile)
-            VoiceGateway.lease(client: chat.voiceClient, kind: .stt, lease: .conversation, active: true, profile: chat.profile.isEmpty ? nil : chat.profile)
-        }
         VoiceEvents.note("conversation started")
         AppLog.trace("talk", "started \(AppLog.tag(chat.memoScope))")
         startTicker()
         send(.start)
         chatChanged(conversation)
         let previous = shuttingDown
+        let choice = engineOverride ?? Self.chosenEngine
         Task { [weak self, weak conversation] in
-            await previous?.value
             guard let self, let conversation, self.live === conversation else { return }
-            let config = await self.loadConfig(conversation.chat)
+            // Only metadata may overlap teardown. Audio ownership stays serialized.
+            let check: @MainActor (TalkEngine) async -> (Bool, LiveVoiceStatus?) = { engine in
+                switch engine {
+                case .standard: return (true, nil)
+                case .gptLive:
+                    let status = await self.loadLiveStatus(chat)
+                    return (status?.available == true, status)
+                case .grokLive: return (await self.loadGrokStatus(chat)?.available == true, nil)
+                }
+            }
+            let early = choice.flatMap { engine in
+                engine.isLive ? Task { await check(engine) } : nil
+            }
+            defer { early?.cancel() }
+            let config = await self.loadConfig(chat)
             guard self.live === conversation else { return }
             Self.gatewayVoiceRead(config)
-            // [grok-live] only ever this device's choice, and only when the add-on can open a session
-            if Self.chosenEngine == .grokLive {
-                let status = await self.loadGrokStatus(conversation.chat)
+            let engine: TalkEngine
+            let result: (Bool, LiveVoiceStatus?)
+            if choice == nil, VoiceGateway.usesAutomaticMode(client: chat.voiceClient,
+                                                            profile: chat.profile.isEmpty ? nil : chat.profile) {
+                let status = await self.loadLiveStatus(chat)
                 guard self.live === conversation else { return }
-                if Self.grokEngine(status: status) == .grokLive {
-                    conversation.config = config
-                    conversation.state.stopPhrases = config.stopPhrases
-                    await self.startLive(conversation, engine: .grokLive)
+                guard let status, let resolved = status.mode else {
+                    conversation.automaticLookupFailed = true
+                    self.finish(conversation, .stopped(title: String(localized: "Voice Stopped"),
+                        message: VoicePickerCopy.text("网关未返回支持的语音模式。请重试或选择其他语音模式。", "No supported voice mode was returned. Retry or choose another voice mode."),
+                        detail: nil))
                     return
                 }
-                VoiceEvents.note("Grok Live isn’t available here (\(status?.reason ?? "no answer")): the standard engine runs")
-                await self.beginStandard(conversation, config: config)
+                engine = resolved
+                if engine == .gptLive { result = (status.available, status) }
+                else { result = await check(engine) }
+            } else {
+                engine = choice ?? config.chatMode
+                if let early { result = await early.value }
+                else { result = await check(engine) }
+            }
+            guard self.live === conversation else { return }
+            guard result.0 else {
+                self.stopLive(conversation, engine: engine, reason: "unavailable")
                 return
             }
-            // [gpt-live] the engine: this device's choice, else the gateway's `voice.voice_chat_mode`
-            if config.chatMode == .gptLive || Self.chosenEngine == .gptLive {
-                let status = await self.loadLiveStatus(conversation.chat)
-                guard self.live === conversation else { return }
-                if Self.engine(config: config, status: status) == .gptLive {
-                    conversation.config = config
-                    conversation.state.stopPhrases = config.stopPhrases
-                    await self.startLive(conversation, engine: .gptLive)
-                    return
-                }
-                VoiceEvents.note("GPT-Live isn’t available here (\(status?.reason ?? "no answer")): the standard engine runs")
+            if let status = result.1, !status.matchesVoice(config.configuredGPTVoice) {
+                VoiceGateway.forgetConfig()
+                self.stopLive(conversation, engine: engine, reason: "voice-mismatch")
+                return
             }
-            await self.beginStandard(conversation, config: config)
+            await previous?.value
+            guard self.live === conversation else { return }
+            if engine.isLive {
+                conversation.config = config
+                conversation.state.stopPhrases = config.stopPhrases
+                await self.startLive(conversation, engine: engine)
+            } else {
+                await self.beginStandard(conversation, config: config)
+            }
         }
         publish(force: true)
     }
@@ -404,6 +434,12 @@ import UIKit
     /// The standard engine's microphone: speech to text must be on, then the capture is prepared.
     private func beginStandard(_ conversation: Conversation, config: TalkConfig) async {
         guard config.sttEnabled else { failStart(conversation, .speechToTextOff); return }
+        let chat = conversation.chat
+        if holdsLeases {
+            conversation.leased = true
+            VoiceGateway.lease(client: chat.voiceClient, kind: .tts, lease: .conversation, active: true, profile: chat.profile.isEmpty ? nil : chat.profile)
+            VoiceGateway.lease(client: chat.voiceClient, kind: .stt, lease: .conversation, active: true, profile: chat.profile.isEmpty ? nil : chat.profile)
+        }
         conversation.config = config
         conversation.state.bargeIn = config.bargeIn
         conversation.state.stopPhrases = config.stopPhrases
@@ -889,7 +925,8 @@ import UIKit
     private func keep(_ notice: TalkNotice, for conversation: Conversation, scope: String) {
         let chat = conversation.chat
         waiting[scope] = Waiting(notice: notice, scope: scope, name: conversation.name, storedSessionId: chat.storedSessionId,
-                                 profile: chat.profile, at: now(), chat: chat)
+                                 profile: chat.profile, at: now(), chat: chat, failedEngine: conversation.failedEngine,
+                                 automaticLookupFailed: conversation.automaticLookupFailed)
     }
 
     // MARK: What the conversation watches
@@ -1184,11 +1221,6 @@ extension TalkController {
         conversation.liveSince = Date()
         conversation.capture = LiveInertCapture()
         chat.setLiveVoiceActive(true)
-        if conversation.leased {
-            conversation.leased = false
-            VoiceGateway.lease(client: chat.voiceClient, kind: .tts, lease: .conversation, active: false, profile: chat.profile.isEmpty ? nil : chat.profile)
-            VoiceGateway.lease(client: chat.voiceClient, kind: .stt, lease: .conversation, active: false, profile: chat.profile.isEmpty ? nil : chat.profile)
-        }
         VoiceEvents.note("conversation uses \(engine.title)")
         AppLog.trace("talk", "started \(AppLog.tag(chat.memoScope)): \(engine.title) engine")
         sendLive(.start)
@@ -1270,72 +1302,31 @@ extension TalkController {
                     }
                 }
             }
-        } catch is CancellationError {
-            return
         } catch {
             guard live === conversation, conversation.transport === transport else { return }
             switch error {
-            // The standard engine needs the microphone too: nothing to fall back to.
+            // Permission and hardware errors keep their dedicated recovery actions.
             case LiveVoiceError.denied: failStart(conversation, .microphoneDenied)
             case LiveVoiceError.noMicrophone: failStart(conversation, .noMicrophone)
-            case LiveVoiceError.refused(_, let detail): fallBack(conversation, reason: detail)
-            case LiveVoiceError.failed(let detail): fallBack(conversation, reason: detail)
-            case let failure as VoiceFailure: fallBack(conversation, reason: failure.reason)
-            default: fallBack(conversation, reason: TalkEngineCapture.describe(error))
+            case LiveVoiceError.refused(_, let detail): stopLive(conversation, engine: conversation.engine, reason: detail)
+            case LiveVoiceError.failed(let detail): stopLive(conversation, engine: conversation.engine, reason: detail)
+            case let failure as VoiceFailure: stopLive(conversation, engine: conversation.engine, reason: failure.reason)
+            default: stopLive(conversation, engine: conversation.engine, reason: TalkEngineCapture.describe(error))
             }
         }
     }
 
-    /// GPT-Live could not start, or went away without the person ending it: the same conversation goes on with the
-    /// standard engine (a fresh loop, its own microphone and warm-up leases), once the live session has let go of the
-    /// audio session.
-    private func fallBack(_ conversation: Conversation, reason: String) {
-        guard live === conversation, conversation.engine.isLive else { return }
-        VoiceEvents.note("\(conversation.engine.title) stopped (\(VoiceReport.scrub(reason))): the standard engine takes over")
-        AppLog.note("talk", "\(conversation.engine.title) failed \(AppLog.tag(conversation.chat.memoScope)): falling back to the standard engine")
-        syncHeardLiveReplies(in: conversation)
-        conversation.engine = .standard
-        conversation.activeSegmentHeardIds = []
-        conversation.chat.releaseUnheardLiveVoice(heardReplyIds: conversation.heardLiveReplyIds)
-        conversation.chat.setLiveVoiceActive(false)
-        conversation.chat.onDelegationRefused = nil
-        let transport = conversation.transport
-        conversation.seedTask?.cancel()
-        conversation.seedTask = nil
-        conversation.transport = nil
-        let previous = shuttingDown
-        let closeTask = Task {
-            await previous?.value
-            await transport?.close()
-        }
-        shuttingDown = closeTask
-        Task { [weak self, weak conversation] in
-            await closeTask.value
-            guard let self, let conversation, self.live === conversation else { return }
-            let chat = conversation.chat
-            conversation.state = TalkLoopState(now: self.now(), speaksReplies: self.speaksReplies(), clock: self.clock)
-            conversation.liveState = LiveTalkState()
-            conversation.lastRunning = nil
-            conversation.lastOpen = nil
-            conversation.lastTool = nil
-            conversation.capture = self.makeCapture(self.clock)
-            self.wire(conversation)
-            if self.holdsLeases, !conversation.leased {
-                conversation.leased = true
-                VoiceGateway.lease(client: chat.voiceClient, kind: .tts, lease: .conversation, active: true, profile: chat.profile.isEmpty ? nil : chat.profile)
-                VoiceGateway.lease(client: chat.voiceClient, kind: .stt, lease: .conversation, active: true, profile: chat.profile.isEmpty ? nil : chat.profile)
-            }
-            self.send(.start)
-            self.chatChanged(conversation)
-            await self.beginStandard(conversation, config: conversation.config)
-            // [grok-live stages] A setup xAI never confirmed is said in the dock, not only in the log.
-            if reason == GrokLiveWire.setupTimeoutReason, self.live === conversation, !conversation.state.ended {
-                Haptics.play(.warning)
-                conversation.state.problem = TalkDockState.problemLine(reason, reason: String(localized: "Using the standard voice instead"))
-                conversation.state.problemDetail = TalkDockState.problemDetail(reason, reason: String(localized: "Using the standard voice instead"), detail: nil)
-                self.chatChanged(conversation)
-            }
-        }
+    /// Stop and release audio before a person chooses another call. Never change voices mid-call.
+    private func stopLive(_ conversation: Conversation, engine: TalkEngine, reason: String) {
+        guard live === conversation else { return }
+        conversation.failedEngine = engine
+        VoiceEvents.note("\(engine.title) stopped (\(VoiceReport.scrub(reason)))")
+        let message = reason == "voice-mismatch"
+            ? VoicePickerCopy.text("已选音色在当前服务中未生效。请在语音对话设置中重新选择。",
+                                   "The selected voice is not active. Choose a voice in Voice Conversation settings.")
+            : VoicePickerCopy.text("\(engine.title) 连接失败或已中断。你可以重试，或仅本次使用标准语音。",
+                                   "\(engine.title) is unavailable. Retry or use Standard for this call.")
+        finish(conversation, .stopped(title: String(localized: "Voice Stopped"), message: message, detail: nil))
     }
 
     /// [gpt-live] The chat's replies since the conversation began, for those nothing passed on yet (a turn the phone
@@ -1378,7 +1369,9 @@ extension TalkController {
             case .bargeIn:
                 conversation.captions.reply = ""
                 self.sendLive(.bargeIn)
-            case .error(let message): self.sendLive(.vendorError(message))
+            case .error(let message):
+                if conversation.state.micReady { self.sendLive(.vendorError(message)) }
+                else { self.stopLive(conversation, engine: conversation.engine, reason: message) }
             case .closed(let reason, let seconds): self.sendLive(.closed(reason: reason, usageSeconds: seconds))
             case .other: break
             }
@@ -1437,7 +1430,7 @@ extension TalkController {
             case .ended(let reason):
                 tearDown(conversation, reason)
             case .fallBack(let reason):
-                fallBack(conversation, reason: reason)
+                stopLive(conversation, engine: conversation.engine, reason: reason)
             }
         }
     }

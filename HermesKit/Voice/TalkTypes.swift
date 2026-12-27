@@ -69,6 +69,7 @@ nonisolated struct TalkConfig: Equatable, Sendable {
     var autoTTS: Bool?
     /// [gpt-live] `voice.voice_chat_mode`: which engine a conversation uses unless this device chose.
     var chatMode: TalkEngine = .standard
+    var configuredGPTVoice: String?
     /// [words from Hermes] Whether the settings say live speech to text can run (`GatewayWordsWire.offered`); nil when
     /// they were not read.
     var liveWordsOffered: Bool?
@@ -90,6 +91,7 @@ nonisolated struct TalkConfig: Equatable, Sendable {
         }
         if case .bool(false)? = voice?["barge_in"] { bargeIn = false }
         if case .bool(let on)? = voice?["auto_tts"] { autoTTS = on }
+        configuredGPTVoice = LiveVoices.written(.gptLive, config: config)
         chatMode = TalkEngine(mode: voice?["voice_chat_mode"]?.string)   // [gpt-live]
         liveWordsOffered = GatewayWordsWire.offered(config: config)
         bargeMultiplier = TalkConfig.positive(voice?["barge_in_threshold_multiplier"])

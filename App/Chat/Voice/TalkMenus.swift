@@ -82,7 +82,9 @@ import UIKit
     private static func liveEngine(for chat: any ChatVoiceTurns) -> TalkEngine? {
         let profile = chat.profile.isEmpty ? nil : chat.profile
         let mode = VoiceGateway.knownConfig(client: chat.voiceClient, profile: profile)?.chatMode
-        let engine = TalkController.chosenEngine ?? mode ?? .standard
+        let automatic = VoiceGateway.usesAutomaticMode(client: chat.voiceClient, profile: profile)
+        let resolved = automatic ? VoiceGateway.knownLiveStatus(client: chat.voiceClient, profile: profile)?.mode : mode
+        let engine = TalkController.chosenEngine ?? resolved ?? .standard
         return engine.isLive ? engine : nil
     }
 
@@ -96,21 +98,23 @@ import UIKit
         }
         let load: @MainActor (@escaping @MainActor ([BotMenuNode]) -> Void) -> Void = { [weak screen] done in
             Task { @MainActor in
-                let raw: String? = switch engine {
-                case .gptLive: await VoiceGateway.liveStatus(client: client, profile: profile)?.voice
-                case .grokLive: await VoiceGateway.grokStatus(client: client, profile: profile)?.voice
-                case .standard: nil
+                let status = engine == .gptLive ? await VoiceGateway.liveStatus(client: client, profile: profile) : nil
+                let choices = LiveVoices.voices(engine, status: status)
+                guard !choices.isEmpty else {
+                    done([BotMenuNode.action(String(localized: "当前无法获取可用音色"), nil) {}])
+                    return
                 }
-                let current = LiveVoices.normalized(raw, engine)
+                let raw = engine == .grokLive ? await VoiceGateway.grokStatus(client: client, profile: profile)?.voice : status?.voice
+                let current = raw?.lowercased() ?? ""
                 var nodes: [BotMenuNode] = []
-                if !LiveVoices.voices(engine).contains(where: { $0.id == current }) {
+                if !current.isEmpty, !choices.contains(where: { $0.id == current }) {
                     // A voice written by hand in config.yaml: shown ticked, kept until another is picked.
                     var own = BotMenuNode.action(LiveVoices.name(current, engine), nil) {}
                     own.checked = true
                     own.identifier = "voice.options.voice.custom"
                     nodes.append(own)
                 }
-                done(nodes + LiveVoices.voices(engine).map { voice in
+                done(nodes + choices.map { voice in
                     var node = BotMenuNode.action(voice.name, nil) {
                         guard voice.id != current else { return }
                         Haptics.play(.selection)
@@ -133,7 +137,7 @@ import UIKit
         }
         var node = BotMenuNode(title: String(localized: "Voice"), kind: .submenu([BotMenuNode(title: "", kind: .deferred(load))]))
         node.image = "person.wave.2"
-        node.hint = known.map { LiveVoices.name(LiveVoices.normalized($0, engine), engine) }
+        node.hint = known.flatMap { $0.isEmpty ? nil : LiveVoices.name($0, engine) }
         node.identifier = "voice.options.voice"
         return node
     }
